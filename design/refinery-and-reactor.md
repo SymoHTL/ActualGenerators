@@ -201,7 +201,8 @@ we have like rando mdesigns and stuff"
 
 1. The Refinery is the column (A): 2N+1 square, 2N+5 tall, casing and tray courses in turn.
 2. The Reactor is the cube (A): casing on every edge, Reactor Glass in the faces.
-3. Reactor Glass is not see-through. The tray and glass candidates (tray 2, glass 1) stand
+3. Reactor Glass is not see-through. RETIRED 2026-12-23: "reactor glass should also be see
+   through"; panes in a steel frame, with glints where the bubbles were (the agent's call). The tray and glass candidates (tray 2, glass 1) stand
    until the variant sheet his second line asks for (below) is answered.
 4. Refinery, Chemical Reactor, Distillation Tray, Reactor Glass, Lithium Carbonate.
 5. a: the tap fills Thermal Brine where it filled Corium; Corium comes out of the Reactor, four

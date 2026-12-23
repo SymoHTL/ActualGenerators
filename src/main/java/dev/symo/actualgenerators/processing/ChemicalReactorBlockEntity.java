@@ -17,7 +17,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * The Chemical Reactor (Symo's call 2 A): a cube {@code 2N+1} every way, casing along its twelve
- * edges and Reactor Glass in the six faces, solid (call 3). The lot is the interior, 1, 27 and
+ * edges and Reactor Glass in the six faces, seen through since 2026-12-23. The lot is the interior, 1, 27 and
  * 125. Polymer out of ethylene, Corium out of sludge, circuit boards
  * ({@code actualgenerators:reacting}).
  */

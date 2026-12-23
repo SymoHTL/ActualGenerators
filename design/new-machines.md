@@ -146,7 +146,8 @@ Nether Star, so the top tier comes through the Collider. That changes seven reci
 it slows down five times as fast, and under a recipe's speed nothing collides until it is back.
 It loses speed, never items. With nothing to collide it coasts down and costs nothing.
 
-Blocks: Beam Magnet (new) = 2 Extreme Temperature Casings, 4 Magnets, 2 constantan coils (shape C has
+Blocks: Beam Magnet (new) = 2 Extreme Temperature Casings, 4 Magnets, 2 constantan coils, since
+2026-12-23 round a Beam Tube (shape C has
 fewer of them and takes 4 casings, 4 constantan coils and a Magnet); Detector (new) = Extreme
 Temperature Casing, 4 Scintillator Crystals, 4 Reactor Glass; the tube is Reactor Glass; the
 controller = Machine Casing, 2 Detectors, 2 Beam Magnets, a Nether Star.
@@ -205,8 +206,15 @@ every upgrade (`BillTests`, the `[ladder]` rows of 2026-12-22).
 |---|---|---|
 | Growth Chamber | 4,847 | 3, beside the Geothermal Tap's 6,491 |
 | Drilling Rig | 16,718 | 4, beside the Annihilation Furnace's 26,041 |
-| Particle Collider | 67,644 | 5, beside the Tesla Array's 140,235 |
+| Particle Collider | 66,583 | 5, beside the Tesla Array's 140,235 |
 
+- 2026-12-23, his words from the showroom: "every multiblock heart/brain block needs to be on the
+  bottommost middle (crystal grower is y +1)" and "the supercollider should have a way smaller
+  "housing"". The controllers of all three sit in the floor now, and the collider's box is 3×3×3
+  where it was 5×5×5: casing with a strip of five Detectors over it. Two calls of the agent's, his to
+  change: which of three small boxes it is (the "belt"), and a Beam Tube in the middle of the Beam
+  Magnet's recipe, because the ring without its big box had become too cheap for its rung (61,830; the
+  rung asks 65,103).
 - The Drill Pipe is 4 steel, 2 tungsten blocks and 2 Extreme Temperature Casings. With the sheet's 6
   steel and 2 blocks the whole rig cost less than two and a half chambers.
 - A craft makes 2 Pressure Casings, 1 Derrick Frame, 1 Beam Magnet, 2 Beam Tubes.

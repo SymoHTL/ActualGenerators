@@ -23,8 +23,16 @@ beside their gates.
   `ShapedPlantBlockEntity.partAt` turns them for a controller facing any way.
 - The sheet's script draws the same shapes and its table `NOTE` is what the Java is held to: gate
   `NewMachineTests.everyShapeHasTheBlocksOfTheSheetHePickedFrom`.
-- The controller stands one block above the floor in the chamber and the collider, in the floor of
-  the rig (`controllerHeight`).
+- The controller sits in the floor of all three, in the middle of the front, since 2026-12-23 (Symo:
+  "every multiblock heart/brain block needs to be on the bottommost middle (crystal grower is y +1)").
+  Until then it stood one block above the floor in the chamber and the collider. A structure laid the
+  old way does not form any more; what its controller holds stays in it.
+- **The collider's box is 3×3×3** since 2026-12-23 (Symo: "the supercollider should have a way smaller
+  "housing""; it was five blocks every way): casing, with a strip of five Detectors up the front, over
+  the top and down the back, the controller under the strip. The rings are 15×3×15, 23×3×23 and
+  31×3×31. The box had been a good part of the cost, so the ring fell under two and a half Annihilation
+  Furnaces (61,830 raw items) and `BillTests.everyCostTierCostsSeveralTimesTheOneBelow` went red: a
+  Beam Magnet is wound round a Beam Tube now, and the largest ring costs 66,583.
 - `landmarks` tells the stops apart cheaply: the casing of the floor, the farthest from the
   controller first. A floor laid for the next size has all of a smaller one's, so every stop that
   matches is tried (`multiblocks.md`, "does not hide the smaller one").

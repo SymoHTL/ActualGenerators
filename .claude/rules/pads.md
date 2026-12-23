@@ -71,8 +71,8 @@ sends; Keep holds N in the target.
   redstone at its OWN block and nowhere else** (`LogicPadBlockEntity.hearRedstone`, `PadFace.readSignal`),
   not at the block it is on. Gate: `LogicPadTests.aPadHearsRedstoneAtItsOwnBlockAndNotAtTheBlockItIsOn`.
 - **In, Out and Push each have their own redstone mode** (`PadAction`, asked through `canRun`). A fresh
-  link: In ignores the signal, Out needs one, Push is stopped by one, all three ignore it on the redstone
-  kind. That start is `PadAction.startsWith` and nowhere else. Gate:
+  link: Out needs a signal, In and Push ignore it, all three ignore it on the redstone kind. That start is
+  `PadAction.startsWith` and nowhere else. Gate:
   `LogicPadTests.inOutAndPushEachHaveTheirOwnRedstoneModeAndAFreshPadStartsWithThem`.
 - **Only Out is held to an Amount and a Delay.** A send carries the SENDING pad's Amount; a receiving pad
   takes all its block has room for (Keep still stops items, fluids and chemicals); what is pushed in through a pad's
@@ -87,12 +87,14 @@ sends; Keep holds N in the target.
 - **The spread is the sending pad's own**, per channel and kind (`PadChannel.distribution`): nearest first
   (default), round robin, random, even split. Gate:
   `LogicPadTests.twoSendersOnOneChannelEachSpreadTheirOwnWay`.
-- **Priority decides before the spread, under every spread** (`Receivers`, `LinkTransfer.Split`,
-  `WholePush.push`): turns and shares only among the highest priority; a lower one gets something only
-  behind every receiver above it. An even split goes one priority down in the same send only with what no
-  pad above took all it was offered of. Gates: `PadPriorityTests`, and in `PatternPushTests`
+- **Priority decides before the spread, under every spread** (`Receivers`, `Turns`, `WholePush.push`):
+  turns and shares only among the highest priority; a lower one gets something only behind every receiver
+  above it. Gates: `PadPriorityTests`, and in `PatternPushTests`
   `aRoundRobinDoorServesTheMachineOfTheHighestPriority`, `aRandomDoorServesTheMachineOfTheHighestPriority`,
   `aPatternGoesOnePriorityDownOnlyWhileEveryMachineAboveIsBusy`.
+- **An even split hands a full receiver's share to the others in the same send** (`Turns`: up to `ROUNDS`
+  rounds, each over those that took all they were offered): what a send can carry does not lie in the sender
+  while one receiver has room. Gate: `SpreadTests`.
 - Filters are an ITEM (`FilterItem`): one list, per entry IN / OUT and Allow / Block, NBT per entry, EXACT
   or TAG, edited in the filter's own window. Filter slots are ghosts; fluids drain by `FluidStack`.
 
@@ -167,14 +169,21 @@ sends; Keep holds N in the target.
   planned into one block behind their receivers (a hatch counts as its controller) before anything moves,
   and AE2's blocking counts per machine. Gates: `PatternPushTests`; `-Pcompat` only
   `CompatTests.anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
+- **An altar is one machine made of single blocks, and a player says so with a Keep on every pad of it**
+  (`Machine.mayBePartOfOne`): when no block takes the pattern whole and all of them are empty, they take it
+  together, the first item to the highest priority. Without a Keep a block is a machine of its own. Gates:
+  `PatternAltarTests`. HAZARD: two such altars on one channel are planned as one (one channel each).
+- **A part too big for one door of a structure is shared over its doors** (`Plan.shareOut`). Gate:
+  `PatternAltarTests.aPartIsSharedOutOverTheDoorsOfOneMachine`.
 - **The ports of one standing multiblock of a mod we know are one machine, and two fluids need a tank each**
   (`ForeignMachines`, a `StructurePorts` per mod: Modern Industrialization, Immersive Engineering, Oritech,
-  NuclearCraft, Advanced Rocketry). Each mod is asked which structure a port is of; never a guess by
+  NuclearCraft, Advanced Rocketry; Draconic Evolution's fusion core and injectors as an altar known without
+  a Keep). Each mod is asked which structure a port is of; never a guess by
   distance. Gates in `PatternPushTests`: `aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
   `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
   `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank`, `aModThatMovedWhatWeAskIsNotAskedAgain`;
-  `-Pcompat` only `ModernIndustrializationTests`, `ForeignStructureTests`. HAZARD: a multiblock of any other
-  mod is a machine a port; the fix is a class under `compat/`.
+  `-Pcompat` only `ModernIndustrializationTests`, `ForeignStructureTests`, `DraconicEvolutionTests`.
+  HAZARD: a multiblock of any other mod is a machine a port; the fix is a class under `compat/`.
 - **Two pads on two sides of one block are two ways into ONE store** (`slotsBehind`, `tanksBehind`,
   `ForeignMachines.storeAt`): the plan is kept by the block, not by the handler a side hands out. Gates:
   `PatternPushTests.twoPadsOnOneBlockAreTwoWaysIntoOneStore`; `-Pcompat` only

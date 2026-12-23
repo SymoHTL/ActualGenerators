@@ -22,18 +22,14 @@ public enum PadAction {
     }
 
     /**
-     * The mode a link starts with. Out waits for a signal at the pad's block, Push stops while
-     * one reaches it and In takes no notice of redstone. Out started stopped BY a signal until
-     * 2026-12-19, the agent's reading of "Out and Push are defaulted to redstone off" (Symo,
-     * 2026-12-15); his word of 2026-12-18: "pad output redstone should default to needs a
-     * signal". He named Out; Push keeps its start until he names it.
+     * The mode a link starts with. Out waits for a signal at the pad's block (Symo, 2026-12-18:
+     * "pad output redstone should default to needs a signal"), In and Push take no notice of
+     * redstone (Push since his word of 2026-12-23: "passthough sshould be on ignore redstone
+     * default not no signal").
      * On the redstone kind nothing takes notice: a sender that waited for a signal at its block
      * would never send the signal it is there to read.
      */
     public RedstoneMode startsWith(TransferKind kind) {
-        if (this == IN || kind == TransferKind.REDSTONE) {
-            return RedstoneMode.ALWAYS;
-        }
-        return this == OUT ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
+        return this == OUT && kind != TransferKind.REDSTONE ? RedstoneMode.WITH_SIGNAL : RedstoneMode.ALWAYS;
     }
 }

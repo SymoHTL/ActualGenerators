@@ -2,6 +2,8 @@
   "front": "north",
   "loader": "actualgenerators:connected_casing",
   "textures": {
+    "end_frame": "actualgenerators:block/pressure_casing_top_formed",
+    "end_panel": "actualgenerators:block/pressure_casing_top_panel",
     "frame": "actualgenerators:block/pressure_casing_formed",
     "front": "actualgenerators:block/growth_chamber_front_formed",
     "panel": "actualgenerators:block/pressure_casing_panel",

@@ -51,6 +51,8 @@ The game's text is in English and German; the guide is in English.
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
   the Electric Blast Furnace and both plants on the third, the Growth
   Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
+- Every multiblock has its controller in the middle of the front of its lowest course and is one
+  connected surface once it stands; Reactor Glass is see-through.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
@@ -87,7 +89,9 @@ The game's text is in English and German; the guide is in English.
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
   per ingredient gets every part; AE2's blocking mode counts per machine. Items and fluids go
   together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
-  Oritech, NuclearCraft or Advanced Rocketry are one machine. None of these mods is required.
+  Oritech, NuclearCraft or Advanced Rocketry are one machine. An altar with pedestals takes a
+  pattern laid out over all its blocks: Draconic Evolution's fusion crafting by itself, any other
+  with a Keep on each of its pads. None of these mods is required.
 
 ### World
 

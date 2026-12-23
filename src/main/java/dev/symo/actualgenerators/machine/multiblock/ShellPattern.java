@@ -4,17 +4,21 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
  * Which tile a formed shell block wears in the middle of its faces, and whether a heating coil
  * glows: both a hash of the block's position, so a wall is never a grid of one motif and nothing
- * is saved, synced or ticked for it. The client's {@code ConnectedCasingModel} asks this class
+ * is saved, synced or ticked for it. And which wall a hatch is rimmed as, from the blocks round it. The client's {@code ConnectedCasingModel} asks this class
  * when a chunk is built; it lives outside the client so the gametests can pin it.
  *
  * <p>The candidate sheet's script ({@code art/mockups/generate_shell_variants.py}, {@code pick()}
@@ -29,6 +33,14 @@ public final class ShellPattern {
     private static final int[] CELL_LENGTHS = {2, 3, 4};
     /** Salts a course's hash, so its cell length is not the roll of a block of it. */
     private static final int COURSE_SALT = 0x6A09E667;
+
+    /** A formed block that is none of the walls asked for; what {@code List.indexOf} says of it. */
+    private static final int NO_WALL = -1;
+    /** Nothing formed. */
+    private static final int NOTHING = -2;
+
+    /** Where a hatch looks for its wall: in its own course, then all round. */
+    private static final List<Predicate<Direction>> COURSE_FIRST = List.of(Direction.Plane.HORIZONTAL, direction -> true);
 
     private ShellPattern() {
     }
@@ -82,6 +94,69 @@ public final class ShellPattern {
         int length = CELL_LENGTHS[Math.floorMod(course, CELL_LENGTHS.length)];
         int offset = (course >>> 8) % length;
         return roll(Math.floorDiv(pos.getX() + offset, length), pos.getY(), Math.floorDiv(pos.getZ() + offset, length)) < GLOW_SHARE;
+    }
+
+    /**
+     * The wall a formed hatch at {@code pos} is let into, by its place in {@code walls}, the
+     * surfaces its model has a plate and a rim for: the hatch is rimmed as a block of that wall is,
+     * on every side, whatever stands past it. Until 2026-12-23 each side took the plate of what
+     * stood there, and Machine Casing for the structure's edge, a controller, a Detector or a second
+     * hatch, so a hatch in the collider's brown box had a grey edge.
+     *
+     * <p>A wall is laid in courses, so the blocks beside the hatch say it, or those beside them
+     * where a controller or another hatch stands next to it; the blocks above and below only when
+     * the course says nothing. Never more than two blocks from its own. The first of {@code walls}
+     * when there is none at all.
+     */
+    public static int wallOf(BlockGetter level, BlockPos pos, List<String> walls) {
+        int[] votes = new int[walls.size()];
+        for (Predicate<Direction> course : COURSE_FIRST) {
+            List<BlockPos> further = new ArrayList<>();
+            for (Direction direction : Direction.values()) {
+                if (course.test(direction)) {
+                    BlockPos next = pos.relative(direction);
+                    int wall = standing(level.getBlockState(next), walls);
+                    if (wall >= 0) {
+                        votes[wall]++;
+                    } else if (wall == NO_WALL) {
+                        further.add(next);
+                    }
+                }
+            }
+            if (most(votes) < 0) {
+                for (BlockPos next : further) {
+                    for (Direction direction : Direction.values()) {
+                        int wall = course.test(direction) ? standing(level.getBlockState(next.relative(direction)), walls) : NOTHING;
+                        if (wall >= 0) {
+                            votes[wall]++;
+                        }
+                    }
+                }
+            }
+            if (most(votes) >= 0) {
+                break;
+            }
+        }
+        return Math.max(most(votes), 0);
+    }
+
+    private static int standing(BlockState state, List<String> walls) {
+        if (!state.hasProperty(MultiblockCasingBlock.FORMED) || !state.getValue(MultiblockCasingBlock.FORMED)) {
+            return NOTHING;
+        }
+        String surface = state.getBlock() instanceof MultiblockCasingBlock casing ? casing.surface() : null;
+        return surface == null ? NO_WALL : walls.indexOf(surface);
+    }
+
+    /** The wall most of the blocks are, or -1 when none is one. */
+    private static int most(int[] votes) {
+        int most = -1;
+        for (int wall = 0; wall < votes.length; wall++) {
+            if (votes[wall] > (most < 0 ? 0 : votes[most])) {
+                most = wall;
+            }
+        }
+        return most;
     }
 
     /**
