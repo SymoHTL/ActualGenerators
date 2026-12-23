@@ -219,6 +219,85 @@ public final class OwnPassTests {
         machine.invalidateCapabilitiesOnSideChange();
     }
 
+    // ------------------------------------------------------------------ machines that work an area
+
+    /** Cobblestone in from the store below into a sheet of stone, and what that drops out to the store above. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void blockShifterRunsOnItsOwnPass(GameTestHelper helper) {
+        ForeignInventories.DeepSlots below = source(new ItemStack(Items.DEEPSLATE));
+        ForeignInventories.DeepSlots above = sink();
+        long stocked = below.total();
+        areaMachine(helper, "block_shifter", WorldMachineRigs.swappingShifter(helper, MACHINE, Blocks.DEEPSLATE), () -> {
+            ForeignInventories.install(helper, MACHINE.below(), below);
+            ForeignInventories.install(helper, MACHINE.above(), above);
+        }, OwnPassTests::bottomInTopOut, () -> stocked - below.total(), above::total);
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void harvesterRunsOnItsOwnPass(GameTestHelper helper) {
+        ForeignInventories.DeepSlots above = sink();
+        areaMachine(helper, "harvester", WorldMachineRigs.harvester(helper, MACHINE, false),
+                () -> ForeignInventories.install(helper, MACHINE.above(), above), OwnPassTests::bottomInTopOut, null, above::total);
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void pumpRunsOnItsOwnPass(GameTestHelper helper) {
+        ForeignInventories.Tanks above = drain();
+        areaMachine(helper, "pump", WorldMachineRigs.pump(helper, MACHINE, false),
+                () -> ForeignInventories.install(helper, MACHINE.above(), above),
+                machine -> machine.sideConfig().setAuto(TransferKind.FLUID, true, true), null, above::total);
+    }
+
+    /** What falls goes to the store below, the experience to a tank beside it. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void arcPylonRunsOnItsOwnPass(GameTestHelper helper) {
+        ForeignInventories.DeepSlots below = sink();
+        ForeignInventories.Tanks beside = drain();
+        areaMachine(helper, "arc_pylon", WorldMachineRigs.arcPylonThatKills(helper, MACHINE), () -> {
+            ForeignInventories.install(helper, MACHINE.below(), below);
+            ForeignInventories.install(helper, MACHINE.north(), beside);
+        }, machine -> {
+            machine.sideConfig().setAuto(TransferKind.ITEM, true, true);
+            machine.sideConfig().setAuto(TransferKind.FLUID, true, true);
+        }, () -> below.total(), beside::total);
+    }
+
+    /**
+     * Fitted, its area put back every tick, its stores where {@code stores} stands them.
+     *
+     * @param drawn what came in, or for a pylon what fell; null for a machine that takes nothing in
+     */
+    private static void areaMachine(GameTestHelper helper, String name, EnergyBalanceTests.Rig rig, Runnable stores,
+                                    java.util.function.Consumer<MachineBlockEntity> doors,
+                                    java.util.function.LongSupplier drawn, java.util.function.LongSupplier handed) {
+        Busy busy = new Busy();
+        Runnable keep = () -> {
+            rig.upkeep().run();
+            hold(rig.machine().get());
+        };
+        helper.startSequence()
+                .thenExecute(rig.surround())
+                .thenExecute(() -> {
+                    stores.run();
+                    EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+                    doors.accept(rig.machine().get());
+                    rig.machine().get().invalidateCapabilitiesOnSideChange();
+                })
+                .thenExecuteFor(SETTLE, keep)
+                .thenExecute(() -> EnergyBalanceTests.prime(rig.machine().get()))
+                .thenExecuteFor(WINDOW, () -> {
+                    keep.run();
+                    busy.tick(rig.machine().get());
+                })
+                .thenExecute(() -> {
+                    long in = drawn == null ? 1 : drawn.getAsLong();
+                    verdict(helper, name, busy, String.format(Locale.ROOT,
+                            "fitted, %s%,d handed over in %d ticks", drawn == null ? "" : String.format(Locale.ROOT, "%,d and ", in),
+                            handed.getAsLong(), SETTLE + 1 + WINDOW), in, handed.getAsLong(), "items");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ between belts
 
     /*

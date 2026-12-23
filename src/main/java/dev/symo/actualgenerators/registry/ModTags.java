@@ -51,6 +51,9 @@ public final class ModTags {
         public static final TagKey<Fluid> ETHYLENE = common("ethylene");
         public static final TagKey<Fluid> BRINE = common("brine");
 
+        /** Experience as a fluid, under the name the mods that have one share. */
+        public static final TagKey<Fluid> EXPERIENCE = common("experience");
+
         private Fluids() {
         }
 
@@ -101,6 +104,14 @@ public final class ModTags {
          * wait a wall cut out by a gadget lost every pad five ticks before the gadget reached it.
          */
         public static final TagKey<Block> PAD_HOST_STAND_INS = tag("pad_host_stand_ins");
+
+        /** Blocks a Block Shifter leaves standing and never sets, whatever it could do with them. */
+        public static final TagKey<Block> BLOCK_SHIFTER_REFUSED = tag("block_shifter_refused");
+
+        /** Plants a Harvester takes at the last value of their {@code age} and sets back to the first: nether wart. */
+        public static final TagKey<Block> HARVESTED_AT_FULL_AGE = tag("harvested_at_full_age");
+        /** Plants that grow by stacking, which a Harvester cuts down to their lowest block: sugar cane. */
+        public static final TagKey<Block> HARVESTED_AS_COLUMN = tag("harvested_as_column");
 
         private Blocks() {
         }

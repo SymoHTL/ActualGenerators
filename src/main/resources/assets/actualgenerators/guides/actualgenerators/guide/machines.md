@@ -13,7 +13,7 @@ Every machine in the mod, generators included, is built on one chassis. Learn it
 
 ## Faces
 
-Each of the six faces has a mode per kind of thing (items, energy): Input, Output, Input and output, or Disabled. The
+Each of the six faces has a mode per kind of thing the machine moves (items, fluids, energy): Input, Output, Input and output, or Disabled. The
 face buttons in the window are a cross of six squares; a left click steps a face forward, a right
 click steps it back. A face says what is *allowed* through it. A pipe or a pad on that face may pull
 or push whatever the mode allows, whenever it likes.
@@ -56,7 +56,8 @@ buffer and does nothing.
 ## The Config Card
 
 The **Config Card** copies a machine's whole configuration: face modes, auto switches, redstone
-mode, and the Resonance Crusher's learned recipes. Crouch and use it on a machine to copy;
+mode, the Resonance Crusher's learned recipes, and the area and the setting of a
+[World Machine](world-machines.md). Crouch and use it on a machine to copy;
 use it on another to paste. The card is cheap on purpose, so copying is what you do rather than
 clicking six faces twice.
 

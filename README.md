@@ -16,7 +16,8 @@ was redesigned from scratch.
 > The Refinery and the Chemical Reactor turn sugar, water and geothermal brine
 > into Polymer, Corium and Circuit Boards. The Growth Chamber grows crystals, the
 > Drilling Rig brings ore up from under the bedrock and the Particle Collider makes
-> the metal of the top tier. Everything has a recipe and is covered
+> the metal of the top tier. The Block Shifter, the Pump, the Harvester and the
+> Arc Pylon work in the world around them. Everything has a recipe and is covered
 > by gametests. The textures are placeholders until they are redrawn by hand.
 
 ## Design pillars
@@ -74,8 +75,8 @@ Every machine in the mod ships with the same chassis:
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
-- **Copy & paste** — the machine's sides and redstone mode, and on a crusher
-  what it has calibrated, copy to a Config Card and paste onto any other machine.
+- **Copy & paste** — the machine's sides and redstone mode, on a crusher
+  what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
 - **Four upgrades** —
   **Energy** (more FE I/O and capacity),
   **Speed** (raises base speed up to a ceiling),
@@ -92,14 +93,16 @@ Every machine in the mod ships with the same chassis:
   itself: speed and batch go up at the same FE per operation, so FE/t rises
   linearly with the tier the way it does with batching, never the way it does
   with speed upgrades. Processing machines only; a generator has no fuel to
-  trade for it. A higher tier, used on the block while crouching, swaps in and hands the
+  trade for it, and on a machine that works in the world a tier buys a larger
+  area and no speed. A higher tier, used on the block while crouching, swaps in and hands the
   old one back. Each rung up to netherite is four of its material round the rung
   below, plus a gate item from gold up; ultimate is a netherite tier, a Nether
   Star and a Darmstadtium Ingot.
 - **Five energy tiers** — a machine that makes things draws 20, 100, 500,
   5,000 or 50,000 FE a tick for one operation bare, the simplest machines on
   the first tier and the hardest on the fifth, a multiblock for every item of its
-  batch; upgrades and tiers scale on top. The Resonance Crusher is tier 1; the
+  batch; upgrades and tiers scale on top. The Resonance Crusher, the Block Shifter,
+  the Pump and the Harvester are tier 1; the Arc Pylon is tier 2; the
   Electric Blast Furnace, the Refinery and the Chemical Reactor are tier 3, the
   Growth Chamber and the Drilling Rig tier 4, the Particle Collider tier 5.
 - **Persistent overclock** — the overclock ramps up while the machine works and
@@ -271,6 +274,24 @@ tick.
   crushes like vanilla's; Rock Salt gives salt, calcite gives calcite dust; cobble and gravel run the
   gravel cycle for anyone who just wants sand. Recipes are a datapack type
   (`actualgenerators:crushing`), so packs add their own.
+- **Block Shifter**, **Pump**, **Harvester** and **Arc Pylon** — **Built.** Four machines
+  that work in a box of the world: a size and an offset for each axis, drawn in the
+  world by an eye in the window. The tier sets the longest edge (5 blocks bare, 33 on
+  ultimate), the upgrades the speed. They look through their box a slice a tick and then
+  sleep until the game says that something in it changed, and they do everything as the
+  player who placed them, so a claim keeps them out as it keeps the player out.
+  - The **Block Shifter** breaks, places or swaps blocks. The first of a kind takes four
+    times as long, after that it knows the kind and keeps it when it is taken down. An
+    enchanted book with Silk Touch or Fortune works in it for 1,024 blocks.
+  - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
+    three in a row of water, or more than 10,000 sources of anything) and leaves it as it is,
+    Drain takes the pool away and sets a block of yours in its place if you give it some.
+  - The **Harvester** cuts what is ripe and sows it again in the same tick out of the harvest.
+    A tree comes down whole and a sapling stands where its lowest log was.
+  - The **Arc Pylon**, two blocks tall, throws arcs that jump from mob to mob. Drops go into
+    its slots and the experience into its tank as Liquid Experience, which a click drinks.
+    Hostile mobs only until its button says all, and never a player, a pet, a young animal or
+    a mob with a name tag.
 - **Surge Bank** (energy storage) — **Built.** A capacitor bank with monstrous
   I/O and a slight idle leak. Exists to catch lightning. It is a multiblock
   without the ceremony: banks that touch pool what they hold, so a wall of them

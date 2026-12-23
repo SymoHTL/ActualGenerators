@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.BenchStations;
 import dev.symo.actualgenerators.gametest.ShowroomMods;
 import dev.symo.actualgenerators.gametest.ShowroomPlants;
+import dev.symo.actualgenerators.gametest.ShowroomWorld;
 import dev.symo.actualgenerators.gametest.ShowroomStations;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -68,7 +69,8 @@ import java.util.concurrent.CompletableFuture;
  * kind it takes ({@link ShowroomStations.Base}), and the Geothermal Tap in a room at the bottom
  * of the world on a chunk's heat pocket, its power on the same network
  * ({@link ShowroomStations.Tap}). South-east of the base the five plants run on its power
- * ({@link ShowroomPlants}). The gametest {@code theShowroomRunsOnItsOwn} builds the same three and
+ * ({@link ShowroomPlants}), and west of it stand the machines that work an area ({@link ShowroomWorld}).
+ * The gametest {@code theShowroomRunsOnItsOwn} builds the same four and
  * sees every machine of them work with nothing of ours helping. South of the base, the other
  * mods' rigs of the click list stand on the base's power and stock ({@link ShowroomMods}); the
  * {@code -Pcompat} gametest {@code theShowroomsModsRunOnTheirOwn} builds all three and also pulls
@@ -104,8 +106,9 @@ public final class Showroom {
     private static final String BASE = "base";
     private static final String TAP = "tap";
     private static final String PLANTS = "plants";
+    private static final String WORLD = "world";
     private static final String MODS = "mods";
-    private static final List<String> PLACES = List.of(BASE, TAP, PLANTS, MODS);
+    private static final List<String> PLACES = List.of(BASE, TAP, PLANTS, WORLD, MODS);
     /** Ticks the mods area's chunks tick before its last step: the other mods' blocks have ticked once. */
     private static final int FINISH_AFTER = 5;
     /** From the spawn to the base's front. */
@@ -320,7 +323,10 @@ public final class Showroom {
         ShowroomMods mods = new ShowroomMods(base);
         String modsMissing = mods.unavailable();
         Area modsArea = Area.of(ShowroomMods.originBeside(new BlockPos(left, 0, front), baseSize), mods.claim());
-        Area withPlants = baseArea.with(plantsArea.minX(), plantsArea.minZ()).with(plantsArea.maxX(), plantsArea.maxZ());
+        ShowroomWorld world = new ShowroomWorld(base);
+        Area worldArea = Area.of(ShowroomWorld.originBeside(new BlockPos(left, 0, front)), world.claim());
+        Area withPlants = baseArea.with(plantsArea.minX(), plantsArea.minZ()).with(plantsArea.maxX(), plantsArea.maxZ())
+                .with(worldArea.minX(), worldArea.minZ()).with(worldArea.maxX(), worldArea.maxZ());
         Area built = modsMissing != null ? withPlants
                 : withPlants.with(modsArea.minX(), modsArea.minZ()).with(modsArea.maxX(), modsArea.maxZ());
 
@@ -391,6 +397,21 @@ public final class Showroom {
                 NEWS.add("showroom: the plants could not be built: " + thrown.getMessage());
             }
         }
+        if (base.network() == null) {
+            NEWS.add("showroom: the machines that work an area are not built either: they stand on the base's network.");
+        } else {
+            BlockPos worldOrigin = ShowroomWorld.originBeside(baseOrigin);
+            try {
+                world.build(level, worldOrigin);
+                BlockPos view = worldOrigin.offset(world.viewpoint());
+                places.setProperty(WORLD, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0, 30, true).write());
+                NEWS.add("showroom: the Block Shifter, the Harvester and the Arc Pylon stand west of the base (/showroom go world);"
+                        + " the Pump is among the plants.");
+            } catch (RuntimeException thrown) {
+                LOGGER.error("[showroom] NOT_RUN the machines that work an area could not be built", thrown);
+                NEWS.add("showroom: the machines that work an area could not be built: " + thrown.getMessage());
+            }
+        }
         if (modsMissing != null) {
             LOGGER.error("[showroom] NOT_RUN the mods area {}", modsMissing);
             NEWS.add("showroom: the other mods' rigs are not built: the area " + modsMissing + ".");
@@ -416,10 +437,10 @@ public final class Showroom {
             write(markerFile, places);
         }
         holdUntilLit(level, changedChunks, started);
-        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, plants {}, mods area {}; floor y {}, {} blocks of ground changed; {} ms",
+        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, plants {}, world machines {}, mods area {}; floor y {}, {} blocks of ground changed; {} ms",
                 base.standing() ? "standing" : "NOT standing", baseOrigin.toShortString(),
                 tap.standing() ? "standing" : "NOT standing", tapOrigin == null ? "-" : tapOrigin.toShortString(),
-                plants.standing() ? "standing" : "NOT standing", mods.standing() ? "standing" : "NOT standing", floor, changed, (System.nanoTime() - started) / 1_000_000);
+                plants.standing() ? "standing" : "NOT standing", world.standing() ? "standing" : "NOT standing", mods.standing() ? "standing" : "NOT standing", floor, changed, (System.nanoTime() - started) / 1_000_000);
     }
 
     /**

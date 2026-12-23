@@ -418,6 +418,9 @@ public final class CraftingTests {
                 if (tapWaitsFor() == null) {
                     grew |= fluids.add(ModFluids.THERMAL_BRINE.source().get());
                 }
+                if (has(ModItems.ARC_PYLON.get())) {
+                    grew |= fluids.add(ModFluids.LIQUID_EXPERIENCE.source().get());
+                }
                 // A fluid had fills a bucket; a bucket had is its fluid.
                 for (Fluid fluid : List.copyOf(fluids)) {
                     Item bucket = fluid.getBucket();
@@ -470,6 +473,9 @@ public final class CraftingTests {
             }
             if (fluid.isSame(ModFluids.THERMAL_BRINE.source().get())) {
                 ways.add("the tap " + tapWaitsFor());
+            }
+            if (fluid.isSame(ModFluids.LIQUID_EXPERIENCE.source().get())) {
+                ways.add("needs the Arc Pylon, which cannot be had");
             }
             return ways.isEmpty() ? "nothing makes it" : String.join("; ", ways);
         }

@@ -1,0 +1,73 @@
+package dev.symo.actualgenerators.menu;
+
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/** The Pump's window: its tank, and while it drains a pool the block it leaves in the hole. */
+public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
+    private static final int FILL_SLOT = 0;
+
+    public PumpMenu(int containerId, Inventory playerInventory, PumpBlockEntity machine) {
+        this(containerId, playerInventory, machine, new AreaData<>(machine));
+    }
+
+    public PumpMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
+        this(containerId, playerInventory, read(PumpBlockEntity.class, playerInventory, extraData),
+                new SimpleContainerData(AREA_DATA_SIZE));
+    }
+
+    private PumpMenu(int containerId, Inventory playerInventory, PumpBlockEntity machine, ContainerData data) {
+        super(ModMenus.PUMP.get(), containerId, playerInventory, machine, data);
+    }
+
+    @Override
+    protected void addMachineSlots() {
+        addSlot(new WorkSlot(machine.fillHandler(), 0, 44, 37, () -> mode() == PumpBlockEntity.DRAIN));
+    }
+
+    @Override
+    protected int machineSlotCount() {
+        return 1;
+    }
+
+    @Override
+    protected Block machineBlock() {
+        return ModBlocks.PUMP.get();
+    }
+
+    @Override
+    public boolean hasProgressArrow() {
+        return true;
+    }
+
+    @Override
+    protected List<Icons.Icon> modeIcons() {
+        return List.of(Icons.ENDLESS, Icons.DRAIN);
+    }
+
+    @Override
+    @Nullable
+    public Hint hint(Slot slot) {
+        return slot.index == FILL_SLOT
+                ? new Hint(Items.COBBLESTONE.getDefaultInstance(), Component.translatable("gui.actualgenerators.pump.fill"))
+                : null;
+    }
+
+    @Override
+    public List<Component> readoutLines() {
+        return List.of(areaLine(), Component.empty(),
+                Component.translatable("gui.actualgenerators.output", TextWidth.number(Math.abs(energyRate()))));
+    }
+}

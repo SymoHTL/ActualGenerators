@@ -33,6 +33,13 @@ The game's text is in English and German; the guide is in English.
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   five **Flux Crystals** (Lead, Nickel, Silver, Lithium and Darmstadtium, each made out of two of
   the one before and four times its size and rate) and the **Flux Coupler**.
+- Four machines that work in a box of the world, its size and offset set for each axis and drawn
+  in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
+  Silk Touch or Fortune book), the **Pump** (draws from a pool that never runs dry and leaves it, or
+  drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
+  tick, fells whole trees and replants them) and the **Arc Pylon** (arcs that jump from mob to mob,
+  drops into its slots, experience into its tank as Liquid Experience). A tier makes their area
+  larger, up to 33 blocks an edge; the upgrades make them faster.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.
@@ -41,7 +48,8 @@ The game's text is in English and German; the guide is in English.
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
-  the crusher on the first, the Electric Blast Furnace and both plants on the third, the Growth
+  the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
+  the Electric Blast Furnace and both plants on the third, the Growth
   Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
