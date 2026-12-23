@@ -8,6 +8,7 @@ config client overlay.lines boolean
 config client overlay.pads boolean
 config client overlay.reach boolean
 config client overlay.throughWalls boolean
+config client sounds.machineVolume int
 config client storm.bolts boolean
 config client storm.cloud boolean
 config client storm.rain boolean
@@ -510,6 +511,21 @@ minecraft:recipe_type actualgenerators:drilling
 minecraft:recipe_type actualgenerators:growing
 minecraft:recipe_type actualgenerators:reacting
 minecraft:recipe_type actualgenerators:refining
+minecraft:sound_event actualgenerators:chamber.crack
+minecraft:sound_event actualgenerators:chamber.work
+minecraft:sound_event actualgenerators:collider.beam
+minecraft:sound_event actualgenerators:collider.strike
+minecraft:sound_event actualgenerators:crusher.work
+minecraft:sound_event actualgenerators:electric_furnace.work
+minecraft:sound_event actualgenerators:furnace.breath
+minecraft:sound_event actualgenerators:machine.hum
+minecraft:sound_event actualgenerators:multiblock.forms
+minecraft:sound_event actualgenerators:plant.bubble
+minecraft:sound_event actualgenerators:rig.clank
+minecraft:sound_event actualgenerators:rig.work
+minecraft:sound_event actualgenerators:tesla.work
+minecraft:sound_event actualgenerators:tool.link
+minecraft:sound_event actualgenerators:tool.unlink
 neoforge:fluid_type actualgenerators:corium
 neoforge:fluid_type actualgenerators:drilling_mud
 neoforge:fluid_type actualgenerators:ethanol

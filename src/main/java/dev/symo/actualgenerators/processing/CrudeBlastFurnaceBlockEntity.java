@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.processing;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.registry.ModSounds;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -210,6 +212,11 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
 
     public boolean lit() {
         return fuelPool > 0 || !pending.isEmpty();
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.FURNACE_BREATH, 0.5F);
     }
 
     @Override

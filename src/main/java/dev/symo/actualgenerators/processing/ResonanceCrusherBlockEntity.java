@@ -10,10 +10,12 @@ import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -63,6 +65,9 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     private static final String KEY_TUNED = "Tuned";
     private static final String KEY_LOT = "Lot";
     private static final String KEY_WORKING_ON = "WorkingOn";
+    /** What the lowest frequency sounds at, and the highest: an octave. */
+    public static final float LOWEST_PITCH = 0.71F;
+    public static final float HIGHEST_PITCH = 1.41F;
 
     /** Both slots grow with the batch; see {@link MachineItemHandler} for why a slot is not a stack. */
     private final MachineItemHandler inputs = new MachineItemHandler(1, this::inputSlotLimit, this::slotChanged);
@@ -194,6 +199,11 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     }
 
     @Override
+    public WorkSound workSound() {
+        return pitchedAt(frequency());
+    }
+
+    @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
         RecipeHolder<CrushingRecipe> holder = recipeFor(level, inputs.getStackInSlot(0));
         if (holder == null) {
@@ -314,6 +324,12 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     public int frequency() {
         RecipeHolder<CrushingRecipe> holder = loadedRecipe();
         return holder == null ? 0 : CrushingRecipe.frequencyOf(holder.id());
+    }
+
+    /** The crusher at a frequency: each material rings at its own, 0 (nothing loaded) at the middle. */
+    public static WorkSound pitchedAt(int frequency) {
+        WorkSound sound = WorkSound.of(ModSounds.CRUSHER_WORK, 0.6F);
+        return frequency <= 0 ? sound : sound.at(CrushingRecipe.shareOf(frequency), LOWEST_PITCH, HIGHEST_PITCH);
     }
 
     /** The batch the current operation would run at, for the readout. */

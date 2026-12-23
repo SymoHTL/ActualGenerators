@@ -3588,7 +3588,7 @@ public final class LogicPadTests {
     }
 
     /** The picker the last click opened. */
-    private static NetworkPickerMenu picker(GameTestHelper helper, ServerPlayer player) {
+    static NetworkPickerMenu picker(GameTestHelper helper, ServerPlayer player) {
         if (player.containerMenu instanceof NetworkPickerMenu picker) {
             return picker;
         }
@@ -3597,7 +3597,7 @@ public final class LogicPadTests {
     }
 
     /** The pad window the last click opened. */
-    private static LogicPadMenu padWindow(GameTestHelper helper, ServerPlayer player) {
+    static LogicPadMenu padWindow(GameTestHelper helper, ServerPlayer player) {
         if (player.containerMenu instanceof LogicPadMenu menu) {
             return menu;
         }
@@ -3606,7 +3606,7 @@ public final class LogicPadTests {
     }
 
     /** Clicks the named network in the open picker. */
-    private static void pick(GameTestHelper helper, ServerPlayer player, String name) {
+    static void pick(GameTestHelper helper, ServerPlayer player, String name) {
         NetworkPickerMenu picker = picker(helper, player);
         List<LinkNetworkManager.Summary> choices = picker.choices();
         for (int index = 0; index < choices.size(); index++) {

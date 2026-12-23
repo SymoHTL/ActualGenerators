@@ -8,12 +8,14 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModSounds;
 import dev.symo.actualgenerators.registry.ModTags;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -272,6 +274,11 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     public double progressFraction() {
         return duration > 0 ? progress / (double) duration : 0;
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.FURNACE_BREATH, 0.5F);
     }
 
     @Override

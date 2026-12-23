@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
@@ -18,6 +19,7 @@ import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.registry.ModSounds;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -393,6 +395,11 @@ public class ElectricBlastFurnaceBlockEntity extends MultiblockControllerBlockEn
     @Override
     public double progressFraction() {
         return lot > 0 ? shareDone(progress) : 0;
+    }
+
+    @Override
+    public WorkSound workSound() {
+        return WorkSound.of(ModSounds.ELECTRIC_FURNACE_WORK, 0.7F);
     }
 
     @Override

@@ -7,6 +7,7 @@ import java.util.List;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
+import dev.symo.actualgenerators.logistics.LinkSound;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
+import java.util.UUID;
 
 /**
  * A buffer with a network attached: how much it holds, how many pads it is paying for, the
@@ -164,7 +166,9 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         }
         if (id == BUTTON_NETWORK_LEAVE) {
             if (machine.getLevel() instanceof ServerLevel level) {
+                UUID before = machine.networkId();
                 LinkNetworkManager.get(level.getServer()).leaveInjector(machine);
+                LinkSound.answer(level, machine.getBlockPos(), before, machine.networkId());
             }
             return true;
         }
