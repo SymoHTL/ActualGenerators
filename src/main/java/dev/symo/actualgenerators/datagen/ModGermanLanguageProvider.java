@@ -909,6 +909,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.build.nothing", "Nichts mehr zu bauen");
         add("message.actualgenerators.build.rebuild", "Umbau: %s ab, %s auf");
         add("message.actualgenerators.build.refused", "Du darfst dort nicht bauen");
+        add("message.actualgenerators.build.outside", "Ein Teil läge außerhalb der Welt: Controller versetzen oder kleiner bauen");
         add("message.actualgenerators.build.standing", "Es steht; der Reiter Größe bringt es auf die neue Größe");
         add("message.actualgenerators.build.started", "Baue %s Blöcke");
         add("message.actualgenerators.build.started.one", "Baue %s Block");
