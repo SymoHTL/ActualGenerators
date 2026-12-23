@@ -132,6 +132,8 @@ public final class BillTests {
             Map.entry("impact_dynamo", 1), Map.entry("spawner_siphon", 1),
             Map.entry("enchantment_combustor", 1), Map.entry("crystal_charger", 1),
             Map.entry("energy_injector", 1),
+            Map.entry("block_shifter", 1), Map.entry("harvester", 1), Map.entry("pump", 1),
+            Map.entry("arc_pylon", 3),
             Map.entry("electric_blast_furnace", 2), Map.entry("refinery", 2), Map.entry("chemical_reactor", 2),
             // The chamber grows in the tap's brine, the rig stands on the Annihilation Furnace's
             // casing, and the ring takes what both of them bring.

@@ -13,6 +13,10 @@ import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -120,6 +124,30 @@ public final class SpeedSwapTests {
         EnergyBalanceTests.Rig rig = EnergyBalanceTests.resonanceCrusher(helper, MACHINE);
         swap(helper, "resonance_crusher", rig, MachineBlockEntity::progressFraction,
                 machine -> machine.ticksForOperation(((ResonanceCrusherBlockEntity) machine).baseTicksPerOperation()));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void blockShifterKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        swap(helper, "block_shifter", WorldMachineRigs.blockShifter(helper, MACHINE), MachineBlockEntity::progressFraction,
+                machine -> machine.ticksForOperation(((BlockShifterBlockEntity) machine).baseTicks()));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void harvesterKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        swap(helper, "harvester", WorldMachineRigs.harvester(helper, MACHINE, true), MachineBlockEntity::progressFraction,
+                machine -> machine.ticksForOperation(((HarvesterBlockEntity) machine).baseTicks()));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void pumpKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        swap(helper, "pump", WorldMachineRigs.pump(helper, MACHINE, true), MachineBlockEntity::progressFraction,
+                machine -> machine.ticksForOperation(((PumpBlockEntity) machine).baseTicks()));
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void arcPylonKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
+        swap(helper, "arc_pylon", WorldMachineRigs.arcPylon(helper, MACHINE), MachineBlockEntity::progressFraction,
+                machine -> machine.ticksForOperation(((ArcPylonBlockEntity) machine).baseTicks()));
     }
 
     /** The graze towards the next meal: its gauge is the window's, not the arrow. */

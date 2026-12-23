@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.item;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -46,7 +47,7 @@ public class LinkUpgradeItem extends Item {
     public InteractionResult useOn(UseOnContext context) {
         Player player = context.getPlayer();
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
+        BlockPos pos = MachineBlock.clicked(context);
         if (player == null || !player.isSecondaryUseActive()) {
             return InteractionResult.PASS;
         }

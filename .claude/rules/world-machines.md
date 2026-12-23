@@ -1,0 +1,56 @@
+---
+paths:
+  - "src/main/java/**/world/**"
+  - "src/main/java/**/menu/AreaMachineMenu.java"
+  - "src/main/java/**/menu/BlockShifterMenu.java"
+  - "src/main/java/**/menu/PumpMenu.java"
+  - "src/main/java/**/menu/HarvesterMenu.java"
+  - "src/main/java/**/menu/ArcPylonMenu.java"
+  - "src/main/java/**/client/Area*.java"
+  - "src/main/java/**/client/ArcRenderer.java"
+  - "src/main/java/**/gametest/AreaMachineTests.java"
+  - "src/main/java/**/gametest/WorldMachineRigs.java"
+  - "src/main/java/**/gametest/BlockShifterTests.java"
+  - "src/main/java/**/gametest/PumpTests.java"
+  - "src/main/java/**/gametest/HarvesterTests.java"
+  - "src/main/java/**/gametest/ArcPylonTests.java"
+---
+
+# Machines that work in the world
+
+The Block Shifter, the Pump, the Harvester and the Arc Pylon. Code map: `knowledge/world-machines.md`. Symo's picks:
+`design/world-storage-tools.md`, sections 5 to 8. The chassis, the energy and the walkers a new machine has to pass
+are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`.claude/rules/saves.md`).
+
+- **The tier sets how large the area may be, the upgrades how fast it is worked.** `maxBatch()` and
+  `ticksForOperation` do not read the tier here. An area too wide for the tier is worked as wide as the tier allows
+  and kept as it was set. Gates: `AreaMachineTests.aTierMakesTheAreaLargerAndNothingFaster`,
+  `AreaMachineTests.anAreaIsThereAgainWhenItsTierComesBack`.
+- **A new one that looks for blocks is a `SearchingMachineBlockEntity`**: it looks a slice a tick (`positionsPerTick`),
+  skips a section whose palette holds nothing it wants, and sleeps after a pass that found nothing until `AreaWatch`
+  says that something in its box changed. Never a pass of its own on a timer shorter than `lookAgainTicks`. Gates:
+  the `[perf]` row of `AreaMachineTests.theLargestAreaIsLookedThroughInTwoSeconds`,
+  `BlockShifterTests.aBlockSetIntoItsAreaWakesIt`, `HarvesterTests.aCropThatRipensIsCutAtOnce`,
+  `AreaMachineTests.aMachineThatGoesLetsGoOfItsArea`.
+- **A position is looked at again when its operation ends**, and what is gone by then is left out, not paid out. Gates:
+  `BlockShifterTests.aBlockSomebodyElseTookMeanwhileIsNotInItsSlotsToo` and its siblings in `HarvesterTests` and
+  `PumpTests`.
+- **What a machine takes goes into its own slots or tank or stays where it is**: full, it stands still and says so,
+  and nothing is thrown on the ground. The one exception is a pylon's full tank, whose orbs lie there. Gates:
+  `BlockShifterTests.withFullSlotsTheBlockStaysAndGoesOnceThereIsRoom`,
+  `HarvesterTests.withFullSlotsTheCropStaysRipe`, `PumpTests.withoutRoomInItsTankTheSourceStays`,
+  `ArcPylonTests.withFullSlotsItStrikesNobodyAndGoesOnOnceThereIsRoom`.
+- **Pump takes nothing from a pool that would run dry**: "Pump" draws from a source the game puts back (2x2, three in a
+  row) or from a pool of more than `endlessPoolSources` sources and leaves the world as it was; only "Drain" takes a
+  source away, and it asks the claim. Gates: `PumpTests.aPoolThatWouldRunDryIsLeftAlone`,
+  `PumpTests.pumpAsksNobody`, `PumpTests.drainTakesNothingItsPlacerMayNotTake`.
+- **The Harvester sows out of the harvest, in the same tick** (`HarvesterTests.whatIsRipeIsCutAndSownAgainOutOfTheHarvest`),
+  and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`).
+- **An arc never strikes a player, a tame, a young or a named mob**, whatever the button says. Gate:
+  `ArcPylonTests.itStrikesOnlyWhomItsButtonSays`.
+- **A machine two blocks tall has one block entity, in its foot.** Every click, tool and break on the other half goes
+  through `MachineBlock.mainPosOf` / `clicked`, never `getBlockEntity(clicked position)`. Gates:
+  `ArcPylonTests.everyToolReachesThePylonThroughItsBall`, `ArcPylonTests.brokenAtEitherHalfItIsGoneAndGivesOneItem`,
+  `ArcPylonTests.onePlacesBothHalvesOrNone`. HAZARD: Jade's half of it (`atItsMainBlock`) runs only in a client.
+- **A test of drops keeps the mob a block from the pylon**: what falls flies off with a random push, and at the edge
+  of the area it can land outside it.

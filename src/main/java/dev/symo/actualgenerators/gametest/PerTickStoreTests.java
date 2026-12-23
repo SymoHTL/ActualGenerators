@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,17 +27,22 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Power, items and fluids moved by a machine's own pass into, or out of, a store that takes or
@@ -81,6 +87,82 @@ public final class PerTickStoreTests {
     @GameTest(template = FIELD, timeoutTicks = SETTLE + WINDOW + 40)
     public static void everyFaceThatPullsDrainsACableAtTheCablesRate(GameTestHelper helper) {
         everyFace(helper, false);
+    }
+
+    /**
+     * Every one-block machine of ours with a tank, found by the same walk, pushes what is in it
+     * into a pipe under it that takes a bucket a tick: the pass that moves a machine's own fluid.
+     */
+    @GameTest(template = FIELD, timeoutTicks = SETTLE + WINDOW + 40)
+    public static void everyTankThatPushesFillsAPipeAtThePipesRate(GameTestHelper helper) {
+        everyTank(helper, true);
+    }
+
+    /** The same for a face set to pull, its tank held empty. */
+    @GameTest(template = FIELD, timeoutTicks = SETTLE + WINDOW + 40)
+    public static void everyTankThatPullsDrainsAPipeAtThePipesRate(GameTestHelper helper) {
+        everyTank(helper, false);
+    }
+
+    /** One-block machines with a tank, as the registry held them on 2026-12-23: the Pump and the Arc Pylon. */
+    private static final int TANKS = 2;
+
+    private static void everyTank(GameTestHelper helper, boolean push) {
+        Map<String, ForeignInventories.Pipe> pipes = new LinkedHashMap<>();
+        Map<String, Long> mark = new HashMap<>();
+        List<Runnable> hold = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (var entry : ModBlocks.BLOCKS.getEntries()) {
+                        if (!(entry.get() instanceof MachineBlock)) {
+                            continue;
+                        }
+                        BlockPos at = new BlockPos(1 + 3 * (pipes.size() % PER_ROW), 2, 2 + 3 * (pipes.size() / PER_ROW));
+                        helper.setBlock(at, entry.get());
+                        if (!(helper.getBlockEntity(at) instanceof MachineBlockEntity machine)
+                                || machine instanceof MultiblockControllerBlockEntity || machine instanceof HatchBlockEntity
+                                || machine.fluidsForSide(null) == null) {
+                            helper.setBlock(at, Blocks.AIR);
+                            continue;
+                        }
+                        IFluidHandler tank = machine.fluidsForSide(null);
+                        FluidStack fluid = Stream.of(Fluids.WATER, ModFluids.LIQUID_EXPERIENCE.source().get())
+                                .map(kind -> new FluidStack(kind, 1)).filter(kind -> tank.isFluidValid(0, kind)).findFirst().orElseThrow();
+                        pipes.put(entry.getId().getPath(), ForeignInventories.install(helper, at.below(),
+                                new ForeignInventories.Pipe(helper.getLevel()::getGameTime, PIPE, push ? FluidStack.EMPTY : fluid)));
+                        machine.sideConfig().set(TransferKind.FLUID, RelativeSide.BOTTOM, push ? IoMode.OUTPUT : IoMode.INPUT);
+                        machine.sideConfig().setAuto(TransferKind.FLUID, push, true);
+                        hold.add(() -> {
+                            if (push) {
+                                tank.fill(fluid.copyWithAmount(Integer.MAX_VALUE), IFluidHandler.FluidAction.EXECUTE);
+                            } else {
+                                tank.drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
+                            }
+                        });
+                    }
+                    hold.forEach(Runnable::run);
+                })
+                .thenExecuteFor(SETTLE, () -> hold.forEach(Runnable::run))
+                .thenExecute(() -> pipes.forEach((name, pipe) -> mark.put(name, pipe.received + pipe.given)))
+                .thenExecuteFor(WINDOW, () -> hold.forEach(Runnable::run))
+                .thenExecute(() -> {
+                    List<String> under = new ArrayList<>();
+                    pipes.forEach((name, pipe) -> {
+                        double moved = (pipe.received + pipe.given - mark.get(name)) / (double) WINDOW;
+                        String row = String.format(Locale.ROOT, "%s by its own %s, a pipe of %,d mB/t: %,.0f mB/t (%.0f %%)",
+                                name, push ? "push" : "pull", PIPE, moved, 100 * moved / PIPE);
+                        LOG.info("[cable] {}", row);
+                        if (moved < PipeBenchmark.HELD * PIPE) {
+                            under.add(row);
+                        }
+                    });
+                    helper.assertTrue(pipes.size() >= TANKS, "the walk found " + pipes.size()
+                            + " machines with a tank, where there are " + TANKS);
+                    helper.assertTrue(under.isEmpty(), "under " + Math.round(PipeBenchmark.HELD * 100)
+                            + " % of a pipe that takes a tick's worth a tick, the fluid pass is the cap "
+                            + "(MachineBlockEntity.autoIoFluids): " + String.join("; ", under));
+                })
+                .thenSucceed();
     }
 
     private static void everyFace(GameTestHelper helper, boolean push) {

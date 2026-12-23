@@ -23,6 +23,21 @@ config server annihilation_furnace.maxSize int
 config server annihilation_furnace.minEnergyPerBlock long
 config server annihilation_furnace.minHeight int
 config server annihilation_furnace.ticksPerOperation int
+config server arc_pylon.capacity long
+config server arc_pylon.damage int
+config server arc_pylon.energyTier int
+config server arc_pylon.experienceMillibuckets int
+config server arc_pylon.keptPerJumpPermille int
+config server arc_pylon.mobsPerArc int
+config server arc_pylon.tank int
+config server arc_pylon.ticksPerOperation int
+config server arc_pylon.transferRate int
+config server block_shifter.blocksPerBook int
+config server block_shifter.capacity long
+config server block_shifter.energyTier int
+config server block_shifter.learnMultiplier int
+config server block_shifter.ticksPerOperation int
+config server block_shifter.transferRate int
 config server chemical_reactor.capacityPerInteriorBlock long
 config server chemical_reactor.energyPerOperationTick int
 config server chemical_reactor.energyTier int
@@ -71,6 +86,12 @@ config server growth_chamber.energyTier int
 config server growth_chamber.quietRadius int
 config server growth_chamber.shakeIntervalTicks int
 config server growth_chamber.shakePercent int
+config server harvester.capacity long
+config server harvester.energyTier int
+config server harvester.mostLogs int
+config server harvester.ticksPerOperation int
+config server harvester.transferRate int
+config server harvester.treeBlocksPerTick int
 config server hydrostatic_generator.capacity long
 config server hydrostatic_generator.columnRecheckTicks int
 config server hydrostatic_generator.energyPerColumnBlock int
@@ -137,6 +158,12 @@ config server photovore.radius int
 config server photovore.richPermille int
 config server photovore.scanIntervalTicks int
 config server photovore.transferRate int
+config server pump.capacity long
+config server pump.endlessPoolSources int
+config server pump.energyTier int
+config server pump.tank int
+config server pump.ticksPerOperation int
+config server pump.transferRate int
 config server refinery.capacityPerInteriorBlock long
 config server refinery.energyPerOperationTick int
 config server refinery.energyTier int
@@ -168,11 +195,18 @@ config server tesla_array.stormSeedEnergy long
 config server tesla_array.stormSeedSize int
 config server tesla_array.stormSeedWater int
 config server tesla_array.stormTicks int
+config server world_machines.areaEdgePerTier list
+config server world_machines.collectTicks int
+config server world_machines.lookAgainTicks int
+config server world_machines.positionsPerTick int
+config server world_machines.refusedAgainTicks int
 minecraft:block actualgenerators:aluminum_block
 minecraft:block actualgenerators:annihilation_furnace
+minecraft:block actualgenerators:arc_pylon
 minecraft:block actualgenerators:bauxite_ore
 minecraft:block actualgenerators:beam_magnet
 minecraft:block actualgenerators:beam_tube
+minecraft:block actualgenerators:block_shifter
 minecraft:block actualgenerators:capacitance_cage
 minecraft:block actualgenerators:chemical_reactor
 minecraft:block actualgenerators:constantan_heating_coil
@@ -217,6 +251,7 @@ minecraft:block actualgenerators:gold_fluid_output_hatch
 minecraft:block actualgenerators:gold_item_input_hatch
 minecraft:block actualgenerators:gold_item_output_hatch
 minecraft:block actualgenerators:growth_chamber
+minecraft:block actualgenerators:harvester
 minecraft:block actualgenerators:hydrostatic_generator
 minecraft:block actualgenerators:impact_dynamo
 minecraft:block actualgenerators:iron_energy_input_hatch
@@ -229,6 +264,7 @@ minecraft:block actualgenerators:item_input_hatch
 minecraft:block actualgenerators:item_output_hatch
 minecraft:block actualgenerators:lead_block
 minecraft:block actualgenerators:lead_ore
+minecraft:block actualgenerators:liquid_experience
 minecraft:block actualgenerators:logic_pad
 minecraft:block actualgenerators:machine_casing
 minecraft:block actualgenerators:netherite_energy_input_hatch
@@ -243,6 +279,7 @@ minecraft:block actualgenerators:particle_collider
 minecraft:block actualgenerators:photovore
 minecraft:block actualgenerators:polymer_decking
 minecraft:block actualgenerators:pressure_casing
+minecraft:block actualgenerators:pump
 minecraft:block actualgenerators:raw_bauxite_block
 minecraft:block actualgenerators:raw_lead_block
 minecraft:block actualgenerators:raw_nickel_block
@@ -272,6 +309,8 @@ minecraft:block actualgenerators:ultimate_item_input_hatch
 minecraft:block actualgenerators:ultimate_item_output_hatch
 minecraft:block actualgenerators:wolframite_ore
 minecraft:block_entity_type actualgenerators:annihilation_furnace
+minecraft:block_entity_type actualgenerators:arc_pylon
+minecraft:block_entity_type actualgenerators:block_shifter
 minecraft:block_entity_type actualgenerators:chemical_reactor
 minecraft:block_entity_type actualgenerators:corrosion_cell
 minecraft:block_entity_type actualgenerators:crude_blast_furnace
@@ -282,12 +321,14 @@ minecraft:block_entity_type actualgenerators:enchantment_combustor
 minecraft:block_entity_type actualgenerators:energy_injector
 minecraft:block_entity_type actualgenerators:geothermal_tap
 minecraft:block_entity_type actualgenerators:growth_chamber
+minecraft:block_entity_type actualgenerators:harvester
 minecraft:block_entity_type actualgenerators:hatch
 minecraft:block_entity_type actualgenerators:hydrostatic_generator
 minecraft:block_entity_type actualgenerators:impact_dynamo
 minecraft:block_entity_type actualgenerators:logic_pad
 minecraft:block_entity_type actualgenerators:particle_collider
 minecraft:block_entity_type actualgenerators:photovore
+minecraft:block_entity_type actualgenerators:pump
 minecraft:block_entity_type actualgenerators:refinery
 minecraft:block_entity_type actualgenerators:resonance_crusher
 minecraft:block_entity_type actualgenerators:spawner_siphon
@@ -295,6 +336,7 @@ minecraft:block_entity_type actualgenerators:surge_bank
 minecraft:block_entity_type actualgenerators:tesla_array
 minecraft:creative_mode_tab actualgenerators:main
 minecraft:data_component_type actualgenerators:active
+minecraft:data_component_type actualgenerators:blocks_left
 minecraft:data_component_type actualgenerators:calibrations
 minecraft:data_component_type actualgenerators:energy
 minecraft:data_component_type actualgenerators:filter
@@ -312,6 +354,8 @@ minecraft:fluid actualgenerators:ethanol
 minecraft:fluid actualgenerators:ethanol_flowing
 minecraft:fluid actualgenerators:ethylene
 minecraft:fluid actualgenerators:ethylene_flowing
+minecraft:fluid actualgenerators:liquid_experience
+minecraft:fluid actualgenerators:liquid_experience_flowing
 minecraft:fluid actualgenerators:thermal_brine
 minecraft:fluid actualgenerators:thermal_brine_flowing
 minecraft:fluid actualgenerators:thermal_sludge
@@ -320,9 +364,11 @@ minecraft:item actualgenerators:aluminum_block
 minecraft:item actualgenerators:aluminum_dust
 minecraft:item actualgenerators:aluminum_ingot
 minecraft:item actualgenerators:annihilation_furnace
+minecraft:item actualgenerators:arc_pylon
 minecraft:item actualgenerators:bauxite_ore
 minecraft:item actualgenerators:beam_magnet
 minecraft:item actualgenerators:beam_tube
+minecraft:item actualgenerators:block_shifter
 minecraft:item actualgenerators:calcite_blend
 minecraft:item actualgenerators:calcite_dust
 minecraft:item actualgenerators:capacitance_cage
@@ -383,6 +429,7 @@ minecraft:item actualgenerators:gold_item_output_hatch
 minecraft:item actualgenerators:gold_tier_upgrade
 minecraft:item actualgenerators:growth_chamber
 minecraft:item actualgenerators:hammer
+minecraft:item actualgenerators:harvester
 minecraft:item actualgenerators:hydrostatic_generator
 minecraft:item actualgenerators:impact_dynamo
 minecraft:item actualgenerators:iron_dust
@@ -402,6 +449,7 @@ minecraft:item actualgenerators:lead_ingot
 minecraft:item actualgenerators:lead_ore
 minecraft:item actualgenerators:link_range_upgrade
 minecraft:item actualgenerators:linking_tool
+minecraft:item actualgenerators:liquid_experience_bucket
 minecraft:item actualgenerators:lithium_carbonate
 minecraft:item actualgenerators:lithium_flux_crystal
 minecraft:item actualgenerators:logic_pad
@@ -425,6 +473,7 @@ minecraft:item actualgenerators:photovore
 minecraft:item actualgenerators:polymer
 minecraft:item actualgenerators:polymer_decking
 minecraft:item actualgenerators:pressure_casing
+minecraft:item actualgenerators:pump
 minecraft:item actualgenerators:raw_bauxite
 minecraft:item actualgenerators:raw_bauxite_block
 minecraft:item actualgenerators:raw_lead
@@ -474,6 +523,8 @@ minecraft:item actualgenerators:unbound_link_card
 minecraft:item actualgenerators:wolframite_ore
 minecraft:item actualgenerators:wrench
 minecraft:menu actualgenerators:annihilation_furnace
+minecraft:menu actualgenerators:arc_pylon
+minecraft:menu actualgenerators:block_shifter
 minecraft:menu actualgenerators:chemical_reactor
 minecraft:menu actualgenerators:corrosion_cell
 minecraft:menu actualgenerators:crude_blast_furnace
@@ -486,6 +537,7 @@ minecraft:menu actualgenerators:filter
 minecraft:menu actualgenerators:flux_coupler
 minecraft:menu actualgenerators:geothermal_tap
 minecraft:menu actualgenerators:growth_chamber
+minecraft:menu actualgenerators:harvester
 minecraft:menu actualgenerators:hatch
 minecraft:menu actualgenerators:hydrostatic_generator
 minecraft:menu actualgenerators:impact_dynamo
@@ -494,6 +546,7 @@ minecraft:menu actualgenerators:network_overview
 minecraft:menu actualgenerators:network_picker
 minecraft:menu actualgenerators:particle_collider
 minecraft:menu actualgenerators:photovore
+minecraft:menu actualgenerators:pump
 minecraft:menu actualgenerators:redstone_hatch
 minecraft:menu actualgenerators:refinery
 minecraft:menu actualgenerators:resonance_crusher
@@ -521,6 +574,7 @@ neoforge:fluid_type actualgenerators:corium
 neoforge:fluid_type actualgenerators:drilling_mud
 neoforge:fluid_type actualgenerators:ethanol
 neoforge:fluid_type actualgenerators:ethylene
+neoforge:fluid_type actualgenerators:liquid_experience
 neoforge:fluid_type actualgenerators:thermal_brine
 neoforge:fluid_type actualgenerators:thermal_sludge
 state actualgenerators:annihilation_furnace facing=east
@@ -529,6 +583,12 @@ state actualgenerators:annihilation_furnace facing=south
 state actualgenerators:annihilation_furnace facing=west
 state actualgenerators:annihilation_furnace formed=false
 state actualgenerators:annihilation_furnace formed=true
+state actualgenerators:arc_pylon facing=east
+state actualgenerators:arc_pylon facing=north
+state actualgenerators:arc_pylon facing=south
+state actualgenerators:arc_pylon facing=west
+state actualgenerators:arc_pylon half=lower
+state actualgenerators:arc_pylon half=upper
 state actualgenerators:beam_magnet formed=false
 state actualgenerators:beam_magnet formed=true
 state actualgenerators:beam_tube coil=corner_ne
@@ -541,6 +601,10 @@ state actualgenerators:beam_tube coil=ring_x
 state actualgenerators:beam_tube coil=ring_z
 state actualgenerators:beam_tube formed=false
 state actualgenerators:beam_tube formed=true
+state actualgenerators:block_shifter facing=east
+state actualgenerators:block_shifter facing=north
+state actualgenerators:block_shifter facing=south
+state actualgenerators:block_shifter facing=west
 state actualgenerators:capacitance_cage formed=false
 state actualgenerators:capacitance_cage formed=true
 state actualgenerators:chemical_reactor facing=east
@@ -779,6 +843,10 @@ state actualgenerators:growth_chamber facing=south
 state actualgenerators:growth_chamber facing=west
 state actualgenerators:growth_chamber formed=false
 state actualgenerators:growth_chamber formed=true
+state actualgenerators:harvester facing=east
+state actualgenerators:harvester facing=north
+state actualgenerators:harvester facing=south
+state actualgenerators:harvester facing=west
 state actualgenerators:hydrostatic_generator facing=east
 state actualgenerators:hydrostatic_generator facing=north
 state actualgenerators:hydrostatic_generator facing=south
@@ -835,6 +903,22 @@ state actualgenerators:item_output_hatch facing=south
 state actualgenerators:item_output_hatch facing=west
 state actualgenerators:item_output_hatch formed=false
 state actualgenerators:item_output_hatch formed=true
+state actualgenerators:liquid_experience level=0
+state actualgenerators:liquid_experience level=1
+state actualgenerators:liquid_experience level=10
+state actualgenerators:liquid_experience level=11
+state actualgenerators:liquid_experience level=12
+state actualgenerators:liquid_experience level=13
+state actualgenerators:liquid_experience level=14
+state actualgenerators:liquid_experience level=15
+state actualgenerators:liquid_experience level=2
+state actualgenerators:liquid_experience level=3
+state actualgenerators:liquid_experience level=4
+state actualgenerators:liquid_experience level=5
+state actualgenerators:liquid_experience level=6
+state actualgenerators:liquid_experience level=7
+state actualgenerators:liquid_experience level=8
+state actualgenerators:liquid_experience level=9
 state actualgenerators:logic_pad down=false
 state actualgenerators:logic_pad down=true
 state actualgenerators:logic_pad east=false
@@ -901,6 +985,10 @@ state actualgenerators:polymer_decking formed=false
 state actualgenerators:polymer_decking formed=true
 state actualgenerators:pressure_casing formed=false
 state actualgenerators:pressure_casing formed=true
+state actualgenerators:pump facing=east
+state actualgenerators:pump facing=north
+state actualgenerators:pump facing=south
+state actualgenerators:pump facing=west
 state actualgenerators:reactor_glass formed=false
 state actualgenerators:reactor_glass formed=true
 state actualgenerators:redstone_hatch facing=east

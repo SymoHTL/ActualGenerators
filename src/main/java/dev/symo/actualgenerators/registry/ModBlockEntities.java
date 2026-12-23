@@ -38,6 +38,10 @@ import java.util.List;
 import java.util.function.Supplier;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
 
 /**
  * Block entity registration.
@@ -90,6 +94,18 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ResonanceCrusherBlockEntity>>
             RESONANCE_CRUSHER = registerMachine(
                     "resonance_crusher", ResonanceCrusherBlockEntity::new, ModBlocks.RESONANCE_CRUSHER);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BlockShifterBlockEntity>> BLOCK_SHIFTER =
+            registerMachine("block_shifter", BlockShifterBlockEntity::new, ModBlocks.BLOCK_SHIFTER);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<HarvesterBlockEntity>> HARVESTER =
+            registerMachine("harvester", HarvesterBlockEntity::new, ModBlocks.HARVESTER);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PumpBlockEntity>> PUMP =
+            registerMachine("pump", PumpBlockEntity::new, ModBlocks.PUMP);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ArcPylonBlockEntity>> ARC_PYLON =
+            registerMachine("arc_pylon", ArcPylonBlockEntity::new, ModBlocks.ARC_PYLON);
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AnnihilationFurnaceBlockEntity>>
             ANNIHILATION_FURNACE = registerMachine(

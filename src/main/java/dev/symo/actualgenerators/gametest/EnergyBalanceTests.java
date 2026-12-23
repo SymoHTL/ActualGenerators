@@ -45,6 +45,10 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -586,6 +590,47 @@ public final class EnergyBalanceTests {
                         + " at a time at " + rate(charger.get().ratePerTick()) + " FE/t",
                 Expect.SPENDS, below(helper, MACHINE, Expect.SPENDS))
                 .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ machines that work an area
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void blockShifterRate(GameTestHelper helper) {
+        Supplier<BlockShifterBlockEntity> shifter = () -> at(helper, MACHINE, BlockShifterBlockEntity.class);
+        spendsOnAnArea(helper, "block_shifter", WorldMachineRigs.blockShifter(helper, MACHINE),
+                () -> "stone it knows, " + everySecond(shifter.get(), shifter.get().baseTicks()) + " blocks a second");
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void harvesterRate(GameTestHelper helper) {
+        Supplier<HarvesterBlockEntity> harvester = () -> at(helper, MACHINE, HarvesterBlockEntity.class);
+        spendsOnAnArea(helper, "harvester", WorldMachineRigs.harvester(helper, MACHINE, true),
+                () -> "ripe wheat, " + everySecond(harvester.get(), harvester.get().baseTicks()) + " plants a second");
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void pumpRate(GameTestHelper helper) {
+        Supplier<PumpBlockEntity> pump = () -> at(helper, MACHINE, PumpBlockEntity.class);
+        spendsOnAnArea(helper, "pump", WorldMachineRigs.pump(helper, MACHINE, true),
+                () -> "three sources in a row, " + everySecond(pump.get(), pump.get().baseTicks()) + " buckets a second");
+    }
+
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void arcPylonRate(GameTestHelper helper) {
+        Supplier<ArcPylonBlockEntity> pylon = () -> at(helper, MACHINE, ArcPylonBlockEntity.class);
+        spendsOnAnArea(helper, "arc_pylon", WorldMachineRigs.arcPylon(helper, MACHINE),
+                () -> "a dozen mobs, " + everySecond(pylon.get(), pylon.get().baseTicks()) + " arcs a second");
+    }
+
+    private static void spendsOnAnArea(GameTestHelper helper, String name, Rig rig, Supplier<String> note) {
+        measure(helper, helper.startSequence().thenExecute(rig.surround()), name, WINDOW, rig.machine(), rig.place(),
+                rig.upkeep(), rate -> note.get(), Expect.SPENDS, below(helper, MACHINE, Expect.SPENDS))
+                .thenSucceed();
+    }
+
+    /** What a machine at this speed and batch gets through in a second. */
+    private static String everySecond(MachineBlockEntity machine, int baseTicks) {
+        return String.format(Locale.ROOT, "%.1f", 20.0 * machine.maxBatch() / machine.ticksForOperation(baseTicks));
     }
 
     // ------------------------------------------------------------------ multiblocks
@@ -1838,22 +1883,27 @@ public final class EnergyBalanceTests {
         }
     }
 
-    private static final Map<String, Tiered> ENERGY_TIER = Map.of(
-            "resonance_crusher", Tiered.on(ServerConfig.CRUSHER_ENERGY_TIER),
-            "refinery", Tiered.on(ServerConfig.REFINERY_ENERGY_TIER),
-            "chemical_reactor", Tiered.on(ServerConfig.REACTOR_ENERGY_TIER),
-            "growth_chamber", Tiered.on(ServerConfig.CHAMBER_ENERGY_TIER),
+    private static final Map<String, Tiered> ENERGY_TIER = Map.ofEntries(
+            Map.entry("resonance_crusher", Tiered.on(ServerConfig.CRUSHER_ENERGY_TIER)),
+            Map.entry("block_shifter", Tiered.on(ServerConfig.SHIFTER_ENERGY_TIER)),
+            Map.entry("harvester", Tiered.on(ServerConfig.HARVESTER_ENERGY_TIER)),
+            Map.entry("pump", Tiered.on(ServerConfig.PUMP_ENERGY_TIER)),
+            Map.entry("arc_pylon", Tiered.on(ServerConfig.PYLON_ENERGY_TIER)),
+            Map.entry("refinery", Tiered.on(ServerConfig.REFINERY_ENERGY_TIER)),
+            Map.entry("chemical_reactor", Tiered.on(ServerConfig.REACTOR_ENERGY_TIER)),
+            Map.entry("growth_chamber", Tiered.on(ServerConfig.CHAMBER_ENERGY_TIER)),
             // One rig in its chunk: several at work there share what one brings up, and its price.
-            "drilling_rig", Tiered.on(ServerConfig.RIG_ENERGY_TIER),
+            Map.entry("drilling_rig", Tiered.on(ServerConfig.RIG_ENERGY_TIER)),
             // Each row collides what its ring is just fast enough for (NewMachineTests has the faster ones).
-            "particle_collider", Tiered.on(ServerConfig.COLLIDER_ENERGY_TIER),
+            Map.entry("particle_collider", Tiered.on(ServerConfig.COLLIDER_ENERGY_TIER)),
             // The tier is the furnace on copper coils; a hotter coil runs a lot shorter and draws
             // more by the ratio of the heats, so an item costs the same on any coil.
-            "electric_blast_furnace", new Tiered(ServerConfig.EBF_ENERGY_TIER,
+            Map.entry("electric_blast_furnace", new Tiered(ServerConfig.EBF_ENERGY_TIER,
                     machine -> ((ElectricBlastFurnaceBlockEntity) machine).heat()
                             / (double) Math.max(1, ServerConfig.EBF_COPPER_COIL_HEAT.get()),
-                    " times its coils' heat over copper's"),
-            "crystal_charger", Tiered.none("what it draws is the charge it puts into the crystals, no price of an operation"));
+                    " times its coils' heat over copper's")),
+            Map.entry("crystal_charger",
+                    Tiered.none("what it draws is the charge it puts into the crystals, no price of an operation")));
 
     /**
      * The {@code tier} reading of a row that spends: what the bare machine paid a tick it

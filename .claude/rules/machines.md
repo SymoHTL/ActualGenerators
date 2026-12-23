@@ -50,7 +50,8 @@ until it has them.
 - **Four upgrade types** (Energy, Speed, Overclock, Stack), one slot per type indexed by
   `UpgradeType.ordinal`, each capped at `maxUpgrades(type)`; no generic slot. A full slot of Energy upgrades
   takes the throughput cap off (`MachineTuning.transferRate`); hatches are never throttled. Tiers
-  (`MachineTier`, one-block processing machines only) multiply speed and batch at a flat FE per operation.
+  (`MachineTier`, one-block processing machines only) multiply speed and batch at a flat FE per operation; on a machine
+  that works in the world a tier buys area instead (`.claude/rules/world-machines.md`).
 - **FE/t is superlinear in speed and overclock and linear in batch**: batching is the efficient path,
   overclock the expensive one. That is intended. Overclock persists across recipes and decays only out of
   work or power.
@@ -63,7 +64,8 @@ until it has them.
 - Breaking a machine spills everything it held, through `MachineBlockEntity.spill` and nothing else.
 - **What a machine LEARNED leaves on its item, as a fluid does**: a Resonance Crusher's calibrations are the
   component `CALIBRATIONS`, sorted so that two crushers that know the same stack. The README said so for two
-  weeks while the block forgot them. Gate: `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`.
+  weeks while the block forgot them. Gates: `ResonanceCrusherTests.aCrusherTakenUpStillKnowsItsMaterials`,
+  `BlockShifterTests.aShifterTakenUpStillKnowsItsBlocks`.
 - **A block set or taken for a player goes through `AsPlayer`** (`place`, `swap`, `breaking`), the only class that
   fires the place or the break event. A block is set quietly, the claim is asked, and only one that may stand is told
   to its neighbours and clients: a refused one fired observers in the claim that had refused it. After the break event
@@ -123,6 +125,9 @@ until it has them.
 - **A door whose other side takes a tick's worth a TICK is served every tick** (`PerTickDoors`, never
   saved): cable networks refuse a second call in a tick. Gates: `PerTickStoreTests`; `-Pcompat` only
   `CompatTests.aSurgeBankPushesIntoAMekanismCableAndItReachesACube`.
+- **A tank's face that pushes or pulls does so in the machine's own pass** (`autoIoFluids`), every tick where the other
+  side takes a tick's worth. Gates: `PerTickStoreTests.everyTankThatPushesFillsAPipeAtThePipesRate`,
+  `PerTickStoreTests.everyTankThatPullsDrainsAPipeAtThePipesRate`.
 - **A face hands out a stack a call at most** (`SidedItemHandler`). Gate:
   `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall`.
 - Tanks are framework (`fluidTank`, `SidedFluidHandler`): a bucket on the block, or a container clicked on

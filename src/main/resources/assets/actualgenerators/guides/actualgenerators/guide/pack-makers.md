@@ -43,6 +43,11 @@ group, gives the unit. The server file's sections:
   often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down and `oreShares`, one
   number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV,
   `climbTicks` and `fallFactor`.
+- `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
+  (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`) and the waits.
+  `block_shifter`, `pump`, `harvester` and `arc_pylon`: the ticks of one operation, the energy tier
+  (1, 1, 1 and 2) and what each has of its own, such as `blocksPerBook`, `endlessPoolSources`,
+  `mostLogs`, `damage`, `mobsPerArc` and `experienceMillibuckets`.
 - `surge_bank`, `crystal_charger`, `flux_coupler`: storage. `lead_flux_crystal`,
   `nickel_flux_crystal`, `silver_flux_crystal`, `lithium_flux_crystal` and
   `darmstadtium_flux_crystal`: what each crystal holds (`capacity`) and how fast it moves it
@@ -107,6 +112,14 @@ it carries, and `actualgenerators:filter_copy` copies a filter.
   whatever its hardness; shulker boxes as shipped.
 - `actualgenerators:annihilation_heat/strong` and `/weak` (fluids): what heats the Annihilation
   Furnace's floor fully (Corium) and poorly (lava).
+- `actualgenerators:block_shifter_refused` (blocks): what a Block Shifter neither takes nor sets,
+  `c:relocation_not_supported` in it. A block that holds something is left alone without a tag.
+- `actualgenerators:harvested_at_full_age` (blocks): plants a Harvester cuts at the last value of their
+  `age` and sets back to the first; nether wart and cocoa as shipped. A mod's crop built on the game's
+  crop block needs no tag.
+- `actualgenerators:harvested_as_column` (blocks): plants it cuts down to their lowest block; sugar
+  cane, cactus and bamboo as shipped.
+- `c:experience` (fluids): the Arc Pylon's Liquid Experience is in it, 20 mB a point.
 - `c:ethanol`, `c:ethylene`, `c:brine` (fluids): another mod's ethanol runs the plants, and
   ours runs theirs.
 
@@ -137,7 +150,7 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
   multiblock of Modern Industrialization, Immersive Engineering, Oritech, NuclearCraft or Advanced
   Rocketry are one machine.
 - Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
-  swapped into a wall, the Photovore's grazing) fires the break and place events as that
+  swapped into a wall, the Photovore's grazing, a World Machine's work) fires the break and place events as that
   player, and the Config Card's flood the right-click event for every pad it reaches, so a
   claims mod is asked as it is for a hand.
 - A buffer larger than 2,147,483,647 FE says that as its size through the capability and its

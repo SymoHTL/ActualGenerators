@@ -68,7 +68,9 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.HolderLookup;
@@ -814,6 +816,8 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
             Map.entry("item.actualgenerators.tier_upgrade.installed", "a tier's name"),
+            Map.entry("item.actualgenerators.tier_upgrade.tooltip.area", "an area's longest edge, five at the least"),
+            Map.entry("gui.actualgenerators.tier.area", "an area's longest edge, five at the least"),
             Map.entry("item.actualgenerators.tier_upgrade.lower", "a tier's name"),
             Map.entry("message.actualgenerators.wrench.off", "a kind's name"));
 
@@ -1043,7 +1047,8 @@ public final class MachineFrameworkTests {
                 ModBlocks.PARTICLE_COLLIDER,
                 ModBlocks.TESLA_ARRAY,
                 ModBlocks.RESONANCE_CRUSHER,
-                ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR)) {
+                ModBlocks.SURGE_BANK, ModBlocks.CRYSTAL_CHARGER, ModBlocks.ENERGY_INJECTOR,
+                ModBlocks.BLOCK_SHIFTER, ModBlocks.HARVESTER, ModBlocks.PUMP, ModBlocks.ARC_PYLON)) {
             helper.setBlock(MACHINE, block.get());
             if (!(helper.getBlockEntity(MACHINE) instanceof MenuProvider provider)) {
                 throw new GameTestAssertException("no menu provider at " + MACHINE + " for " + block.getId());
@@ -1141,7 +1146,7 @@ public final class MachineFrameworkTests {
             chrome.add(MachineLayout.gauge());
         }
         if (menu.hasModeButton()) {
-            chrome.add(MachineLayout.mode());
+            chrome.add(menu.modeButton());
         }
         if (menu.hasProgressArrow()) {
             chrome.add(MachineLayout.arrow());
@@ -1943,6 +1948,10 @@ public final class MachineFrameworkTests {
         fresh.put(ModBlocks.IMPACT_DYNAMO.get(), Halt.NO_IMPACT);
         fresh.put(ModBlocks.PHOTOVORE.get(), Halt.NO_LIGHT);
         fresh.put(ModBlocks.SPAWNER_SIPHON.get(), Halt.NO_SPAWNER);
+        fresh.put(ModBlocks.BLOCK_SHIFTER.get(), Halt.NOTHING_TO_BREAK);
+        fresh.put(ModBlocks.HARVESTER.get(), Halt.NOTHING_RIPE);
+        fresh.put(ModBlocks.PUMP.get(), Halt.NO_SOURCE);
+        fresh.put(ModBlocks.ARC_PYLON.get(), Halt.NO_TARGET);
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
                 ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
                 ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
@@ -2396,6 +2405,8 @@ public final class MachineFrameworkTests {
                 "the walk found the side panels' faces: " + cycles);
         helper.assertTrue(cycles.getOrDefault("hatch face", 0) > 5, "the walk found the hatches' faces: " + cycles);
         helper.assertValueEqual(cycles.getOrDefault("seed mode", 0), 1, "seed mode buttons the walk found");
+        helper.assertValueEqual(cycles.getOrDefault("area mode", 0), 3,
+                "mode buttons the walk found on the machines that work an area (the Harvester has one mode and no button)");
         int moved = TransferKind.moved().length;
         helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 3 * moved + 2,
                 "redstone buttons the walk found in the pad window (three on every tab but the redstone one, which has In and Out)");
@@ -2425,6 +2436,10 @@ public final class MachineFrameworkTests {
                             cycles, wrong);
                 }
             }
+        }
+        if (player.containerMenu instanceof AreaMachineMenu<?> menu && menu.hasModeButton()) {
+            presses += walkCycle(name + ", mode", "area mode", menu.modeChoices(), () -> menu.mode(),
+                    back -> menu.clickMenuButton(player, menu.modePress(back)), cycles, wrong);
         }
         if (player.containerMenu instanceof TeslaArrayMenu menu) {
             presses += walkCycle(name + ", seed mode", "seed mode", TeslaArrayBlockEntity.SeedMode.values().length,
@@ -2532,6 +2547,9 @@ public final class MachineFrameworkTests {
                 "the walk found the controllers' size steppers, live and at an end: " + seen);
         helper.assertTrue(seen.getOrDefault("pad live", 0) >= 20 && seen.getOrDefault("pad dead", 0) >= 20,
                 "the walk found the pad window's numbers, live and at an end: " + seen);
+        int areas = 4 * WorkArea.NUMBERS * 2;
+        helper.assertTrue(seen.getOrDefault("area live", 0) == 3 * areas && seen.getOrDefault("area dead", 0) == areas,
+                "the walk found the six numbers of four areas, dead once at each end and live from there on: " + seen);
         helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (1 + 3),
                 "steppers of a number its tab has none of (Keep on energy, all but Keep on redstone, each way)");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " steppers are drawn dead or hidden alive, every one in the log as"
@@ -2549,7 +2567,8 @@ public final class MachineFrameworkTests {
      * inside its stepper and clear of the arrows), the resize popover (the question with the
      * controller's own names for its smallest and largest size, every plan it can be told and
      * both buttons, each inside the panel) and the Energy Injector's network button (no
-     * network, and the widest names a player can type, cut inside the button). Every line is
+     * network, and the widest names a player can type, cut inside the button) and the popover a
+     * machine's area is set in, at the largest area a config allows. Every line is
      * the menu's, measured in every shipped language.
      */
     @GameTest(template = EMPTY)
@@ -2604,6 +2623,12 @@ public final class MachineFrameworkTests {
                     }
                 }
             }
+            if (player.containerMenu instanceof AreaMachineMenu<?>) {
+                seen.merge("area popovers", 1, Integer::sum);
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    areaPopover(name, language, failures, measured);
+                }
+            }
             if (player.containerMenu instanceof EnergyInjectorMenu) {
                 seen.merge("injectors", 1, Integer::sum);
                 for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
@@ -2624,6 +2649,7 @@ public final class MachineFrameworkTests {
         helper.assertTrue(seen.getOrDefault("controllers", 0) >= 5 && seen.getOrDefault("steppers", 0) >= 16,
                 "the walk found the controllers and their steppers: " + seen);
         helper.assertValueEqual(seen.getOrDefault("injectors", 0), 1, "Energy Injector windows walked");
+        helper.assertValueEqual(seen.getOrDefault("area popovers", 0), 4, "windows with an area to set walked");
         helper.succeed();
     }
 
@@ -2766,6 +2792,40 @@ public final class MachineFrameworkTests {
         }
     }
 
+    /**
+     * The popover an area is set in: every word and every number inside it, no two controls in one
+     * place, and no number under the arrows that move it.
+     */
+    private static void areaPopover(String name, Map.Entry<String, Map<String, String>> language,
+                                    Map<String, String> failures, int[] measured) {
+        List<MachineLayout.Box> cells = new ArrayList<>(List.of(AreaMachineMenu.AREA_EYE_BUTTON));
+        for (int index = 0; index < WorkArea.NUMBERS; index++) {
+            cells.add(AreaMachineMenu.stepperBox(index));
+        }
+        List<MachineLayout.Box> steppers = List.copyOf(cells.subList(1, cells.size()));
+        PadWindowTests.LineCheck check = words(language, failures, measured, AreaMachineMenu.AREA_PANEL);
+        for (PadWindowText.Line line : AreaMachineMenu.areaLines(new WorkArea(64, 64, 64, -64, -64, -64), 64)) {
+            check.fitsAsWritten(name + ", " + line.box().name(), line);
+            if (steppers.stream().noneMatch(stepper -> PadWindowTests.inside(line.box(), stepper))) {
+                cells.add(line.box());
+            }
+            for (int index = 0; index < WorkArea.NUMBERS; index++) {
+                for (boolean up : new boolean[] {true, false}) {
+                    if (line.box().overlaps(AreaMachineMenu.arrowBox(index, up))) {
+                        failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " lies under "
+                                + AreaMachineMenu.arrowBox(index, up));
+                    }
+                }
+            }
+        }
+        for (MachineLayout.Box cell : cells) {
+            if (!PadWindowTests.inside(cell, AreaMachineMenu.AREA_PANEL)) {
+                failures.putIfAbsent(name + " popover", name + ": " + cell + " leaves " + AreaMachineMenu.AREA_PANEL);
+            }
+        }
+        apart(name + "'s area", cells, failures);
+    }
+
     /** A machine window's own words: its name, "Inventory", the ramp bar's figure, the side panel's letters. */
     private static void machineWords(String name, MachineMenu<?> menu, Component title, Component inventory,
                                      Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
@@ -2845,6 +2905,24 @@ public final class MachineFrameworkTests {
                     }
                 }
                 far.accept(-31);
+            }
+        }
+        if (player.containerMenu instanceof AreaMachineMenu<?> menu) {
+            for (int number = 0; number < WorkArea.NUMBERS; number++) {
+                int index = number;
+                java.util.function.IntSupplier read = () -> menu.areaNumber(index);
+                for (boolean end : new boolean[] {false, true}) {
+                    while (menu.clickMenuButton(player, AreaMachineMenu.areaButton(index, end, true))) {
+                        presses++;
+                    }
+                    for (int round = 0; round < 2; round++) {
+                        for (boolean up : new boolean[] {end, !end}) {
+                            presses += stepper(name + ", area number " + index + " " + (up ? "up" : "down") + " from "
+                                            + read.getAsInt(), "area", menu.canStep(index, up), read,
+                                    () -> menu.clickMenuButton(player, AreaMachineMenu.areaButton(index, up, false)), seen, wrong);
+                        }
+                    }
+                }
             }
         }
         if (player.containerMenu instanceof LogicPadMenu menu) {
@@ -2958,7 +3036,8 @@ public final class MachineFrameworkTests {
         }
         helper.assertTrue(seen.getOrDefault("redstone button", 0) > 5, "the walk found the machines' redstone buttons: " + seen);
         helper.assertTrue(seen.getOrDefault("side config button", 0) > 5, "the walk found the side buttons: " + seen);
-        helper.assertValueEqual(seen.getOrDefault("mode button", 0), 1, "mode buttons the walk found (the Crystal Charger's)");
+        helper.assertValueEqual(seen.getOrDefault("mode button", 0), 4,
+                "mode buttons the walk found (the Crystal Charger's, the Block Shifter's, the Pump's and the Arc Pylon's)");
         helper.assertTrue(seen.getOrDefault("preview button", 0) >= 5, "the walk found the controllers' eyes: " + seen);
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
@@ -2987,7 +3066,7 @@ public final class MachineFrameworkTests {
             buttons.add(MachineLayout.CONFIG_BUTTON);
         }
         if (menu.hasModeButton()) {
-            buttons.add(MachineLayout.mode());
+            buttons.add(menu.modeButton());
         }
         if (menu instanceof MultiblockControllerMenu<?> controller && controller.showsPreviewRow()) {
             buttons.add(MachineLayout.PREVIEW_BUTTON);
@@ -2996,6 +3075,10 @@ public final class MachineFrameworkTests {
             if (isSquareButton(box)) {
                 buttons.add(box);
             }
+        }
+        if (menu instanceof AreaMachineMenu<?>) {
+            // Stands in the popover its tab opens.
+            buttons.add(AreaMachineMenu.AREA_EYE_BUTTON);
         }
         if (menu instanceof TeslaArrayMenu) {
             // Listed only on a standing array, which this walk does not build; their pictures are asked all the same.
@@ -3019,9 +3102,8 @@ public final class MachineFrameworkTests {
                     () -> menu.clickMenuButton(player, MachineMenu.BUTTON_CYCLE_REDSTONE), wrong);
         }
         if (menu.hasModeButton()) {
-            // A mode button is a machine that runs two ways (MachineMenu.hasModeButton).
-            presses += pictureCycle(name, MachineLayout.mode(), 2, menu,
-                    () -> menu.clickMenuButton(player, MachineMenu.BUTTON_TOGGLE_MODE), wrong);
+            presses += pictureCycle(name, menu.modeButton(), menu.modeChoices(), menu,
+                    () -> menu.clickMenuButton(player, menu.modePress(false)), wrong);
         }
         if (menu instanceof TeslaArrayMenu) {
             presses += pictureCycle(name, TeslaArrayMenu.SEED_MODE_BUTTON, TeslaArrayBlockEntity.SeedMode.values().length, menu,

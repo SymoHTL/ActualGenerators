@@ -46,6 +46,10 @@ import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.world.ArcPylonBlock;
+import dev.symo.actualgenerators.world.BlockShifterBlock;
+import dev.symo.actualgenerators.world.HarvesterBlock;
+import dev.symo.actualgenerators.world.PumpBlock;
 
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ActualGenerators.MODID);
@@ -86,6 +90,7 @@ public final class ModBlocks {
     public static final DeferredBlock<LiquidBlock> THERMAL_BRINE = chemical(ModFluids.THERMAL_BRINE, MapColor.TERRACOTTA_BROWN);
     public static final DeferredBlock<LiquidBlock> THERMAL_SLUDGE = chemical(ModFluids.THERMAL_SLUDGE, MapColor.COLOR_BLACK);
     public static final DeferredBlock<LiquidBlock> DRILLING_MUD = chemical(ModFluids.DRILLING_MUD, MapColor.CLAY);
+    public static final DeferredBlock<LiquidBlock> LIQUID_EXPERIENCE = chemical(ModFluids.LIQUID_EXPERIENCE, MapColor.COLOR_LIGHT_GREEN);
 
     private static DeferredBlock<LiquidBlock> chemical(ModFluids.Chemical chemical, MapColor colour) {
         return BLOCKS.registerBlock(chemical.name(),
@@ -179,6 +184,30 @@ public final class ModBlocks {
                     .strength(3.5F)
                     .requiresCorrectToolForDrops()
                     .sound(SoundType.METAL));
+
+    /** Breaks, sets or changes the blocks of the area in front of it. */
+    public static final DeferredBlock<BlockShifterBlock> BLOCK_SHIFTER = BLOCKS.registerBlock(
+            "block_shifter", BlockShifterBlock::new, worldMachine(MapColor.COLOR_LIGHT_BLUE));
+
+    /** Cuts what is ripe in its area and plants it again. */
+    public static final DeferredBlock<HarvesterBlock> HARVESTER = BLOCKS.registerBlock(
+            "harvester", HarvesterBlock::new, worldMachine(MapColor.COLOR_GREEN));
+
+    /** Draws from a pool that does not run dry, or takes the pool away. */
+    public static final DeferredBlock<PumpBlock> PUMP = BLOCKS.registerBlock(
+            "pump", PumpBlock::new, worldMachine(MapColor.COLOR_BLUE));
+
+    /** Two blocks tall; throws arcs at the mobs in its area. */
+    public static final DeferredBlock<ArcPylonBlock> ARC_PYLON = BLOCKS.registerBlock(
+            "arc_pylon", ArcPylonBlock::new, worldMachine(MapColor.COLOR_ORANGE).noOcclusion().pushReaction(PushReaction.BLOCK));
+
+    private static BlockBehaviour.Properties worldMachine(MapColor colour) {
+        return BlockBehaviour.Properties.of()
+                .mapColor(colour)
+                .strength(3.5F)
+                .requiresCorrectToolForDrops()
+                .sound(SoundType.METAL);
+    }
 
     /** Shakes ore apart at the frequency it rings at, once it has worked out what that is. */
     public static final DeferredBlock<ResonanceCrusherBlock> RESONANCE_CRUSHER = BLOCKS.registerBlock(

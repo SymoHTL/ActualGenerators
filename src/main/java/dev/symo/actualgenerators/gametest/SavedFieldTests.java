@@ -264,7 +264,7 @@ public final class SavedFieldTests {
      * and it was read only when the block was placed and when a neighbour changed, so a machine
      * set to run with a signal stood still beside a lever that was on after every relog, and one
      * set to run without it ran (2026-12-13, found by the walk above). Every block of ours with
-     * a machine's block entity, and a pad on a barrel: a redstone block above, a reload, and the
+     * a machine's block entity, and a pad on a barrel: a redstone block beside it, a reload, and the
      * block says it is powered a few ticks later.
      */
     @GameTest(template = EMPTY, timeoutTicks = 1200)
@@ -285,7 +285,7 @@ public final class SavedFieldTests {
                             helper.setBlock(spot.north(), Blocks.BARREL);
                             LogicPadTests.pad(helper, spot, Direction.NORTH);
                         }
-                        helper.setBlock(spot.above(), Blocks.REDSTONE_BLOCK);
+                        helper.setBlock(spot.east(), Blocks.REDSTONE_BLOCK);
                     })
                     .thenIdle(1)
                     .thenExecute(() -> {
@@ -293,7 +293,7 @@ public final class SavedFieldTests {
                         if (heard == null) {
                             return;
                         }
-                        helper.assertTrue(heard, "the rig: " + name + " hears the redstone block above it before the reload");
+                        helper.assertTrue(heard, "the rig: " + name + " hears the redstone block beside it before the reload");
                         Saves.reload(helper, spot);
                     })
                     .thenIdle(3)
@@ -305,7 +305,7 @@ public final class SavedFieldTests {
                                 deaf.add(name);
                             }
                         }
-                        helper.setBlock(spot.above(), Blocks.AIR);
+                        helper.setBlock(spot.east(), Blocks.AIR);
                         helper.setBlock(spot, Blocks.AIR);
                         helper.setBlock(spot.north(), Blocks.AIR);
                     });

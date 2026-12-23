@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "C": {
+      "item": "actualgenerators:copper_heating_coil"
+    },
+    "F": {
+      "item": "actualgenerators:machine_casing"
+    },
+    "G": {
+      "item": "actualgenerators:geothermal_casing"
+    },
+    "R": {
+      "item": "minecraft:lightning_rod"
+    }
+  },
+  "pattern": [
+    "GRG",
+    "CFC",
+    "GGG"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:arc_pylon"
+  }
+}

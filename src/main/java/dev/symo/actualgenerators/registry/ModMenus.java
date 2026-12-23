@@ -29,6 +29,10 @@ import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.ArcPylonMenu;
+import dev.symo.actualgenerators.menu.BlockShifterMenu;
+import dev.symo.actualgenerators.menu.HarvesterMenu;
+import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 
 public final class ModMenus {
@@ -110,6 +114,18 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<ResonanceCrusherMenu>> RESONANCE_CRUSHER =
             MENUS.register("resonance_crusher", () -> IMenuTypeExtension.create(ResonanceCrusherMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<BlockShifterMenu>> BLOCK_SHIFTER =
+            MENUS.register("block_shifter", () -> IMenuTypeExtension.create(BlockShifterMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<HarvesterMenu>> HARVESTER =
+            MENUS.register("harvester", () -> IMenuTypeExtension.create(HarvesterMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<PumpMenu>> PUMP =
+            MENUS.register("pump", () -> IMenuTypeExtension.create(PumpMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ArcPylonMenu>> ARC_PYLON =
+            MENUS.register("arc_pylon", () -> IMenuTypeExtension.create(ArcPylonMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<LogicPadMenu>> LOGIC_PAD =
             MENUS.register("logic_pad", () -> IMenuTypeExtension.create(LogicPadMenu::new));

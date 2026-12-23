@@ -60,7 +60,16 @@ machienes/multiblocks / 4 more stuff"
   2026-12-23 reading the code; older than the Wrench, nobody has reported it.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
-  `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. Next the build.
+  `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. The order: world machines, stores, tools.
+  - [x] World machines: the Block Shifter, the Pump, the Harvester and the Arc Pylon. Built 2026-12-23
+    (`knowledge/world-machines.md`); untested in game, on the click list.
+  - [ ] His to change in the four: two recipes that differ from the sheet, the first boxes, whom an arc
+    spares, which trees stay, the windows' layout, the German names (`design/world-storage-tools.md`,
+    section 8). And his own question, "maybe we make the arc pylon 2 high?": built two high.
+  - [ ] Their place in the sounds, once both branches are on the main line: they are silent now.
+  - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
+    connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
+  - [ ] Tools and the Arc Suit.
 - [x] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
   Built 2026-12-23: five, Lead / Nickel / Silver / Lithium / Darmstadtium, times four a step from 2M
   FE (`design/battery-chemistries.md`, section 8, with the calls that are his to change). A world that
@@ -882,6 +891,24 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The four machines that work in the world (2026-12-23; every client needs the new jar, the
+      protocol is 4)**. `runClient -Pshowroom`, then `/showroom go world` and `/showroom go plants`; or
+      by hand:
+      - Any of them: the **Area** tab at the window's right edge opens three rows of size and offset; an
+        arrow is one block, a right click or shift four; the eye draws the box in the world and it follows
+        the numbers. A bare machine stops at 5, one with an Ultimate Tier Upgrade at 33.
+      - **Block Shifter**: put it down facing a block. The first stone takes two seconds, every other half
+        a one. The button beside the ramp goes from Break to Place to Swap. Take it down and put it
+        down: it still knows the stone.
+      - **Pump**: over a 2x2 of water on "Pump" the tank fills and the water stays; over a single source it
+        says why it stands still. On "Drain" the pool is gone from the top down, and cobblestone in its slot
+        fills the hole.
+      - **Harvester**: ripe wheat is cut and stands there young in the same moment. An oak comes down
+        whole and a sapling stands where its trunk was.
+      - **Arc Pylon**: two blocks tall. Zombies in its box are struck by arcs that jump from one to
+        the next; their drops are in its slots, the tank fills with Liquid Experience and a click on it
+        with an empty hand gives you the levels. A cow is struck only after the button says all, your dog
+        never. With the mouse on its ball, Jade shows the machine.
 - [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
       server changed, the main line's jar every client too: its protocol is 3)**. With our
       Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;

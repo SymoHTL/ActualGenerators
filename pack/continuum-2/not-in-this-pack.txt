@@ -22,3 +22,10 @@ actualgenerators:particle_collider
 actualgenerators:pressure_casing
 actualgenerators:scintillator_crystal
 actualgenerators:silver_flux_crystal
+
+# The machines that work in the world around them (design/world-storage-tools.md)
+actualgenerators:arc_pylon
+actualgenerators:block_shifter
+actualgenerators:harvester
+actualgenerators:liquid_experience_bucket
+actualgenerators:pump

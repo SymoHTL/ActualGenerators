@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "bottom": "actualgenerators:block/pump_bottom",
+    "front": "actualgenerators:block/pump_front",
+    "side": "actualgenerators:block/pump_side",
+    "top": "actualgenerators:block/pump_top"
+  }
+}

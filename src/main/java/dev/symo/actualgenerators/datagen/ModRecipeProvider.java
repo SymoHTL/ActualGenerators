@@ -857,6 +857,33 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
+        // The four that work in a box of the world (design/world-storage-tools.md): what each does
+        // with a block, said by the vanilla things that do it.
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.BLOCK_SHIFTER.get())
+                .pattern(" D ")
+                .pattern("PFP")
+                .define('F', ModItems.MACHINE_CASING.get())
+                .define('D', Blocks.DROPPER)
+                .define('P', Blocks.PISTON)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.HARVESTER.get(), " O ", "HFH", " O ")
+                .define('O', Items.IRON_HOE)
+                .define('H', Blocks.HOPPER)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.PUMP.get(), " B ", "CFC", " B ")
+                .define('B', Tags.Items.BUCKETS_EMPTY)
+                .define('C', Tags.Items.STORAGE_BLOCKS_COPPER)
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.ARC_PYLON.get(), "GRG", "CFC", "GGG")
+                .define('G', ModItems.GEOTHERMAL_CASING.get())
+                .define('R', Blocks.LIGHTNING_ROD)
+                .define('C', ModItems.COPPER_HEATING_COIL.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+
         // Upgrades are made by the handful, so they stay to a single row.
         row(output, ModItems.ENERGY_UPGRADE.get())
                 .define('O', Tags.Items.DUSTS_REDSTONE)

@@ -53,6 +53,23 @@ exactly what an iron one does. The slots grow with the batch too, so it can be f
 fast as it works; see [upgrades](upgrades.md). The FE buffer and the face rate grow with the batch
 and the tier's speed together, so a fitted machine holds the same seconds of work as a bare one.
 
+## On a machine that works in the world
+
+The Block Shifter, the Pump, the Harvester and the Arc Pylon are the exception: on these four
+[World Machines](world-machines.md) a tier makes the largest area larger and nothing faster. Their
+speed comes from the upgrades alone.
+
+| Tier | Longest edge of the area |
+|------|------|
+| none | 5 blocks |
+| iron | 9 |
+| gold | 13 |
+| diamond | 17 |
+| netherite | 25 |
+| ultimate | 33 |
+
+## What refuses a tier
+
 Generators refuse tiers. They have no fuel to trade for the speed, and a free multiplier on FE is
 not a tier, it is a bug. The Surge Bank, Crystal Charger and Energy Injector refuse them too:
 there is nothing on them for a tier to speed up.

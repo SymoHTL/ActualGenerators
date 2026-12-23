@@ -13,6 +13,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -76,6 +77,28 @@ public abstract class MachineBlock extends BaseEntityBlock {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
 
+    /**
+     * Where the machine itself is: here, or the foot for the upper half of a tall one. A click on
+     * any part of a machine is a click on the machine.
+     */
+    public BlockPos mainPos(BlockState state, BlockPos pos) {
+        return pos;
+    }
+
+    /**
+     * The block a tool was used on, a tall machine's foot for its upper half: what every item of
+     * ours asks instead of the bare position. Gate {@code ArcPylonTests.everyToolReachesThePylonThroughItsBall}.
+     */
+    public static BlockPos clicked(UseOnContext context) {
+        BlockPos pos = context.getClickedPos();
+        return mainPosOf(context.getLevel().getBlockState(pos), pos);
+    }
+
+    /** {@link #mainPos} for a block that may be no machine: then it is the block itself. */
+    public static BlockPos mainPosOf(BlockState state, BlockPos pos) {
+        return state.getBlock() instanceof MachineBlock machine ? machine.mainPos(state, pos) : pos;
+    }
+
     @Override
     protected RenderShape getRenderShape(BlockState state) {
         return RenderShape.MODEL;
@@ -108,7 +131,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
                                               InteractionHand hand,
                                               BlockHitResult hit) {
         if (stack.getCapability(Capabilities.FluidHandler.ITEM) != null
-                && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+                && level.getBlockEntity(mainPos(state, pos)) instanceof MachineBlockEntity machine) {
             IFluidHandler tank = machine.fluidsForSide(null);
             if (tank != null) {
                 if (level.isClientSide) {
@@ -135,8 +158,9 @@ public abstract class MachineBlock extends BaseEntityBlock {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (level.getBlockEntity(pos) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, buffer -> buffer.writeBlockPos(pos));
+        BlockPos main = mainPos(state, pos);
+        if (level.getBlockEntity(main) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(provider, buffer -> buffer.writeBlockPos(main));
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

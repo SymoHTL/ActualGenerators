@@ -160,6 +160,43 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue CRUSHER_CAPACITY;
     public static final ModConfigSpec.IntValue CRUSHER_TRANSFER;
 
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> AREA_EDGE_PER_TIER;
+    public static final ModConfigSpec.IntValue AREA_POSITIONS_PER_TICK;
+    public static final ModConfigSpec.IntValue AREA_LOOK_AGAIN_TICKS;
+    public static final ModConfigSpec.IntValue AREA_REFUSED_TICKS;
+    public static final ModConfigSpec.IntValue AREA_COLLECT_TICKS;
+
+    public static final ModConfigSpec.IntValue SHIFTER_ENERGY_TIER;
+    public static final ModConfigSpec.IntValue SHIFTER_TICKS;
+    public static final ModConfigSpec.IntValue SHIFTER_LEARN_MULTIPLIER;
+    public static final ModConfigSpec.IntValue SHIFTER_BLOCKS_PER_BOOK;
+    public static final ModConfigSpec.LongValue SHIFTER_CAPACITY;
+    public static final ModConfigSpec.IntValue SHIFTER_TRANSFER;
+
+    public static final ModConfigSpec.IntValue HARVESTER_ENERGY_TIER;
+    public static final ModConfigSpec.IntValue HARVESTER_TICKS;
+    public static final ModConfigSpec.IntValue HARVESTER_TREE_BLOCKS_PER_TICK;
+    public static final ModConfigSpec.IntValue HARVESTER_MOST_LOGS;
+    public static final ModConfigSpec.LongValue HARVESTER_CAPACITY;
+    public static final ModConfigSpec.IntValue HARVESTER_TRANSFER;
+
+    public static final ModConfigSpec.IntValue PUMP_ENERGY_TIER;
+    public static final ModConfigSpec.IntValue PUMP_TICKS;
+    public static final ModConfigSpec.IntValue PUMP_TANK;
+    public static final ModConfigSpec.IntValue PUMP_ENDLESS_SOURCES;
+    public static final ModConfigSpec.LongValue PUMP_CAPACITY;
+    public static final ModConfigSpec.IntValue PUMP_TRANSFER;
+
+    public static final ModConfigSpec.IntValue PYLON_ENERGY_TIER;
+    public static final ModConfigSpec.IntValue PYLON_TICKS;
+    public static final ModConfigSpec.IntValue PYLON_DAMAGE;
+    public static final ModConfigSpec.IntValue PYLON_KEPT_PER_JUMP;
+    public static final ModConfigSpec.IntValue PYLON_MOBS_PER_ARC;
+    public static final ModConfigSpec.IntValue PYLON_EXPERIENCE_MB;
+    public static final ModConfigSpec.IntValue PYLON_TANK;
+    public static final ModConfigSpec.LongValue PYLON_CAPACITY;
+    public static final ModConfigSpec.IntValue PYLON_TRANSFER;
+
     public static final ModConfigSpec.LongValue SURGE_BANK_CAPACITY;
     public static final ModConfigSpec.IntValue SURGE_BANK_TRANSFER;
     public static final ModConfigSpec.IntValue SURGE_BANK_LEAK_PERMILLE;
@@ -836,6 +873,135 @@ public final class ServerConfig {
 
         BUILDER.comment("FE/t each face may move, before energy upgrades.");
         CRUSHER_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.comment(
+                "What the machines that work in the world around them have in common: the Block Shifter,",
+                "the Harvester, the Pump and the Arc Pylon. Their tier upgrade buys reach and nothing",
+                "else; speed and batch come from the other upgrades.").push("world_machines");
+
+        BUILDER.comment(
+                "The longest edge of the area by tier (none, iron, gold, diamond, netherite, ultimate), and",
+                "how many blocks from the machine its middle may be. The time a full look round takes",
+                "grows with the cube of it.");
+        AREA_EDGE_PER_TIER = BUILDER.<Number>defineList("areaEdgePerTier",
+                List.of(5, 9, 13, 17, 25, 33), entry -> entry instanceof Number);
+
+        BUILDER.comment("Blocks one machine may look at in a tick while it goes through its area.");
+        AREA_POSITIONS_PER_TICK = BUILDER.defineInRange("positionsPerTick", 1024, 16, 65_536);
+
+        BUILDER.comment(
+                "Ticks before a machine that found nothing goes through its area again unasked. The game",
+                "tells it about every block that changes and every plant that grows, so this is only for",
+                "what a mod changes without a word.");
+        AREA_LOOK_AGAIN_TICKS = BUILDER.defineInRange("lookAgainTicks", 600, 20, 72_000);
+
+        BUILDER.comment("Ticks before a block a claim kept the machine from is asked about again.");
+        AREA_REFUSED_TICKS = BUILDER.defineInRange("refusedAgainTicks", 1200, 20, 72_000);
+
+        BUILDER.comment("Ticks between two looks for items on the ground, for the machines that take them up.");
+        AREA_COLLECT_TICKS = BUILDER.defineInRange("collectTicks", 20, 1, 1200);
+
+        BUILDER.pop();
+
+        BUILDER.push("block_shifter");
+
+        BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick while it works, before speed and batch.");
+        SHIFTER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
+
+        BUILDER.comment("Ticks one block takes at base speed, once the machine knows its kind.");
+        SHIFTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
+
+        BUILDER.comment("How much longer the first block of a kind takes, on its own and not in a batch.");
+        SHIFTER_LEARN_MULTIPLIER = BUILDER.defineInRange("learnMultiplier", 4, 1, 64);
+
+        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for.");
+        SHIFTER_BLOCKS_PER_BOOK = BUILDER.defineInRange("blocksPerBook", 1024, 1, Integer.MAX_VALUE);
+
+        BUILDER.comment("Internal FE buffer, before energy upgrades.");
+        SHIFTER_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("FE/t each face may move, before energy upgrades.");
+        SHIFTER_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("harvester");
+
+        BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick while it works, before speed and batch.");
+        HARVESTER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
+
+        BUILDER.comment("Ticks one plant takes at base speed, a whole tree as much as a carrot.");
+        HARVESTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
+
+        BUILDER.comment("Blocks of a tree that come down in one tick, so a large one is spread over several.");
+        HARVESTER_TREE_BLOCKS_PER_TICK = BUILDER.defineInRange("treeBlocksPerTick", 64, 1, 4096);
+
+        BUILDER.comment("Logs one tree may have. Of trees grown into each other it takes this many at a time.");
+        HARVESTER_MOST_LOGS = BUILDER.defineInRange("mostLogs", 256, 1, 4096);
+
+        BUILDER.comment("Internal FE buffer, before energy upgrades.");
+        HARVESTER_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("FE/t each face may move, before energy upgrades.");
+        HARVESTER_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("pump");
+
+        BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick while it works, before speed and batch.");
+        PUMP_ENERGY_TIER = BUILDER.defineInRange("energyTier", 1, 1, 5);
+
+        BUILDER.comment("Ticks one bucket takes at base speed.");
+        PUMP_TICKS = BUILDER.defineInRange("ticksPerOperation", 20, 1, 72_000);
+
+        BUILDER.comment("Millibuckets its tank holds, times its batch.");
+        PUMP_TANK = BUILDER.defineInRange("tank", 16_000, 1_000, 16_000_000);
+
+        BUILDER.comment(
+                "Sources a pool that does not come back needs before the Pump setting draws from it and",
+                "leaves it as it is: a lava lake of the Nether has more. 0 lets it draw only from sources",
+                "that come back.");
+        PUMP_ENDLESS_SOURCES = BUILDER.defineInRange("endlessPoolSources", 10_000, 0, 1_000_000);
+
+        BUILDER.comment("Internal FE buffer, before energy upgrades.");
+        PUMP_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("FE/t each face may move, before energy upgrades.");
+        PUMP_TRANSFER = BUILDER.defineInRange("transferRate", 1_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.pop();
+
+        BUILDER.push("arc_pylon");
+
+        BUILDER.comment("Its tier in energy_tiers: the tier's FE a tick for every arc, before speed.");
+        PYLON_ENERGY_TIER = BUILDER.defineInRange("energyTier", 2, 1, 5);
+
+        BUILDER.comment("Ticks one arc takes at base speed.");
+        PYLON_TICKS = BUILDER.defineInRange("ticksPerOperation", 20, 1, 72_000);
+
+        BUILDER.comment("What an arc does to the first mob it strikes; 2 is one heart.");
+        PYLON_DAMAGE = BUILDER.defineInRange("damage", 10, 1, 1_000_000);
+
+        BUILDER.comment("What is left of an arc after every jump to the next mob, in thousandths.");
+        PYLON_KEPT_PER_JUMP = BUILDER.defineInRange("keptPerJumpPermille", 800, 0, 1000);
+
+        BUILDER.comment("Mobs one arc strikes at most.");
+        PYLON_MOBS_PER_ARC = BUILDER.defineInRange("mobsPerArc", 8, 1, 256);
+
+        BUILDER.comment("Millibuckets of Liquid Experience a point of experience becomes, and is drunk for.");
+        PYLON_EXPERIENCE_MB = BUILDER.defineInRange("experienceMillibuckets", 20, 1, 1000);
+
+        BUILDER.comment("Millibuckets its tank of Liquid Experience holds, times its batch.");
+        PYLON_TANK = BUILDER.defineInRange("tank", 16_000, 1_000, 16_000_000);
+
+        BUILDER.comment("Internal FE buffer, before energy upgrades.");
+        PYLON_CAPACITY = BUILDER.defineInRange("capacity", 400_000L, 0L, Long.MAX_VALUE);
+
+        BUILDER.comment("FE/t each face may move, before energy upgrades.");
+        PYLON_TRANSFER = BUILDER.defineInRange("transferRate", 5_000, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
 

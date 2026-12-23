@@ -127,6 +127,7 @@ public final class ModItems {
     public static final DeferredItem<BucketItem> THERMAL_BRINE_BUCKET = bucket(ModFluids.THERMAL_BRINE);
     public static final DeferredItem<BucketItem> THERMAL_SLUDGE_BUCKET = bucket(ModFluids.THERMAL_SLUDGE);
     public static final DeferredItem<BucketItem> DRILLING_MUD_BUCKET = bucket(ModFluids.DRILLING_MUD);
+    public static final DeferredItem<BucketItem> LIQUID_EXPERIENCE_BUCKET = bucket(ModFluids.LIQUID_EXPERIENCE);
 
     private static DeferredItem<BucketItem> bucket(ModFluids.Chemical chemical) {
         return ITEMS.registerItem(chemical.name() + "_bucket",
@@ -156,6 +157,18 @@ public final class ModItems {
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> CRYSTAL_CHARGER =
             ITEMS.registerSimpleBlockItem(ModBlocks.CRYSTAL_CHARGER);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> BLOCK_SHIFTER =
+            ITEMS.registerSimpleBlockItem(ModBlocks.BLOCK_SHIFTER);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> HARVESTER =
+            ITEMS.registerSimpleBlockItem(ModBlocks.HARVESTER);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> PUMP =
+            ITEMS.registerSimpleBlockItem(ModBlocks.PUMP);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> ARC_PYLON =
+            ITEMS.registerSimpleBlockItem(ModBlocks.ARC_PYLON);
 
     public static final DeferredItem<net.minecraft.world.item.BlockItem> LOGIC_PAD =
             ITEMS.registerSimpleBlockItem(ModBlocks.LOGIC_PAD);

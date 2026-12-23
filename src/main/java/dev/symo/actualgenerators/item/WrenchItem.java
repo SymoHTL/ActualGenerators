@@ -71,7 +71,7 @@ public class WrenchItem extends Item {
     public static InteractionResult click(UseOnContext context) {
         Player player = context.getPlayer();
         Level level = context.getLevel();
-        BlockPos pos = context.getClickedPos();
+        BlockPos pos = MachineBlock.clicked(context);
         if (player == null || !player.mayBuild() || !level.mayInteract(player, pos)) {
             return InteractionResult.PASS;
         }

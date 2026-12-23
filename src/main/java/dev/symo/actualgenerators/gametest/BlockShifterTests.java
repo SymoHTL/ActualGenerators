@@ -1,0 +1,539 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.WorkArea;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The Block Shifter: what it takes, sets and swaps, what it knows, and whom it asks. */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class BlockShifterTests {
+    private static final String ARENA = "arena";
+    private static final BlockPos FLOOR = new BlockPos(4, 1, 4);
+    private static final BlockPos MACHINE = FLOOR.above();
+    /** Two over the machine: nothing there touches it, or the floor. */
+    private static final BlockPos SPOT = MACHINE.above(2);
+    /** Longer than the first operation with a kind takes, and the look before it. */
+    private static final int ONCE = 60;
+
+    private BlockShifterTests() {
+    }
+
+    private static BlockShifterBlockEntity shifter(GameTestHelper helper) {
+        return EnergyBalanceTests.at(helper, MACHINE, BlockShifterBlockEntity.class);
+    }
+
+    /** One that works a row of blocks along x, two over it, and knows these kinds. */
+    private static BlockShifterBlockEntity stand(GameTestHelper helper, String mode, int row, Block... known) {
+        BlockShifterBlockEntity shifter =
+                WorldMachineRigs.stand(helper, MACHINE, ModBlocks.BLOCK_SHIFTER.get(), BlockShifterBlockEntity.class);
+        set(shifter, mode, row, known);
+        return shifter;
+    }
+
+    private static void set(BlockShifterBlockEntity shifter, String mode, int row, Block... known) {
+        List<String> lines = new ArrayList<>();
+        lines.add("mode=" + mode);
+        for (Block kind : known) {
+            lines.add("kind=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(kind));
+        }
+        shifter.applyLearned(lines);
+        shifter.setArea(new WorkArea(row, 1, 1, 0, 2, 0));
+    }
+
+    private static List<BlockPos> row(int length) {
+        List<BlockPos> row = new ArrayList<>();
+        for (int x = 0; x < length; x++) {
+            row.add(SPOT.offset(x - (length - 1) / 2, 0, 0));
+        }
+        return row;
+    }
+
+    private static ItemStack book(GameTestHelper helper, ResourceKey<Enchantment> enchantment, int level) {
+        return EnchantedBookItem.createForEnchantment(new EnchantmentInstance(
+                helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(enchantment), level));
+    }
+
+    // ------------------------------------------------------------------ what it knows
+
+    /** The first block of a kind takes four times as long and costs four times as much; every one after it does not. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void theFirstBlockOfAKindTakesFourTimesAsLong(GameTestHelper helper) {
+        long[] before = new long[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    before[0] = stand(helper, "break", 1).energyStorage().stored();
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.STONE, SPOT);
+                    helper.assertTrue(shifter(helper).isLearning(), "it is on the first of a kind and says so");
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.AIR, SPOT);
+                    helper.assertTrue(shifter(helper).knows(Blocks.STONE), "it knows stone now");
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1,
+                            "the cobblestone it got out of it");
+                    helper.assertValueEqual(before[0] - shifter(helper).energyStorage().stored(), 800L, "the FE the first stone took");
+                    before[0] = shifter(helper).energyStorage().stored();
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(6)
+                .thenExecute(() -> helper.assertBlockPresent(Blocks.STONE, SPOT))
+                .thenIdle(9)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.AIR, SPOT);
+                    helper.assertValueEqual(before[0] - shifter(helper).energyStorage().stored(), 200L, "the FE the second stone took");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What it learned leaves on its item, whichever way it comes off, and is there again where it is
+     * placed. Two that know the same, learned in another order, are one stack; one that knows
+     * nothing is a fresh one.
+     */
+    @GameTest(template = ARENA)
+    public static void aShifterTakenUpStillKnowsItsBlocks(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<ItemStack> taken = new ArrayList<>();
+        for (boolean wrench : new boolean[]{false, true}) {
+            String how = wrench ? "a wrench" : "a pickaxe";
+            stand(helper, "break", 1, wrench ? new Block[]{Blocks.DIRT, Blocks.STONE} : new Block[]{Blocks.STONE, Blocks.DIRT});
+            ItemStack shifter = takenUp(helper, player, wrench);
+            helper.assertTrue(!shifter.isEmpty(), "the rig: " + how + " hands over the machine");
+            taken.add(shifter.copy());
+            player.setItemInHand(InteractionHand.MAIN_HAND, shifter);
+            LogicPadTests.rightClick(helper, player, FLOOR, false);
+            helper.assertTrue(shifter(helper).knows(Blocks.STONE) && shifter(helper).knows(Blocks.DIRT)
+                    && shifter(helper).kindsKnown() == 2, "taken up with " + how + " and placed back it knows stone and dirt: "
+                    + shifter(helper).learned());
+            helper.setBlock(MACHINE, Blocks.AIR);
+        }
+        helper.assertTrue(ItemStack.isSameItemSameComponents(taken.get(0), taken.get(1)),
+                "two that know the same are one stack: " + taken.get(0).getComponentsPatch() + " and " + taken.get(1).getComponentsPatch());
+        stand(helper, "break", 1);
+        helper.assertTrue(ItemStack.isSameItemSameComponents(takenUp(helper, player, false), ModBlocks.BLOCK_SHIFTER.toStack()),
+                "one that learned nothing is a fresh one");
+        helper.succeed();
+    }
+
+    private static ItemStack takenUp(GameTestHelper helper, ServerPlayer player, boolean wrench) {
+        player.getInventory().clearContent();
+        player.setItemInHand(InteractionHand.MAIN_HAND, wrench ? ModItems.WRENCH.toStack() : new ItemStack(Items.NETHERITE_PICKAXE));
+        ItemStack taken = ItemStack.EMPTY;
+        if (wrench) {
+            LogicPadTests.rightClick(helper, player, MACHINE, true);
+            for (ItemStack stack : player.getInventory().items) {
+                taken = stack.is(ModBlocks.BLOCK_SHIFTER.asItem()) ? stack.copy() : taken;
+            }
+        } else {
+            player.gameMode.destroyBlock(helper.absolutePos(MACHINE));
+            for (ItemEntity entity : helper.getEntities(EntityType.ITEM, MACHINE, 3)) {
+                taken = entity.getItem().is(ModBlocks.BLOCK_SHIFTER.asItem()) ? entity.getItem().copy() : taken;
+                entity.discard();
+            }
+        }
+        helper.assertBlockPresent(Blocks.AIR, MACHINE);
+        return taken;
+    }
+
+    /** By hand: a crouched click copies what one knows onto a Config Card, a click hands it to the next, which forgets nothing. */
+    @GameTest(template = ARENA)
+    public static void aConfigCardCarriesWhatAShifterKnows(GameTestHelper helper) {
+        BlockPos other = new BlockPos(7, 2, 7);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        stand(helper, "swap", 3, Blocks.STONE, Blocks.DIRT);
+        BlockShifterBlockEntity next =
+                WorldMachineRigs.stand(helper, other, ModBlocks.BLOCK_SHIFTER.get(), BlockShifterBlockEntity.class);
+        next.applyLearned(List.of("kind=minecraft:sand"));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.CONFIG_CARD.toStack());
+        LogicPadTests.rightClick(helper, player, MACHINE, true);
+        LogicPadTests.rightClick(helper, player, other, false);
+        helper.assertTrue(next.knows(Blocks.STONE) && next.knows(Blocks.DIRT) && next.knows(Blocks.SAND), "it knows all three: " + next.learned());
+        helper.assertValueEqual(next.mode(), BlockShifterBlockEntity.SWAP, "its mode off the card");
+        helper.assertValueEqual(next.area(), new WorkArea(3, 1, 1, 0, 2, 0), "its area off the card");
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ the three modes
+
+    /** Place: out of its slots into every free spot, and what it lacks when it stops. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itPlacesOutOfItsSlotsAndSaysWhatItLacks(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(row(4).getFirst(), Blocks.BRICKS);
+                    stand(helper, "place", 4, Blocks.STONE).inputHandler().insertItem(0, new ItemStack(Items.STONE, 2), false);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(row(4).stream().filter(pos -> helper.getBlockState(pos).is(Blocks.STONE)).count(), 2L,
+                            "the stones it set");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NO_INPUT, "with a free spot and nothing to set into it");
+                    shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.STONE, 4), false);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.BRICKS, row(4).getFirst());
+                    row(4).subList(1, 4).forEach(pos -> helper.assertBlockPresent(Blocks.STONE, pos));
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), 3, "the stones it has left");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NO_FREE_SPOT, "with stones and no spot");
+                })
+                .thenSucceed();
+    }
+
+    /** Swap: the old block into its slots, the new one into its place, and one that is the new one already stays. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itSwapsOneBlockForAnother(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    row(3).forEach(pos -> helper.setBlock(pos, Blocks.STONE));
+                    helper.setBlock(row(3).getLast(), Blocks.OAK_PLANKS);
+                    stand(helper, "swap", 3, Blocks.STONE, Blocks.OAK_PLANKS)
+                            .inputHandler().insertItem(0, new ItemStack(Items.OAK_PLANKS, 5), false);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    row(3).forEach(pos -> helper.assertBlockPresent(Blocks.OAK_PLANKS, pos));
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), 3, "the planks it has left");
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 2, "the cobblestone it got");
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()), 2, "everything it got");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NOTHING_TO_BREAK, "with nothing left to swap");
+                })
+                .thenSucceed();
+    }
+
+    /** A block set into its area while it sleeps is taken at once: the game tells it, it does not walk its box to find out. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aBlockSetIntoItsAreaWakesIt(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> stand(helper, "break", 5, Blocks.STONE))
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NOTHING_TO_BREAK, "with nothing there");
+                    helper.setBlock(row(5).getLast(), Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> helper.assertBlockPresent(Blocks.AIR, row(5).getLast()))
+                .thenSucceed();
+    }
+
+    /** Another block in its slots is another look at once: what was no spot for the last one may be one for this. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void anotherBlockInItsSlotsIsLookedForAtOnce(GameTestHelper helper) {
+        var steps = helper.startSequence();
+        for (String mode : List.of("place", "swap")) {
+            // A torch finds nothing to stand on up there, and stone is there already.
+            ItemStack first = new ItemStack(mode.equals("place") ? Items.TORCH : Items.STONE, 3);
+            steps.thenExecute(() -> {
+                row(3).forEach(pos -> helper.setBlock(pos, mode.equals("place") ? Blocks.AIR : Blocks.STONE));
+                stand(helper, mode, 3, Blocks.TORCH, Blocks.STONE, Blocks.BRICKS).inputHandler().insertItem(0, first, false);
+            }).thenIdle(ONCE).thenExecute(() -> {
+                WorldMachineRigs.assertHalt(helper, shifter(helper), mode.equals("place") ? Halt.NO_FREE_SPOT : Halt.NOTHING_TO_BREAK,
+                        "with " + first + ", to " + mode);
+                EnergyBalanceTests.empty(shifter(helper).inputHandler());
+                shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.BRICKS, 3), false);
+            }).thenIdle(ONCE).thenExecute(() -> row(3).forEach(pos -> helper.assertBlockPresent(Blocks.BRICKS, pos)));
+        }
+        steps.thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the book
+
+    /** A Silk Touch book in its slot is what it breaks with; it wears by a block a block and is gone after the last. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aSilkTouchBookIsUsedUpBlockByBlock(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    stand(helper, "break", 1, Blocks.STONE);
+                    ((IItemHandlerModifiable) shifter(helper).bookHandler()).setStackInSlot(0, book(helper, Enchantments.SILK_TOUCH, 1));
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 1, "stone, whole");
+                    ItemStack worn = shifter(helper).bookHandler().getStackInSlot(0);
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(worn), 1023, "the blocks the book is good for");
+                    worn.set(ModDataComponents.BLOCKS_LEFT.get(), 1);
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 2, "the last stone it was good for");
+                    helper.assertTrue(shifter(helper).bookHandler().getStackInSlot(0).isEmpty(), "a book that is used up is gone");
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1,
+                        "the cobblestone a stone gives without the book"))
+                .thenSucceed();
+    }
+
+    /** A Fortune book gets more out of an ore: twenty-five coal ores give at least that many with it, and forty is far under their mean of 55. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aFortuneBookGetsMoreOutOfAnOre(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    BlockPos.betweenClosed(SPOT.offset(-2, 0, -2), SPOT.offset(2, 0, 2)).forEach(pos -> helper.setBlock(pos, Blocks.COAL_ORE));
+                    stand(helper, "break", 1, Blocks.COAL_ORE).setArea(WorldMachineRigs.sheet(2));
+                    ((IItemHandlerModifiable) shifter(helper).bookHandler()).setStackInSlot(0, book(helper, Enchantments.FORTUNE, 3));
+                })
+                .thenIdle(300)
+                .thenExecute(() -> {
+                    BlockPos.betweenClosed(SPOT.offset(-2, 0, -2), SPOT.offset(2, 0, 2))
+                            .forEach(pos -> helper.assertBlockPresent(Blocks.AIR, pos));
+                    int coal = WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COAL);
+                    helper.assertTrue(coal >= 40, "25 ores gave " + coal + " coal with Fortune III");
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 999,
+                            "the blocks the book is good for");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ what it leaves alone
+
+    /** What holds something of its own, what nothing breaks, water and what the tag names stay where they are. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itLeavesWhatItMayNotTake(GameTestHelper helper) {
+        List<Block> kept = List.of(Blocks.CHEST, Blocks.BEDROCK, Blocks.SHULKER_BOX, ModBlocks.PHOTOVORE.get(), Blocks.WATER);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (int index = 0; index < kept.size(); index++) {
+                        helper.setBlock(row(kept.size()).get(index), kept.get(index));
+                    }
+                    stand(helper, "break", kept.size(), kept.toArray(Block[]::new));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    for (int index = 0; index < kept.size(); index++) {
+                        helper.assertBlockPresent(kept.get(index), row(kept.size()).get(index));
+                    }
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()), 0, "what it took");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NOTHING_TO_BREAK, "in front of nothing it may take");
+                    // A foot of the pylon taken by a machine would leave its ball behind.
+                    helper.assertFalse(BlockShifterBlockEntity.mayBreak(ModBlocks.ARC_PYLON.get().defaultBlockState()
+                            .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER)), "an Arc Pylon's upper half is one it may take");
+                    helper.assertFalse(shifter(helper).inputHandler().isItemValid(0, ModBlocks.ARC_PYLON.toStack()), "it takes an Arc Pylon to set");
+                })
+                .thenSucceed();
+    }
+
+    /** A door and a tall flower are one item each, in the slots and not on the ground. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void whatIsTwoBlocksTallComesOutWhole(GameTestHelper helper) {
+        BlockPos door = MACHINE.offset(2, 0, 0);
+        BlockPos flower = MACHINE.offset(2, 0, 1);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(flower.below(), Blocks.DIRT);
+                    BlockState lower = Blocks.OAK_DOOR.defaultBlockState();
+                    helper.setBlock(door, lower);
+                    helper.setBlock(door.above(), lower.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER));
+                    DoublePlantBlock.placeAt(helper.getLevel(), Blocks.SUNFLOWER.defaultBlockState(), helper.absolutePos(flower), Block.UPDATE_ALL);
+                    helper.assertBlockPresent(Blocks.SUNFLOWER, flower.above());
+                    stand(helper, "break", 1, Blocks.OAK_DOOR, Blocks.SUNFLOWER).setArea(new WorkArea(1, 2, 2, 2, 0, 0));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    for (BlockPos pos : List.of(door, door.above(), flower, flower.above())) {
+                        helper.assertBlockPresent(Blocks.AIR, pos);
+                    }
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.OAK_DOOR), 1, "the doors it got");
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.SUNFLOWER), 1, "the sunflowers it got");
+                    WorldMachineRigs.assertNothingLies(helper, MACHINE, 5, "a door and a sunflower taken");
+                })
+                .thenSucceed();
+    }
+
+    /** Full slots: the block stands until there is room, and then goes. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void withFullSlotsTheBlockStaysAndGoesOnceThereIsRoom(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    stand(helper, "break", 1, Blocks.STONE);
+                    WorldMachineRigs.fullButForDirt(shifter(helper).outputHandler());
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.STONE, SPOT);
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NO_ROOM, "with full slots");
+                    EnergyBalanceTests.empty(shifter(helper).outputHandler());
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.AIR, SPOT);
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1, "the cobblestone it got");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ whom it asks
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itBreaksNothingItsPlacerMayNotBreak(GameTestHelper helper) {
+        refused(helper, "break");
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itPlacesNothingWhereItsPlacerMayNot(GameTestHelper helper) {
+        refused(helper, "place");
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void itSwapsNothingItsPlacerMayNotBreak(GameTestHelper helper) {
+        refused(helper, "swap");
+    }
+
+    /** A claim that says no to whoever placed it is asked once and not every tick, and the machine says that this is why. */
+    private static void refused(GameTestHelper helper, String mode) {
+        int[] asked = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        Block there = mode.equals("place") ? Blocks.AIR : Blocks.STONE;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "shifter-" + mode);
+                    helper.setBlock(SPOT, there);
+                    set(WorldMachineRigs.placedBy(helper, placer, ModBlocks.BLOCK_SHIFTER.get(), FLOOR, BlockShifterBlockEntity.class),
+                            mode, 1, Blocks.STONE, Blocks.BRICKS);
+                    shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.BRICKS, 4), false);
+                    over.add(mode.equals("place") ? WorldMachineRigs.onPlace(helper, placer, SPOT, event -> {
+                        asked[0]++;
+                        event.setCanceled(true);
+                    }) : WorldMachineRigs.onBreak(helper, placer, SPOT, event -> {
+                        asked[0]++;
+                        event.setCanceled(true);
+                    }));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertBlockPresent(there, SPOT);
+                    helper.assertValueEqual(asked[0], 1, "how often the claim was asked");
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), 4, "the bricks in its slots");
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()), 0, "what it took");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.CLAIMED, "in front of a block that is claimed");
+                })
+                .thenSucceed();
+    }
+
+    /** A swap whose old block may go and whose new one may not stand: the old one is in the slots once, the new one was not spent. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aSwapThatMayBreakAndNotPlaceSpendsNoBlock(GameTestHelper helper) {
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "shifter-half");
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    set(WorldMachineRigs.placedBy(helper, placer, ModBlocks.BLOCK_SHIFTER.get(), FLOOR, BlockShifterBlockEntity.class),
+                            "swap", 1, Blocks.STONE, Blocks.BRICKS);
+                    shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.BRICKS, 4), false);
+                    over.add(WorldMachineRigs.onPlace(helper, placer, SPOT, event -> event.setCanceled(true)));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    once(helper, 4);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The same when the new block cannot stand once the old one is gone: a torch, whose floor
+     * another mod took away on the break event. The old block stayed there and was in the slots
+     * as well, every half second another one (found reading the code, 2026-12-23).
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aSwapWhoseBlockCannotStandGivesTheOldOneOnce(GameTestHelper helper) {
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "shifter-torch");
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    set(WorldMachineRigs.placedBy(helper, placer, ModBlocks.BLOCK_SHIFTER.get(), FLOOR, BlockShifterBlockEntity.class),
+                            "swap", 1, Blocks.STONE, Blocks.TORCH);
+                    helper.setBlock(SPOT.below(), Blocks.BRICKS);
+                    shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.TORCH, 4), false);
+                    over.add(WorldMachineRigs.onBreak(helper, placer, SPOT, event -> helper.setBlock(SPOT.below(), Blocks.AIR)));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertBlockPresent(Blocks.AIR, SPOT.below());
+                    once(helper, 4);
+                })
+                .thenSucceed();
+    }
+
+    private static void once(GameTestHelper helper, int unspent) {
+        helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1, "the cobblestone one stone gave");
+        helper.assertBlockPresent(Blocks.AIR, SPOT);
+        helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), unspent, "the blocks it did not set");
+    }
+
+    /** A block another mod took down while the claim was asked is not in the slots as well, broken or swapped. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aBlockSomebodyElseTookMeanwhileIsNotInItsSlotsToo(GameTestHelper helper) {
+        List<Runnable> over = new ArrayList<>();
+        var steps = helper.startSequence();
+        for (String mode : List.of("break", "swap")) {
+            int[] taken = new int[1];
+            steps.thenExecute(() -> {
+                helper.setBlock(MACHINE, Blocks.AIR);
+                ServerPlayer placer = LogicPadTests.testPlayer(helper, "shifter-gone");
+                helper.setBlock(SPOT, Blocks.STONE);
+                set(WorldMachineRigs.placedBy(helper, placer, ModBlocks.BLOCK_SHIFTER.get(), FLOOR, BlockShifterBlockEntity.class),
+                        mode, 1, Blocks.STONE, Blocks.BRICKS);
+                shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.BRICKS, 4), false);
+                over.add(WorldMachineRigs.onBreak(helper, placer, SPOT, event -> {
+                    taken[0]++;
+                    helper.setBlock(SPOT, Blocks.AIR);
+                }));
+            }).thenIdle(40).thenExecute(() -> {
+                over.forEach(Runnable::run);
+                if (taken[0] != 1) {
+                    throw new GameTestAssertException("the rig: the block was taken " + taken[0] + " times");
+                }
+                helper.assertBlockPresent(Blocks.AIR, SPOT);
+                helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()), 0, "what it has of a block somebody else took, to " + mode);
+                helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), 4, "the bricks in its slots, to " + mode);
+            });
+        }
+        steps.thenSucceed();
+    }
+}

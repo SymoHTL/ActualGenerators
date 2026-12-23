@@ -28,6 +28,10 @@ import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
+import dev.symo.actualgenerators.world.ArcPylonBlock;
+import java.util.function.Function;
+import java.util.List;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 public class ModBlockStateProvider extends BlockStateProvider {
     /** The connected casing loader, {@code ConnectedCasingModel.ID}; a client class datagen does not load. */
@@ -111,6 +115,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
         machine(ModBlocks.ENERGY_INJECTOR.get(), "energy_injector");
         machine(ModBlocks.CRYSTAL_CHARGER.get(), "crystal_charger");
         machine(ModBlocks.RESONANCE_CRUSHER.get(), "resonance_crusher");
+        machine(ModBlocks.BLOCK_SHIFTER.get(), "block_shifter");
+        machine(ModBlocks.HARVESTER.get(), "harvester");
+        machine(ModBlocks.PUMP.get(), "pump");
+        arcPylon();
         linkPad();
         multiblock();
         ores();
@@ -562,6 +570,77 @@ public class ModBlockStateProvider extends BlockStateProvider {
                     .end();
         }
         return model;
+    }
+
+    /**
+     * Two blocks out of the boxes the block itself names ({@link ArcPylonBlock#LOWER} and
+     * {@link ArcPylonBlock#UPPER}), and an item that shows both. Every face takes the pixels it
+     * stands in front of, so boxes that meet show one picture.
+     */
+    private void arcPylon() {
+        BlockModelBuilder lower = pylonModel("arc_pylon", true, false);
+        BlockModelBuilder upper = pylonModel("arc_pylon_upper", false, true);
+        horizontalBlock(ModBlocks.ARC_PYLON.get(),
+                state -> state.getValue(ArcPylonBlock.HALF) == DoubleBlockHalf.UPPER ? upper : lower);
+        // Two blocks in the place of one: smaller, and down until the middle of both is the slot's.
+        simpleBlockItem(ModBlocks.ARC_PYLON.get(), pylonModel("arc_pylon_whole", true, true).transforms()
+                .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(0, -1.9F, 0).scale(0.42F).end()
+                .transform(ItemDisplayContext.GROUND).translation(0, 1, 0).scale(0.2F).end()
+                .transform(ItemDisplayContext.FIXED).translation(0, -4, 0).scale(0.45F).end()
+                .transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0).translation(0, 2.5F, -1.5F).scale(0.3F).end()
+                .transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0).translation(0, -2, 0).scale(0.32F).end()
+                .transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0).translation(0, -2, 0).scale(0.32F).end()
+                .end());
+    }
+
+    private BlockModelBuilder pylonModel(String name, boolean lower, boolean upper) {
+        BlockModelBuilder model = models().getBuilder(name)
+                .parent(models().getExistingFile(mcLoc("block/block")))
+                .texture("particle", modLoc("block/arc_pylon_side"));
+        for (String face : List.of("front", "side", "foot", "coil", "bottom", "upper_side", "top")) {
+            if (face.equals("upper_side") || face.equals("top") ? upper : lower) {
+                model.texture(face, modLoc("block/arc_pylon_" + face));
+            }
+        }
+        if (lower) {
+            ArcPylonBlock.LOWER.forEach(part -> pylonPart(model, part, 0, side -> switch (side) {
+                case UP -> part.high() == 16 ? null : part.high() > 4 ? "coil" : "foot";
+                case DOWN -> "bottom";
+                case NORTH -> "front";
+                default -> "side";
+            }));
+        }
+        if (upper) {
+            ArcPylonBlock.UPPER.forEach(part -> pylonPart(model, part, lower ? 16 : 0, side ->
+                    side.getAxis().isHorizontal() ? "upper_side" : side == Direction.DOWN && part.low() == 0 ? null : "top"));
+        }
+        return model;
+    }
+
+    /** The box, and the same a quarter turned where that is another one. */
+    private static void pylonPart(BlockModelBuilder model, ArcPylonBlock.Part part, int lift, Function<Direction, @Nullable String> wears) {
+        for (boolean turned : part.across() == part.along() ? new boolean[]{false} : new boolean[]{false, true}) {
+            int x = turned ? part.along() : part.across();
+            int z = turned ? part.across() : part.along();
+            var element = model.element().from(8 - x, part.low() + lift, 8 - z).to(8 + x, part.high() + lift, 8 + z);
+            for (Direction side : Direction.values()) {
+                String texture = wears.apply(side);
+                if (texture == null) {
+                    continue;
+                }
+                var face = element.face(side).texture("#" + texture);
+                if (lift != 0 && side.getAxis().isHorizontal()) {
+                    // Past the first sixteen the game's own rows run out of the picture: the half's own, spelled out.
+                    int left = side == Direction.NORTH || side == Direction.SOUTH ? 8 - x : 8 - z;
+                    face.uvs(left, 16 - part.high(), 16 - left, 16 - part.low());
+                }
+                if (side == Direction.DOWN && part.low() + lift == 0) {
+                    face.cullface(Direction.DOWN);
+                }
+                face.end();
+            }
+            element.end();
+        }
     }
 
     /** A four-face machine: side, front, top and bottom, facing whichever way it was placed. */

@@ -78,8 +78,13 @@ public final class ModFluids {
     public static final Chemical DRILLING_MUD = chemical("drilling_mud", 0xF08A7F70, 300, 1500, 3000,
             () -> ModItems.DRILLING_MUD_BUCKET.get(), () -> ModBlocks.DRILLING_MUD.get());
 
-    /** Every chemical, in the order the creative tab and the guide list them. */
-    public static final List<Chemical> CHEMICALS = List.of(ETHANOL, ETHYLENE, THERMAL_BRINE, THERMAL_SLUDGE, DRILLING_MUD);
+    /** The green of the orbs: what an Arc Pylon makes of the experience of the mobs it kills. */
+    public static final Chemical LIQUID_EXPERIENCE = chemical("liquid_experience", 0xF08CE03C, 300, 1000, 1500,
+            () -> ModItems.LIQUID_EXPERIENCE_BUCKET.get(), () -> ModBlocks.LIQUID_EXPERIENCE.get());
+
+    /** Every one of them, in the order the creative tab and the guide list them. */
+    public static final List<Chemical> CHEMICALS = List.of(ETHANOL, ETHYLENE, THERMAL_BRINE, THERMAL_SLUDGE, DRILLING_MUD,
+            LIQUID_EXPERIENCE);
 
     private ModFluids() {
     }

@@ -55,7 +55,7 @@ paths:
   `checkPayloadsFindTheirWindowThroughModNetwork`,
   `LogicPadTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`,
   `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`.
-- **A changed wire form raises the protocol version** in `ModNetwork` (now "3"): a stream codec of a component or a
+- **A changed wire form raises the protocol version** in `ModNetwork` (now "4"): a stream codec of a component or a
   payload, or a window's container data. HAZARD: no gate; a frozen list of the wire forms would be one.
 
 ## Claims
@@ -63,19 +63,26 @@ paths:
 - **Anything that changes the world for a player asks the claim AS that player**, through `AsPlayer` (`mayInteract`,
   then the place or the break event). The Photovore eats as its placer (`KEY_PLACER`), the card's flood asks for
   every pad (`mayTouch`), a hatch swap is a break and then a place, a bucket on a furnace's floor is a place or a
-  break. A claim open to everyone's USE still refuses all of them. Gates:
+  break, the machines that work in the world act as their placer. A claim open to everyone's USE still refuses all of them. Gates:
   - asked at all: `PhotovoreTests.eatsNothingItsPlacerMayNotBreak`,
     `LogicPadTests.theCardsFloodAsksTheClaimOfEveryPadItReaches`,
     `HatchTierTests.aHatchSwapTheClaimRefusesToBreakLeavesTheWallAsItWas`,
     `HatchTierTests.aHatchSwapTheClaimRefusesToPlaceGivesTheOldHatchBack`,
     `AnnihilationFurnaceTests.aBuildAsksPermissionForEveryBlock`,
-    `AnnihilationFurnaceTests.aClaimIsAskedForTheFluidOnAFurnacesFloor`; `-Pcompat` only `FtbChunksClaimTests` (its
+    `AnnihilationFurnaceTests.aClaimIsAskedForTheFluidOnAFurnacesFloor`,
+    `BlockShifterTests.itBreaksNothingItsPlacerMayNotBreak`, `BlockShifterTests.itPlacesNothingWhereItsPlacerMayNot`,
+    `BlockShifterTests.itSwapsNothingItsPlacerMayNotBreak`, `BlockShifterTests.aSwapThatMayBreakAndNotPlaceSpendsNoBlock`,
+    `PumpTests.drainTakesNothingItsPlacerMayNotTake`, `HarvesterTests.itCutsNothingItsPlacerMayNotBreak`,
+    `ArcPylonTests.itStrikesNobodyItsPlacerMayNotHit`; `-Pcompat` only `FtbChunksClaimTests` (its
     players are exactly `ServerPlayer`: Architectury counts a subclass as a fake player);
   - a refusal told to no neighbour: `WrenchOnMachinesTests.aRefusedTurnIsToldToNoNeighbour`;
   - a block another mod took on the break event is not paid out twice:
     `HatchTierTests.aHatchSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
     `AnnihilationFurnaceTests.aWallSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
     `AnnihilationFurnaceTests.lavaSomebodyElseTookMeanwhileIsNotInTheBucketToo`,
-    `PhotovoreTests.aLightSomebodyElseTookMeanwhileIsNoMeal`;
+    `PhotovoreTests.aLightSomebodyElseTookMeanwhileIsNoMeal`,
+    `BlockShifterTests.aBlockSomebodyElseTookMeanwhileIsNotInItsSlotsToo`,
+    `HarvesterTests.aCropSomebodyElseTookMeanwhileIsNotInItsSlotsToo`,
+    `PumpTests.aSourceSomebodyElseTookMeanwhileIsNotInItsTankToo`;
   - a click that is refused, or finds the block gone, says which of the two (`Break.sayWhyNot`): the same tests of
     the hatch swap, the furnace's floor and `WrenchOnMachinesTests.aMachineSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`.
