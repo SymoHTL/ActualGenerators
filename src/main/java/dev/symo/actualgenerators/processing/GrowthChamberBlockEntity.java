@@ -100,7 +100,7 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
 
     @Override
     public WorkSound workSound() {
-        return WorkSound.of(ModSounds.CHAMBER_WORK, 0.5F);
+        return WorkSound.of(ModSounds.CHAMBER_WORK, 0.4F);
     }
 
     @Override
@@ -132,7 +132,7 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
             return false;
         }
         quietUntil = now + ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100);
-        strike(ModSounds.CHAMBER_CRACK, 0.8F, 1.0F);
+        strike(ModSounds.CHAMBER_CRACK, 0.5F, 1.0F);
         return true;
     }
 

@@ -40,12 +40,14 @@ public class ModLanguageProvider extends LanguageProvider {
         add("itemGroup." + ActualGenerators.MODID + ".main", "Actual Generators");
         add("subtitles.actualgenerators.machine.hum", "Machine hums");
         add("subtitles.actualgenerators.crusher.work", "Resonance Crusher rings");
-        add("subtitles.actualgenerators.furnace.breath", "Heat roars");
+        add("subtitles.actualgenerators.furnace.breath", "Coal fire roars");
+        add("subtitles.actualgenerators.annihilation.roar", "Annihilation Furnace roars");
+        add("subtitles.actualgenerators.tap.steam", "Steam rushes");
         add("subtitles.actualgenerators.electric_furnace.work", "Electric Blast Furnace arcs");
         add("subtitles.actualgenerators.plant.bubble", "Plant bubbles");
-        add("subtitles.actualgenerators.chamber.work", "Growth Chamber chimes");
+        add("subtitles.actualgenerators.chamber.work", "Growth Chamber simmers");
         add("subtitles.actualgenerators.chamber.crack", "Crystal cracks");
-        add("subtitles.actualgenerators.rig.work", "Drilling Rig grinds");
+        add("subtitles.actualgenerators.rig.work", "Drilling Rig drills");
         add("subtitles.actualgenerators.rig.clank", "Drill pipe clanks");
         add("subtitles.actualgenerators.collider.beam", "Particle beam sings");
         add("subtitles.actualgenerators.collider.strike", "Particles collide");

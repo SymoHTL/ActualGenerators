@@ -330,7 +330,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     /** The crusher at a frequency: each material rings at its own, 0 (nothing loaded) at the middle. */
     public static WorkSound pitchedAt(int frequency) {
-        WorkSound sound = WorkSound.of(ModSounds.CRUSHER_WORK, 0.6F);
+        WorkSound sound = WorkSound.of(ModSounds.CRUSHER_WORK, 0.22F);
         return frequency <= 0 ? sound : sound.at(CrushingRecipe.shareOf(frequency), LOWEST_PITCH, HIGHEST_PITCH);
     }
 

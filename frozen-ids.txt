@@ -512,6 +512,7 @@ minecraft:recipe_type actualgenerators:drilling
 minecraft:recipe_type actualgenerators:growing
 minecraft:recipe_type actualgenerators:reacting
 minecraft:recipe_type actualgenerators:refining
+minecraft:sound_event actualgenerators:annihilation.roar
 minecraft:sound_event actualgenerators:chamber.crack
 minecraft:sound_event actualgenerators:chamber.work
 minecraft:sound_event actualgenerators:collider.beam
@@ -524,6 +525,7 @@ minecraft:sound_event actualgenerators:multiblock.forms
 minecraft:sound_event actualgenerators:plant.bubble
 minecraft:sound_event actualgenerators:rig.clank
 minecraft:sound_event actualgenerators:rig.work
+minecraft:sound_event actualgenerators:tap.steam
 minecraft:sound_event actualgenerators:tesla.work
 minecraft:sound_event actualgenerators:tool.link
 minecraft:sound_event actualgenerators:tool.unlink
