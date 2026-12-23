@@ -1137,8 +1137,11 @@ public final class MachineFrameworkTests {
      * menu adds, its slots and its text, and beside it the side panel when it has one and the
      * bay when it is a controller's.
      */
-    private static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
-        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome());
+    static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
+        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome(menu.windowHeight()));
+        if (!menu.hasEnergyBar()) {
+            chrome.remove(MachineLayout.ENERGY_FILL.grow(1));
+        }
         if (!menu.hasRedstoneButton()) {
             chrome.remove(MachineLayout.REDSTONE_BUTTON);
         }
@@ -1168,7 +1171,9 @@ public final class MachineFrameworkTests {
             // A controller's Build tab hangs off the right edge, so its window is that much wider.
             width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
         }
-        if (menu.hasSideConfig()) {
+        if (!menu.hasSideConfig()) {
+            chrome.remove(MachineLayout.CONFIG_BUTTON);
+        } else {
             chrome.add(menu.sidePanel());
             width = Math.max(width, menu.sidePanel().x() + menu.sidePanel().width());
         }
@@ -1192,7 +1197,7 @@ public final class MachineFrameworkTests {
         // Furnace's upgrade rows are no part of its window while nothing stands.
         assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
                 menu.slots.stream().filter(Slot::isActive).toList(),
-                width, MachineLayout.HEIGHT, beside);
+                width, menu.windowHeight(), beside);
         assertLinesFit(helper, name, menu);
     }
 

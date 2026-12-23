@@ -27,6 +27,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (the swap asked nothing, so nothing was refused) and red unmutated on that null
     (2026-12-12): the unmutated run is the one that finds a rig like this.
   - This shipped a linking tool that could only ever UNLINK, past 124 green tests.
+- **A multiblock stands a tick after its last block is laid**, so a rig asks the controller for its tank, stock or
+  buffer no sooner. Three bench stations and the showroom's stores asked in the tick they laid it and were red
+  for the rig's own mistake (2026-12-23). What the structure should start with goes into its hatches, racks
+  or Crates before it stands. `StoreRigs.Store.at()` says "stands" when it is asked too early.
 - **Build the rig the way a player builds it.** A gametest that calls `setBlock` and the manager
   proves the arithmetic and nothing else; `aPlayerCanBuildAWorkingLinkWithNothingButTheItems`
   places the pads by clicking barrels with the pad item, puts them on a network through the

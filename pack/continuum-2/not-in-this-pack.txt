@@ -29,3 +29,11 @@ actualgenerators:block_shifter
 actualgenerators:harvester
 actualgenerators:liquid_experience_bucket
 actualgenerators:pump
+
+# The stores (design/world-storage-tools.md, sections 9 and 10)
+actualgenerators:crate
+actualgenerators:depot
+actualgenerators:flux_glass
+actualgenerators:flux_rack
+actualgenerators:flux_vault
+actualgenerators:stratum_tank

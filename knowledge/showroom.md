@@ -78,6 +78,15 @@ joins:
   under it; an Arc Pylon with an Iron Tier Upgrade in a dark room with tinted glass and a zombie
   spawner. What the last two bring in goes into the base's product chest. The fourth, the Pump, is
   the Refinery's above.
+- The stores (`gametest/ShowroomStores`, 2026-12-23), two blocks east of the base and on its network: each five
+  wide, a redstone hatch in the floor telling a lamp how full it is. The Flux Vault, every metal's crystal in its
+  racks, takes FE off the base's power until it holds 50 million and runs a Crystal Charger; the charged Lead
+  Flux Crystals go into the Depot. The Stratum Tank holds water, lava and Thermal
+  Brine; a hatch with a Filter for water fills a cauldron. The Depot is fed from a chest, and a hatch
+  with a Filter for Iron Nuggets gives the iron blocks out as nuggets into another. Why the vault's pad has a Keep: at
+  priority -1 it got nothing in 4,000 ticks, because the plants take all the base makes. The tank takes no
+  brine off the tap: that makes well under a millibucket a tick, and the Growth Chamber stood dry beside a
+  tank that wanted four buckets of it.
 - The other mods' rigs (`gametest/ShowroomMods`, Symo's "can you also put all these test rigs
   into the one world?", 2026-12-13, his picks and my calls in `design/showroom-mods.md`), two
   blocks south of the base on a floor of smooth stone one block up, a sign at every rig:
@@ -110,6 +119,7 @@ ground and the tap's room had dark patches, its glowstone dark.
 - `/showroom go tap`: onto the tap's plate, looking at its cap.
 - `/showroom go plants`: flying, south of the five plants, looking north at them.
 - `/showroom go world`: flying, north of the world machines, looking south at them.
+- `/showroom go stores`: flying, north of the stores, looking south at them.
 - `/showroom go mods`: flying, south of the other mods' rigs, looking north at them.
 
 The places are written to the level's `actualgenerators-showroom.marker` at the build.

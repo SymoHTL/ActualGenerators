@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -167,14 +166,14 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
                 byId.put(id, family);
             }
         }
-        for (Iterator<Map.Entry<ItemFamily, Told>> entries = told.entrySet().iterator(); entries.hasNext(); ) {
-            Map.Entry<ItemFamily, Told> entry = entries.next();
-            if (!there.contains(entry.getKey())) {
-                changed.add(new Row(entry.getValue().id, List.of(), 0));
-                byId.remove(entry.getValue().id);
-                entries.remove();
+        told.entrySet().removeIf(entry -> {
+            if (there.contains(entry.getKey())) {
+                return false;
             }
-        }
+            changed.add(new Row(entry.getValue().id, List.of(), 0));
+            byId.remove(entry.getValue().id);
+            return true;
+        });
         if (!changed.isEmpty()) {
             PacketDistributor.sendToPlayer(player, new DepotListPayload(containerId, changed));
         }

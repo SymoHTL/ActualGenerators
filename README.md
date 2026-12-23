@@ -133,9 +133,10 @@ Every machine in the mod ships with the same chassis:
 
 ### Multiblocks
 
-Ten machines are structures, not blocks, built the way Modern Industrialization and
+Thirteen machines are structures, not blocks, built the way Modern Industrialization and
 Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical Reactor, the
-Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
+Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace, the Tesla Array
+and the three stores (Flux Vault, Stratum Tank, Depot), each a controller set into
 a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
 is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in the plate's front edge; the Tesla Array a hexagon of
@@ -306,6 +307,16 @@ tick.
   the wall there. The leak is the trade — a bank being pushed into or pulled
   out of loses nothing, one sat on a full charge bleeds. Buffer for a spiky
   base, not a vault.
+- **Stores** (multiblocks): **Built.** Cubes of three, five, seven or nine with a floor and a crown of casing, where
+  the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing.
+  - The **Flux Vault** keeps FE in **Flux Racks**, one kind of rack with four cells for Flux Crystals of any metal. A
+    crystal in it holds ten times what it holds in a pocket, and the whole vault doubles with every 200
+    crystals: 81.1 MFE for the smallest full of Lead crystals, 816 TFE for the largest full of
+    Darmstadtium ones.
+  - The **Stratum Tank** keeps up to eight fluids in layers you see through its glass, the heaviest at
+    the bottom, 256 to 87,808 buckets. Every hatch reaches every layer.
+  - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate. An ingot, its block and its
+    nuggets are one kind: blocks go in, nuggets come out. A Crate on its own is a drawer.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
   for **Flux Crystals**: quantized, stackable energy items that expose the
   *standard* FE item capability. There are five, the Lead, the Nickel, the Silver, the

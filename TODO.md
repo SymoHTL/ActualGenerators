@@ -100,8 +100,10 @@ machienes/multiblocks / 4 more stuff"
     eight batches, and with its Stack Upgrades a batch is nine blocks. He picked "Whole stacks": a slot is
     rounded up to 64, 128 and so on, on every machine. Untested in game, on the click list.
   - [x] Their place in the sounds: they hum like every one-block machine. Untested in game.
-  - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
-    connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
+  - [x] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Built 2026-12-23; the calls that are his
+    to change are in `design/world-storage-tools.md`, section 10. Untested in game, on the click list. His
+    own test: "warehouse, hmm thats hard, 1 item type per block is kinda little but built it like this and i test
+    and see if i like it".
   - [ ] Tools and the Arc Suit.
 - [x] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
   Built 2026-12-23: five, Lead / Nickel / Silver / Lithium / Darmstadtium, times four a step from 2M
@@ -940,6 +942,24 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
 - [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
       front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
+- [ ] **The stores (2026-12-23; every client needs the new jar, the protocol is 5)**. `runClient -Pshowroom`, then
+      `/showroom go stores`; or by hand:
+      - Any of them: put the controller down, carry Flux Glass and casing, press the Build tab. The walls are
+        glass while you have it, then casing, and Racks or Crates you carry go inside. The window is
+        a frame of steel with nothing across it. A hatch used crouched on the floor or the top goes in; on
+        a wall it says that the wall takes none.
+      - **Flux Vault**: click a cell of a Flux Rack with a Flux Crystal, the cell takes its colour. Mixed metals show
+        side by side. When the vault stands the cells light up, and the window says how many crystals of each
+        there are and how often they count together. Break the controller and put it down again: the charge
+        is still there.
+      - **Stratum Tank**: pour water, lava and Thermal Brine in at the controller or a hatch. They lie in
+        layers behind the glass, the brine under the water. A bucket on a line of the list takes that fluid.
+        Look at the layers from every side and through the top edge: nothing flickers.
+      - **Depot**: put a stack of iron blocks in; the list has the block, the ingot and the nugget. A click takes a
+        stack, a right click half, a shifted click sends it to the inventory. Type into the search box.
+      - **Crate** on its own: a click with items puts them in, an empty hand takes a stack, a crouched empty hand
+        says how many are in it. Break it and put it down again: they are still in it.
+      - Any item or fluid hatch of any multiblock: the slot for a Filter is the one with the faded funnel.
 - [ ] **The four machines that work in the world (2026-12-23; every client needs the new jar, the
       protocol is 4)**. `runClient -Pshowroom`, then `/showroom go world` and `/showroom go plants`; or
       by hand:

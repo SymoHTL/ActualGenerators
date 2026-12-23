@@ -298,7 +298,8 @@ His answers, the same day:
 | What Build lays for walls | "Whatever I carry": glass first, casing where the glass runs out |
 | The racks' name, per metal | "no its 1 rack type no?", then: "One Flux Rack, 4 cells" |
 
-Reactor Glass cannot be the glass of the stores: he picked it "not see through".
+Reactor Glass was not to be the glass of the stores: he had picked it "not see through". (He made it see-through on
+2026-12-23; the stores keep the Flux Glass he picked.)
 
 **One Flux Rack** and not five. It is made empty, out of 4 Polymer and a Capacitance Cage, and has four
 cells. A crystal goes in with a click or at the crafting table (a rack and up to four crystals), metals
@@ -314,7 +315,7 @@ Taken unless he says otherwise:
   in a vault that stands.
 - **What is in a crystal** set into a rack goes over to the vault when it stands, as far as there is
   room.
-- **The controller** stands in the front wall, one block above the floor, and is a door both ways for
+- **The controller** stands in the front wall, one block above the floor (overruled the same day, section 10), and is a door both ways for
   pipes, pads and AE2. No other controller has doors; the stores are the exception.
 - **A Crate alone** works as a drawer: a click with items puts them in, an empty hand takes a stack,
   pipes and pads reach it. In a Depot only the Depot's doors do.
@@ -326,3 +327,34 @@ Taken unless he says otherwise:
 - **Hatches**: one slot for the pads' Filter in every fluid and item hatch, on every multiblock. Empty,
   it lets everything through.
 - **Vault**: the window says what the racks' number makes of them ("125 racks together: 5.66 times").
+
+## 10. The stores as built (2026-12-23)
+
+Symo, the same day, on every multiblock: "also every multiblock heart/brain block needs to be on the bottommost
+middle (crystal grower is y +1)". So the controller of a store sits in the middle of the floor's front edge,
+not in the front wall as section 9 had it. Its front is still a door both ways.
+
+What section 9 did not say, all of it his to change:
+
+- **Recipes.** Flux Vault: a Machine Casing between 2 Pressure Casings, a Circuit Board above, a block of lead below.
+  Stratum Tank: a Machine Casing between 2 Flux Glass and 2 Distillation Trays. Depot: 6 Polymer Decking, a hopper, a Machine Casing, a Crate; it had
+  fewer Decking first and cost less than its step of the ladder asks (`BillTests`). Crate: 4 Steel, 4 Polymer, a
+  chest. Dug-up items: tank 713, Depot 3,885, vault 5,459.
+- **A vault has no pace of its own.** A door passes what the block beside it takes or gives, and the grade of a
+  hatch makes no difference on any store. An energy hatch lends a vault no buffer.
+- **The tank** takes eight kinds at the most. A bucket on an input hatch only pours in, on an output hatch only takes
+  out: what its Filter names, or else the lowest layer. Each layer is drawn at least an eighth of a block high.
+- **The Depot's window** has a cell for every form, sorted by name, "@mod" in the search box, and a right click empties
+  the box.
+- **A Crate** that holds something goes into no other Crate. An item with a name or an enchantment is a kind of
+  its own.
+- **A crystal** taken out of a standing vault comes out empty: its charge is the vault's.
+- **The Filter in a hatch**: an input hatch reads its IN side, an output hatch its OUT side. A shift-clicked Filter goes to
+  that slot first.
+- **A hatch used crouched** on a spot of a standing structure that takes none (a glass wall, a heating coil) is refused
+  and says so, on every multiblock. Before, it went in and the structure came down.
+- **A redstone hatch** on Items gives a tank's or a Depot's fill.
+- **Stores make no sound.**
+- The config lets a store go to 15 a side.
+- German: the names in `ModGermanLanguageProvider`.
+- In the showroom they stand east of the base (`/showroom go stores`).

@@ -1,0 +1,140 @@
+---
+navigation:
+  title: Stores
+  icon: actualgenerators:depot
+  position: 72
+item_ids:
+  - actualgenerators:flux_vault
+  - actualgenerators:flux_rack
+  - actualgenerators:stratum_tank
+  - actualgenerators:depot
+  - actualgenerators:crate
+  - actualgenerators:flux_glass
+---
+
+# Stores
+
+Three multiblocks that keep things and do nothing else: the **Flux Vault** keeps FE, the
+**Stratum Tank** fluids and the **Depot** items. None of them needs power, takes an upgrade or
+loses anything over time.
+
+## The shape they share
+
+A cube three, five, seven or nine blocks wide. The floor and the crown are casing, the walls
+between them are **Flux Glass** or the same casing, mixed as you like. The controller sits in the
+floor, in the middle of the front.
+
+| Width | Casing | Walls | Inside |
+|---|---|---|---|
+| 3 | 17 | 8 | 1 |
+| 5 | 49 | 48 | 27 |
+| 7 | 97 | 120 | 125 |
+| 9 | 161 | 224 | 343 |
+
+**Hatches go in the floor and the crown only**, and each stands in for one casing. The Build tab
+lays the walls out of the Flux Glass you carry and goes on with casing when the glass runs out; Flux
+Racks and Crates you carry go inside in the same go.
+
+<RecipeFor id="actualgenerators:flux_glass" />
+
+### Doors
+
+- A hatch of a store holds nothing itself: what goes in at one is in the store, and whatever the
+  store holds can leave at any other, at any height.
+- An item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter says what
+  may come in, in an output hatch what may leave. The slot is there on the hatches of every
+  multiblock, so two output hatches can sort what a Refinery makes.
+- Nothing slows a door down: a plain hatch moves as much as an ultimate one, as fast as the block beside it
+  takes or gives.
+- The front of the controller is a door too, both ways, while the store stands: a pipe, a
+  [Logic Pad](logic-pads.md) or an AE2 Storage Bus there reaches everything. No other controller has one.
+- A **Redstone Hatch** tells how full the store is: on Energy for a vault, on Items for a tank or a
+  Depot.
+
+What a vault and a tank hold leaves on the controller's item and is there again when you put it
+down. Made smaller than what is in it, a store keeps it all and takes nothing more until there is room.
+
+## Flux Vault
+
+<GameScene zoom="3" interactive={true}>
+  <ImportStructure src="structures/flux_vault.snbt" />
+  <IsometricCamera yaw="225" pitch="30" />
+</GameScene>
+
+Its casing is Pressure Casing and inside it stand **Flux Racks**. A rack has four cells, and a
+[Flux Crystal](energy-storage.md) goes into each: click a cell with a crystal to put it in and with
+an empty hand to take it out, or craft a rack together with one to four crystals. Kinds may be mixed, each
+cell shows its own. To make a vault better, swap the crystals and keep the racks.
+
+A crystal in a standing vault holds ten times what it holds in your pocket, and **the whole vault
+doubles with every 200 crystals in it**, which is every 50 full racks:
+
+| Width | Racks | Together | Full of Lead crystals | Full of Darmstadtium crystals |
+|---|---|---|---|---|
+| 3 | 1 | ×1.01 | 81.1 MFE | 20.8 GFE |
+| 5 | 27 | ×1.45 | 3.1 GFE | 804 GFE |
+| 7 | 125 | ×5.66 | 56.6 GFE | 14.5 TFE |
+| 9 | 343 | ×116 | 3.2 TFE | 816 TFE |
+
+What is in a crystal when the vault forms goes over to the vault. A crystal taken out of a
+standing vault comes out empty.
+
+<RecipeFor id="actualgenerators:flux_vault" />
+<RecipeFor id="actualgenerators:flux_rack" />
+
+## Stratum Tank
+
+<GameScene zoom="3" interactive={true}>
+  <ImportStructure src="structures/stratum_tank.snbt" />
+  <IsometricCamera yaw="225" pitch="30" />
+</GameScene>
+
+Nothing goes inside but fluids: 256 buckets for every block of room, up to eight fluids at once. They
+lie in layers behind the glass, the heaviest at the bottom.
+
+| Width | Holds |
+|---|---|
+| 3 | 256 buckets |
+| 5 | 6,912 buckets |
+| 7 | 32,000 buckets |
+| 9 | 87,808 buckets |
+
+The window lists the layers. Click one with a bucket or a tank to take that fluid, and click the gauge with
+a full one to pour it in. A bucket works on a hatch too: an output hatch fills it, with the fluid its Filter
+names or else the lowest layer, and an input hatch empties it.
+
+<RecipeFor id="actualgenerators:stratum_tank" />
+
+## Depot
+
+<GameScene zoom="3" interactive={true}>
+  <ImportStructure src="structures/depot.snbt" />
+  <IsometricCamera yaw="225" pitch="30" />
+</GameScene>
+
+A Depot keeps its items in **Crates**, one kind of item to a Crate and 65,536 of it. A kind that
+fills its Crate goes on in the next empty one. An ingot, its block and its nuggets are one kind:
+put blocks in and take nuggets out.
+
+| Width | Crates | Items |
+|---|---|---|
+| 3 | 1 | 65,536 |
+| 5 | 27 | 1,769,472 |
+| 7 | 125 | 8,192,000 |
+| 9 | 343 | 22,478,848 |
+
+The window is a list with a search box; `@` and a mod's name finds everything of that mod. A click
+takes a stack, a right click half of one, a shift click sends the stack to your inventory, and a
+click with something in your hand puts it in. The items stay in the Crates when the Depot is taken down.
+
+<RecipeFor id="actualgenerators:depot" />
+
+## Crate
+
+<BlockImage id="actualgenerators:crate" scale="4" />
+
+On its own a Crate is a drawer: a click with items puts them in, an empty hand takes a stack out, and
+a crouched empty hand reads how much is in it. Pipes, hoppers and pads reach it from every side. Broken, it keeps what it holds. Inside a
+standing Depot only the Depot's doors reach it.
+
+<RecipeFor id="actualgenerators:crate" />

@@ -34,6 +34,7 @@ gametest would be the gate. Predicates that still live in screens and have no ga
     `MachineFrameworkTests.theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords`.
   - Pad windows, gates in `PadWindowTests`: `everyLineOfThePadWindowFits`, `everyLineOfTheFilterWindowFits`,
     `everyLineOfTheOverviewFits`, `aNetworksNameAndItsCountsNeverMeetInThePicker`.
+  - The window of a store that stands: `StoreTests.everyLineOfAStandingStoresWindowFits`.
 - **The first line of a split goes through `Chrome.firstLine`** (an empty text splits into no lines). Gate:
   `checkNoFirstLineOfASplit`.
 - A window fits 1080p at auto GUI scale: height at most about 240. It draws its own background from the job it

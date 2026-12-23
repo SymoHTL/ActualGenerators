@@ -21,7 +21,8 @@ item_ids:
 <BlockImage id="actualgenerators:surge_bank" scale="4" />
 
 A big buffer built for bursts: it takes and gives FE fast, and it leaks a little while it sits
-idle. Fill it before the load comes, not instead of a generator.
+idle. Fill it before the load comes, not instead of a generator. What keeps a charge for good is the
+[Flux Vault](stores.md).
 
 <RecipeFor id="actualgenerators:surge_bank" />
 
