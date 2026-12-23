@@ -626,7 +626,8 @@ mod's own logic — install what you like.
 
 The game's text is in English and German; the guide is in English. Another language is a
 data provider beside
-`ModGermanLanguageProvider`; the gametests hold it to every line of the English
+`ModGermanLanguageProvider`, with the marks its numbers wear ("1,000.5", "1.000,5") as two
+of its lines; the gametests hold it to every line of the English
 and to the box of every line a window draws.
 
 ## Downloads

@@ -3533,6 +3533,25 @@ public final class LogicPadTests {
         helper.succeed();
     }
 
+    /**
+     * A line the server sends says its numbers through {@code Numbers.sent}, which leaves the marks to the client
+     * that reads it. One already written ("1,000") has the server's marks, and a German reads it as one.
+     */
+    private static void assertNoNumberIsWrittenYet(Component message) {
+        if (message.getContents() instanceof TranslatableContents told) {
+            for (Object part : told.getArgs()) {
+                if (part instanceof String text && text.matches("[<+-]?\\d[\\d.,]*[a-zA-Z%]*")) {
+                    throw new GameTestAssertException("the message " + told.getKey() + " brings the number " + text
+                            + " already written: the server's marks, and not those of whoever reads it (Numbers.sent)");
+                }
+                if (part instanceof Component nested) {
+                    assertNoNumberIsWrittenYet(nested);
+                }
+            }
+        }
+        message.getSiblings().forEach(LogicPadTests::assertNoNumberIsWrittenYet);
+    }
+
     /** @param permissionLevel 2 or more makes an operator */
     static ServerPlayer testPlayer(GameTestHelper helper, String name, int permissionLevel) {
         return withAConnection(helper, new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
@@ -3556,6 +3575,7 @@ public final class LogicPadTests {
 
             @Override
             public void displayClientMessage(Component message, boolean actionBar) {
+                assertNoNumberIsWrittenYet(message);
                 if (message.getContents() instanceof TranslatableContents told) {
                     HEARD.computeIfAbsent(getUUID(), id -> new ArrayList<>()).add(told.getKey());
                 }

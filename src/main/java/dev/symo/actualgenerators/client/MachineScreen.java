@@ -527,7 +527,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     protected static String formatMultiplier(double value) {
-        return String.format(java.util.Locale.ROOT, "%.2f", value);
+        return Numbers.decimal(value, 2);
     }
 
     /** Whether the upgrade panel is out beside the window, for JEI to keep its bookmarks off it. */

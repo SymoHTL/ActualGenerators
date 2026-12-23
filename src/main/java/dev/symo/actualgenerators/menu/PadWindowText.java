@@ -203,8 +203,7 @@ public final class PadWindowText {
 
     private static String shortDecimal(double value) {
         if (Math.abs(value) < 9.95) {
-            String text = String.format(Locale.ROOT, "%.1f", value);
-            return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
+            return Numbers.trimmed(value, 1);
         }
         return String.valueOf(Math.round(value));
     }
@@ -217,23 +216,15 @@ public final class PadWindowText {
         double buckets = millibuckets / 1000.0;
         String text;
         if (Math.abs(buckets) < 10) {
-            text = stripZeros(String.format(Locale.ROOT, "%.2f", buckets));
+            text = Numbers.trimmed(buckets, 2);
         } else if (Math.abs(buckets) < 100) {
-            text = stripZeros(String.format(Locale.ROOT, "%.1f", buckets));
+            text = Numbers.trimmed(buckets, 1);
         } else if (Math.abs(buckets) < 1000) {
             text = String.valueOf(Math.round(buckets));
         } else {
             return compact(Math.round(buckets)) + "B";
         }
         return text + "B";
-    }
-
-    private static String stripZeros(String decimal) {
-        String text = decimal;
-        while (text.endsWith("0")) {
-            text = text.substring(0, text.length() - 1);
-        }
-        return text.endsWith(".") ? text.substring(0, text.length() - 1) : text;
     }
 
     /** A rate per tick: grouped with one decimal from one up, two decimals under one, "<0.01" for a trickle. */
@@ -245,13 +236,12 @@ public final class PadWindowText {
             return compact(Math.round(perTick));
         }
         if (perTick >= 1) {
-            String text = String.format(Locale.ROOT, "%,.1f", perTick);
-            return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
+            return Numbers.trimmed(perTick, 1);
         }
         if (perTick < 0.01) {
-            return "<0.01";
+            return "<" + Numbers.decimal(0.01, 2);
         }
-        return stripZeros(String.format(Locale.ROOT, "%.2f", perTick));
+        return Numbers.trimmed(perTick, 2);
     }
 
     /** A count of pads or the like, grouped: "32,767". */

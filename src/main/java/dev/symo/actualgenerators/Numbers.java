@@ -1,19 +1,70 @@
 package dev.symo.actualgenerators;
 
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
 import java.util.Locale;
 
 /**
- * How a number is written for a player, in one place. Grouped digits in {@code Locale.ROOT}: a
- * German client's default locale wrote 1,000 FE as "1.000", which reads as one. Gate
- * {@code checkNumbersAreWrittenOneWay} in {@code ./gradlew build}: no {@code "%,d"} anywhere else.
+ * How a number is written for a player, in one place, with the two marks of the language the game
+ * is in: "1,234.5" in English, "1.234,5" in German (Symo, 2026-12-21: "German way: 1.000"). The
+ * marks are two lines of the language file. They are the GAME's language and never the computer's:
+ * a German computer once wrote 1,000 FE as "1.000" into an English window, which reads as one.
+ *
+ * <p>Everything here but {@link #sent} is for text put together on the reader's own client: a
+ * window, a tooltip, a recipe page. A line the server puts together and sends (over the hotbar, in
+ * the chat) takes {@link #sent}, or it says its number the server's way. Gates:
+ * {@code checkNumbersAreWrittenOneWay} in {@code ./gradlew build}, no {@code "%,d"}, {@code "%.1f"}
+ * or decimal point put in by hand anywhere else; {@code LogicPadTests.testPlayer}, which throws on
+ * a message that brings a number already written.
  */
 public final class Numbers {
+    /** What stands between thousands, and what before the first decimal. */
+    public static final String THOUSANDS = "number.actualgenerators.thousands";
+    public static final String DECIMAL = "number.actualgenerators.decimal";
+
     private Numbers() {
+    }
+
+    /** The mark between thousands in the language the game is in; English where no language says. */
+    public static String thousandsMark() {
+        return Language.getInstance().getOrDefault(THOUSANDS, ",");
+    }
+
+    /** The mark before the first decimal in the language the game is in; English where no language says. */
+    public static String decimalMark() {
+        return Language.getInstance().getOrDefault(DECIMAL, ".");
     }
 
     /** Grouped digits, because six-figure FE numbers are unreadable without them. */
     public static String grouped(long value) {
-        return String.format(Locale.ROOT, "%,d", value);
+        return marked(String.format(Locale.ROOT, "%,d", value));
+    }
+
+    /** A number with this many decimals, all of them written: "1.50". */
+    public static String decimal(double value, int places) {
+        return marked(plain(value, places));
+    }
+
+    /** A number with at most this many decimals and no zero at their end: "1.5", "2". */
+    public static String trimmed(double value, int places) {
+        String written = plain(value, places);
+        int end = written.length();
+        if (written.indexOf('.') >= 0) {
+            while (written.charAt(end - 1) == '0') {
+                end--;
+            }
+            if (written.charAt(end - 1) == '.') {
+                end--;
+            }
+        }
+        return marked(written.substring(0, end));
+    }
+
+    /** A number counted in tenths, all of it whole numbers: "1.2" for twelve. */
+    public static String tenths(long tenths) {
+        return tenths / 10 + decimalMark() + tenths % 10;
     }
 
     /**
@@ -35,21 +86,57 @@ public final class Numbers {
         StringBuilder text = new StringBuilder(value < 0 ? "-" : "").append(whole);
         if (decimals > 0) {
             long part = decimals == 1 ? size % unit / (unit / 10) : size % unit / (unit / 100);
-            text.append('.').append(decimals == 2 && part < 10 ? "0" : "").append(part);
+            text.append(decimalMark()).append(decimals == 2 && part < 10 ? "0" : "").append(part);
         }
         return text.append(units[letter]).toString();
     }
 
     /** A factor as a player reads it: "2" rather than "2.0", "1.5" and "2.25" as they are. */
     public static String multiplier(double value) {
-        if (value == Math.rint(value)) {
-            return String.valueOf((long) value);
+        return trimmed(value, 2);
+    }
+
+    /** Grouped digits for a line the server sends: the marks are put in by the client that reads it. */
+    public static MutableComponent sent(long value) {
+        return sentAs(String.format(Locale.ROOT, "%,d", value));
+    }
+
+    /** {@link #decimal} for a line the server sends. */
+    public static MutableComponent sent(double value, int places) {
+        return sentAs(plain(value, places));
+    }
+
+    private static MutableComponent sentAs(String written) {
+        MutableComponent line = Component.empty();
+        int from = 0;
+        for (int at = 0; at < written.length(); at++) {
+            char mark = written.charAt(at);
+            if (mark == ',' || mark == '.') {
+                line.append(written.substring(from, at)).append(mark == ','
+                        ? Component.translatableWithFallback(THOUSANDS, ",")
+                        : Component.translatableWithFallback(DECIMAL, "."));
+                from = at + 1;
+            }
         }
-        String written = String.format(Locale.ROOT, "%.2f", value);
-        int end = written.length();
-        while (written.charAt(end - 1) == '0') {
-            end--;
+        return line.append(written.substring(from));
+    }
+
+    private static String plain(double value, int places) {
+        return String.format(Locale.ROOT, "%,." + places + "f", value);
+    }
+
+    /** A number written the English way, with the marks of the language the game is in. */
+    private static String marked(String written) {
+        String thousands = thousandsMark();
+        String decimal = decimalMark();
+        if (thousands.equals(",") && decimal.equals(".")) {
+            return written;
         }
-        return written.substring(0, written.charAt(end - 1) == '.' ? end - 1 : end);
+        StringBuilder text = new StringBuilder(written.length() + 2);
+        for (int at = 0; at < written.length(); at++) {
+            char c = written.charAt(at);
+            text.append(c == ',' ? thousands : c == '.' ? decimal : String.valueOf(c));
+        }
+        return text.toString();
     }
 }

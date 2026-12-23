@@ -188,7 +188,7 @@ public class CrateBlockEntity extends BlockEntity {
         }
         long unit = kind.unit(kind.main());
         return Component.translatable("message.actualgenerators.crate.holds", kind.forms().get(kind.main()).getHoverName(),
-                Numbers.grouped(count / unit), Numbers.grouped(capacityFor(kind) / unit));
+                Numbers.sent(count / unit), Numbers.sent(capacityFor(kind) / unit));
     }
 
     // ------------------------------------------------------------------ the drawer

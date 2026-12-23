@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.TransferKind;
 import org.jetbrains.annotations.Nullable;
 
@@ -17,6 +18,11 @@ import java.util.OptionalLong;
  * letters ({@code PadWindowText.compact}), so what it shows can be typed back. Unit words
  * ({@code FE}, {@code mB}) and spaces are ignored. Anything else is not a number, and the field
  * says so rather than guessing.
+ *
+ * <p>The marks in a number are read as the game's language writes them ({@link Numbers}): groups of
+ * three digits after the mark for thousands are thousands, so "1.500" is one and a half in English
+ * and fifteen hundred in German. One mark that cannot be read so is a decimal, whichever of the two
+ * it is: "1.5M" and "1,5M" can only mean one thing.
  */
 public final class AmountExpression {
     private final String text;
@@ -92,7 +98,7 @@ public final class AmountExpression {
 
     private double number() {
         int start = at;
-        while (at < text.length() && (Character.isDigit(peek()) || peek() == '.')) {
+        while (at < text.length() && (Character.isDigit(peek()) || peek() == '.' || peek() == ',')) {
             at++;
         }
         if (start == at) {
@@ -100,7 +106,7 @@ public final class AmountExpression {
         }
         double value;
         try {
-            value = Double.parseDouble(text.substring(start, at));
+            value = Double.parseDouble(withoutMarks(text.substring(start, at)));
         } catch (NumberFormatException malformed) {
             throw new IllegalStateException("not a number: " + text.substring(start, at));
         }
@@ -125,6 +131,19 @@ public final class AmountExpression {
             }
         }
         return value;
+    }
+
+    /** The digits as Java reads them: no mark between thousands, a point before the decimals. */
+    private static String withoutMarks(String written) {
+        char thousands = Numbers.decimalMark().equals(",") ? '.' : ',';
+        char decimal = thousands == ',' ? '.' : ',';
+        int point = written.indexOf(decimal);
+        String whole = point < 0 ? written : written.substring(0, point);
+        if (whole.matches("[1-9]\\d{0,2}(\\" + thousands + "\\d{3})+")) {
+            return whole.replace(String.valueOf(thousands), "")
+                    + (point < 0 ? "" : "." + written.substring(point + 1));
+        }
+        return written.replace(',', '.');
     }
 
     private char peek() {

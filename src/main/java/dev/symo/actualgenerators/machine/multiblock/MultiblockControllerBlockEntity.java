@@ -733,15 +733,15 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // A press always answers, or a player who pressed it is left guessing.
         if (building != null && !down.isEmpty()) {
             player.displayClientMessage(Component.translatable("message.actualgenerators.build.rebuild",
-                    down.size(), plan.wanted().size()), true);
+                    Numbers.sent(down.size()), Numbers.sent(plan.wanted().size())), true);
         } else if (building != null) {
             player.displayClientMessage(Component.translatable(
                     Counted.key("message.actualgenerators.build.started", plan.wanted().size()),
-                    Numbers.grouped(plan.wanted().size())), true);
+                    Numbers.sent(plan.wanted().size())), true);
         } else if (plan.inTheWay() > 0) {
             player.displayClientMessage(Component.translatable(
                     Counted.key("message.actualgenerators.build.inTheWay", plan.inTheWay()),
-                    Numbers.grouped(plan.inTheWay())), true);
+                    Numbers.sent(plan.inTheWay())), true);
         } else {
             player.displayClientMessage(Component.translatable("message.actualgenerators.build.nothing"), true);
         }
@@ -850,7 +850,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             // structure taken apart round a block it cannot form round is a structure lost.
             player.displayClientMessage(Component.translatable(
                     Counted.key("message.actualgenerators.build.inTheWay", plan.up().inTheWay()),
-                    Numbers.grouped(plan.up().inTheWay())), true);
+                    Numbers.sent(plan.up().inTheWay())), true);
             setChanged();
             return;
         }
@@ -861,7 +861,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.up().inside(), plan.min(), plan.max());
         player.displayClientMessage(Component.translatable("message.actualgenerators.build.rebuild",
-                plan.down().size(), plan.up().wanted().size()), true);
+                Numbers.sent(plan.down().size()), Numbers.sent(plan.up().wanted().size())), true);
         setChanged();
     }
 

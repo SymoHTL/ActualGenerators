@@ -234,8 +234,8 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     /** "5 s" for a hundred ticks, "1.5 s" for thirty. */
     public static Component seconds(int ticks) {
         String seconds = ticks % 20 == 0 ? Numbers.grouped(ticks / 20)
-                : ticks < 20 && ticks % 2 != 0 ? String.format(java.util.Locale.ROOT, "%.2f", ticks / 20.0)
-                : String.format(java.util.Locale.ROOT, "%.1f", ticks / 20.0);
+                : ticks < 20 && ticks % 2 != 0 ? Numbers.decimal(ticks / 20.0, 2)
+                : Numbers.decimal(ticks / 20.0, 1);
         return Component.translatable("jei.actualgenerators.seconds", seconds);
     }
 

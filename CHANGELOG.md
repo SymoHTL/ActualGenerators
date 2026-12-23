@@ -4,7 +4,8 @@
 
 The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and tested on
 21.1.236). Nothing else is required; JEI, Jade and GuideME are used when they are there.
-The game's text is in English and German; the guide is in English.
+The game's text is in English and German, numbers included ("1,000.5" and "1.000,5"); the
+guide is in English.
 
 ### Generators
 

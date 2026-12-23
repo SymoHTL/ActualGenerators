@@ -62,9 +62,21 @@ Größe; a tier is a Stufe, speed Tempo, power Strom, yield Ertrag.
 Known unevenness: the picker's Invite button is "Teilen" (36 px) while the lines that say who
 was invited say "eingeladen". Two words for one thing, kept for the box; his to change.
 
-Numbers: the German lines group digits the English way ("1,000 FE"), because every number
-goes through `Numbers` in `Locale.ROOT`. His pick of 2026-12-21 is the German way ("German
-way: 1.000": a dot between thousands, a decimal comma); it is not built, open in `TODO.md`.
+Numbers: a German game writes "1.000 FE" and "8,4 MFE/t" (Symo, 2026-12-21: "German way:
+1.000"; built 2026-12-23). The two marks are lines of the language file
+(`number.actualgenerators.thousands` and `.decimal`), and `Numbers` is the one place that
+reads them. What to know before touching it:
+
+- The marks are read where the text is put together. On the client that is the reader's
+  language. The server has English only, so a message over the hotbar or in the chat brings
+  `Numbers.sent`, a component whose marks are translated by whoever reads it. The build gate
+  finds `Numbers.grouped` written into the call that sends; a message built in another method
+  is found by the tests' player (`GearPower.saysWhyNot` was, the day it was written).
+- What a German game shows has to be typed back in: `AmountExpression` reads "1.500" as
+  fifteen hundred there and as one and a half in English. A mark that cannot stand between
+  thousands is a decimal in both ("1.5M", "1,5M").
+- A test asks in a language with `NumberTests.readIn`; the gametest server itself runs in
+  English, so a German figure is wrong unnoticed everywhere else.
 
 ## What is not gated
 

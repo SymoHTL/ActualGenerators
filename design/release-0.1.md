@@ -151,9 +151,11 @@ Asked after his "everything else in TODO done? release polisshed?" and "then do 
 
 - **Numbers in German text**: "German way: 1.000". The option read: "German text groups with
   a dot and uses a decimal comma. A code change in how every number is written, with its own
-  tests; not in today's jar." The question showed "1.000 FE" and "8,4 MFE/t". NOT built on
-  that day: it is open work in `TODO.md`, and the jar of 2026-12-21 writes "1,000 FE" in
-  German as in English.
+  tests; not in today's jar." The question showed "1.000 FE" and "8,4 MFE/t". The jar of
+  2026-12-21 still writes "1,000 FE" in German; built 2026-12-23. My calls in it, his to
+  change: a number typed in a German game is read the German way too ("1.500" is fifteen
+  hundred), and a mark that cannot stand between thousands is a decimal in both languages
+  ("1.5M", "1,5M").
 - **The logo for the mods list**: "A: Tesla Array block". The first sheet drew its two blocks
   flat ("why are they so squashed?"); he picked from the redrawn one. Built the same day:
   `actualgenerators.png` at the jar's root, `logoBlur=false`.

@@ -1,15 +1,17 @@
 package dev.symo.actualgenerators.datagen;
 
-import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
-import java.util.Locale;
-import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
+
+import java.util.Locale;
 
 public class ModLanguageProvider extends LanguageProvider {
 
@@ -264,6 +266,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.coupler.toggle", "Click to switch it over");
         add("gui.actualgenerators.coupler.crystals", "Charge left in the crystals it is holding");
 
+        // What stands between thousands and before a decimal, for every number the mod writes (Numbers).
+        add(Numbers.THOUSANDS, ",");
+        add(Numbers.DECIMAL, ".");
         add("gui.actualgenerators.energy", "Energy: %s / %s FE");
         add("gui.actualgenerators.rate.generating", "+%s FE/t");
         add("gui.actualgenerators.rate.consuming", "-%s FE/t");

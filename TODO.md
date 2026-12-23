@@ -813,16 +813,12 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      first sheet drew the two blocks with sides only as tall as the top is deep (Symo,
      2026-12-21: "why are they so squashed?"); redrawn the same day at a slot's proportions
      (sides 1.25 of the top's depth, the game's 1.22), which the script now checks.
-     Open, picked and NOT built: numbers in German text (Symo, 2026-12-21: "German way:
-     1.000"; the option read "German text groups with a dot and uses a decimal comma. A code
-     change in how every number is written, with its own tests; not in today's jar."). What
-     it needs: `Numbers` writing by the language of the client that reads the line (a dot
-     between thousands, a decimal comma: "1.000 FE", "8,4 MFE/t"), the lines a menu or the
-     server builds carrying the number and not its text, the text walkers reading the German
-     file with German separators, a gate that separators come from one place, and the
-     `Locale.ROOT` rule in `.claude/rules/words.md` rewritten with it. Until then a German client reads
-     "1,000 FE". On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
-     date.
+     Built 2026-12-23, not seen in the game: numbers in German text (Symo, 2026-12-21: "German
+     way: 1.000"). Click list, with the game set to Deutsch: any machine's window reads "1.000
+     FE", a pad's rate "8,4M", a recipe page its seconds as "7,5 s", Jade the same; Build on a
+     multiblock says "1.234 Blöcke"; "1.500" typed into a pad's Amount is fifteen hundred and
+     "1,5M" one and a half million; back in English all of it reads "1,000" and "8.4M".
+     On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets
      the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for

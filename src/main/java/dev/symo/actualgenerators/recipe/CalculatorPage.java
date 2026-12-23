@@ -183,7 +183,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     /** "0.81B" for the 810 mB there was no room for, "12.5B", "1.2kB": never rounded to another amount. */
     static String shortBuckets(long millibuckets) {
         if (millibuckets >= 100 && millibuckets < 1000) {
-            return String.format(Locale.ROOT, "%.2f", millibuckets / 1000.0) + "B";
+            return Numbers.decimal(millibuckets / 1000.0, 2) + "B";
         }
         return millibuckets < 1_000_000 ? PadWindowText.buckets(millibuckets) : shortCount(Math.round(millibuckets / 1000.0)) + "B";
     }
@@ -309,11 +309,11 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
 
     /** "4,536", "45k", and under ten with a decimal: "2.5". */
     static String perMinute(double rate) {
-        return rate < 10 && Math.abs(rate - Math.rint(rate)) > 0.049 ? String.format(Locale.ROOT, "%.1f", rate) : PadWindowText.compact(Math.round(rate));
+        return rate < 10 && Math.abs(rate - Math.rint(rate)) > 0.049 ? Numbers.decimal(rate, 1) : PadWindowText.compact(Math.round(rate));
     }
 
     private static String exactly(double rate) {
-        return rate < 10 && Math.abs(rate - Math.rint(rate)) > 0.0049 ? String.format(Locale.ROOT, "%.2f", rate) : Numbers.grouped(Math.round(rate));
+        return rate < 10 && Math.abs(rate - Math.rint(rate)) > 0.0049 ? Numbers.decimal(rate, 2) : Numbers.grouped(Math.round(rate));
     }
 
     // ------------------------------------------------------------------ for the drawing and the test

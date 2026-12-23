@@ -25,7 +25,6 @@ import snownee.jade.api.ui.BoxStyle;
 import snownee.jade.api.ui.IElement;
 import snownee.jade.api.ui.IElementHelper;
 
-import java.util.Locale;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 
@@ -236,6 +235,6 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
 
     /** Hundredths back to the {@code 1.35x} the machine's own window writes. */
     private static String multiplier(int hundredths) {
-        return String.format(Locale.ROOT, "%.2f", hundredths / 100.0);
+        return Numbers.decimal(hundredths / 100.0, 2);
     }
 }

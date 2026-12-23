@@ -1,9 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
-import net.minecraft.network.chat.Component;
-import java.util.List;
-
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
@@ -13,6 +11,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,6 +23,7 @@ import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -145,7 +145,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         long tenths = Math.round(overTheLastSecond * 10.0 / EnergyInjectorBlockEntity.USAGE_TICKS);
         return tenths >= 1000
                 ? TextWidth.number(Math.round(overTheLastSecond / (double) EnergyInjectorBlockEntity.USAGE_TICKS))
-                : tenths / 10 + "." + tenths % 10;
+                : Numbers.tenths(tenths);
     }
 
     /** How far the network reaches: the best of its injectors, this one's own while it is on none. */

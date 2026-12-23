@@ -131,7 +131,7 @@ public final class GearPower {
     /** Why a tool does nothing. */
     public static Component saysWhyNot(ItemStack gear) {
         if (energy(gear) > 0) {
-            return Component.translatable("message.actualgenerators.gear.too_little", gear.getHoverName(), Numbers.grouped(least(gear)));
+            return Component.translatable("message.actualgenerators.gear.too_little", gear.getHoverName(), Numbers.sent(least(gear)));
         }
         return Component.translatable(crystal(gear).isEmpty() ? "message.actualgenerators.gear.no_crystal"
                 : "message.actualgenerators.gear.empty", gear.getHoverName());

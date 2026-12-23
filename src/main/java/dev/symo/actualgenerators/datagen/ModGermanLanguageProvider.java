@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
 import net.minecraft.data.PackOutput;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 
@@ -213,6 +214,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.ebf.heat", "Hitze %s");
         add("gui.actualgenerators.ebf.preview.label", "Größe %s · %s · %s innen");
         add("gui.actualgenerators.ebf.size", "Größe %s");
+        // "German way: 1.000" (Symo, 2026-12-21).
+        add(Numbers.THOUSANDS, ".");
+        add(Numbers.DECIMAL, ",");
         add("gui.actualgenerators.energy", "Energie: %s / %s FE");
         add("gui.actualgenerators.facing.down", "Unten");
         add("gui.actualgenerators.facing.east", "Ost");
@@ -529,7 +533,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.unlinked", "Kein Netzwerk");
         add("gui.actualgenerators.link.unlinked.hint", "Jetzt einrichten, später beitreten · Links: Netzwerk wählen");
         add("gui.actualgenerators.link.value.any", "jede");
-        add("gui.actualgenerators.link.value.hint", "Klick: eintippen · 400k, 1.5M, 2G, 64*3");
+        add("gui.actualgenerators.link.value.hint", "Klick: eintippen · 400k, 1,5M, 2G, 64*3");
         add("gui.actualgenerators.link.value.hint.delay", "Klick: eintippen · 40, 2s, 10*4");
         add("gui.actualgenerators.link.value.off", "aus");
         add("gui.actualgenerators.meal", "%s FE je Mahl");
