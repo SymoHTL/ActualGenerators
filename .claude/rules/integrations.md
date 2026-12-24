@@ -20,7 +20,7 @@ paths:
   the block entity; Jade shows the same bars the window does. GuideME is data, plus one call behind `ModList`
   (`GuideCompat`).
 - **Versions**: the build stays on Infinity Legacy II's versions (`neo_version`, `jei_version`, `jade_version`,
-  `guideme_version` in `gradle.properties`), the older of his two packs, until he says otherwise, and
+  `guideme_version` in `gradle.properties`) until he says otherwise, and
   `neo_version_range` starts at `neo_version`. Gates: `checkTheLoaderRangeStartsWhereItWasBuilt`,
   `checkTheDocsNameTheNeoForgeItIsBuiltOn`. HAZARD: that they are the pack's; read the instance before raising one. The
   flags that run the mod at FTB Continuum 2's versions are in `knowledge/pack-compat-run.md`.

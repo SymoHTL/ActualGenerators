@@ -3,6 +3,11 @@
 Decided on 2026-12-20: section 7. No number of the mod was changed. Section 8 is the pack as
 installed, read after his picks; where it says otherwise than a section before it, it is right.
 
+He stopped playing the pack on 2026-12-23 ("dont worry about continuum anymore we stopped playing").
+The files named here under `pack/continuum-2/` and the three build checks on them left the repo on
+2026-12-24 on his pick "Remove them (Recommended)"; the last commit with them is 32338e0
+(`git show 32338e0:pack/continuum-2/RUN_GUIDE.md`). The jar's branch `continuum/fixes` stays.
+
 ## 1. What he said (2026-12-20, verbatim)
 
 "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be able to add it

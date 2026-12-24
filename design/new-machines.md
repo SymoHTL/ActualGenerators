@@ -184,9 +184,8 @@ bare, which was in the option he picked.
 ## 5. Not in FTB Continuum 2
 
 Symo, 2026-12-22, while they were being built: "nono this doesnt go into continuum no new stuff there
-only fixes, also connected texture as always". The jar for that pack is built from `continuum/fixes`,
-which has none of this, and `pack/continuum-2/not-in-this-pack.txt` keeps their items out of the pack
-checks. What was read off the installed pack before he said so, for another pack like it:
+only fixes, also connected texture as always". The jar for that pack was built from `continuum/fixes`,
+which has none of this. What was read off the installed pack before he said so, for another pack like it:
 
 - The Deep Drill: the pack has Modern Industrialization's Electric Quarry, ore for power without a
   world, out of an MV hull and its second assembler. Ours comes after the pack's Advanced Machine

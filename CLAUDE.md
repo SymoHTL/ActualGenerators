@@ -32,7 +32,6 @@ its file yourself**: nothing loads it then.
 | `.claude/rules/gametests.md` | writing gametests and rigs, bench world, showroom |
 | `.claude/rules/art.md` | textures and the scripts that write them |
 | `.claude/rules/integrations.md` | other mods, versions, the build, the released jar |
-| `.claude/rules/continuum-2.md` | the files that go into the FTB Continuum 2 pack |
 
 Gate: `checkTheInstructionFilesStayTrue` in `./gradlew build` (this file and each rule file under its
 size limit, no `@` import, every rule file listed here and with `paths:` that match something, every
@@ -116,9 +115,6 @@ code name and file they mention still there).
 - **English and German change in the same commit** (`ModLanguageProvider`, `ModGermanLanguageProvider`).
 - **New registry classes** follow `registry/`: a `DeferredRegister` and a static `register(IEventBus)`
   called from the mod constructor. Mod id, version and dependencies are edited in `gradle.properties`.
-- **FTB Continuum 2, the pack he plays, gets fixes only**: its jar is built from the branch
-  `continuum/fixes`. A fix is made on the main line first and brought over; a new item of ours gets its line
-  in `pack/continuum-2/not-in-this-pack.txt` in the same commit (`.claude/rules/continuum-2.md`).
 
 ## Product constraints
 
