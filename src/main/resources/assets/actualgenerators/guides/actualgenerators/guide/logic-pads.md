@@ -107,7 +107,8 @@ highest priority, the others to the blocks round it.
   block alone on another channel with a higher priority is taken for the middle.
 - A machine that could hold every ingredient, empty or not, gets the pattern whole or the pattern waits
   for it. Only a pattern of one single item or fluid goes by Keep there too: with a Keep below its amount it
-  is spread, over pedestals and over machines alike. For machines leave Keep off, or set it to that amount.
+  is spread, over pedestals and over other mods' machines of one block alike. For machines leave Keep off, or
+  set it to that amount.
 - Machines that each take only some of the ingredients look like an altar when they share a channel, and
   the parts are spread over them. Give each of them a channel of its own.
 - The hatches of any other mod's multiblock work the same way when they are all on one channel with

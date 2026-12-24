@@ -213,7 +213,7 @@ My calls in it, his to change:
 - A core alone on its channel, above everything else in priority, is one with the blocks on the other channels
   of the same door.
 - A pattern of one single thing, which any block could hold: with a Keep below its amount it is spread, without
-  one it goes to one block. That counts for machines too, since no block says whether it is a pedestal: eight of
+  one it goes to one block. That counts for other mods' machines of one block too, since no block says whether it is a pedestal: eight of
   an item for two machines with Keep 4 lie four and four, and a recipe that needs all eight is stuck. The guide
   says so.
 - Machines that each take only a part of a pattern and share a channel look like a setup and get the parts spread

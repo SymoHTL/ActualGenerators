@@ -180,7 +180,7 @@ sends; Keep holds N in the target.
 - **How much a block of a setup gets is its pad's Keep, and when the next craft goes in is AE2's to say** (Symo,
   2026-12-24: "that still depends on the keep setting", "our pads dont decide that"): no rule of ours about one item a
   block, an empty altar or a craft at a time; for a pattern of one single thing a Keep below its amount says "spread it"
-  (`keepsLessThan`), over machines too; blocking counts for the setup as for a machine. Gates:
+  (`keepsLessThan`), over other mods' machines of one block too; blocking counts for the setup as for a machine. Gates:
   `PatternAltarTests.howMuchLiesOnABlockIsItsPadsKeep`, `PatternAltarTests.aPatternOfOneItemIsSpreadWhereThePadsKeepLessThanItBrings`,
   `PatternAltarTests.howMuchRunsIntoABasinIsItsPadsKeep`, `PatternAltarTests.theNextCraftIsHeldBackByThePusherAndNotByThePads`;
   `-Pcompat` only `EmpowererTests` (AE2's Lock Crafting).
