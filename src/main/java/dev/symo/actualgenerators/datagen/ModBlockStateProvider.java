@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModOres;
+import dev.symo.actualgenerators.storage.CrateBlock;
 import dev.symo.actualgenerators.world.ArcPylonBlock;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -73,6 +74,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final int[] TANK_SHARES = {66, 13, 9, 12};
     /** The detector's rack: crystals lit by a hit, a track through them, a readout board, a dead one. */
     private static final int[] RACK_SHARES = {52, 16, 14, 12, 6};
+    /** Flux Glass: a double glint, a short one low in a corner. */
+    private static final int[] PANE_SHARES = {78, 13, 9};
     private static final int[] NO_DETAILS = {};
     private static final List<String> SEE_THROUGH = List.of("see_through");
     private static final List<String> LOWEST_COURSE_ONLY = List.of("lowest_course_only");
@@ -259,6 +262,15 @@ public class ModBlockStateProvider extends BlockStateProvider {
         wallController(ModBlocks.DRILLING_RIG.get(), "extreme_temperature_casing", "extreme_temperature_casing");
         wallController(ModBlocks.PARTICLE_COLLIDER.get(), "extreme_temperature_casing", "extreme_temperature_casing");
 
+        // The stores of design/world-storage-tools.md: a glass one sees through, what stands inside,
+        // and a controller in each one's own wall.
+        pane(ModBlocks.FLUX_GLASS.get(), "flux_glass", PANE_SHARES);
+        rack(ModBlocks.FLUX_RACK.get(), "flux_rack");
+        crate(ModBlocks.CRATE.get(), "crate");
+        wallController(ModBlocks.STRATUM_TANK.get(), "machine_casing", "machine_casing");
+        wallController(ModBlocks.FLUX_VAULT.get(), "pressure_casing", "pressure_casing_top");
+        wallController(ModBlocks.DEPOT.get(), "polymer_decking", "polymer_decking");
+
         // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
         // Formed, its sides wear detail tiles and glow in runs along the course.
         column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil", HEATING_COIL_SHARES, true, false);
@@ -291,7 +303,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         return model.texture("end_panel", end.withSuffix("_panel")).texture("end_frame", end.withSuffix("_formed"));
     }
 
-    /** Reactor Glass: seen through like the girders, and framed wherever its own kind ends. */
+    /** Reactor Glass and Flux Glass: seen through like the girders, and framed wherever its own kind ends. */
     private void pane(Block block, String name, int[] shares) {
         ModelFile loose = models().cubeAll(name, modLoc("block/" + name)).renderType("cutout");
         ModelFile formed = connected(name + "_formed", name + "_formed", name + "_panel", null, null, null, null, shares, null,
@@ -300,6 +312,47 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
                 .build());
         simpleBlockItem(block, loose);
+    }
+
+    /**
+     * The Flux Rack: its bars run on into the next rack, and its four cells show the crystal in
+     * each, dark while it stands in no vault. The connected model both ways, for only that one
+     * reads the cells; the item is the dark one.
+     */
+    private void rack(Block block, String name) {
+        ModelFile loose = cells(connected(name, name, name + "_empty", null, null, null, null, NO_DETAILS, null,
+                List.of("own_surface", "cells")), name, "_dark");
+        ModelFile formed = cells(connected(name + "_formed", name + "_formed", name + "_empty", null, null, null, null, NO_DETAILS, null,
+                List.of("own_surface", "cells")), name, "");
+        getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
+                .build());
+        simpleBlockItem(block, loose);
+    }
+
+    /** What a cell shows: {@code cell_0} the empty socket, then the five crystals in the order of {@code ModItems.fluxCrystals()}. */
+    private ModelFile cells(BlockModelBuilder rack, String name, String dark) {
+        rack.parent(models().getExistingFile(mcLoc("block/block"))).texture("cell_0", modLoc("block/" + name + "_empty"));
+        String[] crystals = {"lead", "nickel", "silver", "lithium", "darmstadtium"};
+        for (int n = 0; n < crystals.length; n++) {
+            rack.texture("cell_" + (n + 1), modLoc("block/" + name + "_" + crystals[n] + dark));
+        }
+        return rack;
+    }
+
+    /** The Crate: a box with a window on how full it is, whose rim runs on into the next Crate of a Depot. */
+    private void crate(Block block, String name) {
+        ModelFile[] loose = new ModelFile[4];
+        ModelFile[] formed = new ModelFile[4];
+        for (int fill = 0; fill < 4; fill++) {
+            String full = name + "_" + fill;
+            loose[fill] = models().cubeAll(full, modLoc("block/" + full));
+            formed[fill] = connected(full + "_formed", full, full + "_panel", null, null, null, null, NO_DETAILS, null, List.of("own_surface"));
+        }
+        getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
+                .modelFile((state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)[state.getValue(CrateBlock.FILL)])
+                .build());
+        simpleBlockItem(block, loose[0]);
     }
 
     /**

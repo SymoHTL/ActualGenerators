@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "C": {
+      "tag": "c:ingots/copper"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "SBS",
+    "SCS",
+    "PSP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:arc_chestplate"
+  }
+}

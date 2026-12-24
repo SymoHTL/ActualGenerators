@@ -248,6 +248,95 @@ public final class Icons {
             "..#######..",
             "...##.##...");
 
+    /** One block: a drill that takes what it hits. */
+    public static final Icon ONE_BLOCK = new Icon("one block",
+            "........",
+            ".######.",
+            ".######.",
+            ".######.",
+            ".######.",
+            ".######.",
+            ".######.",
+            "........");
+
+    /** Nine blocks, three by three. */
+    public static final Icon NINE_BLOCKS = new Icon("nine blocks",
+            "###.###.###",
+            "###.###.###",
+            "###.###.###",
+            "...........",
+            "###.###.###",
+            "###.###.###",
+            "###.###.###",
+            "...........",
+            "###.###.###",
+            "###.###.###",
+            "###.###.###");
+
+    /** Pieces of ore that touch at a corner or an edge. */
+    public static final Icon VEIN = new Icon("a vein of ore",
+            "##.........",
+            "####.......",
+            ".###...##..",
+            "...##.####.",
+            "...######..",
+            "....####...",
+            "..####.....",
+            ".####..###.",
+            ".###..####.",
+            "......###..");
+
+    /** Bubbles that rise: the Breather. */
+    public static final Icon BUBBLES = new Icon("bubbles",
+            ".......##..",
+            ".......##..",
+            "..###......",
+            ".#...#.....",
+            ".#...#..##.",
+            ".#...#.#..#",
+            "..###..#..#",
+            "........##.",
+            "...##......",
+            "...##......");
+
+    /** A wing: the Flight module. */
+    public static final Icon WING = new Icon("a wing",
+            "......#####",
+            "...########",
+            "..#########",
+            ".########..",
+            ".#######...",
+            "########...",
+            "##.####....",
+            "#..###.....",
+            "...##......",
+            "...#.......");
+
+    /** Two arrowheads, one behind the other: the Servo. */
+    public static final Icon FASTER = new Icon("two arrowheads",
+            "##...##....",
+            ".##...##...",
+            "..##...##..",
+            "...##...##.",
+            "....##...##",
+            "...##...##.",
+            "..##...##..",
+            ".##...##...",
+            "##...##....");
+
+    /** A spring under a plate: the Damper. */
+    public static final Icon SPRING = new Icon("a spring under a plate",
+            "#########",
+            "#########",
+            ".......##",
+            "...####..",
+            "##.......",
+            "..####...",
+            "......##.",
+            "...####..",
+            "##.......",
+            "#########");
+
     /** A bolt: the Tesla Array's cloud seeding. */
     public static final Icon BOLT = new Icon("a bolt",
             "...##",

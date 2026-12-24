@@ -278,3 +278,183 @@ What differs from the sheet, all of it his to change:
 - German: Blockversetzer and the other names in `ModGermanLanguageProvider`; the area is "Zone".
 - In the showroom they stand in a place of their own (`/showroom go world`), the Pump beside the
   Refinery, whose water it brings (`knowledge/showroom.md`).
+
+## 9. The stores before the build: pictures and open calls (2026-12-23)
+
+Asked for in section 7: the rack as a connected texture, walls of glass and casing mixed, hatches in
+floor and crown only. Three sheets, drawn from the textures the blocks would have:
+
+- `art/mockups/candidates/store_blocks.png` and `stores_built.png`, by
+  `art/mockups/generate_store_textures.py` (`--selftest`: one GREEN, nineteen RED on 2026-12-23)
+- `art/mockups/candidates/store_windows.png`, by `art/mockups/generate_store_windows.py`, which stops
+  when a line runs out of its window
+
+His answers, the same day:
+
+| Asked | Pick |
+|---|---|
+| How the glass looks | "1: steel frame" |
+| Its name | "Structural Glass"; told that Mekanism has a block of that name: "Flux Glass" |
+| What Build lays for walls | "Whatever I carry": glass first, casing where the glass runs out |
+| The racks' name, per metal | "no its 1 rack type no?", then: "One Flux Rack, 4 cells" |
+
+Reactor Glass was not to be the glass of the stores: he had picked it "not see through". (He made it see-through on
+2026-12-23; the stores keep the Flux Glass he picked.)
+
+**One Flux Rack** and not five. It is made empty, out of 4 Polymer and a Capacitance Cage, and has four
+cells. A crystal goes in with a click or at the crafting table (a rack and up to four crystals), metals
+may be mixed, each cell shows its own. A cell holds ten times its crystal, so four of a kind are the 40
+times of section 7. The vault doubles with every 200 crystals in it, which is every 50 full racks: an
+empty cell adds nothing. The drawn sheets still show five racks.
+
+Taken unless he says otherwise:
+
+- **Glass**: eight Glass round one Machine Casing give eight. It joins its own kind only, so its frame
+  goes round the whole window; casing beside it runs on.
+- **Racks and Crates** join their own kind too. The cells of a rack are dark while it is loose and lit
+  in a vault that stands.
+- **What is in a crystal** set into a rack goes over to the vault when it stands, as far as there is
+  room.
+- **The controller** stands in the front wall, one block above the floor (overruled the same day, section 10), and is a door both ways for
+  pipes, pads and AE2. No other controller has doors; the stores are the exception.
+- **A Crate alone** works as a drawer: a click with items puts them in, an empty hand takes a stack,
+  pipes and pads reach it. In a Depot only the Depot's doors do.
+- **Depot**: ingot, block and nugget of one metal are one number shown as three entries. A click takes
+  a stack, a right click half of one, a shifted click sends it to the inventory, a click with
+  something in the hand puts it in.
+- **Tank**: a bucket on a line of the list takes that fluid, a full one on the gauge pours in. The
+  heaviest fluid is drawn lowest; every hatch reaches every fluid.
+- **Hatches**: one slot for the pads' Filter in every fluid and item hatch, on every multiblock. Empty,
+  it lets everything through.
+- **Vault**: the window says what the racks' number makes of them ("125 racks together: 5.66 times").
+
+## 10. The stores as built (2026-12-23)
+
+Symo, the same day, on every multiblock: "also every multiblock heart/brain block needs to be on the bottommost
+middle (crystal grower is y +1)". So the controller of a store sits in the middle of the floor's front edge,
+not in the front wall as section 9 had it. Its front is still a door both ways.
+
+What section 9 did not say, all of it his to change:
+
+- **Recipes.** Flux Vault: a Machine Casing between 2 Pressure Casings, a Circuit Board above, a block of lead below.
+  Stratum Tank: a Machine Casing between 2 Flux Glass and 2 Distillation Trays. Depot: 6 Polymer Decking, a hopper, a Machine Casing, a Crate; it had
+  fewer Decking first and cost less than its step of the ladder asks (`BillTests`). Crate: 4 Steel, 4 Polymer, a
+  chest. Dug-up items: tank 713, Depot 3,885, vault 5,459.
+- **A vault has no pace of its own.** A door passes what the block beside it takes or gives, and the grade of a
+  hatch makes no difference on any store. An energy hatch lends a vault no buffer.
+- **The tank** takes eight kinds at the most. A bucket on an input hatch only pours in, on an output hatch only takes
+  out: what its Filter names, or else the lowest layer. Each layer is drawn at least an eighth of a block high.
+- **The Depot's window** has a cell for every form, sorted by name, "@mod" in the search box, and a right click empties
+  the box.
+- **A Crate** that holds something goes into no other Crate. An item with a name or an enchantment is a kind of
+  its own.
+- **A crystal** taken out of a standing vault comes out empty: its charge is the vault's.
+- **The Filter in a hatch**: an input hatch reads its IN side, an output hatch its OUT side. A shift-clicked Filter goes to
+  that slot first.
+- **A hatch used crouched** on a spot of a standing structure that takes none (a glass wall, a heating coil), or of a
+  kind the machine has no use for (a fluid hatch in a vault), is refused and says which, on every multiblock. Before,
+  it went in and the structure came down.
+- **Ingots first.** A hopper under a Crate, or an output hatch without a Filter, gives a metal as ingots, then as blocks,
+  then as nuggets.
+- **In creative** a Crate, rack, vault or tank with something in it drops itself when it is broken, as the game's shulker
+  boxes do; an empty one drops nothing. Hatches and machines with a rest in them still drop only their items.
+- **An output Filter that keeps the product in** has a status of its own: "Filter keeps it in".
+- **The Build button** says how many of the racks and Crates carried go inside.
+- **A full cursor over the Depot's list** says why it does not go in: no Crate has room, or it is a Crate with something in it.
+- **A creeper** no longer deletes a block that keeps something on its item. That was so for every machine and hatch that
+  takes its settings, its slots or a fluid along.
+- **A redstone hatch** on Items gives a tank's or a Depot's fill.
+- **Stores make no sound.**
+- The config lets a store go to 15 a side.
+- German: the names in `ModGermanLanguageProvider`.
+- In the showroom they stand east of the base (`/showroom go stores`).
+
+## 11. The tools and the suit before the build (2026-12-23)
+
+Sections 6 and 7 hold what he picked. This is what they left open. All of it is the agent's and his to change.
+
+**The two crystals the sheet did not know.** It was drawn with three; there are five since his pick of the ladder.
+
+| Crystal | Digs as | Speed | Caster: damage, jumps, reach | Suit: armour, toughness, stands firm |
+|---|---|---|---|---|
+| Lead | iron | 6 | 8, 3, 24 | 15, 0, 0 |
+| Nickel | diamond | 8 | 12, 5, 32 | 20, 8, 0 |
+| Silver | diamond | 8.5 | 16, 6, 40 | 20, 10, 0.2 |
+| Lithium | netherite | 9 | 20, 8, 48 | 20, 12, 0.4 |
+| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, 16, 0.6 |
+
+Lead, Nickel and Lithium are the sheet's three grades. The suit without charge is leather: 7 armour.
+
+**The crystal.** A right click with one on the cursor onto the tool in the inventory swaps it, and so does the
+window. It is the battery as it stands: the Flux Coupler and every other mod's charger fill it in the tool, a
+Crystal Charger fills it outside (its slot takes crystals and nothing else), and nothing draws on it. A module goes into its piece the same two ways.
+
+**Tuning Drill.** Its window has three buttons in one row, 1x1, 3x3 and the vein. 3x3 lies flat to the face that
+was hit; a neighbour comes along only if it is dug with a pickaxe or a shovel, is at most three times as hard
+as the block in the middle and is no machine or chest (nothing with a block entity). The vein is for ores (`c:ores`):
+the same block or an ore of the same metal, corners included, 64 at the most; anything else it digs one at a time. Crouched it digs one block. Every block is broken as the player, so a claim is asked for each, and each
+costs 200 FE; what breaks at a touch costs nothing. The other blocks are outlined before the swing. **The
+tuning**: it counts what it has cut of each kind of block, sixteen kinds, and is up to twice as fast on one it has
+cut a thousand of. The window lists the best of them.
+
+**Arc Cutter.** The tree is found as the Harvester finds one: a trunk with its foot on earth and leaves of its own.
+Logs fall as if the player had broken them, 200 FE each; the leaves go with them and drop what decaying ones
+drop, for nothing. No foot or no leaves, and it cuts one log: a house stays. Crouched it cuts one. A click strips
+a log and shears a sheep.
+
+**Arc Caster.** A click fires, once a second. The arc hits the first thing in line, then jumps from monster to
+monster. It never jumps to a player, a villager, a pet or anything with a name. A miss costs the same. Under a
+Tesla Array's storm the shot is free.
+
+**Arc Suit.** The crystal is in the chestplate and serves all four pieces; without the chestplate the others are
+leather. A point of damage the suit takes off costs 5,000 FE. Sight and Breather go into the helmet, Flight into
+the chestplate, the Servo into the leggings, the Damper into the boots, each with a button in that piece's
+window. The Servo draws only while its wearer moves, the Breather under water, Sight while it is on.
+
+**Enchantments.** Drill, Cutter and suit take the ones their kind takes in the game, but for Unbreaking and
+Mending: nothing here wears out. The Caster takes none.
+
+**Recipes.** The crystal is the dear part, and it is bought once; the tool around it is steel, copper and one
+Circuit Board.
+
+| | Made of |
+|---|---|
+| Tuning Drill | 2 Tungsten Ingots, 2 Steel Ingots, Magnet, Circuit Board |
+| Arc Cutter | 3 Steel Ingots, 2 Copper Heating Coils, Polymer, Circuit Board |
+| Arc Caster | 3 Copper Heating Coils, 2 Steel Ingots, Magnet, Polymer, Circuit Board |
+| Arc Helmet | 5 Steel Ingots, a Copper Ingot, 2 Polymer |
+| Arc Chestplate | 5 Steel Ingots, a Copper Ingot, 2 Polymer, Circuit Board |
+| Arc Leggings | 5 Steel Ingots, a Copper Ingot, 2 Polymer |
+| Arc Boots | 4 Steel Ingots, a Copper Ingot, 2 Polymer |
+| Servo | 2 Magnets, a Piston, 2 Polymer, Circuit Board |
+| Damper | 4 Polymer, a Slime Ball, Circuit Board |
+| Sight | Scintillator Crystal, 2 Glass Panes, Circuit Board |
+| Breather | 2 Reactor Glass, 2 Polymer, Circuit Board |
+| Flight | 4 Darmstadtium Ingots, 2 Magnets, 2 Circuit Boards |
+
+**What came up in the build** (2026-12-23, all his to change):
+
+- The suit's recipes in the shape of the game's armour did not fit nine slots with their extras; the table above holds
+  what is built.
+- A hit with the drill or the cutter costs 200 FE like a block, and so does a click that strips, shears or carves; the hits are
+  the game's own pickaxe's and axe's.
+- The Arc Caster cannot be enchanted at all. It sounds like the game's lightning, quieter and higher.
+- The modules are called Sight Module, Breather Module, Flight Module, Servo Module, Damper Module.
+- A piece of the suit that is worn opens its window on a right click in the inventory.
+- Mangroves and the fungi of the Nether are no trees to the Arc Cutter, as to the Harvester; there it cuts one log.
+- Logs of the same wood that touch a tree's leaves look like branches and go with it: up to four logs on from the
+  last leaf, and what stands straight under or over those. Nothing tells a post under a beam from a trunk under a
+  crown. A tree that leans more than four times (none of the game's does) is cut log by log. The house behind it stays, and so does one that only touches the trunk. The same now holds for the
+  Harvester.
+- What a thing costs stands in its tooltip, and once more in the tooltip of the charge bar in its window.
+- The player is told at a tenth of the charge, and a tool is empty when what is left does not pay for one more block or shot:
+  no block is dug for less than it costs. The suit runs on what is left to the last FE.
+- In creative nothing is paid, but a crystal has to be in the tool. The drill takes its other blocks and the cutter the
+  whole tree there too, without drops, and the drill is not tuned by it. A worn piece opens no window from the
+  creative inventory.
+- While the Flight Module works no fall hurts and the Damper is not asked, as in creative flight: the game asks nobody
+  about a fall of a player who may fly. With the crystal dry in the air both are gone.
+- In the config as well (section `gear`): full hits a second of drill and cutter (1.2 and 1.0, the game's pickaxe and
+  axe), sixteen kinds a drill remembers, the Servo's half block, and enchantability 14.
+- A Crystal Charger takes no tools. They are charged by the Flux Coupler, by any other mod's charger, or by
+  putting in a full crystal.

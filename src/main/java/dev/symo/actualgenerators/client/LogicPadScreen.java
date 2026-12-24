@@ -1,15 +1,15 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Counted;
-import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.AmountExpression;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
-import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -405,7 +405,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     private static Component bannerText(int filters) {
-        return Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), filters);
+        return Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), Numbers.grouped(filters));
     }
 
     private void drawBay(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -708,7 +708,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         box.setBordered(false);
         box.setMaxLength(32);
         box.setTextColor(EDITOR_INK);
-        box.setValue(String.valueOf(menu.fieldValueOf(field)));
+        box.setValue(Numbers.unmarked(menu.fieldValueOf(field)));
         // Everything selected, so typing replaces the old number; the colour comes back on a change.
         box.setCursorPosition(box.getValue().length());
         box.setHighlightPos(0);
@@ -1103,7 +1103,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         Component text = PadWindowText.valueText(field, kind, value);
         PadChannel link = menu.link();
         Component headline = switch (field) {
-            case LogicPadMenu.FIELD_PRIORITY -> tr("priority", value);
+            case LogicPadMenu.FIELD_PRIORITY -> tr("priority", Numbers.grouped(value));
             case LogicPadMenu.FIELD_KEEP -> {
                 if (kind == TransferKind.REDSTONE) {
                     yield value > 0 ? tr("full", text) : tr("full.off");
@@ -1117,7 +1117,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             case LogicPadMenu.FIELD_DELAY -> Component.translatable(menu.fieldIsAuto(field)
                             ? Counted.key("gui.actualgenerators.link.delay.auto", value)
                             : Counted.key("gui.actualgenerators.link.delay", value),
-                    value, String.format(Locale.ROOT, "%.2f", value / 20.0));
+                    Numbers.grouped(value), Numbers.decimal(value / 20.0, 2));
             default -> tr(menu.fieldIsAuto(field) ? "amount.auto" : "amount", text);
         };
         return List.of(headline, hint(how));

@@ -1,61 +1,24 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.menu.Icons;
-import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
-import dev.symo.actualgenerators.logistics.Distribution;
-import dev.symo.actualgenerators.logistics.PadAction;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
-import dev.symo.actualgenerators.menu.HatchMenu;
-import dev.symo.actualgenerators.menu.TeslaArrayMenu;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import net.minecraft.gametest.framework.GameTestAssertException;
-
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
-
-import net.minecraft.world.inventory.AbstractContainerMenu;
-
-import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.machine.IoMode;
-import dev.symo.actualgenerators.machine.MachineBlock;
-import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.core.registries.BuiltInRegistries;
-import dev.symo.actualgenerators.menu.CorrosionCellMenu;
+import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.Tuning;
+import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
-import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.FluxCouplerMenu;
-import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
-import dev.symo.actualgenerators.menu.NetworkPickerMenu;
-import dev.symo.actualgenerators.menu.MachineLayout;
-import dev.symo.actualgenerators.menu.MachineMenu;
-import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
-import dev.symo.actualgenerators.menu.PadWindowText;
-import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
-import dev.symo.actualgenerators.menu.DialogText;
-import dev.symo.actualgenerators.menu.WindowText;
-import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import net.minecraft.network.chat.Component;
-import dev.symo.actualgenerators.menu.TextWidth;
-import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -68,39 +31,82 @@ import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
+import dev.symo.actualgenerators.menu.CorrosionCellMenu;
+import dev.symo.actualgenerators.menu.DialogText;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FluxCouplerMenu;
+import dev.symo.actualgenerators.menu.GearMenu;
+import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowText;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.registries.DeferredBlock;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
-import net.neoforged.neoforge.items.ItemStackHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
+import net.neoforged.neoforge.registries.DeferredBlock;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Covers the machine framework's promises: the speed ceiling, overclocks scaling past it,
@@ -804,6 +810,10 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
+            Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
+            Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
+            Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
+            Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
             Map.entry("gui.actualgenerators.plant.shared", "the rigs over one chunk, two at the least"),
             Map.entry("gui.actualgenerators.multiblock.build.refused", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.multiblock.rebuild.plan", "two counts with no noun after them"),
@@ -1081,6 +1091,11 @@ public final class MachineFrameworkTests {
         player.getInventory().setItem(0, ModItems.FLUX_COUPLER.toStack());
         FluxCouplerMenu coupler = new FluxCouplerMenu(1, player.getInventory(), 0);
         assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots);
+        for (var gear : ModItems.gear()) {
+            player.getInventory().setItem(0, gear.toStack());
+            assertNothingOverlaps(helper, gear.getId().getPath(), GearMenu.chrome((Gear) gear.get()),
+                    new GearMenu(1, player.getInventory(), 0).slots);
+        }
 
         // And so does the logic pad, which is a block but not a machine. Its window has the most
         // buttons of any of them, so it is the one most likely to grow into something.
@@ -1134,8 +1149,11 @@ public final class MachineFrameworkTests {
      * menu adds, its slots and its text, and beside it the side panel when it has one and the
      * bay when it is a controller's.
      */
-    private static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
-        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome());
+    static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
+        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome(menu.windowHeight()));
+        if (!menu.hasEnergyBar()) {
+            chrome.remove(MachineLayout.ENERGY_FILL.grow(1));
+        }
         if (!menu.hasRedstoneButton()) {
             chrome.remove(MachineLayout.REDSTONE_BUTTON);
         }
@@ -1165,7 +1183,9 @@ public final class MachineFrameworkTests {
             // A controller's Build tab hangs off the right edge, so its window is that much wider.
             width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
         }
-        if (menu.hasSideConfig()) {
+        if (!menu.hasSideConfig()) {
+            chrome.remove(MachineLayout.CONFIG_BUTTON);
+        } else {
             chrome.add(menu.sidePanel());
             width = Math.max(width, menu.sidePanel().x() + menu.sidePanel().width());
         }
@@ -1189,7 +1209,7 @@ public final class MachineFrameworkTests {
         // Furnace's upgrade rows are no part of its window while nothing stands.
         assertNothingOverlaps(helper, name, chrome.stream().distinct().toList(),
                 menu.slots.stream().filter(Slot::isActive).toList(),
-                width, MachineLayout.HEIGHT, beside);
+                width, menu.windowHeight(), beside);
         assertLinesFit(helper, name, menu);
     }
 
@@ -1994,7 +2014,8 @@ public final class MachineFrameworkTests {
         for (Block controller : List.of(ModBlocks.CRUDE_BLAST_FURNACE.get(), ModBlocks.ELECTRIC_BLAST_FURNACE.get(),
                 ModBlocks.REFINERY.get(), ModBlocks.CHEMICAL_REACTOR.get(), ModBlocks.ANNIHILATION_FURNACE.get(),
                 ModBlocks.GEOTHERMAL_TAP.get(), ModBlocks.TESLA_ARRAY.get(), ModBlocks.GROWTH_CHAMBER.get(),
-                ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get())) {
+                ModBlocks.DRILLING_RIG.get(), ModBlocks.PARTICLE_COLLIDER.get(), ModBlocks.STRATUM_TANK.get(),
+                ModBlocks.FLUX_VAULT.get(), ModBlocks.DEPOT.get())) {
             fresh.put(controller, Halt.NOT_FORMED);
         }
         // Stores: nothing they do stops, so there is nothing to say.
@@ -2062,7 +2083,7 @@ public final class MachineFrameworkTests {
         }
         for (MachineMenu.TextLine line : menu.textLines()) {
             net.minecraft.network.chat.TextColor colour = line.text().getStyle().getColor();
-            if (line.box() == MachineLayout.STATUS || colour == null) {
+            if (line.box().equals(MachineLayout.status(menu.windowHeight())) || colour == null) {
                 continue;
             }
             int rgb = colour.getValue();
@@ -2148,7 +2169,9 @@ public final class MachineFrameworkTests {
                 dev.symo.actualgenerators.processing.DrillingRigBlockEntity.class,
                 "NewMachineTests.aRigBrokenWhileItDrillsGivesItsMudBackAndNoOre",
                 dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.class,
-                "NewMachineTests.aColliderBrokenWhileItRunsGivesBackWhatItTook");
+                "NewMachineTests.aColliderBrokenWhileItRunsGivesBackWhatItTook",
+                dev.symo.actualgenerators.storage.DepotBlockEntity.class,
+                "StoreTests.aDepotTakenDownLeavesItsItemsInTheCrates");
         BlockPos spot = new BlockPos(1, 1, 1);
         List<String> wrong = new ArrayList<>();
         int found = 0;
@@ -2199,13 +2222,16 @@ public final class MachineFrameworkTests {
      * it drops or slots what it got, and an item entity of 100 or more is a chunk that cannot be
      * saved ({@link #aBrokenMachineSpillsAnOversizedSlotAsSeveralStacks}). Every block of ours with
      * a block entity, its output slots filled past a stack with an item of 64 and one of 16,
-     * asked for everything through every face and through none, as another mod asks.
+     * asked for everything through every face and through none, as another mod asks. A block that is
+     * no machine and still has a door (a Crate: 65,536 of one kind, handed out whole until
+     * 2026-12-23) is filled through that door first.
      */
     @GameTest(template = EMPTY)
     public static void noFaceOfOursHandsOutMoreThanAStackACall(GameTestHelper helper) {
         BlockPos spot = new BlockPos(1, 1, 1);
         BlockPos at = helper.absolutePos(spot);
         int asked = 0;
+        int others = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             BlockState state = entry.get().defaultBlockState();
             if (!state.hasBlockEntity()) {
@@ -2236,9 +2262,27 @@ public final class MachineFrameworkTests {
                 for (int slot = 0; slot < outputs.getSlots(); slot++) {
                     outputs.setStackInSlot(slot, ItemStack.EMPTY);
                 }
+            } else if (!(helper.getBlockEntity(spot) instanceof MachineBlockEntity)) {
+                for (Item kind : List.of(Items.COBBLESTONE, Items.ENDER_PEARL)) {
+                    helper.setBlock(spot, Blocks.AIR);
+                    helper.setBlock(spot, state);
+                    for (Direction side : FACES_AND_NONE) {
+                        IItemHandler view = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, at, side);
+                        for (int stacks = 0; view != null && stacks < 10; stacks++) {
+                            ItemHandlerHelper.insertItem(view, new ItemStack(kind, kind.getDefaultMaxStackSize()), false);
+                        }
+                        for (int slot = 0; view != null && slot < view.getSlots(); slot++) {
+                            ItemStack got = view.extractItem(slot, Integer.MAX_VALUE, false);
+                            helper.assertTrue(got.getCount() <= got.getMaxStackSize(), entry.getId() + " handed out " + got.getCount()
+                                    + " " + BuiltInRegistries.ITEM.getKey(got.getItem()) + " in one call through face " + side);
+                            others += got.isEmpty() ? 0 : 1;
+                        }
+                    }
+                }
             }
             helper.setBlock(spot, Blocks.AIR);
         }
+        helper.assertTrue(others >= 14, "the walk took something out of the blocks with a door that are no machine: " + others);
         helper.assertTrue(asked > 20, "the walk took something out of the blocks that hand things out: " + asked);
         helper.succeed();
     }
@@ -2761,6 +2805,9 @@ public final class MachineFrameworkTests {
                     1_000_000, 1_234_567, 12_345_678, 99_999_999, 123_456_789, 999_949_999, 999_950_000, Integer.MAX_VALUE}) {
                 coupler.fitsAsWritten("the coupler's rate at " + rate, FluxCouplerMenu.rateLine(rate));
             }
+            for (var gear : ModItems.gear()) {
+                gearLines(gear.toStack(), language, failures, measured);
+            }
 
             PadWindowTests.LineCheck card = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
                     DialogText.applyChrome(), failures, measured);
@@ -2801,6 +2848,12 @@ public final class MachineFrameworkTests {
         }
         if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
             failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
+        }
+        for (var gear : ModItems.gear()) {
+            Gear kind = (Gear) gear.get();
+            if (!GearMenu.chrome(kind).containsAll(GearMenu.textBoxes(kind))) {
+                failures.putIfAbsent("gear chrome", gear.getId() + ": the chrome lacks a box it writes in: " + GearMenu.textBoxes(kind));
+            }
         }
 
         ActualGenerators.LOGGER.info("[window words] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
@@ -3041,6 +3094,28 @@ public final class MachineFrameworkTests {
                 wrong)) {
             seen.merge("the coupler's switch", 1, Integer::sum);
         }
+        // The buttons of a tool's window, and the pictures of one window are no two alike.
+        for (var gear : ModItems.gear()) {
+            String name = gear.getId().getPath();
+            Map<MachineLayout.Box, Icons.Icon> worn = new java.util.LinkedHashMap<>();
+            if (gear.get() instanceof TuningDrillItem) {
+                for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
+                    worn.put(GearMenu.modeButton(mode), GearMenu.icon(mode));
+                }
+            }
+            Gear kind = (Gear) gear.get();
+            for (int place = 0; place < kind.modules().size(); place++) {
+                worn.put(GearMenu.moduleButton(kind, place), GearMenu.icon(kind.modules().get(place)));
+            }
+            worn.forEach((box, icon) -> {
+                if (pictureFits(name, box, icon, wrong)) {
+                    seen.merge("the gear's buttons", 1, Integer::sum);
+                }
+            });
+            if (worn.values().stream().distinct().count() != worn.size()) {
+                wrong.add(name + ": two of its buttons wear the same picture: " + worn);
+            }
+        }
 
         Set<Class<?>> holders = new java.util.LinkedHashSet<>();
         holders.add(MachineLayout.class);
@@ -3081,10 +3156,44 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
+        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length + GearModule.values().length,
+                "buttons in the windows of the tools and the suit");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
+    }
+
+    /** Every line the window of a tool or a piece of the suit writes: with every crystal and without, at every setting. */
+    private static void gearLines(ItemStack stack, Map.Entry<String, Map<String, String>> language, Map<String, String> failures, int[] measured) {
+        Gear gear = (Gear) stack.getItem();
+        PadWindowTests.LineCheck words = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), GearMenu.textBoxes(gear), failures, measured);
+        words.fitsAsWritten("the title of " + stack, WindowText.title(stack.getHoverName()));
+        for (GearModule module : gear.modules()) {
+            GearPower.slots(stack).setStackInSlot(gear.slotFor(ModItems.gearModule(module).toStack()), ModItems.gearModule(module).toStack());
+        }
+        List<Block> kinds = List.of(Blocks.STONE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CHISELED_RED_SANDSTONE);
+        for (int grade = -1; grade < (gear.takesCrystal() ? ModItems.fluxCrystals().size() : 0); grade++) {
+            if (grade >= 0) {
+                GearPower.slots(stack).setStackInSlot(GearPower.SLOT_CRYSTAL, ModItems.fluxCrystals().get(grade).toStack());
+            }
+            for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
+                if (gear instanceof TuningDrillItem) {
+                    TuningDrillItem.setMode(stack, mode);
+                }
+                for (boolean tuned : new boolean[] {false, true}) {
+                    if (tuned) {
+                        stack.set(ModDataComponents.TUNING.get(), new Tuning(kinds.stream()
+                                .map(kind -> new Tuning.Kind(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(kind), 1_000)).toList()));
+                    } else {
+                        stack.remove(ModDataComponents.TUNING.get());
+                    }
+                    for (PadWindowText.Line line : GearMenu.lines(stack)) {
+                        words.fitsAsWritten(stack.getItem() + " at grade " + grade + ", set to " + mode.id() + ": " + line.box().name(), line);
+                    }
+                }
+            }
+        }
     }
 
     private static boolean isSquareButton(MachineLayout.Box box) {

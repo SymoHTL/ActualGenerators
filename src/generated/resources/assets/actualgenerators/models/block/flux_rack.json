@@ -1,0 +1,17 @@
+{
+  "parent": "minecraft:block/block",
+  "cells": true,
+  "loader": "actualgenerators:connected_casing",
+  "own_surface": true,
+  "textures": {
+    "cell_0": "actualgenerators:block/flux_rack_empty",
+    "cell_1": "actualgenerators:block/flux_rack_lead_dark",
+    "cell_2": "actualgenerators:block/flux_rack_nickel_dark",
+    "cell_3": "actualgenerators:block/flux_rack_silver_dark",
+    "cell_4": "actualgenerators:block/flux_rack_lithium_dark",
+    "cell_5": "actualgenerators:block/flux_rack_darmstadtium_dark",
+    "frame": "actualgenerators:block/flux_rack",
+    "panel": "actualgenerators:block/flux_rack_empty",
+    "particle": "actualgenerators:block/flux_rack"
+  }
+}

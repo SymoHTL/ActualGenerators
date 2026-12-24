@@ -232,10 +232,17 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     }
 
     private boolean isPrey(Mob mob) {
-        if (!mob.isAlive() || mob.hasCustomName() || mob instanceof OwnableEntity owned && owned.getOwnerUUID() != null) {
-            return false;
-        }
-        return mob instanceof Enemy || mode() == ALL && !mob.isBaby();
+        return isNobodys(mob) && (mob instanceof Enemy || mode() == ALL && !mob.isBaby());
+    }
+
+    /** It lives, and has neither a name nor an owner. */
+    private static boolean isNobodys(Mob mob) {
+        return mob.isAlive() && !mob.hasCustomName() && !(mob instanceof OwnableEntity owned && owned.getOwnerUUID() != null);
+    }
+
+    /** What an arc strikes unasked, here and out of an Arc Caster. */
+    public static boolean isMonster(Mob mob) {
+        return isNobodys(mob) && mob instanceof Enemy;
     }
 
     // ------------------------------------------------------------------ the arcs

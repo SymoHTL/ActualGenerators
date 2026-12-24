@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.machine;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -136,10 +137,24 @@ public final class Movers {
         return moved;
     }
 
-    /** As much as {@code to} takes of what {@code from} gives, in one go. */
+    /**
+     * As much as {@code to} takes of what {@code from} gives, in one go. A tank that holds several
+     * fluids offers its first one, and one that nobody takes would keep all the others in: each is
+     * offered in turn, and the first that goes is the pass's.
+     */
     public static boolean moveFluid(IFluidHandler from, IFluidHandler to) {
-        // ponytail: whole tanks a pass; a fluid rate config when someone wants a slow hatch.
-        return !FluidUtil.tryFluidTransfer(to, from, Integer.MAX_VALUE, true).isEmpty();
+        // Whole tanks a pass; a fluid rate config when someone wants a slow hatch.
+        if (!FluidUtil.tryFluidTransfer(to, from, Integer.MAX_VALUE, true).isEmpty()) {
+            return true;
+        }
+        int tanks = from.getTanks();
+        for (int tank = 0; tanks > 1 && tank < tanks; tank++) {
+            FluidStack held = from.getFluidInTank(tank);
+            if (!held.isEmpty() && !FluidUtil.tryFluidTransfer(to, from, held.copy(), true).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A budget as the capability can express it: one transfer call is int-bound whatever we hold. */

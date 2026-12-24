@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-23T12:00:19.3120751	Tags for minecraft:block mod id actualgenerators
+// 1.21.1	2026-12-23T16:34:12.4223172	Tags for minecraft:block mod id actualgenerators
 24718b7356b8b3aebaaabe486f053cf6e306031b data/actualgenerators/tags/block/annihilation_refused.json
 3293151cb4b98e1bf33c775c8563afffa7e556e5 data/actualgenerators/tags/block/block_shifter_refused.json
 5bf9b82dbfc0d299cfb6f0e220a6f235507898f2 data/actualgenerators/tags/block/harvested_as_column.json
@@ -31,6 +31,6 @@ df41180a6bf2404aa11082e73346ca267cd85f07 data/c/tags/block/storage_blocks/raw_si
 f62c3f9f23883bfe65258d24d89cc505266b46c2 data/c/tags/block/storage_blocks/salt.json
 f2b39ab041c7db11d67fdf20a35c41abedf479ee data/c/tags/block/storage_blocks/silver.json
 c72d1c7066fd68899b203113399a977363bc708d data/c/tags/block/storage_blocks/tungsten.json
-499b726b41d78892b215f77866fed30bfa6a25ce data/minecraft/tags/block/mineable/pickaxe.json
+c2b693013002192e636806d9b1407dd9a12b901e data/minecraft/tags/block/mineable/pickaxe.json
 343c062df436c4c4b953d26b70bbabe8ceab4614 data/minecraft/tags/block/needs_iron_tool.json
 babde8dd4171dee360d4cb30a807760d5d258ff9 data/minecraft/tags/block/needs_stone_tool.json

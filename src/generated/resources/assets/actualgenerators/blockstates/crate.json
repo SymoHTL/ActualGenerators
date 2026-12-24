@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "fill=0,formed=false": {
+      "model": "actualgenerators:block/crate_0"
+    },
+    "fill=0,formed=true": {
+      "model": "actualgenerators:block/crate_0_formed"
+    },
+    "fill=1,formed=false": {
+      "model": "actualgenerators:block/crate_1"
+    },
+    "fill=1,formed=true": {
+      "model": "actualgenerators:block/crate_1_formed"
+    },
+    "fill=2,formed=false": {
+      "model": "actualgenerators:block/crate_2"
+    },
+    "fill=2,formed=true": {
+      "model": "actualgenerators:block/crate_2_formed"
+    },
+    "fill=3,formed=false": {
+      "model": "actualgenerators:block/crate_3"
+    },
+    "fill=3,formed=true": {
+      "model": "actualgenerators:block/crate_3_formed"
+    }
+  }
+}

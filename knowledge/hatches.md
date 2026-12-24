@@ -9,6 +9,12 @@ metadata:
 
 Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describes changes, this file changes in the same commit. The rules distilled from it stand in `.claude/rules/` beside their gates; this is the map and the story.
 
+- **An item and a fluid hatch have a slot for a Filter** (2026-12-23, asked for with the stores: "hatches should be able to
+  specify which fluids they output/insert"): an input hatch asks its IN side, an output hatch its OUT side, in
+  `HatchBlockEntity.lets`, for the pipe at its face, for its own auto pass and for what the structure hands it. A product
+  no output hatch lets through stops the machine with "Filter keeps it in" (the Geothermal Fissure Tap runs on and loses the
+  brine, as with a full hatch), and an input hatch keeps no slot free for an ingredient its Filter keeps out. A hatch in
+  the shell of a STORE holds nothing itself: its door is the store ([stores](stores.md)).
 - **A hatch goes ONE way, and its faces have three states** (`HatchDirection` INPUT/OUTPUT on
   `HatchBlock`, thirty blocks `ModBlocks.HATCHES` by kind, direction and grade, ids
   `[grade_]<kind>_<input|output>_hatch`, the redstone hatch alone undirected; Symo 2026-09-09:

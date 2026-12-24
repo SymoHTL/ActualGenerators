@@ -197,6 +197,15 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue PYLON_CAPACITY;
     public static final ModConfigSpec.IntValue PYLON_TRANSFER;
 
+    public static final ModConfigSpec.IntValue VAULT_MAX_SIZE;
+    public static final ModConfigSpec.IntValue VAULT_CRYSTAL_FACTOR;
+    public static final ModConfigSpec.IntValue VAULT_CRYSTALS_PER_DOUBLING;
+    public static final ModConfigSpec.IntValue TANK_MAX_SIZE;
+    public static final ModConfigSpec.IntValue TANK_BUCKETS_PER_BLOCK;
+    public static final ModConfigSpec.IntValue TANK_FLUIDS;
+    public static final ModConfigSpec.IntValue DEPOT_MAX_SIZE;
+    public static final ModConfigSpec.IntValue CRATE_ITEMS;
+
     public static final ModConfigSpec.LongValue SURGE_BANK_CAPACITY;
     public static final ModConfigSpec.IntValue SURGE_BANK_TRANSFER;
     public static final ModConfigSpec.IntValue SURGE_BANK_LEAK_PERMILLE;
@@ -230,6 +239,37 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue LINK_FE_PERMILLE_OF_ENERGY;
     public static final ModConfigSpec.LongValue LINK_INJECTOR_CAPACITY;
     public static final ModConfigSpec.IntValue LINK_INJECTOR_TRANSFER;
+
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SPEED;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_CASTER_DAMAGE;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_CASTER_JUMPS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_CASTER_REACH;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SUIT_ARMOUR;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SUIT_TOUGHNESS;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SUIT_STANDS_FIRM;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_DRILL_HIT;
+    public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_CUTTER_HIT;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> GEAR_DIGS_AS;
+    public static final ModConfigSpec.IntValue GEAR_ENERGY_PER_BLOCK;
+    public static final ModConfigSpec.IntValue GEAR_NEIGHBOUR_HARDNESS;
+    public static final ModConfigSpec.IntValue GEAR_VEIN_BLOCKS;
+    public static final ModConfigSpec.IntValue GEAR_TUNING_BLOCKS;
+    public static final ModConfigSpec.IntValue GEAR_TUNING_GAIN;
+    public static final ModConfigSpec.IntValue GEAR_CUTTER_MOST_LOGS;
+    public static final ModConfigSpec.IntValue GEAR_CASTER_ENERGY;
+    public static final ModConfigSpec.IntValue GEAR_CASTER_TICKS;
+    public static final ModConfigSpec.IntValue GEAR_CASTER_JUMP_KEEPS;
+    public static final ModConfigSpec.IntValue GEAR_CASTER_JUMP_BLOCKS;
+    public static final ModConfigSpec.IntValue GEAR_SUIT_ENERGY_PER_DAMAGE;
+    public static final ModConfigSpec.IntValue GEAR_MODULE_ENERGY;
+    public static final ModConfigSpec.IntValue GEAR_FLIGHT_ENERGY;
+    public static final ModConfigSpec.IntValue GEAR_DAMPER_ENERGY;
+    public static final ModConfigSpec.IntValue GEAR_SERVO_SPEED;
+    public static final ModConfigSpec.IntValue GEAR_SERVO_STEP;
+    public static final ModConfigSpec.IntValue GEAR_TUNING_KINDS;
+    public static final ModConfigSpec.IntValue GEAR_ENCHANTABILITY;
+    public static final ModConfigSpec.DoubleValue GEAR_DRILL_HITS_PER_SECOND;
+    public static final ModConfigSpec.DoubleValue GEAR_CUTTER_HITS_PER_SECOND;
 
     public static final ModConfigSpec SPEC;
 
@@ -1005,6 +1045,51 @@ public final class ServerConfig {
 
         BUILDER.pop();
 
+        BUILDER.push("flux_vault");
+
+        BUILDER.comment("Longest side of a Flux Vault, walls included. An even number counts as the odd one below it.");
+        VAULT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+
+        BUILDER.comment("What a crystal in a rack is worth in a vault, as a multiple of what it holds on its own.");
+        VAULT_CRYSTAL_FACTOR = BUILDER.defineInRange("crystalFactor", 10, 1, 1_000_000);
+
+        BUILDER.comment(
+                "Crystals that double a whole vault: with this many in it, of any kinds, it holds twice",
+                "what they are worth on their own, with twice as many four times, and so on.",
+                "A Flux Rack takes four crystals, so 200 are 50 full racks.");
+        VAULT_CRYSTALS_PER_DOUBLING = BUILDER.defineInRange("crystalsPerDoubling", 200, 1, 1_000_000);
+
+        BUILDER.pop();
+
+        BUILDER.push("stratum_tank");
+
+        BUILDER.comment("Longest side of a Stratum Tank, walls included. An even number counts as the odd one below it.");
+        TANK_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+
+        BUILDER.comment("Buckets every block of space inside holds, all fluids together. The whole tank stops at 2,147,483.");
+        TANK_BUCKETS_PER_BLOCK = BUILDER.defineInRange("bucketsPerBlock", 256, 1, 1_000_000);
+
+        BUILDER.comment("Different fluids one tank takes.");
+        TANK_FLUIDS = BUILDER.defineInRange("fluids", 8, 1, 8);
+
+        BUILDER.pop();
+
+        BUILDER.push("depot");
+
+        BUILDER.comment("Longest side of a Depot, walls included. An even number counts as the odd one below it.");
+        DEPOT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
+
+        BUILDER.pop();
+
+        BUILDER.push("crate");
+
+        BUILDER.comment(
+                "Items of one kind a Crate holds. For a metal that comes as nuggets, ingots and blocks",
+                "this is the ingots, and nuggets and blocks count towards the same room.");
+        CRATE_ITEMS = BUILDER.defineInRange("items", 65_536, 1, 1_000_000_000);
+
+        BUILDER.pop();
+
         BUILDER.push("surge_bank");
 
         BUILDER.comment(
@@ -1119,6 +1204,147 @@ public final class ServerConfig {
                 "Ticks between passes. It moves a whole interval's worth each time, so this is",
                 "how choppy the charging looks, not how fast it is. Raise it on a busy server.");
         FLUX_COUPLER_INTERVAL = BUILDER.defineInRange("intervalTicks", 20, 1, 1200);
+
+        BUILDER.pop();
+
+        BUILDER.comment(
+                "The Tuning Drill, the Arc Cutter, the Arc Caster and the Arc Suit.",
+                "The Flux Crystal in one decides how good it is, so every list here has one entry per",
+                "crystal, the smallest first: Lead, Nickel, Silver, Lithium, Darmstadtium.")
+                .push("gear");
+
+        BUILDER.comment(
+                "The game's tool material a drill or cutter digs like: \"minecraft:iron\" is the block tag",
+                "minecraft:incorrect_for_iron_tool, and blocks in it do not drop.");
+        GEAR_DIGS_AS = BUILDER.<String>defineList("digsAs", List.of("minecraft:iron", "minecraft:diamond",
+                "minecraft:diamond", "minecraft:netherite", "minecraft:netherite"), entry -> entry instanceof String);
+
+        BUILDER.comment(
+                "Digging speed. The game's iron tools have 6, diamond 8, netherite 9, gold 12.");
+        GEAR_SPEED = BUILDER.<Number>defineList("digSpeed",
+                List.of(6.0, 8.0, 8.5, 9.0, 12.0), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "Damage a hit with the drill adds to the player's own 1.");
+        GEAR_DRILL_HIT = BUILDER.<Number>defineList("drillHit",
+                List.of(3.0, 4.0, 4.0, 5.0, 5.0), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "Damage a hit with the cutter adds to the player's own 1.");
+        GEAR_CUTTER_HIT = BUILDER.<Number>defineList("cutterHit",
+                List.of(8.0, 8.0, 8.0, 9.0, 9.0), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "Full hits a second with the drill; the game's pickaxes have 1.2.");
+        GEAR_DRILL_HITS_PER_SECOND = BUILDER.defineInRange("drillHitsPerSecond", 1.2, 0.1, 20.0);
+
+        BUILDER.comment(
+                "Full hits a second with the cutter; the game's better axes have 1.0.");
+        GEAR_CUTTER_HITS_PER_SECOND = BUILDER.defineInRange("cutterHitsPerSecond", 1.0, 0.1, 20.0);
+
+        BUILDER.comment(
+                "FE a block costs the drill and the cutter. A hit with either costs the same, and so does",
+                "a click with the cutter that strips, scrapes or shears.");
+        GEAR_ENERGY_PER_BLOCK = BUILDER.defineInRange("energyPerBlock", 200, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "How many times as hard as the block that was hit a neighbour may be to come along in 3x3.");
+        GEAR_NEIGHBOUR_HARDNESS = BUILDER.defineInRange("neighbourHardness", 3, 1, 1000);
+
+        BUILDER.comment(
+                "The most blocks of ore one swing takes out of a vein.");
+        GEAR_VEIN_BLOCKS = BUILDER.defineInRange("veinBlocks", 64, 1, 512);
+
+        BUILDER.comment(
+                "Blocks of one kind a drill has to cut to be fully tuned to it.");
+        GEAR_TUNING_BLOCKS = BUILDER.defineInRange("tuningBlocks", 1000, 1, 1000000);
+
+        BUILDER.comment(
+                "Permille of its speed a fully tuned drill gains on that block: 1000 is twice as fast.");
+        GEAR_TUNING_GAIN = BUILDER.defineInRange("tuningGain", 1000, 0, 100000);
+
+        BUILDER.comment(
+                "Kinds of block a drill remembers; the one it cut least makes room for a new one.");
+        GEAR_TUNING_KINDS = BUILDER.defineInRange("tuningKinds", 16, 1, 64);
+
+        BUILDER.comment(
+                "The most logs one cut takes down.");
+        GEAR_CUTTER_MOST_LOGS = BUILDER.defineInRange("cutterMostLogs", 256, 1, 4096);
+
+        BUILDER.comment(
+                "Damage the Arc Caster does to what it hits first.");
+        GEAR_CASTER_DAMAGE = BUILDER.<Number>defineList("casterDamage",
+                List.of(8.0, 12.0, 16.0, 20.0, 26.0), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "Monsters an arc jumps on to after the first.");
+        GEAR_CASTER_JUMPS = BUILDER.<Number>defineList("casterJumps",
+                List.of(3, 5, 6, 8, 10), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "How far the caster shoots, in blocks.");
+        GEAR_CASTER_REACH = BUILDER.<Number>defineList("casterReach",
+                List.of(24, 32, 40, 48, 64), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "FE a shot costs, hit or miss.");
+        GEAR_CASTER_ENERGY = BUILDER.defineInRange("casterEnergy", 2_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "Ticks between two shots.");
+        GEAR_CASTER_TICKS = BUILDER.defineInRange("casterTicks", 20, 1, 1200);
+
+        BUILDER.comment(
+                "Permille of its damage an arc keeps at every jump.");
+        GEAR_CASTER_JUMP_KEEPS = BUILDER.defineInRange("casterJumpKeeps", 800, 0, 1000);
+
+        BUILDER.comment(
+                "How far an arc jumps, in blocks.");
+        GEAR_CASTER_JUMP_BLOCKS = BUILDER.defineInRange("casterJumpBlocks", 8, 1, 32);
+
+        BUILDER.comment(
+                "Armour the whole suit gives while it has charge. Without charge it is leather: 7.");
+        GEAR_SUIT_ARMOUR = BUILDER.<Number>defineList("suitArmour",
+                List.of(15, 20, 20, 20, 24), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "Armour toughness the whole suit gives while it has charge.");
+        GEAR_SUIT_TOUGHNESS = BUILDER.<Number>defineList("suitToughness",
+                List.of(0.0, 8.0, 10.0, 12.0, 16.0), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "How much of a knock the whole suit takes away while it has charge, 1.0 being all of it.");
+        GEAR_SUIT_STANDS_FIRM = BUILDER.<Number>defineList("suitStandsFirm",
+                List.of(0.0, 0.0, 0.2, 0.4, 0.6), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "FE for every point of damage the suit takes off.");
+        GEAR_SUIT_ENERGY_PER_DAMAGE = BUILDER.defineInRange("suitEnergyPerDamage", 5_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "FE/t a Sight, a Breather or a Servo draws while it works.");
+        GEAR_MODULE_ENERGY = BUILDER.defineInRange("moduleEnergy", 20, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "FE/t the Flight module draws while its wearer flies.");
+        GEAR_FLIGHT_ENERGY = BUILDER.defineInRange("flightEnergy", 500, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "FE for every block of a fall the Damper takes, past the ones that hurt nobody.");
+        GEAR_DAMPER_ENERGY = BUILDER.defineInRange("damperEnergy", 1_000, 0, Integer.MAX_VALUE);
+
+        BUILDER.comment(
+                "Permille of walking speed the Servo adds.");
+        GEAR_SERVO_SPEED = BUILDER.defineInRange("servoSpeed", 200, 0, 10000);
+
+        BUILDER.comment(
+                "Thousandths of a block the Servo adds to the step its wearer walks up; the player's own is 600.");
+        GEAR_SERVO_STEP = BUILDER.defineInRange("servoStep", 500, 0, 10000);
+
+        BUILDER.comment(
+                "How well the tools and the suit take to an enchanting table; the game's iron tools have 14,",
+                "its diamond ones 10.");
+        GEAR_ENCHANTABILITY = BUILDER.defineInRange("enchantability", 14, 1, 1000);
 
         BUILDER.pop();
 
@@ -1338,6 +1564,14 @@ public final class ServerConfig {
     }
 
     /** The same, for the amounts that are counted in longs rather than ints. */
+    public static double valueOr(ModConfigSpec.DoubleValue value, double fallback) {
+        try {
+            return value.get();
+        } catch (IllegalStateException notLoadedYet) {
+            return fallback;
+        }
+    }
+
     public static long valueOr(ModConfigSpec.LongValue value, long fallback) {
         try {
             return value.get();

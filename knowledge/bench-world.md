@@ -1,6 +1,6 @@
 ---
 name: bench-world
-description: "The bench world (`runClient -Pbench`, package bench + gametest/BenchStations): a flat world made for the run, eleven stops built by the gametest rigs, a tour that flies the player past each and writes one `[bench]` row a phase with server µs a tick and frame times; what is timed, how to read a row, INVALID and NOT_RUN, the commands, what is gated on a server (every station, seen red) and what is not (the client's half), its permission story, and what building it found (a Tesla Array that could not stand at its largest size, a storm that delivered 7 % of its figure, a station that passed with its rig never set up)"
+description: "The bench world (`runClient -Pbench`, package bench + gametest/BenchStations): a flat world made for the run, twenty stops built by the gametest rigs, a tour that flies the player past each and writes one `[bench]` row a phase with server µs a tick and frame times; what is timed, how to read a row, INVALID and NOT_RUN, the commands, what is gated on a server (every station, seen red) and what is not (the client's half), its permission story, and what building it found (a Tesla Array that could not stand at its largest size, a storm that delivered 7 % of its figure, a station that passed with its rig never set up)"
 metadata:
   type: project
 ---
@@ -47,14 +47,16 @@ drift from what the tests check.
 | `annihilation_furnace` | burning | the largest box the config allows (7x15x7 by default), burning |
 | `crude_blast_furnace` | smelting | the tallest one, smelting steel |
 | `electric_blast_furnace` | smelting | stop 3 on constantan coils, every upgrade in, steel: 1,575 a lot every 15 ticks, the buffer held at half |
+| `refinery`, `chemical_reactor`, `growth_chamber`, `drilling_rig`, `particle_collider` | refining, reacting, growing, drilling, colliding | the five plants at their largest stop, every upgrade in |
 | `geothermal_tap` | tapping | the largest plate (15x15 by default) over pockets the station keeps full |
 | `tesla_array` | clear, storm | size 5 under a clear sky, then under its own seeded storm |
+| `flux_vault`, `stratum_tank`, `depot` | flowing | the largest store, half full: 343 racks of the best crystal, eight fluids, or 343 Crates; eight netherite input hatches in the crown and eight output hatches in the floor, each beside a block the station refills or empties |
 | `machine_hall` | running | every single-block machine and generator, every upgrade slot full, top tier, each kept fed |
 | `hologram` | largest | a controller whose build hologram is switched on at its largest size |
 | `pipez` | matched | the same hall and job, moved by Pipez (needs mod `pipez`) |
 | `logistics_network` | matched | the same, moved by Logistics Network (needs mod `logisticsnetworks`) |
 
-Seventeen phases, one row each. A stop whose mod is not loaded, whose chunks are not ticking
+Twenty stops, twenty-five phases, one row each. A stop whose mod is not loaded, whose chunks are not ticking
 after 600 ticks or whose rig throws gets a `NOT_RUN` row for each of its phases and the tour
 goes on.
 
@@ -76,7 +78,7 @@ goes on.
 
 ## Reading a run
 
-    [bench] world run: mod <ver> among <n> mods, spark profiler off, 12 stops, 17 measurements of 400 ticks, <n> recipes of ours loaded
+    [bench] world run: mod <ver> among <n> mods, spark profiler off, 20 stops, 25 measurements of 400 ticks, <n> recipes of ours loaded
     [bench] stop=<name> phase=<phase> ticks=400 server_us mean=… median=… p99=… max=… frames=… fps=… frame_ms mean=… worst1pct=… max=… render_ms mean=… window=<w>x<h> did="…" verdict=ok
     [bench] stop=<name> phase=<phase> ... verdict=INVALID "<why; why>"
     [bench] stop=<name> phase=<phase> NOT_RUN <reason>

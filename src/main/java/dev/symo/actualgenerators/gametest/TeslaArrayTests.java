@@ -1,37 +1,39 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.phys.AABB;
-import dev.symo.actualgenerators.menu.TeslaArrayMenu;
-import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -408,6 +410,20 @@ public final class TeslaArrayTests {
                             "the cell is the array and two chunks");
                     helper.assertValueEqual(entity.waterHeld(), 0, "the hatch's water is spent");
                     helper.assertTrue(entity.seedCooldownLeft() > 0, "the clouds are spent for a while");
+
+                    // An Arc Caster shoots out of this storm for nothing, and with an empty crystal, but not without one.
+                    ServerPlayer shooter = LogicPadTests.testPlayer(helper);
+                    for (ItemStack caster : List.of(GearRigs.fitted(ModItems.ARC_CASTER.toStack(), GearRigs.full(GearRigs.LEAD)),
+                            GearRigs.fitted(ModItems.ARC_CASTER.toStack(), GearRigs.crystal(GearRigs.LEAD, 0)), ModItems.ARC_CASTER.toStack())) {
+                        shooter.setItemInHand(InteractionHand.MAIN_HAND, caster);
+                        long held = GearPower.energy(caster);
+                        GearRigs.stand(helper, shooter, CENTRE.above(4).getCenter(), CENTRE.above(12));
+                        GearRigs.useInTheAir(helper, shooter, false);
+                        helper.assertValueEqual(shooter.getCooldowns().isOnCooldown(ModItems.ARC_CASTER.get()), GearPower.grade(caster) >= 0,
+                                "the Arc Caster shot under the storm with " + GearPower.crystal(caster));
+                        helper.assertValueEqual(GearPower.energy(caster), held, "and its charge");
+                        shooter.getCooldowns().removeCooldown(ModItems.ARC_CASTER.get());
+                    }
                     helper.assertTrue(!entity.canSeed(), "so nothing seeds again yet");
 
                     // Clear skies and no cooldown, the way a saved array comes back much later.

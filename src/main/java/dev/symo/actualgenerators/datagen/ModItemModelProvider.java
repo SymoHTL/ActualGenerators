@@ -1,16 +1,19 @@
 package dev.symo.actualgenerators.datagen;
 
-import dev.symo.actualgenerators.item.FluxCouplerItem;
-import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
-import net.neoforged.neoforge.client.model.generators.loaders.DynamicFluidContainerModelBuilder;
-import net.minecraft.resources.ResourceLocation;
-import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.FluxCouplerItem;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import net.minecraft.data.PackOutput;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
 import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
+import net.neoforged.neoforge.client.model.generators.loaders.DynamicFluidContainerModelBuilder;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.neoforged.neoforge.registries.DeferredItem;
 
 public class ModItemModelProvider extends ItemModelProvider {
 
@@ -70,6 +73,17 @@ public class ModItemModelProvider extends ItemModelProvider {
                     .texture("layer0", modLoc("item/flux_coupler/holding_" + crystal));
             coupler.override().predicate(FluxCouplerItem.SHOWN_CRYSTAL, place + 1).model(holding).end();
         }
+        // Drill, cutter, caster and chestplate wear the crystal's colour the same way.
+        holdsACrystal(ModItems.TUNING_DRILL, "item/handheld");
+        holdsACrystal(ModItems.ARC_CUTTER, "item/handheld");
+        holdsACrystal(ModItems.ARC_CASTER, "item/handheld");
+        holdsACrystal(ModItems.ARC_CHESTPLATE, "item/generated");
+        basicItem(ModItems.ARC_HELMET.get());
+        basicItem(ModItems.ARC_LEGGINGS.get());
+        basicItem(ModItems.ARC_BOOTS.get());
+        for (GearModule module : GearModule.values()) {
+            basicItem(ModItems.gearModule(module).get());
+        }
         basicItem(ModItems.LINK_RANGE_UPGRADE.get());
         basicItem(ModItems.UNBOUND_LINK_CARD.get());
         for (ModOres.Metal metal : ModOres.METALS) {
@@ -90,6 +104,18 @@ public class ModItemModelProvider extends ItemModelProvider {
                     .fluid(chemical.source().get())
                     .applyTint(true)
                     .end();
+        }
+    }
+
+    /** A model a crystal, {@code item/<gear>/<crystal>}, and the item's own without one. */
+    private void holdsACrystal(DeferredItem<?> gear, String parent) {
+        String name = gear.getId().getPath();
+        ItemModelBuilder empty = withExistingParent(name, mcLoc(parent)).texture("layer0", modLoc("item/" + name));
+        var crystals = ModItems.fluxCrystals();
+        for (int place = 0; place < crystals.size(); place++) {
+            String path = "item/" + name + "/" + crystals.get(place).getId().getPath();
+            ItemModelBuilder holding = withExistingParent(path, mcLoc(parent)).texture("layer0", modLoc(path));
+            empty.override().predicate(GearPower.SHOWN_CRYSTAL, place + 1).model(holding).end();
         }
     }
 }

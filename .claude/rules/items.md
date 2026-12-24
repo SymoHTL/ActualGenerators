@@ -4,9 +4,15 @@ paths:
   - "src/main/java/**/machine/MachineBlock.java"
   - "src/main/java/**/machine/multiblock/MultiblockEvents.java"
   - "src/main/java/**/menu/FluxCouplerMenu.java"
+  - "src/main/java/**/menu/GearMenu.java"
+  - "src/main/java/**/menu/ItemContents.java"
+  - "src/main/java/**/menu/LockedSlot.java"
+  - "src/main/java/**/client/DrillOutline.java"
   - "src/main/java/**/gametest/Wrench*.java"
   - "src/main/java/**/gametest/Flux*.java"
   - "src/main/java/**/gametest/CrystalChargerTests.java"
+  - "src/main/java/**/gametest/Gear*.java"
+  - "src/main/java/**/gametest/ArcSuitTests.java"
 ---
 
 # Tools and items
@@ -41,5 +47,27 @@ paths:
   `item/flux_coupler/`). Gate: `FluxCrystalTests.theCouplerShowsEveryCrystalItHolds`. HAZARD: that the property is
   registered on the client is not gated.
 - **An item-hosted menu never puts a `SlotItemHandler` over a component-backed handler** (a `SimpleContainer` with
-  write-back) and re-reads the item before every click and on close (`refreshFromItem`). Gate:
+  write-back, `ItemContents`) and re-reads the item before every click and on close (`refreshFromItem`). Gate:
   `FluxCouplerTests.aClickOrACloseAfterAPassDoesNotGiveTheCrystalItsChargeBack`.
+- **An item stays where it is while its own window is open**: its slot is a `LockedSlot`, and `clicked` refuses
+  `LockedSlot.isSwappedAway`, since a number key over another slot trades it away without asking its own. Gate:
+  `GearTests.noItemIsTakenFromUnderItsOwnWindow` (every item of ours that opens a window).
+- **The tools and the Arc Suit are as good as the Flux Crystal in them** (`GearPower.liveGrade`; -1 is no tool and leather:
+  no crystal, or less in it than `Gear.least`, one block or one shot): a number of theirs is a list in the config
+  section `gear` with one entry a crystal. They take FE and never give it, never wear out and take neither Unbreaking
+  nor Mending. Gates: `GearTests`, `ArcSuitTests`.
+- **What takes FE names its price before it is paid** (`Gear.costs`, `GearModule.costs`, in the tooltip), and a gesture that
+  does nothing for want of charge says why. Gates: `GearTests.everyPieceOfGearSaysWhatItCosts`,
+  `GearTests.aToolWithoutChargeIsNoToolAndSaysSo`, `GearTests.aCutterStripsAndShears`,
+  `GearTests.aCutterPaysForAPumpkinAHiveAndAWolfsArmour` (they ask the tool in the hand and tell no method of the item's).
+  HAZARD: a block of another mod's that asks the same way is served for nothing.
+- **The game never asks a tool in creative** (`mineBlock`), so what a hit brings along goes through
+  `ArcToolItem.hitInCreative` as well. Gates: `GearTests.aDrillTakesTheSameBlocksInCreative`,
+  `GearTests.aCutterFellsATreeInCreative`.
+- **Every block a tool takes besides the one hit is broken as the player** (`gameMode.destroyBlock`), so a claim is asked
+  for each and Silk Touch counts for each; what the drill will take and what its outline shows is one
+  question (`DrillReach.alongWith`). Gate: `GearTests.aClaimIsAskedForEveryBlockOfADrillAndEveryLogOfACutter`.
+  HAZARD: the outline itself (`DrillOutline`) is client only and not gated.
+- **An arc of the Caster jumps only to what the Arc Pylon calls a monster** (`ArcPylonBlockEntity.isMonster`), and every
+  target is asked for as a sword's is. Gates: `GearTests.anArcJumpsFromMonsterToMonster`,
+  `GearTests.aClaimIsAskedForEveryoneAnArcHits`. `knowledge/tools-and-suit.md`.

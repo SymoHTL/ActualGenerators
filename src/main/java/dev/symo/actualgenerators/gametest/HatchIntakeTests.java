@@ -1,9 +1,12 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
@@ -36,6 +39,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -147,6 +151,133 @@ public final class HatchIntakeTests {
                             : ratio(held, ModItems.IRON_DUST.get(), 2, ModItems.CALCITE_BLEND.get(), 1, "electric_blast_furnace");
                 },
                 300);
+    }
+
+    /**
+     * A Filter for iron dust and calcite blend in the hatch, and past it, first, raw bauxite and coal
+     * dust, another recipe's whole charge: the dust and the blend still come in two to one and
+     * steel is made. The hatch picked the aluminium, whose things its own Filter keeps out, and
+     * pulled nothing (the judge, 2026-12-23). Mutation: {@code kinds(store, stack -> true)}.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void aFilterInAnInputHatchLeavesTheOtherRecipesOut(GameTestHelper helper) {
+        int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop,
+                ModBlocks.COPPER_HEATING_COIL.get());
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, stop);
+        BlockPos outlet = MultiblockRigs.furnaceOutlet(CORNER, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(item("raw_bauxite")), new ItemStack(ModItems.COAL_DUST.get()),
+                new ItemStack(ModItems.IRON_DUST.get()), new ItemStack(ModItems.CALCITE_BLEND.get()));
+        pulls(helper, "electric_blast_furnace", rig.machine(),
+                () -> {
+                    rig.place().run();
+                    EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).filter().setStackInSlot(0, StoreRigs.filter(
+                            FilterContents.Entry.ofItem(new ItemStack(ModItems.IRON_DUST.get())),
+                            FilterContents.Entry.ofItem(new ItemStack(ModItems.CALCITE_BLEND.get()))));
+                },
+                inlet, inlet.west(), drawer, List.of(new Door(outlet, outlet.east(), sink())),
+                held -> {
+                    String wrong = only(held, "electric_blast_furnace", ModItems.IRON_DUST.get(), ModItems.CALCITE_BLEND.get());
+                    return wrong != null ? wrong
+                            : ratio(held, ModItems.IRON_DUST.get(), 2, ModItems.CALCITE_BLEND.get(), 1, "electric_blast_furnace");
+                },
+                300);
+    }
+
+    /**
+     * A plain hatch whose Filter names calcite blend alone, beside a drawer of it: every slot fills.
+     * One was kept empty for the iron dust its own Filter never lets in. Mutation: {@code couldCome}
+     * always true.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aHatchKeepsNoSlotForWhatItsFilterKeepsOut(GameTestHelper helper) {
+        int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop,
+                ModBlocks.COPPER_HEATING_COIL.get());
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, stop);
+        ItemStack blend = new ItemStack(ModItems.CALCITE_BLEND.get());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ForeignInventories.install(helper, inlet.west(), drawer(blend));
+                    rig.place().run();
+                    helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+                    HatchBlockEntity hatch = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class);
+                    hatch.filter().setStackInSlot(0, StoreRigs.only(blend));
+                    hatch.setAuto(true);
+                })
+                .thenExecuteAfter(60, () -> {
+                    IItemHandler held = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items();
+                    for (int slot = 0; slot < held.getSlots(); slot++) {
+                        helper.assertTrue(held.getStackInSlot(slot).is(blend.getItem()), "slot " + slot + " of " + held.getSlots()
+                                + " holds calcite blend, the one thing the hatch's Filter lets in, but it holds " + contents(held));
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A machine with all it needs and an empty output hatch whose Filter names something else says
+     * that the Filter is what stops it, and works on once the Filter is out. It said its output was
+     * full (the judge, 2026-12-23). One after the other on the same spot: the Electric Blast
+     * Furnace and the four plants that fit the template. Mutation: {@code whyNoRoom} always {@code NO_ROOM}.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1200)
+    public static void anOutputFilterThatKeepsTheProductInIsNamed(GameTestHelper helper) {
+        record Case(String name, EnergyBalanceTests.Rig rig, BlockPos itemOut, BlockPos fluidOut) {
+        }
+        int least = ElectricBlastFurnaceBlockEntity.MIN_STOP;
+        List<Case> cases = new ArrayList<>();
+        cases.add(new Case("electric_blast_furnace", EnergyBalanceTests.electricBlastFurnace(helper, CORNER, least,
+                ModBlocks.COPPER_HEATING_COIL.get()), MultiblockRigs.furnaceOutlet(CORNER, least), null));
+        for (ChemicalRecipe.Kind kind : List.of(ChemicalRecipe.Kind.REFINING, ChemicalRecipe.Kind.REACTING,
+                ChemicalRecipe.Kind.GROWING, ChemicalRecipe.Kind.DRILLING)) {
+            int stop = ChemicalPlantBlockEntity.MIN_STOP;
+            MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+            cases.add(new Case(kind.name(), EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop), hatches.itemOut(), hatches.fluidOut()));
+        }
+        List<String> wrong = new ArrayList<>();
+        var sequence = helper.startSequence();
+        for (Case each : cases) {
+            Runnable supply = () -> {
+                MachineBlockEntity machine = each.rig().machine().get();
+                machine.energyStorage().setEnergy(machine.energyStorage().capacity() / 2);
+                each.rig().upkeep().run();
+            };
+            // Of the two, the rig lays the one its recipe has something for.
+            Consumer<ItemStack> filter = put -> {
+                for (BlockPos pos : new BlockPos[] {each.itemOut(), each.fluidOut()}) {
+                    if (pos != null && helper.getBlockState(pos).getBlock() instanceof HatchBlock) {
+                        EnergyBalanceTests.at(helper, pos, HatchBlockEntity.class).filter().setStackInSlot(0, put);
+                    }
+                }
+            };
+            sequence.thenExecute(() -> {
+                        for (BlockPos pos : BlockPos.betweenClosed(CORNER, CORNER.offset(20, 19, 20))) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                        each.rig().place().run();
+                        filter.accept(StoreRigs.filter(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)),
+                                FilterContents.Entry.ofFluid(new FluidStack(Fluids.LAVA, 1))));
+                    })
+                    // The Furnace's coils take a while to be hot.
+                    .thenExecuteFor(60, supply)
+                    .thenExecute(() -> {
+                        Halt says = each.rig().machine().get().halt();
+                        if (says != Halt.FILTERED) {
+                            wrong.add(each.name() + " says " + says);
+                        }
+                        filter.accept(ItemStack.EMPTY);
+                    })
+                    .thenExecuteFor(20, supply)
+                    .thenExecute(() -> {
+                        Halt says = each.rig().machine().get().halt();
+                        if (says != Halt.NONE) {
+                            wrong.add(each.name() + " says " + says + " with the Filter out again");
+                        }
+                    });
+        }
+        sequence.thenExecute(() -> helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong with a Filter for dirt and lava in the way out: " + wrong))
+                .thenSucceed();
     }
 
     /** Sugar beside a copper ingot (the Reactor's), a glass pane and dirt: only the sugar comes in. */
@@ -308,6 +439,45 @@ public final class HatchIntakeTests {
     }
 
     // ------------------------------------------------------------------ the rig
+
+    /**
+     * A Depot with two Crates: with a Filter for iron dust in its input hatch it takes the dust and
+     * leaves the rest of the drawer, and without one the dirt comes in as well.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void depotPullsOnlyWhatItUses(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Blocks.DIRT), new ItemStack(ModItems.IRON_DUST.get()));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+                    // Dirt has a Crate from the start: the dust would fill every empty one before the Filter goes.
+                    StoreRigs.crate(helper, rig.inside(1, 0, 0), new ItemStack(Items.DIRT), 1);
+                    ForeignInventories.install(helper, rig.crown().above(), drawer);
+                    rig.lay(HatchKind.ITEM);
+                })
+                .thenExecuteAfter(10, () -> {
+                    rig.depot();
+                    HatchBlockEntity hatch = rig.hatch(rig.crown());
+                    hatch.filter().setStackInSlot(0, StoreRigs.only(new ItemStack(ModItems.IRON_DUST.get())));
+                    hatch.setAuto(true);
+                })
+                .thenExecuteAfter(60, () -> {
+                    helper.assertTrue(held(rig, Items.DIRT) == 1 && held(rig, ModItems.IRON_DUST.get()) > 0,
+                            "a Depot whose hatch has a Filter for iron dust takes the dust alone, but it holds "
+                                    + held(rig, Items.DIRT) + " dirt and " + held(rig, ModItems.IRON_DUST.get()) + " dust");
+                    rig.hatch(rig.crown()).filter().setStackInSlot(0, ItemStack.EMPTY);
+                })
+                .thenExecuteAfter(60, () -> helper.assertTrue(held(rig, Items.DIRT) > 1,
+                        "without the Filter the dirt comes in too, but the Depot holds " + held(rig, Items.DIRT)))
+                .thenSucceed();
+    }
+
+    /** How many of an item that is a kind of its own, or the smallest form of one, a Depot holds. */
+    private static long held(StoreRigs.Store depot, Item item) {
+        return depot.depot().stock().holdings().stream()
+                .filter(holding -> holding.family().formOf(new ItemStack(item)) >= 0).mapToLong(holding -> holding.count()).sum();
+    }
 
     private record Door(BlockPos hatch, BlockPos past, Object store) {
     }

@@ -1,0 +1,18 @@
+{
+  "loader": "actualgenerators:connected_casing",
+  "own_surface": true,
+  "see_through": true,
+  "shares": [
+    78,
+    13,
+    9
+  ],
+  "textures": {
+    "frame": "actualgenerators:block/flux_glass_formed",
+    "panel": "actualgenerators:block/flux_glass_panel",
+    "particle": "actualgenerators:block/flux_glass_formed",
+    "variant_1": "actualgenerators:block/flux_glass_panel_1",
+    "variant_2": "actualgenerators:block/flux_glass_panel_2"
+  },
+  "variants": 2
+}

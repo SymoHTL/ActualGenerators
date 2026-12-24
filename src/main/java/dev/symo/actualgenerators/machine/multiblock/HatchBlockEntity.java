@@ -1,13 +1,14 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.Movers;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -18,12 +19,11 @@ import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
-import net.minecraft.core.component.DataComponentMap;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import java.util.List;
+import dev.symo.actualgenerators.storage.LayeredTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
@@ -43,10 +43,14 @@ import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * The block entity behind a hatch: a machine chassis with the structure's door in it.
@@ -59,7 +63,12 @@ import org.jetbrains.annotations.Nullable;
  * window has no slots and no tank of its own. An energy hatch holds nothing; it hands out the
  * controller's buffer, looked up on every call, and lends the buffer what its grade says. The
  * grade of an item or fluid hatch is how many slots it has and how much they hold, or how big
- * its tank is ({@code ServerConfig}'s per-tier lists).
+ * its tank is ({@code ServerConfig}'s per-tier lists). A hatch of a store holds nothing either: the
+ * store itself is what lies behind it ({@link HatchDoors}).
+ *
+ * <p>An item or fluid hatch has a slot for the pads' Filter ("hatches should be able to specify which
+ * fluids they output/insert", Symo, 2026-12-22): nothing the Filter refuses gets into the hatch, from
+ * outside or out of the structure, and nothing it refuses goes through a store's.
  *
  * <p>Being a machine, a hatch has the machine's faces: a {@link SideConfig} relative to the way
  * it was placed, every face open the hatch's own way or off, set up in the same side panel every
@@ -78,6 +87,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private static final String KEY_EMITTED = "Emitted";
     private static final String KEY_ITEMS = "Items";
     private static final String KEY_TANK = "Tank";
+    private static final String KEY_FILTER = "Filter";
     /** The proxy for a query with no side. */
     private static final int NO_SIDE = Direction.values().length;
 
@@ -89,6 +99,23 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** The tank of a fluid hatch, as big as its grade says; nothing fits in any other kind's. */
     private final FluidTank tank;
     private final IEnergyStorage[] energyProxies = new IEnergyStorage[NO_SIDE + 1];
+    /** The one Filter: what this hatch passes; everything while there is none. */
+    private final ItemStackHandler filter = new ItemStackHandler(1) {
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof FilterItem;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            contentsChanged();
+        }
+    };
 
     /** The neighbour past each side, for a hatch that pulls or pushes; made when first needed. */
     @SuppressWarnings("unchecked")
@@ -101,6 +128,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private final BlockCapabilityCache<IFluidHandler, @Nullable Direction>[] fluidsBeside =
             new BlockCapabilityCache[Direction.values().length];
     /** The faces whose other side takes or gives power a tick's worth a tick; not saved. */
+    @NotSaved("true only inside handOver, which its own moves would call again")
+    private boolean handingOver;
     @NotSaved("found again by the first pass that moves something; never saved (PerTickDoors)")
     private final PerTickDoors perTick = new PerTickDoors();
 
@@ -109,12 +138,22 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         super(ModBlockEntities.HATCH.get(), pos, state, () -> 0L, () -> 0, defaultSides(state));
         HatchBlock block = state.getBlock() instanceof HatchBlock hatch ? hatch : null;
         int slots = block != null && block.kind() == HatchKind.ITEM ? ServerConfig.hatchItemSlots(block.tier()) : 0;
-        items = new MachineItemHandler(slots, () -> ServerConfig.hatchItemsPerSlot(tier()), this::contentsChanged);
+        items = new MachineItemHandler(slots, () -> ServerConfig.hatchItemsPerSlot(tier()), this::contentsChanged) {
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return lets(stack);
+            }
+        };
         // The capacity is read fresh on every fill: FluidTank.fill reads the field, never getCapacity().
         tank = new FluidTank(1) {
             @Override
             public int getCapacity() {
                 return tankCapacity();
+            }
+
+            @Override
+            public boolean isFluidValid(FluidStack stack) {
+                return lets(stack);
             }
 
             @Override
@@ -178,6 +217,42 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** The tank of a fluid hatch; one that holds nothing on any other. */
     public FluidTank tank() {
         return tank;
+    }
+
+    /** The slot for the Filter, of an item or fluid hatch. */
+    public ItemStackHandler filter() {
+        return filter;
+    }
+
+    /** Whether the Filter in this hatch lets an item through, the way the hatch goes. */
+    boolean lets(ItemStack stack) {
+        return FilterItem.allowsItem(filter.getStackInSlot(0), stack, direction() == HatchDirection.INPUT);
+    }
+
+    /** The same for a fluid. */
+    boolean lets(FluidStack fluid) {
+        return FilterItem.allowsFluid(filter.getStackInSlot(0), fluid, direction() == HatchDirection.INPUT);
+    }
+
+    /** The first fluid of a store that the Filter lets through; empty for none. */
+    public FluidStack firstLet(IFluidHandler store) {
+        for (int tank = 0; tank < store.getTanks(); tank++) {
+            FluidStack held = store.getFluidInTank(tank);
+            if (!held.isEmpty() && lets(held)) {
+                return held;
+            }
+        }
+        return FluidStack.EMPTY;
+    }
+
+    /** What a store holds when it is full of one thing: what is in it now, and the room of its next kind. */
+    public int storeCapacity(IFluidHandler store) {
+        return store instanceof LayeredTank tank ? tank.capacity() : store.getTankCapacity(0);
+    }
+
+    /** Whether things pass a side of this hatch as it is set; no side at all is its own user. */
+    boolean opensTo(@Nullable Direction side) {
+        return side == null || !blocked(side) && mode(side).isActive();
     }
 
     /** The side the player who placed the hatch was facing; the side panel is relative to it. */
@@ -266,12 +341,69 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** The slots through a face, gated by that face's mode; nothing through a face into the structure. */
     @Override
     public @Nullable IItemHandler itemsForSide(@Nullable Direction side) {
-        return side != null && blocked(side) ? null : super.itemsForSide(side);
+        if (side != null && blocked(side)) {
+            return null;
+        }
+        if (kind() == HatchKind.ITEM && storeItems() != null) {
+            return opensTo(side) ? new HatchDoors.Items(this, side) : null;
+        }
+        return super.itemsForSide(side);
     }
 
     @Override
     public @Nullable IFluidHandler fluidsForSide(@Nullable Direction side) {
-        return side != null && blocked(side) ? null : super.fluidsForSide(side);
+        if (side != null && blocked(side)) {
+            return null;
+        }
+        if (kind() == HatchKind.FLUID && storeFluids() != null) {
+            return opensTo(side) ? new HatchDoors.Fluids(this, side) : null;
+        }
+        return super.fluidsForSide(side);
+    }
+
+    // ------------------------------------------------------------------ a store behind it
+
+    private @Nullable IItemHandler storeItems() {
+        MultiblockControllerBlockEntity controller = controller();
+        return controller == null ? null : controller.doorItems();
+    }
+
+    /** The store's own tank behind a fluid hatch of one; null on every other hatch. */
+    public @Nullable IFluidHandler storeFluids() {
+        MultiblockControllerBlockEntity controller = kind() == HatchKind.FLUID ? controller() : null;
+        return controller == null ? null : controller.doorFluids();
+    }
+
+    /** Whether the hatch opens onto a store and holds nothing itself: its window has no slots and no tank to show. */
+    public boolean isBareDoor() {
+        return switch (kind()) {
+            case ITEM -> storeItems() != null && Movers.isEmpty(items);
+            case FLUID -> storeFluids() != null && tank.isEmpty();
+            default -> false;
+        };
+    }
+
+    /**
+     * What lies in a hatch that became a store's goes into the store, as far as it has room: from
+     * before the store stood, or from a hand that still had the hatch's window open.
+     */
+    public void handOver() {
+        if (handingOver || level == null || level.isClientSide) {
+            return;
+        }
+        handingOver = true;
+        try {
+            IItemHandler items = kind() == HatchKind.ITEM && !Movers.isEmpty(this.items) ? storeItems() : null;
+            if (items != null) {
+                Movers.pushItems(this.items, items);
+            }
+            IFluidHandler fluids = tank.isEmpty() ? null : storeFluids();
+            if (fluids != null) {
+                Movers.moveFluid(tank, fluids);
+            }
+        } finally {
+            handingOver = false;
+        }
     }
 
     /**
@@ -398,6 +530,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** The slots or the tank changed: the controller behind us may have work now. */
     private void contentsChanged() {
         setChanged();
+        handOver();
         MultiblockControllerBlockEntity controller = controller();
         if (controller != null) {
             controller.wake();
@@ -414,6 +547,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      */
     void autoTransfer(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks) {
         TransferKind kind = transferKind();
+        handOver();
         if (kind == null || !auto()) {
             return;
         }
@@ -468,7 +602,12 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         boolean moved;
         boolean stopped;
-        if (inward) {
+        if (controller.doorItems() != null) {
+            HatchDoors.Items store = new HatchDoors.Items(this, side);
+            moved = inward ? store.pull(theirs) : Movers.hasRoom(theirs) && Movers.pushItems(store, theirs);
+            // A store has room or something left more often than not, and asking all of it costs a walk.
+            stopped = moved;
+        } else if (inward) {
             moved = controller.hatchIntake(level).pull(items, theirs);
             if (moved) {
                 controller.wake();
@@ -489,11 +628,13 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             perTick.drop(side, !inward);
             return;
         }
-        boolean moved = inward ? Movers.moveFluid(theirs, tank) : Movers.moveFluid(tank, theirs);
+        boolean store = controller.doorFluids() != null;
+        IFluidHandler mine = store ? new HatchDoors.Fluids(this, side) : tank;
+        boolean moved = inward ? Movers.moveFluid(theirs, mine) : Movers.moveFluid(mine, theirs);
         if (moved && inward) {
             controller.wake();
         }
-        boolean stopped = moved && (inward ? tank.getFluidAmount() < tank.getCapacity() : !tank.isEmpty());
+        boolean stopped = moved && (store || (inward ? tank.getFluidAmount() < tank.getCapacity() : !tank.isEmpty()));
         perTick.after(side, !inward, moved ? 1 : 0, stopped);
     }
 
@@ -620,6 +761,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         for (int slot = 0; slot < items.getSlots(); slot++) {
             spill(level, pos, items.getStackInSlot(slot));
         }
+        spill(level, pos, filter.getStackInSlot(0));
     }
 
     /**
@@ -663,6 +805,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         tag.putInt(KEY_MODE, mode.ordinal());
         tag.putInt(KEY_EMITTED, emitted);
         tag.put(KEY_ITEMS, items.serializeNBT(registries));
+        tag.put(KEY_FILTER, filter.serializeNBT(registries));
         tag.put(KEY_TANK, tank.writeToNBT(registries, new CompoundTag()));
     }
 
@@ -689,6 +832,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         if (tag.contains(KEY_ITEMS, Tag.TAG_COMPOUND)) {
             // ponytail: the saved slot count wins over a changed config until the hatch is re-placed.
             items.deserializeNBT(registries, tag.getCompound(KEY_ITEMS));
+        }
+        if (tag.contains(KEY_FILTER, Tag.TAG_COMPOUND)) {
+            filter.deserializeNBT(registries, tag.getCompound(KEY_FILTER));
         }
         if (tag.contains(KEY_TANK, Tag.TAG_COMPOUND)) {
             tank.readFromNBT(registries, tag.getCompound(KEY_TANK));

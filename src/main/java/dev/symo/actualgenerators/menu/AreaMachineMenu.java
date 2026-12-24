@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
@@ -118,7 +119,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     /** "33×33×33": the three lengths as one word, x, y and z in that order. */
     public static String lengths(WorkArea area) {
-        return area.sizeX() + "\u00d7" + area.sizeY() + "\u00d7" + area.sizeZ();
+        return Numbers.sides(area.sizeX(), area.sizeY(), area.sizeZ());
     }
 
     /** The readout's line about the area. */
@@ -203,7 +204,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     /** A tier buys these machines a larger area and nothing else. */
     @Override
     public List<Component> tierLines(MachineTier tier) {
-        Component area = Component.translatable("gui.actualgenerators.upgrades.buys.area", AreaMachineBlockEntity.edge(tier))
+        Component area = Component.translatable("gui.actualgenerators.upgrades.buys.area", Numbers.grouped(AreaMachineBlockEntity.edge(tier)))
                 .withStyle(style -> style.withColor(tier == MachineTier.NONE ? MUTED_COLOUR : BUYS_COLOUR));
         return tier == MachineTier.NONE
                 ? List.of(Component.translatable("gui.actualgenerators.upgrades.tier"), nothingFitted(), area)
@@ -212,7 +213,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     @Override
     public List<Component> tierEffects(MachineTier tier) {
-        return List.of(Component.translatable("gui.actualgenerators.tier.area", AreaMachineBlockEntity.edge(tier)));
+        return List.of(Component.translatable("gui.actualgenerators.tier.area", Numbers.grouped(AreaMachineBlockEntity.edge(tier))));
     }
 
     // ------------------------------------------------------------------ slots
@@ -298,7 +299,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     public static List<PadWindowText.Line> areaLines(WorkArea area, int edge) {
         List<PadWindowText.Line> lines = new ArrayList<>();
         lines.add(PadWindowText.line(AREA_TITLE, PadWindowText.Tone.TEXT,
-                Component.translatable("gui.actualgenerators.area.title", edge)));
+                Component.translatable("gui.actualgenerators.area.title", Numbers.grouped(edge))));
         lines.add(PadWindowText.line(new MachineLayout.Box("area length header", SIZE_X, HEADER_Y, SIZE_WIDTH, 8),
                 PadWindowText.Tone.MUTED, Component.translatable("gui.actualgenerators.area.length")));
         lines.add(PadWindowText.line(new MachineLayout.Box("area offset header", OFFSET_X, HEADER_Y, OFFSET_WIDTH, 8),
@@ -313,7 +314,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
             int number = area.number(index);
             lines.add(PadWindowText.line(PadWindowText.part(stepper, "number", 5, 5, stepper.width() - 5 - ARROWS, 8),
                     PadWindowText.Tone.INK,
-                    Component.literal(index < 3 ? String.valueOf(number) : String.format(Locale.ROOT, "%+d", number))));
+                    Component.literal(index < 3 ? Numbers.grouped(number) : String.format(Locale.ROOT, "%+d", number))));
         }
         return lines;
     }

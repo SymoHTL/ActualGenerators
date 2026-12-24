@@ -151,7 +151,7 @@ public final class RecipePageTests {
                 walk.lines(what, lines, lines.stream().map(PadWindowText.Line::box).toList());
                 int leftOut = blocks + materials - slots.size();
                 Component said = lines.getFirst().forms().getFirst().apply(Component.empty());
-                int says = said.getContents() instanceof TranslatableContents text && text.getArgs().length == 1 ? (int) text.getArgs()[0] : 0;
+                int says = said.getContents() instanceof TranslatableContents text && text.getArgs().length == 1 ? Integer.parseInt(text.getArgs()[0].toString()) : 0;
                 if (says != leftOut || slots.size() > CalculatorPage.MOST_SLOTS) {
                     walk.wrong("left out", what + ": " + leftOut + " have no slot and the heading says " + says);
                 }

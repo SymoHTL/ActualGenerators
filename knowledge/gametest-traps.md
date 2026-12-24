@@ -27,6 +27,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     (the swap asked nothing, so nothing was refused) and red unmutated on that null
     (2026-12-12): the unmutated run is the one that finds a rig like this.
   - This shipped a linking tool that could only ever UNLINK, past 124 green tests.
+- **A multiblock stands a tick after its last block is laid**, so a rig asks the controller for its tank, stock or
+  buffer no sooner. Three bench stations and the showroom's stores asked in the tick they laid it and were red
+  for the rig's own mistake (2026-12-23). What the structure should start with goes into its hatches, racks
+  or Crates before it stands. `StoreRigs.Store.at()` says "stands" when it is asked too early.
 - **Build the rig the way a player builds it.** A gametest that calls `setBlock` and the manager
   proves the arithmetic and nothing else; `aPlayerCanBuildAWorkingLinkWithNothingButTheItems`
   places the pads by clicking barrels with the pad item, puts them on a network through the
@@ -158,6 +162,13 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `TeslaArrayTests.breakAndPickUp`). A real player and NeoForge's `FakePlayer` both have one,
   so it was the rig's fault. HAZARD: no gate; a test that makes its own `ServerPlayer` past
   `testPlayer` is not seen.
+- **Every test player used to cost four megabytes among the pack's mods, for good.** The server looks a player's
+  advancements up in the player's constructor (`PlayerList.getPlayerAdvancements`), keeps them by UUID and
+  drops them only when the player leaves, which a test player never does. The pack has some nine thousand advancements, so
+  about a thousand players filled five gigabytes and `-Pcompat` hung on an `OutOfMemoryError` with no result
+  (2026-12-23; `jcmd <pid> GC.class_histogram` named `AdvancementProgress`). In its constructor every `testPlayer` now
+  answers with one shared UUID, so they share one set. Gate: `LogicPadTests.testPlayersShareTheirRecords`. Run it with
+  `-XX:+ExitOnOutOfMemoryError`: without it the server hangs instead of ending.
 - **Another mod can take the test reporter.** Iron's Artifice ships a gametest report class
   of its own and sets it as the global reporter, so in a run that carries it no failure is a
   line of the log: the "N required tests failed" line is there and the messages are not. They
@@ -172,6 +183,17 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   again") and not for what it tests. The rig sets `setYRot` before the click and asserts the
   facing, the turned-to value in its message (2026-12-20). What turned the player was not
   found. HAZARD: no gate; a rig that places a facing block and assumes the look is not seen.
+- **The base's network in the showroom has no channel left.** 0 to 9 are the base's, 10 to 14 the
+  other mods' area, 15 the tap's brine. `ShowroomStores` took 10 to 12 because nothing used them, and
+  in the plain run nothing did: in the compat run the raw iron of an AE2 job went into its nugget
+  chest (2026-12-23). A new station makes a network of its own, with an
+  injector (items cost FE to move: without one nothing arrives and nothing says why in the test), and
+  takes only power off the base's.
+  Gate: `theShowroomRunsOnItsOwn` in a `-Pcompat` run.
+- **A plain item can have a packed form in the mod pack.** A Depot counted 30 dirt as 30 dirt and 3
+  compressed dirt, as it should, and the test that listed its cells went red; another counted 16,384
+  blocks of compressed cobblestone as one each and missed 131,072 (2026-12-23). A test about a store
+  that wants an item with one form gives it a name of its own. Gate: `-Pcompat`.
 - **A refusal is proved only beside something that goes, on the same rig.** The test of two fluids
   at a Modern Industrialization reactor with one free tank (2026-12-22) swapped the reactor for a
   fresh one first, and the swap dropped the pad with the block it was on: the pattern was refused

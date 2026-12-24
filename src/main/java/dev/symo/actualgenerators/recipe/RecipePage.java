@@ -134,7 +134,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         List<Component> needs = List.of();
         if (recipe.beam() > 0) {
             tool = ModBlocks.BEAM_MAGNET.get();
-            needs = List.of(Component.translatable("jei.actualgenerators.beam", recipe.beam()));
+            needs = List.of(Component.translatable("jei.actualgenerators.beam", Numbers.grouped(recipe.beam())));
         } else if (recipe.vein() != null) {
             tool = ModBlocks.DRILL_PIPE.get();
             Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);
@@ -170,7 +170,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         MultiblockPlan.Figures figures = plan.figures(choice);
         return lay(amounts(choice, false), amounts(choice, true),
                 new Setting(figures.ticks(), figures.fe() / figures.lot(), !byHand, byHand ? ModBlocks.CRUDE_BLAST_FURNACE.get() : plan.coil(),
-                        List.of(Component.translatable("jei.actualgenerators.heat", recipe.heat())), plan, choice), TALL);
+                        List.of(Component.translatable("jei.actualgenerators.heat", Numbers.grouped(recipe.heat()))), plan, choice), TALL);
     }
 
     /** Whether a recipe's page is the Crude Blast Furnace's: where it can run there and the furnace can be had. */
@@ -234,8 +234,8 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     /** "5 s" for a hundred ticks, "1.5 s" for thirty. */
     public static Component seconds(int ticks) {
         String seconds = ticks % 20 == 0 ? Numbers.grouped(ticks / 20)
-                : ticks < 20 && ticks % 2 != 0 ? String.format(java.util.Locale.ROOT, "%.2f", ticks / 20.0)
-                : String.format(java.util.Locale.ROOT, "%.1f", ticks / 20.0);
+                : ticks < 20 && ticks % 2 != 0 ? Numbers.decimal(ticks / 20.0, 2)
+                : Numbers.decimal(ticks / 20.0, 1);
         return Component.translatable("jei.actualgenerators.seconds", seconds);
     }
 

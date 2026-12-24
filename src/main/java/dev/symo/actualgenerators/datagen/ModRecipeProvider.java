@@ -1,35 +1,24 @@
 package dev.symo.actualgenerators.datagen;
 
-import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import net.neoforged.neoforge.common.crafting.CompoundIngredient;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.minecraft.tags.ItemTags;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.registry.ModFluids;
-import net.minecraft.tags.FluidTags;
-import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
-import java.util.List;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
-import net.minecraft.advancements.Advancement;
-import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.ShapedRecipe;
-import net.minecraft.world.item.crafting.ShapelessRecipe;
-import net.neoforged.neoforge.common.conditions.ICondition;
+import dev.symo.actualgenerators.recipe.RackCrystalsRecipe;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
-import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.registry.ModTags;
 import com.mojang.logging.LogUtils;
+import net.minecraft.advancements.Advancement;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -42,18 +31,31 @@ import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.data.recipes.SimpleCookingRecipeBuilder;
 import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.conditions.ICondition;
 import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
+import net.neoforged.neoforge.common.crafting.CompoundIngredient;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -858,6 +860,55 @@ public class ModRecipeProvider extends RecipeProvider {
                 .unlockedBy("has_casing", hasCasing())
                 .save(output);
 
+        // The stores (design/world-storage-tools.md, sections 6 and 10). The rack is Symo's (four
+        // Polymer and a Capacitance Cage); the glass, the Crate and the three controllers are not picked.
+        ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.FLUX_GLASS.get(), 8)
+                .pattern("GGG")
+                .pattern("GCG")
+                .pattern("GGG")
+                .define('G', Tags.Items.GLASS_BLOCKS)
+                .define('C', ModItems.MACHINE_CASING.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.FLUX_RACK.get())
+                .pattern(" P ")
+                .pattern("PCP")
+                .pattern(" P ")
+                .define('P', ModItems.POLYMER.get())
+                .define('C', ModItems.CAPACITANCE_CAGE.get())
+                .unlockedBy("has_cage", has(ModItems.CAPACITANCE_CAGE.get()))
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.CRATE.get())
+                .pattern("SPS")
+                .pattern("PCP")
+                .pattern("SPS")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('P', ModItems.POLYMER.get())
+                .define('C', Tags.Items.CHESTS_WOODEN)
+                .unlockedBy("has_polymer", has(ModItems.POLYMER.get()))
+                .save(output);
+        machine(output, ModItems.STRATUM_TANK.get(), " T ", "GFG", " T ")
+                .define('T', ModItems.DISTILLATION_TRAY.get())
+                .define('G', ModItems.FLUX_GLASS.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.FLUX_VAULT.get())
+                .pattern(" B ")
+                .pattern("PFP")
+                .pattern(" L ")
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('P', ModItems.PRESSURE_CASING.get())
+                .define('F', ModItems.MACHINE_CASING.get())
+                .define('L', ModOres.LEAD.storage())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+        machine(output, ModItems.DEPOT.get(), "PHP", "PFP", "PCP")
+                .define('H', Blocks.HOPPER)
+                .define('P', ModItems.POLYMER_DECKING.get())
+                .define('C', ModItems.CRATE.get())
+                .unlockedBy("has_casing", hasCasing())
+                .save(output);
+
         // The four that work in a box of the world (design/world-storage-tools.md): what each does
         // with a block, said by the vanilla things that do it.
         ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModItems.BLOCK_SHIFTER.get())
@@ -952,6 +1003,9 @@ public class ModRecipeProvider extends RecipeProvider {
         // A set filter with a blank one makes two of the set one; a set filter alone comes out blank.
         SpecialRecipeBuilder.special(FilterCopyRecipe::new)
                 .save(output, ActualGenerators.MODID + ":filter_copy");
+        // A Flux Rack and up to four Flux Crystals: the rack with them in its empty cells.
+        SpecialRecipeBuilder.special(RackCrystalsRecipe::new)
+                .save(output, ActualGenerators.MODID + ":rack_crystals");
 
         // The Flux Crystals are a chain (Symo's picks of 2026-12-18, design/battery-chemistries.md,
         // and of 2026-12-22, five of them, design/world-storage-tools.md section 7): the first is
@@ -1059,6 +1113,129 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('X', ModItems.LEAD_FLUX_CRYSTAL.get())
                 .unlockedBy("has_crystal", has(ModItems.LEAD_FLUX_CRYSTAL.get()))
                 .save(output);
+
+        gear(output);
+    }
+
+    /**
+     * The tools and the suit (design/world-storage-tools.md, section 11): the crystal is the dear
+     * part and is bought once, so what stands round it is steel, copper and one Circuit Board.
+     */
+    private static void gear(RecipeOutput output) {
+        gear(RecipeCategory.TOOLS, ModItems.TUNING_DRILL.get())
+                .pattern("T T")
+                .pattern("SMS")
+                .pattern(" B ")
+                .define('T', ModTags.Items.common("ingots/tungsten"))
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('M', ModItems.MAGNET.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.ARC_CUTTER.get())
+                .pattern("SSH")
+                .pattern("S B")
+                .pattern("H P")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('H', ModItems.COPPER_HEATING_COIL.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_CASTER.get())
+                .pattern("HHH")
+                .pattern("SMS")
+                .pattern(" PB")
+                .define('H', ModItems.COPPER_HEATING_COIL.get())
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('M', ModItems.MAGNET.get())
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_HELMET.get())
+                .pattern("SSS")
+                .pattern("S S")
+                .pattern("PCP")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('P', ModItems.POLYMER.get())
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_CHESTPLATE.get())
+                .pattern("SBS")
+                .pattern("SCS")
+                .pattern("PSP")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_LEGGINGS.get())
+                .pattern("SSS")
+                .pattern("SCS")
+                .pattern("P P")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.ARC_BOOTS.get())
+                .pattern("S S")
+                .pattern("SCS")
+                .pattern("P P")
+                .define('S', ModTags.Items.INGOTS_STEEL)
+                .define('C', Tags.Items.INGOTS_COPPER)
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.SIGHT).get())
+                .pattern("GXG")
+                .pattern(" B ")
+                .define('G', Tags.Items.GLASS_PANES)
+                .define('X', ModItems.SCINTILLATOR_CRYSTAL.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.BREATHER).get())
+                .pattern("GBG")
+                .pattern("P P")
+                .define('G', ModItems.REACTOR_GLASS.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('P', ModItems.POLYMER.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.FLIGHT).get())
+                .pattern("DBD")
+                .pattern("M M")
+                .pattern("DBD")
+                .define('D', ModTags.Items.INGOTS_DARMSTADTIUM)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .define('M', ModItems.MAGNET.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.SERVO).get())
+                .pattern("MTM")
+                .pattern("PBP")
+                .define('M', ModItems.MAGNET.get())
+                .define('T', Items.PISTON)
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.DAMPER).get())
+                .pattern("PLP")
+                .pattern("PBP")
+                .define('P', ModItems.POLYMER.get())
+                .define('L', Tags.Items.SLIMEBALLS)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+    }
+
+    private static ShapedRecipeBuilder gear(RecipeCategory category, ItemLike result) {
+        return ShapedRecipeBuilder.shaped(category, result)
+                .unlockedBy("has_board", has(ModItems.CIRCUIT_BOARD.get()));
     }
 
     /** A machine: three rows with the Machine Casing already keyed to F in the middle. */

@@ -1,0 +1,241 @@
+package dev.symo.actualgenerators.storage;
+
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.EnergyMeter;
+import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.menu.FluxVaultMenu;
+import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * A room of Flux Racks as one battery. Every crystal in it is worth ten of itself, and the more of
+ * them stand together the more each is worth: the whole doubles with every 200 crystals, which is
+ * every 50 full racks (Symo's picks, {@code design/world-storage-tools.md}, section 7: "we need
+ * like it having to scale eqponentially the more crystals are in").
+ *
+ * <p>The charge is the controller's. What a crystal held when the vault took it in goes over to
+ * it, a crystal taken out comes out empty, and the charge leaves on the controller's item when
+ * that is broken. A vault that has got smaller keeps what it holds and takes nothing until there
+ * is room again. It loses nothing to time; the Surge Bank stays the battery that leaks.
+ *
+ * <p>Cost: a look at the inside, at most 343 positions, after a change to the box or to a rack,
+ * beside the walk over the box that comes before it; nothing a tick.
+ */
+public class FluxVaultBlockEntity extends StoreBlockEntity {
+    private static final String KEY_CRYSTALS = "Crystals";
+
+    /** How many crystals of each kind are inside, in the order of {@link ModItems#fluxCrystals}; null while the super constructor runs. */
+    private int[] crystals = new int[ModItems.fluxCrystals().size()];
+
+    private final IEnergyStorage door = SidedEnergyWrapper.unthrottled(energy, IoMode.BOTH);
+
+    /** What went in less what left, a count a tick: the figure its window shows. */
+    @NotSaved("a reading of the last tick: counted again from the first FE after a load")
+    private final EnergyMeter passed = new EnergyMeter();
+    @NotSaved("the charge as the last change left it, which a load sets again: what the next change is measured from")
+    private long countedEnergy;
+    @NotSaved("true only while the racks hand their crystals' charge over")
+    private boolean takingOver;
+
+    public FluxVaultBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.FLUX_VAULT.get(), pos, state, () -> 1L,
+                () -> ServerConfig.valueOr(ServerConfig.VAULT_MAX_SIZE, 9));
+    }
+
+    @Override
+    public Block shellCasing() {
+        return ModBlocks.PRESSURE_CASING.get();
+    }
+
+    @Override
+    protected List<Block> interiorBlocks() {
+        return List.of(ModBlocks.FLUX_RACK.get());
+    }
+
+    @Override
+    protected HatchKind keeps() {
+        return HatchKind.ENERGY;
+    }
+
+    // ------------------------------------------------------------------ the crystals
+
+    /** How many crystals of one kind are inside. */
+    public int crystals(int kind) {
+        return crystals[kind];
+    }
+
+    public int crystalCount() {
+        int all = 0;
+        for (int count : crystals) {
+            all += count;
+        }
+        return all;
+    }
+
+    /** How often what the crystals are worth on their own the vault holds, because they stand together. */
+    public double together() {
+        return together(crystalCount());
+    }
+
+    /** The same for a number of crystals: twice with every {@code crystalsPerDoubling} of them. */
+    public static double together(int crystals) {
+        return Math.pow(2, crystals / (double) ServerConfig.valueOr(ServerConfig.VAULT_CRYSTALS_PER_DOUBLING, 200));
+    }
+
+    /** FE one crystal is worth in a vault, before the others beside it are counted. */
+    public static double crystalWorth(FluxCrystalItem crystal) {
+        return (double) crystal.capacity() * ServerConfig.valueOr(ServerConfig.VAULT_CRYSTAL_FACTOR, 10);
+    }
+
+    /** FE a vault holds with this many crystals of each kind in it. */
+    public static long capacityOf(int[] crystals) {
+        double alone = 0;
+        int all = 0;
+        for (int kind = 0; kind < crystals.length; kind++) {
+            FluxCrystalItem crystal = ModItems.fluxCrystals().get(kind).get();
+            alone += (double) crystals[kind] * crystalWorth(crystal);
+            all += crystals[kind];
+        }
+        double whole = alone * together(all);
+        return whole >= Long.MAX_VALUE ? Long.MAX_VALUE : Math.max(1L, Math.round(whole));
+    }
+
+    /** The racks set the buffer and nothing limits what goes through it; an energy hatch lends a vault nothing. */
+    @Override
+    protected void applyUpgrades() {
+        long capacity = crystals == null ? 1L : capacityOf(crystals);
+        energy.setLimits(capacity, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    /** Counts the crystals again and takes over what they hold. */
+    @Override
+    protected void onStructureValidated(ServerLevel level) {
+        super.onStructureValidated(level);
+        int[] found = new int[crystals.length];
+        for (BlockPos pos : inside()) {
+            FluxRackBlockEntity rack = FluxRackBlock.at(level, pos);
+            if (rack == null) {
+                continue;
+            }
+            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                int content = FluxRackBlockEntity.contentOf(rack.crystal(cell));
+                if (content > 0) {
+                    found[content - 1]++;
+                }
+            }
+        }
+        if (!java.util.Arrays.equals(found, crystals)) {
+            crystals = found;
+            applyUpgrades();
+            setChanged();
+        }
+        takingOver = true;
+        for (BlockPos pos : inside()) {
+            FluxRackBlockEntity rack = FluxRackBlock.at(level, pos);
+            if (rack != null) {
+                rack.emptyInto(energy);
+            }
+        }
+        takingOver = false;
+    }
+
+    // ------------------------------------------------------------------ doors
+
+    @Override
+    public @Nullable IEnergyStorage hatchEnergy() {
+        return door;
+    }
+
+    @Override
+    public @Nullable IEnergyStorage energyForSide(@Nullable Direction side) {
+        return isDoor(side) ? door : null;
+    }
+
+    /** What went in on the last whole tick, less what left. */
+    public long flow() {
+        return level == null ? 0 : passed.at(level.getGameTime(), shownTick());
+    }
+
+    /** The same: a vault does no work, so the chassis' figure would be nought for good. */
+    @Override
+    public int displayedEnergyRate() {
+        return (int) Math.clamp(flow(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
+    @Override
+    protected void bufferChanged() {
+        long stored = energy.stored();
+        long moved = stored - countedEnergy;
+        countedEnergy = stored;
+        // A load sets the charge before the block has a level: that is no FE passing.
+        if (level != null && !level.isClientSide && !takingOver) {
+            passed.add(level.getGameTime(), moved);
+        }
+    }
+
+    // ------------------------------------------------------------------ window, item, save
+
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return new FluxVaultMenu(containerId, playerInventory, this);
+    }
+
+    /** The charge leaves on the controller's own item. */
+    @Override
+    protected void collectImplicitComponents(DataComponentMap.Builder components) {
+        super.collectImplicitComponents(components);
+        if (energy.stored() > 0) {
+            components.set(ModDataComponents.ENERGY.get(), energy.stored());
+        }
+    }
+
+    @Override
+    protected void applyImplicitComponents(DataComponentInput input) {
+        super.applyImplicitComponents(input);
+        long held = input.getOrDefault(ModDataComponents.ENERGY.get(), 0L);
+        if (held > 0) {
+            energy.bring(held);
+            countedEnergy = held;
+        }
+    }
+
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_ENERGY);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putIntArray(KEY_CRYSTALS, crystals);
+    }
+
+    /** The crystals first: they are what the buffer's size comes from. */
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        int[] saved = tag.getIntArray(KEY_CRYSTALS);
+        crystals = java.util.Arrays.copyOf(saved, ModItems.fluxCrystals().size());
+        super.loadAdditional(tag, registries);
+    }
+}

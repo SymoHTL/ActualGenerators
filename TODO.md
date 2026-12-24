@@ -80,10 +80,11 @@ machienes/multiblocks / 4 more stuff"
 - [ ] His to change in it: a plain click on a hatch still opens its window; a standing multiblock's
   controller can be taken down by the crouched click; the FE in the machine is lost, a Surge Bank's
   too, as under a pickaxe.
-- [ ] A press of Build or Resize that has to wait for its walk (the ninth within a second or two on one
-  controller) is dropped without a word when another player presses the same controller before its turn
-  comes (`MultiblockControllerBlockEntity.mayWalk` keeps one waiting press). Found by the acceptance judge
-  2026-12-23 reading the code; older than the Wrench, nobody has reported it.
+- [x] A press of Build or Resize that has to wait for its walk (the ninth within a second or two on one
+  controller) was dropped without a word when another player pressed the same controller before its turn
+  came. Found by the acceptance judge 2026-12-23 reading the code. Fixed 2026-12-24: every player's press
+  waits for itself (`AnnihilationFurnaceTests.everyPlayersWaitingPressIsAnswered`). Needs two players to
+  see in the game; nothing to click alone.
 - [ ] After those machines, his picks for "more complete": "World machines", "Storage", "Tools and
   armour". The candidates and his picks (all eleven, with changes in his words) are in
   `design/world-storage-tools.md`, section 5; the sheet is section 6, his picks off it section 7. The order: world machines, stores, tools.
@@ -100,9 +101,13 @@ machienes/multiblocks / 4 more stuff"
     eight batches, and with its Stack Upgrades a batch is nine blocks. He picked "Whole stacks": a slot is
     rounded up to 64, 128 and so on, on every machine. Untested in game, on the click list.
   - [x] Their place in the sounds: they hum like every one-block machine. Untested in game.
-  - [ ] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Pictures first: the rack as a
-    connected texture, a wall of glass and casing mixed with hatches only at the top and the bottom.
-  - [ ] Tools and the Arc Suit.
+  - [x] Stores: the Stratum Tank, the Flux Vault, the Depot and the Crate. Built 2026-12-23; the calls that are his
+    to change are in `design/world-storage-tools.md`, section 10. Untested in game, on the click list. His
+    own test: "warehouse, hmm thats hard, 1 item type per block is kinda little but built it like this and i test
+    and see if i like it".
+  - [x] Tools and the Arc Suit: the Tuning Drill, the Arc Cutter, the Arc Caster and the Arc Suit with five
+    modules. Built 2026-12-23 (`knowledge/tools-and-suit.md`); the calls that are his to change are in
+    `design/world-storage-tools.md`, section 11. Untested in game, on the click list.
 - [x] The Flux Crystals' sizes: "i think the current crystals also scale too fast/high" (2026-12-22).
   Built 2026-12-23: five, Lead / Nickel / Silver / Lithium / Darmstadtium, times four a step from 2M
   FE (`design/battery-chemistries.md`, section 8, with the calls that are his to change). A world that
@@ -809,16 +814,16 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      first sheet drew the two blocks with sides only as tall as the top is deep (Symo,
      2026-12-21: "why are they so squashed?"); redrawn the same day at a slot's proportions
      (sides 1.25 of the top's depth, the game's 1.22), which the script now checks.
-     Open, picked and NOT built: numbers in German text (Symo, 2026-12-21: "German way:
-     1.000"; the option read "German text groups with a dot and uses a decimal comma. A code
-     change in how every number is written, with its own tests; not in today's jar."). What
-     it needs: `Numbers` writing by the language of the client that reads the line (a dot
-     between thousands, a decimal comma: "1.000 FE", "8,4 MFE/t"), the lines a menu or the
-     server builds carrying the number and not its text, the text walkers reading the German
-     file with German separators, a gate that separators come from one place, and the
-     `Locale.ROOT` rule in `.claude/rules/words.md` rewritten with it. Until then a German client reads
-     "1,000 FE". On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its
-     date.
+     Built 2026-12-23, not seen in the game: numbers in German text (Symo, 2026-12-21: "German
+     way: 1.000"). Click list, with the game set to Deutsch: any machine's window reads "1.000
+     FE", a pad's rate "8,4M", a recipe page its seconds as "7,5 s", Jade the same; Build on a
+     multiblock says "1.234 Blöcke"; "1.500" typed into a pad's Amount is fifteen hundred and
+     "1,5M" one and a half million; back in English all of it reads "1,000" and "8.4M".
+     In both languages: the tooltip on an injector in the network's overview says "32,000,000 of
+     32,000,000 FE" (it said "32000000" until 2026-12-24), and the Resize popover of a Tesla
+     Array from its second size up counts its blocks the same way. A click on a pad's Amount of
+     1,500 opens the box with "1500" in it; End, a 0 and Enter make it 15,000.
+     On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets
      the jar, which he names; a scripted polish of the weakest mockups as candidate sheets for
@@ -940,6 +945,47 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
 - [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
       front, the ring runs into it on both sides; three sizes, 15, 23 and 31 long.
+- [ ] **The tools and the Arc Suit (2026-12-23)**. `runClient -Pshowroom`, then `/showroom go stores`: the chest at the
+      north end has one of each, charged, with the modules and more crystals beside them. Then `/gamemode survival`: in
+      creative nothing costs charge, nothing drops, the drill does not tune and a worn piece opens no window.
+      - Any of them: the tooltip says what it costs. With the crystal taken out, a hit on a block, a mob or a log
+        says that there is none in it.
+      - Any of them: pick a Flux Crystal up in the inventory and right-click the tool with it; the crystal in the picture
+        changes and the old one is on the cursor. Used crouched at nothing the tool opens its window; a piece you
+        wear opens on a right click in the inventory.
+      - **Tuning Drill**: its window has three buttons, 1x1, 3x3 and vein. On 3x3 nine blocks are outlined before the
+        swing and nine go; crouched only one. On vein one swing takes the whole ore. After some stone the
+        window says how much faster it has become on stone.
+      - **Arc Cutter**: cut an oak at its foot: the whole tree falls, leaves and all. Put a log hut against the trunk: it
+        stays. Logs of the same wood that touch the leaves go with the tree, four logs far. Use it on a pumpkin
+        (carved), a full hive (honeycombs) and your wolf in armour (the armour drops), each 200 FE; look whether
+        the arm swings and it sounds as with shears.
+      - **Arc Caster**: shoot into a few zombies at night: a crack, a blue arc, and it jumps from one to the next. Your
+        dog and a cow beside them take nothing.
+      - **Arc Suit**: with the crystal in the chestplate the armour bar is full, taken out it is leather. Sight: the
+        night is bright. Flight: jump twice. Servo: walk up a hill without jumping. Damper: jump off a tower.
+        Look at the suit on yourself from behind and in front (F5).
+- [ ] **The stores (2026-12-23; every client needs the new jar, the protocol is 5)**. `runClient -Pshowroom`, then
+      `/showroom go stores`; or by hand:
+      - Any of them: put the controller down, carry Flux Glass and casing, press the Build tab. The walls are
+        glass while you have it, then casing, and Racks or Crates you carry go inside. The window is
+        a frame of steel with nothing across it. A hatch used crouched on the floor or the top goes in; on
+        a wall it says that the wall takes none.
+      - **Flux Vault**: click a cell of a Flux Rack with a Flux Crystal, the cell takes its colour. Mixed metals show
+        side by side. When the vault stands the cells light up, and the window says how many crystals of each
+        there are and how often they count together. Break the controller and put it down again: the charge
+        is still there.
+      - **Stratum Tank**: pour water, lava and Thermal Brine in at the controller or a hatch. They lie in
+        layers behind the glass, the brine under the water. A bucket on a line of the list takes that fluid.
+        A crouched click with an energy hatch on its floor says that a Stratum Tank takes none.
+        Look at the layers from every side and through the top edge: nothing flickers.
+      - **Depot**: put a stack of iron blocks in; the list has the block, the ingot and the nugget. A click takes a
+        stack, a right click half, a shifted click sends it to the inventory. Type into the search box. With
+        every Crate taken, hold something new over the list: a red line says that no Crate has room.
+      - **Crate** on its own: a click with items puts them in, an empty hand takes a stack, a crouched empty hand
+        says how many are in it. Break it and put it down again: they are still in it, in creative too.
+      - The Build button with Racks or Crates in the bag: a grey line says how many go inside.
+      - Any item or fluid hatch of any multiblock: the slot for a Filter is the one with the faded funnel.
 - [ ] **The four machines that work in the world (2026-12-23; every client needs the new jar, the
       protocol is 4)**. `runClient -Pshowroom`, then `/showroom go world` and `/showroom go plants`; or
       by hand:

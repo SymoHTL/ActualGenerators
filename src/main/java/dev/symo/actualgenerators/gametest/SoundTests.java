@@ -1,8 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
@@ -24,7 +21,11 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModSounds;
+import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -181,7 +182,7 @@ public final class SoundTests {
             machines++;
             WorkSound sound = machine.workSound();
             boolean silent = machine instanceof HatchBlockEntity || machine instanceof SurgeBankBlockEntity
-                    || machine instanceof EnergyInjectorBlockEntity;
+                    || machine instanceof EnergyInjectorBlockEntity || machine instanceof StoreBlockEntity;
             if (silent != (sound == null)) {
                 wrong.add(entry.getId().getPath() + (silent ? " only holds what passes and says it works" : " works in silence"));
             }

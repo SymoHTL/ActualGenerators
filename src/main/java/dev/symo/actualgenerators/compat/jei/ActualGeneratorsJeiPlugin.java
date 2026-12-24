@@ -1,44 +1,51 @@
 package dev.symo.actualgenerators.compat.jei;
 
-import java.util.Collection;
-import java.util.List;
-
-import net.minecraft.client.renderer.Rect2i;
-
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.recipe.Calculator;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.RecipePage;
+import dev.symo.actualgenerators.recipe.Worth;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.registry.ModRecipes;
+import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.builder.IClickableIngredientFactory;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
-import mezz.jei.api.registration.IRecipeTransferRegistration;
-import mezz.jei.api.runtime.IRecipesGui;
-
-import dev.symo.actualgenerators.recipe.Calculator;
-import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.recipe.RecipePage;
-import dev.symo.actualgenerators.recipe.Worth;
-import dev.symo.actualgenerators.menu.MachineLayout;
-
-import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModItems;
-import dev.symo.actualgenerators.registry.ModRecipes;
-import mezz.jei.api.IModPlugin;
-import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
+import mezz.jei.api.runtime.IClickableIngredient;
+import mezz.jei.api.runtime.IRecipesGui;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.block.Block;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Teaches JEI about the recipes only this mod's machines can run.
@@ -123,6 +130,17 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 return areas;
             }
 
+            /** What a Depot's list shows is an item like one in a slot: its recipe is a key press away. */
+            @Override
+            public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
+                    IClickableIngredientFactory builder, T gui, double mouseX, double mouseY) {
+                if (!(gui instanceof dev.symo.actualgenerators.client.DepotScreen depot)) {
+                    return Optional.empty();
+                }
+                ItemStack shown = depot.itemAt(mouseX, mouseY);
+                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(depot.areaAt(mouseX, mouseY));
+            }
+
             /** The arrow of a machine with pages opens them, as in the game's own furnace. */
             @Override
             public Collection<IGuiClickableArea> getGuiClickableAreas(T gui, double mouseX, double mouseY) {
@@ -195,6 +213,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         registration.addRecipes(WorthCategory.PHOTOVORE, Worth.photovore());
         registration.addRecipes(WorthCategory.COMBUSTOR, Worth.combustor(level.registryAccess()));
         registration.addRecipes(CalculatorCategory.TYPE, calculators.all());
+        registration.addRecipes(RecipeTypes.CRAFTING, racksWithCrystals());
 
         // The items whose point is not obvious from a recipe.
         for (var crystal : ModItems.fluxCrystals()) {
@@ -205,6 +224,24 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 Component.translatable("jei.actualgenerators.linking_tool"));
         registration.addItemStackInfo(ModItems.FILTER.get().getDefaultInstance(),
                 Component.translatable("jei.actualgenerators.filter"));
+    }
+
+    /** The one recipe no file spells out: a Flux Rack and four crystals of a kind, for each kind (RackCrystalsRecipe). */
+    private static List<RecipeHolder<CraftingRecipe>> racksWithCrystals() {
+        List<RecipeHolder<CraftingRecipe>> pages = new java.util.ArrayList<>();
+        for (var crystal : ModItems.fluxCrystals()) {
+            ItemStack full = ModItems.FLUX_RACK.get().getDefaultInstance();
+            FluxRackBlockEntity.setCrystals(full, NonNullList.withSize(FluxRackBlockEntity.CELLS, crystal.get().getDefaultInstance()));
+            NonNullList<Ingredient> in = NonNullList.create();
+            in.add(Ingredient.of(ModItems.FLUX_RACK.get()));
+            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                in.add(Ingredient.of(crystal.get()));
+            }
+            pages.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
+                    "jei/" + crystal.getId().getPath() + "_rack"),
+                    new ShapelessRecipe("", CraftingBookCategory.MISC, full, in)));
+        }
+        return pages;
     }
 
     @Override

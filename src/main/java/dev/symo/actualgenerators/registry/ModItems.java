@@ -1,38 +1,48 @@
 package dev.symo.actualgenerators.registry;
 
-import java.util.ArrayList;
-import java.util.List;
-import dev.symo.actualgenerators.item.WrenchItem;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.item.HammerItem;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import java.util.Map;
-import java.util.EnumMap;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
-import dev.symo.actualgenerators.item.ThermalProbeItem;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.BucketItem;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.HammerItem;
 import dev.symo.actualgenerators.item.ItemEnergyStorage;
 import dev.symo.actualgenerators.item.LinkUpgradeItem;
 import dev.symo.actualgenerators.item.LinkingToolItem;
+import dev.symo.actualgenerators.item.ThermalProbeItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
+import dev.symo.actualgenerators.item.WrenchItem;
+import dev.symo.actualgenerators.item.gear.ArcCasterItem;
+import dev.symo.actualgenerators.item.gear.ArcCutterItem;
+import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearModuleItem;
+import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ActualGenerators.MODID);
@@ -282,6 +292,24 @@ public final class ModItems {
     public static final DeferredItem<net.minecraft.world.item.BlockItem> DRILL_PIPE =
             ITEMS.registerSimpleBlockItem(ModBlocks.DRILL_PIPE);
 
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> STRATUM_TANK =
+            ITEMS.registerSimpleBlockItem(ModBlocks.STRATUM_TANK);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_VAULT =
+            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_VAULT);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_RACK =
+            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_RACK);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> DEPOT =
+            ITEMS.registerSimpleBlockItem(ModBlocks.DEPOT);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> CRATE =
+            ITEMS.registerSimpleBlockItem(ModBlocks.CRATE);
+
+    public static final DeferredItem<net.minecraft.world.item.BlockItem> FLUX_GLASS =
+            ITEMS.registerSimpleBlockItem(ModBlocks.FLUX_GLASS);
+
     public static final DeferredItem<net.minecraft.world.item.BlockItem> PARTICLE_COLLIDER =
             ITEMS.registerSimpleBlockItem(ModBlocks.PARTICLE_COLLIDER);
 
@@ -370,6 +398,42 @@ public final class ModItems {
     public static final DeferredItem<FluxCouplerItem> FLUX_COUPLER =
             ITEMS.registerItem("flux_coupler", FluxCouplerItem::new);
 
+    /** The tools that live off a Flux Crystal. */
+    public static final DeferredItem<TuningDrillItem> TUNING_DRILL = ITEMS.registerItem("tuning_drill", TuningDrillItem::new);
+    public static final DeferredItem<ArcCutterItem> ARC_CUTTER = ITEMS.registerItem("arc_cutter", ArcCutterItem::new);
+    public static final DeferredItem<ArcCasterItem> ARC_CASTER = ITEMS.registerItem("arc_caster", ArcCasterItem::new);
+
+    public static final DeferredItem<ArcSuitItem> ARC_HELMET = suitPiece("arc_helmet", ArmorItem.Type.HELMET);
+    public static final DeferredItem<ArcSuitItem> ARC_CHESTPLATE = suitPiece("arc_chestplate", ArmorItem.Type.CHESTPLATE);
+    public static final DeferredItem<ArcSuitItem> ARC_LEGGINGS = suitPiece("arc_leggings", ArmorItem.Type.LEGGINGS);
+    public static final DeferredItem<ArcSuitItem> ARC_BOOTS = suitPiece("arc_boots", ArmorItem.Type.BOOTS);
+
+    private static final Map<GearModule, DeferredItem<GearModuleItem>> GEAR_MODULES = new EnumMap<>(GearModule.class);
+
+    static {
+        for (GearModule module : GearModule.values()) {
+            GEAR_MODULES.put(module, ITEMS.registerItem(module.id() + "_module", properties -> new GearModuleItem(module, properties)));
+        }
+    }
+
+    private static DeferredItem<ArcSuitItem> suitPiece(String id, ArmorItem.Type type) {
+        return ITEMS.registerItem(id, properties -> new ArcSuitItem(ModArmorMaterials.ARC_SUIT, type, properties));
+    }
+
+    public static DeferredItem<GearModuleItem> gearModule(GearModule module) {
+        return GEAR_MODULES.get(module);
+    }
+
+    /** The four pieces of the Arc Suit, from the head down. */
+    public static List<DeferredItem<ArcSuitItem>> arcSuit() {
+        return List.of(ARC_HELMET, ARC_CHESTPLATE, ARC_LEGGINGS, ARC_BOOTS);
+    }
+
+    /** Every tool and every piece of the suit. */
+    public static List<DeferredItem<? extends Item>> gear() {
+        return List.of(TUNING_DRILL, ARC_CUTTER, ARC_CASTER, ARC_HELMET, ARC_CHESTPLATE, ARC_LEGGINGS, ARC_BOOTS);
+    }
+
     /** The item that installs a given upgrade type, so screens can name a slot's contents. */
     public static DeferredItem<UpgradeItem> upgradeItem(UpgradeType type) {
         return switch (type) {
@@ -397,6 +461,8 @@ public final class ModItems {
                         : new ItemEnergyStorage(stack, FluxCrystalItem.capacity(stack),
                                 FluxCrystalItem.transferRate(stack)),
                 fluxCrystals().stream().map(DeferredItem::get).toArray(Item[]::new));
+        event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> GearPower.door(stack),
+                gear().stream().map(DeferredItem::get).filter(item -> ((Gear) item).takesCrystal()).toArray(Item[]::new));
     }
 
     private ModItems() {

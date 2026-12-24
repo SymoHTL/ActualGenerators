@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -74,7 +75,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
     @Override
     protected List<FormattedCharSequence> gaugeTooltip() {
         return lines(
-                Component.translatable("gui.actualgenerators.tesla.field", percentOf(menu.efficiencyPermille())),
+                Component.translatable("gui.actualgenerators.tesla.field", Numbers.grouped(percentOf(menu.efficiencyPermille()))),
                 Component.translatable("gui.actualgenerators.tesla.field.hint").withStyle(ChatFormatting.GRAY));
     }
 
@@ -120,7 +121,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             return Component.translatable("gui.actualgenerators.tesla.seed.storm", formatTicks(storm));
         }
         if (menu.size() < menu.seedSize()) {
-            return Component.translatable("gui.actualgenerators.tesla.seed.small", menu.seedSize());
+            return Component.translatable("gui.actualgenerators.tesla.seed.small", Numbers.grouped(menu.seedSize()));
         }
         int cooldown = menu.seedCooldown();
         if (cooldown > 0) {

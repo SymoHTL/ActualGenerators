@@ -1,15 +1,16 @@
 package dev.symo.actualgenerators.bench;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.BenchStations;
 import dev.symo.actualgenerators.gametest.ShowroomMods;
 import dev.symo.actualgenerators.gametest.ShowroomPlants;
-import dev.symo.actualgenerators.gametest.ShowroomWorld;
 import dev.symo.actualgenerators.gametest.ShowroomStations;
+import dev.symo.actualgenerators.gametest.ShowroomStores;
+import dev.symo.actualgenerators.gametest.ShowroomWorld;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.logging.LogUtils;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -69,8 +70,9 @@ import java.util.concurrent.CompletableFuture;
  * kind it takes ({@link ShowroomStations.Base}), and the Geothermal Tap in a room at the bottom
  * of the world on a chunk's heat pocket, its power on the same network
  * ({@link ShowroomStations.Tap}). South-east of the base the five plants run on its power
- * ({@link ShowroomPlants}), and west of it stand the machines that work an area ({@link ShowroomWorld}).
- * The gametest {@code theShowroomRunsOnItsOwn} builds the same four and
+ * ({@link ShowroomPlants}), and west of it stand the machines that work an area ({@link ShowroomWorld});
+ * east of it stand the three stores ({@link ShowroomStores}).
+ * The gametest {@code theShowroomRunsOnItsOwn} builds the same five and
  * sees every machine of them work with nothing of ours helping. South of the base, the other
  * mods' rigs of the click list stand on the base's power and stock ({@link ShowroomMods}); the
  * {@code -Pcompat} gametest {@code theShowroomsModsRunOnTheirOwn} builds all three and also pulls
@@ -107,8 +109,9 @@ public final class Showroom {
     private static final String TAP = "tap";
     private static final String PLANTS = "plants";
     private static final String WORLD = "world";
+    private static final String STORES = "stores";
     private static final String MODS = "mods";
-    private static final List<String> PLACES = List.of(BASE, TAP, PLANTS, WORLD, MODS);
+    private static final List<String> PLACES = List.of(BASE, TAP, PLANTS, WORLD, STORES, MODS);
     /** Ticks the mods area's chunks tick before its last step: the other mods' blocks have ticked once. */
     private static final int FINISH_AFTER = 5;
     /** From the spawn to the base's front. */
@@ -325,8 +328,11 @@ public final class Showroom {
         Area modsArea = Area.of(ShowroomMods.originBeside(new BlockPos(left, 0, front), baseSize), mods.claim());
         ShowroomWorld world = new ShowroomWorld(base);
         Area worldArea = Area.of(ShowroomWorld.originBeside(new BlockPos(left, 0, front)), world.claim());
+        ShowroomStores stores = new ShowroomStores(base);
+        Area storesArea = Area.of(ShowroomStores.originBeside(new BlockPos(left, 0, front), baseSize), stores.claim());
         Area withPlants = baseArea.with(plantsArea.minX(), plantsArea.minZ()).with(plantsArea.maxX(), plantsArea.maxZ())
-                .with(worldArea.minX(), worldArea.minZ()).with(worldArea.maxX(), worldArea.maxZ());
+                .with(worldArea.minX(), worldArea.minZ()).with(worldArea.maxX(), worldArea.maxZ())
+                .with(storesArea.minX(), storesArea.minZ()).with(storesArea.maxX(), storesArea.maxZ());
         Area built = modsMissing != null ? withPlants
                 : withPlants.with(modsArea.minX(), modsArea.minZ()).with(modsArea.maxX(), modsArea.maxZ());
 
@@ -412,6 +418,20 @@ public final class Showroom {
                 NEWS.add("showroom: the machines that work an area could not be built: " + thrown.getMessage());
             }
         }
+        if (base.network() == null) {
+            NEWS.add("showroom: the stores are not built either: they stand on the base's network.");
+        } else {
+            BlockPos storesOrigin = ShowroomStores.originBeside(baseOrigin, baseSize);
+            try {
+                stores.build(level, storesOrigin);
+                BlockPos view = storesOrigin.offset(stores.viewpoint());
+                places.setProperty(STORES, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0, 30, true).write());
+                NEWS.add("showroom: the Flux Vault, the Stratum Tank and the Depot stand east of the base (/showroom go stores).");
+            } catch (RuntimeException thrown) {
+                LOGGER.error("[showroom] NOT_RUN the stores could not be built", thrown);
+                NEWS.add("showroom: the stores could not be built: " + thrown.getMessage());
+            }
+        }
         if (modsMissing != null) {
             LOGGER.error("[showroom] NOT_RUN the mods area {}", modsMissing);
             NEWS.add("showroom: the other mods' rigs are not built: the area " + modsMissing + ".");
@@ -437,10 +457,11 @@ public final class Showroom {
             write(markerFile, places);
         }
         holdUntilLit(level, changedChunks, started);
-        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, plants {}, world machines {}, mods area {}; floor y {}, {} blocks of ground changed; {} ms",
+        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, plants {}, world machines {}, stores {}, mods area {}; floor y {}, {} blocks of ground changed; {} ms",
                 base.standing() ? "standing" : "NOT standing", baseOrigin.toShortString(),
                 tap.standing() ? "standing" : "NOT standing", tapOrigin == null ? "-" : tapOrigin.toShortString(),
-                plants.standing() ? "standing" : "NOT standing", world.standing() ? "standing" : "NOT standing", mods.standing() ? "standing" : "NOT standing", floor, changed, (System.nanoTime() - started) / 1_000_000);
+                plants.standing() ? "standing" : "NOT standing", world.standing() ? "standing" : "NOT standing",
+                stores.standing() ? "standing" : "NOT standing", mods.standing() ? "standing" : "NOT standing", floor, changed, (System.nanoTime() - started) / 1_000_000);
     }
 
     /**

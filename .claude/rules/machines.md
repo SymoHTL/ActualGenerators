@@ -148,7 +148,7 @@ until it has them.
 - **A tank's face that pushes or pulls does so in the machine's own pass** (`autoIoFluids`), every tick where the other
   side takes a tick's worth. Gates: `PerTickStoreTests.everyTankThatPushesFillsAPipeAtThePipesRate`,
   `PerTickStoreTests.everyTankThatPullsDrainsAPipeAtThePipesRate`.
-- **A face hands out a stack a call at most** (`SidedItemHandler`). Gate:
+- **A face hands out a stack a call at most** (`SidedItemHandler`, `CrateBlockEntity.Drawer`). Gate:
   `MachineFrameworkTests.noFaceOfOursHandsOutMoreThanAStackACall`.
 - Tanks are framework (`fluidTank`, `SidedFluidHandler`): a bucket on the block, or a container clicked on
   the window's tank (`BUTTON_TANK`), fills or empties it. A window's tank draws the synced amount.

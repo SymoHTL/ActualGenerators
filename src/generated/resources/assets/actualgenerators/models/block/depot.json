@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/orientable_with_bottom",
+  "textures": {
+    "bottom": "actualgenerators:block/polymer_decking",
+    "front": "actualgenerators:block/depot_front",
+    "side": "actualgenerators:block/polymer_decking",
+    "top": "actualgenerators:block/polymer_decking"
+  }
+}

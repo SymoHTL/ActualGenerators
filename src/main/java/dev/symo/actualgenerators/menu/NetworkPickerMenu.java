@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
@@ -329,7 +330,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /** What the name box starts with: the next number along, which is what most people would type. */
     public String suggestedName() {
-        return "Network " + (choices().size() + 1);
+        return "Network " + Numbers.unmarked(choices().size() + 1);
     }
 
     // ------------------------------------------------------------------ choices

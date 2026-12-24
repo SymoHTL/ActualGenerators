@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "actualgenerators:item/tuning_drill/lead_flux_crystal"
+  }
+}

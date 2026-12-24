@@ -1,11 +1,12 @@
 package dev.symo.actualgenerators.registry;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
+import dev.symo.actualgenerators.recipe.RackCrystalsRecipe;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -54,6 +55,10 @@ public final class ModRecipes {
     /** Filters copied onto blanks and blanked again, in an ordinary crafting grid. */
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FilterCopyRecipe>> FILTER_COPY =
             RECIPE_SERIALIZERS.register("filter_copy", () -> new SimpleCraftingRecipeSerializer<>(FilterCopyRecipe::new));
+
+    /** A Flux Rack and crystals in a crafting grid (recipe/RackCrystalsRecipe). */
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<RackCrystalsRecipe>> RACK_CRYSTALS =
+            RECIPE_SERIALIZERS.register("rack_crystals", () -> new SimpleCraftingRecipeSerializer<>(RackCrystalsRecipe::new));
 
     /** A hatch crafted into another hatch, keeping what it carried (recipe/HatchRecipe). */
     public static final DeferredHolder<RecipeSerializer<?>, HatchRecipe.ShapedSerializer> HATCH_SHAPED =

@@ -101,11 +101,25 @@ public final class HatchItemView implements IItemHandler {
         return total;
     }
 
+    /** Whether any hatch's Filter lets this one in. */
+    public boolean lets(ItemStack sample) {
+        for (HatchBlockEntity hatch : hatches) {
+            if (!hatch.isRemoved() && hatch.lets(sample)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** How many more of this could go in right now: empty slots and slots already holding the same. */
     public int roomFor(ItemStack sample) {
         long room = 0;
         for (int slot = 0; slot < getSlots(); slot++) {
             ItemStack held = getStackInSlot(slot);
+            if (!isItemValid(slot, sample)) {
+                // Its hatch has a Filter that keeps this one out.
+                continue;
+            }
             if (held.isEmpty()) {
                 room += at(slot, 0, (handler, local) -> handler.limitFor(local, sample));
             } else if (ItemStack.isSameItemSameComponents(held, sample)) {

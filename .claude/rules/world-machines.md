@@ -49,7 +49,12 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   source away, and it asks the claim. Gates: `PumpTests.aPoolThatWouldRunDryIsLeftAlone`,
   `PumpTests.pumpAsksNobody`, `PumpTests.drainTakesNothingItsPlacerMayNotTake`.
 - **The Harvester sows out of the harvest, in the same tick** (`HarvesterTests.whatIsRipeIsCutAndSownAgainOutOfTheHarvest`),
-  and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`).
+  and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`). What belongs to a
+  tree is `TreeFeller`'s to say, for the Arc Cutter too: read from the leaves down, so a house against the trunk stays,
+  and every step but straight up and down is one of the four that wood in the leaves takes with it. Gates:
+  `GearTests.aCutterBringsDownEveryKindOfTreeWhole`, `GearTests.aHouseAgainstATreeStaysWhenTheTreeGoes`,
+  `GearTests.aWallAtATrunkOfFourAndAFloorAroundAFootStay`, `GearTests.aRoofAndAThickWallGoNoFartherThanABranch`,
+  `GearTests.aBeamThroughTheLeavesGoesAShortWayWithTheTree`, `GearTests.aPostUnderABranchGoesWithTheTree`.
 - **An arc never strikes a player, a tame, a young or a named mob**, whatever the button says. Gate:
   `ArcPylonTests.itStrikesOnlyWhomItsButtonSays`.
 - **An arc has no attacker**: the damage names nobody, and the kill is the placer's through `lastHurtByPlayer`. With the

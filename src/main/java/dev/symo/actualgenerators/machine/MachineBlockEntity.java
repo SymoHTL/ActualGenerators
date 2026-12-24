@@ -49,7 +49,7 @@ import java.util.function.LongSupplier;
  * calls {@link #wake()}.
  */
 public abstract class MachineBlockEntity extends BlockEntity {
-    private static final String KEY_ENERGY = "Energy";
+    protected static final String KEY_ENERGY = "Energy";
     private static final String KEY_UPGRADES = "Upgrades";
     private static final String KEY_TIER = "Tier";
     private static final String KEY_SIDES = "Sides";

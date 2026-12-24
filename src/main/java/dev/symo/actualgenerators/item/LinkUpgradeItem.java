@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -88,7 +89,7 @@ public class LinkUpgradeItem extends Item {
         held.shrink(moved);
         level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.7F, 1.4F);
         player.displayClientMessage(Component.translatable("item.actualgenerators.upgrade.installed",
-                moved, upgrades.getStackInSlot(slot).getCount(), upgrades.getSlotLimit(slot)), true);
+                Numbers.sent(moved), Numbers.sent(upgrades.getStackInSlot(slot).getCount()), Numbers.sent(upgrades.getSlotLimit(slot))), true);
         return InteractionResult.CONSUME;
     }
 

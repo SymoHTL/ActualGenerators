@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.AmountExpression;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.DialogText;
@@ -42,12 +43,11 @@ public class RateScreen extends Screen {
     @Override
     protected void init() {
         // Where the pieces stand and what they say is DialogText's, where a test measures it.
-        String typed = field == null ? Long.toString(Math.round(calculator.rate())) : field.getValue();
         MachineLayout.Box box = DialogText.RATE_FIELD;
         EditBox made = new EditBox(font, left() + box.x(), top() + box.y(), box.width(), box.height(), getTitle());
         made.setMaxLength(32);
-        made.setValue(typed);
-        made.setCursorPosition(typed.length());
+        made.setValue(field == null ? Numbers.unmarked(Math.round(calculator.rate())) : field.getValue());
+        made.setCursorPosition(made.getValue().length());
         made.setHighlightPos(0);
         made.setResponder(text -> made.setTextColor(INK));
         field = addRenderableWidget(made);

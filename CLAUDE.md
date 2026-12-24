@@ -21,10 +21,11 @@ its file yourself**: nothing loads it then.
 | `.claude/rules/machines.md` | the machine chassis, energy, upgrades, transfer, generators, balance and cost ladders |
 | `.claude/rules/multiblocks.md` | multiblock framework, hatches, Build and Resize, every multiblock, connected textures |
 | `.claude/rules/world-machines.md` | the machines that work an area of the world: Block Shifter, Pump, Harvester, Arc Pylon |
+| `.claude/rules/stores.md` | the Flux Vault, Stratum Tank and Depot, with the Flux Rack, Crate and Flux Glass |
 | `.claude/rules/pads.md` | Logic Pads, networks, filters, labels, movers, AE2 patterns, chemicals |
 | `.claude/rules/windows.md` | menus, screens, buttons, text in boxes, tooltips, holograms |
 | `.claude/rules/recipe-viewer.md` | JEI pages and the multiblock calculator |
-| `.claude/rules/items.md` | Wrench, Linking Tool, Config Card, Flux Crystals, Flux Coupler |
+| `.claude/rules/items.md` | Wrench, Linking Tool, Config Card, Flux Crystals, Flux Coupler, the tools and the Arc Suit |
 | `.claude/rules/saves.md` | saves, frozen ids, config keys, payloads, claims |
 | `.claude/rules/content.md` | datagen, recipes, materials, ores, tags |
 | `.claude/rules/words.md` | names, both languages, README, CHANGELOG, guide |

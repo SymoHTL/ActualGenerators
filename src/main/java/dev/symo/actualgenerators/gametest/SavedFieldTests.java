@@ -472,7 +472,13 @@ public final class SavedFieldTests {
             throws IllegalAccessException {
         Collection<Object> collection = (Collection<Object>) reach.read(holder);
         Object value = othersThan(reach.type(), null).getFirst();
-        collection.add(value);
+        // Four cells are four cells: a list of a fixed length holds the value in its first place instead.
+        List<Object> fixed = collection instanceof net.minecraft.core.NonNullList<?> && !canGrow(collection)
+                ? (List<Object>) collection : null;
+        Object before = fixed == null ? null : fixed.set(0, value);
+        if (fixed == null) {
+            collection.add(value);
+        }
         try {
             BlockEntity copy = reload(entity, registries);
             if (copy == null) {
@@ -487,7 +493,22 @@ public final class SavedFieldTests {
         } catch (RuntimeException e) {
             return "the save throws with one more " + value + ": " + e;
         } finally {
-            collection.removeIf(each -> each == value);
+            if (fixed == null) {
+                collection.removeIf(each -> each == value);
+            } else {
+                fixed.set(0, before);
+            }
+        }
+    }
+
+    private static boolean canGrow(Collection<Object> collection) {
+        try {
+            Object more = collection.iterator().next();
+            collection.add(more);
+            ((List<Object>) collection).removeLast();
+            return true;
+        } catch (UnsupportedOperationException | java.util.NoSuchElementException e) {
+            return !(e instanceof UnsupportedOperationException);
         }
     }
 

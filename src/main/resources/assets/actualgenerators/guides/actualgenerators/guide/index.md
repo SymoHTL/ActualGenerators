@@ -27,6 +27,8 @@ lives. What a pack or another mod can change is on one page, [For pack makers](p
 - [The Resonance Crusher](resonance-crusher.md): frequency-tuned ore processing.
 - [World Machines](world-machines.md): the Block Shifter, the Pump, the Harvester and the Arc Pylon, each in a box you set.
 - [Storing energy](energy-storage.md): the Surge Bank, Flux Crystals, the Crystal Charger and the Flux Coupler.
+- [Stores](stores.md): the Flux Vault for FE, the Stratum Tank for fluids and the Depot for items, built of racks, glass and Crates.
+- [Tools and the Arc Suit](tools-and-suit.md): the Tuning Drill, the Arc Cutter, the Arc Caster and armour, all run by a Flux Crystal.
 - [Logic Pads](logic-pads.md): wireless items, fluids and energy. Two clicks to a working link.
 - [For pack makers](pack-makers.md): the config files, the recipe types, the tags, and what another mod's block has to offer.
 

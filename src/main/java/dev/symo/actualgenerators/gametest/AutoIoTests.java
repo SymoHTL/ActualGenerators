@@ -93,7 +93,8 @@ public final class AutoIoTests {
                             "a click on the hatch opens the hatch's own window, but " + player.containerMenu.getClass().getSimpleName());
                     HatchMenu window = (HatchMenu) player.containerMenu;
                     helper.assertTrue(window.formed(), "which knows a box stands behind it");
-                    helper.assertValueEqual(window.machine().items().getSlots(), window.slots.size() - 36, "and shows the hatch's own slots");
+                    helper.assertValueEqual(window.slots.size() - 36, window.machine().items().getSlots() + 1,
+                            "and shows the hatch's own slots and the one for its Filter");
                     helper.assertTrue(window.hasSideConfig() && window.sidePanelOpenAtStart(), "and shows the side panel at once");
                     helper.assertTrue(window.showsAutoToggle(false) && !window.showsAutoToggle(true),
                             "with the IN toggle and not the OUT one: an input hatch can only pull");

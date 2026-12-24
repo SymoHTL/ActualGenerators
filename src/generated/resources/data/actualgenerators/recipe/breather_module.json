@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "G": {
+      "item": "actualgenerators:reactor_glass"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "GBG",
+    "P P"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:breather_module"
+  }
+}

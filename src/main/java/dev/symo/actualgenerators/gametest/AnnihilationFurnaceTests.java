@@ -1,61 +1,54 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
-import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
-
-import net.minecraft.gametest.framework.GameTestAssertException;
-
-import net.minecraft.world.inventory.AbstractContainerMenu;
-
-import net.minecraft.world.MenuProvider;
-
-import java.util.function.Consumer;
-
-import net.neoforged.neoforge.event.level.BlockEvent;
-
-import net.neoforged.neoforge.common.NeoForge;
-
-import net.minecraft.world.phys.Vec3;
-
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Flask;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -1171,6 +1164,91 @@ public final class AnnihilationFurnaceTests {
                 .thenExecuteAfter(MultiblockControllerBlockEntity.TICKS_PER_WALK + 1, () ->
                         helper.assertValueEqual(furnace(helper, controller).planBlocked(), 0,
                                 "and the press that waited is answered once a walk comes back"))
+                .thenSucceed();
+    }
+
+    /**
+     * Two players at one controller, both past its budget: each press is answered, in the order they came. Until
+     * 2026-12-24 the controller kept one waiting press for everybody, and the second player's threw the first one's
+     * away without a word. And a Build that waited does not stop the build that started before its turn came.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void everyPlayersWaitingPressIsAnswered(GameTestHelper helper) {
+        ServerPlayer first = LogicPadTests.testPlayer(helper, "ag-first");
+        ServerPlayer second = LogicPadTests.testPlayer(helper, "ag-second");
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER.above(), WIDTH);
+        int answered = 2 * MultiblockControllerBlockEntity.TICKS_PER_WALK + 2;
+        Runnable bothPress = () -> {
+            for (int press = 0; press < MultiblockControllerBlockEntity.WALKS_AT_ONCE; press++) {
+                press(helper, first, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+            }
+            press(helper, first, controller);
+            press(helper, second, controller);
+            helper.assertTrue(!furnace(helper, controller).isBuilding(), "both presses wait");
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get());
+                    // Wide enough that its build is still going when the second press has its turn.
+                    furnace(helper, controller).setPreviewSize(Extent.WIDTH, 5);
+                    furnace(helper, controller).setPreviewSize(Extent.DEPTH, 5);
+                    for (ServerPlayer player : List.of(first, second)) {
+                        player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    }
+                })
+                .thenExecuteAfter(2, bothPress)
+                .thenExecuteAfter(answered, () -> {
+                    // Neither carries a casing: a build starts, says so and ends for want of blocks.
+                    helper.assertTrue(!LogicPadTests.heard(first).isEmpty(), "the first player's waiting Build was never answered");
+                    helper.assertTrue(!LogicPadTests.heard(second).isEmpty(), "the second player's waiting Build was never answered");
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "nothing is built out of two empty bags");
+                    first.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 150));
+                })
+                .thenExecuteAfter(MultiblockControllerBlockEntity.WALKS_AT_ONCE * MultiblockControllerBlockEntity.TICKS_PER_WALK, bothPress)
+                .thenExecuteAfter(answered, () -> {
+                    helper.assertTrue(!LogicPadTests.heard(first).contains("message.actualgenerators.build.stopped")
+                            && !LogicPadTests.heard(second).contains("message.actualgenerators.build.stopped"),
+                            "the second player's waiting Build stopped the build of the first");
+                    helper.assertTrue(LogicPadTests.heard(second).contains("message.actualgenerators.build.already"),
+                            "the second player is not told why the press does nothing: " + LogicPadTests.heard(second));
+                })
+                .thenExecuteAfter(20, () -> helper.assertTrue(furnace(helper, controller).isFormed(),
+                        "the first player's build goes on to its end; the first player was told " + LogicPadTests.heard(first)
+                                + ", the second " + LogicPadTests.heard(second)))
+                .thenSucceed();
+    }
+
+    /** Who has walked off, left the world or died before the turn comes starts nothing: no walk over the box, no "Building". */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aWaitingPressOfSomebodyWhoLeftStartsNothing(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-walked");
+        ServerPlayer travelled = LogicPadTests.testPlayer(helper, "ag-travelled");
+        ServerPlayer dead = LogicPadTests.testPlayer(helper, "ag-dead");
+        ServerLevel elsewhere = helper.getLevel().getServer().getLevel(Level.NETHER);
+        helper.assertTrue(elsewhere != null, "the rig: this server has no second dimension");
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER.above(), WIDTH);
+        Vec3 beside = helper.absoluteVec(Vec3.atCenterOf(controller));
+        helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get());
+        List<ServerPlayer> all = List.of(player, travelled, dead);
+        all.forEach(one -> one.setPos(beside));
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    for (int press = 0; press < MultiblockControllerBlockEntity.WALKS_AT_ONCE; press++) {
+                        press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    }
+                    for (ServerPlayer one : all) {
+                        press(helper, one, controller);
+                        helper.assertTrue(LogicPadTests.heard(one).isEmpty(), "the rig: every Build waits");
+                    }
+                    player.setPos(beside.add(500, 0, 0));
+                    travelled.setServerLevel(elsewhere);
+                    dead.setHealth(0);
+                })
+                .thenExecuteAfter(3 * MultiblockControllerBlockEntity.TICKS_PER_WALK + 2, () -> helper.assertValueEqual(
+                        all.stream().map(LogicPadTests::heard).toList(),
+                        List.of(List.of("message.actualgenerators.build.outOfReach"),
+                                List.of("message.actualgenerators.build.outOfReach"), List.of()),
+                        "what who walked off, who left the world and who died hear of the Build that waited"))
                 .thenSucceed();
     }
 

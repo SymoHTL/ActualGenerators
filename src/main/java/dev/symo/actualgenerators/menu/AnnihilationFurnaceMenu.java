@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
 import net.minecraft.network.chat.Component;
@@ -166,7 +167,7 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
         // The size in the middle: the progress arrow stands in that row and leaves it the least
         // room, and a size is the shortest of the three.
         return List.of(
-                Component.translatable("gui.actualgenerators.multiblock.batch", batch()),
+                Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())),
                 Component.literal(structure.describe()),
                 rate > 0
                         ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
@@ -190,8 +191,8 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
         }
         int heat = heatPermille();
         // A figure, never a second reason: a cold furnace reads "Heat 0%" and the status line says "No heat".
-        lines.add(new TextLine(HEAT_LINE, Component.translatable("gui.actualgenerators.furnace.heat", (heat + 5) / 10)));
-        Component load = Component.translatable("gui.actualgenerators.furnace.load", held(), batch());
+        lines.add(new TextLine(HEAT_LINE, Component.translatable("gui.actualgenerators.furnace.heat", Numbers.grouped((heat + 5) / 10))));
+        Component load = Component.translatable("gui.actualgenerators.furnace.load", Numbers.grouped(held()), Numbers.grouped(batch()));
         // Red warns of a furnace that works and pays less; one that stands still says why on its status line.
         lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000 && halt() == Halt.NONE
                 ? load.copy().withStyle(style -> style.withColor(BAD_COLOUR))

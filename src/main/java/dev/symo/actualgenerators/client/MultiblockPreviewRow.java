@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.MachineLayout;
@@ -71,6 +72,7 @@ final class MultiblockPreviewRow {
      * changes and once a second, never per frame.
      */
     private List<MultiblockControllerBlockEntity.Need> needs = List.of();
+    private MultiblockControllerBlockEntity.@Nullable Filling filling;
     private @Nullable MultiblockPreview.Size needsFor;
     private long needsUntil;
 
@@ -158,16 +160,16 @@ final class MultiblockPreviewRow {
         lines.add(Component.translatable(formed ? "gui.actualgenerators.multiblock.resize" : "gui.actualgenerators.multiblock.build"));
         int left = menu.buildLeft();
         lines.add(left > 0
-                ? Component.translatable("gui.actualgenerators.multiblock.build.left", left)
+                ? Component.translatable("gui.actualgenerators.multiblock.build.left", Numbers.grouped(left))
                         .withStyle(ChatFormatting.GRAY)
                 : Component.translatable(formed ? "gui.actualgenerators.multiblock.resize.hint" : "gui.actualgenerators.multiblock.build.hint")
                         .withStyle(ChatFormatting.GRAY));
         if (menu.buildBlocked() > 0) {
-            lines.add(Component.translatable("gui.actualgenerators.multiblock.build.blocked", menu.buildBlocked())
+            lines.add(Component.translatable("gui.actualgenerators.multiblock.build.blocked", Numbers.grouped(menu.buildBlocked()))
                     .withStyle(ChatFormatting.DARK_RED));
         }
         if (menu.buildRefused() > 0) {
-            lines.add(Component.translatable("gui.actualgenerators.multiblock.build.refused", menu.buildRefused())
+            lines.add(Component.translatable("gui.actualgenerators.multiblock.build.refused", Numbers.grouped(menu.buildRefused()))
                     .withStyle(ChatFormatting.DARK_RED));
         }
         if (!formed || menu.rebuildWanted()) {
@@ -188,10 +190,13 @@ final class MultiblockPreviewRow {
         MultiblockPreview.Size size = size();
         if (!size.equals(needsFor) || now >= needsUntil || now < needsUntil - NEEDS_KEPT) {
             needs = menu.machine().needs(size.width(), size.height(), size.depth());
+            filling = menu.machine().filling(size.width(), size.height(), size.depth());
             needsFor = size;
             needsUntil = now + NEEDS_KEPT;
         }
-        return MultiblockControllerMenu.needLines(needs, minecraft.player);
+        List<Component> lines = new java.util.ArrayList<>(MultiblockControllerMenu.needLines(needs, minecraft.player));
+        lines.addAll(MultiblockControllerMenu.fillingLines(filling, minecraft.player));
+        return lines;
     }
 
     /**
@@ -319,9 +324,9 @@ final class MultiblockPreviewRow {
             if (Chrome.isOver(mouseX, mouseY, left, top, stepperBox(extent))) {
                 graphics.renderTooltip(font, lines(
                         Component.translatable("gui.actualgenerators.multiblock." + extent.name().toLowerCase(Locale.ROOT),
-                                menu.previewSize(extent), menu.sliderMin(extent), menu.sliderMax(extent)),
+                                Numbers.grouped(menu.previewSize(extent)), Numbers.grouped(menu.sliderMin(extent)), Numbers.grouped(menu.sliderMax(extent))),
                         Component.translatable("gui.actualgenerators.multiblock.stepper.hint",
-                                menu.sizeStep(extent), 4 * menu.sizeStep(extent)).withStyle(ChatFormatting.GRAY)),
+                                Numbers.grouped(menu.sizeStep(extent)), Numbers.grouped(4 * menu.sizeStep(extent))).withStyle(ChatFormatting.GRAY)),
                         mouseX, mouseY);
                 return true;
             }

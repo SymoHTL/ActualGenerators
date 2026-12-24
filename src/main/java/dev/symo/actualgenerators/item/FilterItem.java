@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.ChemicalStore;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -185,7 +186,7 @@ public class FilterItem extends Item {
         }
         Component said;
         if (added > 0) {
-            said = Component.translatable("item.actualgenerators.filter.took", added, after.size(), FilterContents.MAX_ENTRIES);
+            said = Component.translatable("item.actualgenerators.filter.took", Numbers.sent(added), Numbers.sent(after.size()), Numbers.sent(FilterContents.MAX_ENTRIES));
             level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6F, 1.4F);
         } else if (empty) {
             said = Component.translatable(level.getBlockEntity(pos) instanceof LogicPadBlockEntity
@@ -193,7 +194,7 @@ public class FilterItem extends Item {
                     : "item.actualgenerators.filter.took_nothing").withStyle(ChatFormatting.RED);
         } else if (after.size() >= FilterContents.MAX_ENTRIES) {
             said = Component.translatable(Counted.key("item.actualgenerators.filter.full", FilterContents.MAX_ENTRIES),
-                    FilterContents.MAX_ENTRIES).withStyle(ChatFormatting.RED);
+                    Numbers.sent(FilterContents.MAX_ENTRIES)).withStyle(ChatFormatting.RED);
         } else {
             said = Component.translatable("item.actualgenerators.filter.has_all");
         }
@@ -223,7 +224,7 @@ public class FilterItem extends Item {
         tooltip.add(contents.isBlank()
                 ? Component.translatable("item.actualgenerators.filter.blank").withStyle(ChatFormatting.GRAY)
                 : Component.translatable("item.actualgenerators.filter.summary",
-                contents.count(true), contents.count(false)).withStyle(ChatFormatting.GRAY));
+                Numbers.sent(contents.count(true)), Numbers.sent(contents.count(false))).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.filter.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

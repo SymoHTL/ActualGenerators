@@ -90,8 +90,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   the player** (`BUTTON_REBUILD_PLAN` 502 → `planRebuild`, synced as `DATA_PLAN_DOWN/UP/
   BLOCKED`, sent when the popover opens and after every step; every walk a press makes, Build,
   Resize and Plan, comes out of the controller's budget of `WALKS_AT_ONCE` 8 with one back every
-  `TICKS_PER_WALK` 5, and a press past it waits and is answered then, a Plan never pushing out a
-  waiting Build or Resize, 2026-12-12): the popover reads "25 down, 97
+  `TICKS_PER_WALK` 5, and a press past it waits and is answered then, one press for each player in
+  the order they came (one for all until 2026-12-24, when a second player's press threw the
+  first one's away), a Plan never pushing out the same player's waiting Build or Resize; a
+  waiting Build whose turn comes while something is being built says "It is being built
+  already", 2026-12-12): the popover reads "25 down, 97
   up", or in red "17 in the way, clear first", and `startRebuild` REFUSES while anything foreign
   stands in the new footprint (a structure taken apart round a block it cannot form round is a
   structure lost; Symo: "it also didnt inform me about the blocks in the way and just started

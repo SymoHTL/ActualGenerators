@@ -100,8 +100,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int COSTS_COLOUR = 0xA02020;
     public static final int MUTED_COLOUR = 0x707070;
     private static final int PLAYER_INVENTORY_X = 8;
-    private static final int PLAYER_INVENTORY_Y = 112;
-    private static final int HOTBAR_Y = 170;
+    /** The player's slots stand this far above the window's lower edge, however tall it is. */
+    private static final int PLAYER_INVENTORY_UP = 82;
+    private static final int HOTBAR_UP = 24;
 
     protected final T machine;
     protected final ContainerData data;
@@ -254,14 +255,14 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** What the tier slot's tooltip says a tier buys this machine. */
     public List<Component> tierEffects(MachineTier tier) {
         return List.of(Component.translatable("gui.actualgenerators.tier.speed", Numbers.multiplier(tier.speedMultiplier())),
-                Component.translatable("gui.actualgenerators.tier.batch", tier.batchMultiplier()));
+                Component.translatable("gui.actualgenerators.tier.batch", Numbers.grouped(tier.batchMultiplier())));
     }
 
     /** An upgrade row's lines with {@code installed} of its type fitted. */
     public List<Component> upgradeLines(UpgradeType type, int installed, int max) {
         List<Component> lines = new ArrayList<>(MachineLayout.UPGRADE_ROW_LINES);
         lines.add(Component.translatable("gui.actualgenerators.upgrades.row",
-                Component.translatable("gui.actualgenerators.upgrades.type." + type.name().toLowerCase(java.util.Locale.ROOT)), installed, max));
+                Component.translatable("gui.actualgenerators.upgrades.type." + type.name().toLowerCase(java.util.Locale.ROOT)), Numbers.grouped(installed), Numbers.grouped(max)));
         if (installed <= 0) {
             lines.add(nothingFitted());
             return lines;
@@ -304,7 +305,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     /** The price of running hot: a consumer pays it in power drawn, a generator in yield an item. */
     private Component priceOfSpeed(MachineTuning tuning, double speed) {
         return isGenerator()
-                ? costs("yield", String.valueOf(Math.round(tuning.generatorEfficiency(speed) * 100)))
+                ? costs("yield", Numbers.grouped(Math.round(tuning.generatorEfficiency(speed) * 100)))
                 : costs("power", Numbers.multiplier(tuning.energyCostMultiplier(speed)));
     }
 
@@ -426,15 +427,24 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         }
     }
 
+    /**
+     * How tall the window is. A constant, asked while the menu is still being made: a window that
+     * shows more than fits in {@link MachineLayout#HEIGHT} says so here, and its slots, its
+     * "Inventory" and its status line move down with it.
+     */
+    public int windowHeight() {
+        return MachineLayout.HEIGHT;
+    }
+
     private void addPlayerInventory(Inventory playerInventory) {
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(playerInventory, column + row * 9 + 9,
-                        PLAYER_INVENTORY_X + column * 18, PLAYER_INVENTORY_Y + row * 18));
+                        PLAYER_INVENTORY_X + column * 18, windowHeight() - PLAYER_INVENTORY_UP + row * 18));
             }
         }
         for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(playerInventory, column, PLAYER_INVENTORY_X + column * 18, HOTBAR_Y));
+            addSlot(new Slot(playerInventory, column, PLAYER_INVENTORY_X + column * 18, windowHeight() - HOTBAR_UP));
         }
     }
 
@@ -700,7 +710,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         }
         Halt halt = halt();
         if (halt != Halt.NONE) {
-            boxed.add(new TextLine(MachineLayout.STATUS,
+            boxed.add(new TextLine(MachineLayout.status(windowHeight()),
                     halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR))));
         }
         return boxed;
@@ -841,7 +851,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             return true;
         }
         if (id == BUTTON_TANK) {
-            return hasTank() && moveFluidThroughCursor(player);
+            IFluidHandler tank = machine.fluidsForSide(null);
+            return hasTank() && tank != null && moveFluidThroughCursor(player, tank, tank);
         }
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;
@@ -880,16 +891,15 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * it in the player's inventory, or drops it, like a bucket on the block does. The cursor is
      * replaced by the server's answer; nothing is guessed on the client.
      */
-    private boolean moveFluidThroughCursor(Player player) {
-        IFluidHandler tank = machine.fluidsForSide(null);
+    protected final boolean moveFluidThroughCursor(Player player, IFluidHandler from, IFluidHandler into) {
         ItemStack carried = getCarried();
-        if (tank == null || carried.isEmpty() || carried.getCapability(Capabilities.FluidHandler.ITEM) == null) {
+        if (carried.isEmpty() || carried.getCapability(Capabilities.FluidHandler.ITEM) == null) {
             return false;
         }
         IItemHandler inventory = new PlayerMainInvWrapper(player.getInventory());
-        FluidActionResult result = FluidUtil.tryFillContainerAndStow(carried, tank, inventory, Integer.MAX_VALUE, player, true);
+        FluidActionResult result = FluidUtil.tryFillContainerAndStow(carried, from, inventory, Integer.MAX_VALUE, player, true);
         if (!result.isSuccess()) {
-            result = FluidUtil.tryEmptyContainerAndStow(carried, tank, inventory, Integer.MAX_VALUE, player, true);
+            result = FluidUtil.tryEmptyContainerAndStow(carried, into, inventory, Integer.MAX_VALUE, player, true);
         }
         if (!result.isSuccess()) {
             return false;

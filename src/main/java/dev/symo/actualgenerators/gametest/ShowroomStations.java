@@ -86,7 +86,7 @@ import java.util.function.Supplier;
 
 /**
  * The showroom's first two stations ({@code bench/Showroom}; the plants are {@link ShowroomPlants}, the machines
- * that work an area {@link ShowroomWorld}): a base where every other machine of the mod stands, fed and emptied by ONE pad network the way a player's base is, and the Geothermal Tap
+ * that work an area {@link ShowroomWorld}, the stores {@link ShowroomStores}): a base where every other machine of the mod stands, fed and emptied by ONE pad network the way a player's base is, and the Geothermal Tap
  * on a heat pocket, its power on the same network. Built once; from then on nothing of ours
  * feeds, drains, primes or re-lays anything. Neither station declares {@code tick},
  * {@code begin} or {@code opened}, so the bench's upkeep has nothing to run on them
@@ -835,10 +835,12 @@ public final class ShowroomStations {
         Tap tap = new Tap(base);
         ShowroomPlants plants = new ShowroomPlants(base);
         ShowroomWorld world = new ShowroomWorld(base);
+        ShowroomStores stores = new ShowroomStores(base);
         ShowroomMods mods = withMods ? new ShowroomMods(base) : null;
         int z = BenchStations.FAR_Z;
         ChunkPos pocket = null;
-        int firstX = (x + base.claim().getX() + BenchStations.MARGIN * 2) >> 4;
+        BlockPos storesColumn = ShowroomStores.originBeside(new BlockPos(x, 0, z), base.claim());
+        int firstX = (storesColumn.getX() + stores.claim().getX() + BenchStations.MARGIN * 2) >> 4;
         for (int step = 0; step < 16 && pocket == null; step++) {
             ChunkPos candidate = new ChunkPos(firstX + step, z >> 4);
             if (hasPocket(level, candidate)) {
@@ -855,6 +857,7 @@ public final class ShowroomStations {
         chunks.addAll(BenchStations.chunksOver(ShowroomPlants.originBeside(new BlockPos(x, 0, z), base.claim()), plants.claim(),
                 BenchStations.MARGIN));
         chunks.addAll(BenchStations.chunksOver(ShowroomWorld.originBeside(new BlockPos(x, 0, z)), world.claim(), BenchStations.MARGIN));
+        chunks.addAll(BenchStations.chunksOver(storesColumn, stores.claim(), BenchStations.MARGIN));
         if (mods != null) {
             chunks.addAll(BenchStations.chunksOver(ShowroomMods.originBeside(new BlockPos(x, 0, z), base.claim()), mods.claim(),
                     BenchStations.MARGIN));
@@ -863,6 +866,7 @@ public final class ShowroomStations {
             if (mods != null) {
                 mods.remove();
             }
+            stores.remove();
             world.remove();
             plants.remove();
             tap.remove();
@@ -880,8 +884,8 @@ public final class ShowroomStations {
 
             @Override
             public void testFailed(GameTestInfo test, GameTestRunner runner) {
-                LOGGER.info("[showroom] at the failure: base: {}; tap: {}; plants: {}; world: {}{}", base.did(), tap.did(), plants.did(),
-                        world.did(), mods == null ? "" : "; mods: " + mods.did());
+                LOGGER.info("[showroom] at the failure: base: {}; tap: {}; plants: {}; world: {}; stores: {}{}", base.did(), tap.did(), plants.did(),
+                        world.did(), stores.did(), mods == null ? "" : "; mods: " + mods.did());
                 end.run();
             }
 
@@ -907,6 +911,7 @@ public final class ShowroomStations {
                     }
                     plants.build(level, ShowroomPlants.originBeside(baseOrigin, base.claim()));
                     world.build(level, ShowroomWorld.originBeside(baseOrigin));
+                    stores.build(level, ShowroomStores.originBeside(baseOrigin, base.claim()));
                     if (mods != null) {
                         mods.build(level, ShowroomMods.originBeside(baseOrigin, base.claim()));
                     }
@@ -919,12 +924,15 @@ public final class ShowroomStations {
             String tapWrong = tap.wrong();
             String plantsWrong = plants.wrong();
             String worldWrong = world.wrong();
+            String storesWrong = stores.wrong();
             String modsWrong = mods == null ? null : mods.wrong();
-            if (baseWrong != null || tapWrong != null || plantsWrong != null || worldWrong != null || modsWrong != null) {
+            if (baseWrong != null || tapWrong != null || plantsWrong != null || worldWrong != null || storesWrong != null
+                    || modsWrong != null) {
                 throw new GameTestAssertException("showroom: base: " + (baseWrong == null ? "all seen" : baseWrong)
                         + " / tap: " + (tapWrong == null ? "all seen" : tapWrong)
                         + " / plants: " + (plantsWrong == null ? "all seen" : plantsWrong)
                         + " / world: " + (worldWrong == null ? "all seen" : worldWrong)
+                        + " / stores: " + (storesWrong == null ? "all seen" : storesWrong)
                         + (mods == null ? "" : " / mods: " + (modsWrong == null ? "all seen" : modsWrong)));
             }
         });
@@ -943,6 +951,7 @@ public final class ShowroomStations {
                     LOGGER.info("[showroom] tap: {}", tap.did());
                     LOGGER.info("[showroom] plants: {}", plants.did());
                     LOGGER.info("[showroom] world: {}", world.did());
+                    LOGGER.info("[showroom] stores: {}", stores.did());
                     if (mods != null) {
                         LOGGER.info("[showroom] mods: {}", mods.did());
                     }
@@ -957,7 +966,8 @@ public final class ShowroomStations {
      * of the showroom may declare one.
      */
     static void assertNothingIsFedByCode() {
-        for (Class<?> station : List.of(Base.class, Tap.class, ShowroomPlants.class, ShowroomWorld.class, ShowroomMods.class)) {
+        for (Class<?> station : List.of(Base.class, Tap.class, ShowroomPlants.class, ShowroomWorld.class, ShowroomStores.class,
+                ShowroomMods.class)) {
             for (Method method : station.getDeclaredMethods()) {
                 if (List.of("tick", "begin", "opened").contains(method.getName())) {
                     throw new GameTestAssertException(station.getSimpleName() + " declares " + method.getName()

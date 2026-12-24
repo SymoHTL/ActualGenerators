@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -150,7 +151,7 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
             lines.add(Component.translatable("gui.actualgenerators.blast.fire.lit"));
         }
         lines.add(Component.literal(structure.describe()));
-        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", batch()));
+        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())));
         return lines;
     }
 

@@ -2,11 +2,14 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
@@ -21,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -461,6 +465,30 @@ public final class ElectricBlastFurnaceTests {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** A hatch in a coil's place would bring the furnace down: the crouched swap leaves the coil and says so. */
+    @GameTest(template = ARENA)
+    public static void aHatchGoesIntoNoCoilOfAStandingFurnace(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos coil = CORNER.offset(0, 2, 1);
+        ItemStack hatches = ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NONE).toStack(2);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clear(helper);
+                    MultiblockRigs.buildElectricFurnace(helper, CORNER, 1, ModBlocks.COPPER_HEATING_COIL.get(), pos -> true);
+                })
+                .thenExecuteAfter(3, () -> {
+                    helper.assertTrue(coils(1).contains(coil), "the rig: a coil's spot");
+                    helper.assertValueEqual(furnace(helper, 1).stop(), 1, "stop 1 stands");
+                    player.setItemInHand(InteractionHand.MAIN_HAND, hatches.copy());
+                    LogicPadTests.rightClick(helper, player, coil, true);
+                    helper.assertBlockPresent(ModBlocks.COPPER_HEATING_COIL.get(), coil);
+                    helper.assertValueEqual(LogicPadTests.heard(player), List.of("message.actualgenerators.hatch.not_here"), "what the player is told");
+                    helper.assertValueEqual(player.getMainHandItem().getCount(), 2, "hatches still in hand");
+                })
+                .thenExecuteAfter(3, () -> helper.assertValueEqual(furnace(helper, 1).stop(), 1, "stop 1 stands on"))
+                .thenSucceed();
+    }
 
     /** The room every test here builds in, the arena's floor under it dug out, as a player does before a build. */
     private static void clear(GameTestHelper helper) {

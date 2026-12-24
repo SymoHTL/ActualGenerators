@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.Numbers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -74,7 +75,9 @@ public enum Halt {
     /** A Harvester with nothing ripe in its area. */
     NOTHING_RIPE,
     /** An Arc Pylon with nothing in its area it may strike. */
-    NO_TARGET;
+    NO_TARGET,
+    /** What it makes is kept in by the Filter in every output hatch there is for it. */
+    FILTERED;
 
     private static final Halt[] VALUES = values();
 
@@ -89,6 +92,6 @@ public enum Halt {
 
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
     public MutableComponent line(int number) {
-        return Component.translatable(key(), number);
+        return Component.translatable(key(), Numbers.sent(number));
     }
 }

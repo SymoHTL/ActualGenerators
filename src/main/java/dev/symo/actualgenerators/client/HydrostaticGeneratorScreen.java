@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -25,7 +26,7 @@ public class HydrostaticGeneratorScreen extends GeneratorScreen<HydrostaticGener
     @Override
     protected List<FormattedCharSequence> gaugeTooltip() {
         return List.of(
-                Component.translatable("gui.actualgenerators.depth", menu.column(), menu.maxColumn())
+                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(menu.column()), Numbers.grouped(menu.maxColumn()))
                         .getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.depth.hint").getVisualOrderText());
     }

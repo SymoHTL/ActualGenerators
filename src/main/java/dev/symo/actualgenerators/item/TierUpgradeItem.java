@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -131,12 +132,12 @@ public class TierUpgradeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip",
-                multiplier(tier.speedMultiplier()), tier.batchMultiplier(),
+                multiplier(tier.speedMultiplier()), Numbers.sent(tier.batchMultiplier()),
                 // Per tick, as the pad window's rate line says it (Symo: "in mc everyone cares about /t").
                 PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0),
                 PadWindowText.compact(tier.linkRate(TransferKind.FLUID)),
                 PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip.area", AreaMachineBlockEntity.edge(tier))
+        tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip.area", Numbers.sent(AreaMachineBlockEntity.edge(tier)))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.DARK_GRAY));
     }

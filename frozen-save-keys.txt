@@ -17,6 +17,10 @@ field ChemicalRecipe results
 field ChemicalRecipe ticks
 field ChemicalRecipe vein
 field ChemicalRecipe weight
+field CrateContents count
+field CrateContents each
+field CrateContents item
+field CrateContents shown
 field CrushingRecipe count
 field CrushingRecipe ingredient
 field CrushingRecipe result
@@ -39,6 +43,8 @@ field FilterContents version
 field MachineConfigSnapshot learned
 field MachineConfigSnapshot redstone_mode
 field MachineConfigSnapshot side_modes
+field Tuning block
+field Tuning cut
 key AnnihilationFurnaceBlockEntity Duration
 key AnnihilationFurnaceBlockEntity Heat
 key AnnihilationFurnaceBlockEntity Pending
@@ -75,6 +81,8 @@ key CorrosionCellBlockEntity Input
 key CorrosionCellBlockEntity Output
 key CorrosionCellBlockEntity Processing
 key CorrosionCellBlockEntity Progress
+key CrateBlockEntity Count
+key CrateBlockEntity Item
 key CrudeBlastFurnaceBlockEntity Charge
 key CrudeBlastFurnaceBlockEntity Duration
 key CrudeBlastFurnaceBlockEntity Fuel
@@ -106,11 +114,14 @@ key EnergyInjectorBlockEntity Network
 key EnergyInjectorBlockEntity NetworkColour
 key EnergyInjectorBlockEntity NetworkName
 key EnergyInjectorBlockEntity Placer
+key FluxRackBlockEntity Cell
+key FluxVaultBlockEntity Crystals
 key GeothermalTapBlockEntity Fee
 key GrowthChamberBlockEntity QuietUntil
 key HarvesterBlockEntity Sapling
 key HatchBlockEntity Controller
 key HatchBlockEntity Emitted
+key HatchBlockEntity Filter
 key HatchBlockEntity Items
 key HatchBlockEntity Mode
 key HatchBlockEntity Tank
@@ -124,6 +135,8 @@ key ImpactDynamoBlockEntity LastFallDistance
 key ImpactDynamoBlockEntity LastImpactEnergy
 key ImpactDynamoBlockEntity Output
 key ImpactDynamoBlockEntity WarmTicks
+key LayeredTank Amount
+key LayeredTank Fluid
 key LinkNetworkManager Channels
 key LinkNetworkManager Colour
 key LinkNetworkManager Dim
@@ -234,6 +247,7 @@ key SpawnerSiphonBlockEntity AverageDelay
 key SpawnerSiphonBlockEntity Rate
 key SpawnerSiphonBlockEntity SpawnCount
 key SpawnerSiphonBlockEntity SpawnerSide
+key StratumTankBlockEntity Fluids
 key TeslaArrayBlockEntity LastSignal
 key TeslaArrayBlockEntity NextSeed
 key TeslaArrayBlockEntity SeedMode

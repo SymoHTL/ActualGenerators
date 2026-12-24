@@ -4,15 +4,16 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Need;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Choice;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
@@ -35,6 +36,7 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -356,6 +358,85 @@ public final class MultiblockPlanTests {
             helper.assertValueEqual(stood[0], all.size(), "controllers built and resized out of their lists");
             // A tap's plate only grows; a box gives its old walls back.
             helper.assertTrue(handedBack[0] >= 4, "controllers whose list counts what a resize hands back, only " + handedBack[0]);
+        }).thenSucceed();
+    }
+
+    /**
+     * A crouched click with a hatch the machine has no use for, on a wall of the standing box, for
+     * every controller of the mod and every kind of hatch it does not take: the wall stays, the
+     * hatch stays in the hand and the player is told why. The swap went through, and one wrong
+     * hatch took the whole structure down (the judge, 2026-12-23). Mutation: no {@code acceptsHatch}
+     * in {@code whoTakesNoHatchAt}.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1000)
+    public static void aHatchTheMachineHasNoUseForIsRefused(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        GameTestSequence sequence = helper.startSequence();
+        List<HatchBlock> hatches = new ArrayList<>(ModBlocks.allHatches().stream().map(hatch -> hatch.get())
+                .filter(hatch -> hatch.tier() == MachineTier.NONE).toList());
+        hatches.add(ModBlocks.REDSTONE_HATCH.get());
+        List<String> wrong = new ArrayList<>();
+        int[] refused = {0};
+        for (MultiblockPlan each : MultiblockPlan.all()) {
+            MultiblockPlan plan = each.sizes().get(0);
+            Structure box = plan.box();
+            BlockPos at = CORNER.subtract(box.min());
+            BlockPos far = CORNER.offset(box.sizeX() - 1, box.sizeY() - 1, box.sizeZ() - 1);
+            String name = BuiltInRegistries.BLOCK.getKey(plan.block()).getPath();
+            sequence.thenExecute(() -> {
+                        for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                            Block wanted = plan.blockAt(box, pos);
+                            if (wanted != plan.block()) {
+                                helper.setBlock(at.offset(pos), wanted == null ? Blocks.AIR : wanted);
+                            }
+                        }
+                        helper.setBlock(at, plan.block().defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
+                    })
+                    .thenExecuteAfter(4, () -> {
+                        MultiblockControllerBlockEntity standing = controller(helper, at);
+                        helper.assertTrue(standing.isFormed(), "the rig: the " + name + " stands");
+                        Structure stands = standing.structure();
+                        BlockPos spot = null;
+                        for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
+                            Block there = helper.getBlockState(pos).getBlock();
+                            if (!pos.equals(at) && !(there instanceof HatchBlock)
+                                    && standing.requirementAt(stands.min(), stands.max(), helper.absolutePos(pos))
+                                    == MultiblockControllerBlockEntity.Requirement.SHELL) {
+                                spot = pos.immutable();
+                            }
+                        }
+                        helper.assertTrue(spot != null, "the rig: a wall of the " + name + " a hatch may sit in");
+                        Block wall = helper.getBlockState(spot).getBlock();
+                        for (HatchBlock hatch : hatches) {
+                            if (standing.acceptsHatch(hatch.kind(), hatch.direction())) {
+                                continue;
+                            }
+                            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(hatch));
+                            int told = LogicPadTests.heard(player).size();
+                            LogicPadTests.rightClick(helper, player, spot, true);
+                            List<String> heard = LogicPadTests.heard(player);
+                            if (!helper.getBlockState(spot).is(wall) || player.getMainHandItem().getCount() != 1) {
+                                wrong.add(name + " let " + BuiltInRegistries.BLOCK.getKey(hatch).getPath() + " into its wall");
+                                helper.setBlock(spot, wall);
+                            } else if (!heard.subList(told, heard.size()).equals(List.of("message.actualgenerators.hatch.not_this_kind"))) {
+                                wrong.add(name + " refused " + BuiltInRegistries.BLOCK.getKey(hatch).getPath() + " and said "
+                                        + heard.subList(told, heard.size()));
+                            }
+                            refused[0]++;
+                        }
+                    })
+                    .thenExecuteAfter(4, () -> {
+                        if (!controller(helper, at).isFormed()) {
+                            wrong.add(name + " no longer stands");
+                        }
+                        for (BlockPos pos : BlockPos.betweenClosed(CORNER, far)) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                    });
+        }
+        sequence.thenExecute(() -> {
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
+            helper.assertTrue(refused[0] >= 20, "hatches refused over the whole mod, only " + refused[0]);
         }).thenSucceed();
     }
 

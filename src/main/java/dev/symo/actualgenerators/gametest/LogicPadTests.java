@@ -3515,11 +3515,58 @@ public final class LogicPadTests {
         return testPlayer(helper, name, 0);
     }
 
+    /**
+     * The name every test player's advancements and statistics are kept under. The server looks them up in the
+     * player's constructor and never lets them go: with one set for each of a thousand players the run among
+     * the pack's mods ran out of five gigabytes (2026-12-23).
+     */
+    private static final UUID RECORDS = UUID.randomUUID();
+
+    /** See {@link #RECORDS}: what a run costs in memory does not grow with the number of players its tests make. */
+    @GameTest(template = EMPTY)
+    public static void testPlayersShareTheirRecords(GameTestHelper helper) {
+        ServerPlayer one = testPlayer(helper, "ag-one");
+        ServerPlayer other = testPlayer(helper, "ag-other");
+        helper.assertTrue(!one.getUUID().equals(other.getUUID()), "two test players are two players");
+        helper.assertTrue(one.getAdvancements() == other.getAdvancements() && one.getStats() == other.getStats(),
+                "and keep one set of advancements and statistics between them");
+        helper.succeed();
+    }
+
+    /**
+     * A line the server sends says its numbers through {@code Numbers.sent}, which leaves the marks to the client
+     * that reads it. One already written ("1,000") has the server's marks, and a German reads it as one.
+     */
+    private static void assertNoNumberIsWrittenYet(Component message) {
+        if (message.getContents() instanceof TranslatableContents told) {
+            for (Object part : told.getArgs()) {
+                if (part instanceof String text && text.matches("[<+-]?\\d[\\d.,]*[a-zA-Z%]*")) {
+                    throw new GameTestAssertException("the message " + told.getKey() + " brings the number " + text
+                            + " already written: the server's marks, and not those of whoever reads it (Numbers.sent)");
+                }
+                if (part instanceof Component nested) {
+                    assertNoNumberIsWrittenYet(nested);
+                }
+            }
+        }
+        message.getSiblings().forEach(LogicPadTests::assertNoNumberIsWrittenYet);
+    }
+
     /** @param permissionLevel 2 or more makes an operator */
     static ServerPlayer testPlayer(GameTestHelper helper, String name, int permissionLevel) {
         return withAConnection(helper, new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
                 new GameProfile(UUID.randomUUID(), name), ClientInformation.createDefault()) {
             private int windows;
+            private boolean made;
+
+            {
+                made = true;
+            }
+
+            @Override
+            public UUID getUUID() {
+                return made ? super.getUUID() : RECORDS;
+            }
 
             @Override
             protected int getPermissionLevel() {
@@ -3528,6 +3575,7 @@ public final class LogicPadTests {
 
             @Override
             public void displayClientMessage(Component message, boolean actionBar) {
+                assertNoNumberIsWrittenYet(message);
                 if (message.getContents() instanceof TranslatableContents told) {
                     HEARD.computeIfAbsent(getUUID(), id -> new ArrayList<>()).add(told.getKey());
                 }

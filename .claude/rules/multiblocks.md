@@ -54,13 +54,16 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `validate`, `standsBetween`). Gates: `MultiblockPlanTests.theShoppingListIsWhatBuildTakes`,
   `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
 - **A walk over a structure on a press comes out of the controller's budget** (`WALKS_AT_ONCE`,
-  `TICKS_PER_WALK`); a press past it waits and is answered. Gate:
-  `AnnihilationFurnaceTests.aPressThatWalksTheBoxIsAnsweredAtTheControllersPace`.
+  `TICKS_PER_WALK`); a press past it waits, one for each player, and is answered in turn; one whose turn comes
+  while something is being built says so and is dropped, never the build. Gates:
+  `AnnihilationFurnaceTests.aPressThatWalksTheBoxIsAnsweredAtTheControllersPace`,
+  `everyPlayersWaitingPressIsAnswered`, `aWaitingPressOfSomebodyWhoLeftStartsNothing`.
 - **Upgrades**: the Electric Blast Furnace and the plants (Refinery, Chemical Reactor, Growth Chamber,
   Drilling Rig, Particle Collider) take the four upgrade items and no tier; every other controller takes
   none. The slots and their tab are there only while the box stands (`upgradeSlotsShown`, `hasUpgradeTab`).
   Gate: `ElectricBlastFurnaceTests.onlyTheElectricControllersTakeUpgrades`.
-- Controllers have no slots, no tank and no faces that move anything: hatches are the only doors.
+- Controllers have no slots, no tank and no faces that move anything: hatches are the only doors. The one exception is
+  a store, whose front is a door both ways (`.claude/rules/stores.md`).
 
 ## A batch
 
@@ -100,6 +103,17 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `fill`.
 - **A hatch crafted into another keeps what it carries** (`HatchRecipe`). Gate:
   `CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries`.
+- **Every item and fluid hatch has one slot for the pads' Filter**: an input hatch reads its receiving side, an output
+  hatch its sending side, for pipes and hands as for its own pull and push (`HatchBlockEntity.lets`). It is the LAST
+  machine slot of the window. What it keeps out is not on offer when the hatch chooses a recipe to pull for, and a
+  product it keeps in is `Halt.FILTERED`, not a full output (`whyNoRoom`). Gates:
+  `HatchIntakeTests.depotPullsOnlyWhatItUses`, `HatchIntakeTests.aFilterInAnInputHatchLeavesTheOtherRecipesOut`,
+  `HatchIntakeTests.anOutputFilterThatKeepsTheProductInIsNamed`.
+- **A crouched hatch swaps into a standing structure only where it takes one, and only of a kind it has a use for**
+  (`whoTakesNoHatchAt`): the wall stays and the player is told which. Gates:
+  `MultiblockPlanTests.aHatchTheMachineHasNoUseForIsRefused` (every controller, every kind of hatch),
+  `StoreTests.aStandingStoreTakesHatchesInItsFloorAndTopOnly`,
+  `ElectricBlastFurnaceTests.aHatchGoesIntoNoCoilOfAStandingFurnace`.
 - **An item input hatch's own pull takes only what a recipe of its controller uses** (`HatchIntake`, built in
   `buildIntake`): one recipe a pass, whole multiples, one empty slot kept for every ingredient not there yet.
   Pipes, pads and hands put in anything. Gates: `HatchIntakeTests`, with

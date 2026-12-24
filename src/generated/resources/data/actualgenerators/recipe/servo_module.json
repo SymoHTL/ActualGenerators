@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "T": {
+      "item": "minecraft:piston"
+    }
+  },
+  "pattern": [
+    "MTM",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:servo_module"
+  }
+}

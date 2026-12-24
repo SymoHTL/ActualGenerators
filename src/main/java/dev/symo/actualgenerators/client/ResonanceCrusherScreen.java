@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,7 +34,7 @@ public class ResonanceCrusherScreen extends MachineScreen<ResonanceCrusherMenu> 
     protected List<FormattedCharSequence> progressTooltip() {
         List<FormattedCharSequence> lines = new ArrayList<>(super.progressTooltip());
         if (menu.frequency() > 0) {
-            lines.add(Component.translatable("gui.actualgenerators.crusher.batch", menu.batchSize())
+            lines.add(Component.translatable("gui.actualgenerators.crusher.batch", Numbers.grouped(menu.batchSize()))
                     .withStyle(ChatFormatting.GRAY).getVisualOrderText());
             if (!menu.isTuned()) {
                 lines.add(Component.translatable("gui.actualgenerators.crusher.calibrating.hint")

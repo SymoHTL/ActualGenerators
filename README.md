@@ -133,9 +133,10 @@ Every machine in the mod ships with the same chassis:
 
 ### Multiblocks
 
-Ten machines are structures, not blocks, built the way Modern Industrialization and
+Thirteen machines are structures, not blocks, built the way Modern Industrialization and
 Extreme Reactors build theirs: both blast furnaces, the Refinery, the Chemical Reactor, the
-Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace and the Tesla Array, each a controller set into
+Growth Chamber, the Drilling Rig, the Particle Collider, the Geothermal Fissure Tap, the Annihilation Furnace, the Tesla Array
+and the three stores (Flux Vault, Stratum Tank, Depot), each a controller set into
 a shell of its own blocks, facing out, in a shape of the machine's own. The Annihilation Furnace
 is a hollow box of **Extreme Temperature Casing**, three to seven wide and deep and seven to fifteen tall; the tap a plate of its own casing, five to fifteen on a side, with a 3×3
 cap of Machine Casing on top and the controller in the plate's front edge; the Tesla Array a hexagon of
@@ -164,12 +165,13 @@ tick.
   that is another shape says where it stands and what goes where, and the finder, the
   hologram, the guide's scenes and the test rigs all draw from that one answer.
 - **Hatches are the only doors, and every hatch goes one way.** The controller's own faces
-  move nothing. Item, energy and fluid hatches each come as an **input hatch** (navy opening,
+  move nothing, but for the three stores, whose front is a door both ways. Item, energy and fluid hatches each come as an **input hatch** (navy opening,
   arrow in) and an **output hatch** (rust opening, arrow out), plus the **Redstone Hatch**; one
   is crafted into the other on its own, grade and contents kept. They go anywhere the shell goes, as many as
   you like, but only where the controller has something for them: a generator takes no energy
   input hatch, and the hologram frames green only where the hatch in your hand fits. A hatch
-  holds what goes through it, slots or a tank of its own, and never ticks: the controller
+  holds what goes through it, slots or a tank of its own (a store's holds nothing and opens
+  straight into the store), and never ticks: the controller
   gathers from every input hatch and drops into any output hatch, and a pad or a pipe on a
   hatch works whether the box stands or not.
 - **Nothing is scanned.** A casing has no block entity. The controller looks at its box only
@@ -181,21 +183,23 @@ tick.
   press the eye and a hologram of the structure stands round the controller, a ghost of every
   block still to place drawn as itself, orange where a floor wants a fluid, red through walls
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
-  hatch used on a casing while crouching takes its place. The sizes stick with the controller. The guide shows
+  hatch used on a casing while crouching takes its place; one the standing structure has no use
+  for, there or at all, is refused and says so. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
 - **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
   fluid hatches, four of the metal round the rung below (ultimate is a netherite hatch, a
   Nether Star and a Darmstadtium Ingot): an energy hatch lends the buffer FE (a netherite one
   8.192B, and every energy hatch in the wall adds its share), an item hatch has more slots that
   hold more each (a plain one four of a stack, a netherite one twelve of 1,024), a fluid hatch
-  a bigger tank (eight buckets to 4,096). The buffer is the controller's and is never clamped
+  a bigger tank (eight buckets to 4,096). On a store the grade makes no difference. The buffer is the controller's and is never clamped
   away: a rebuild or a lost hatch loses nothing.
 - **A hatch is a machine and is set up like one.** Click it and its own window opens: its slots
   or its tank, the structure's buffer on an energy hatch, and the same side panel every
   machine has: the hatch's six faces relative to how you placed it, the ones looking into the
   structure greyed out, and the IN toggle (on an input hatch) or the OUT toggle (on an output
   one) for whether the hatch moves things itself on the structure's transfer pass; no
-  redstone mode, the toggle is the switch. The **Wrench**, crouched and used on the hatch, flips that toggle
+  redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
+  as well: what may come in, or which product leaves here. The **Wrench**, crouched and used on the hatch, flips that toggle
   without opening anything. Every open face wears a marker. No pipes needed; the controller's
   name at the top of the window is a click away from its window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
@@ -306,6 +310,16 @@ tick.
   the wall there. The leak is the trade — a bank being pushed into or pulled
   out of loses nothing, one sat on a full charge bleeds. Buffer for a spiky
   base, not a vault.
+- **Stores** (multiblocks): **Built.** Cubes of three, five, seven or nine with a floor and a crown of casing, where
+  the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing.
+  - The **Flux Vault** keeps FE in **Flux Racks**, one kind of rack with four cells for Flux Crystals of any metal. A
+    crystal in it holds ten times what it holds in a pocket, and the whole vault doubles with every 200
+    crystals: 81.1 MFE for the smallest full of Lead crystals, 816 TFE for the largest full of
+    Darmstadtium ones.
+  - The **Stratum Tank** keeps up to eight fluids in layers you see through its glass, the heaviest at
+    the bottom, 256 to 87,808 buckets. Every hatch reaches every layer.
+  - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate. An ingot, its block and its
+    nuggets are one kind: blocks go in, nuggets come out. A Crate on its own is a drawer.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
   for **Flux Crystals**: quantized, stackable energy items that expose the
   *standard* FE item capability. There are five, the Lead, the Nickel, the Silver, the
@@ -327,6 +341,11 @@ tick.
   only throughput. A button flips it between filling crystals and emptying them,
   and partly-charged ones are welcome either way, which is how a mixed pile gets
   normalised back into something that stacks.
+- **Tools and the Arc Suit** — **Built.** Three tools and a suit of armour with a slot for a Flux Crystal, which
+  is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
+  **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
+  whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
+  monster to monster; the **Arc Suit** takes five modules (Sight, Breather, Flight, Servo, Damper). Nothing wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory
   charged — tools, armor, any mod's gear that speaks the FE item capability. It holds
@@ -607,7 +626,8 @@ mod's own logic — install what you like.
 
 The game's text is in English and German; the guide is in English. Another language is a
 data provider beside
-`ModGermanLanguageProvider`; the gametests hold it to every line of the English
+`ModGermanLanguageProvider`, with the marks its numbers wear ("1,000.5", "1.000,5") as two
+of its lines; the gametests hold it to every line of the English
 and to the box of every line a window draws.
 
 ## Downloads
