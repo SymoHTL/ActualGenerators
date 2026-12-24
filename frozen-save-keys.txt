@@ -163,6 +163,7 @@ key LinkNetworkManager OwnerName
 key LinkNetworkManager Pads
 key LinkNetworkManager Range
 key LinkNetworkManager Shared
+key LinkNetworkManager Team
 key LinkNetworkManager Unbound
 key LinkNetworkManager X
 key LinkNetworkManager Y

@@ -187,7 +187,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         Chrome.drawLine(graphics, font, left, top,
                 OverviewWindowText.title(overview.name(), overview.pads().size(), overview.injectors().size()));
         LinkNetworkManager.Access access = overview.access();
-        Chrome.drawLine(graphics, font, left, top, OverviewWindowText.owner(access.ownerName(), access.shared()));
+        Chrome.drawLine(graphics, font, left, top, OverviewWindowText.owner(access.ownerName(), access.sharing()));
         Chrome.drawLine(graphics, font, left, top, OverviewWindowText.centre(
                 Mth.floor(overview.center().x), Mth.floor(overview.center().y), Mth.floor(overview.center().z)));
 

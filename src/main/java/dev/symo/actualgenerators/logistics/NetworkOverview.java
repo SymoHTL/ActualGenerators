@@ -26,7 +26,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                               List<LinkNetworkManager.Member> members, ResourceKey<Level> home, Vec3 center,
                               List<Pad> pads, List<Injector> injectors, List<Channel> channels) {
     public static final NetworkOverview EMPTY = new NetworkOverview(new UUID(0, 0), "", 0,
-            new LinkNetworkManager.Access("", false, false), List.of(), Level.OVERWORLD, Vec3.ZERO, List.of(), List.of(), List.of());
+            new LinkNetworkManager.Access("", Sharing.PRIVATE, false), List.of(), Level.OVERWORLD, Vec3.ZERO, List.of(), List.of(), List.of());
 
     private static final StreamCodec<ByteBuf, Vec3> VEC3_STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, vec -> vec.x,

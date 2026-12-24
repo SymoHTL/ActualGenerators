@@ -998,6 +998,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: join this network");
         add("gui.actualgenerators.picker.view", "Overview");
         add("gui.actualgenerators.picker.view.hint", "Click: every pad, injector and channel \u00b7 Joins nothing");
+        add("gui.actualgenerators.picker.rename", "Rename this network");
+        add("gui.actualgenerators.picker.rename.hint", "Click, then type \u00b7 Its pads, colour and settings stay");
+        add("gui.actualgenerators.picker.rename.name", "New name");
+        add("gui.actualgenerators.picker.rename.save", "Take the new name");
+        add("gui.actualgenerators.picker.rename.save.hint", "Click or Enter \u00b7 Esc: leave the old one");
+        add("gui.actualgenerators.picker.search", "Search name or owner");
+        add("gui.actualgenerators.picker.search.none", "No network by that name");
         add("gui.actualgenerators.picker.delete", "Delete this network");
         add("gui.actualgenerators.picker.delete.hint", "Click: forget it, with its channels, colour and labels");
         add("gui.actualgenerators.overview.channels", "Channels");
@@ -1055,8 +1062,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.claim.hint", "Click: make it yours, and private");
         add("gui.actualgenerators.picker.shared.public", "Public");
         add("gui.actualgenerators.picker.shared.private", "Private");
+        add("gui.actualgenerators.picker.shared.team", "Team");
         add("gui.actualgenerators.picker.shared.public.tip", "Public: anyone may put a block on it");
         add("gui.actualgenerators.picker.shared.private.tip", "Private: the owner and the invited only");
+        add("gui.actualgenerators.picker.shared.team.tip", "Team: the owner, the owner's team and the invited");
         add("gui.actualgenerators.picker.shared.hint", "Click: switch");
         add("gui.actualgenerators.picker.invite", "Invite");
         add("gui.actualgenerators.picker.invite.name", "Player name");

@@ -118,6 +118,9 @@ guide is in English.
   that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its
   own Amount a send and its own slots of the block, so one pad stocks a machine with 64 of one thing
   and 16 of another.
+- A network is private, public or, with FTB Teams installed, its owner's team's. Its owner can give it
+  another name with the pencil in the network picker, and the picker has a search box once it lists
+  more than six networks.
 
 ### World
 

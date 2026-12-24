@@ -458,7 +458,9 @@ An eye on every row of that list opens the network's overview: its channels,
 every pad with its reach and its links, every injector and what it holds.
 A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
-of one that is on it, and a Public switch opens it to everyone. The owner can hand
+of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams
+installed, to their team (Team). The owner can rename it, and a search box finds a
+network by its name or its owner's once there are more than six. The owner can hand
 the network to an invited player, and a player taken off takes their pads with
 them. Operators own every network. Breaking is never refused: that is a claim
 mod's job. The picker paints the
