@@ -19,7 +19,8 @@ what the filter allows; "no patterns inside our mod". The whole design: `design/
 - [ ] A, networks: search, rename, shared with an FTB team
 - [x] B, a pad on an AE2 or Refined Storage Interface works on the whole system (built 2026-12-24, the clicks are
   under "In game, not yet seen"; its tests among the pack's mods wait until no client is open)
-- [ ] C, filters: mod, name, Keep, Amount and slots per entry, 270 entries
+- [x] C, filters: mod, name, Keep, Amount and slots per entry, 270 entries (built 2026-12-24, the clicks are under
+  "In game, not yet seen")
 - [ ] D, an area of machines gets its pads in one go, with the Config Card
 - [ ] E, the overview: live rates, a chart, a pad list that can be searched
 
@@ -899,6 +900,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **A filter's new entries (2026-12-24)**. A filter's window, Add an entry: four buttons, Item, Tag, Mod and Name. Mod:
+      type "mine", Minecraft is first, Enter picks it. Name: type `*_ingot`, the page shows the ingots it finds. More on an
+      item entry: Keep 64 for coal, a second entry with Keep 16 for redstone, the filter in an In pad on a chest: it
+      stops at 64 coal and 16 redstone. Slots `1-9`: things go into the first row of the chest only. A tag entry with
+      Durability 0 to 10 on an Out pad: only the worn out tools leave. Click Enchanted left and right: it goes on and
+      back. In German every caption fits.
 - [ ] **A pad on an ME Interface and on a Refined Storage Interface (2026-12-24)**. A chest with an Out pad, the
       Interface with an In pad, one channel: the items show up in the terminal at once and never lie in the Interface's
       nine slots; two drives with different priorities fill in the order AE2 says. Keep 100 on the In pad: it stops when

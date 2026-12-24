@@ -153,7 +153,7 @@ public final class WholePush {
          */
         private boolean takesSomeOfEverything(List<ItemStack> items, List<FluidStack> fluids) {
             int only = amountOfTheOnly(items, fluids);
-            return Plan.of(inOrder().stream().filter(route -> !keepsLessThan(only, route)).toList(),
+            return Plan.of(inOrder().stream().filter(route -> !keepsLessThan(only, route, items, fluids)).toList(),
                     kindsOf(items, fluids), fluids, Fit.SOME) != null;
         }
 
@@ -166,9 +166,13 @@ public final class WholePush {
             return one ? items.stream().mapToInt(ItemStack::getCount).sum() : 0;
         }
 
-        /** Whether the pad's Keep lets the block have only a part of that much: the player wants it spread. */
-        private static boolean keepsLessThan(int only, Route route) {
-            int keep = route.receiving.keepAmount();
+        /** Whether the pad's Keep, or its filter's for that one thing, lets the block have only a part of that much: the player wants it spread. */
+        private static boolean keepsLessThan(int only, Route route, List<ItemStack> items, List<FluidStack> fluids) {
+            if (only == 0) {
+                return false;
+            }
+            int keep = route.receiving.keepUnder(items.isEmpty() ? route.receiving.fluidRule(fluids.getFirst(), true)
+                    : route.receiving.itemRule(items.getFirst(), true));
             return keep > 0 && keep < only;
         }
 
@@ -190,7 +194,7 @@ public final class WholePush {
             Plan stores = new Plan(kinds, fluids, Fit.SOME);
             Map<Object, boolean[][]> takes = new IdentityHashMap<>();
             for (Route route : routes) {
-                if (keepsLessThan(only, route)) {
+                if (keepsLessThan(only, route, items, fluids)) {
                     continue;
                 }
                 IItemHandler slots = route.kind == TransferKind.ITEM ? route.receiver.targetItemsForAPattern() : null;
@@ -199,10 +203,11 @@ public final class WholePush {
                             store -> new boolean[slots.getSlots() * placesASlot][parts]);
                     for (int kind = 0; kind < kinds.size(); kind++) {
                         ItemStack part = kinds.get(kind);
-                        boolean allowed = route.sending.allowsItem(part, false) && route.receiving.allowsItem(part, true);
+                        FilterRule rule = LinkTransfer.at(slots, route.receiving.itemRule(part, true));
+                        boolean allowed = route.sending.allowsItem(part, false) && rule.passes();
                         for (int place = 0; place < ofStore.length; place++) {
                             int slot = place / placesASlot;
-                            ofStore[place][kind] |= allowed && slots.isItemValid(slot, part)
+                            ofStore[place][kind] |= allowed && rule.slot(slot) && slots.isItemValid(slot, part)
                                     && place % placesASlot < Math.min(slots.getSlotLimit(slot), part.getMaxStackSize());
                         }
                     }
@@ -682,7 +687,8 @@ public final class WholePush {
                 ItemStack item = items.get(part);
                 // Keep counts what stands in the block, so what another pad on it was promised comes off
                 int asked = Math.min(amount, way.room - store.planned(item));
-                int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole);
+                int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole,
+                        LinkTransfer.at(handler, way.route.receiving.itemRule(item, true)));
                 if (took == null) {
                     return 0;
                 }
@@ -928,14 +934,14 @@ public final class WholePush {
          * @return how many went into each slot, or null, with nothing planned, when nothing fits, or
          *     not all of them where the {@code whole} is asked for
          */
-        private int @Nullable [] put(IItemHandler handler, ItemStack stack, int amount, boolean whole) {
+        private int @Nullable [] put(IItemHandler handler, ItemStack stack, int amount, boolean whole, FilterRule rule) {
             int slots = Math.min(item.length, handler.getSlots());
             int[] took = new int[item.length];
             int remaining = amount;
             // the slots already holding the item first, so the plan tops up as a push does
             for (int pass = 0; pass < 2 && remaining > 0; pass++) {
                 for (int slot = 0; slot < slots && remaining > 0; slot++) {
-                    if (item[slot] != null && !ItemStack.isSameItemSameComponents(item[slot], stack)) {
+                    if (!rule.slot(slot) || item[slot] != null && !ItemStack.isSameItemSameComponents(item[slot], stack)) {
                         continue;
                     }
                     boolean holdsIt = item[slot] != null || ItemStack.isSameItemSameComponents(handler.getStackInSlot(slot), stack);

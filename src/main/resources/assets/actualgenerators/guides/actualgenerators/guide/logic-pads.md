@@ -153,7 +153,7 @@ Radioactive chemicals move like any other. What a tank refuses stays where it wa
 - [Channels](channels.md): sixteen colours, any set of kinds, a tab per kind, spread and redstone.
 - [The four numbers](pad-numbers.md): priority, keep, amount, delay, and typing them.
 - [Redstone over the network](redstone.md): a level read at one pad and put out at another, for free.
-- [Filters](filters.md): a filter item per channel and kind, a list of item and tag entries, each allowing or blocking.
+- [Filters](filters.md): a filter item per channel and kind, a list of items, tags, mods and names, each allowing or blocking, with a Keep, an Amount and slots of its own.
 - [The injector and the tool](injector-and-tool.md): networks, names, colours, reach and its upgrades, the overlay, the overview.
 - [Pad upgrades](pad-upgrades.md): the tier of a pad.
 - [Labels, the card and the clipboard](labels-and-cards.md): the same settings on many pads at once.

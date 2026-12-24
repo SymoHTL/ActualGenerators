@@ -6,24 +6,20 @@ paths:
   - "src/main/java/**/compat/StructurePorts.java"
   - "src/main/java/**/compat/*/*Compat.java"
   - "src/main/java/**/menu/LogicPadMenu.java"
-  - "src/main/java/**/menu/NetworkPickerMenu.java"
-  - "src/main/java/**/menu/EnergyInjectorMenu.java"
-  - "src/main/java/**/menu/Filter*.java"
   - "src/main/java/**/client/LogicPadScreen.java"
   - "src/main/java/**/client/Link*.java"
-  - "src/main/java/**/item/FilterItem.java"
   - "src/main/java/**/item/Link*.java"
   - "src/main/java/**/gametest/*Pad*.java"
   - "src/main/java/**/gametest/Pattern*.java"
   - "src/main/java/**/gametest/Foreign*.java"
-  - "src/main/java/**/gametest/Filter*.java"
 ---
 
 # Logic Pads
 
 The code map is `knowledge/logic-pads.md`. His asks and picks: `design/pad-config.md`,
 `design/pad-window.md`, `design/pads-and-ae2-patterns.md`, `design/pads-chemicals.md`. The pad's
-window is in `.claude/rules/windows.md`.
+window is in `.claude/rules/windows.md`. Networks, reach, labels, cards: `.claude/rules/pad-networks.md`.
+Filters: `.claude/rules/pad-filters.md`.
 
 Settled, not to be reopened: wireless flat pads on machine faces, linked by tool, no cable or pipe
 blocks. In and Out configure independently on the same face; a fresh network carries nothing until
@@ -96,57 +92,6 @@ sends; Keep holds N in the target.
 - **An even split hands a full receiver's share to the others in the same send** (`Turns`: up to `ROUNDS`
   rounds, each over those that took all they were offered): what a send can carry does not lie in the sender
   while one receiver has room. Gate: `SpreadTests`.
-- Filters are an ITEM (`FilterItem`): one list, per entry IN / OUT and Allow / Block, NBT per entry, EXACT
-  or TAG, edited in the filter's own window. Filter slots are ghosts; fluids drain by `FluidStack`.
-
-## The network
-
-- **Pads never tick, the network ticks** (`LinkNetworkManager`, one server tick event). The senders' clocks
-  are the schedule: no ticker on the pad, no pass interval. **A sender that moved nothing lies quiet for
-  itself** (`PadChannel.movedNothing`, `dueAt`): tried again `idleIntervalTicks` later or after a wake
-  (`wakeNow`), never holding up another sender. Gates in `LogicPadTests`:
-  `aPassThatComesBetweenTwoSendsCostsASenderNoSend`, `aSenderWithNothingToMoveHoldsUpNoOtherOnItsNetwork`,
-  `anIdleNetworkPicksUpWhatArrivesLater`; also `BenchStationTests.theShowroomRunsOnItsOwn`.
-- **Nothing about a network is computed twice while nothing changes** (`changed`, `touch`, `wake`); a
-  neighbour change only wakes. Gate: `LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap`.
-- **Moving items, fluids and chemicals costs FE, paid by the Energy Injectors; moving energy is free** and
-  runs with flat injectors (`energyTollPermille` is defined and unread). Gates:
-  `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,
-  `ForeignInventoryTests.aNetworkWithAFlatInjectorStillCarriesEnergy`,
-  `LogicPadTests.aNetworkWithNothingPayingForItMovesNothing`. The injector pulls energy by default. Its
-  window says what THIS injector paid a tick over the last twenty (`paidOverTheLastSecond`). Gate:
-  `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`.
-- A network is a named, coloured thing its maker owns (private by default, invites, transfer, operators
-  count as owner). Nothing forgets a network on its own, no pad joins on its own, breaking is never
-  refused. The overview is read-only and rides the opening packet.
-- **Reach is the network's, never a pad's**, measured from its centre and worked out in `LinkReach` alone:
-  16, doubled per range upgrade in an injector, a full slot the whole dimension, the Unbound Link Card every
-  dimension, one card a network, the best injector counts. Gates in `LogicPadTests`:
-  `anInjectorsRangeUpgradesDoubleTheReachOfEveryPadOnItsNetwork`,
-  `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`, `aNetworkTakesOnlyOneUnboundCard`;
-  `PadWindowTests.rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
-  `PadLifecycleTests.breakingAnInjectorDropsItsReachAndTheNetworkLosesIt`.
-
-## Labels, cards and settings
-
-- **Same label, same network, same settings.** One `PadSnapshot` serves the label, the Config Card and the
-  clipboard. Filters and upgrades come out of the player's inventory, never minted.
-- **A label carries settings and filters, never an upgrade** (`PadSnapshot.labelOf`, `applyAsLabel`); a card
-  or the clipboard, an explicit paste, does carry it. Gate:
-  `PadWindowTests.nothingALabelDoesPutsAnUpgradeInOrTakesOneOut`.
-- **A pad that lacks its label's filter is remembered and counted, and takes the filter off no other pad**
-  (`LinkNetworkManager.Network.lacking`, `padsLackingAFilter`): worked out, never saved, read live by every
-  window of the label. **Every door a label comes on by tells the network**: the window (`relabel`), a join
-  or a chunk load (`adoptLabel`), a paste by card, flood or clipboard (`LinkNetworkManager.pasted`), data
-  loaded into a standing pad, and a pad cut out of the world (`loadedPads`). Gate: `PadLabelFilterTests`.
-  HAZARD, no gate: after a restart such a pad is counted only once its chunk has loaded; one whose chunk is
-  not loaded when the label's filter is taken out stays counted until it loads (the guide says so); a pad
-  set up by a card while on NO network forgets the filter the card named (a saved "wanted filter" would be
-  the fix, his call).
-- **Settings off a network the player may not use go on nowhere** (`PadSnapshot.mayBeUsedBy`). Gates:
-  `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
-  `LogicPadTests.aCardInTheOffHandSetsUpAPadAsItIsPlaced`. An upgrade used crouched on a pad asks `admits`
-  and changes that pad alone. Gate: `PadWindowTests.anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther`.
 
 ## Moving things
 

@@ -3,7 +3,11 @@ package dev.symo.actualgenerators.client;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
+import dev.symo.actualgenerators.logistics.FilterThings;
+import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -37,38 +41,47 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * A Filter item's window, in three pages over one menu.
+ * A Filter item's window, in pages over one menu.
  *
  * <p>The <b>list</b> page: one Add button, then a row per entry (picture, name, its marks, a
- * remove button). Add asks item or tag and opens that entry's page for a new entry; a click on a
- * row opens the page for that one. The <b>item</b> page: a slot to click the item into (right for
- * the fluid inside it), its data as text to edit with Apply under it and a Match/Ignore switch, and
- * IN, OUT and allow-or-block. The <b>tag</b> page: the same slot and switches, a box to type
- * a tag by name, and the pictured thing's tags to pick from instead. Back or Escape is the list.
+ * remove button). Add asks item, tag, mod or name and opens that entry's page for a new entry; a
+ * click on a row opens the page for that one. The <b>item</b> page: a slot to click the item into
+ * (right for the fluid inside it), its data as text to edit with Apply under it and a Match/Ignore
+ * switch, and IN, OUT and allow-or-block. The <b>tag</b>, <b>mod</b> and <b>name</b> pages: the same
+ * slot and switches, a box to type into, and under it the tags or the mods to pick from, or what the
+ * name fits. <b>More</b> is the entry's numbers and further conditions ({@link FilterTermsPage}). Back
+ * or Escape goes one page up.
  *
- * <p>Every box drawn is one of {@link FilterMenu}'s, so the layout test sees them all. The two text
- * editors are vanilla widgets over those boxes; while one has focus every key is its own, the
- * inventory key included.
+ * <p>Every box drawn is one of the menu's, so the layout test sees them all. The text editors are
+ * vanilla widgets over those boxes; while one has focus every key is its own, the inventory key
+ * included. What stands in a box counts when the player leaves it, by Enter, Tab, a click elsewhere or
+ * closing the window; Escape puts back what was. A box to search in (tags, mods) is the exception: only
+ * Enter or a click on a row picks. Whatever is set is set on this side at once and sent, so the next click
+ * works on what the player sees and not on what the server last said.
  */
 public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     /** Which page is up. */
-    public enum Page { LIST, ITEM, TAG }
+    public enum Page { LIST, ITEM, TAG, MOD, NAME, MORE }
 
-    private static final int EDITOR_INK = 0xFFE0E0E0;
+    static final int EDITOR_INK = 0xFFE0E0E0;
     private static final int EDITOR_BAD = 0xFFFF5050;
     private static final int DATA_TEXT_LIMIT = 1 << 14;
 
     private Page page = Page.LIST;
-    /** Whether Add has opened into its two choices. */
+    /** Whether Add has opened into its four choices. */
     private boolean adding;
     /** The entry a page edits; -1 for a new one nothing has been written into yet. */
     private int index = -1;
     /** The first entry shown on the list; the wheel moves it. */
     private int first;
-    private int tagScroll;
-    /** The item page's data as text; the tag page's box for a tag typed by name. Each lives while its page is up. */
+    /** The first row shown under a page's box. */
+    private int scroll;
+    /** The item page's data as text; the box of the tag, the mod and the name page. Each lives while its page is up. */
     private @Nullable MultiLineEditBox dataEditor;
-    private @Nullable EditBox tagEditor;
+    private @Nullable EditBox lineEditor;
+    private final FilterTermsPage terms = new FilterTermsPage();
+    /** Every item, fluid and chemical there is, to show what an entry stands for. */
+    private final FilterThings things = new FilterThings();
     /** What the data editor was last loaded with, so a change from the server shows and typing is not overwritten. */
     private String dataShown = "";
     /** What became of the last Apply. */
@@ -91,39 +104,67 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         refreshEditors();
     }
 
-    /** The editors belong to their pages: the item page's data box, the tag page's name box. */
+    /** The editors belong to their pages: the item page's data box, the one line of the list pages, the boxes of More. */
     private void refreshEditors() {
         if (dataEditor != null) {
             removeWidget(dataEditor);
             dataEditor = null;
         }
-        if (tagEditor != null) {
-            removeWidget(tagEditor);
-            tagEditor = null;
+        if (lineEditor != null) {
+            removeWidget(lineEditor);
+            lineEditor = null;
         }
+        terms.boxes().forEach(this::removeWidget);
         dataStatus = Component.empty();
         FilterContents.Entry entry = menu.entry(index);
-        if (page == Page.ITEM && !entry.isChemical()) {
-            MachineLayout.Box box = FilterMenu.ENTRY_DATA;
-            MultiLineEditBox editor = new MultiLineEditBox(font, leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
-                    Component.translatable("gui.actualgenerators.filter.entry.data.placeholder"),
-                    Component.translatable("gui.actualgenerators.filter.entry.data"));
-            editor.setCharacterLimit(DATA_TEXT_LIMIT);
-            dataShown = dataText(entry);
-            editor.setValue(dataShown);
-            dataEditor = addRenderableWidget(editor);
-        } else if (page == Page.TAG) {
-            MachineLayout.Box box = FilterMenu.ENTRY_TAG_BOX;
-            EditBox editor = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9,
-                    Component.translatable("gui.actualgenerators.filter.entry.tag.box"));
-            editor.setBordered(false);
-            editor.setMaxLength(128);
-            editor.setTextColor(EDITOR_INK);
-            editor.setHint(Component.translatable("gui.actualgenerators.filter.entry.tag.box").withStyle(ChatFormatting.DARK_GRAY));
-            editor.setValue(tagText(entry));
-            editor.setResponder(text -> editor.setTextColor(EDITOR_INK));
-            tagEditor = addRenderableWidget(editor);
+        switch (page) {
+            case ITEM -> {
+                if (!entry.isChemical()) {
+                    openDataEditor(entry);
+                }
+            }
+            case TAG, MOD, NAME -> openLineEditor(entry);
+            case MORE -> terms.open(font, leftPos, topPos, entry).forEach(this::addRenderableWidget);
+            case LIST -> {
+            }
         }
+    }
+
+    private void openDataEditor(FilterContents.Entry entry) {
+        MachineLayout.Box box = FilterMenu.ENTRY_DATA;
+        MultiLineEditBox editor = new MultiLineEditBox(font, leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
+                Component.translatable("gui.actualgenerators.filter.entry.data.placeholder"),
+                Component.translatable("gui.actualgenerators.filter.entry.data"));
+        editor.setCharacterLimit(DATA_TEXT_LIMIT);
+        dataShown = dataText(entry);
+        editor.setValue(dataShown);
+        dataEditor = addRenderableWidget(editor);
+    }
+
+    private void openLineEditor(FilterContents.Entry entry) {
+        MachineLayout.Box box = FilterMenu.ENTRY_TEXT_BOX;
+        Component hint = Component.translatable(switch (page) {
+            case MOD -> "gui.actualgenerators.filter.entry.mod.box";
+            case NAME -> "gui.actualgenerators.filter.entry.name.box";
+            default -> "gui.actualgenerators.filter.entry.tag.box";
+        });
+        EditBox editor = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9, hint);
+        editor.setBordered(false);
+        editor.setMaxLength(page == Page.NAME ? NamePattern.LONGEST : 128);
+        editor.setTextColor(EDITOR_INK);
+        editor.setHint(hint.copy().withStyle(ChatFormatting.DARK_GRAY));
+        editor.setValue(lineText(entry));
+        editor.setResponder(text -> {
+            editor.setTextColor(EDITOR_INK);
+            scroll = 0;
+        });
+        lineEditor = addRenderableWidget(editor);
+    }
+
+    /** What the entry has to say in the one line of its page; a mod is searched for there, so its line starts empty. */
+    private String lineText(FilterContents.Entry entry) {
+        return page == Page.TAG ? entry.tag().map(tag -> "#" + tag).orElse("")
+                : page == Page.NAME ? entry.terms().name().text() : "";
     }
 
     /** The server's word on the entry reaches the editors when nobody is typing in them. */
@@ -131,8 +172,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     protected void containerTick() {
         super.containerTick();
         FilterContents.Entry entry = menu.entry(index);
-        if (page == Page.ITEM && (dataEditor == null) != entry.isChemical()) {
-            // The picture became a chemical, which has no data to edit, or stopped being one.
+        if (page == Page.MORE && entry.isEmpty()) {
+            open(Page.LIST, -1);
+            return;
+        }
+        if (page == Page.ITEM && (dataEditor == null) != entry.isChemical() || page == Page.MORE && terms.isOutdated(entry)) {
+            // The picture became a chemical, which has no data to edit, or stopped being one; or a switch took a row away.
             refreshEditors();
         }
         if (dataEditor != null && !dataEditor.isFocused()) {
@@ -142,12 +187,67 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 dataEditor.setValue(text);
             }
         }
-        if (tagEditor != null && !tagEditor.isFocused()) {
-            String text = tagText(entry);
-            if (!text.equals(tagEditor.getValue())) {
-                tagEditor.setValue(text);
+        if (lineEditor != null && page != Page.MOD && !lineEditor.isFocused()) {
+            String text = lineText(entry);
+            if (!text.equals(lineEditor.getValue())) {
+                lineEditor.setValue(text);
             }
         }
+        if (page == Page.MORE) {
+            terms.show(entry);
+        }
+    }
+
+    // ------------------------------------------------------------------ what is typed
+
+    /** The one-line box the player is typing in. */
+    private @Nullable EditBox typing() {
+        return getFocused() instanceof EditBox box && box.isFocused() ? box : null;
+    }
+
+    /** What stands in the box the player is in becomes the entry's; false for a text that says nothing there, which turns red. */
+    private boolean take(EditBox box) {
+        FilterContents.Entry entry = menu.entry(index);
+        FilterContents.Entry next;
+        if (page == Page.MORE) {
+            next = terms.typed(box, entry, things);
+        } else if (page == Page.NAME) {
+            FilterContents.Entry named = FilterContents.Entry.ofName(NamePattern.of(box.getValue()));
+            next = named.isEmpty() ? null : entry.standingFor(named);
+        } else {
+            next = firstRow(entry);
+        }
+        if (next == null) {
+            box.setTextColor(EDITOR_BAD);
+            return false;
+        }
+        if (!next.equals(entry)) {
+            send(index, next);
+        }
+        return true;
+    }
+
+    /** Leaving a box by anything but Escape takes what stands in it, where it can be read; a box to search in only closes. */
+    private void leave() {
+        EditBox box = typing();
+        if (box != null && (page == Page.NAME || page == Page.MORE)) {
+            take(box);
+            box.setTextColor(EDITOR_INK);
+        }
+        setFocused(null);
+    }
+
+    /** Enter on a page to pick from: the tag as it was typed, or the first mod under the box. */
+    private @Nullable FilterContents.Entry firstRow(FilterContents.Entry entry) {
+        if (lineEditor == null) {
+            return null;
+        }
+        if (page == Page.MOD) {
+            List<String> mods = things.mods(lineEditor.getValue());
+            return mods.isEmpty() ? null : entry.standingFor(FilterContents.Entry.ofMod(mods.getFirst()));
+        }
+        ResourceLocation tag = things.tag(lineEditor.getValue());
+        return tag == null ? null : withTag(entry, tag);
     }
 
     // ------------------------------------------------------------------ for whoever drops things in
@@ -168,24 +268,40 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     /**
      * Writes a picture into the entry a page edits, or adds one for a new entry, keeping the
-     * switches the entry had. On the tag page a tag already chosen stays, the picture being only a
-     * picture there; a fresh tag entry takes the picture's first tag. For a new entry, the page
-     * moves on to the index the entry lands at, which is the end of the list.
+     * switches and the numbers the entry had. On the tag page a tag already chosen stays, the picture
+     * being only a picture there, and a fresh entry takes the picture's first tag; on the mod page the
+     * picture says which mod, on the name page which name. For a new entry, the page moves on to the
+     * index the entry lands at, which is the end of the list.
      */
     public void acceptPicture(int at, FilterContents.Entry picture) {
         if (picture.isEmpty()) {
             return;
         }
         FilterContents.Entry existing = menu.entry(at);
-        FilterContents.Entry entry = existing.isEmpty() ? picture : existing.repictured(picture);
-        if (page == Page.TAG) {
-            FilterContents.Entry pictured = entry;
-            entry = existing.tag().map(pictured::withTag).orElseGet(() -> withFirstTag(pictured));
-        }
-        send(at, entry);
-        if (at < 0 || existing.isEmpty()) {
-            index = Math.min(menu.contents().size(), FilterContents.MAX_ENTRIES);
-        }
+        ResourceLocation id = picture.pictureId();
+        send(at, switch (page == Page.MORE ? pageOf(existing) : page) {
+            case TAG -> {
+                FilterContents.Entry next = existing.tag().map(picture::withTag).orElseGet(() -> withFirstTag(picture));
+                yield next.isGroup() ? existing.standingFor(next) : pictured(existing, next);
+            }
+            case MOD -> existing.standingFor(FilterContents.Entry.ofMod(id.getNamespace()));
+            case NAME -> existing.standingFor(FilterContents.Entry.ofName(NamePattern.of(id.getPath())));
+            case LIST, ITEM, MORE -> pictured(existing, picture);
+        });
+    }
+
+    private static FilterContents.Entry pictured(FilterContents.Entry existing, FilterContents.Entry picture) {
+        return existing.isEmpty() ? picture : existing.repictured(picture);
+    }
+
+    /** The page an entry is edited on. */
+    private static Page pageOf(FilterContents.Entry entry) {
+        return switch (entry.kind()) {
+            case TAG -> Page.TAG;
+            case MOD -> Page.MOD;
+            case NAME -> Page.NAME;
+            case EXACT, DAMAGED, ENCHANTED -> Page.ITEM;
+        };
     }
 
     // ------------------------------------------------------------------ drawing
@@ -211,8 +327,11 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         // Labels are drawn from the window's own corner, so the lines' boxes are their places as they are.
         Chrome.drawLine(graphics, font, 0, 0, switch (page) {
             case LIST -> FilterWindowText.title(title.getString());
-            case ITEM -> FilterWindowText.entryTitle(false);
-            case TAG -> FilterWindowText.entryTitle(true);
+            case ITEM -> FilterWindowText.entryTitle(FilterContents.Kind.EXACT);
+            case TAG -> FilterWindowText.entryTitle(FilterContents.Kind.TAG);
+            case MOD -> FilterWindowText.entryTitle(FilterContents.Kind.MOD);
+            case NAME -> FilterWindowText.entryTitle(FilterContents.Kind.NAME);
+            case MORE -> FilterWindowText.moreTitle();
         });
         if (page == Page.LIST) {
             Chrome.drawLine(graphics, font, 0, 0, FilterWindowText.inventory(playerInventoryTitle));
@@ -227,7 +346,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         }
         switch (page) {
             case LIST -> drawList(graphics, mouseX, mouseY);
-            case ITEM, TAG -> drawEntryPage(graphics, mouseX, mouseY);
+            case ITEM, TAG, MOD, NAME, MORE -> drawEntryPage(graphics, mouseX, mouseY);
         }
     }
 
@@ -235,6 +354,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (adding) {
             button(graphics, FilterMenu.ADD_ITEM_BUTTON, Chrome.ACCENT, FilterWindowText.addItem(), mouseX, mouseY);
             button(graphics, FilterMenu.ADD_TAG_BUTTON, Chrome.ACCENT, FilterWindowText.addTag(), mouseX, mouseY);
+            button(graphics, FilterMenu.ADD_MOD_BUTTON, Chrome.ACCENT, FilterWindowText.addMod(), mouseX, mouseY);
+            button(graphics, FilterMenu.ADD_NAME_BUTTON, Chrome.ACCENT, FilterWindowText.addName(), mouseX, mouseY);
+        } else if (menu.isFull()) {
+            Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.full());
         } else {
             button(graphics, FilterMenu.ADD_BUTTON, Chrome.DARK, FilterWindowText.add(), mouseX, mouseY);
         }
@@ -250,7 +373,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 break;
             }
             MachineLayout.Box icon = FilterMenu.rowIcon(row);
-            Chrome.drawEntry(graphics, entry, leftPos + icon.x() + 1, topPos + icon.y() + 1);
+            drawPicture(graphics, entry, icon);
             Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.rowLabel(row, Chrome.entryLabel(entry)));
             for (PadWindowText.Line mark : FilterWindowText.rowMarks(row, entry.receive(), entry.send(), entry.blacklist())) {
                 Chrome.drawLine(graphics, font, leftPos, topPos, mark);
@@ -264,6 +387,33 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Chrome.RESET_GLYPH,
                     resetArmed() ? Chrome.WARN : 0, over(mouseX, mouseY, FilterMenu.RESET_TAB));
         }
+    }
+
+    /** An entry in a slot's place: whatever it stands for right now, and its own stock in the corner. */
+    private void drawPicture(GuiGraphics graphics, FilterContents.Entry entry, MachineLayout.Box slot) {
+        int x = leftPos + slot.x() + 1;
+        int y = topPos + slot.y() + 1;
+        Chrome.drawEntry(graphics, Chrome.shownNow(entry, things.under(entry)), x, y);
+        if (entry.terms().keep() > 0 && !entry.blacklist()) {
+            Chrome.drawKeep(graphics, entry.terms().keep(), x, y);
+        }
+    }
+
+    /**
+     * Whether nothing in the game could match a tag, a mod or a name. Not said where this side cannot know: of
+     * a name that is also looked for in what is written on an item, or that the server reads in another language.
+     */
+    private boolean matchesNothing(FilterContents.Entry entry) {
+        return entry.isGroup() && things.under(entry).isEmpty()
+                && (entry.terms().name().isBlank() || !entry.terms().written() && !serverReadsOtherNames());
+    }
+
+    /**
+     * Whether the server may call things by other names than this screen: another machine's server reads the names in
+     * the language it runs in, mostly English, and never in the player's.
+     */
+    private boolean serverReadsOtherNames() {
+        return minecraft != null && !minecraft.hasSingleplayerServer() && !minecraft.getLanguageManager().getSelected().startsWith("en_");
     }
 
     /** A button: its box, and its word as the line the menu's side wrote for it. */
@@ -301,8 +451,9 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (entry.isEmpty()) {
             Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.entrySlotEmpty());
         } else {
-            Chrome.drawEntry(graphics, entry, leftPos + FilterMenu.ENTRY_SLOT.x() + 1, topPos + FilterMenu.ENTRY_SLOT.y() + 1);
-            Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.entryName(Chrome.entryLabel(entry)));
+            drawPicture(graphics, entry, FilterMenu.ENTRY_SLOT);
+            Chrome.drawLine(graphics, font, leftPos, topPos, matchesNothing(entry) ? FilterWindowText.entryNothing()
+                    : FilterWindowText.entryName(Chrome.entryLabel(entry)));
         }
 
         // A page with no entry yet has nothing to switch: its buttons come with the entry
@@ -312,6 +463,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             boolean match = entry.matchComponents();
             button(graphics, FilterMenu.ENTRY_MATCH_BUTTON, match ? Chrome.ACCENT : Chrome.OFF, FilterWindowText.match(match),
                     mouseX, mouseY);
+        }
+        if (canLookElsewhere(entry)) {
+            button(graphics, FilterMenu.ENTRY_WRITTEN_BUTTON, entry.terms().written() ? Chrome.ACCENT : Chrome.OFF,
+                    FilterWindowText.written(), mouseX, mouseY);
         }
         if (set) {
             button(graphics, FilterMenu.ENTRY_RECEIVE_BUTTON, entry.receive() ? Chrome.ON : Chrome.OFF,
@@ -330,33 +485,101 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             if (!dataStatus.getString().isEmpty()) {
                 Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.dataStatus(dataStatus, dataStatusBad));
             }
+        } else if (page == Page.MORE) {
+            terms.draw(graphics, font, leftPos, topPos, entry, mouseX, mouseY);
         } else {
-            Chrome.box(graphics, leftPos, topPos, FilterMenu.ENTRY_TAG_BOX, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-            drawTags(graphics, entry, mouseX, mouseY);
+            Chrome.box(graphics, leftPos, topPos, FilterMenu.ENTRY_TEXT_BOX, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
+            drawRows(graphics, entry, mouseX, mouseY);
         }
 
+        if (set && page != Page.MORE) {
+            button(graphics, FilterMenu.ENTRY_MORE_BUTTON, entry.terms().equals(ownTerms(entry)) ? Chrome.DARK : Chrome.ACCENT,
+                    FilterWindowText.more(), mouseX, mouseY);
+        }
         button(graphics, FilterMenu.ENTRY_BACK_BUTTON, Chrome.DARK, FilterWindowText.back(), mouseX, mouseY);
         button(graphics, FilterMenu.ENTRY_REMOVE_BUTTON, set ? Chrome.WARN : Chrome.DARK, FilterWindowText.remove(), mouseX, mouseY);
     }
 
-    /** The tags of the pictured thing, one a row, the entry's own framed. */
-    private void drawTags(GuiGraphics graphics, FilterContents.Entry entry, int mouseX, int mouseY) {
-        List<ResourceLocation> tags = tagsOf(entry);
-        if (tags.isEmpty()) {
-            for (PadWindowText.Line line : FilterWindowText.noTags(pictureless(entry))) {
+    /** What an entry says without More having been touched: a name entry its name and where it is looked for. */
+    private static FilterTerms ownTerms(FilterContents.Entry entry) {
+        return entry.kind() == FilterContents.Kind.NAME
+                ? FilterTerms.NONE.withName(entry.terms().name()).withWritten(entry.terms().written()) : FilterTerms.NONE;
+    }
+
+    /** Whether the page has the switch for looking a name up in what is written on an item. */
+    private boolean canLookElsewhere(FilterContents.Entry entry) {
+        return (page == Page.NAME || page == Page.MORE) && FilterTermsLayout.asksWhereToLook(entry);
+    }
+
+    /** The list under the box: the tags or the mods to pick from, the entry's own framed, or what the name fits. */
+    private void drawRows(GuiGraphics graphics, FilterContents.Entry entry, int mouseX, int mouseY) {
+        int size = switch (page) {
+            case TAG -> tagRows(entry).size();
+            case MOD -> modRows().size();
+            default -> nameRows(entry).size();
+        };
+        if (size == 0) {
+            for (PadWindowText.Line line : emptyRows(entry)) {
                 Chrome.drawLine(graphics, font, leftPos, topPos, line);
             }
             return;
         }
-        tagScroll = Math.clamp(tagScroll, 0, Math.max(0, tags.size() - FilterMenu.ENTRY_ROWS));
-        for (int row = 0; row < FilterMenu.ENTRY_ROWS && tagScroll + row < tags.size(); row++) {
-            ResourceLocation tag = tags.get(tagScroll + row);
-            boolean chosen = entry.tag().filter(tag::equals).isPresent();
-            MachineLayout.Box box = FilterMenu.entryRow(row);
-            Chrome.box(graphics, leftPos, topPos, box, chosen ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
-                    chosen ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
-            Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.tag(row, tag.toString()));
+        scroll = Math.clamp(scroll, 0, Math.max(0, size - FilterMenu.ENTRY_ROWS));
+        for (int row = 0; row < FilterMenu.ENTRY_ROWS && scroll + row < size; row++) {
+            switch (page) {
+                case TAG -> {
+                    ResourceLocation tag = tagRows(entry).get(scroll + row);
+                    drawChoice(graphics, row, entry.tag().filter(tag::equals).isPresent(),
+                            FilterWindowText.tag(row, tag.toString()), mouseX, mouseY);
+                }
+                case MOD -> {
+                    String mod = modRows().get(scroll + row);
+                    drawChoice(graphics, row, entry.mod().filter(mod::equals).isPresent(),
+                            FilterWindowText.mod(row, FilterThings.modName(mod)), mouseX, mouseY);
+                }
+                default -> Chrome.drawLine(graphics, font, leftPos, topPos,
+                        FilterWindowText.found(row, nameRows(entry).get(scroll + row).pictureName().getString()));
+            }
         }
+    }
+
+    private void drawChoice(GuiGraphics graphics, int row, boolean chosen, PadWindowText.Line word, int mouseX, int mouseY) {
+        Chrome.box(graphics, leftPos, topPos, FilterMenu.entryRow(row), chosen ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
+                chosen ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
+        Chrome.drawLine(graphics, font, leftPos, topPos, word);
+    }
+
+    /** What stands under the box while there is nothing to list. */
+    private List<PadWindowText.Line> emptyRows(FilterContents.Entry entry) {
+        return switch (page) {
+            case TAG -> isSearching(entry) ? FilterWindowText.nothingFound(false, false)
+                    : FilterWindowText.noTags(!entry.hasPicture());
+            case MOD -> List.of(FilterWindowText.noMods());
+            default -> lineEditor == null || NamePattern.of(lineEditor.getValue()).isBlank() ? FilterWindowText.namesExplained()
+                    : FilterWindowText.nothingFound(entry.terms().written(), serverReadsOtherNames());
+        };
+    }
+
+    // ------------------------------------------------------------------ what a page lists
+
+    /** Whether the tag box holds something else than the entry's own tag: then the rows are the tags with that in them. */
+    private boolean isSearching(FilterContents.Entry entry) {
+        return lineEditor != null && !lineEditor.getValue().isBlank() && !lineEditor.getValue().equals(lineText(entry));
+    }
+
+    /** The tags to pick from: all with the typed text in them, else those of the picture. */
+    private List<ResourceLocation> tagRows(FilterContents.Entry entry) {
+        return isSearching(entry) ? things.tags(lineEditor.getValue()) : tagsOf(entry);
+    }
+
+    private List<String> modRows() {
+        return things.mods(lineEditor == null ? "" : lineEditor.getValue());
+    }
+
+    /** Everything the name in the box fits, with the entry's further conditions, while it is still being typed. */
+    private List<FilterContents.Entry> nameRows(FilterContents.Entry entry) {
+        return lineEditor == null ? List.of()
+                : things.under(entry.standingFor(FilterContents.Entry.ofName(NamePattern.of(lineEditor.getValue()))));
     }
 
     private void scrollbar(GuiGraphics graphics, MachineLayout.Box bar, int at, int total, int shown) {
@@ -435,43 +658,17 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     // ------------------------------------------------------------------ tags
 
-    private static String tagText(FilterContents.Entry entry) {
-        return entry.tag().map(tag -> "#" + tag).orElse("");
-    }
-
-    /** Enter in the tag box: the tag typed, with or without its '#', is what the entry stands for. */
-    private void applyTag() {
-        if (tagEditor == null) {
-            return;
-        }
-        String typed = tagEditor.getValue().strip();
-        if (typed.startsWith("#")) {
-            typed = typed.substring(1);
-        }
-        ResourceLocation tag = typed.isEmpty() ? null : ResourceLocation.tryParse(typed);
-        if (tag == null) {
-            tagEditor.setTextColor(EDITOR_BAD);
-            return;
-        }
-        FilterContents.Entry entry = menu.entry(index);
-        boolean fresh = entry.isEmpty();
-        // A typed tag on an entry with no picture gets the tag's own picture, switches kept.
-        send(index, fresh ? FilterContents.Entry.ofTag(tag)
-                : pictureless(entry) ? entry.repictured(FilterContents.Entry.ofTag(tag)) : entry.withTag(tag));
-        if (fresh) {
-            index = Math.min(menu.contents().size(), FilterContents.MAX_ENTRIES);
-        }
-        setFocused(null);
-    }
-
-    /** Whether the entry has nothing to show in the slot: a tag typed by name with no item under it. */
-    private static boolean pictureless(FilterContents.Entry entry) {
-        return !entry.hasPicture();
+    /**
+     * An entry with another tag. The picture stays while it is one of the things under the tag; for any other the tag
+     * brings its own, since the picture says whether the entry is about items, fluids or chemicals.
+     */
+    private static FilterContents.Entry withTag(FilterContents.Entry entry, ResourceLocation tag) {
+        return tagsOf(entry).contains(tag) ? entry.withTag(tag) : entry.standingFor(FilterContents.Entry.ofTag(tag));
     }
 
     /** The pictured thing's tags, by name. */
     private static List<ResourceLocation> tagsOf(FilterContents.Entry entry) {
-        if (pictureless(entry)) {
+        if (!entry.hasPicture()) {
             return List.of();
         }
         if (entry.isChemical()) {
@@ -509,7 +706,13 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             if (over(mouseX, mouseY, FilterMenu.ADD_TAG_BUTTON)) {
                 return List.of(Component.translatable("gui.actualgenerators.filter.add.tag.tip"));
             }
-        } else if (over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
+            if (over(mouseX, mouseY, FilterMenu.ADD_MOD_BUTTON)) {
+                return List.of(Component.translatable("gui.actualgenerators.filter.add.mod.tip"));
+            }
+            if (over(mouseX, mouseY, FilterMenu.ADD_NAME_BUTTON)) {
+                return List.of(Component.translatable("gui.actualgenerators.filter.add.name.tip"));
+            }
+        } else if (!menu.isFull() && over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.add.tip"),
                     Component.translatable(ADD_HINT).withStyle(ChatFormatting.DARK_GRAY));
         }
@@ -519,8 +722,13 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 break;
             }
             if (over(mouseX, mouseY, FilterMenu.rowIcon(row)) || over(mouseX, mouseY, FilterMenu.rowLabel(row))) {
-                return List.of(Chrome.entryLabel(entry),
-                        Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.DARK_GRAY));
+                List<Component> lines = new ArrayList<>(List.of(Chrome.entryLabel(entry)));
+                FilterWindowText.termsOf(entry).forEach(line -> lines.add(line.copy().withStyle(ChatFormatting.GRAY)));
+                if (matchesNothing(entry)) {
+                    lines.add(Component.translatable("gui.actualgenerators.filter.entry.nothing").withStyle(ChatFormatting.RED));
+                }
+                lines.add(Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.DARK_GRAY));
+                return lines;
             }
             if (over(mouseX, mouseY, FilterMenu.rowMarks(row))) {
                 return List.of(marksText(entry),
@@ -531,6 +739,19 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
         }
         return List.of();
+    }
+
+    private List<Component> lineTooltip() {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(switch (page) {
+            case MOD -> "gui.actualgenerators.filter.entry.mod.box.tip";
+            case NAME -> "gui.actualgenerators.filter.entry.name.box.tip";
+            default -> "gui.actualgenerators.filter.entry.tag.box.tip";
+        }));
+        if (page == Page.NAME && serverReadsOtherNames()) {
+            lines.add(Component.translatable("gui.actualgenerators.filter.entry.name.language").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return lines;
     }
 
     private static Component marksText(FilterContents.Entry entry) {
@@ -554,8 +775,25 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.data.apply.tip"));
         }
-        if (page == Page.TAG && over(mouseX, mouseY, FilterMenu.ENTRY_TAG_BOX) && (tagEditor == null || !tagEditor.isFocused())) {
-            return List.of(Component.translatable("gui.actualgenerators.filter.entry.tag.box.tip"));
+        if (lineEditor != null && !lineEditor.isFocused() && over(mouseX, mouseY, FilterMenu.ENTRY_TEXT_BOX)) {
+            return lineTooltip();
+        }
+        if (canLookElsewhere(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_WRITTEN_BUTTON)) {
+            return List.of(Component.translatable(entry.terms().written()
+                            ? "gui.actualgenerators.filter.entry.written.on" : "gui.actualgenerators.filter.entry.written.off"),
+                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (page == Page.MORE) {
+            List<Component> term = terms.tooltip(mouseX, mouseY, leftPos, topPos);
+            if (!term.isEmpty()) {
+                return term;
+            }
+        } else if (!entry.isEmpty() && over(mouseX, mouseY, FilterMenu.ENTRY_MORE_BUTTON)) {
+            return List.of(Component.translatable("gui.actualgenerators.filter.entry.more.tip"));
+        }
+        if (rowAt(entry, mouseX, mouseY) >= 0) {
+            return List.of(Component.translatable(page == Page.TAG ? "gui.actualgenerators.filter.entry.row.hint"
+                    : "gui.actualgenerators.filter.entry.mod.hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (entry.isEmpty()) {
             return List.of();
@@ -575,14 +813,6 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                             ? "gui.actualgenerators.filter.mode.block.tip" : "gui.actualgenerators.filter.mode.allow.tip"),
                     Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
         }
-        if (page == Page.TAG) {
-            List<ResourceLocation> tags = tagsOf(entry);
-            for (int row = 0; row < FilterMenu.ENTRY_ROWS && tagScroll + row < tags.size(); row++) {
-                if (over(mouseX, mouseY, FilterMenu.entryRow(row))) {
-                    return List.of(Component.translatable("gui.actualgenerators.filter.entry.row.hint").withStyle(ChatFormatting.DARK_GRAY));
-                }
-            }
-        }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_REMOVE_BUTTON) && !entry.isEmpty()) {
             return List.of(Component.translatable("gui.actualgenerators.filter.remove"));
         }
@@ -593,15 +823,22 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // A click away from a focused editor takes the keys back from it.
+        // A click away from a focused editor takes the keys back from it, and what stands in it.
         if (getFocused() instanceof AbstractWidget widget && !widget.isMouseOver(mouseX, mouseY)) {
-            setFocused(null);
+            leave();
         }
         if (button != 0 && button != 1) {
             return super.mouseClicked(mouseX, mouseY, button);
         }
         boolean handled = page == Page.LIST ? clickList(mouseX, mouseY, button) : clickPage(mouseX, mouseY, button);
-        return handled || super.mouseClicked(mouseX, mouseY, button);
+        EditBox before = typing();
+        if (handled || !super.mouseClicked(mouseX, mouseY, button)) {
+            return handled;
+        }
+        if (typing() != null && typing() != before) {
+            terms.entered(typing(), menu.entry(index));
+        }
+        return true;
     }
 
     private boolean clickList(double mouseX, double mouseY, int button) {
@@ -627,8 +864,16 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 open(Page.TAG, -1);
                 return true;
             }
+            if (over(mouseX, mouseY, FilterMenu.ADD_MOD_BUTTON)) {
+                open(Page.MOD, -1);
+                return true;
+            }
+            if (over(mouseX, mouseY, FilterMenu.ADD_NAME_BUTTON)) {
+                open(Page.NAME, -1);
+                return true;
+            }
             adding = false;
-        } else if (over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
+        } else if (!menu.isFull() && over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
             adding = true;
             return true;
         }
@@ -640,7 +885,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
             if (over(mouseX, mouseY, FilterMenu.rowIcon(row)) || over(mouseX, mouseY, FilterMenu.rowLabel(row))
                     || over(mouseX, mouseY, FilterMenu.rowMarks(row))) {
-                open(entry.kind() == FilterContents.Kind.TAG ? Page.TAG : Page.ITEM, at);
+                open(pageOf(entry), at);
                 return true;
             }
             if (over(mouseX, mouseY, FilterMenu.rowRemove(row))) {
@@ -660,11 +905,15 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
             return true;
         }
+        if (page == Page.MORE && button <= 1 && terms.buttonAt(mouseX, mouseY, leftPos, topPos) == FilterTermsLayout.Term.ENCHANTED) {
+            send(index, FilterTermsLayout.turned(entry, button == 1));
+            return true;
+        }
         if (button != 0) {
             return false;
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_BACK_BUTTON)) {
-            open(Page.LIST, -1);
+            back();
             return true;
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_REMOVE_BUTTON)) {
@@ -674,8 +923,22 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             open(Page.LIST, -1);
             return true;
         }
+        int picked = rowAt(entry, mouseX, mouseY);
+        if (picked >= 0) {
+            send(index, page == Page.TAG ? withTag(entry, tagRows(entry).get(picked))
+                    : entry.standingFor(FilterContents.Entry.ofMod(modRows().get(picked))));
+            return true;
+        }
         if (entry.isEmpty()) {
             return false;
+        }
+        if (page != Page.MORE && over(mouseX, mouseY, FilterMenu.ENTRY_MORE_BUTTON)) {
+            open(Page.MORE, index);
+            return true;
+        }
+        if (canLookElsewhere(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_WRITTEN_BUTTON)) {
+            send(index, entry.withTerms(entry.terms().withWritten(!entry.terms().written())));
+            return true;
         }
         if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON)) {
             if (canMatch(entry)) {
@@ -699,25 +962,42 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             press(FilterMenu.entryButton(index, FilterMenu.ENTRY_MODE));
             return true;
         }
-        if (page == Page.TAG) {
-            List<ResourceLocation> tags = tagsOf(entry);
-            for (int row = 0; row < FilterMenu.ENTRY_ROWS && tagScroll + row < tags.size(); row++) {
-                if (over(mouseX, mouseY, FilterMenu.entryRow(row))) {
-                    send(index, entry.withTag(tags.get(tagScroll + row)));
-                    return true;
-                }
+        return false;
+    }
+
+    /** Which tag or mod is under the mouse, or -1; what a name fits is only shown. */
+    private int rowAt(FilterContents.Entry entry, double mouseX, double mouseY) {
+        int size = page == Page.TAG ? tagRows(entry).size() : page == Page.MOD ? modRows().size() : 0;
+        for (int row = 0; row < FilterMenu.ENTRY_ROWS && scroll + row < size; row++) {
+            if (over(mouseX, mouseY, FilterMenu.entryRow(row))) {
+                return scroll + row;
             }
         }
-        return false;
+        return -1;
+    }
+
+    /** One page up: from More to the entry's own page, from there to the list. */
+    private void back() {
+        if (page == Page.MORE) {
+            open(pageOf(menu.entry(index)), index);
+        } else {
+            open(Page.LIST, -1);
+        }
     }
 
     private void open(Page next, int at) {
         page = next;
         index = at;
         adding = false;
-        tagScroll = 0;
+        scroll = 0;
         setFocused(null);
         refreshEditors();
+    }
+
+    @Override
+    public void onClose() {
+        leave();
+        super.onClose();
     }
 
     @Override
@@ -729,7 +1009,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 return dataEditor != null && dataEditor.isMouseOver(mouseX, mouseY)
                         && dataEditor.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             }
-            case TAG -> tagScroll = Math.max(0, tagScroll - step);
+            case TAG, MOD, NAME -> scroll = Math.max(0, scroll - step);
+            case MORE -> {
+                return false;
+            }
         }
         return true;
     }
@@ -745,20 +1028,28 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             dataEditor.keyPressed(key, scanCode, modifiers);
             return true;
         }
-        if (tagEditor != null && tagEditor.isFocused()) {
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                applyTag();
-                return true;
+        EditBox box = typing();
+        if (box != null) {
+            switch (key) {
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+                    if (take(box)) {
+                        setFocused(null);
+                    }
+                }
+                case GLFW.GLFW_KEY_ESCAPE -> setFocused(null);
+                case GLFW.GLFW_KEY_TAB -> {
+                    EditBox next = terms.after(box, hasShiftDown());
+                    if (page == Page.MORE && next != null && take(box)) {
+                        setFocused(next);
+                        terms.entered(next, menu.entry(index));
+                    }
+                }
+                default -> box.keyPressed(key, scanCode, modifiers);
             }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                setFocused(null);
-                return true;
-            }
-            tagEditor.keyPressed(key, scanCode, modifiers);
             return true;
         }
         if (page != Page.LIST && key == GLFW.GLFW_KEY_ESCAPE) {
-            open(Page.LIST, -1);
+            back();
             return true;
         }
         return super.keyPressed(key, scanCode, modifiers);
@@ -769,18 +1060,29 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (dataEditor != null && dataEditor.isFocused()) {
             return dataEditor.charTyped(character, modifiers);
         }
-        if (tagEditor != null && tagEditor.isFocused()) {
-            return tagEditor.charTyped(character, modifiers);
+        EditBox box = typing();
+        if (box != null) {
+            return box.charTyped(character, modifiers);
         }
         return super.charTyped(character, modifiers);
     }
 
+    /** Writes an entry, here and on the server. A page that was opened for a new entry is that entry's from then on. */
     private void send(int at, FilterContents.Entry entry) {
+        int size = menu.contents().size();
+        if (entry.isEmpty() || (at < 0 || at >= size) && menu.isFull()) {
+            return;
+        }
+        menu.setEntry(at, entry);
         PacketDistributor.sendToServer(new SetFilterPayload(menu.containerId, at, entry));
+        if (page != Page.LIST && menu.contents().size() > size) {
+            index = size;
+        }
     }
 
     private void press(int button) {
-        if (minecraft != null) {
+        if (minecraft != null && minecraft.player != null) {
+            menu.clickMenuButton(minecraft.player, button);
             Chrome.press(minecraft, menu.containerId, button);
         }
     }

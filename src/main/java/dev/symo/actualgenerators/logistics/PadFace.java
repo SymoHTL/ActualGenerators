@@ -792,7 +792,8 @@ public class PadFace {
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack stack = handler.getStackInSlot(slot);
-                if (!stack.isEmpty() && FilterItem.allowsItem(filter, stack, true) && FilterItem.allowsItem(filter, stack, false)) {
+                if (!stack.isEmpty() && isRead(FilterItem.itemRule(filter, stack, true), slot)
+                        && isRead(FilterItem.itemRule(filter, stack, false), slot)) {
                     count += stack.getCount();
                 }
             }
@@ -804,6 +805,10 @@ public class PadFace {
             return 15;
         }
         return 1 + (int) (14 * count / full);
+    }
+
+    private static boolean isRead(FilterRule rule, int slot) {
+        return rule.passes() && rule.slot(slot);
     }
 
     /** Whether a redstone link here reads what the block holds, so a change in that is worth a look. */

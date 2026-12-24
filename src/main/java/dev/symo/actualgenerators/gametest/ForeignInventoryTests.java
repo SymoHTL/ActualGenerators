@@ -789,7 +789,7 @@ public final class ForeignInventoryTests {
     }
 
     /** The usual pair, both untiered, the source pad a door for pushes of this kind and nothing else. */
-    private static PadFace doorFor(GameTestHelper helper, TransferKind kind) {
+    static PadFace doorFor(GameTestHelper helper, TransferKind kind) {
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         send(helper, kind);
         PadChannel link = face(helper, SOURCE_PAD).link(ITEMS, kind);

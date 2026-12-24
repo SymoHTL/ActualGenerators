@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
+import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -10,8 +12,8 @@ import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
-import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -38,13 +40,15 @@ import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -316,9 +320,9 @@ public final class FilterTests {
         helper.succeed();
     }
 
-    /** The list is a list: entries go on the end, come off by index, and there are at most sixty-four. */
+    /** The list is a list: entries go on the end, come off by index, and there are at most 270. */
     @GameTest(template = EMPTY)
-    public static void theListAddsAtTheEndRemovesByIndexAndStopsAtSixtyFour(GameTestHelper helper) {
+    public static void theListAddsAtTheEndRemovesByIndexAndStopsWhenFull(GameTestHelper helper) {
         FilterContents list = FilterContents.EMPTY
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)))
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)))
@@ -427,6 +431,28 @@ public final class FilterTests {
         helper.succeed();
     }
 
+    /**
+     * An entry of every kind there is, about every kind of thing, letting through and blocking: what a check of the
+     * filter window walks, so that no page of it is left out.
+     */
+    static List<FilterContents.Entry> oneOfEveryKind() {
+        FilterTerms named = FilterTerms.NONE.withName(NamePattern.of("raw *"));
+        List<FilterContents.Entry> entries = new ArrayList<>();
+        for (FilterContents.Entry entry : List.of(
+                FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT)),
+                FilterContents.Entry.ofItem(new ItemStack(Items.IRON_SWORD)),
+                FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1000)),
+                FilterContents.Entry.ofChemical(ForeignInventories.GAS),
+                FilterContents.Entry.ofTag(Tags.Items.INGOTS.location()).withTerms(named),
+                FilterContents.Entry.ofTag(Tags.Fluids.WATER.location()),
+                FilterContents.Entry.ofMod("minecraft").withTerms(named),
+                FilterContents.Entry.ofName(NamePattern.of("raw *")))) {
+            entries.add(entry);
+            entries.add(entry.withBlacklist(true));
+        }
+        return entries;
+    }
+
     private static CompoundTag entryTag(String id, String tag) {
         CompoundTag item = new CompoundTag();
         item.putString("id", id);
@@ -468,7 +494,7 @@ public final class FilterTests {
     /**
      * Crouch and use a filter on a chest or a machine: every item in it goes on the list as an
      * exact entry on both lists, after what was there, each once and none an exact entry already
-     * lets through, until the sixty-fourth (Symo's pick 8, {@code design/pad-window.md}). Through
+     * lets through, until the filter is full (Symo's pick 8, {@code design/pad-window.md}). Through
      * the gesture, the filter in the hand.
      *
      * <p>Seen red (2026-12-11) before the filter had a crouch-use (the list stayed as it was), and with

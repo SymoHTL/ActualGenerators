@@ -181,6 +181,11 @@ public final class MekanismCompat implements Chemicals.Source {
     }
 
     @Override
+    public List<ResourceLocation> all() {
+        return MekanismAPI.CHEMICAL_REGISTRY.keySet().stream().filter(this::knows).toList();
+    }
+
+    @Override
     public boolean knows(ResourceLocation chemical) {
         return byId(chemical).isPresent();
     }

@@ -4,39 +4,41 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkReach;
+import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.logistics.SignalSource;
-import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
-import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
-import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
-import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.gametest.framework.GameTestAssertException;
-import net.minecraft.network.chat.Component;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -558,13 +560,25 @@ public final class PadWindowTests {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
         List<MachineLayout.Box> chrome = new ArrayList<>();
-        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.emptyChrome(),
-                FilterMenu.itemEntryChrome(), FilterMenu.tagEntryChrome())) {
+        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.fullChrome(),
+                FilterMenu.emptyChrome(), FilterMenu.itemEntryChrome(), FilterMenu.listEntryChrome())) {
             chrome.addAll(page);
         }
+        List<FilterContents.Entry> entries = FilterTests.oneOfEveryKind();
+        entries.forEach(entry -> chrome.addAll(FilterTermsLayout.chrome(entry)));
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             LineCheck check = new LineCheck(language.getKey(), language.getValue(), chrome, failures, measured);
             FilterWindowText.fixed().forEach(check::fits);
+            for (FilterTermsLayout.Placed placed : entries.stream().flatMap(entry -> FilterTermsLayout.of(entry).stream()).distinct().toList()) {
+                check.fits(FilterWindowText.caption(placed));
+                if (placed.term().isTyped()) {
+                    check.fits(FilterWindowText.hint(placed));
+                } else {
+                    for (FilterTerms.Enchanted state : FilterTerms.Enchanted.values()) {
+                        check.fits(FilterWindowText.enchanted(placed.control(), state));
+                    }
+                }
+            }
             check.fits(FilterWindowText.inventory(Component.literal("Inventory")));
             check.fits(FilterWindowText.dataStatus(Component.translatable("gui.actualgenerators.filter.entry.data.applied"), false));
             for (String name : names(50)) {
@@ -577,6 +591,8 @@ public final class PadWindowTests {
                 }
                 for (int row = 0; row < FilterMenu.ENTRY_ROWS; row++) {
                     check.fits("a tag's id", FilterWindowText.tag(row, name));
+                    check.fits("a mod's name", FilterWindowText.mod(row, name));
+                    check.fits("what a name fits", FilterWindowText.found(row, name));
                 }
             }
             // A tag as the pack writes them is on its row whole.

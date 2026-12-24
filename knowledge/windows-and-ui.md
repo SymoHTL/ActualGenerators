@@ -76,7 +76,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   wire (`ServerboundContainerButtonClickPacket`), so the wide ids cost nothing. Gate
   `LogicPadTests.everyPickerButtonPressesItsOwnRowHoweverLongTheListsAre` (300 networks, 50
   members, the rows past every old edge; red with the old bases on the eye deleting row 36).
-  Ranges over a fixed set (the pad window's enums and channels, the filter's 64 entries, the
+  Ranges over a fixed set (the pad window's enums and channels, the filter's 270 entries, the
   chassis' sides) sit a fixed width apart and nothing measures that width.
 - **A tab in the BAY reserves its strip from JEI** (`ActualGeneratorsJeiPlugin.bay`,
   `IGuiContainerHandler.getGuiExtraAreas` for `MachineScreen` and `LogicPadScreen`): JEI knows

@@ -320,7 +320,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     public Component filterLine() {
         boolean receiving = machine.direction() == HatchDirection.INPUT;
         List<FilterContents.Entry> named = FilterItem.contents(slots.get(machineSlotCount() - 1).getItem()).entries().stream()
-                .filter(entry -> entry.on(receiving) && (kind() == HatchKind.FLUID ? entry.isFluid() : entry.isItem()))
+                .filter(entry -> entry.on(receiving) && entry.isAbout(kind() == HatchKind.FLUID ? TransferKind.FLUID : TransferKind.ITEM))
                 .toList();
         if (named.isEmpty()) {
             return Component.translatable("gui.actualgenerators.hatch.filter.all");

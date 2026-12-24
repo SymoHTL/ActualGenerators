@@ -2,11 +2,11 @@ package dev.symo.actualgenerators.logistics;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.symo.actualgenerators.machine.TransferKind;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.nbt.NbtOps;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -17,7 +17,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidUtil;
 import org.jetbrains.annotations.Nullable;
@@ -34,24 +33,25 @@ import java.util.Optional;
  *
  * <p>An entry pictures an item, a fluid or a chemical ({@link Chemicals}), one of them; the click
  * that set it decided which, a left click the bucket, a right click the water. It stands for that thing exactly, or for
- * everything with one of its tags (and, from older saves, everything from its mod, any damaged
- * item or any enchanted one; {@link Kind}). Which way it counts is its own two switches: the
- * receiving list, the sending list, or both. A pad reads only the entries of the kind its channel
- * carries, so a bucket entry does nothing on a fluid channel and a water entry nothing on an item
- * channel.
+ * everything with one of its tags, from its mod or by a name ({@link Kind}), and it may ask for more
+ * at once and say how much of its match stays ({@link FilterTerms}). Which way it counts is its own two
+ * switches: the receiving list, the sending list, or both. A pad reads only the entries of the kind its
+ * channel carries, so a bucket entry does nothing on a fluid channel and a water entry nothing on an item
+ * channel; an entry that pictures nothing, a mod or a name, is about whatever the channel carries.
  *
  * <p>Whitelist or blacklist is the entry's own: a whitelist entry lets its match through, a
  * blacklist entry stops it, and a blacklist entry wins over a whitelist one that matches the same
  * thing. A direction with no whitelist entry of a kind passes everything of that kind that no
- * blacklist entry stops, so a fresh filter is not a wall.
+ * blacklist entry stops, so a fresh filter is not a wall. What all of them together say about one thing is
+ * a {@link FilterRule}, worked out once for a kind of thing and kept ({@link FilterLookup}).
  *
  * <p>An exact entry may insist on its data components (the thing that used to be NBT): then a
  * stack has to carry every component the entry was set with, and may carry more. Off by default,
  * since most of the time a diamond pickaxe is a diamond pickaxe whatever it is called.
  */
-public record FilterContents(List<Entry> entries) {
-    /** As many as a window can be scrolled through without the list becoming a chore. */
-    public static final int MAX_ENTRIES = 64;
+public final class FilterContents {
+    /** Six lists of forty-five: a wall of drawers in one filter (Symo, 2026-12-24: "Filters match theirs or better"). */
+    public static final int MAX_ENTRIES = 270;
     /**
      * The shape written now. A saved filter without it is from the two-grid days and is read by
      * position; one at 2 had its whitelist-or-blacklist mode per direction rather than per entry.
@@ -77,8 +77,40 @@ public record FilterContents(List<Entry> entries) {
     public static final StreamCodec<RegistryFriendlyByteBuf, FilterContents> STREAM_CODEC =
             Entry.STREAM_CODEC.apply(ByteBufCodecs.list()).map(FilterContents::new, FilterContents::entries);
 
-    public FilterContents {
-        entries = List.copyOf(entries);
+    private final List<Entry> entries;
+    /** What the entries say, per direction, kept for as long as the names and the tags stay the same. */
+    private volatile @Nullable FilterLookup receiving;
+    private volatile @Nullable FilterLookup sending;
+
+    public FilterContents(List<Entry> entries) {
+        this.entries = List.copyOf(entries);
+    }
+
+    public List<Entry> entries() {
+        return entries;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof FilterContents contents && entries.equals(contents.entries);
+    }
+
+    @Override
+    public int hashCode() {
+        return entries.hashCode();
+    }
+
+    private FilterLookup lookup(boolean receiving) {
+        FilterLookup lookup = receiving ? this.receiving : sending;
+        if (lookup == null || lookup.isStale()) {
+            lookup = new FilterLookup(entries, receiving);
+            if (receiving) {
+                this.receiving = lookup;
+            } else {
+                sending = lookup;
+            }
+        }
+        return lookup;
     }
 
     /**
@@ -118,12 +150,14 @@ public record FilterContents(List<Entry> entries) {
         EXACT("exact"),
         /** Everything with the tag in the entry's key. */
         TAG("tag"),
-        /** Everything from the mod whose namespace is in the entry's key. Read from older saves; the window no longer makes one. */
+        /** Everything from the mod whose namespace is in the entry's key. */
         MOD("mod"),
         /** Any item with damage on it. Items only. Older saves. */
         DAMAGED("damaged"),
         /** Any enchanted item, books included. Items only. Older saves. */
-        ENCHANTED("enchanted");
+        ENCHANTED("enchanted"),
+        /** Everything whose name or id fits the entry's {@link FilterTerms#name}. */
+        NAME("name");
 
         private static final Kind[] VALUES = values();
         public static final Codec<Kind> CODEC = StringRepresentable.fromEnum(Kind::values);
@@ -149,19 +183,19 @@ public record FilterContents(List<Entry> entries) {
 
     /**
      * One line of a filter: a picture (an item or a fluid), what it stands for, whether its
-     * components count (exact entries only), which lists it is on, and whether it lets its match
-     * through or stops it.
+     * components count (exact entries only), which lists it is on, whether it lets its match
+     * through or stops it, and its further terms.
      *
      * <p>The key is the tag for a tag entry, and for a mod entry the namespace with an empty path;
      * one typed field for both, so a tag check is an interned {@link TagKey} lookup and no parse.
      */
     public record Entry(ItemStack item, FluidStack fluid, Optional<ResourceLocation> chemical, Kind kind,
                         Optional<ResourceLocation> key,
-                        boolean matchComponents, boolean receive, boolean send, boolean blacklist) {
+                        boolean matchComponents, boolean receive, boolean send, boolean blacklist, FilterTerms terms) {
         /** An item's or a fluid's entry: no chemical in it. */
         public Entry(ItemStack item, FluidStack fluid, Kind kind, Optional<ResourceLocation> key,
                      boolean matchComponents, boolean receive, boolean send, boolean blacklist) {
-            this(item, fluid, Optional.empty(), kind, key, matchComponents, receive, send, blacklist);
+            this(item, fluid, Optional.empty(), kind, key, matchComponents, receive, send, blacklist, FilterTerms.NONE);
         }
 
         public static final Entry EMPTY = new Entry(ItemStack.EMPTY, FluidStack.EMPTY, Kind.EXACT, Optional.empty(),
@@ -180,13 +214,14 @@ public record FilterContents(List<Entry> entries) {
                 Codec.BOOL.optionalFieldOf("blacklist", false).forGetter(Entry::blacklist),
                 // The two-grid days wrote a tag or a mod as its own field. Read, never written.
                 ResourceLocation.CODEC.optionalFieldOf("tag").forGetter(entry -> Optional.<ResourceLocation>empty()),
-                Codec.STRING.optionalFieldOf("mod").forGetter(entry -> Optional.<String>empty())
+                Codec.STRING.optionalFieldOf("mod").forGetter(entry -> Optional.<String>empty()),
+                FilterTerms.CODEC.optionalFieldOf("terms", FilterTerms.NONE).forGetter(Entry::terms)
         ).apply(instance, Entry::load));
 
         private static final StreamCodec<ByteBuf, Optional<ResourceLocation>> KEY_STREAM_CODEC =
                 ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC);
 
-        // Nine fields: more than vanilla's composite takes, so written out.
+        // Ten fields: more than vanilla's composite takes, so written out.
         public static final StreamCodec<RegistryFriendlyByteBuf, Entry> STREAM_CODEC = StreamCodec.of(
                 (buffer, entry) -> {
                     ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, entry.item);
@@ -198,6 +233,7 @@ public record FilterContents(List<Entry> entries) {
                     buffer.writeBoolean(entry.receive);
                     buffer.writeBoolean(entry.send);
                     buffer.writeBoolean(entry.blacklist);
+                    FilterTerms.STREAM_CODEC.encode(buffer, entry.terms);
                 },
                 buffer -> new Entry(
                         ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
@@ -208,13 +244,14 @@ public record FilterContents(List<Entry> entries) {
                         buffer.readBoolean(),
                         buffer.readBoolean(),
                         buffer.readBoolean(),
-                        buffer.readBoolean()));
+                        buffer.readBoolean(),
+                        FilterTerms.STREAM_CODEC.decode(buffer)));
 
         private static Entry load(ItemStack item, FluidStack fluid, Optional<ResourceLocation> chemical, Kind kind,
                                   Optional<ResourceLocation> key,
                                   boolean matchComponents, boolean receive, boolean send, boolean blacklist,
-                                  Optional<ResourceLocation> legacyTag, Optional<String> legacyMod) {
-            Entry entry = new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist);
+                                  Optional<ResourceLocation> legacyTag, Optional<String> legacyMod, FilterTerms terms) {
+            Entry entry = new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist, terms);
             if (legacyTag.isPresent()) {
                 return entry.withTag(legacyTag.get());
             }
@@ -235,7 +272,7 @@ public record FilterContents(List<Entry> entries) {
         public Entry asSentByAClient(HolderLookup.Provider registries) {
             Entry entry = new Entry(item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1),
                     fluid.isEmpty() ? FluidStack.EMPTY : fluid.copyWithAmount(1000),
-                    chemical.filter(Chemicals::knows), kind, key, matchComponents, receive, send, blacklist);
+                    chemical.filter(Chemicals::knows), kind, key, matchComponents, receive, send, blacklist, terms);
             return CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), entry).result().isPresent()
                     ? entry : EMPTY;
         }
@@ -254,32 +291,50 @@ public record FilterContents(List<Entry> entries) {
         /** A chemical's entry, on both lists, letting exactly it through; nothing for none. */
         public static Entry ofChemical(@Nullable ResourceLocation chemical) {
             return chemical == null ? EMPTY : new Entry(ItemStack.EMPTY, FluidStack.EMPTY, Optional.of(chemical), Kind.EXACT,
-                    Optional.empty(), false, true, true, false);
+                    Optional.empty(), false, true, true, false, FilterTerms.NONE);
         }
 
         /**
          * A tag entry typed by name rather than picked off an item, on both lists: pictured by the
-         * first item under the tag when it has one, so its row shows something, and by nothing when
-         * it has none. Either way it stands for the tag, never for the picture.
+         * first item under the tag, else the first fluid, else the first chemical, so its row shows
+         * something, and by nothing when it has none of them. Either way it stands for the tag, never
+         * for the picture; the picture says only which of the three it is about.
          */
         public static Entry ofTag(ResourceLocation tag) {
-            ItemStack picture = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag))
+            Entry picture = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag))
                     .flatMap(named -> named.stream().findFirst())
-                    .map(holder -> new ItemStack(holder.value()))
-                    .orElse(ItemStack.EMPTY);
-            return new Entry(picture, FluidStack.EMPTY, Kind.TAG, Optional.of(tag), false, true, true, false);
+                    .map(holder -> ofItem(new ItemStack(holder.value())))
+                    .or(() -> BuiltInRegistries.FLUID.getTag(TagKey.create(Registries.FLUID, tag))
+                            .flatMap(named -> named.stream().findFirst())
+                            .map(holder -> ofFluid(new FluidStack(holder.value(), 1000))))
+                    .orElseGet(() -> Chemicals.members(tag).stream().findFirst().map(Entry::ofChemical).orElse(EMPTY));
+            return new Entry(picture.item, picture.fluid, picture.chemical, Kind.TAG, Optional.of(tag), false, true, true, false,
+                    FilterTerms.NONE);
+        }
+
+        /** Everything from a mod, items, fluids and chemicals alike: whatever the pad's channel carries. */
+        public static Entry ofMod(String namespace) {
+            return new Entry(ItemStack.EMPTY, FluidStack.EMPTY, Kind.MOD,
+                    Optional.of(ResourceLocation.fromNamespaceAndPath(namespace, "")), false, true, true, false);
+        }
+
+        /** Everything a name fits, whatever the pad's channel carries; nothing for a blank one. */
+        public static Entry ofName(NamePattern name) {
+            return name.isBlank() ? EMPTY : new Entry(ItemStack.EMPTY, FluidStack.EMPTY, Optional.empty(), Kind.NAME, Optional.empty(),
+                    false, true, true, false, FilterTerms.NONE.withName(name));
         }
 
         /** Only an exact entry reads its data; for the rest the picture is only a picture. */
         public Entry withMatchComponents(boolean match) {
             return isEmpty() || kind.isGroup() || isChemical() ? this
-                    : new Entry(item, fluid, chemical, kind, key, match, receive, send, blacklist);
+                    : new Entry(item, fluid, chemical, kind, key, match, receive, send, blacklist, terms);
         }
 
         /** The same picture and the same switches, standing for something else. */
         public Entry withKind(Kind kind, @Nullable ResourceLocation key) {
             return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, Optional.ofNullable(key),
-                    kind == Kind.EXACT && matchComponents, receive, send, blacklist);
+                    kind == Kind.EXACT && matchComponents, receive, send, blacklist,
+                    kind == Kind.EXACT ? terms.ofOneThing() : terms);
         }
 
         /** Standing for everything with the tag. */
@@ -299,18 +354,66 @@ public record FilterContents(List<Entry> entries) {
 
         /** The same entry on the lists asked for. Off both is allowed, and does nothing, like a switched-off pad. */
         public Entry withDirections(boolean receive, boolean send) {
-            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist);
+            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist, terms);
         }
 
         /** The same entry stopping its match (a blacklist entry) or letting it through (a whitelist one). */
         public Entry withBlacklist(boolean blacklist) {
-            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist);
+            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist, terms);
         }
 
-        /** A new picture with this entry's switches: what a drop onto an existing row keeps. */
+        /** The same entry asking for, and saying, something else. */
+        public Entry withTerms(FilterTerms terms) {
+            return isEmpty() ? EMPTY : new Entry(item, fluid, chemical, kind, key, matchComponents, receive, send, blacklist, terms);
+        }
+
+        /**
+         * Another tag, mod or name with this entry's switches, numbers and further conditions; just the group for an
+         * entry nothing has been written into yet.
+         */
+        public Entry standingFor(Entry group) {
+            if (isEmpty() || group.isEmpty()) {
+                return group;
+            }
+            FilterTerms kept = switch (group.kind) {
+                case NAME -> terms.withName(group.terms.name());
+                case MOD -> terms.withMod("");
+                default -> terms;
+            };
+            return new Entry(group.item, group.fluid, group.chemical, group.kind, group.key, false, receive, send, blacklist,
+                    group.isAbout(TransferKind.ITEM) ? kept : kept.ofNoItem());
+        }
+
+        /** Only what decides whether a thing matches: the same for two entries that differ in a switch or a number. */
+        Entry asked() {
+            return new Entry(item, fluid, chemical, kind, key, matchComponents, true, true, false,
+                    terms.withKeep(0).withAmount(0).withSlots(SlotList.ALL));
+        }
+
+        /** Whether some of a thing, pictured as it comes new, could match: by what it is and is called, not by what can be on it. */
+        boolean couldMatch(Entry thing, ThingNames names) {
+            if (thing.isItem()) {
+                return mayMatch(thing.item, names) && isCalled(names)
+                        && (kind != Kind.DAMAGED && !terms.asksForWear() || thing.item.isDamageableItem());
+            }
+            return (thing.isFluid() ? mayMatch(thing.fluid, names) : matchesChemical(names)) && terms.meets(names);
+        }
+
+        private boolean isCalled(ThingNames names) {
+            return terms.name().isBlank() || terms.name().fits(names, false);
+        }
+
+        /** The id of the thing pictured, or null for an entry without a picture. */
+        public @Nullable ResourceLocation pictureId() {
+            return isItem() ? BuiltInRegistries.ITEM.getKey(item.getItem())
+                    : isFluid() ? BuiltInRegistries.FLUID.getKey(fluid.getFluid()) : chemical.orElse(null);
+        }
+
+        /** A new picture with this entry's switches and numbers: what a drop onto an existing row keeps. */
         public Entry repictured(Entry picture) {
             return picture.isEmpty() ? EMPTY : new Entry(picture.item, picture.fluid, picture.chemical, picture.kind, picture.key,
-                    picture.matchComponents, receive, send, blacklist);
+                    picture.matchComponents, receive, send, blacklist,
+                    picture.isItem() ? terms.ofOneThing() : terms.ofOneThing().ofNoItem());
         }
 
         /** Whether the entry counts for this direction. */
@@ -318,12 +421,16 @@ public record FilterContents(List<Entry> entries) {
             return receiving ? receive : send;
         }
 
-        /** Nothing in it. A tag typed by name is an entry with no picture, not an empty one. */
+        /** Nothing in it. A tag, a mod or a name that was typed is an entry with no picture, not an empty one. */
         public boolean isEmpty() {
-            return !hasPicture() && !(kind == Kind.TAG && key.isPresent());
+            return !hasPicture() && switch (kind) {
+                case TAG, MOD -> key.isEmpty();
+                case NAME -> terms.name().isBlank();
+                case EXACT, DAMAGED, ENCHANTED -> true;
+            };
         }
 
-        /** Whether there is a thing to show for the entry; a tag typed by name with nothing under it has none. */
+        /** Whether there is a thing to show for the entry; a mod, a name and a tag with nothing under it have none. */
         public boolean hasPicture() {
             return !item.isEmpty() || !fluid.isEmpty() || chemical.isPresent();
         }
@@ -336,9 +443,18 @@ public record FilterContents(List<Entry> entries) {
             return chemical.isPresent();
         }
 
-        /** Whether the entry is about items: whatever is neither a fluid's nor a chemical's. */
         public boolean isItem() {
-            return !isFluid() && !isChemical();
+            return !item.isEmpty();
+        }
+
+        /** Whether the entry says anything about a kind of cargo: what it pictures decides, and one without a picture is about them all. */
+        public boolean isAbout(TransferKind cargo) {
+            return !hasPicture() || switch (cargo) {
+                case ITEM -> isItem();
+                case FLUID -> isFluid();
+                case CHEMICAL -> isChemical();
+                case ENERGY, REDSTONE -> false;
+            };
         }
 
         /** What the entry's picture is called. */
@@ -362,43 +478,67 @@ public record FilterContents(List<Entry> entries) {
         }
 
         public boolean matches(ItemStack stack) {
-            if (item.isEmpty() && kind != Kind.TAG) {
-                return false;
-            }
-            return switch (kind) {
-                case EXACT -> ItemStack.isSameItem(item, stack)
-                        && (!matchComponents || carries(item.getComponentsPatch().entrySet(), stack::has, stack::get));
-                case TAG -> key.isPresent() && stack.is(TagKey.create(Registries.ITEM, key.get()));
-                case MOD -> key.isPresent()
-                        && BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace().equals(key.get().getNamespace());
-                case DAMAGED -> stack.isDamaged();
-                case ENCHANTED -> stack.isEnchanted()
-                        || !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
-            };
+            return matches(stack, ThingNames.of(stack));
         }
 
         public boolean matches(FluidStack other) {
-            if (fluid.isEmpty()) {
-                return false;
-            }
-            return switch (kind) {
-                case EXACT -> other.is(fluid.getFluid())
-                        && (!matchComponents || carries(fluid.getComponentsPatch().entrySet(), other::has, other::get));
-                case TAG -> key.isPresent() && other.is(TagKey.create(Registries.FLUID, key.get()));
-                case MOD -> key.isPresent()
-                        && BuiltInRegistries.FLUID.getKey(other.getFluid()).getNamespace().equals(key.get().getNamespace());
-                case DAMAGED, ENCHANTED -> false;
-            };
+            return matches(other, ThingNames.of(other));
         }
 
         public boolean matches(ResourceLocation other) {
-            if (chemical.isEmpty()) {
-                return false;
-            }
-            return switch (kind) {
-                case EXACT -> chemical.get().equals(other);
-                case TAG -> key.isPresent() && Chemicals.isIn(other, key.get());
-                case MOD -> key.isPresent() && other.getNamespace().equals(key.get().getNamespace());
+            return matchesChemical(ThingNames.of(other));
+        }
+
+        boolean matches(ItemStack stack, ThingNames names) {
+            return mayMatch(stack, names)
+                    && (!matchComponents || carries(item.getComponentsPatch().entrySet(), stack::has, stack::get))
+                    && (kind != Kind.DAMAGED || stack.isDamaged())
+                    && (kind != Kind.ENCHANTED || FilterTerms.isEnchanted(stack))
+                    && terms.meets(stack, names);
+        }
+
+        boolean matches(FluidStack other, ThingNames names) {
+            return mayMatch(other, names)
+                    && (!matchComponents || carries(fluid.getComponentsPatch().entrySet(), other::has, other::get))
+                    && terms.meets(names);
+        }
+
+        boolean matchesChemical(ThingNames names) {
+            return isAbout(TransferKind.CHEMICAL) && switch (kind) {
+                case EXACT -> chemical.isPresent() && chemical.get().equals(names.id());
+                case TAG -> key.isPresent() && Chemicals.isIn(names.id(), key.get());
+                case MOD -> isOfMod(names);
+                case NAME -> !terms.name().isBlank();
+                case DAMAGED, ENCHANTED -> false;
+            } && terms.meets(names);
+        }
+
+        private boolean isOfMod(ThingNames names) {
+            return key.isPresent() && key.get().getNamespace().equals(names.id().getNamespace());
+        }
+
+        /** Whether some of what has this id could match and some not, by what is on it: its name, its wear, its data. */
+        boolean readsData(ThingNames names) {
+            return matchComponents || kind == Kind.DAMAGED || kind == Kind.ENCHANTED || terms.readsData(names);
+        }
+
+        /** Whether anything of this item could match, whatever is on it. */
+        boolean mayMatch(ItemStack stack, ThingNames names) {
+            return isAbout(TransferKind.ITEM) && terms.mayMeet(names) && switch (kind) {
+                case EXACT -> ItemStack.isSameItem(item, stack);
+                case TAG -> key.isPresent() && stack.is(TagKey.create(Registries.ITEM, key.get()));
+                case MOD -> isOfMod(names);
+                case NAME -> !terms.name().isBlank();
+                case DAMAGED, ENCHANTED -> true;
+            };
+        }
+
+        boolean mayMatch(FluidStack other, ThingNames names) {
+            return isAbout(TransferKind.FLUID) && terms.mayMeet(names) && switch (kind) {
+                case EXACT -> other.is(fluid.getFluid());
+                case TAG -> key.isPresent() && other.is(TagKey.create(Registries.FLUID, key.get()));
+                case MOD -> isOfMod(names);
+                case NAME -> !terms.name().isBlank();
                 case DAMAGED, ENCHANTED -> false;
             };
         }
@@ -433,13 +573,14 @@ public record FilterContents(List<Entry> entries) {
                     && send == entry.send
                     && blacklist == entry.blacklist
                     && chemical.equals(entry.chemical)
+                    && terms.equals(entry.terms)
                     && ItemStack.isSameItemSameComponents(item, entry.item)
                     && FluidStack.isSameFluidSameComponents(fluid, entry.fluid);
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(item.getItem(), fluid.getFluid(), chemical, kind, key, matchComponents, receive, send, blacklist);
+            return Objects.hash(item.getItem(), fluid.getFluid(), chemical, kind, key, matchComponents, receive, send, blacklist, terms);
         }
     }
 
@@ -571,11 +712,11 @@ public record FilterContents(List<Entry> entries) {
 
     /** Whether an Allow entry for Out names items at all: only then may a pad take from a whole system ({@link SystemStore}). */
     public boolean namesItemsForOut() {
-        return entries.stream().anyMatch(entry -> entry.isItem() && entry.send() && !entry.blacklist());
+        return lookup(false).allowsSome(TransferKind.ITEM);
     }
 
     public boolean namesFluidsForOut() {
-        return entries.stream().anyMatch(entry -> entry.isFluid() && entry.send() && !entry.blacklist());
+        return lookup(false).allowsSome(TransferKind.FLUID);
     }
 
     /** Whether an item may leave because an Allow entry for Out names it, and not for want of one. */
@@ -587,61 +728,29 @@ public record FilterContents(List<Entry> entries) {
         return namesFluidsForOut() && allowsFluid(fluid, false);
     }
 
+    /** What all entries of this direction together say about an item. */
+    public FilterRule itemRule(ItemStack stack, boolean receiving) {
+        return entries.isEmpty() ? FilterRule.PASS : lookup(receiving).of(stack);
+    }
+
+    public FilterRule fluidRule(FluidStack fluid, boolean receiving) {
+        return entries.isEmpty() ? FilterRule.PASS : lookup(receiving).of(fluid);
+    }
+
+    public FilterRule chemicalRule(ResourceLocation chemical, boolean receiving) {
+        return entries.isEmpty() ? FilterRule.PASS : lookup(receiving).of(chemical);
+    }
+
     /** Whether the list for this direction lets an item through. */
     public boolean allowsItem(ItemStack stack, boolean receiving) {
-        boolean anyWhitelisted = false;
-        boolean listed = false;
-        for (Entry entry : entries) {
-            if (!entry.isItem() || !entry.on(receiving)) {
-                continue;
-            }
-            if (entry.blacklist()) {
-                if (entry.matches(stack)) {
-                    return false;
-                }
-                continue;
-            }
-            anyWhitelisted = true;
-            listed |= entry.matches(stack);
-        }
-        return !anyWhitelisted || listed;
+        return itemRule(stack, receiving).passes();
     }
 
     public boolean allowsFluid(FluidStack fluid, boolean receiving) {
-        boolean anyWhitelisted = false;
-        boolean listed = false;
-        for (Entry entry : entries) {
-            if (!entry.isFluid() || !entry.on(receiving)) {
-                continue;
-            }
-            if (entry.blacklist()) {
-                if (entry.matches(fluid)) {
-                    return false;
-                }
-                continue;
-            }
-            anyWhitelisted = true;
-            listed |= entry.matches(fluid);
-        }
-        return !anyWhitelisted || listed;
+        return fluidRule(fluid, receiving).passes();
     }
 
     public boolean allowsChemical(ResourceLocation chemical, boolean receiving) {
-        boolean anyWhitelisted = false;
-        boolean listed = false;
-        for (Entry entry : entries) {
-            if (!entry.isChemical() || !entry.on(receiving)) {
-                continue;
-            }
-            if (entry.blacklist()) {
-                if (entry.matches(chemical)) {
-                    return false;
-                }
-                continue;
-            }
-            anyWhitelisted = true;
-            listed |= entry.matches(chemical);
-        }
-        return !anyWhitelisted || listed;
+        return chemicalRule(chemical, receiving).passes();
     }
 }

@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
+import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -191,18 +193,31 @@ public final class HatchIntakeTests {
      */
     @GameTest(template = FIELD, timeoutTicks = 200)
     public static void aHatchKeepsNoSlotForWhatItsFilterKeepsOut(GameTestHelper helper) {
+        ItemStack blend = new ItemStack(ModItems.CALCITE_BLEND.get());
+        everySlotFillsWith(helper, blend, StoreRigs.only(blend));
+    }
+
+    /** An entry's Keep, Amount and slots are for a pad: a hatch reads what the entry lets through and no more. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aHatchReadsNoneOfAnEntrysNumbers(GameTestHelper helper) {
+        ItemStack blend = new ItemStack(ModItems.CALCITE_BLEND.get());
+        FilterTerms numbers = FilterTerms.NONE.withKeep(1).withAmount(1).withSlots(SlotList.parse("40"));
+        everySlotFillsWith(helper, blend, StoreRigs.filter(FilterContents.Entry.ofItem(blend).withTerms(numbers),
+                FilterContents.Entry.ofItem(blend).withBlacklist(true).withTerms(FilterTerms.NONE.withSlots(SlotList.parse("1-3")))));
+    }
+
+    private static void everySlotFillsWith(GameTestHelper helper, ItemStack blend, ItemStack filter) {
         int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
         EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop,
                 ModBlocks.COPPER_HEATING_COIL.get());
         BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, stop);
-        ItemStack blend = new ItemStack(ModItems.CALCITE_BLEND.get());
         helper.startSequence()
                 .thenExecute(() -> {
                     ForeignInventories.install(helper, inlet.west(), drawer(blend));
                     rig.place().run();
                     helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
                     HatchBlockEntity hatch = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class);
-                    hatch.filter().setStackInSlot(0, StoreRigs.only(blend));
+                    hatch.filter().setStackInSlot(0, filter);
                     hatch.setAuto(true);
                 })
                 .thenExecuteAfter(60, () -> {

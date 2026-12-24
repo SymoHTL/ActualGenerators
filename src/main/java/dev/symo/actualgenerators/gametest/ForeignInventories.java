@@ -809,6 +809,11 @@ public final class ForeignInventories {
         }
 
         @Override
+        public List<ResourceLocation> all() {
+            return List.copyOf(ALL);
+        }
+
+        @Override
         public boolean knows(ResourceLocation chemical) {
             return ALL.contains(chemical);
         }

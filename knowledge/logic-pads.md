@@ -187,7 +187,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     `tagEntryChrome()`, one slot `ENTRY_SLOT`, name, Match/Ignore NBT, IN, OUT, Allow/Block, the
     data box or the tag rows, Back and Remove). Never a second screen: `FilterEntryScreen` was
     built and thrown out. Rows: `rowIcon/rowLabel/rowMarks/rowRemove`, buttons `entryButton(index,
-    which)` with the ABSOLUTE index (the scroll offset is the screen's), `MAX_ENTRIES` 64. The
+    which)` with the ABSOLUTE index (the scroll offset is the screen's), `MAX_ENTRIES` 270 since 2026-12-24;
+    mod and name entries, the conditions and an entry's own numbers: `pad-filters.md`. The
     list page's bay has one tab, **Reset** (`FilterMenu.RESET_TAB`, `BUTTON_RESET`; Symo,
     2026-12-12: "do we have a reset button in the filter UI?"): armed by the first click for
     three seconds and sent by the second, the pad window's gesture (`Chrome.bayTab`,

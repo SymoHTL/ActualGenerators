@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.WholePush;
@@ -116,6 +117,15 @@ public final class PatternAltarTests {
             helper.assertValueEqual(stacks(helper), wanted.get(keep), "the stacks with Keep " + keep + ": " + blocks(helper));
             helper.assertValueEqual(slotsAt(helper, CORE).getStackInSlot(0).getCount(), wanted.get(keep).getLast(), "chests on the core, Keep " + keep);
         }
+        clear(helper);
+        for (BlockPos pos : all()) {
+            PadFace pad = LogicPadTests.face(helper, pos.south(), Direction.NORTH);
+            pad.link(CHANNEL, TransferKind.ITEM).setKeep(0);
+            pad.filterHandler().setStackInSlot(PadFace.filterSlot(CHANNEL, TransferKind.ITEM), StoreRigs.filter(
+                    FilterContents.Entry.ofItem(new ItemStack(Items.CHEST)).withTerms(FilterTerms.NONE.withKeep(1))));
+        }
+        helper.assertTrue(push(door, chests), "nine chests go into the altar, an entry for chests with Keep 1 on every pad: " + blocks(helper));
+        helper.assertValueEqual(stacks(helper), wanted.get(1), "the stacks with that entry: " + blocks(helper));
         helper.succeed();
     }
 

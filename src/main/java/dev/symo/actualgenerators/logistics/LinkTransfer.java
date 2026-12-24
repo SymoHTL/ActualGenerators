@@ -145,19 +145,22 @@ public final class LinkTransfer {
         // of cobblestone are one question to a full chest, not thirty. Fifty senders behind 250
         // full barrels were 9 million slot questions a pass without it.
         List<Refusal> refusals = null;
-        // A pad that keeps a stock counts its block ONCE a send, every item at once, and the
+        // A pad that keeps a stock, its own or a filter entry's, counts its block ONCE a send, every item at once, and the
         // count follows what the send moves: counted afresh for every source slot it was the
         // block's slots times the block's slots, a million slot reads a send on a drawer
         // controller (review, 2026-12-12).
-        Stock sourceStock = sender.keepsAStock() ? Stock.of(source) : null;
+        Stock sourceStock = null;
         Stock[] targetStock = null;
+        // What this send has carried of the items whose filter entry holds a send to an Amount.
+        Stock sent = null;
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
             // call, so the slot is asked again for as long as the receivers took all it gave.
             while (budget > 0) {
                 ItemStack probe = source.extractItem(slot, budget, true);
-                if (probe.isEmpty() || !sender.allowsItem(probe, false)) {
+                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, false));
+                if (!rule.passes() || !rule.slot(slot)) {
                     break;
                 }
                 Refusal refusal = refusals == null ? null : Refusal.of(refusals, probe);
@@ -166,8 +169,16 @@ public final class LinkTransfer {
                 }
                 // A sending pad that keeps a stock leaves that much of this item behind, counted
                 // across the whole block rather than this one slot.
-                int available = Math.min(Math.min(budget, probe.getCount()),
-                        sourceStock == null ? Integer.MAX_VALUE : sender.surplusCount(sourceStock.of(probe)));
+                int available = Math.min(budget, probe.getCount());
+                int kept = sender.keepUnder(rule);
+                if (kept > 0) {
+                    sourceStock = sourceStock == null ? Stock.of(source) : sourceStock;
+                    available = Math.min(available, PadChannel.surplusOver(kept, sourceStock.of(probe)));
+                }
+                if (rule.amount() > 0) {
+                    sent = sent == null ? Stock.empty() : sent;
+                    available = (int) Math.min(available, rule.amount() - sent.of(probe));
+                }
                 if (available <= 0) {
                     break;
                 }
@@ -190,16 +201,18 @@ public final class LinkTransfer {
                         // send carries, up to its filter and its Keep (Symo, 2026-12-19: "only
                         // the "Out" caps based on the upgrade, In and Passthrough have no limits").
                         int room = 0;
-                        if (link.allowsItem(probe, true)) {
+                        FilterRule taking = link.itemRule(probe, true);
+                        if (taking.passes()) {
                             room = Integer.MAX_VALUE;
-                            if (link.keepsAStock()) {
+                            int keep = link.keepUnder(taking);
+                            if (keep > 0) {
                                 if (targetStock == null) {
                                     targetStock = new Stock[receivers.size()];
                                 }
                                 if (targetStock[index] == null) {
                                     targetStock[index] = Stock.of(handler);
                                 }
-                                room = Math.min(room, link.acceptableCount(targetStock[index].of(probe)));
+                                room = PadChannel.roomUnder(keep, targetStock[index].of(probe));
                             }
                         }
                         if (room > 0) {
@@ -208,7 +221,7 @@ public final class LinkTransfer {
                             if (offered <= 0) {
                                 continue;
                             }
-                            arrived = hand(sender, source, slot, probe, offered, link, handler);
+                            arrived = hand(sender, source, slot, probe, offered, link, handler, at(handler, taking));
                             if (arrived != REFUSED) {
                                 turns.offered(due, arrived);
                             }
@@ -234,6 +247,9 @@ public final class LinkTransfer {
                 if (sourceStock != null) {
                     sourceStock.add(probe, -moved);
                 }
+                if (rule.amount() > 0) {
+                    sent.add(probe, moved);
+                }
                 budget -= moved;
                 carried += moved;
                 if (moved < available) {
@@ -243,6 +259,11 @@ public final class LinkTransfer {
             }
         }
         return carried;
+    }
+
+    /** A rule for one store: a whole system's slots are none a player could name, so no entry's slots are about them. */
+    static FilterRule at(IItemHandler store, FilterRule rule) {
+        return store instanceof SystemItems ? rule.inAnySlot() : rule;
     }
 
     /**
@@ -257,6 +278,10 @@ public final class LinkTransfer {
 
         private Stock(@Nullable SystemStore system) {
             this.system = system;
+        }
+
+        static Stock empty() {
+            return new Stock(null);
         }
 
         static Stock of(IItemHandler handler) {
@@ -323,7 +348,8 @@ public final class LinkTransfer {
      * items, and what was taken out on that word then has nowhere to go.
      *
      * <p>The slots already holding a part-filled stack of the item are asked first
-     * ({@link #topsUp}), then every slot from the hint on.
+     * ({@link #topsUp}), then every slot from the hint on; the slots the receiver's filter keeps the item
+     * out of are never asked.
      *
      * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
      */
@@ -333,7 +359,8 @@ public final class LinkTransfer {
                             ItemStack probe,
                             int count,
                             PadChannel receiver,
-                            IItemHandler handler) {
+                            IItemHandler handler,
+                            FilterRule rule) {
         int slots = handler.getSlots();
         if (slots <= 0) {
             return REFUSED;
@@ -347,7 +374,7 @@ public final class LinkTransfer {
         for (int pass = firstPass(probe); pass < 2; pass++) {
             for (int step = 0; step < slots && arrived < count; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (pass == TOP_UP && !topsUp(handler, slot, probe)) {
+                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, probe)) {
                     continue;
                 }
                 // A handler never changes the stack it is offered, so one copy serves every slot that refuses it.
@@ -408,12 +435,13 @@ public final class LinkTransfer {
         if (slots <= 0 || stack.isEmpty()) {
             return stack;
         }
+        FilterRule rule = at(handler, receiver.itemRule(stack, true));
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
         for (int pass = firstPass(stack); pass < 2 && !stack.isEmpty(); pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
                     continue;
                 }
                 int before = stack.getCount();
@@ -524,10 +552,12 @@ public final class LinkTransfer {
                                  List<PadFace> receivers,
                                  int channel,
                                  int budget) {
-        if (available.isEmpty() || !sender.allowsFluid(available, false)) {
+        FilterRule rule = available.isEmpty() ? FilterRule.STOP : sender.fluidRule(available, false);
+        if (!rule.passes()) {
             return 0;
         }
         budget = Math.min(Math.min(budget, available.getAmount()), sender.surplusAmount(available, source));
+        budget = rule.amount() > 0 ? Math.min(budget, rule.amount()) : budget;
         if (budget <= 0) {
             return 0;
         }
@@ -630,10 +660,12 @@ public final class LinkTransfer {
                                      int channel,
                                      long budget,
                                      int calls) {
-        if (!sender.allowsChemical(chemical, false)) {
+        FilterRule rule = sender.chemicalRule(chemical, false);
+        if (!rule.passes()) {
             return 0;
         }
         budget = Math.min(budget, sender.surplusAmount(chemical, source));
+        budget = rule.amount() > 0 ? Math.min(budget, rule.amount()) : budget;
         long aCall = budget <= 0 ? 0 : source.extract(chemical, budget, true);
         if (aCall <= 0) {
             return 0;
@@ -848,13 +880,14 @@ public final class LinkTransfer {
      * the push that follows starts where the promise set the hint.
      */
     private static ItemStack promise(PadChannel receiver, IItemHandler handler, ItemStack stack) {
+        FilterRule rule = at(handler, receiver.itemRule(stack, true));
         int slots = handler.getSlots();
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
         for (int pass = firstPass(stack); pass < 2; pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
                     continue;
                 }
                 ItemStack left = handler.insertItem(slot, stack, true);

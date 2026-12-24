@@ -39,7 +39,17 @@ field FilterContents receive_blacklist
 field FilterContents send
 field FilterContents send_blacklist
 field FilterContents tag
+field FilterContents terms
 field FilterContents version
+field FilterTerms amount
+field FilterTerms durability_from
+field FilterTerms durability_to
+field FilterTerms enchanted
+field FilterTerms keep
+field FilterTerms mod
+field FilterTerms name
+field FilterTerms slots
+field FilterTerms written
 field MachineConfigSnapshot learned
 field MachineConfigSnapshot redstone_mode
 field MachineConfigSnapshot side_modes

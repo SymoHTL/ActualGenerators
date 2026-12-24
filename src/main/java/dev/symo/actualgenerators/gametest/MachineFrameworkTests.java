@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -42,6 +43,7 @@ import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
@@ -1128,8 +1130,14 @@ public final class MachineFrameworkTests {
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_tag_entry", FilterMenu.tagEntryChrome(), filter.slots,
+        assertNothingOverlaps(helper, "filter_full", FilterMenu.fullChrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter_list_entry", FilterMenu.listEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
+            assertNothingOverlaps(helper, "filter_terms of " + entry.kind().getSerializedName(), FilterTermsLayout.chrome(entry),
+                    filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        }
         NetworkPickerMenu picker = new NetworkPickerMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkPickerMenu.Snapshot.EMPTY, false);
         assertNothingOverlaps(helper, "network_picker", NetworkPickerMenu.chrome(), picker.slots,
