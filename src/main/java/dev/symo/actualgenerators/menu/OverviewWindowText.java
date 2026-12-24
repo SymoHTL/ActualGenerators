@@ -66,8 +66,8 @@ public final class OverviewWindowText {
 
     /** Where reach is measured from, on a line of its own; the bare numbers where the word does not fit. */
     public static Line centre(int x, int y, int z) {
-        return PadWindowText.line(NetworkOverviewMenu.CENTRE, Tone.MUTED, tr("centre", Numbers.coordinate(x), Numbers.coordinate(y),
-                Numbers.coordinate(z)), Component.literal(Numbers.place(x, y, z)));
+        return PadWindowText.line(NetworkOverviewMenu.CENTRE, Tone.MUTED, tr("centre", Numbers.unmarked(x), Numbers.unmarked(y),
+                Numbers.unmarked(z)), Component.literal(Numbers.place(x, y, z)));
     }
 
     public static Line back() {

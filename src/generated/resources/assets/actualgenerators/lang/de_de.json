@@ -1004,6 +1004,7 @@
   "message.actualgenerators.build.inTheWay.one": "%s Block im Weg, rot markiert; erst abbauen",
   "message.actualgenerators.build.missing": "Fehlt: %s",
   "message.actualgenerators.build.nothing": "Nichts mehr zu bauen",
+  "message.actualgenerators.build.outOfReach": "Zum Bauen zu weit weg",
   "message.actualgenerators.build.outside": "Ein Teil läge außerhalb der Welt: Controller versetzen oder kleiner bauen",
   "message.actualgenerators.build.rebuild": "Umbau: %s ab, %s auf",
   "message.actualgenerators.build.refused": "Du darfst dort nicht bauen",

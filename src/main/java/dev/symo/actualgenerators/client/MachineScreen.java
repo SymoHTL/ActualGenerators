@@ -500,7 +500,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
 
     /** A cost expressed as a percentage that falls as the upgrade goes in. */
     private static Component percentCost(String key, double now, double next, boolean maxed) {
-        return line(key, String.valueOf(percent(now)), percent(next) + "%", maxed, ChatFormatting.RED);
+        return line(key, Numbers.grouped(percent(now)), Numbers.grouped(percent(next)) + "%", maxed, ChatFormatting.RED);
     }
 
     /**

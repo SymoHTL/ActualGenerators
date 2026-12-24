@@ -1004,6 +1004,7 @@
   "message.actualgenerators.build.inTheWay.one": "%s block in the way, marked red; dig it out first",
   "message.actualgenerators.build.missing": "Out of %s",
   "message.actualgenerators.build.nothing": "Nothing left to build",
+  "message.actualgenerators.build.outOfReach": "Too far away to build",
   "message.actualgenerators.build.outside": "Part of it would be outside the world: move the controller or pick a smaller size",
   "message.actualgenerators.build.rebuild": "Rebuilding: %s down, %s up",
   "message.actualgenerators.build.refused": "You may not build there",
