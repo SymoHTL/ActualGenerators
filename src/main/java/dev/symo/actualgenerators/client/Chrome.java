@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
@@ -16,25 +17,17 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluid;
-import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -355,9 +348,6 @@ final class Chrome {
 
     /** A filter entry as it looks in a slot: the item, or the fluid's or the chemical's own still texture. */
     static void drawEntry(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
-        if (entry.tag().isPresent() && drawTagMember(graphics, entry, x, y)) {
-            return;
-        }
         if (entry.isFluid()) {
             drawFluid(graphics, entry.fluid(), x, y);
         } else if (entry.isChemical()) {
@@ -365,44 +355,37 @@ final class Chrome {
         } else if (!entry.item().isEmpty()) {
             graphics.renderFakeItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
-            // A tag typed by name with nothing under it: a hash where the picture would be.
-            graphics.drawString(Minecraft.getInstance().font, "#", x + 5, y + 4, TEXT, false);
+            // A tag, a mod or a name with nothing under it: a sign where the picture would be.
+            graphics.drawString(Minecraft.getInstance().font, switch (entry.kind()) {
+                case TAG -> "#";
+                case MOD -> "@";
+                default -> "?";
+            }, x + 5, y + 4, TEXT, false);
         }
     }
 
-    /** How long a tag entry's picture rests on each thing under the tag. */
-    private static final long TAG_CYCLE_MILLIS = 1000;
+    /** How long the picture of a tag, a mod or a name rests on each thing under it. */
+    private static final long CYCLE_MILLIS = 1000;
 
     /**
-     * A tag entry's picture walks through everything under the tag, one a second, JEI's way, so
-     * the player sees what the entry lets through rather than the one item it was set from. Drawn
+     * What to show for an entry right now. One that stands for many things walks through them, one a second,
+     * JEI's way, so the player sees what it lets through rather than the one item it was set from. Shown
      * only: the entry keeps its own picture, and nothing here reaches the server.
      */
-    private static boolean drawTagMember(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
-        ResourceLocation tag = entry.tag().orElseThrow();
-        long step = Util.getMillis() / TAG_CYCLE_MILLIS;
-        if (entry.isFluid()) {
-            HolderSet.Named<Fluid> fluids = BuiltInRegistries.FLUID.getTag(TagKey.create(Registries.FLUID, tag)).orElse(null);
-            if (fluids == null || fluids.size() == 0) {
-                return false;
-            }
-            drawFluid(graphics, new FluidStack(fluids.get((int) (step % fluids.size())), FluidType.BUCKET_VOLUME), x, y);
-            return true;
-        }
-        if (entry.isChemical()) {
-            List<ResourceLocation> chemicals = Chemicals.members(tag);
-            if (chemicals.isEmpty()) {
-                return false;
-            }
-            drawChemical(graphics, chemicals.get((int) (step % chemicals.size())), x, y);
-            return true;
-        }
-        HolderSet.Named<Item> items = BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, tag)).orElse(null);
-        if (items == null || items.size() == 0) {
-            return false;
-        }
-        graphics.renderFakeItem(new ItemStack(items.get((int) (step % items.size())), 1), x, y);
-        return true;
+    static FilterContents.Entry shownNow(FilterContents.Entry entry, List<FilterContents.Entry> under) {
+        return under.isEmpty() ? entry : under.get((int) (Util.getMillis() / CYCLE_MILLIS % under.size()));
+    }
+
+    /** An entry's own stock, small in the corner of its picture, where a stack has its count. */
+    static void drawKeep(GuiGraphics graphics, int keep, int x, int y) {
+        Font font = Minecraft.getInstance().font;
+        String text = Numbers.scaled(keep);
+        float scale = Math.min(1, 16F / font.width(text));
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, text, 0, 0, 0xFFFFFFFF, true);
+        graphics.pose().popPose();
     }
 
     static Component entryName(FilterContents.Entry entry) {
@@ -427,17 +410,11 @@ final class Chrome {
                     : entryName(entry);
             case TAG -> Component.translatable("gui.actualgenerators.filter.tag",
                     "#" + entry.tag().map(ResourceLocation::toString).orElse("?"));
-            case MOD -> Component.translatable("gui.actualgenerators.filter.mod", modName(entry.mod().orElse("?")));
+            case MOD -> Component.translatable("gui.actualgenerators.filter.mod", FilterThings.modName(entry.mod().orElse("?")));
+            case NAME -> Component.translatable("gui.actualgenerators.filter.name", entry.terms().name().text());
             case DAMAGED -> Component.translatable("gui.actualgenerators.filter.damaged");
             case ENCHANTED -> Component.translatable("gui.actualgenerators.filter.enchanted");
         };
-    }
-
-    /** What a mod calls itself, for a registry namespace; the namespace when no mod owns it. */
-    static String modName(String namespace) {
-        return ModList.get().getModContainerById(namespace)
-                .map(container -> container.getModInfo().getDisplayName())
-                .orElse(namespace);
     }
 
     /** A column of the fluid's still sprite, tiled up from the bottom and cut to the height asked for. */

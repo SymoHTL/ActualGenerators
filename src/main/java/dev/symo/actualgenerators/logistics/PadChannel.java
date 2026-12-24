@@ -424,61 +424,80 @@ public class PadChannel {
      * means anything; otherwise the receiving list or the sending list decides.
      */
     public boolean allowsItem(ItemStack stack, boolean receiving) {
-        return FilterItem.allowsItem(filter(), stack, receiving);
+        return itemRule(stack, receiving).passes();
     }
 
     public boolean allowsFluid(FluidStack fluid, boolean receiving) {
-        return FilterItem.allowsFluid(filter(), fluid, receiving);
+        return fluidRule(fluid, receiving).passes();
     }
 
     public boolean allowsChemical(ResourceLocation chemical, boolean receiving) {
-        return FilterItem.allowsChemical(filter(), chemical, receiving);
+        return chemicalRule(chemical, receiving).passes();
+    }
+
+    /** All the filter says about a stack in the given direction: whether it goes, how much of it, and through which slots. */
+    FilterRule itemRule(ItemStack stack, boolean receiving) {
+        return FilterItem.itemRule(filter(), stack, receiving);
+    }
+
+    FilterRule fluidRule(FluidStack fluid, boolean receiving) {
+        return FilterItem.fluidRule(filter(), fluid, receiving);
+    }
+
+    FilterRule chemicalRule(ResourceLocation chemical, boolean receiving) {
+        return FilterItem.chemicalRule(filter(), chemical, receiving);
     }
 
     // ------------------------------------------------------------------ keep, both ways
 
-    /** How many more of this item a receiving pad may put into its block. */
-    public int acceptableCount(ItemStack stack, IItemHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : acceptableCount(countOf(stack, target));
+    /** What the block keeps of a thing: what its filter entry says, and without a word there the pad's own Keep; nought for none. */
+    int keepUnder(FilterRule rule) {
+        return rule.keep() > 0 ? rule.keep() : keep;
     }
 
-    /** How many more of an item a receiving pad may put into a block that holds {@code held} of it. */
-    int acceptableCount(long held) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - held, 0, Integer.MAX_VALUE);
+    /** How many more of this item a receiving pad may put into its block. */
+    public int acceptableCount(ItemStack stack, IItemHandler target) {
+        int keep = keepUnder(itemRule(stack, true));
+        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, countOf(stack, target));
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : surplusCount(countOf(stack, source));
+        int keep = keepUnder(itemRule(stack, false));
+        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, countOf(stack, source));
     }
 
-    /** How many of an item a sending pad may still take out of a block that holds {@code held} of it. */
-    int surplusCount(long held) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(held - keep, 0, Integer.MAX_VALUE);
+    /** How many more may go into a block that is to hold {@code keep} and holds {@code held}. */
+    static int roomUnder(int keep, long held) {
+        return Math.clamp(keep - held, 0, Integer.MAX_VALUE);
     }
 
-    /** Whether this pad keeps a stock: only then is its block counted. */
-    boolean keepsAStock() {
-        return keep > 0;
+    /** How many may come out of a block that is to keep {@code keep} and holds {@code held}. */
+    static int surplusOver(int keep, long held) {
+        return Math.clamp(held - keep, 0, Integer.MAX_VALUE);
     }
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */
     public int acceptableAmount(FluidStack fluid, IFluidHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - amountOf(fluid, target), 0, Integer.MAX_VALUE);
+        int keep = keepUnder(fluidRule(fluid, true));
+        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, amountOf(fluid, target));
     }
 
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(amountOf(fluid, source) - keep, 0, Integer.MAX_VALUE);
+        int keep = keepUnder(fluidRule(fluid, false));
+        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, amountOf(fluid, source));
     }
 
     /** How much more of this chemical a receiving pad may put into its block, in millibuckets. */
     public long acceptableAmount(ResourceLocation chemical, ChemicalStore target) {
+        int keep = keepUnder(chemicalRule(chemical, true));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, keep - amountOf(chemical, target));
     }
 
     /** How much of this chemical a sending pad may still take out of its block. */
     public long surplusAmount(ResourceLocation chemical, ChemicalStore source) {
+        int keep = keepUnder(chemicalRule(chemical, false));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
     }
 

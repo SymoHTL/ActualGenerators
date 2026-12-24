@@ -5,10 +5,11 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.ChemicalStore;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterRule;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
-import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -72,12 +73,25 @@ public class FilterItem extends Item {
     }
 
     /** No filter, or a blank one, lets everything through; otherwise the list for the direction decides. */
+    /** What a filter says about an item; anything that is no filter lets everything through. */
+    public static FilterRule itemRule(ItemStack filter, ItemStack stack, boolean receiving) {
+        return filter.getItem() instanceof FilterItem ? contents(filter).itemRule(stack, receiving) : FilterRule.PASS;
+    }
+
+    public static FilterRule fluidRule(ItemStack filter, FluidStack fluid, boolean receiving) {
+        return filter.getItem() instanceof FilterItem ? contents(filter).fluidRule(fluid, receiving) : FilterRule.PASS;
+    }
+
+    public static FilterRule chemicalRule(ItemStack filter, ResourceLocation chemical, boolean receiving) {
+        return filter.getItem() instanceof FilterItem ? contents(filter).chemicalRule(chemical, receiving) : FilterRule.PASS;
+    }
+
     public static boolean allowsItem(ItemStack filter, ItemStack stack, boolean receiving) {
-        return !(filter.getItem() instanceof FilterItem) || contents(filter).allowsItem(stack, receiving);
+        return itemRule(filter, stack, receiving).passes();
     }
 
     public static boolean allowsFluid(ItemStack filter, FluidStack fluid, boolean receiving) {
-        return !(filter.getItem() instanceof FilterItem) || contents(filter).allowsFluid(fluid, receiving);
+        return fluidRule(filter, fluid, receiving).passes();
     }
 
     public static boolean allowsChemical(ItemStack filter, ResourceLocation chemical, boolean receiving) {

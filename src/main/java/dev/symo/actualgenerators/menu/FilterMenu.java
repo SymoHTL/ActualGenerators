@@ -22,11 +22,13 @@ import java.util.List;
  *
  * <p>The list page is the filter read at a glance: each row is the entry's picture and name, its
  * marks (IN, OUT, whether it lets its match through or stops it) and a remove button. <b>Add</b>
- * asks what kind of entry, an item or a tag, and opens that entry's page; so does a click on a
- * row. The pages are the screen's, over this one menu: the item page is a slot to click the item
- * or fluid into, the entry's data (what used to be NBT) written out with a Match/Ignore switch,
- * and the three switches every entry has, IN, OUT and allow-or-block; the tag page is the
- * same slot, the same three switches and a list of the pictured thing's tags to pick from.
+ * asks what kind of entry, an item, a tag, a mod or a name, and opens that entry's page; so does a
+ * click on a row. The pages are the screen's, over this one menu: the item page is a slot to click
+ * the item or fluid into, the entry's data (what used to be NBT) written out with a Match/Ignore
+ * switch, and the three switches every entry has, IN, OUT and allow-or-block; the tag, the mod and
+ * the name page are the same slot, the same three switches, a box to type into and a list under it.
+ * <b>More</b> on each of them is the entry's own numbers and further conditions
+ * ({@link FilterTermsLayout}).
  *
  * <p>The slot on the pages is a picture, never an item: nothing is behind it, so no vanilla move
  * path can put a stack into it or take one out. A click on it copies what is on the cursor into
@@ -60,10 +62,14 @@ public class FilterMenu extends AbstractContainerMenu {
     // ------------------------------------------------------------------ the list page
 
     public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
-    /** The one button at the top. Clicked, it becomes the two below it. */
+    /** The one button at the top. Clicked, it becomes the four below it. */
     public static final MachineLayout.Box ADD_BUTTON = new MachineLayout.Box("add", 8, 18, 160, 14);
-    public static final MachineLayout.Box ADD_ITEM_BUTTON = new MachineLayout.Box("add item", 8, 18, 79, 14);
-    public static final MachineLayout.Box ADD_TAG_BUTTON = new MachineLayout.Box("add tag", 89, 18, 79, 14);
+    public static final MachineLayout.Box ADD_ITEM_BUTTON = new MachineLayout.Box("add item", 8, 18, 38, 14);
+    public static final MachineLayout.Box ADD_TAG_BUTTON = new MachineLayout.Box("add tag", 48, 18, 38, 14);
+    public static final MachineLayout.Box ADD_MOD_BUTTON = new MachineLayout.Box("add mod", 88, 18, 38, 14);
+    public static final MachineLayout.Box ADD_NAME_BUTTON = new MachineLayout.Box("add name", 128, 18, 40, 14);
+    /** What stands where Add was once the list is full: there is nothing to press then. */
+    public static final MachineLayout.Box FULL_LINE = new MachineLayout.Box("full line", 8, 21, 160, 9);
     public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 168, ROW_Y, 4, ROWS * ROW_HEIGHT);
     /** The pad window's Reset tab, the same in the same place: in the bay off the right edge, the list page only. */
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 6, MachineLayout.BAY_WIDTH, 22);
@@ -88,21 +94,24 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box ENTRY_NAME = new MachineLayout.Box("entry name", 30, 18, 138, 9);
     /** Item page only: whether the data written below has to match. */
     public static final MachineLayout.Box ENTRY_MATCH_BUTTON = new MachineLayout.Box("entry match", 30, 29, 62, 12);
+    /** In the same place on the pages with a name to look for: whether it is looked for in what is written on an item too. */
+    public static final MachineLayout.Box ENTRY_WRITTEN_BUTTON = new MachineLayout.Box("entry written", 30, 29, 62, 12);
     public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 94, 29, 16, 12);
     public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 112, 29, 22, 12);
     public static final MachineLayout.Box ENTRY_MODE_BUTTON = new MachineLayout.Box("entry mode", 136, 29, 32, 12);
-    /** Item page: the entry's components, written out, wheel to scroll. */
     /** The item page's data box: the entry's components as text to edit, Apply under it, and what came of the last Apply. */
     public static final MachineLayout.Box ENTRY_DATA = new MachineLayout.Box("entry data", 8, 44, 160, 66);
     public static final MachineLayout.Box ENTRY_APPLY_BUTTON = new MachineLayout.Box("entry apply", 8, 112, 60, 12);
     public static final MachineLayout.Box ENTRY_DATA_STATUS = new MachineLayout.Box("entry data status", 72, 114, 96, 9);
-    /** The tag page's box for a tag typed by name; the pictured thing's tags list under it. */
-    public static final MachineLayout.Box ENTRY_TAG_BOX = new MachineLayout.Box("entry tag box", 8, 44, 160, 12);
-    /** Tag page: the pictured thing's tags, one a row. Six show; the wheel scrolls. */
+    /** The box to type into of the tag, the mod and the name page. */
+    public static final MachineLayout.Box ENTRY_TEXT_BOX = new MachineLayout.Box("entry text box", 8, 44, 160, 12);
+    /** Under it, one a row: the tags or the mods to pick from, or what a name fits. Six show; the wheel scrolls. */
     public static final int ENTRY_ROWS = 6;
     private static final int ENTRY_ROW_Y = 58;
     private static final int ENTRY_ROW_HEIGHT = 10;
     public static final MachineLayout.Box ENTRY_BACK_BUTTON = new MachineLayout.Box("entry back", 8, 126, 60, 14);
+    /** To the entry's numbers and further conditions; on a page with an entry only. */
+    public static final MachineLayout.Box ENTRY_MORE_BUTTON = new MachineLayout.Box("entry more", 70, 126, 36, 14);
     public static final MachineLayout.Box ENTRY_REMOVE_BUTTON = new MachineLayout.Box("entry remove", 108, 126, 60, 14);
 
     public static int entryButton(int index, int which) {
@@ -128,7 +137,7 @@ public class FilterMenu extends AbstractContainerMenu {
         return new MachineLayout.Box("row " + row + " remove", 152, ROW_Y + row * ROW_HEIGHT + 2, 14, 14);
     }
 
-    /** One line of the tag page's list. */
+    /** One line of the list under the box to type into. */
     public static MachineLayout.Box entryRow(int row) {
         return new MachineLayout.Box("entry row " + row, 8, ENTRY_ROW_Y + row * ENTRY_ROW_HEIGHT, 160, ENTRY_ROW_HEIGHT);
     }
@@ -138,9 +147,14 @@ public class FilterMenu extends AbstractContainerMenu {
         return listChrome(List.of(ADD_BUTTON));
     }
 
-    /** The list page with Add open: the two choices in its place. */
+    /** The list page with Add open: the four choices in its place. */
     public static List<MachineLayout.Box> addingChrome() {
-        return listChrome(List.of(ADD_ITEM_BUTTON, ADD_TAG_BUTTON));
+        return listChrome(List.of(ADD_ITEM_BUTTON, ADD_TAG_BUTTON, ADD_MOD_BUTTON, ADD_NAME_BUTTON));
+    }
+
+    /** The list page of a filter that holds no more. */
+    public static List<MachineLayout.Box> fullChrome() {
+        return listChrome(List.of(FULL_LINE));
     }
 
     /** The list page with no entry: no rows, no scrollbar, no Reset tab, one line saying so. */
@@ -167,16 +181,18 @@ public class FilterMenu extends AbstractContainerMenu {
     public static List<MachineLayout.Box> itemEntryChrome() {
         return new ArrayList<>(List.of(ENTRY_TITLE, ENTRY_SLOT, ENTRY_NAME, ENTRY_MATCH_BUTTON, ENTRY_RECEIVE_BUTTON,
                 ENTRY_SEND_BUTTON, ENTRY_MODE_BUTTON, ENTRY_DATA, ENTRY_APPLY_BUTTON, ENTRY_DATA_STATUS, ENTRY_BACK_BUTTON,
-                ENTRY_REMOVE_BUTTON));
+                ENTRY_MORE_BUTTON, ENTRY_REMOVE_BUTTON));
     }
 
-    public static List<MachineLayout.Box> tagEntryChrome() {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(ENTRY_TITLE, ENTRY_SLOT, ENTRY_NAME, ENTRY_RECEIVE_BUTTON,
-                ENTRY_SEND_BUTTON, ENTRY_MODE_BUTTON, ENTRY_TAG_BOX));
+    /** The tag, the mod and the name page: the name page has the switch, and all three the box and the list. */
+    public static List<MachineLayout.Box> listEntryChrome() {
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(ENTRY_TITLE, ENTRY_SLOT, ENTRY_NAME, ENTRY_WRITTEN_BUTTON,
+                ENTRY_RECEIVE_BUTTON, ENTRY_SEND_BUTTON, ENTRY_MODE_BUTTON, ENTRY_TEXT_BOX));
         for (int row = 0; row < ENTRY_ROWS; row++) {
             boxes.add(entryRow(row));
         }
         boxes.add(ENTRY_BACK_BUTTON);
+        boxes.add(ENTRY_MORE_BUTTON);
         boxes.add(ENTRY_REMOVE_BUTTON);
         return boxes;
     }
@@ -228,6 +244,11 @@ public class FilterMenu extends AbstractContainerMenu {
     }
 
     // ------------------------------------------------------------------ input
+
+    /** Whether another entry has room. */
+    public boolean isFull() {
+        return contents().size() >= FilterContents.MAX_ENTRIES;
+    }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {

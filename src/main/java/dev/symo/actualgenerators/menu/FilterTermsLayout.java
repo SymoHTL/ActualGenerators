@@ -1,0 +1,180 @@
+package dev.symo.actualgenerators.menu;
+
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.logistics.AmountExpression;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
+import dev.symo.actualgenerators.logistics.FilterThings;
+import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.SlotList;
+import dev.symo.actualgenerators.machine.TransferKind;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.OptionalLong;
+
+/**
+ * The filter window's last page: an entry's own numbers and its further conditions, a row each.
+ *
+ * <p>Only what can mean something for the entry has a row: a Block entry keeps no stock, a single item has
+ * no mod to narrow down, a fluid has no slots and wears nothing out. The rows close up, so a page
+ * with two of them has no gaps. What is typed into a box is read here and written out here, on either side
+ * of the wire, so a test can type into every one of them.
+ */
+public final class FilterTermsLayout {
+    /** One thing the page can set. */
+    public enum Term {
+        KEEP("keep"), AMOUNT("amount"), SLOTS("slots"), MOD("mod"), NAME("name"), ENCHANTED("enchanted"), FROM("from"), TO("to");
+
+        private final String key;
+
+        Term(String key) {
+            this.key = key;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        /** Whether it is a box to type into; the other is a button that goes through its states. */
+        public boolean isTyped() {
+            return this != ENCHANTED;
+        }
+    }
+
+    /** One term where it stands: its caption and the box or button beside it. */
+    public record Placed(Term term, MachineLayout.Box caption, MachineLayout.Box control) {
+    }
+
+    private static final int ROW_Y = 44;
+    private static final int ROW_HEIGHT = 13;
+    private static final int CONTROL_HEIGHT = 12;
+
+    private FilterTermsLayout() {
+    }
+
+    /** The rows an entry has, from the top. */
+    public static List<Placed> of(FilterContents.Entry entry) {
+        List<Placed> rows = new ArrayList<>();
+        if (entry.isEmpty()) {
+            return rows;
+        }
+        int row = 0;
+        if (!entry.blacklist()) {
+            rows.add(placed(Term.KEEP, row, 8, 32, 42, 44));
+            rows.add(placed(Term.AMOUNT, row++, 90, 34, 124, 44));
+        }
+        boolean ofItems = entry.isAbout(TransferKind.ITEM);
+        if (ofItems) {
+            rows.add(placed(Term.SLOTS, row++, 8, 60, 70, 98));
+        }
+        if (entry.isGroup() && entry.kind() != FilterContents.Kind.MOD) {
+            rows.add(placed(Term.MOD, row++, 8, 60, 70, 98));
+        }
+        if (entry.isGroup() && entry.kind() != FilterContents.Kind.NAME) {
+            rows.add(placed(Term.NAME, row++, 8, 60, 70, 98));
+        }
+        if (ofItems) {
+            rows.add(placed(Term.ENCHANTED, row++, 8, 60, 70, 32));
+        }
+        if (ofItems && (entry.isGroup() || entry.item().isDamageableItem())) {
+            rows.add(placed(Term.FROM, row, 8, 60, 70, 32));
+            rows.add(placed(Term.TO, row, 104, 18, 124, 44));
+        }
+        return rows;
+    }
+
+    private static Placed placed(Term term, int row, int captionX, int captionWidth, int x, int width) {
+        int y = ROW_Y + row * ROW_HEIGHT;
+        return new Placed(term, new MachineLayout.Box("term " + term.key + " caption", captionX, y + 2, captionWidth, 9),
+                new MachineLayout.Box("term " + term.key, x, y, width, CONTROL_HEIGHT));
+    }
+
+    /** Whether the entry has a name it asks for, so that where else to look for it is a question at all. */
+    public static boolean asksWhereToLook(FilterContents.Entry entry) {
+        return entry.isAbout(TransferKind.ITEM) && !entry.terms().name().isBlank();
+    }
+
+    /** What stands in a term's box; nothing for one that asks for nothing. {@code typing}: without marks, to go on from. */
+    public static String written(Term term, FilterTerms terms, boolean typing) {
+        return switch (term) {
+            case KEEP -> number(terms.keep(), typing);
+            case AMOUNT -> number(terms.amount(), typing);
+            case SLOTS -> terms.slots().text();
+            case MOD -> terms.mod().isEmpty() ? "" : FilterThings.modName(terms.mod());
+            case NAME -> terms.name().text();
+            case FROM -> terms.asksForWear() ? Numbers.unmarked(terms.from()) : "";
+            case TO -> terms.asksForWear() ? Numbers.unmarked(terms.to()) : "";
+            case ENCHANTED -> "";
+        };
+    }
+
+    private static String number(int value, boolean typing) {
+        return value == 0 ? "" : typing ? Numbers.unmarked(value) : Numbers.grouped(value);
+    }
+
+    /** The entry with what was typed into one of its boxes, or null for a text that says nothing there. */
+    public static @Nullable FilterContents.Entry typed(Term term, String text, FilterContents.Entry entry, FilterThings things) {
+        FilterTerms terms = entry.terms();
+        String typed = text.strip();
+        FilterTerms next = switch (term) {
+            case KEEP, AMOUNT -> {
+                OptionalLong value = typed.isEmpty() ? OptionalLong.of(0) : AmountExpression.parse(typed, unitOf(entry));
+                if (value.isEmpty() || value.getAsLong() < 0) {
+                    yield null;
+                }
+                int number = (int) Math.min(FilterTerms.HIGHEST, value.getAsLong());
+                yield term == Term.KEEP ? terms.withKeep(number) : terms.withAmount(number);
+            }
+            case SLOTS -> {
+                SlotList slots = SlotList.parse(typed);
+                yield slots == null ? null : terms.withSlots(slots);
+            }
+            case MOD -> {
+                List<String> mods = typed.isEmpty() ? List.of("") : things.mods(typed);
+                yield mods.isEmpty() ? null : terms.withMod(mods.getFirst());
+            }
+            case NAME -> terms.withName(NamePattern.of(typed));
+            case FROM, TO -> {
+                OptionalLong value = typed.isEmpty() ? OptionalLong.of(term == Term.FROM ? 0 : 100)
+                        : AmountExpression.parse(typed.replace("%", ""), null);
+                if (value.isEmpty() || value.getAsLong() < 0) {
+                    yield null;
+                }
+                int percent = (int) Math.min(100, value.getAsLong());
+                yield term == Term.FROM ? terms.withDurability(percent, Math.max(percent, terms.to()))
+                        : terms.withDurability(Math.min(percent, terms.from()), percent);
+            }
+            case ENCHANTED -> null;
+        };
+        return next == null ? null : entry.withTerms(next);
+    }
+
+    /** The entry after a click on its Enchanted button, one state on or one back. */
+    public static FilterContents.Entry turned(FilterContents.Entry entry, boolean back) {
+        FilterTerms.Enchanted now = entry.terms().enchanted();
+        return entry.withTerms(entry.terms().withEnchanted(back ? now.previous() : now.next()));
+    }
+
+    /** What a number of the entry counts in: "4B" is typed for a fluid only. */
+    private static @Nullable TransferKind unitOf(FilterContents.Entry entry) {
+        return entry.isFluid() ? TransferKind.FLUID : entry.isChemical() ? TransferKind.CHEMICAL
+                : entry.isItem() ? TransferKind.ITEM : null;
+    }
+
+    /** Every box the page has for an entry, for the layout check. */
+    public static List<MachineLayout.Box> chrome(FilterContents.Entry entry) {
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(FilterMenu.ENTRY_TITLE, FilterMenu.ENTRY_SLOT, FilterMenu.ENTRY_NAME,
+                FilterMenu.ENTRY_RECEIVE_BUTTON, FilterMenu.ENTRY_SEND_BUTTON, FilterMenu.ENTRY_MODE_BUTTON,
+                FilterMenu.ENTRY_BACK_BUTTON, FilterMenu.ENTRY_REMOVE_BUTTON));
+        if (asksWhereToLook(entry)) {
+            boxes.add(FilterMenu.ENTRY_WRITTEN_BUTTON);
+        }
+        for (Placed placed : of(entry)) {
+            boxes.add(placed.caption());
+            boxes.add(placed.control());
+        }
+        return boxes;
+    }
+}

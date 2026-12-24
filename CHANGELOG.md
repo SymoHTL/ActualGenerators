@@ -113,6 +113,11 @@ guide is in English.
   holds (Keep 64 stops at 64 in the whole system), and Out takes what the pad's filter allows
   out of it. Without an Allow entry, and on public networks, it takes only what the Interface
   stocks.
+- A Filter holds up to 270 entries. An entry is an item, a fluid, a chemical, a tag, a whole mod or
+  a name (`iron`, `*_ingot`, `raw*|*ore`), and can ask for several things at once: this tag, from
+  that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its
+  own Amount a send and its own slots of the block, so one pad stocks a machine with 64 of one thing
+  and 16 of another.
 
 ### World
 

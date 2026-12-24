@@ -19,10 +19,10 @@ The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one
 ## One list, one button
 
 The window is a list of entries, one per row, with one button over it: **Add an entry**. Click it
-and it becomes two: **Item or fluid** and **Tag**. Either opens the entry's page in the same window,
-and Back is the list again. A row shows the entry's picture and name, an IN and an OUT mark for the
-directions it counts in, an A or a B for allow or block, and a × that removes it. Click a row to open
-its page. The wheel scrolls; a list holds sixty-four.
+and it becomes four: **Item**, **Tag**, **Mod** and **Name**. Each opens the entry's page in the same
+window, and Back is the list again. A row shows the entry's picture and name, an IN and an OUT mark for
+the directions it counts in, an A or a B for allow or block, and a × that removes it. Click a row to open
+its page; point at it to read everything it asks for. The wheel scrolls; a list holds 270 entries.
 
 ## An item or fluid entry
 
@@ -45,11 +45,51 @@ Applying data switches Match on for you. That is Pipez's rule.
 ## A tag entry
 
 The page has the same slot and, under it, a box to **type a tag by name**: `c:ingots`,
-`#minecraft:logs`, with or without the hash, and Enter sets it. A tag the game knows nothing under
+`#minecraft:logs`, with or without the hash, and Enter sets it. A word is enough: the tags that have it
+in their name are listed as you type, and Enter takes the closest one. A tag the game knows nothing under
 still works as an entry, shown with a hash where the picture would be. Or set an item in the slot
 and every tag the item has is listed under the box; click one. Either way the entry stands for
 **everything under that tag**, and its picture walks through everything the tag holds, one a
 second, so you see what it lets through. A tag entry reads no NBT.
+
+## A mod entry
+
+**Everything from one mod.** Type a part of the mod's name; the closest one comes first, and Enter or a
+click picks it. An item in the slot offers its own mod.
+
+## A name entry
+
+**Everything with a word in its name.** It looks in the name and in the id, and capitals make no difference:
+
+- `iron`: everything with iron in its name.
+- `*_ingot`: what ends in `_ingot`. A star stands for anything, and then the whole name has to fit.
+- `raw*|*ore`: one or the other.
+
+The page shows what the name finds. The **Tooltip** button also looks in enchantments, potion effects and
+lore, so `mending` finds the book. A server reads names in its own language, mostly English, so with a game
+in another language use the English word or the id.
+
+## More: numbers and conditions of one entry
+
+Every entry has a second page behind **More**. An empty box asks for nothing, and only the boxes that mean
+something for the entry are there.
+
+- **Keep**: how much of it stays. An In pad fills the block up to this much of it, an Out pad leaves this much
+  behind, a pattern pushed in stops at it too. It stands in for the pad's own Keep, for this entry alone, and
+  counts the whole block. So one pad can hold 64 coal, 16 redstone and one blaze rod in a machine, each
+  with an entry of its own.
+- **Amount**: the most of it one send carries. For Out only, and never more than the pad's tier carries.
+- **Slots**: `1-9, 12`. The entry counts for these slots of the block only, whether the pad takes out of it or
+  puts in. The first slot is 1. A **Block** entry with slots keeps the thing out of those slots and lets it into the rest.
+- **Mod** and **Name**: a tag, a mod or a name can ask for these as well, and every condition has to hold: the
+  tag `c:ingots` with the mod Mekanism is Mekanism's ingots alone.
+- **Enchanted**: any, only enchanted, or only not enchanted.
+- **Durability**: from and to, in percent of what is left. A tool below 10 percent can go to a repair chest.
+
+When several entries fit one thing, the first one that has a Keep gives the Keep, the first one that has an
+Amount gives the Amount, and the slots of all of them count together. An ME or Refined Storage system has no slots,
+so there an entry counts without them. A [hatch](multiblocks.md) reads what an entry lets through, and none
+of its numbers.
 
 ## Three switches on every entry
 
@@ -75,7 +115,7 @@ the pad. See [Redstone over the network](redstone.md).
 
 Crouch and use a filter on a chest, a barrel, a tank or a machine: every item, fluid and chemical in
 it goes on the list as an entry, after what is there already. Anything already on the list goes on
-once, and the list stops at sixty-four.
+once, and the list stops at 270.
 
 Crouch and use it on a pad and the pad's filter goes on the end of it: the one on the channel and
 tab the pad's window last showed, else its first. A blank filter becomes a copy; a set one keeps

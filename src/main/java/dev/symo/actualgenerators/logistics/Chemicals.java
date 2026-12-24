@@ -35,6 +35,9 @@ public final class Chemicals {
         /** The store of a block to READ, on either side of the wire; through no face for a null side. */
         @Nullable ChemicalStore at(Level level, BlockPos pos, @Nullable Direction side);
 
+        /** Every chemical of the game this mod answers for. */
+        List<ResourceLocation> all();
+
         /** Whether this mod has a chemical of that id. */
         boolean knows(ResourceLocation chemical);
 
@@ -109,6 +112,11 @@ public final class Chemicals {
             }
         }
         return null;
+    }
+
+    /** Every chemical there is. */
+    public static List<ResourceLocation> all() {
+        return SOURCES.stream().flatMap(source -> source.all().stream()).distinct().toList();
     }
 
     public static boolean knows(ResourceLocation chemical) {
