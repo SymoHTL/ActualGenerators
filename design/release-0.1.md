@@ -155,7 +155,12 @@ Asked after his "everything else in TODO done? release polisshed?" and "then do 
   2026-12-21 still writes "1,000 FE" in German; built 2026-12-23. My calls in it, his to
   change: a number typed in a German game is read the German way too ("1.500" is fifteen
   hundred), and a mark that cannot stand between thousands is a decimal in both languages
-  ("1.5M", "1,5M").
+  ("1.5M", "1,5M"); coordinates ("-1204 64 2310"), the sides of a box ("5×7×5"), the number
+  in a network's suggested name and what a box for typing opens with ("1500000", so that a digit
+  can be put in anywhere) have no marks; the FE bar in Jade is written by Jade, in its own way.
+- **Pressing Build while another player's build runs, after a wait**: it says "It is being built
+  already" ("Daran wird schon gebaut"), and to somebody who has walked off by then "Too far away
+  to build" ("Zum Bauen zu weit weg"). The words are the agent's (2026-12-24), his to change.
 - **The logo for the mods list**: "A: Tesla Array block". The first sheet drew its two blocks
   flat ("why are they so squashed?"); he picked from the redrawn one. Built the same day:
   `actualgenerators.png` at the jar's root, `logoBlur=false`.

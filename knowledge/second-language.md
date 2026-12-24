@@ -80,8 +80,11 @@ reads them. What to know before touching it:
   were 154, because the first gate only looked for numbers somebody had formatted. All go through
   `Numbers` now, short ones too, and `NumberTests.noLineIsHandedABareNumber` reads every compiled
   class but the tests: an argument of a line, a literal, and in the window packages the text a
-  method gives back. It does not follow a variable. A coordinate is `Numbers.place`, a box of
-  blocks `Numbers.sides`, both without marks.
+  method gives back, and a box for typing. It does not follow a variable. A coordinate is
+  `Numbers.place`, a box of blocks `Numbers.sides`, the number in a name and what a box for
+  typing opens with `Numbers.unmarked`, all without marks. **A box never opens with marks**: they
+  stay where they are while a digit is typed, and "1,500" with a 0 behind it is "1,5000", one and
+  a half, rounded to 2 (built so for an hour on 2026-12-24; the judge found it). The bar Jade draws for FE is Jade's own text.
 - A language whose thousands mark is neither "," nor "." (an apostrophe, a narrow space) has it
   taken out of what is typed before it is read.
 - A test asks in a language with `NumberTests.readIn`; the gametest server itself runs in

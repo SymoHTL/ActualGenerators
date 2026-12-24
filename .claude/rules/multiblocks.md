@@ -57,7 +57,7 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `TICKS_PER_WALK`); a press past it waits, one for each player, and is answered in turn; one whose turn comes
   while something is being built says so and is dropped, never the build. Gates:
   `AnnihilationFurnaceTests.aPressThatWalksTheBoxIsAnsweredAtTheControllersPace`,
-  `everyPlayersWaitingPressIsAnswered`.
+  `everyPlayersWaitingPressIsAnswered`, `aWaitingPressOfSomebodyWhoLeftStartsNothing`.
 - **Upgrades**: the Electric Blast Furnace and the plants (Refinery, Chemical Reactor, Growth Chamber,
   Drilling Rig, Particle Collider) take the four upgrade items and no tier; every other controller takes
   none. The slots and their tab are there only while the box stands (`upgradeSlotsShown`, `hasUpgradeTab`).

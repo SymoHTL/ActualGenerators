@@ -48,14 +48,18 @@ public final class Numbers {
         return value > -1000 && value < 1000;
     }
 
-    /** A coordinate, without marks: the game's own debug screen and commands write it so. */
-    public static String coordinate(int value) {
-        return Integer.toString(value);
+    /**
+     * Without marks: a coordinate, as the game's own debug screen and commands write it; the number in a name that is
+     * kept and compared; what a box for typing opens with, where a digit more or less would leave a mark in the wrong
+     * place ("1,500" and a 0 is "1,5000", one and a half).
+     */
+    public static String unmarked(long value) {
+        return Long.toString(value);
     }
 
     /** A place in the world: "-1204 64 2310". */
     public static String place(int x, int y, int z) {
-        return coordinate(x) + " " + coordinate(y) + " " + coordinate(z);
+        return unmarked(x) + " " + unmarked(y) + " " + unmarked(z);
     }
 
     /** The sides of a box of blocks: "5×7×5". None is ever a thousand long. */

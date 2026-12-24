@@ -330,7 +330,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /** What the name box starts with: the next number along, which is what most people would type. */
     public String suggestedName() {
-        return "Network " + Numbers.grouped(choices().size() + 1);
+        return "Network " + Numbers.unmarked(choices().size() + 1);
     }
 
     // ------------------------------------------------------------------ choices

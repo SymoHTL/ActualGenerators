@@ -211,6 +211,18 @@ public final class NumberTests {
         works(wrong, "1.000*2", 2L, 2_000L);
         works(wrong, "1,2,3", null, null);
         works(wrong, ",", null, null);
+        // What a window writes is read back, and what a box opens with bears a digit more and a digit less.
+        for (long value : new long[]{0, 999, 1_000, 1_500, -1_500, 1_500_000, Integer.MAX_VALUE, Integer.MIN_VALUE, 1_000_000_000_000L}) {
+            for (String language : List.of("en_us", "de_de")) {
+                worksIn(wrong, readIn(language, () -> Numbers.grouped(value)), language, value);
+                String box = readIn(language, () -> Numbers.unmarked(value));
+                worksIn(wrong, box, language, value);
+                worksIn(wrong, box + "0", language, value * 10);
+                if (Math.abs(value) >= 10) {
+                    worksIn(wrong, box.substring(0, box.length() - 1), language, value / 10);
+                }
+            }
+        }
         // A translation with marks of its own is read the way it writes.
         for (String mark : List.of("'", "\u202f")) {
             Map<String, String> marks = Map.of(Numbers.THOUSANDS, mark, Numbers.DECIMAL, ",");
@@ -288,9 +300,9 @@ public final class NumberTests {
      * is, so an injector's window said "32000000 of 32000000 FE" in both languages (2026-12-24), and no test of the
      * writers in {@link Numbers} sees a line that goes past them. So this reads the compiled classes, the client's
      * too, which a server cannot load: every int, long, float or double among a line's arguments, in a piece of
-     * literal text or in the text a method of a window gives back has come through {@link Numbers}, however small it
-     * is today. HAZARD: a number made text, kept in a variable and handed on from there is not seen (looked through
-     * by hand on 2026-12-24: the two boxes a number is typed into).
+     * literal text, in the text a method of a window gives back or in a box for typing has come through
+     * {@link Numbers}, however small it is today. HAZARD: a number made text and handed on through a variable or a
+     * String of one of our own methods is not seen (looked through by hand on 2026-12-24).
      */
     @GameTest(template = EMPTY)
     public static void noLineIsHandedABareNumber(GameTestHelper helper) {
@@ -334,8 +346,9 @@ public final class NumberTests {
             boolean argument = next != null && next.getOpcode() == Opcodes.AASTORE && isALine(consumer(next));
             boolean text = next instanceof MethodInsnNode call && call.desc.endsWith("Ljava/lang/String;)" + returned(call))
                     && isAComponent(call) && !call.name.startsWith("translatable") && !call.name.equals("tr");
+            boolean typed = next instanceof MethodInsnNode call && call.name.equals("setValue") && call.desc.equals("(Ljava/lang/String;)V");
             boolean given = givesText && next != null && next.getOpcode() == Opcodes.ARETURN;
-            if (argument || text || given) {
+            if (argument || text || typed || given) {
                 bare.add(read.sourceFile + ":" + line);
             }
         }

@@ -1,61 +1,54 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
-import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
-
-import net.minecraft.gametest.framework.GameTestAssertException;
-
-import net.minecraft.world.inventory.AbstractContainerMenu;
-
-import net.minecraft.world.MenuProvider;
-
-import java.util.function.Consumer;
-
-import net.neoforged.neoforge.event.level.BlockEvent;
-
-import net.neoforged.neoforge.common.NeoForge;
-
-import net.minecraft.world.phys.Vec3;
-
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Flask;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -1222,6 +1215,40 @@ public final class AnnihilationFurnaceTests {
                 .thenExecuteAfter(20, () -> helper.assertTrue(furnace(helper, controller).isFormed(),
                         "the first player's build goes on to its end; the first player was told " + LogicPadTests.heard(first)
                                 + ", the second " + LogicPadTests.heard(second)))
+                .thenSucceed();
+    }
+
+    /** Who has walked off, left the world or died before the turn comes starts nothing: no walk over the box, no "Building". */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aWaitingPressOfSomebodyWhoLeftStartsNothing(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-walked");
+        ServerPlayer travelled = LogicPadTests.testPlayer(helper, "ag-travelled");
+        ServerPlayer dead = LogicPadTests.testPlayer(helper, "ag-dead");
+        ServerLevel elsewhere = helper.getLevel().getServer().getLevel(Level.NETHER);
+        helper.assertTrue(elsewhere != null, "the rig: this server has no second dimension");
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER.above(), WIDTH);
+        Vec3 beside = helper.absoluteVec(Vec3.atCenterOf(controller));
+        helper.setBlock(controller, ModBlocks.ANNIHILATION_FURNACE.get());
+        List<ServerPlayer> all = List.of(player, travelled, dead);
+        all.forEach(one -> one.setPos(beside));
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    for (int press = 0; press < MultiblockControllerBlockEntity.WALKS_AT_ONCE; press++) {
+                        press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    }
+                    for (ServerPlayer one : all) {
+                        press(helper, one, controller);
+                        helper.assertTrue(LogicPadTests.heard(one).isEmpty(), "the rig: every Build waits");
+                    }
+                    player.setPos(beside.add(500, 0, 0));
+                    travelled.setServerLevel(elsewhere);
+                    dead.setHealth(0);
+                })
+                .thenExecuteAfter(3 * MultiblockControllerBlockEntity.TICKS_PER_WALK + 2, () -> helper.assertValueEqual(
+                        all.stream().map(LogicPadTests::heard).toList(),
+                        List.of(List.of("message.actualgenerators.build.outOfReach"),
+                                List.of("message.actualgenerators.build.outOfReach"), List.of()),
+                        "what who walked off, who left the world and who died hear of the Build that waited"))
                 .thenSucceed();
     }
 

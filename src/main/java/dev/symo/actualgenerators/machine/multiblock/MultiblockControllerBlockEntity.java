@@ -916,18 +916,23 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         Iterator<Waiting> presses = waiting.values().iterator();
         Waiting press = presses.next();
         presses.remove();
-        if (press.player().hasDisconnected()) {
+        ServerPlayer player = press.player();
+        if (player.hasDisconnected() || !player.isAlive()) {
             return;
         }
-        if (building != null && press.walk() != Walk.PLAN) {
-            // It asked for a start, and one that came first has started since: answered now it would stop that.
-            press.player().displayClientMessage(Component.translatable("message.actualgenerators.build.already"), true);
+        boolean away = lost(player, server) != null;
+        // A build that came first may have started since: a press that asked for one would stop it now.
+        if (away || building != null && press.walk() != Walk.PLAN) {
+            if (press.walk() != Walk.PLAN) {
+                player.displayClientMessage(Component.translatable(away ? "message.actualgenerators.build.outOfReach"
+                        : "message.actualgenerators.build.already"), true);
+            }
             return;
         }
         switch (press.walk()) {
-            case BUILD -> startBuild(press.player());
-            case REBUILD -> startRebuild(press.player());
-            case PLAN -> planRebuild(press.player());
+            case BUILD -> startBuild(player);
+            case REBUILD -> startRebuild(player);
+            case PLAN -> planRebuild(player);
         }
     }
 
@@ -1200,14 +1205,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         };
     }
 
+    /** Why nothing is built for this player any more: dead, in another dimension or too far away; null while it can be. */
+    private @Nullable String lost(ServerPlayer player, ServerLevel level) {
+        // A dead player is not removed for a second yet, and a resize would go on handing the old
+        // walls to an inventory that has just been dropped.
+        return !player.isAlive() ? "message.actualgenerators.build.stopped"
+                : player.level() != level || !player.blockPosition().closerThan(worldPosition, reach() + BUILD_REACH)
+                ? "message.actualgenerators.build.tooFar" : null;
+    }
+
     private void buildTick(ServerLevel level) {
         Build build = building;
         ServerPlayer player = build.player();
-        // A dead player is not removed for a second yet, and a resize would go on handing the old
-        // walls to an inventory that has just been dropped.
-        String lost = !player.isAlive() ? "message.actualgenerators.build.stopped"
-                : player.level() != level || !player.blockPosition().closerThan(worldPosition, reach() + BUILD_REACH)
-                ? "message.actualgenerators.build.tooFar" : null;
+        String lost = lost(player, level);
         if (lost != null) {
             building = null;
             if (!player.hasDisconnected()) {

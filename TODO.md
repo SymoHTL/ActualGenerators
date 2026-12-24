@@ -821,7 +821,8 @@ In his order. Target: playable in a 1.21.1 pack (Infinity Legacy II 4.3 on NeoFo
      "1,5M" one and a half million; back in English all of it reads "1,000" and "8.4M".
      In both languages: the tooltip on an injector in the network's overview says "32,000,000 of
      32,000,000 FE" (it said "32000000" until 2026-12-24), and the Resize popover of a Tesla
-     Array from its second size up counts its blocks the same way.
+     Array from its second size up counts its blocks the same way. A click on a pad's Amount of
+     1,500 opens the box with "1500" in it; End, a 0 and Enter make it 15,000.
      On the release day: the CHANGELOG heading "0.1.0 (not released yet)" gets its date.
    - His picks of 2026-12-13 (`design/release-0.1.md`): the dev client `-Pcompat` for the list
      below, then the jar in his world for the 2 h session; the freeze on the day his world gets

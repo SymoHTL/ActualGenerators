@@ -708,7 +708,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         box.setBordered(false);
         box.setMaxLength(32);
         box.setTextColor(EDITOR_INK);
-        box.setValue(String.valueOf(menu.fieldValueOf(field)));
+        box.setValue(Numbers.unmarked(menu.fieldValueOf(field)));
         // Everything selected, so typing replaces the old number; the colour comes back on a change.
         box.setCursorPosition(box.getValue().length());
         box.setHighlightPos(0);
