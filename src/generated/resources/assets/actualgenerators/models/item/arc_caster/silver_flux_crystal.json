@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "actualgenerators:item/arc_caster/silver_flux_crystal"
+  }
+}

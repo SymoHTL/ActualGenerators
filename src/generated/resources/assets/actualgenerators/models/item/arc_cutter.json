@@ -1,0 +1,38 @@
+{
+  "parent": "minecraft:item/handheld",
+  "overrides": [
+    {
+      "model": "actualgenerators:item/arc_cutter/lead_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_cutter/nickel_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_cutter/silver_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 3.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_cutter/lithium_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 4.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_cutter/darmstadtium_flux_crystal",
+      "predicate": {
+        "actualgenerators:crystal": 5.0
+      }
+    }
+  ],
+  "textures": {
+    "layer0": "actualgenerators:item/arc_cutter"
+  }
+}

@@ -22,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -236,7 +235,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 // Done, and the products wait for room in the output hatches: the furnace sleeps
                 // like any idle machine instead of asking every tick.
                 setChanged();
-                return stop(whyNoRoom(true, false));
+                return stop(whyNoRoom(pending, List.of()));
             }
         }
         setChanged();
@@ -277,7 +276,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
             }
             if (batch <= 0) {
                 if (why == null || why == Halt.TOO_COLD) {
-                    why = whyNoRoom(true, false);
+                    why = whyNoRoom(recipe.results(), List.of());
                 }
                 continue;
             }

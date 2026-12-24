@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import org.jetbrains.annotations.Nullable;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -98,7 +99,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         tooltip.add(Chrome.channelName(channel.channel()));
         tooltip.add(OverviewWindowText.kindsOf(channel).copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("gui.actualgenerators.overview.channel.counts.tip",
-                channel.senders(), channel.receivers()).withStyle(ChatFormatting.DARK_GRAY));
+                Numbers.grouped(channel.senders()), Numbers.grouped(channel.receivers())).withStyle(ChatFormatting.DARK_GRAY));
         return new Line(OverviewWindowText.channel(channel), Chrome.channelColour(channel.channel()) | 0xFF000000, tooltip, null);
     }
 
@@ -156,7 +157,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         }
         boolean flat = injector.stored() <= 0;
         return new Line(row, flat ? OUT_OF_REACH : IN_REACH, List.of(
-                Component.translatable("gui.actualgenerators.overview.injector.tip", injector.stored(), injector.capacity()),
+                Component.translatable("gui.actualgenerators.overview.injector.tip", Numbers.grouped(injector.stored()), Numbers.grouped(injector.capacity())),
                 Component.translatable("gui.actualgenerators.overview.row.hint").withStyle(ChatFormatting.DARK_GRAY)), injector.at());
     }
 

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -128,7 +129,7 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
     public List<Component> readoutLines() {
         return List.of(
                 Component.translatable("gui.actualgenerators.impact", TextWidth.number(lastImpactEnergy())),
-                Component.translatable("gui.actualgenerators.fell", lastFallDistance(), maxFallDistance()));
+                Component.translatable("gui.actualgenerators.fell", Numbers.grouped(lastFallDistance()), Numbers.grouped(maxFallDistance())));
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

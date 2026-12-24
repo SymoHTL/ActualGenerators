@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.Numbers;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.Locale;
@@ -153,10 +154,10 @@ public final class TextWidth {
         int found = 0;
         if (component.getContents() instanceof TranslatableContents translatable) {
             for (Object arg : translatable.getArgs()) {
-                if (arg instanceof Component nested) {
-                    found += numbersIn(nested);
-                } else if (arg instanceof Number || isNumeric(String.valueOf(arg))) {
+                if (isNumber(arg)) {
                     found++;
+                } else if (arg instanceof Component nested) {
+                    found += numbersIn(nested);
                 }
             }
         }
@@ -212,7 +213,7 @@ public final class TextWidth {
 
     /** A number is measured at its widest (as written when there is no widest); anything else says what it says. */
     private static String argument(Object arg, java.util.Map<String, String> lang, String widest) {
-        if (widest != null && (arg instanceof Number || isNumeric(String.valueOf(arg)))) {
+        if (widest != null && isNumber(arg)) {
             return widest;
         }
         if (arg instanceof Component component) {
@@ -221,6 +222,14 @@ public final class TextWidth {
             return nested.toString();
         }
         return String.valueOf(arg);
+    }
+
+    /** A number bare, written, or as {@code Numbers.sent} sends it: an empty line with digits and marks for its parts. */
+    private static boolean isNumber(Object arg) {
+        if (arg instanceof Component component) {
+            return component.getContents() == PlainTextContents.EMPTY && isNumeric(component.getString());
+        }
+        return arg instanceof Number || isNumeric(String.valueOf(arg));
     }
 
     /**

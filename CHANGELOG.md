@@ -4,7 +4,8 @@
 
 The first release, for Minecraft 1.21.1 on NeoForge 21.1.236 or later (built and tested on
 21.1.236). Nothing else is required; JEI, Jade and GuideME are used when they are there.
-The game's text is in English and German; the guide is in English.
+The game's text is in English and German, numbers included ("1,000.5" and "1.000,5"); the
+guide is in English.
 
 ### Generators
 
@@ -40,6 +41,16 @@ The game's text is in English and German; the guide is in English.
   tick, fells whole trees and replants them) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster.
+- Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
+  Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
+  **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
+  its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
+  casing. A Crate on its own is a drawer.
+- Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
+  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, and leaves a house beside them
+  alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
+  Breather, Flight, Servo and Damper.
+- Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.

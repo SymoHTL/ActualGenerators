@@ -158,15 +158,15 @@ broken within its reach, when something inside a box changes, or when a chunk it
 loads. What stands goes on standing while you lay blocks beside it, and a tap whose plate you
 widen by hand is the wider one on the last plate.
 
-A box will not form round anything inside it but air, and on the floor, a heating fluid. Nothing
-forms round two controllers. Casings and hatches cannot be pushed by pistons, so a sealed box
+A box will not form round anything inside it but air, and on the floor, a heating fluid; a
+[store](stores.md) has its Flux Racks or Crates in there as well. Nothing forms round two controllers. Casings and hatches cannot be pushed by pistons, so a sealed box
 stays sealed.
 
 ## Hatches
 
-The controller's own faces move nothing. Everything in or out goes through a **hatch**: a casing
+The controller's own faces move nothing, a [store's](stores.md) front excepted. Everything in or out goes through a **hatch**: a casing
 with a door in it, set anywhere the structure's shell goes (the walls of a box, the cap of a tap,
-the deck of an array). Item, energy and fluid hatches each come as an **input hatch** and an
+the deck of an array, the floor and the crown of a store). Item, energy and fluid hatches each come as an **input hatch** and an
 **output hatch**: the opening behind the glyph is blue with an arrow in for input, rust with an
 arrow out for output, so a wall of hatches reads from across the room, and one is crafted into
 the other in a crafting grid, grade, contents and all. A structure takes as many of each as you like, but
@@ -187,15 +187,25 @@ open face wears a marker in the hatch's colour. Crouch and use
 the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
 anything. What it does to a machine is on [the chassis page](machines.md). Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
-energy output hatch on OUT beside a bank is a furnace running with no pipes at all. A hatch used on a casing, or on another hatch, takes its place and hands the
-old block back; hold one and every spot it may go is framed green.
+energy output hatch on OUT beside a bank is a furnace running with no pipes at all.
+
+The window of an item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter's
+**IN** side says what may come in, in an output hatch its **OUT** side what may go there: two output hatches
+with a Filter each sort what a Refinery makes. An empty slot lets everything through. When no output hatch
+lets a product through, the machine stops and says **Filter keeps it in**. The Geothermal Fissure Tap alone runs
+on: it is there for the power, and brine no hatch takes is lost, as it is with a full one.
+
+Crouch and use a hatch on a casing, or on another hatch, and it takes its place and hands the
+old block back; hold one and every spot it may go is framed green. A standing structure refuses a
+hatch on a spot that takes none, and a kind it has no use for, and says which of the two it is.
 
 Hatches come in grades. An **Iron**, **Gold**, **Diamond**, **Netherite** or **Ultimate** hatch
 is the same door with more behind it: an energy hatch lends the structure's buffer FE (a netherite
 one eight billion, an ultimate one sixty-five billion, and every energy hatch in the wall adds its
 share), an item hatch has more slots that hold more each (four of a stack on a plain one, twelve
 of 1,024 on netherite, twelve of 2,048 on ultimate), a fluid hatch a bigger tank (eight buckets on
-a plain one, 1,024 on netherite, 4,096 on ultimate). A structure that makes more in
+a plain one, 1,024 on netherite, 4,096 on ultimate). On a [store](stores.md) the grade makes no
+difference. A structure that makes more in
 a tick than it can hold wants graded energy hatches, and the biggest Tesla Array in a storm
 makes tens of millions.
 Four of the metal round the hatch of the grade below makes the next, the same ladder the machine
@@ -230,7 +240,7 @@ it has been spent down.
   - **Formed**: full signal while the box stands.
   - **Working**: full signal while the controller is working.
   - **Energy**: how full the buffer is, nought to fifteen.
-  - **Items**: how full the slots are, nought to fifteen.
+  - **Items**: how full the slots are, nought to fifteen; on a tank or a Depot, how full the store is.
   - **Efficiency**: the controller's efficiency, nought to fifteen.
 
   A reporting hatch powers what touches it, a lamp or dust beside it, and nothing through a
@@ -250,7 +260,8 @@ the way a hopper does on a chest. Either becomes the other in a crafting grid on
 
 A hatch never ticks: its controller's pass works it. An item hatch keeps its slots and a fluid
 hatch its tank whether the box stands or not, and an energy hatch hands out its controller's
-buffer while the box stands, so a pad or a pipe on a hatch never has to be reconnected.
+buffer while the box stands, so a pad or a pipe on a hatch never has to be reconnected. The hatch of a
+[store](stores.md) keeps nothing: it opens straight into the store.
 
 ## Annihilation Furnace
 

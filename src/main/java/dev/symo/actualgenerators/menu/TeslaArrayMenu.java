@@ -1,24 +1,23 @@
 package dev.symo.actualgenerators.menu;
 
-import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.Counted;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
-
-import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -143,8 +142,8 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     /** What the weather is worth, as the figure after the multiplication sign: whole, or to one decimal. */
     public static String weatherFactor(int permille) {
-        return permille % 1000 == 0 ? String.valueOf(permille / 1000)
-                : String.format(java.util.Locale.ROOT, "%.1f", permille / 1000.0);
+        return permille % 1000 == 0 ? Numbers.grouped(permille / 1000)
+                : Numbers.decimal(permille / 1000.0, 1);
     }
 
     /** The weather's worth on its label: blue while the weather pays more than a clear sky. */

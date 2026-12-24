@@ -1,21 +1,24 @@
 package dev.symo.actualgenerators.registry;
 
-import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.ActualGenerators;
-import com.mojang.serialization.Codec;
+import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
+import dev.symo.actualgenerators.storage.CrateContents;
+import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.component.ItemContainerContents;
-import java.util.List;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
+
+import java.util.List;
 
 
 public final class ModDataComponents {
@@ -114,6 +117,28 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("blocks_left", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** What a Crate holds, on its item. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<CrateContents>> CRATE =
+            DATA_COMPONENTS.registerComponentType("crate", builder -> builder
+                    .persistent(CrateContents.CODEC)
+                    .networkSynchronized(CrateContents.STREAM_CODEC));
+
+    /**
+     * What a player set on a tool or a piece of the Arc Suit: how a Tuning Drill digs
+     * ({@code TuningDrillItem.Mode} by its place), or one bit for each module that is switched
+     * off. Nothing set is nought, so a fresh one carries none.
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> GEAR_SETTING =
+            DATA_COMPONENTS.registerComponentType("gear_setting", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** The blocks a Tuning Drill is tuned to, the best first. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Tuning>> TUNING =
+            DATA_COMPONENTS.registerComponentType("tuning", builder -> builder
+                    .persistent(Tuning.CODEC)
+                    .networkSynchronized(Tuning.STREAM_CODEC));
 
     private ModDataComponents() {
     }

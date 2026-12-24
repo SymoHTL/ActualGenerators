@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
@@ -359,6 +360,52 @@ public final class PerTickStoreTests {
         goods(helper, false, door, Direction.WEST, rig.machine(), rig.place(), pipe, PIPE, "mB",
                 () -> pipe.received + pipe.given,
                 hatch -> hatch.tank().setFluid(FluidStack.EMPTY));
+    }
+
+    // A store's hatch holds nothing itself: what it moves is the store's, asked again every tick.
+
+    /** Water out of a Stratum Tank's fluid output hatch into a pipe past it. */
+    @GameTest(template = ARENA, timeoutTicks = 2 * SETTLE + WINDOW + 80)
+    public static void aTanksOutputHatchFillsAPipeAtThePipesRate(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 5);
+        ForeignInventories.Pipe pipe = new ForeignInventories.Pipe(helper.getLevel()::getGameTime, PIPE, FluidStack.EMPTY);
+        goods(helper, true, rig.floor(), Direction.EAST, rig::tank, () -> rig.lay(HatchKind.FLUID), pipe, PIPE, "mB",
+                () -> pipe.received + pipe.given,
+                hatch -> rig.tank().tank().fill(new FluidStack(Fluids.WATER, rig.tank().tankCapacity()), IFluidHandler.FluidAction.EXECUTE));
+    }
+
+    /** Water off a pipe into its fluid input hatch. */
+    @GameTest(template = ARENA, timeoutTicks = 2 * SETTLE + WINDOW + 80)
+    public static void aTanksInputHatchDrainsAPipeAtThePipesRate(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 5);
+        ForeignInventories.Pipe pipe = new ForeignInventories.Pipe(helper.getLevel()::getGameTime, PIPE, new FluidStack(Fluids.WATER, 1));
+        goods(helper, false, rig.crown(), Direction.UP, rig::tank, () -> rig.lay(HatchKind.FLUID), pipe, PIPE, "mB",
+                () -> pipe.received + pipe.given,
+                hatch -> rig.tank().tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE));
+    }
+
+    /** Stone out of a Depot's item output hatch onto a belt past it. */
+    @GameTest(template = ARENA, timeoutTicks = 2 * SETTLE + WINDOW + 80)
+    public static void aDepotsOutputHatchFillsABeltAtTheBeltsRate(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        ForeignInventories.Belt belt = new ForeignInventories.Belt(helper.getLevel()::getGameTime, BELT, ItemStack.EMPTY);
+        goods(helper, true, rig.floor(), Direction.EAST, rig::depot, () -> {
+            StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+            rig.lay(HatchKind.ITEM);
+        }, belt, BELT, "items", () -> belt.received + belt.given,
+                hatch -> rig.depot().stock().insert(new ItemStack(Items.STONE), 1_000, false));
+    }
+
+    /** Stone off a belt into its item input hatch. */
+    @GameTest(template = ARENA, timeoutTicks = 2 * SETTLE + WINDOW + 80)
+    public static void aDepotsInputHatchDrainsABeltAtTheBeltsRate(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
+        ForeignInventories.Belt belt = new ForeignInventories.Belt(helper.getLevel()::getGameTime, BELT, new ItemStack(Items.STONE));
+        goods(helper, false, rig.crown(), Direction.UP, rig::depot, () -> {
+            StoreRigs.crate(helper, rig.inside(0, 0, 0), ItemStack.EMPTY, 0);
+            rig.lay(HatchKind.ITEM);
+        }, belt, BELT, "items", () -> belt.received + belt.given, hatch -> {
+        });
     }
 
     /**

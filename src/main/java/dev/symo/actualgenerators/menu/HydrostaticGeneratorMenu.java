@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.HydrostaticGeneratorBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -101,7 +102,7 @@ public class HydrostaticGeneratorMenu extends MachineMenu<HydrostaticGeneratorBl
     @Override
     public List<Component> readoutLines() {
         return List.of(
-                Component.translatable("gui.actualgenerators.depth", column(), maxColumn()),
+                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(column()), Numbers.grouped(maxColumn())),
                 Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())));
     }
 

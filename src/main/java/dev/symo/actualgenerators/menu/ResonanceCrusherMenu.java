@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -163,7 +164,7 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
     public List<Component> readoutLines() {
         int frequency = frequency();
         Component first = frequency > 0
-                ? Component.translatable("gui.actualgenerators.frequency", frequency)
+                ? Component.translatable("gui.actualgenerators.frequency", Numbers.grouped(frequency))
                 : Component.translatable("gui.actualgenerators.frequency.none");
         Component second;
         if (frequency <= 0) {

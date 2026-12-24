@@ -1,15 +1,16 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -118,7 +119,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
 
     /** A size that cannot change is written once rather than as a range of itself. */
     private static String range(int min, int max) {
-        return min == max ? String.valueOf(min) : min + "-" + max;
+        return min == max ? Numbers.grouped(min) : Numbers.grouped(min) + "-" + Numbers.grouped(max);
     }
 
     /**
@@ -199,11 +200,51 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         }
         for (MultiblockControllerBlockEntity.Need need : needs) {
             int has = player.getInventory().countItem(need.block().asItem()) + Math.min(need.lay(), need.back());
-            lines.add(Component.translatable("gui.actualgenerators.multiblock.needs", need.block().getName(),
+            if (need.instead() != null) {
+                has += spare(needs, need.instead(), player);
+            }
+            Component name = MultiblockControllerBlockEntity.eitherOf(need.instead() == null
+                    ? List.of(need.block()) : List.of(need.block(), need.instead()));
+            lines.add(Component.translatable("gui.actualgenerators.multiblock.needs", name,
                             Numbers.grouped(has), Numbers.grouped(need.lay()))
                     .withStyle(has >= need.lay() ? ChatFormatting.GREEN : ChatFormatting.RED));
         }
         return lines;
+    }
+
+    /**
+     * Under the shopping list: how many of the blocks that belong inside (a vault's racks, a
+     * Depot's Crates) go in with what is in them. They are taken from the player as the walls are,
+     * so it is said before the press; none is asked for.
+     */
+    public static List<Component> fillingLines(MultiblockControllerBlockEntity.@Nullable Filling filling, Player player) {
+        List<Component> lines = new java.util.ArrayList<>();
+        if (filling == null || player.hasInfiniteMaterials()) {
+            return lines;
+        }
+        int room = filling.room();
+        int back = filling.back();
+        for (Block block : filling.blocks()) {
+            int laid = Math.min(room, player.getInventory().countItem(block.asItem()) + back);
+            if (laid > 0) {
+                lines.add(Component.translatable(Counted.key("gui.actualgenerators.multiblock.filling", laid), block.getName(), Numbers.grouped(laid))
+                        .withStyle(ChatFormatting.GRAY));
+            }
+            room -= laid;
+            back = 0;
+        }
+        return lines;
+    }
+
+    /** How many of a block the player has, or gets back, beyond what the list wants of it for itself. */
+    private static int spare(List<MultiblockControllerBlockEntity.Need> needs, Block block, Player player) {
+        int spare = player.getInventory().countItem(block.asItem());
+        for (MultiblockControllerBlockEntity.Need need : needs) {
+            if (need.block() == block) {
+                spare += need.back() - need.lay();
+            }
+        }
+        return Math.max(0, spare);
     }
 
     /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
@@ -230,10 +271,10 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         MachineLayout.Box plan = PadWindowText.part(REBUILD_PLAN, "text", 0, 1, REBUILD_PLAN.width(), 8);
         if (blocked > 0) {
             lines.add(PadWindowText.line(plan, PadWindowText.Tone.ALERT,
-                    Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", blocked)));
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", Numbers.grouped(blocked))));
         } else if (wanted) {
             lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
-                    Component.translatable("gui.actualgenerators.multiblock.rebuild.plan", down, up)));
+                    Component.translatable("gui.actualgenerators.multiblock.rebuild.plan", Numbers.grouped(down), Numbers.grouped(up))));
         } else {
             lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
                     Component.translatable("gui.actualgenerators.multiblock.rebuild.same")));
@@ -268,7 +309,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
                 PadWindowText.line(PadWindowText.part(box, "letter", 4, 5, 7, 8), PadWindowText.Tone.INK,
                         Component.literal(stepperLetter(extent))),
                 PadWindowText.line(PadWindowText.part(box, "number", 12, 5, STEPPER_ARROWS - 12, 8), PadWindowText.Tone.LIGHT,
-                        Component.literal(String.valueOf(previewSize(extent)))));
+                        Component.literal(Numbers.grouped(previewSize(extent)))));
     }
 
     @Override

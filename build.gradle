@@ -408,9 +408,12 @@ def checkTheDocsNameTheNeoForgeItIsBuiltOn = tasks.register('checkTheDocsNameThe
 }
 tasks.named('check') { dependsOn checkTheDocsNameTheNeoForgeItIsBuiltOn }
 
-// A number a player reads is written in Locale.ROOT: a German client's default locale wrote
-// 1,000 FE as "1.000" and 1.5 as "1,5". Grouped digits go through Numbers.grouped and nowhere
-// else, and every String.format / formatted in the code a player sees names Locale.ROOT first.
+// A number a player reads is written by Numbers, in the marks of the language the GAME is in: a
+// German computer once wrote 1,000 FE as "1.000" into an English window. So no grouped digits, no
+// decimals and no decimal point put in by hand outside Numbers, every String.format names
+// Locale.ROOT first, and a message the server sends carries Numbers.sent, which the reader's own
+// client marks. A message built somewhere else and handed over is caught by
+// LogicPadTests.testPlayer, which throws on a number already written.
 def checkNumbersAreWrittenOneWay = tasks.register('checkNumbersAreWrittenOneWay') {
     def sources = fileTree('src/main/java') {
         include '**/*.java'
@@ -420,7 +423,10 @@ def checkNumbersAreWrittenOneWay = tasks.register('checkNumbersAreWrittenOneWay'
     inputs.files(sources)
     doLast {
         def home = 'Numbers.java'
-        def grouped = ~/%,d/
+        // Digits grouped or decimals written in a format, and a decimal point put in by hand.
+        def grouped = ~/%,d|%[\d,]*\.\d+f|"\."\s*\+[^;]*%\s*10\b/
+        // A message carries the number (Numbers.sent), not its text: the marks are the reader's.
+        def sentWritten = ~/(?s)(?:displayClientMessage|sendSystemMessage)\((?:(?!;).)*?Numbers\.(?!sent\b)\w+/
         def format = ~/String\.format\s*\(\s*(?!(java\.util\.)?Locale\.ROOT\b)|\.formatted\s*\(/
         def offenders = []
         def files = 0
@@ -431,15 +437,20 @@ def checkNumbersAreWrittenOneWay = tasks.register('checkNumbersAreWrittenOneWay'
                     offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
                 }
             }
+            def message = file.getText('UTF-8') =~ sentWritten
+            while (message.find()) {
+                offenders << "${root.relativize(file.toPath())}: a message sent with its number written: ".concat(
+                        message.group().replaceAll(~/\s+/, ' '))
+            }
         }
         if (files == 0) {
             throw new GradleException("checkNumbersAreWrittenOneWay: no source found under src/main/java; nothing was checked")
         }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkNumbersAreWrittenOneWay: a number written in the player's locale, or grouped "
-                    + "past Numbers.grouped:\n  " + offenders.join('\n  '))
+            throw new GradleException("checkNumbersAreWrittenOneWay: a number written past Numbers, which has the marks "
+                    + "of the language the game is in:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkNumbersAreWrittenOneWay: ${files} sources, every number in Locale.ROOT")
+        logger.lifecycle("checkNumbersAreWrittenOneWay: ${files} sources, every number written by Numbers")
     }
 }
 tasks.named('check') { dependsOn checkNumbersAreWrittenOneWay }

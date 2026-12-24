@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
@@ -10,7 +11,6 @@ import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -46,7 +46,6 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             "..#.."};
     /** By the mode's place in the machine's list. */
     private static final int[] MODE_COLOURS = {0xFF8B8B8B, 0xFF6FA8DC, 0xFF50A050};
-    private static final int FADE = 0x30FFFFFF;
 
     public AreaMachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -83,9 +82,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         for (Slot slot : menu.slots) {
             AreaMachineMenu.Hint hint = slot.isActive() && !slot.hasItem() ? menu.hint(slot) : null;
             if (hint != null) {
-                graphics.renderFakeItem(hint.picture(), leftPos + slot.x, topPos + slot.y);
-                graphics.fill(RenderType.guiGhostRecipeOverlay(), leftPos + slot.x, topPos + slot.y,
-                        leftPos + slot.x + 16, topPos + slot.y + 16, FADE);
+                Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, hint.picture());
             }
         }
     }
@@ -153,7 +150,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         for (int index = 0; index < WorkArea.NUMBERS; index++) {
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AreaMachineMenu.stepperBox(index))) {
                 graphics.renderComponentTooltip(font, List.of(
-                        Component.translatable("gui.actualgenerators.multiblock.stepper.hint", 1, AreaMachineMenu.BIG_STEP)
+                        Component.translatable("gui.actualgenerators.multiblock.stepper.hint", Numbers.grouped(1), Numbers.grouped(AreaMachineMenu.BIG_STEP))
                                 .withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
                 return;
             }
@@ -180,10 +177,10 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             }
             if (shifter.batch() > 0) {
                 lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.batch", shifter.batch()),
-                        shifter.batch()).withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                        Numbers.grouped(shifter.batch())).withStyle(ChatFormatting.GRAY).getVisualOrderText());
             }
             lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.kinds", shifter.kindsKnown()),
-                    shifter.kindsKnown()).withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                    Numbers.grouped(shifter.kindsKnown())).withStyle(ChatFormatting.GRAY).getVisualOrderText());
         }
         return lines;
     }

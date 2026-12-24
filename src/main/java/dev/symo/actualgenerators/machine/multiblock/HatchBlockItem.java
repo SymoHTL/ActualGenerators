@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
-import net.minecraft.core.Direction;
-import net.minecraft.core.BlockPos;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.storage.KeepsContents;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -59,6 +59,16 @@ public class HatchBlockItem extends BlockItem {
         if (!(player instanceof ServerPlayer taker)) {
             return InteractionResult.PASS;
         }
+        HatchBlock held = (HatchBlock) getBlock();
+        MultiblockControllerBlockEntity noDoor = MultiblockControllerBlockEntity.whoTakesNoHatchAt(taker.serverLevel(), pos, held);
+        if (noDoor != null) {
+            // The heating coil, the glass wall, a fluid hatch in a vault: the swap would bring down what stands.
+            Component name = noDoor.getBlockState().getBlock().getName();
+            player.displayClientMessage(noDoor.acceptsHatch(held.kind(), held.direction())
+                    ? Component.translatable("message.actualgenerators.hatch.not_here", name)
+                    : Component.translatable("message.actualgenerators.hatch.not_this_kind", name, held.getName()), true);
+            return InteractionResult.FAIL;
+        }
         // A swap is a break and a place by this player, and a claim mod hears both: the break
         // first, while nothing has changed yet, so a refusal leaves the wall as it was.
         ServerLevel server = taker.serverLevel();
@@ -90,11 +100,10 @@ public class HatchBlockItem extends BlockItem {
     }
 
     private static void giveBack(Player player, ItemStack old) {
-        if (player.getAbilities().instabuild) {
+        if (player.getAbilities().instabuild && !KeepsContents.holds(old)) {
             return;
         }
-        if (!player.getInventory().add(old)) {
-            player.drop(old, false);
-        }
+        // Not Inventory.add: in creative that takes what has no room and it is gone.
+        player.getInventory().placeItemBackInInventory(old);
     }
 }

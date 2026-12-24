@@ -21,7 +21,8 @@ item_ids:
 <BlockImage id="actualgenerators:surge_bank" scale="4" />
 
 A big buffer built for bursts: it takes and gives FE fast, and it leaks a little while it sits
-idle. Fill it before the load comes, not instead of a generator.
+idle. Fill it before the load comes, not instead of a generator. What keeps a charge for good is the
+[Flux Vault](stores.md).
 
 <RecipeFor id="actualgenerators:surge_bank" />
 
@@ -90,5 +91,8 @@ It hands out charge at the rate of the crystal in its working slot, so a Darmsta
 Crystal charges your gear 256 times as fast as a Lead one. Empties of two kinds do not share the
 output slot: take the old empties out before you load another kind, or the coupler stops with the
 spent crystal still in its working slot.
+
+A Flux Crystal is also what runs the mod's own [tools and the Arc Suit](tools-and-suit.md), and the coupler
+charges the one inside them.
 
 <RecipeFor id="actualgenerators:flux_coupler" />

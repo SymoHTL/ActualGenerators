@@ -12,6 +12,7 @@ item_ids:
 A **Filter** is an item. Set it up in its own window, then drop it into the pad's filter slot: one
 slot per channel and kind (items, fluids, Mekanism's chemicals, and the redstone tab's stock), shown
 on the tab you have open, at the end of its row of switches. No filter, or a blank one, lets everything through.
+The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one too.
 
 <RecipeFor id="actualgenerators:filter" />
 

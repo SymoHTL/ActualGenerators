@@ -1,11 +1,12 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.processing.ChunkOres;
-import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Reads the heat pocket under the chunk the player stands in, before a single casing is placed:
@@ -52,7 +52,7 @@ public class ThermalProbeItem extends Item {
         long remaining = pockets.remaining(level, chunk, level.getGameTime());
         int fullBelow = level.getMinBuildHeight() + ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FULL_DEPTH, 8);
         return Component.translatable("item.actualgenerators.thermal_probe.pocket",
-                compact(remaining), compact(capacity), remaining * 100 / capacity, fullBelow);
+                compact(remaining), compact(capacity), Numbers.sent(remaining * 100 / capacity), Numbers.sent(fullBelow));
     }
 
     /** What a Drilling Rig over a chunk brings up, the most of one ore first, each with its share, or that there is nothing. */
@@ -63,18 +63,18 @@ public class ThermalProbeItem extends Item {
         int whole = ores.stream().mapToInt(ChunkOres.Ore::share).sum();
         return Component.translatable("item.actualgenerators.thermal_probe.ores", ComponentUtils.formatList(ores,
                 Component.literal(", "), ore -> Component.translatable("item.actualgenerators.thermal_probe.ore",
-                        ore.recipe().value().results().getFirst().getHoverName(), Math.round(100.0 * ore.share() / whole))));
+                        ore.recipe().value().results().getFirst().getHoverName(), Numbers.sent(Math.round(100.0 * ore.share() / whole)))));
     }
 
     /** 34.2M, 820k, 999: what fits on an action bar. */
-    static String compact(long value) {
+    private static Component compact(long value) {
         if (value >= 1_000_000) {
-            return String.format(Locale.ROOT, "%.1fM", value / 1_000_000.0);
+            return Numbers.sent(value / 1_000_000.0, 1).append("M");
         }
         if (value >= 1_000) {
-            return String.format(Locale.ROOT, "%.0fk", value / 1_000.0);
+            return Numbers.sent(value / 1_000.0, 0).append("k");
         }
-        return Long.toString(value);
+        return Numbers.sent(value);
     }
 
     @Override

@@ -1,47 +1,54 @@
 package dev.symo.actualgenerators.registry;
 
-import java.util.stream.Stream;
-import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
-import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
-import dev.symo.actualgenerators.processing.DrillingRigBlockEntity;
-import dev.symo.actualgenerators.processing.GrowthChamberBlockEntity;
-import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
-import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
-import dev.symo.actualgenerators.processing.RefineryBlockEntity;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
-import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
+import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.HydrostaticGeneratorBlockEntity;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
+import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.DrillingRigBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.GrowthChamberBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
+import dev.symo.actualgenerators.processing.RefineryBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.storage.CrateBlock;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
+import dev.symo.actualgenerators.storage.DepotBlockEntity;
+import dev.symo.actualgenerators.storage.FluxRackBlock;
+import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
-import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
-import dev.symo.actualgenerators.world.HarvesterBlockEntity;
-import dev.symo.actualgenerators.world.PumpBlockEntity;
+import java.util.stream.Stream;
 
 /**
  * Block entity registration.
@@ -134,6 +141,24 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ParticleColliderBlockEntity>>
             PARTICLE_COLLIDER = registerMachine("particle_collider", ParticleColliderBlockEntity::new, ModBlocks.PARTICLE_COLLIDER);
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StratumTankBlockEntity>>
+            STRATUM_TANK = registerMachine("stratum_tank", StratumTankBlockEntity::new, ModBlocks.STRATUM_TANK);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluxVaultBlockEntity>>
+            FLUX_VAULT = registerMachine("flux_vault", FluxVaultBlockEntity::new, ModBlocks.FLUX_VAULT);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DepotBlockEntity>>
+            DEPOT = registerMachine("depot", DepotBlockEntity::new, ModBlocks.DEPOT);
+
+    /** What stands in a vault and in a Depot: no machine either, a rack holds crystals and a Crate items. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FluxRackBlockEntity>> FLUX_RACK =
+            BLOCK_ENTITIES.register(FluxRackBlock.SURFACE,
+                    () -> BlockEntityType.Builder.of(FluxRackBlockEntity::new, ModBlocks.FLUX_RACK.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CrateBlockEntity>> CRATE =
+            BLOCK_ENTITIES.register(CrateBlock.SURFACE,
+                    () -> BlockEntityType.Builder.of(CrateBlockEntity::new, ModBlocks.CRATE.get()).build(null));
+
     /** One type for every hatch: the block says what kind, the entity only remembers its controller. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TeslaArrayBlockEntity>>
             TESLA_ARRAY = registerMachine("tesla_array", TeslaArrayBlockEntity::new, ModBlocks.TESLA_ARRAY);
@@ -183,6 +208,8 @@ public final class ModBlockEntities {
         // A hatch is a machine: its own slots or tank through its faces, or for an energy hatch a
         // proxy for its controller's buffer that is right whether the box stands or not.
         registerMachineCapabilities(event, HATCH.get());
+        // A Crate on its own is a drawer; inside a Depot it has no door.
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, CRATE.get(), (crate, side) -> crate.drawer());
     }
 
     private static <T extends MachineBlockEntity> void registerMachineCapabilities(RegisterCapabilitiesEvent event,

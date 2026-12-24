@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import net.minecraft.network.chat.Component;
 import java.util.List;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -140,7 +141,7 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
     @Override
     public List<Component> readoutLines() {
         return List.of(
-                Component.translatable("gui.actualgenerators.levels", loadedLevels()),
+                Component.translatable("gui.actualgenerators.levels", Numbers.grouped(loadedLevels())),
                 Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())));
     }
 

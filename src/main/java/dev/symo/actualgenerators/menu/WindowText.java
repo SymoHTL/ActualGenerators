@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
@@ -33,13 +34,22 @@ public final class WindowText {
     }
 
     public static Line inventory(Component label) {
-        return PadWindowText.line(INVENTORY, Tone.TEXT, label);
+        return inventory(label, MachineLayout.HEIGHT);
+    }
+
+    /** The same in a window this tall. */
+    public static Line inventory(Component label, int windowHeight) {
+        return PadWindowText.line(inventoryBox(windowHeight), Tone.TEXT, label);
+    }
+
+    public static MachineLayout.Box inventoryBox(int windowHeight) {
+        return INVENTORY.down(windowHeight - MachineLayout.HEIGHT);
     }
 
     /** The number written on a bar sixteen tall: centred, white on the fill. */
     public static Line barPercent(MachineLayout.Box bar, int percent) {
         return PadWindowText.aligned(PadWindowText.part(bar, "text", 0, 4, bar.width(), 8), Align.CENTRE, 0, Tone.LIGHT,
-                Component.literal(percent + "%"));
+                Component.literal(Numbers.grouped(percent) + "%"));
     }
 
     // ------------------------------------------------------------------ the side panel
