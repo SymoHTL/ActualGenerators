@@ -46,10 +46,11 @@ public final class EmpowererTests {
     }
 
     /**
-     * The mod's own recipe for an empowered restonia crystal, no Keep on any pad, the Empowerer one
+     * The mod's own recipe for an empowered restonia crystal, Keep 1 on every pad, the Empowerer one
      * priority up. The crystal lies on the Empowerer and one of the four others on each stand; a
-     * second pattern waits. With power in the stands the craft finishes, and with the made crystal
-     * taken out the next goes in.
+     * second pattern finds no room. With power in the stands the craft finishes, and with the made
+     * crystal taken out the next goes in. When that is, AE2 says: set to lock crafting until the
+     * result is returned, its provider keeps the next pattern though the altar stands empty.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 1200)
     public static void anAe2PatternGoesOverAnEmpowererAndItsStands(GameTestHelper helper) {
@@ -79,6 +80,7 @@ public final class EmpowererTests {
                         PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
                         link.setRole(true, false);
                         link.setPriority(pad == pads.getLast() ? 0 : -1);
+                        link.setKeep(1);
                     }
                 })
                 .thenIdle(80)
@@ -90,7 +92,7 @@ public final class EmpowererTests {
                             "the provider's pattern goes over the altar: " + CompatTests.stateOf(provider) + ", " + laid(helper, stands));
                     assertLaid(helper, stands, recipe);
                     helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "a second waits while the first lies there: " + laid(helper, stands));
+                            "there is no room for a second while the first lies there: " + laid(helper, stands));
                     assertLaid(helper, stands, recipe);
                 })
                 .thenWaitUntil(() -> {
@@ -100,15 +102,36 @@ public final class EmpowererTests {
                 })
                 .thenExecute(() -> {
                     Object provider = CompatTests.providerAt(helper, SOURCE);
-                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "the next waits while the made crystal lies there: " + laid(helper, stands));
-                    slots(helper, CORE).extractItem(0, 1, false);
+                    clear(helper, stands);
+                    lockCrafting(provider, "LOCK_UNTIL_RESULT");
                     helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "and goes in after it: " + laid(helper, stands));
+                            "the next goes in after it: " + laid(helper, stands));
+                    assertLaid(helper, stands, recipe);
+                    clear(helper, stands);
+                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
+                            "AE2 keeps the next until the result is returned: " + laid(helper, stands));
+                    lockCrafting(provider, "NONE");
+                    helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
+                            "and lets it go with that switched off: " + laid(helper, stands));
                     assertLaid(helper, stands, recipe);
                     LOGGER.info("[compat] an ae2 pattern over an Empowerer and its four stands: laid, crafted, laid again");
                 })
                 .thenSucceed();
+    }
+
+    /** AE2's own "Lock Crafting" button on the provider. */
+    private static void lockCrafting(Object provider, String mode) {
+        CompatTests.call(CompatTests.AE2_CONFIG, CompatTests.call(CompatTests.AE2_PROVIDER_LOGIC, provider, "getConfigManager"), "putSetting",
+                CompatTests.ae2Field(CompatTests.AE2_SETTINGS, "LOCK_CRAFTING_MODE"),
+                CompatTests.ae2Enum("appeng.api.config.LockCraftingMode", mode));
+    }
+
+    /** Takes what lies on the altar off it, by the way a pipe would. */
+    private static void clear(GameTestHelper helper, List<BlockPos> stands) {
+        slots(helper, CORE).extractItem(0, 64, false);
+        stands.forEach(stand -> slots(helper, stand).extractItem(0, 64, false));
+        helper.assertTrue(on(helper, CORE).isEmpty() && stands.stream().allMatch(stand -> on(helper, stand).isEmpty()),
+                "the rig: the altar is empty: " + laid(helper, stands));
     }
 
     private static IItemHandler slots(GameTestHelper helper, BlockPos pos) {

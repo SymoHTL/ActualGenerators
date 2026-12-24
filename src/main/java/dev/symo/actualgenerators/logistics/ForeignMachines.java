@@ -5,6 +5,11 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
+ * What another mod knows about its machines and a block's capabilities do not say, asked by
+ * {@link WholePush} while it looks for the one machine a pattern goes into. A mod's own class under
+ * {@code compat/} answers it ({@link WholePush#ask}). For multiblocks only, whose hatches every mod
+ * does its own way; a core with pedestals round it needs none. Without one the hatches of a channel
+ * are one setup a pattern is spread over, and every empty tank takes what it calls valid.
  */
 public interface ForeignMachines {
     /**

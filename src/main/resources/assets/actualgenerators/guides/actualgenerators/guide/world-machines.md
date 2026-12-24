@@ -145,8 +145,9 @@ Players in creative are spared, and where PvP is off or a claim forbids it no pl
 What dies drops as if a player had killed it, but it counts as nobody's kill. The drops go into its slots. The experience goes into its
 tank as **Liquid Experience**, 20 mB a point. Click the tank with an empty hand and you drink it, or
 send it on through a face, a pipe or a [Logic Pad](logic-pads.md); any mod that knows
-`c:experience` takes it. With the tank full the experience lies there as orbs; with the slots full the
-pylon strikes no mob until there is room, only players if its button says so. It never takes an item that somebody dropped, and what a
+`c:experience` takes it. With the tank full the experience lies there as orbs; with the slots full it
+strikes no mob until there is room and says "Output is full", on **Everything** also while it goes on at
+players. It never takes an item that somebody dropped, and what a
 player loses stays on the ground where they died.
 
 A bare one throws an arc a second for 100 FE/t.

@@ -91,24 +91,27 @@ standing multiblock count as one machine: ours, and those of Modern Industrializ
 Engineering, Oritech, NuclearCraft and Advanced Rocketry.
 
 Crafting that is laid out over many single blocks, an altar with its pedestals or a fusion core with
-its injectors, works with any mod. Put a pad on every block of it, all on one channel, and give the pad on the
-middle block the highest priority. When no block there could hold every ingredient, they take the
-pattern together: its first item goes to the pad with the highest priority, the others to the blocks
-round it, one item a block when there are blocks enough. One craft at a time: the next pattern waits
-until every block is empty again, the finished item taken out too.
+its injectors, works with any mod. Put a pad on every block of it, all on one channel, give the pad on the
+middle block the highest priority and set **Keep** to 1 on every pad. When no block there could hold every
+ingredient, the pattern is spread over them, all of it or nothing: its first item goes to the pad with the
+highest priority, the others to the blocks round it.
 
-- Give each altar a channel of its own. Two on one channel count as one.
+- **Keep** says how much a block gets. Without it a block that holds a stack is given a stack: of nine
+  chests for nine pedestals, all nine lie on one.
+- The pads do not wait for a craft to finish. The pattern provider does, if you tell it: set its **Lock
+  Crafting** to **Until primary crafting result is returned** and send the finished item back into that
+  provider. With its **Blocking Mode** on, the next pattern waits while an ingredient still lies on any of
+  the blocks.
+- A provider with two altars needs a channel for each. On one channel the pads cannot tell them apart.
 - Mark the middle block by its priority every time. Where all the pads of an altar have the same one, a
   block alone on another channel with a higher priority is taken for the middle.
-- Set **Keep** to 1 on every pad of it for a recipe that takes several of a single item, which any one
-  block would hold alone.
 - A machine that could hold every ingredient, empty or not, gets the pattern whole or the pattern waits
-  for it.
+  for it. Only a pattern of one single item or fluid goes by Keep there too: with a Keep below its amount it
+  is spread, over pedestals and over machines alike. For machines leave Keep off, or set it to that amount.
 - Machines that each take only some of the ingredients look like an altar when they share a channel, and
   the parts are spread over them. Give each of them a channel of its own.
-- Something that stays in a block of the altar, a leftover for one, keeps the next pattern waiting.
 - The hatches of any other mod's multiblock work the same way when they are all on one channel with
-  nothing else on it: one craft at a time.
+  nothing else on it.
 
 A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
 items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.
