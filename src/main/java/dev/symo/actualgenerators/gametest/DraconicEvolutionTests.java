@@ -37,6 +37,11 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 
 /**
+ * An AE2 pattern into Draconic Evolution's fusion crafting: one network, its pads on the injectors at
+ * priority -1, keeping 1 item, with energy in, and the fusion crafter's pad at priority 0, keeping 1. AE2
+ * pushed nothing into such a setup. No code of ours names that mod: this is the rule of
+ * {@link PatternAltarTests} on its real blocks, for the rule has to hold for every altar, not for one.
+ * Registered by {@link CompatTests}, so it runs with {@code -Pcompat} only.
  */
 @PrefixGameTestTemplate(false)
 public final class DraconicEvolutionTests {
@@ -86,7 +91,6 @@ public final class DraconicEvolutionTests {
                     for (PadFace pad : pads) {
                         PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
                         link.setRole(true, false);
-                        link.setKeep(1);
                         link.setPriority(pad == pads.getLast() ? 0 : -1);
                     }
                 })
@@ -115,12 +119,12 @@ public final class DraconicEvolutionTests {
                     LOGGER.info("[compat] an ae2 pattern of {} items into a fusion core and {} injectors: laid whole, crafted in {} ticks",
                             recipe.stream().mapToInt(ItemStack::getCount).sum(), injectors.size(), helper.getTick() - startedAt[0]);
                     Object provider = CompatTests.providerAt(helper, SOURCE);
-                    pads.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(0));
+                    pads.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(1));
                     helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
                             "the next waits while the made chest lies in the core: " + laid(helper, injectors));
                     core(helper).setOutputStack(ItemStack.EMPTY);
                     helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "and goes in after it, without a Keep: " + laid(helper, injectors));
+                            "and goes in after it, with a Keep on every pad: " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertTrue(!CompatTests.busy(provider), "nothing is left to send: " + CompatTests.stateOf(provider));
                 })

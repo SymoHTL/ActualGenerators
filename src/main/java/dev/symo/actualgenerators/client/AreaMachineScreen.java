@@ -45,7 +45,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             ".###.",
             "..#.."};
     /** By the mode's place in the machine's list. */
-    private static final int[] MODE_COLOURS = {0xFF8B8B8B, 0xFF6FA8DC, 0xFF50A050};
+    private static final int[] MODE_COLOURS = {0xFF8B8B8B, 0xFF6FA8DC, 0xFF50A050, 0xFFC0504D};
 
     public AreaMachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -67,7 +67,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
 
     @Override
     protected int modeColour() {
-        return MODE_COLOURS[menu.mode()];
+        return MODE_COLOURS[menu.mode() % MODE_COLOURS.length];
     }
 
     @Override

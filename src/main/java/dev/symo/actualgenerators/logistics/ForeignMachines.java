@@ -5,10 +5,6 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What another mod knows about its machines and a block's capabilities do not say, asked by
- * {@link WholePush} while it looks for the one machine a pattern goes into. A mod's own class
- * under {@code compat/} answers it ({@link WholePush#ask}); without one every block is a machine
- * of its own and every empty tank takes what it calls valid.
  */
 public interface ForeignMachines {
     /**
@@ -17,6 +13,12 @@ public interface ForeignMachines {
      * standing structure of that mod.
      */
     @Nullable BlockPos structureOf(Level level, BlockPos port);
+
+    /**
+     * Whether the block is a port of that mod's multiblocks, its structure standing or not. While
+     * it does not, a wall missing or a chunk not loaded, the port is no block of a setup.
+     */
+    boolean isPort(Level level, BlockPos pos);
 
     /**
      * Whether a pipe may fill this tank of the block, as the block's fluid handler numbers its
@@ -31,14 +33,5 @@ public interface ForeignMachines {
      */
     default BlockPos storeAt(Level level, BlockPos port) {
         return port;
-    }
-
-    /**
-     * Whether this structure works one recipe at a time out of all its ports together, one item
-     * in each: a crafting altar. Such a machine takes a pattern only while it is empty, and no
-     * more than one item goes into a port that is not the block that stands for the structure.
-     */
-    default boolean isAltar(Level level, BlockPos structure) {
-        return false;
     }
 }

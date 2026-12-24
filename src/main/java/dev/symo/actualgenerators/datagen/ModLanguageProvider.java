@@ -309,6 +309,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.not_endless", "Pool would run dry");
         add("gui.actualgenerators.halt.nothing_ripe", "Nothing is ripe");
         add("gui.actualgenerators.halt.no_target", "Nothing to strike");
+        add("gui.actualgenerators.halt.pvp_off", "PvP is off");
         add("gui.actualgenerators.halt.filtered", "Filter keeps it in");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
@@ -372,6 +373,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.drain", "Drain: takes the pool away");
         add("gui.actualgenerators.area.mode.hostile", "Hostile mobs only");
         add("gui.actualgenerators.area.mode.all", "All mobs but young, owned and named ones");
+        add("gui.actualgenerators.area.mode.everything", "Everything: pets, named and young mobs, and every player");
+        add("gui.actualgenerators.area.mode.players", "Players only, you too");
         add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: counts for what it breaks and is slowly used up");
         add("gui.actualgenerators.block_shifter.blocks", "Blocks to place");
         add("gui.actualgenerators.block_shifter.learning", "The first of its kind takes longer");

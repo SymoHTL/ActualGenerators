@@ -96,6 +96,11 @@ public final class MultiblockPlanTests {
     }
 
     /**
+     * Every multiblock at every size it can be built: its controller is in the lowest course, in
+     * the front wall and in the middle of it. A multiblock added later is in this walk. The one
+     * exception is the Geothermal Fissure Tap: in the plate's front edge a bigger plate was laid
+     * through it, so it would be in its own way at every resize. It stands in the middle of the
+     * cap's front side, over the plate, and stays there at every size.
      */
     @GameTest(template = EMPTY)
     public static void everyControllerIsInTheMiddleOfTheFrontOfTheLowestCourse(GameTestHelper helper) {
@@ -116,13 +121,18 @@ public final class MultiblockPlanTests {
                     }
                 }
                 String name = BuiltInRegistries.BLOCK.getKey(plan.block()).getPath();
+                int course = box.min().getY();
+                if (size.block() == ModBlocks.GEOTHERMAL_TAP.get()) {
+                    course++;
+                    front = box.min().getZ() + box.sizeZ() / 2 - 1;
+                }
                 // The plan's controller looks north, so the front is the lowest z anything of it stands
                 // at (the Array's six sides leave a row of its box empty); an even wall has two middles.
                 int left = at == null ? 0 : at.getX() - box.min().getX();
                 int right = at == null ? 0 : box.max().getX() - at.getX();
-                if (at == null || at.getY() != box.min().getY() || at.getZ() != front || Math.abs(left - right) > 1) {
+                if (at == null || at.getY() != course || at.getZ() != front || Math.abs(left - right) > 1) {
                     wrong.putIfAbsent(name, name + " at " + size.sizeName().getString() + ": the controller is "
-                            + (at == null ? "nowhere in its box" : (at.getY() - box.min().getY()) + " above the lowest course, "
+                            + (at == null ? "nowhere in its box" : (at.getY() - course) + " above its course, "
                             + (at.getZ() - front) + " behind the front, with " + left + " and " + right + " blocks beside it"));
                 }
                 looked++;

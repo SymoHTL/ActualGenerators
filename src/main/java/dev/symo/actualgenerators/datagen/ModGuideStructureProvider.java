@@ -316,7 +316,7 @@ public class ModGuideStructureProvider implements DataProvider {
         return box;
     }
 
-    /** A 5×5 plate under the 3×3 cap, the tap in the plate's front edge, a fluid hatch in the cap's left and an energy hatch in its right. */
+    /** A 5×5 plate under the 3×3 cap, the tap in the cap's front, a fluid hatch left of it and an energy hatch right. */
     private static Structure tap() {
         Structure plate = new Structure(5, 2, 5);
         for (int x = 0; x < 5; x++) {
@@ -329,7 +329,7 @@ public class ModGuideStructureProvider implements DataProvider {
                 plate.put(x, 1, z, formed(ModBlocks.MACHINE_CASING.get()));
             }
         }
-        plate.put(2, 0, 0, controller(ModBlocks.GEOTHERMAL_TAP.get()));
+        plate.put(2, 1, 1, controller(ModBlocks.GEOTHERMAL_TAP.get()));
         plate.put(1, 1, 2, formed(ModBlocks.FLUID_OUTPUT_HATCH.get()));
         plate.put(3, 1, 2, formed(ModBlocks.ENERGY_OUTPUT_HATCH.get()));
         return plate;
