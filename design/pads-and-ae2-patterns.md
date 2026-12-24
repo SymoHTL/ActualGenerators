@@ -190,23 +190,36 @@ each mod since they are smth very different per mod".
 
 As built since then, no mod named:
 
-- A machine that could hold every ingredient gets the pattern whole, or the pattern waits for it.
-- Where not one block on a channel could, and all of them are empty, they are one setup and take it
-  together.
+- A machine that could hold every ingredient gets the pattern whole, or the pattern waits for it. A pattern of
+  one single item or fluid is the exception, see the last of my calls below.
+- Where not one block on a channel could, they are one setup and take it together.
+
+His answers to the report, 2026-12-24: "Altars well no that still depends on the keep setting, if there is for
+example an altar that needs 9 chests and the users doesnt specify keep 1 it will get multiple items, thats
+user error", and to "one craft at a time" and "each altar needs its own channel": "no, the user will have to
+uses AE2's wait until primary output returned or smth, our pads dont decide that", and to "Keep 1 is only
+needed for several of one item": "no". So:
+
+- How much a block gets is its pad's Keep, and without one as much as fits. The pads lay no "one item a block"
+  of their own.
+- The pads hold no craft back. AE2's Lock Crafting and its blocking mode do, both through the pads.
+- No rule of ours about channels: what is on one channel is one pool, as for everything else a pad sends, so
+  two altars behind one provider are told apart by a channel each.
 
 My calls in it, his to change:
 
 - The first item of the pattern goes to the pad of the highest priority, the rest to the blocks nearest to
-  that one; one item a block while there are blocks enough, whole stacks otherwise.
-- One craft at a time: the next pattern waits until every block of the setup is empty, the made item out.
-- One channel for each setup: two on one channel are one to a pattern. A core alone on its channel, above
-  everything else in priority, is one with the blocks on the other channels of the same door.
-- A recipe of several of one single item fits any block, so nothing tells a setup from a row of
-  machines there: Keep 1 on every pad does.
+  that one.
+- A core alone on its channel, above everything else in priority, is one with the blocks on the other channels
+  of the same door.
+- A pattern of one single thing, which any block could hold: with a Keep below its amount it is spread, without
+  one it goes to one block. That counts for machines too, since no block says whether it is a pedestal: eight of
+  an item for two machines with Keep 4 lie four and four, and a recipe that needs all eight is stuck. The guide
+  says so.
 - Machines that each take only a part of a pattern and share a channel look like a setup and get the parts spread
   over them. Nothing in a block tells the two apart; a channel for each machine does.
 - A block that holds something and could take the whole pattern once empty is waited for, on whatever channel. Any
-  other, one with a mould in it, keeps only its own setup waiting.
+  other, one with a mould in it, keeps nobody waiting.
 - The hatches of a multiblock whose mod has a class here are no blocks of a setup while it does not stand; a hatch
   that holds the whole pattern alone still takes it. The hatches of any other mod's multiblock fall under the rule above.
 

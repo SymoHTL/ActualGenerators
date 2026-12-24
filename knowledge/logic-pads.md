@@ -340,34 +340,41 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       He threw it out: "i wont support code that only works for 1 specific fucking mod [...] it has to work
       for everything not just this one thing i tested with". Now no mod is asked and none is named:
       (1) every machine is tried whole first, as before;
-      (2) then each channel is looked at, highest priority first: all its blocks empty, and not one of
-      them could hold some of every part (`takesSomeOfEverything`: one of each item, some of each fluid,
+      (2) then each channel is looked at, highest priority first: not one of its blocks
+      could hold some of every part (`takesSomeOfEverything`: one of each item, some of each fluid,
       and two of it when the pattern is one single item). Such a block would be a machine that is busy or
       too small, and the pattern waits for it;
       (3) those blocks take it as one setup (`Plan.ofSetup`): the first item to the highest priority, the
-      rest to the blocks nearest to that one, one item a block while there are blocks enough, each part as
-      whole as it goes otherwise. The first item is seated before the others: by fewest ways first, as in a
+      rest to the blocks nearest to that one, into each as much as its room and its pad's Keep let in, all of
+      the pattern or nothing. The first item is seated before the others: by fewest ways first, as in a
       machine, an ingredient that Filters keep off most pedestals took the core;
       (4) a block that holds something answers no simulated insert, so it is asked what its slots and tanks
       are for (`mayTakeSomeOfEverythingOnceEmpty`: a place of its own for every part, by `isItemValid`,
       `isFluidValid`, the slot's limit and the pad's Filter). One that could take the pattern once empty is
-      waited for, on any channel; one that could not, a block with a mould in it, keeps only its own channel
-      from the pattern. A block that calls every slot good for everything is waited for too often, never
+      waited for, on any channel; one that could not, a block with a mould in it, keeps nobody waiting. A block that calls every slot good for everything is waited for too often, never
       too seldom;
       (5) a core alone on its channel, above all the rest in priority, is one setup with its pedestals on
       another (`isACoreByItself`), unless a channel has a core of its own (`hasACore`: one block above the
       others there): a furnace alone on a channel is not the core of the altar beside it. Blocks with a
       channel each are never one setup: that is how a player tells machines apart which each take a part;
-      (6) Keep 1 on every pad says "setup" for the one recipe the blocks cannot say it for: several of a
-      single item, which any one block holds.
+      (6) for a pattern of one single thing, which any one block holds, the pads say it: a Keep below what
+      the pattern brings (`keepsLessThan`) is a player's word that no block is to have it all.
+      Until his answer to the report the same day, the pads also laid one item a block when there were blocks
+      enough, Keep or not, and held the next pattern back until every block was empty. He took both out:
+      "that still depends on the keep setting, if there is for example an altar that needs 9 chests and the
+      users doesnt specify keep 1 it will get multiple items, thats user error", and "the user will have to
+      uses AE2's wait until primary output returned or smth, our pads dont decide that". AE2 19.2.17 asks its
+      Lock Crafting before it offers a pattern to a pad and arms it after the pad took one
+      (`PatternProviderLogic.pushPattern`, read in the class), so that switch works through pads as it does
+      without them; its blocking mode reaches us as `Busy` and counts for the setup as a whole.
       What it cannot tell: machines that each take only a part of a pattern and share a channel are a setup
       to it, and get the parts spread over them. The first build (2026-12-24, never merged) took any Keep on
       every pad for "setup", which split six diamonds and an ingot over two machines with Keep 4, and let
       every block that held anything stop every setup; the acceptance judge found both.
       A part no route of a machine takes whole is shared over its routes (`Plan.shareOut`), which lets a
       multiblock of ours take a part too big for one hatch over two. Cost: nothing on a tick; on a push
-      no machine takes, one look at the receivers' slots and a plan or two a channel. Gates
-      `PatternAltarTests` (every run); `-Pcompat` `DraconicEvolutionTests` (core and ten injectors, no Keep,
+      no machine takes, one look at the receivers' slots and a plan a channel. Gates
+      `PatternAltarTests` (every run); `-Pcompat` `DraconicEvolutionTests` (core and ten injectors, Keep 1,
       never clicked) and `EmpowererTests` (Actually Additions' Empowerer and its four Display Stands).
     - **Multiblocks are done by a class per mod** (Symo, 2026-12-24: "multiblocks we sadly have todo for
       each mod since they are smth very different per mod"): the five under `compat/` stay. Their ports are
@@ -375,7 +382,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       a pattern of two copper and water went half into the hatches of each of two Modern Industrialization
       furnaces with a wall missing (`ModernIndustrializationTests`, red in the first compat run of the
       rule above). The hatches of any other mod's multiblock, alone on a channel, fall under the rule
-      above: one craft at a time, and two such multiblocks on one channel are one to it.
+      above: two such multiblocks on one channel are one to it.
     - **Nothing about the network is computed twice while nothing changes.** A network keeps
       its loaded pads and injectors (`Network.loaded`, `loadedInjectors`), its senders per
       channel and kind (`Network.senders`) and, on every sending link, that link's sorted

@@ -63,7 +63,8 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   `ArcPylonTests.aClaimGuardsAPlayerByTheBlowAndByTheDamage`, `ArcPylonTests.whoHasJustComeIntoTheWorldIsNotStruckYet`; `-Pcompat` only
   `FtbChunksClaimTests.aPylonStrikesNoPlayerInAClaimWithoutPvp`.
 - **What a player leaves stays on the ground**, so full slots stop no arc at a player, on "Everything" as well: there it
-  spares the mobs until it has room. Gate:
+  spares the mobs until it has room, and its window says "Output is full" while it strikes on (`ArcPylonBlockEntity.halt`;
+  Symo, 2026-12-24: "we need like a text in the UI that it complaints about a full inventory"). Gate:
   `ArcPylonTests.whatAPlayerLeavesLiesOnTheGround`.
 - **A kill is a player's and not its placer's** (Symo, 2026-12-24: "they should count as player kills but not the players
   kills"): `lastHurtByPlayer` is the stand-in `NOBODY`, never one with the placer's id, whose advancements it would share.

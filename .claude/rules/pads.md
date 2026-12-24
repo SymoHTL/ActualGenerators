@@ -173,14 +173,22 @@ sends; Keep holds N in the target.
 - **Many single blocks take a pattern together when none of them is a machine for it** (`pushIntoASetup`), for
   every mod and with no mod named: a block that could hold some of every part, empty, busy or too small
   (`takesSomeOfEverything`, `mayTakeSomeOfEverythingOnceEmpty`), is a machine and the pattern waits for it; where a
-  channel has none and all its blocks are empty, they are one setup (a core and its pedestals). The first item is seated
-  first, on the highest priority, the rest nearest to that block, one item a block when there are blocks enough. Keep 1
-  on every pad says it for a recipe of one single item. Never code for one mod's altar (Symo, 2026-12-24: "it has to work for everything not just this one thing i
-  tested with"). Gates: `PatternAltarTests`; `-Pcompat` only `DraconicEvolutionTests`, `EmpowererTests`. HAZARD: two setups on
-  one channel are planned as one (one channel each); a block that keeps an item for good is never empty, so its own
-  setup waits; machines that each take only a part of a pattern and share a channel get it spread over them (a channel each is the
-  way out, gate `PatternAltarTests.machinesWithAChannelEachAreNeverOneAltar`); a lone block of the highest priority on a
-  channel of its own is taken for the core of two or more blocks that have none among them.
+  channel has none, its blocks are one setup (a core and its pedestals). The first item is seated first, on the highest
+  priority, the rest nearest to that block. Never code for one mod's altar (Symo, 2026-12-24: "it has to work for
+  everything not just this one thing i tested with"). Gates: `PatternAltarTests`; `-Pcompat` only `DraconicEvolutionTests`,
+  `EmpowererTests`.
+- **How much a block of a setup gets is its pad's Keep, and when the next craft goes in is AE2's to say** (Symo,
+  2026-12-24: "that still depends on the keep setting", "our pads dont decide that"): no rule of ours about one item a
+  block, an empty altar or a craft at a time; for a pattern of one single thing a Keep below its amount says "spread it"
+  (`keepsLessThan`), over machines too; blocking counts for the setup as for a machine. Gates:
+  `PatternAltarTests.howMuchLiesOnABlockIsItsPadsKeep`, `PatternAltarTests.aPatternOfOneItemIsSpreadWhereThePadsKeepLessThanItBrings`,
+  `PatternAltarTests.howMuchRunsIntoABasinIsItsPadsKeep`, `PatternAltarTests.theNextCraftIsHeldBackByThePusherAndNotByThePads`;
+  `-Pcompat` only `EmpowererTests` (AE2's Lock Crafting).
+- HAZARD, what a block cannot say: two setups on one channel are planned as one (one channel each); a machine whose
+  slots call an ingredient invalid while it is at work looks like a block of a setup meanwhile; machines that each take
+  only a part of a pattern and share a channel get it spread over them (a channel each is the way out, gate
+  `PatternAltarTests.machinesWithAChannelEachAreNeverOneAltar`); a lone block of the highest priority on a channel of
+  its own is taken for the core of two or more blocks that have none among them.
 - **A part too big for one door of a structure is shared over its doors** (`Plan.shareOut`). Gate:
   `PatternAltarTests.aPartIsSharedOutOverTheDoorsOfOneMachine`.
 - **The ports of one standing multiblock of a mod we know are one machine, and two fluids need a tank each**

@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -32,8 +31,8 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * A pattern pushed into a pad whole: every part of it to ONE machine or ONE setup, or nothing at
- * all (Symo's pick of 2026-12-13, {@code design/pads-and-ae2-patterns.md}). An AE2 pattern provider
+ * A pattern pushed into a pad whole: every part of it to ONE machine, or over the many blocks of a
+ * craft that has no machine, or nothing at all (Symo's pick of 2026-12-13, {@code design/pads-and-ae2-patterns.md}). An AE2 pattern provider
  * with two pads on it, one to a machine's input face and one to its infusing face, handed each
  * pad what that pad could place and left the rest; with twenty machines the iron and the redstone
  * of one pattern could land in two of them, and with the parts on two networks nothing landed.
@@ -52,22 +51,24 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the last one served (kept on the doors, never saved), random from anywhere. A blocking pusher skips a machine whose receivers'
  * blocks still hold an input of any of its patterns, which is how AE2 reads its own switch.
  *
- * <p>A setup is one crafting place of many blocks: a core with pedestals or injectors round it, or
+ * <p>A setup is a craft laid out over many blocks: a core with pedestals or injectors round it, or
  * the hatches of a multiblock whose mod is not known. No mod is asked for one and none is named
  * here (Symo, 2026-12-24: "it has to work for everything not just this one thing i tested with").
  * The blocks themselves say it: where not one block of a channel could hold some of every part of
- * the pattern, none of them is a machine for it, and they take it together. One that could is a
- * machine that is busy or too small, and the pattern waits. A recipe of a single item fits any one
- * block, so nothing tells there; Keep 1 on every pad does. A machine of ours or a port of a mod we
- * know is never one block of a setup, whether its structure stands or not. What the blocks cannot
- * say: machines that each take only a part of the pattern and share a channel look like a setup
- * and get it spread over them; with a channel each they never do.
+ * the pattern, none of them is a machine for it, and it is spread over them. One that could is a
+ * machine that is busy or too small, and the pattern waits. A pattern of one single thing fits any
+ * block, so there the pads say it: a Keep below what the pattern brings is a player's word that no
+ * block is to have it all. A machine of ours or a port of a mod we know is never one block of a
+ * setup, whether its structure stands or not. What the blocks cannot say: machines that each take
+ * only a part of the pattern and share a channel look like a setup and get it spread over them;
+ * with a channel each they never do.
  *
- * <p>The first part is seated first, on the block of the highest priority, the others on the blocks
- * nearest to that one, priority first; one item a block when there are blocks enough for it, else
- * each part as whole as it goes. One craft at a time: while a block of the setup holds anything, the
- * made item included, the pattern waits. A channel is one setup: two on one channel are one to a
- * pattern.
+ * <p>Over a setup a pattern goes as anything pushed into a pad does: priority first, and as much into
+ * each block as its room and its pad's Keep let in, so without a Keep a block that holds a stack is
+ * given a stack. Its first part is seated first, on the block of the highest priority, the others on the blocks
+ * nearest to that one. Nothing here holds the next craft back while one is running: AE2 has the
+ * switches for that, and its blocking mode is asked for the setup as for a machine (Symo,
+ * 2026-12-24: "our pads dont decide that").
  *
  * <p>Free like every push. What a store promised and then would not take goes back into the
  * pusher, and onto the floor at the door when the pusher will not have it either; a fluid the
@@ -145,7 +146,24 @@ public final class WholePush {
          * nothing by that; there a block that holds no two of it is a stand and not a machine.
          */
         private boolean takesSomeOfEverything(List<ItemStack> items, List<FluidStack> fluids) {
-            return Plan.of(inOrder(), kindsOf(items, fluids), fluids, Fit.SOME) != null;
+            int only = amountOfTheOnly(items, fluids);
+            return Plan.of(inOrder().stream().filter(route -> !keepsLessThan(only, route)).toList(),
+                    kindsOf(items, fluids), fluids, Fit.SOME) != null;
+        }
+
+        /** How much a pattern of one single item or fluid brings of it, and nought for a pattern of several things. */
+        private static int amountOfTheOnly(List<ItemStack> items, List<FluidStack> fluids) {
+            if (items.isEmpty()) {
+                return fluids.size() == 1 ? fluids.getFirst().getAmount() : 0;
+            }
+            boolean one = fluids.isEmpty() && items.stream().allMatch(part -> ItemStack.isSameItemSameComponents(part, items.getFirst()));
+            return one ? items.stream().mapToInt(ItemStack::getCount).sum() : 0;
+        }
+
+        /** Whether the pad's Keep lets the block have only a part of that much: the player wants it spread. */
+        private static boolean keepsLessThan(int only, Route route) {
+            int keep = route.receiving.keepAmount();
+            return keep > 0 && keep < only;
         }
 
         /**
@@ -155,6 +173,7 @@ public final class WholePush {
          */
         private boolean mayTakeSomeOfEverythingOnceEmpty(List<ItemStack> items, List<FluidStack> fluids) {
             List<ItemStack> kinds = kindsOf(items, fluids);
+            int only = amountOfTheOnly(items, fluids);
             boolean twoOfOne = !kinds.isEmpty() && kinds.getFirst().getCount() > 1;
             if (twoOfOne) {
                 // two parts, and a slot that holds two is a place for both
@@ -165,8 +184,11 @@ public final class WholePush {
             Plan stores = new Plan(kinds, fluids, Fit.SOME);
             Map<Object, boolean[][]> takes = new IdentityHashMap<>();
             for (Route route : routes) {
+                if (keepsLessThan(only, route)) {
+                    continue;
+                }
                 IItemHandler slots = route.kind == TransferKind.ITEM ? route.receiver.targetItems() : null;
-                if (slots != null && !(twoOfOne && route.receiving.keepAmount() == 1)) {
+                if (slots != null) {
                     boolean[][] ofStore = takes.computeIfAbsent(stores.slotsBehind(route.receiver, slots),
                             store -> new boolean[slots.getSlots() * placesASlot][parts]);
                     for (int kind = 0; kind < kinds.size(); kind++) {
@@ -285,7 +307,7 @@ public final class WholePush {
      * Pushes the pattern through the doors, the asked one first.
      *
      * @return whether every part went, all into one machine or, where no block is a machine for the
-     *     pattern, all into the empty blocks of one setup
+     *     pattern, all over the blocks of one setup
      */
     static boolean push(LinkNetworkManager manager, List<PadFace> doors, List<ItemStack> items, List<FluidStack> fluids,
                         @Nullable Busy busy) {
@@ -350,35 +372,29 @@ public final class WholePush {
                 }
             }
         }
-        return pushIntoASetup(machines, items, fluids);
+        return pushIntoASetup(machines, items, fluids, busy);
     }
 
     // ------------------------------------------------------------------ a setup of many blocks
 
     /**
-     * No machine takes the pattern whole. A channel whose blocks are all empty may take it as one
-     * setup, the channels in the order of their highest priority. A block that holds something and
-     * could be the machine the pattern waits for makes it wait, on whatever channel it is; any other
-     * keeps only its own channel from the pattern. A core on a channel of its own is one setup with the
-     * blocks on the others, or the pattern waits.
+     * No machine takes the pattern whole. The blocks of a channel may take it together, the channels
+     * in the order of their highest priority. A block that holds something and could be the machine
+     * the pattern waits for makes it wait, on whatever channel it is. A core on a channel of its own
+     * is one setup with the blocks on the others, or the pattern waits.
      */
-    private static boolean pushIntoASetup(List<Machine> machines, List<ItemStack> items, List<FluidStack> fluids) {
+    private static boolean pushIntoASetup(List<Machine> machines, List<ItemStack> items, List<FluidStack> fluids, @Nullable Busy busy) {
+        boolean ofFluids = !fluids.isEmpty();
+        if (machines.stream().anyMatch(machine -> !machine.isEmpty(ofFluids) && machine.mayTakeSomeOfEverythingOnceEmpty(items, fluids))) {
+            return false;
+        }
         Set<Line> lines = new LinkedHashSet<>();
         machines.forEach(machine -> machine.routes.forEach(route -> lines.add(route.line)));
-        Set<Line> free = new LinkedHashSet<>(lines);
-        for (Machine machine : machines) {
-            if (!machine.isEmpty(!fluids.isEmpty())) {
-                if (machine.mayTakeSomeOfEverythingOnceEmpty(items, fluids)) {
-                    return false;
-                }
-                machine.routes.forEach(route -> free.remove(route.line));
-            }
-        }
         if (isACoreByItself(machines, lines, items, fluids)) {
-            return free.size() == lines.size() && takesTogether(machines, null, items, fluids);
+            return takesTogether(machines, null, items, fluids, busy);
         }
-        for (Line line : free) {
-            if (takesTogether(machines, line, items, fluids)) {
+        for (Line line : lines) {
+            if (takesTogether(machines, line, items, fluids, busy)) {
                 return true;
             }
         }
@@ -410,12 +426,16 @@ public final class WholePush {
                 && !first.takesSomeOfEverything(items, fluids);
     }
 
-    /** Puts the pattern into the empty blocks of a channel, or of all of them, if those are one setup and it fits. */
+    /**
+     * Spreads the pattern over the blocks of a channel, or of all of them, if those are one setup and
+     * it fits. A blocking pusher waits while any of them holds an input of its patterns.
+     */
     private static boolean takesTogether(List<Machine> machines, @Nullable Line line, List<ItemStack> items,
-                                         List<FluidStack> fluids) {
+                                         List<FluidStack> fluids, @Nullable Busy busy) {
         List<Machine> there = machines.stream().filter(machine -> line == null || machine.isOn(line)).toList();
         List<Machine> blocks = there.stream().filter(machine -> !machine.known).toList();
-        if (blocks.size() < 2 || there.stream().anyMatch(machine -> machine.takesSomeOfEverything(items, fluids))) {
+        if (blocks.size() < 2 || there.stream().anyMatch(machine -> machine.takesSomeOfEverything(items, fluids))
+                || busy != null && blocks.stream().anyMatch(block -> block.busy(busy))) {
             return false;
         }
         Plan plan = Plan.ofSetup(blocks, line, items, fluids);
@@ -480,8 +500,6 @@ public final class WholePush {
     private enum Fit {
         /** All of it. */
         WHOLE,
-        /** All of it, and no block gets more than one item. */
-        ONE_A_BLOCK,
         /** Every item, and of every fluid whatever goes: could this hold the pattern if there were less of it? */
         SOME
     }
@@ -498,8 +516,6 @@ public final class WholePush {
         private final Map<IItemHandler, SlotPlan> planned = new IdentityHashMap<>();
         private final Map<IFluidHandler, TankPlan> poured = new IdentityHashMap<>();
         private final Fit fit;
-        /** For {@link Fit#ONE_A_BLOCK}: the blocks that have their item. */
-        private final Set<GlobalPos> laid = new HashSet<>();
         private int tries;
 
         private Plan(List<ItemStack> items, List<FluidStack> fluids, Fit fit) {
@@ -512,9 +528,8 @@ public final class WholePush {
         }
 
         /**
-         * The plan that lays the pattern over the blocks of a setup, or null: the highest priority
-         * first, and at one priority the block nearest to the very first; an item a block while
-         * there are blocks enough.
+         * The plan that spreads the pattern over the blocks of a setup, or null: the highest priority
+         * first, and at one priority the block nearest to the very first.
          */
         static @Nullable Plan ofSetup(List<Machine> blocks, @Nullable Line line, List<ItemStack> items, List<FluidStack> fluids) {
             GlobalPos core = blocks.getFirst().at;
@@ -525,11 +540,7 @@ public final class WholePush {
             routes.sort(Comparator.comparingInt((Route route) -> route.receiving.priority()).reversed()
                     .thenComparingDouble(route -> route.receiver.level().dimension() == core.dimension()
                             ? route.receiver.targetPos().distSqr(core.pos()) : Double.MAX_VALUE));
-            Plan plan = null;
-            if (items.stream().mapToInt(ItemStack::getCount).sum() <= blocks.size()) {
-                plan = of(routes, items, fluids, Fit.ONE_A_BLOCK, true);
-            }
-            return plan != null ? plan : of(routes, items, fluids, Fit.WHOLE, true);
+            return of(routes, items, fluids, Fit.WHOLE, true);
         }
 
         /** The plan that puts the pattern through these routes, or null when it does not fit. */
@@ -651,22 +662,18 @@ public final class WholePush {
             Piece piece;
             if (part < items.size()) {
                 IItemHandler handler = receiver.targetItems();
-                boolean oneOnly = fit == Fit.ONE_A_BLOCK;
-                if (handler == null || oneOnly && (whole && amount > 1 || laid.contains(blockOf(receiver)))) {
+                if (handler == null) {
                     return 0;
                 }
                 SlotPlan store = slotsBehind(receiver, handler);
                 ItemStack item = items.get(part);
                 // Keep counts what stands in the block, so what another pad on it was promised comes off
-                int asked = Math.min(oneOnly ? 1 : amount, way.room - store.planned(item));
+                int asked = Math.min(amount, way.room - store.planned(item));
                 int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole);
                 if (took == null) {
                     return 0;
                 }
                 piece = new Piece(way.route, Arrays.stream(took).sum(), took);
-                if (oneOnly) {
-                    laid.add(blockOf(receiver));
-                }
             } else {
                 IFluidHandler handler = receiver.targetFluids();
                 if (handler == null) {
@@ -694,10 +701,6 @@ public final class WholePush {
             return piece.amount;
         }
 
-        private static GlobalPos blockOf(PadFace receiver) {
-            return GlobalPos.of(receiver.level().dimension(), receiver.targetPos());
-        }
-
         /** Plans a part away again, off every route it took. */
         private void takeBack(int part) {
             for (Piece piece : chosen.get(part)) {
@@ -708,7 +711,6 @@ public final class WholePush {
                     if (plan != null) {
                         plan.take(piece.slots);
                     }
-                    laid.remove(blockOf(piece.route.receiver));
                     continue;
                 }
                 IFluidHandler handler = piece.route.receiver.targetFluids();

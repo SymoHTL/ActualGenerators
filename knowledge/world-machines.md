@@ -98,7 +98,9 @@ the pylon took that for a claim's no and left them alone for a minute.
 
 Four modes since 2026-12-24 (`design/world-storage-tools.md`, section 8): hostile, all, everything,
 players. A struck player's items and experience lie where they died, so the pylon does not look at its
-slots for a player: with full slots "Everything" goes on at players and spares the mobs. PvP off means no player in any mode, with a line of its own when that
+slots for a player: with full slots "Everything" goes on at players and spares the mobs, and the
+window and Jade say "Output is full" though it is at work (`halt()` overridden; everywhere else a reason is said
+only by a machine that stands still). PvP off means no player in any mode, with a line of its own when that
 leaves it nobody (`Halt.PVP_OFF`).
 
 `whatTheDeadLeaveIsInItsSlotsAndItsTank` was red once in a run (r284, "Expected the helmets it got to

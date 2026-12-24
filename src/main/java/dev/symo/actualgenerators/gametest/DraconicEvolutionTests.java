@@ -58,10 +58,10 @@ public final class DraconicEvolutionTests {
     /**
      * His setup with ten injectors for his eighteen, and the mod's own recipe for a Draconium
      * Chest: a chest on the core, five furnaces, two cores, two crafting tables and a block of
-     * draconium round it. No Keep on any pad, the core's at priority 0 and the injectors' at -1.
-     * The provider's pattern goes in, an item an injector and the chest on the core; a second one
-     * waits. A signal starts the craft and it finishes. While its chest lies in the core the next
-     * pattern waits; taken out, it goes in, now with the Keep 1 he had on every pad.
+     * draconium round it. Keep 1 on every pad, the core's at priority 0 and the injectors' at -1.
+     * The provider's pattern goes in, an item an injector and the chest on the core; there is no room
+     * for a second. A signal starts the craft and it finishes; with the made chest taken out the
+     * next goes in.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 2400)
     public static void anAe2PatternGoesIntoAFusionCoreAndItsInjectors(GameTestHelper helper) {
@@ -99,6 +99,7 @@ public final class DraconicEvolutionTests {
                         PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
                         link.setRole(true, false);
                         link.setPriority(pad == pads.getLast() ? 0 : -1);
+                        link.setKeep(1);
                     }
                 })
                 .thenIdle(80)
@@ -110,7 +111,7 @@ public final class DraconicEvolutionTests {
                             "the provider's pattern goes into the fusion setup: " + CompatTests.stateOf(provider) + ", " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "a second waits while the first lies there: " + laid(helper, injectors));
+                            "there is no room for a second while the first lies there: " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertValueEqual(core(helper).getInjectors().size(), injectors.size(), "the rig: injectors the core knows");
                     helper.setBlock(CORE.south(), Blocks.REDSTONE_BLOCK);
@@ -126,12 +127,9 @@ public final class DraconicEvolutionTests {
                     LOGGER.info("[compat] an ae2 pattern of {} items into a fusion core and {} injectors: laid whole, crafted in {} ticks",
                             recipe.stream().mapToInt(ItemStack::getCount).sum(), injectors.size(), helper.getTick() - startedAt[0]);
                     Object provider = CompatTests.providerAt(helper, SOURCE);
-                    pads.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(1));
-                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "the next waits while the made chest lies in the core: " + laid(helper, injectors));
                     core(helper).setOutputStack(ItemStack.EMPTY);
                     helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "and goes in after it, with a Keep on every pad: " + laid(helper, injectors));
+                            "the next goes in after it: " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertTrue(!CompatTests.busy(provider), "nothing is left to send: " + CompatTests.stateOf(provider));
                 })

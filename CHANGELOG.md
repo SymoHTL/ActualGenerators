@@ -107,7 +107,7 @@ guide is in English.
   together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
   Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
   round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for
-  the whole of it, the core's pad on the highest priority. None of these mods is required.
+  the whole of it, the core's pad on the highest priority, Keep 1 on all of them. None of these mods is required.
 
 ### World
 

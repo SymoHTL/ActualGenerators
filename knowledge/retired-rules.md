@@ -24,6 +24,7 @@ every quote and date, is in git: `git show 9a6a264:CLAUDE.md`.
 | 2026-12-20 | priority counts under Nearest first only | priority decides before the spread, under every spread; `logic-pads.md` |
 | 2026-12-21 | "nothing is frozen yet" (his, of 2026-12-15) | ids, config keys and save keys are only added; `frozen-ids.md` |
 | 2026-12-22 | a new item gets its line in one of the FTB Continuum 2 era lists | that pack gets fixes only; the line goes into `not-in-this-pack.txt` |
+| 2026-12-24 | a pattern over many single blocks lies one item a block, waits until all of them are empty, and needs Keep 1 only for a recipe of one item | the pad's Keep says how much, AE2 says when (his "our pads dont decide that"); `logic-pads.md` |
 | 2026-12-23 | Push starts at "Needs no signal" | Push starts at Ignored (his "passthough sshould be on ignore redstone default not no signal"); a placed pad keeps what it has; `logic-pads.md` |
 | 2026-12-23 | an even split leaves a full receiver's share for the next send | the others get it in the same send (`Turns`); `logic-pads.md` |
 | 2026-12-23 | Reactor Glass is not see-through (his call 3 of 2026-12-09, "yes solid") | it is (his "reactor glass should also be see through"); `refinery-and-reactor.md` |

@@ -10,7 +10,7 @@ import org.jetbrains.annotations.Nullable;
  * under {@code compat/} answers it ({@link WholePush#ask}). For multiblocks only, whose hatches every
  * mod does its own way (Symo, 2026-12-24: "multiblocks we sadly have todo for each mod since they are
  * smth very different per mod"); a core with pedestals round it needs none. Without one the hatches
- * of a channel are one setup that takes a craft at a time, and every empty tank takes what it calls valid.
+ * of a channel are one setup a pattern is spread over, and every empty tank takes what it calls valid.
  */
 public interface ForeignMachines {
     /**

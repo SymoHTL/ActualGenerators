@@ -21,9 +21,15 @@ Built 2026-12-24, not yet seen in a client (the clicks are under "In game, not y
 - [x] 3, a pattern into a setup of many single blocks works for every mod, none named
   (`design/pads-and-ae2-patterns.md`). The classes for five mods' multiblocks stay: "Keep it as an extra",
   "multiblocks we sadly have todo for each mod since they are smth very different per mod".
+  His answer to that: "Altars well no that still depends on the keep setting, if there is for example an altar
+  that needs 9 chests and the users doesnt specify keep 1 it will get multiple items, thats user error / Only one
+  craft runs at a time, and each altar needs its own channel. --- no, the user will have to uses AE2's wait until
+  primary output returned or smth, our pads dont decide that / Keep 1 on every pad is only needed when the recipe is
+  several of one item. - no". Built the same day.
 - [x] 7, the Geothermal Fissure Tap's controller is in the side of its cap again.
 - [x] 10, the Arc Pylon's kills are a player's and nobody's, and its button has "Everything" and "Players only"
-  (`design/world-storage-tools.md`, section 8).
+  (`design/world-storage-tools.md`, section 8). "With full slots, "Everything" hits only players. we need like a text
+  in the UI that it complaints about a full inventory": its window says "Output is full" then too.
 
 ## From the showroom (Symo, 2026-12-23)
 
@@ -876,14 +882,16 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 - [ ] **The even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the largest crystal in it: no siphon
       sits full while the charger is empty.
 - [ ] **AE2 into many single blocks (2026-12-24)**. The Draconic Evolution fusion setup: one network, the provider's
-      pad, the core's pad on priority 0, the injectors' on -1, all on one channel, with or without a Keep. Ask AE2 for
-      the craft: the first item of the pattern lies on the core, one item on every injector round it, the craft starts
-      with the redstone signal, and the next one goes in when the made item is out. Then the same with an altar of any
-      other mod.
+      pad, the core's pad on priority 0, the injectors' on -1, all on one channel, Keep 1 on every pad, and the provider's
+      Lock Crafting on "Until primary crafting result is returned", with the made item sent back into it. Ask AE2 for
+      two crafts: the first item of the pattern lies on the core, one item on every injector round it, the craft starts
+      with the redstone signal, and the second goes in once the made item is back in the provider. Then the same with an
+      altar of any other mod.
 - [ ] **The Arc Pylon's four modes (2026-12-24)**. The button in its window goes round: Hostile mobs, All mobs, Everything
       (a skull), Players only (a head). On "Everything" it strikes a named cow and you in survival; on "Players only"
       you and no mob, and what you lose lies on the ground. With PvP off in `server.properties` it strikes no
-      player and says "PvP is off". What it kills gives you no "Monster Hunter".
+      player and says "PvP is off". What it kills gives you no "Monster Hunter". With its nine slots full it lets the
+      mobs be and its window says "Output is full", on "Everything" while it strikes you as well.
 - [ ] **A fresh pad's Push says "Ignored" (2026-12-23)**. Place a new pad, open Push: Redstone is on "Ignored". A pad
       that stood before keeps what it had.
 - [ ] **Controllers at the bottom, joined walls, glass (2026-12-23)**. Every structure from before says it is not

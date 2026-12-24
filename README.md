@@ -435,8 +435,9 @@ second one.
 
 Crafting laid out over many single blocks, a core with pedestals or injectors
 round it, works with any mod: a pad on every block, one channel for the whole of
-it, the core's pad on the highest priority. No block there could hold every
-ingredient, so each gets its part, one craft at a time.
+it, the core's pad on the highest priority, Keep 1 on all of them. No block there
+could hold every ingredient, so each gets as much as its Keep lets in. When the
+next craft goes in is up to AE2's Lock Crafting or its blocking mode.
 
 A network has a name, a colour and a centre. Clicking an unlinked pad with the
 Linking Tool offers the networks that exist, or a name box for a new one; the

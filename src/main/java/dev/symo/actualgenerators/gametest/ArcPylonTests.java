@@ -254,8 +254,10 @@ public final class ArcPylonTests {
     /**
      * What a player leaves is not the pylon's: their diamond and their experience lie where they
      * died ("On the ground", Symo, 2026-12-24). So full slots, which make it spare every mob, are
-     * no reason to spare a player: set to everything it strikes the player and not the cow. The
-     * death message names the pylon.
+     * no reason to spare a player: set to everything it strikes the player and not the cow, and says
+     * while it does that its slots are full ("we need like a text in the UI that it complaints about
+     * a full inventory"). Players only puts nothing into them and says nothing of them. The death
+     * message names the pylon.
      */
     @GameTest(template = ARENA, batch = "pylonPlayers", timeoutTicks = 400)
     public static void whatAPlayerLeavesLiesOnTheGround(GameTestHelper helper) {
@@ -307,6 +309,24 @@ public final class ArcPylonTests {
                         helper.assertValueEqual(said.stream().distinct().toList(), List.of("death.attack.lightningBolt.player block.actualgenerators.arc_pylon"),
                                 "what the chat says, in everybody's own language");
                         said.clear();
+                        prey[0].discard();
+                    });
+        }
+        for (String mode : List.of("players", "everything")) {
+            sequence.thenExecute(() -> {
+                        // One whom an arc does not kill, so that it is still at work when it is asked.
+                        prey[0] = stands(helper, GameType.SURVIVAL, FOOT.offset(-1, 0, 0));
+                        prey[0].getAttribute(Attributes.MAX_HEALTH).setBaseValue(1000);
+                        prey[0].setHealth(1000);
+                        helper.getLevel().addFreshEntity(prey[0]);
+                        WorldMachineRigs.power(pylon(helper));
+                        WorldMachineRigs.setMode(pylon(helper), mode);
+                    })
+                    .thenIdle(ONE_ARC)
+                    .thenExecute(() -> {
+                        helper.assertTrue(pylon(helper).isWorking() && prey[0].getHealth() < 1000, "the rig: it is at work on a player");
+                        WorldMachineRigs.assertHalt(helper, pylon(helper), mode.equals("everything") ? Halt.NO_ROOM : Halt.NONE,
+                                "at work on a player with full slots, in the mode " + mode);
                         prey[0].discard();
                     });
         }

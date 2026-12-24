@@ -232,6 +232,13 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return true;
     }
 
+    /** On "Everything" it goes on at the players with full slots, and says all the same that they are full. */
+    @Override
+    public Halt halt() {
+        Halt why = super.halt();
+        return why == Halt.NONE && stuffed && mode() != PLAYERS ? Halt.NO_ROOM : why;
+    }
+
     private boolean strikesPlayers() {
         return mode() == PLAYERS || mode() == EVERYTHING;
     }

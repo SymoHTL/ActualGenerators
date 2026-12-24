@@ -276,7 +276,9 @@ What differs from the sheet, all of it his to change:
 - The first box, while nobody has set one: the block in front of a Block Shifter, 5×5×5 under a Pump,
   5×3×5 round a Harvester, 5×5×5 round an Arc Pylon. The offset goes as far as the edge does.
 - An arc passes walls. A young animal is spared as well. A pylon with a full tank goes on and leaves
-  the experience lying as orbs; with full slots it strikes no mob, and players where its button says so.
+  the experience lying as orbs; with full slots it strikes no mob, and players where its button says so. Its
+  window says "Output is full" whenever it spares mobs for that ("we need like a text in the UI that it
+  complaints about a full inventory", 2026-12-24), so never on "Players only".
   A charged arc with nobody left to strike waits for the next one. At most eight arcs are drawn, five
   times a second at most.
 - A Block Shifter leaves alone what holds something (a chest, a machine) and, in Swap, doors and
