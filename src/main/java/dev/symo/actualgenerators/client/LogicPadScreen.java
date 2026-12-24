@@ -158,12 +158,12 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             ".###...",
             ".##....",
             ".#....."};
-    private static final String[] CHECK_GLYPH = {
+    static final String[] CHECK_GLYPH = {
             "....#",
             "...#.",
             "#.#..",
             ".#..."};
-    private static final String[] PENCIL_GLYPH = {
+    static final String[] PENCIL_GLYPH = {
             "...##",
             "..#.#",
             ".#.#.",

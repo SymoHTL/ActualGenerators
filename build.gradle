@@ -192,7 +192,7 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
 // the classes directory), so an exclude that took one class too many would first show there.
 // And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2,
-// Refined Storage, Modern Industrialization, Mekanism or spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// Refined Storage, Modern Industrialization, Mekanism, FTB Teams or spark, and names a class of compat/ only where it is one of the doors listed here, each of
 // which asks ModList first. The gametests without those mods (-Pbare) run a server, which
 // loads no screen; a screen that named JEI would first fail in a player's game without JEI.
 def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
@@ -204,6 +204,7 @@ def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'ap
                  'blusunrize/', 'blusunrize.', 'rearth/oritech/', 'rearth.oritech.',
                  'igentuman/', 'igentuman.', 'advRocketry/', 'advRocketry.',
                  'com/brandon3055/', 'com.brandon3055.',
+                 'dev/ftb/', 'dev.ftb.', 'dev/architectury/', 'dev.architectury.',
                  'me/lucko/spark/', 'me.lucko.spark.']
 def compatDoors = [
         'dev/symo/actualgenerators/ActualGenerators.class'        : ['dev/symo/actualgenerators/compat/ae2/Ae2Compat',
@@ -213,7 +214,8 @@ def compatDoors = [
                                                                      'dev/symo/actualgenerators/compat/nuclearcraft/NuclearCraftCompat',
                                                                      'dev/symo/actualgenerators/compat/advancedrocketry/AdvancedRocketryCompat',
                                                                      'dev/symo/actualgenerators/compat/mekanism/MekanismCompat',
-                                                                     'dev/symo/actualgenerators/compat/refinedstorage/RefinedStorageCompat'],
+                                                                     'dev/symo/actualgenerators/compat/refinedstorage/RefinedStorageCompat',
+                                                                     'dev/symo/actualgenerators/compat/ftbteams/FtbTeamsCompat'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
@@ -1215,6 +1217,11 @@ dependencies {
     // are Brandon's Core's.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('immersiveengineering:') }}"
     ['oritech-', 'nuclearcraft-neoteric-', 'advanced-rocketry-beyond-', 'draconic-evolution-', 'brandons-core-'].each { slug ->
+        compileOnly "curse.maven:${project.compat_curse_mods.split(',').collect { it.trim() }.find { it.startsWith(slug) }}"
+    }
+    // FTB Teams' published api (compat/ftbteams), the same way: who is in whose team, for a network
+    // that is its owner's team's. Its events are Architectury's.
+    ['ftb-teams-', 'ftb-library-', 'architectury-'].each { slug ->
         compileOnly "curse.maven:${project.compat_curse_mods.split(',').collect { it.trim() }.find { it.startsWith(slug) }}"
     }
     // Mekanism's chemicals (compat/mekanism), the same way: a kind the pads carry only when that

@@ -16,7 +16,8 @@ we should skip the buffer and directly tell them to add it based on their rules 
 His picks after that: the area on the Config Card; paid from the inventory and the ME/RS system; out of a system only
 what the filter allows; "no patterns inside our mod". The whole design: `design/pads-many-machines.md`.
 
-- [ ] A, networks: search, rename, shared with an FTB team
+- [x] A, networks: search, rename, shared with an FTB team (built 2026-12-24, the clicks are under "In game, not yet
+  seen"; its test with FTB Teams waits until no client is open)
 - [x] B, a pad on an AE2 or Refined Storage Interface works on the whole system (built 2026-12-24, the clicks are
   under "In game, not yet seen"; its tests among the pack's mods wait until no client is open)
 - [x] C, filters: mod, name, Keep, Amount and slots per entry, 270 entries (built 2026-12-24, the clicks are under
@@ -900,6 +901,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **Networks: Team, another name, a search (2026-12-24)**. The Linking Tool on an unlinked pad, the button under the
+      colours, with FTB Teams in the pack: left click goes Private, Team, Public, right click goes back; Team is blue. A
+      friend in your FTB party sees the network in their picker and can put a pad on it; when they leave the party the
+      network is gone from their picker and their pads come off. The pencil on a row of yours: the name turns into a
+      text box, Enter or the green tick keeps the new one, Esc the old one. With seven networks or more a search box
+      stands over the list and is ready to type in; Enter takes the first one found.
 - [ ] **A filter's new entries (2026-12-24)**. A filter's window, Add an entry: four buttons, Item, Tag, Mod and Name. Mod:
       type "mine", Minecraft is first, Enter picks it. Name: type `*_ingot`, the page shows the ingots it finds. More on an
       item entry: Keep 64 for coal, a second entry with Keep 16 for redstone, the filter in an In pad on a chest: it

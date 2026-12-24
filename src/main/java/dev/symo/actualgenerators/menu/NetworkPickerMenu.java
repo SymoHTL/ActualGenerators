@@ -8,6 +8,8 @@ import dev.symo.actualgenerators.logistics.LinkSound;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
@@ -31,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,10 +41,12 @@ import java.util.UUID;
  * The window the linking tool opens: which network should this pad (or injector) be on?
  *
  * <p>It lists every network the player may use, offers a name box for a new one, and for the
- * network the block is on now: a row of sixteen colours, who owns it, whether it is public, who is
- * invited and a box to invite one more. And a way off it. An eye at the end of every row opens
- * that network's overview ({@link NetworkOverviewMenu}). Picking is a menu button; creating and
- * inviting carry a name, so they come over on small payloads of their own. The window closes once
+ * network the block is on now: a row of sixteen colours, who owns it, who else may use it
+ * ({@link Sharing}), who is invited and a box to invite one more. And a way off it. An eye at the
+ * end of every row opens that network's overview ({@link NetworkOverviewMenu}), a pencil before it
+ * renames one of the viewer's own. With more networks than rows a box over the list searches them
+ * by name and owner. Picking is a menu button; creating, renaming and inviting carry a name, so
+ * they come over on small payloads of their own. The window closes once
  * a network is chosen; the owner's controls act on the spot and the window stays.
  *
  * <p>What the window shows is a {@link Snapshot} taken when it opened, written into the opening
@@ -67,10 +72,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public static final int BUTTON_LEAVE = 0;
     /** {@code BUTTON_COLOUR_BASE + dye} paints the current network a dye's colour. */
     public static final int BUTTON_COLOUR_BASE = 64;
-    /** Opens the current network to everyone, or closes it again. */
+    /** Who else may use the current network: one on, private, the owner's team, everyone. */
     public static final int BUTTON_SHARED = 80;
     /** Makes a network nobody owns the player's. */
     public static final int BUTTON_CLAIM = 81;
+    /** {@link #BUTTON_SHARED} the other way round, a right click. */
+    public static final int BUTTON_SHARED_BACK = 82;
     /** {@code BUTTON_PICK_BASE + n} joins the n-th network in the list. */
     public static final int BUTTON_PICK_BASE = LIST_ROOM;
     /** {@code BUTTON_MEMBER_BASE + n} takes the n-th invited player off the current network. */
@@ -95,7 +102,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
     public static final MachineLayout.Box NAME_FIELD = new MachineLayout.Box("name field", 8, 20, 116, 14);
     public static final MachineLayout.Box CREATE_BUTTON = new MachineLayout.Box("create button", 128, 20, 40, 14);
-    /** Under the colours: whose the network is (a Claim button while it is nobody's), and whether it is public. */
+    /** Under the colours: whose the network is (a Claim button while it is nobody's), and who else may use it. */
     public static final MachineLayout.Box OWNER_LINE = new MachineLayout.Box("owner line", 8, 140, 100, 12);
     public static final MachineLayout.Box SHARED_BUTTON = new MachineLayout.Box("shared button", 112, 140, 56, 12);
     /** The owner's invite box and button; the invited are listed under them. */
@@ -103,13 +110,31 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box INVITE_BUTTON = new MachineLayout.Box("invite button", 128, 156, 40, 14);
     public static final MachineLayout.Box LEAVE_BUTTON = new MachineLayout.Box("leave button", 8, 214, 60, 14);
 
-    public static MachineLayout.Box row(int index) {
-        return new MachineLayout.Box("row " + index, 8, ROW_Y + index * ROW_HEIGHT, 134, ROW_HEIGHT - 1);
+    /**
+     * The search box, in the place of the first row, there only while there are more networks than
+     * rows ({@link #searches}).
+     */
+    public static final MachineLayout.Box SEARCH_FIELD = new MachineLayout.Box("search field", 8, ROW_Y, 160, ROW_HEIGHT - 1);
+
+    /** A network's row; one with a cross behind it gives up the room for that. */
+    public static MachineLayout.Box row(int index, boolean crossed) {
+        return new MachineLayout.Box("row " + index, 8, ROW_Y + index * ROW_HEIGHT, crossed ? 122 : 134, ROW_HEIGHT - 1);
     }
 
     /** The cross after a network's row: forget the network, when it is the player's and has nothing on it. */
     public static MachineLayout.Box rowDelete(int index) {
-        return new MachineLayout.Box("row " + index + " delete", 144, ROW_Y + index * ROW_HEIGHT, 12, ROW_HEIGHT - 1);
+        return new MachineLayout.Box("row " + index + " delete", 132, ROW_Y + index * ROW_HEIGHT, 12, ROW_HEIGHT - 1);
+    }
+
+    /** The pencil behind a row of the player's own: call the network something else. */
+    public static MachineLayout.Box rowRename(int index) {
+        return new MachineLayout.Box("row " + index + " rename", 144, ROW_Y + index * ROW_HEIGHT, 12, ROW_HEIGHT - 1);
+    }
+
+    /** Where the new name is typed: on the row, past the network's colour. */
+    public static MachineLayout.Box rowName(int index, boolean crossed) {
+        MachineLayout.Box row = row(index, crossed);
+        return new MachineLayout.Box("row " + index + " name field", row.x() + 13, row.y(), row.width() - 13, row.height());
     }
 
     /** The eye at the end of a row: the network's overview. */
@@ -142,15 +167,22 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         return DyeColor.byId(dye).getTextureDiffuseColor() & 0xFFFFFF;
     }
 
-    /** Everything the window draws, for the layout test. */
-    public static List<MachineLayout.Box> chrome() {
+    /**
+     * Everything the window draws, for the layout test: with the search box over the list or
+     * without it, every row with all it can have behind it.
+     */
+    public static List<MachineLayout.Box> chrome(boolean searching) {
         List<MachineLayout.Box> boxes = new ArrayList<>();
         boxes.add(TITLE);
         boxes.add(NAME_FIELD);
         boxes.add(CREATE_BUTTON);
-        for (int index = 0; index < ROWS; index++) {
-            boxes.add(row(index));
+        if (searching) {
+            boxes.add(SEARCH_FIELD);
+        }
+        for (int index = searching ? 1 : 0; index < ROWS; index++) {
+            boxes.add(row(index, true));
             boxes.add(rowDelete(index));
+            boxes.add(rowRename(index));
             boxes.add(rowView(index));
         }
         for (int dye = 0; dye < COLOURS; dye++) {
@@ -171,15 +203,17 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /**
      * Everything the window shows, as of the last time the server looked: the networks the viewer
-     * may use, the one the block is on, whether the viewer owns that one, who is invited to it, and
-     * the one the viewer's Linking Tool remembers, first in {@code choices} when there is one.
+     * may use, the one the block is on, whether the viewer owns that one, who is invited to it, the
+     * one the viewer's Linking Tool remembers, first in {@code choices} when there is one, and
+     * whether a network can be a team's here.
      */
     public record Snapshot(List<LinkNetworkManager.Summary> choices,
                            Optional<UUID> current,
                            boolean owns,
                            List<LinkNetworkManager.Member> members,
-                           Optional<UUID> remembered) {
-        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of(), Optional.empty());
+                           Optional<UUID> remembered,
+                           boolean teams) {
+        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of(), Optional.empty(), false);
 
         public static final StreamCodec<ByteBuf, Snapshot> STREAM_CODEC = StreamCodec.composite(
                 LinkNetworkManager.Summary.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::choices,
@@ -187,6 +221,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
                 ByteBufCodecs.BOOL, Snapshot::owns,
                 LinkNetworkManager.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::members,
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Snapshot::remembered,
+                ByteBufCodecs.BOOL, Snapshot::teams,
                 Snapshot::new);
 
         static Snapshot of(LinkNetworkManager manager, ServerPlayer player, ServerLevel level, BlockPos pos,
@@ -203,7 +238,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
                 }
             }
             return new Snapshot(choices, Optional.ofNullable(current),
-                    current != null && manager.isOwner(current, player), manager.members(current), remembered);
+                    current != null && manager.isOwner(current, player), manager.members(current), remembered,
+                    Teams.exist());
         }
     }
 
@@ -307,6 +343,63 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         return summary.access().mine() && summary.pads() == 0 && summary.injectors() == 0;
     }
 
+    /** Whether the pencil behind a network's row is there: whoever runs it names it. */
+    public static boolean canRename(LinkNetworkManager.Summary summary) {
+        return summary.access().mine();
+    }
+
+    /** What the button beside the owner goes through: with a team in it only where there are teams. */
+    public List<Sharing> sharings() {
+        return Sharing.choices(snapshot.teams());
+    }
+
+    /** Whether the list has a search box: there are more networks than rows to show them in. */
+    public boolean searches() {
+        return choices().size() > ROWS;
+    }
+
+    /**
+     * The networks a search leaves, as their places in {@link #choices()}, in its order: those
+     * with what was typed in their name or their owner's, whatever its case. Nothing typed is all
+     * of them. The buttons go by those places, so a row found presses its own network.
+     */
+    public List<Integer> found(String typed) {
+        String wanted = typed.strip().toLowerCase(Locale.ROOT);
+        List<LinkNetworkManager.Summary> choices = choices();
+        List<Integer> found = new ArrayList<>();
+        for (int index = 0; index < choices.size(); index++) {
+            LinkNetworkManager.Summary summary = choices.get(index);
+            if (wanted.isEmpty() || summary.name().toLowerCase(Locale.ROOT).contains(wanted)
+                    || summary.access().ownerName().toLowerCase(Locale.ROOT).contains(wanted)) {
+                found.add(index);
+            }
+        }
+        return found;
+    }
+
+    /**
+     * What Enter in the search box joins, as its place in {@link #choices()}: the first network
+     * found, or with nothing typed the one the viewer's Linking Tool remembers. -1 for nothing.
+     */
+    public int enterJoins(String typed) {
+        if (typed.isBlank()) {
+            return rememberedRow();
+        }
+        List<Integer> found = found(typed);
+        return found.isEmpty() ? -1 : found.getFirst();
+    }
+
+    /** Where the network the viewer's Linking Tool remembers is in {@link #choices()}, or -1. */
+    public int rememberedRow() {
+        List<LinkNetworkManager.Summary> choices = choices();
+        for (int index = 0; remembered() != null && index < choices.size(); index++) {
+            if (choices.get(index).id().equals(remembered())) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
     /** Whether there is a network to leave: the Leave button is there only then. */
     public boolean canLeave() {
         return current() != null;
@@ -360,8 +453,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             manager.setColour(current, dyeColour(id - BUTTON_COLOUR_BASE));
             return true;
         }
-        if (id == BUTTON_SHARED) {
-            if (current == null || !manager.setShared(current, player, !manager.isShared(current))) {
+        if (id == BUTTON_SHARED || id == BUTTON_SHARED_BACK) {
+            if (current == null || !manager.share(current, player,
+                    manager.sharing(current).step(id == BUTTON_SHARED_BACK, Teams.exist()))) {
                 return false;
             }
             resend(player, level);
@@ -445,6 +539,14 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         finish(player);
     }
 
+    /** Calls a network something else, whichever the block is on; its owner's call. */
+    public void rename(Player player, UUID network, String name) {
+        if (mayChange(player) && player.level() instanceof ServerLevel level
+                && LinkNetworkManager.get(level.getServer()).rename(network, player, name)) {
+            resend(player, level);
+        }
+    }
+
     /** Invites a player by name onto the current network; the owner's call. */
     public void invite(Player player, String name) {
         UUID current = current();
@@ -472,7 +574,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     }
 
     /**
-     * Something about who may use the network changed: both ends get a fresh snapshot, this one
+     * Something about a network or who may use it changed: both ends get a fresh snapshot, this one
      * so the member buttons keep pointing at the right players, the client's so it shows it.
      */
     private void resend(Player player, ServerLevel level) {

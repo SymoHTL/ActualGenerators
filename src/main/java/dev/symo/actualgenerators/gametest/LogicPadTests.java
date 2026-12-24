@@ -1,56 +1,51 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.logistics.PadAction;
-import java.util.HashMap;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.world.level.block.RedStoneWireBlock;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import dev.symo.actualgenerators.registry.ModDataComponents;
-import dev.symo.actualgenerators.item.ConfigCardItem;
-import dev.symo.actualgenerators.logistics.PadSnapshot;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.level.block.ButtonBlock;
-import com.mojang.authlib.GameProfile;
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.logistics.AmountExpression;
+import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.menu.PadWindowText;
-import dev.symo.actualgenerators.item.TierUpgradeItem;
-import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
-import dev.symo.actualgenerators.logistics.AmountExpression;
-import dev.symo.actualgenerators.logistics.ChannelSettings;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.network.ModNetwork;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -61,6 +56,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.RegistryOps;
@@ -72,35 +68,40 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -1471,7 +1472,7 @@ public final class LogicPadTests {
         ServerPlayer op = testPlayer(helper, "ag-op", 2);
         helper.assertTrue(manager.isOwner(mine, op) && manager.canAccess(mine, op), "an operator runs every network");
         helper.assertTrue(manager.summaries(op).stream().anyMatch(summary -> summary.id().equals(mine)), "and sees every one");
-        helper.assertTrue(!manager.setShared(mine, guest, true) && !manager.isShared(mine), "a guest cannot open it up");
+        helper.assertTrue(!manager.share(mine, guest, Sharing.PUBLIC) && manager.sharing(mine) == Sharing.PRIVATE, "a guest cannot open it up");
         helper.assertTrue(!manager.invite(mine, guest, guest.getUUID(), "ag-guest"), "nor let themselves in");
         helper.assertTrue(!manager.invite(mine, owner, owner.getUUID(), "ag-owner"), "and the owner needs no letting in");
 
@@ -1479,7 +1480,7 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         List<LinkNetworkManager.Summary> theirs = manager.summaries(owner);
         NetworkPickerMenu forged = new NetworkPickerMenu(1, guest.getInventory(), helper.absolutePos(SOURCE_PAD),
-                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty()), false);
+                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(), false), false);
         for (int index = 0; index < theirs.size(); index++) {
             if (theirs.get(index).id().equals(mine)) {
                 helper.assertTrue(!forged.clickMenuButton(guest, NetworkPickerMenu.BUTTON_PICK_BASE + index),
@@ -1546,8 +1547,8 @@ public final class LogicPadTests {
         helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "a pad nobody placed stays on regardless");
 
         // Public: anyone.
-        helper.assertTrue(manager.setShared(mine, owner, true) && manager.canAccess(mine, guest), "shared, the guest is in again");
-        helper.assertTrue(manager.summaries(guest).stream().anyMatch(summary -> summary.id().equals(mine) && summary.access().shared()),
+        helper.assertTrue(manager.share(mine, owner, Sharing.PUBLIC) && manager.canAccess(mine, guest), "shared, the guest is in again");
+        helper.assertTrue(manager.summaries(guest).stream().anyMatch(summary -> summary.id().equals(mine) && summary.access().sharing() == Sharing.PUBLIC),
                 "and the picker says so");
         helper.succeed();
     }
@@ -3449,14 +3450,14 @@ public final class LogicPadTests {
         for (int n = 0; n < 30_000; n++) {
             choices.add(new LinkNetworkManager.Summary(new UUID(n, -n),
                     String.format(java.util.Locale.ROOT, "a network with a name as long as a player types %05d", n),
-                    n * 31, n % 97, n % 5, new LinkNetworkManager.Access("player_" + n % 50, n % 2 == 0, n % 3 == 0)));
+                    n * 31, n % 97, n % 5, new LinkNetworkManager.Access("player_" + n % 50, Sharing.values()[n % 3], n % 3 == 0)));
         }
         List<LinkNetworkManager.Member> members = new ArrayList<>();
         for (int n = 0; n < 1_000; n++) {
             members.add(new LinkNetworkManager.Member(new UUID(-n, n), "member_" + n));
         }
         NetworkPickerMenu.Snapshot sent = new NetworkPickerMenu.Snapshot(choices, Optional.of(choices.get(7).id()), true,
-                members, Optional.of(choices.get(0).id()));
+                members, Optional.of(choices.get(0).id()), true);
         ByteBuf buffer = Unpooled.buffer();
         try {
             try {

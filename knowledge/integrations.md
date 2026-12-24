@@ -101,6 +101,21 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     with `IElementHelper.progress(...)`, not as text lines, and never re-derive a number client-side
     that the server already computed.
 
+## FTB Teams (2026-12-24)
+
+A pad network can be its owner's FTB team's. `logistics/Teams.java` is the one door and names no mod; the book behind it
+is `compat/ftbteams/FtbTeamsCompat.java`, opened from `ActualGenerators` only where `ftbteams` is loaded. What it asks and
+why:
+
+- **Two players are together when FTB Teams says so** (`arePlayersInSameTeam` of its published api); allies are not
+  asked, since an ally is who may walk through a claim and not who shares a base.
+- **It is asked at every check and never kept**, so whoever left is out at the next click. Taking their pads off is the
+  part that needs an event: `TeamEvent.PLAYER_CHANGED` and `DELETED` set a flag, and the manager walks its Team networks
+  once at the next server tick (`LinkNetworkManager.teamsChanged`). That way the answer does not hang on where in its own
+  change that mod posts the event.
+- **"Nobody knows" is not "nobody"**: without the mod, or before its manager is there, `Teams.unknown()` holds and no
+  pad comes off a Team network. It shows and works as a private one and is a team's again when the mod is back.
+
 ## The recipe pages (2026-12-16)
 
 JEI's pages for the crusher, the furnaces and the plants were laid out by hand in each category:

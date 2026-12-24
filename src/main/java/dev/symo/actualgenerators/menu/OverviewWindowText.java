@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
@@ -53,9 +54,8 @@ public final class OverviewWindowText {
     }
 
     /** Whose it is and who may use it; the owner's name is what gives way. */
-    public static Line owner(String ownerName, boolean shared) {
-        Component access = Component.translatable(shared
-                ? "gui.actualgenerators.picker.shared.public" : "gui.actualgenerators.picker.shared.private");
+    public static Line owner(String ownerName, Sharing sharing) {
+        Component access = Component.translatable(sharing.key());
         if (ownerName.isEmpty()) {
             return PadWindowText.line(NetworkOverviewMenu.SUBTITLE, Tone.MUTED,
                     Component.translatable("gui.actualgenerators.picker.owner.none").append(DOT).append(access));

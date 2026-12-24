@@ -48,10 +48,30 @@ public final class PickerWindowText {
     /** What the list says while there is nothing in it: the fact in the first row, what to do in the second. */
     public static List<Line> empty() {
         return List.of(
-                PadWindowText.line(NetworkPickerMenu.row(0).grow(-2), Tone.MUTED,
+                PadWindowText.line(NetworkPickerMenu.row(0, false).grow(-2), Tone.MUTED,
                         Component.translatable("gui.actualgenerators.picker.empty")),
-                PadWindowText.line(NetworkPickerMenu.row(1).grow(-2), Tone.MUTED,
+                PadWindowText.line(NetworkPickerMenu.row(1, false).grow(-2), Tone.MUTED,
                         Component.translatable("gui.actualgenerators.picker.empty.hint")));
+    }
+
+    /** What the search box says until something is typed in it. */
+    public static Line search() {
+        return hint(NetworkPickerMenu.SEARCH_FIELD, "gui.actualgenerators.picker.search");
+    }
+
+    /** What the invite box says until a name is typed in it. */
+    public static Line inviteName() {
+        return hint(NetworkPickerMenu.INVITE_FIELD, "gui.actualgenerators.picker.invite.name");
+    }
+
+    private static Line hint(MachineLayout.Box field, String key) {
+        return PadWindowText.line(field.grow(-3), Tone.MUTED, Component.translatable(key));
+    }
+
+    /** What the list says while a search leaves nothing in it, in its first row under the search box. */
+    public static Line nothingFound() {
+        return PadWindowText.line(NetworkPickerMenu.row(1, false).grow(-2), Tone.MUTED,
+                Component.translatable("gui.actualgenerators.picker.search.none"));
     }
 
     /** The whole of what a row counts, for its tooltip: nothing of it is ever cut there. */
@@ -67,8 +87,8 @@ public final class PickerWindowText {
      * is made with the widths of the font that draws, so the two boxes never meet whatever the
      * language's "pads" is.
      */
-    public static Row row(int index, String name, int pads, int injectors, ToIntFunction<Component> width) {
-        MachineLayout.Box row = NetworkPickerMenu.row(index);
+    public static Row row(int index, boolean crossed, String name, int pads, int injectors, ToIntFunction<Component> width) {
+        MachineLayout.Box row = NetworkPickerMenu.row(index, crossed);
         int x = row.x() + ROW_LEAD;
         int y = row.y() + 3;
         int room = row.width() - ROW_LEAD - ROW_TAIL;

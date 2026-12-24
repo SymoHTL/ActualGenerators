@@ -39,8 +39,11 @@ paused and on a pad that is on no network yet, where they show what it would do.
 ## A network is a named, coloured thing you make
 
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
-channels, colour and labels, until its owner clicks the cross on its row in the picker; the cross
-does nothing while anything is still on the network. The picker has a row of sixteen dye cells
+channels, colour and labels, until its owner clicks the cross on its row in the picker; there is no cross while anything is still on the
+network. The **pencil** on a row gives one of your networks another name: type it, then the green
+tick or Enter; Esc leaves it as it was. Its pads, labels and invited players stay. With more than six
+networks a **search box** stands over the list: it looks in the names and in the owners' names, and
+Enter takes the first one found. The picker has a row of sixteen dye cells
 that paint the current network; a fresh network gets a colour of its own so two are told apart
 before anyone picks.
 
@@ -51,6 +54,11 @@ else sees it in their picker, can put a pad or injector on it, or can so much as
 one that is on it. A refused click says so on the action bar. The picker shows the owner under the
 colours, with a button that reads **Private** or **Public**; the owner clicks it to open the
 network to everyone, and again to close it.
+
+With FTB Teams installed the button has a third state, **Team**: everyone in the owner's FTB team
+uses the network as an invited player does. Allies are not in the team. Who leaves the team is off
+the network at once, and the pads and injectors they placed come off with them. Without FTB Teams a
+Team network is private, and keeps its pads.
 
 Below that the owner invites players by name: type it and press Invite, or Enter. Invited players
 use the network as the owner does, short of inviting others, painting it or opening it up. The

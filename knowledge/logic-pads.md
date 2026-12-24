@@ -465,7 +465,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       picker's cross cell (`LinkNetworkManager.delete`, `BUTTON_DELETE_BASE`, refused while
       anything is on it; Symo: "a network gets deleted when there are no ports left this should
       not be happening"). Nothing forgets a network on its own. No pad ever joins a network on its own.
-    - **A network is its maker's** (`Network.owner/shared/members`, Flux Networks' model, Symo's
+    - **A network is its maker's** (`Network.owner/sharing/members`, Flux Networks' model, Symo's
       ask): private by default, so only the owner and the players they invite see it in the
       picker (`summaries(player)`), put a block on it or open the window of a pad or injector on
       it (`canAccess`; `LinkNetworkManager.admits(player, id)` is the gate in `LogicPadBlock`,
@@ -473,8 +473,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       menus refuse every click and close through `stillValid`, the picker refuses a pick). An
       unlinked block is anyone's. Breaking is never refused, that is a claim mod's job: Symo's
       call ("breaking should be allowed tho").
-      The owner alone paints it, flips Public/Private, invites, removes or hands it over
-      (`isOwner`, `setShared`, `invite`, `removeMember`, `transfer`); operators (permission 2)
+      The owner alone paints it, renames it, says who it is for, invites, removes or hands it over
+      (`isOwner`, `rename`, `share`, `invite`, `removeMember`, `transfer`); operators (permission 2)
       count as owner everywhere, Flux's super admin, so a departed owner leaves nothing stuck.
       Pads and injectors remember who placed them (`PadFace.placer`, `setPlacedBy`), and one
       placed by someone the network no longer admits comes off it: loaded ones at once (`evict`

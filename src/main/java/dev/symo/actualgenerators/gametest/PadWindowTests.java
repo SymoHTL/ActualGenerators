@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -374,7 +375,11 @@ public final class PadWindowTests {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
         int[] cut = {0};
-        List<MachineLayout.Box> chrome = NetworkPickerMenu.chrome();
+        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkPickerMenu.chrome(true));
+        // A row with nothing to forget is as long as its cross would let it be.
+        for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
+            chrome.add(NetworkPickerMenu.row(index, false));
+        }
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             Map<String, String> lang = language.getValue();
             ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
@@ -399,10 +404,13 @@ public final class PadWindowTests {
             fits.accept(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
             fits.accept(PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
             fits.accept(PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
-            for (String shared : List.of("gui.actualgenerators.picker.shared.public", "gui.actualgenerators.picker.shared.private")) {
-                fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, shared));
-                fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, shared));
+            for (Sharing sharing : Sharing.values()) {
+                fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
+                fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
             }
+            fits.accept(PickerWindowText.search());
+            fits.accept(PickerWindowText.nothingFound());
+            fits.accept(PickerWindowText.inviteName());
             PickerWindowText.empty().forEach(fits);
             fits.accept(PickerWindowText.membersNone());
             for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
@@ -414,12 +422,14 @@ public final class PadWindowTests {
 
             List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
             networkNames.addAll(List.of("Base", "Showroom", "Ore processing", "i".repeat(LinkNetworkManager.MAX_NAME_LENGTH)));
-            for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
-                MachineLayout.Box row = NetworkPickerMenu.row(index);
+            for (int each = 0; each < 2 * NetworkPickerMenu.ROWS; each++) {
+                int index = each / 2;
+                boolean crossed = each % 2 == 1;
+                MachineLayout.Box row = NetworkPickerMenu.row(index, crossed);
                 for (String name : networkNames) {
                     for (int pads : PICKER_COUNTS) {
                         for (int injectors : PICKER_COUNTS) {
-                            PickerWindowText.Row text = PickerWindowText.row(index, name, pads, injectors, width);
+                            PickerWindowText.Row text = PickerWindowText.row(index, crossed, name, pads, injectors, width);
                             fits.accept(text.name());
                             fits.accept(text.count());
                             String what = language.getKey() + ": \"" + name + "\" with " + pads + " pads and " + injectors + " injectors";
@@ -663,8 +673,9 @@ public final class PadWindowTests {
                 }
             }
             for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
-                check.fits("the owner", OverviewWindowText.owner(player, true));
-                check.fits("the owner", OverviewWindowText.owner(player, false));
+                for (Sharing sharing : Sharing.values()) {
+                    check.fits("the owner", OverviewWindowText.owner(player, sharing));
+                }
             }
             for (int[] at : NEAR_SPOTS) {
                 check.fitsAsWritten("the centre", OverviewWindowText.centre(at[0], at[1], at[2]));

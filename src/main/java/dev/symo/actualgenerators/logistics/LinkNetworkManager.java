@@ -97,7 +97,9 @@ public class LinkNetworkManager extends SavedData {
     private static final String KEY_FACE = "Face";
     private static final String KEY_OWNER = "Owner";
     private static final String KEY_OWNER_NAME = "OwnerName";
+    /** Public. A network set to a team says so under a key of its own, and this one stays false. */
     private static final String KEY_SHARED = "Shared";
+    private static final String KEY_TEAM = "Team";
     private static final String KEY_MEMBERS = "Members";
     private static final String KEY_LABELS = "Labels";
     /** A label is a word or two on a pad line, not a sentence. */
@@ -112,6 +114,8 @@ public class LinkNetworkManager extends SavedData {
     /** How many times any network was woken; each waking takes the next number. Never saved. */
     private long wakings;
     private @Nullable MinecraftServer server;
+    /** Somebody changed teams since the last tick ({@link #teamsChanged}). */
+    private static volatile boolean teamsMoved;
 
     /** What the picker shows for one network. */
     public record Summary(UUID id, String name, int colour, int pads, int injectors, Access access) {
@@ -125,12 +129,14 @@ public class LinkNetworkManager extends SavedData {
                 Summary::new);
     }
 
-    /** Whose a network is, and whether everyone may use it. An empty owner name is nobody's. */
-    /** Whose a network is, as a window shows it; {@code mine} is whether the player asking may run it (owner, or operator). */
-    public record Access(String ownerName, boolean shared, boolean mine) {
+    /**
+     * Whose a network is, as a window shows it. An empty owner name is nobody's; {@code mine} is
+     * whether the player asking may run it (its owner, or an operator).
+     */
+    public record Access(String ownerName, Sharing sharing, boolean mine) {
         public static final StreamCodec<ByteBuf, Access> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, Access::ownerName,
-                ByteBufCodecs.BOOL, Access::shared,
+                Sharing.STREAM_CODEC, Access::sharing,
                 ByteBufCodecs.BOOL, Access::mine,
                 Access::new);
     }
@@ -151,8 +157,8 @@ public class LinkNetworkManager extends SavedData {
         /** Who made it; null for one nobody made, which is everyone's. */
         private @Nullable UUID owner;
         private String ownerName = "";
-        /** Whether everyone may use it. A network is its maker's alone until they say otherwise. */
-        private boolean shared;
+        /** Who else may use it. A network is its maker's alone until they say otherwise. */
+        private Sharing sharing = Sharing.PRIVATE;
         /** The players the owner let in, by id, with the name they had at the time. */
         private final Map<UUID, String> members = new LinkedHashMap<>();
         private ResourceKey<Level> home = Level.OVERWORLD;
@@ -306,6 +312,21 @@ public class LinkNetworkManager extends SavedData {
         broadcast(network);
     }
 
+    /**
+     * Calls a network something else; its owner's call. Everything on it stays as it is: a pad, a
+     * card and a tool know a network by its id. A name of nothing but blanks is no name.
+     */
+    public boolean rename(@Nullable UUID id, Player by, String name) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null || !owns(network, by) || name.isBlank()) {
+            return false;
+        }
+        network.name = cleanName(name, id);
+        setDirty();
+        broadcast(network);
+        return true;
+    }
+
     /** A colour out of the id, so a network is told apart before anyone has picked one for it. */
     public static int defaultColour(UUID id) {
         return Mth.hsvToRgb((id.hashCode() & 0xFFFF) / 65536.0F, 0.65F, 1.0F) & 0xFFFFFF;
@@ -328,7 +349,7 @@ public class LinkNetworkManager extends SavedData {
         for (Map.Entry<UUID, Network> entry : networks.entrySet()) {
             Network network = entry.getValue();
             found.add(new Summary(entry.getKey(), network.name, network.colour, network.pads.size(), network.injectors.size(),
-                    new Access(network.ownerName, network.shared, viewer != null && owns(network, viewer))));
+                    new Access(network.ownerName, shown(network), viewer != null && owns(network, viewer))));
         }
         found.sort(Comparator.comparing((Summary summary) -> summary.name().toLowerCase(Locale.ROOT))
                 .thenComparing(summary -> summary.id().toString()));
@@ -404,7 +425,7 @@ public class LinkNetworkManager extends SavedData {
             }
             channels.add(new NetworkOverview.Channel(channel, settings.kinds(), senders, receivers));
         }
-        return new NetworkOverview(id, network.name, network.colour, new Access(network.ownerName, network.shared, false),
+        return new NetworkOverview(id, network.name, network.colour, new Access(network.ownerName, shown(network), false),
                 members(id), network.home, network.center, pads, injectors, channels);
     }
 
@@ -416,13 +437,24 @@ public class LinkNetworkManager extends SavedData {
     }
 
     private static boolean admits(Network network, Player player) {
-        return network.shared || owns(network, player) || network.members.containsKey(player.getUUID());
+        return network.sharing == Sharing.PUBLIC || owns(network, player) || network.members.containsKey(player.getUUID())
+                || network.sharing == Sharing.TEAM && Teams.together(network.owner, player.getUUID());
     }
 
-    /** The same question of a player who is not here: whoever placed a pad. Operators are not known by id. */
+    /**
+     * The same question of a player who is not here: whoever placed a pad. Operators are not known
+     * by id. While nobody can say who is in whose team, a team's network keeps every pad it has:
+     * the mod that knows may be away for one start, and the pads would be gone for good.
+     */
     private static boolean admitsId(Network network, @Nullable UUID player) {
-        return player == null || network.shared || network.owner == null || network.owner.equals(player)
-                || network.members.containsKey(player);
+        return player == null || network.sharing == Sharing.PUBLIC || network.owner == null || network.owner.equals(player)
+                || network.members.containsKey(player)
+                || network.sharing == Sharing.TEAM && (Teams.unknown() || Teams.together(network.owner, player));
+    }
+
+    /** What the windows say of it. */
+    private static Sharing shown(Network network) {
+        return network.sharing.seen(Teams.exist());
     }
 
     /** Whether the player made the network. One nobody made is everyone's to run. */
@@ -464,23 +496,41 @@ public class LinkNetworkManager extends SavedData {
         return true;
     }
 
-    public boolean isShared(@Nullable UUID id) {
+    /** Who else may use the network, as a window shows it; private for no such network. */
+    public Sharing sharing(@Nullable UUID id) {
         Network network = id == null ? null : networks.get(id);
-        return network != null && network.shared;
+        return network == null ? Sharing.PRIVATE : shown(network);
     }
 
-    /** Opens the network to everyone, or closes it again; the owner's call. */
-    public boolean setShared(@Nullable UUID id, Player by, boolean shared) {
+    /**
+     * Opens the network to the owner's team or to everyone, or closes it again; the owner's call.
+     * The pads of whoever it no longer lets on come off. To a team only where there are teams.
+     */
+    public boolean share(@Nullable UUID id, Player by, Sharing sharing) {
         Network network = id == null ? null : networks.get(id);
-        if (network == null || !owns(network, by)) {
+        if (network == null || !owns(network, by) || sharing != sharing.seen(Teams.exist())) {
             return false;
         }
-        network.shared = shared;
-        if (!shared) {
-            evict(network);
-        }
+        network.sharing = sharing;
+        evict(network);
         setDirty();
         return true;
+    }
+
+    /**
+     * Somebody is in another team now, or a team is gone: with the next tick, once the mod that
+     * says so is done with it, every team's network looks at whose pads it has.
+     */
+    public static void teamsChanged() {
+        teamsMoved = true;
+    }
+
+    private void followTeams() {
+        for (Network network : networks.values()) {
+            if (network.sharing == Sharing.TEAM) {
+                evict(network);
+            }
+        }
     }
 
     /** Lets a player onto the network; the owner's call, and the owner needs no letting. */
@@ -1215,6 +1265,10 @@ public class LinkNetworkManager extends SavedData {
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         LinkNetworkManager manager = get(server);
+        if (teamsMoved) {
+            teamsMoved = false;
+            manager.followTeams();
+        }
         if (!manager.networks.isEmpty()) {
             manager.tick(server.overworld().getGameTime());
         }
@@ -1552,7 +1606,8 @@ public class LinkNetworkManager extends SavedData {
                 network.owner = networkTag.getUUID(KEY_OWNER);
             }
             network.ownerName = networkTag.getString(KEY_OWNER_NAME);
-            network.shared = networkTag.getBoolean(KEY_SHARED);
+            network.sharing = networkTag.getBoolean(KEY_SHARED) ? Sharing.PUBLIC
+                    : networkTag.getBoolean(KEY_TEAM) ? Sharing.TEAM : Sharing.PRIVATE;
             for (Tag memberEntry : networkTag.getList(KEY_MEMBERS, Tag.TAG_COMPOUND)) {
                 CompoundTag memberTag = (CompoundTag) memberEntry;
                 if (memberTag.hasUUID(KEY_ID)) {
@@ -1627,7 +1682,10 @@ public class LinkNetworkManager extends SavedData {
                 networkTag.putUUID(KEY_OWNER, network.owner);
             }
             networkTag.putString(KEY_OWNER_NAME, network.ownerName);
-            networkTag.putBoolean(KEY_SHARED, network.shared);
+            networkTag.putBoolean(KEY_SHARED, network.sharing == Sharing.PUBLIC);
+            if (network.sharing == Sharing.TEAM) {
+                networkTag.putBoolean(KEY_TEAM, true);
+            }
             ListTag members = new ListTag();
             for (Map.Entry<UUID, String> member : network.members.entrySet()) {
                 CompoundTag memberTag = new CompoundTag();

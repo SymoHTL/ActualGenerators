@@ -1,0 +1,342 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.logistics.Teams;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
+
+/**
+ * Whose a network is and what it is called: a team's network, the new name and the search in the
+ * picker ({@code design/pads-many-machines.md}, 5; Symo, 2026-12-24: "6 we can add that", "7 we can
+ * add that"). The teams are a stand-in's here; with FTB Teams itself in {@link FtbChunksClaimTests},
+ * in the compat run.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class PadNetworkTests {
+    private static final String PLATFORM = "platform";
+    /** Alone: which mod answers for teams is one thing for the whole server. */
+    private static final String TEAMS = "network_teams";
+
+    private PadNetworkTests() {
+    }
+
+    /** Teams as a test says they are; whoever it does not know is asked of what was there before. */
+    private static final class StandInTeams implements Teams.Book {
+        private final Map<UUID, String> teams = new HashMap<>();
+        private boolean loaded = true;
+
+        @Override
+        public boolean canTell() {
+            return loaded;
+        }
+
+        @Override
+        public boolean together(UUID one, UUID other) {
+            return teams.containsKey(one) && teams.get(one).equals(teams.get(other));
+        }
+    }
+
+    /** Runs with another book in the door and puts the old one back, whatever happens. */
+    private static void with(@Nullable Teams.Book book, Runnable check) {
+        Teams.Book before = Teams.open(book);
+        try {
+            check.run();
+        } finally {
+            Teams.open(before);
+        }
+    }
+
+    private static UUID network(GameTestHelper helper, ServerPlayer owner) {
+        return manager(helper).create("Net " + UUID.randomUUID().toString().substring(0, 8), helper.getLevel().dimension(), owner);
+    }
+
+    private static NetworkPickerMenu open(GameTestHelper helper, ServerPlayer player, BlockPos pad) {
+        player.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
+        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(pad), Direction.NORTH, false);
+        if (player.containerMenu instanceof NetworkPickerMenu picker) {
+            return picker;
+        }
+        throw new GameTestAssertException("the picker did not open for " + player.getGameProfile().getName());
+    }
+
+    private static @Nullable LinkNetworkManager.Summary row(NetworkPickerMenu picker, UUID network) {
+        return picker.choices().stream().filter(summary -> summary.id().equals(network)).findFirst().orElse(null);
+    }
+
+    /**
+     * A network set to Team lets on whoever is in its owner's team, as an invited player and no
+     * further, and asks at every use: a member who left is out at once, and the pads they placed
+     * come off with the next tick, a mate's stay. A stranger is never let on.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void aTeamsNetworkIsForItsOwnersTeamAsLongAsTheyAreInIt(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer mate = testPlayer(helper, "ag-mate");
+        ServerPlayer leaver = testPlayer(helper, "ag-leaver");
+        ServerPlayer stranger = testPlayer(helper, "ag-stranger");
+        StandInTeams teams = new StandInTeams();
+        for (ServerPlayer player : List.of(owner, mate, leaver)) {
+            teams.teams.put(player.getUUID(), "builders");
+        }
+        teams.teams.put(stranger.getUUID(), "others");
+        UUID network = network(helper, owner);
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        Teams.Book before = Teams.open(teams);
+        try {
+            helper.assertTrue(!manager.canAccess(network, mate), "a private network is nobody's but its owner's, their team or not");
+            helper.assertTrue(manager.share(network, owner, Sharing.TEAM), "the owner opens it to their team");
+            helper.assertTrue(manager.canAccess(network, mate), "a team mate may use a team's network");
+            helper.assertTrue(!manager.canAccess(network, stranger), "a player of another team may not");
+            helper.assertTrue(!manager.isOwner(network, mate), "a team mate does not run it");
+            helper.assertTrue(!manager.rename(network, mate, "Theirs") && !manager.share(network, mate, Sharing.PUBLIC),
+                    "nor name it or open it further");
+            LinkNetworkManager.Summary listed = row(open(helper, mate, SOURCE_PAD), network);
+            helper.assertTrue(listed != null && listed.access().sharing() == Sharing.TEAM && !listed.access().mine(),
+                    "their picker lists it as a team's, but has " + listed);
+            helper.assertTrue(row(open(helper, stranger, SOURCE_PAD), network) == null, "a stranger's does not list it");
+            manager.join(face(helper, SOURCE_PAD), network, mate);
+            manager.join(face(helper, NEAR_PAD), network, leaver);
+        } catch (RuntimeException failed) {
+            Teams.open(before);
+            throw failed;
+        }
+        // A pad looks at its network once more when its block has loaded; that is not what is asked here.
+        helper.runAfterDelay(5, () -> {
+            boolean both = face(helper, SOURCE_PAD).isLinked() && face(helper, NEAR_PAD).isLinked();
+            teams.teams.remove(leaver.getUUID());
+            boolean out = !manager.canAccess(network, leaver);
+            LinkNetworkManager.teamsChanged();
+            helper.runAfterDelay(2, () -> {
+                Teams.open(before);
+                helper.assertTrue(both, "the rig: both mates have a pad on it");
+                helper.assertTrue(out, "whoever left the team is off the network at once");
+                helper.assertTrue(!face(helper, NEAR_PAD).isLinked(), "the pad of the one who left the team came off with them");
+                helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "a team mate's stays on");
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * While nobody can say who is in whose team (FTB Teams was taken out, or has not read its save
+     * yet), nobody is let on as a mate, and no pad is taken off: they would be gone for good after
+     * one start without that mod. Set back to Private the mates' pads do come off.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void aTeamsNetworkKeepsItsPadsWhileNobodyCanSayWhoIsInIt(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer mate = testPlayer(helper, "ag-mate");
+        StandInTeams teams = new StandInTeams();
+        teams.teams.put(owner.getUUID(), "builders");
+        teams.teams.put(mate.getUUID(), "builders");
+        UUID network = network(helper, owner);
+        barrel(helper, SOURCE);
+        with(teams, () -> {
+            helper.assertTrue(manager.share(network, owner, Sharing.TEAM), "the rig: a team's network");
+            manager.join(face(helper, SOURCE_PAD), network, mate);
+            teams.loaded = false;
+            manager.refresh(face(helper, SOURCE_PAD));
+            helper.assertTrue(!manager.canAccess(network, mate), "nobody is a mate while the teams are not read yet");
+            helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "but a mate's pad whose chunk loads meanwhile stays on");
+        });
+        with(null, () -> {
+            manager.refresh(face(helper, SOURCE_PAD));
+            helper.assertTrue(!manager.canAccess(network, mate), "nor is anybody without a mod that has teams");
+            helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "and there too the pad stays on");
+            helper.assertValueEqual(manager.sharing(network), Sharing.PRIVATE, "what a team's network is shown as without teams");
+        });
+        with(teams, () -> {
+            helper.assertValueEqual(manager.sharing(network), Sharing.TEAM, "what it is once there are teams again");
+            helper.assertTrue(manager.share(network, owner, Sharing.PRIVATE), "the owner closes it");
+            helper.assertTrue(!face(helper, SOURCE_PAD).isLinked(), "and the mate's pad comes off");
+        });
+        helper.succeed();
+    }
+
+    /**
+     * The button beside the owner goes through Private, Team and Public with a left click and
+     * back with a right, and with no mod that has teams through Private and Public alone.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void whoMayUseANetworkGoesOnWithALeftClickAndBackWithARight(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        UUID network = network(helper, owner);
+        barrel(helper, SOURCE);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        for (boolean there : new boolean[]{true, false}) {
+            List<Sharing> all = there ? List.of(Sharing.PRIVATE, Sharing.TEAM, Sharing.PUBLIC) : List.of(Sharing.PRIVATE, Sharing.PUBLIC);
+            with(there ? new StandInTeams() : null, () -> {
+                NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+                helper.assertValueEqual(picker.sharings(), all, "what the button says it goes through, teams " + there);
+                for (boolean back : new boolean[]{false, true}) {
+                    List<Sharing> seen = new ArrayList<>(List.of(manager.sharing(network)));
+                    for (int press = 0; press < all.size(); press++) {
+                        helper.assertTrue(picker.clickMenuButton(owner, back ? NetworkPickerMenu.BUTTON_SHARED_BACK
+                                : NetworkPickerMenu.BUTTON_SHARED), "a press of the button is taken");
+                        LinkNetworkManager.Summary shown = row(picker, network);
+                        helper.assertTrue(shown != null && shown.access().sharing() == manager.sharing(network),
+                                "the window shows what the network is set to");
+                        seen.add(manager.sharing(network));
+                    }
+                    List<Sharing> wanted = new ArrayList<>(back ? all.reversed() : all);
+                    if (back) {
+                        wanted.addFirst(Sharing.PRIVATE);
+                    } else {
+                        wanted.add(Sharing.PRIVATE);
+                    }
+                    helper.assertValueEqual(seen, wanted, (back ? "right" : "left") + " clicks with teams " + there);
+                }
+            });
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Who may use a network comes back from the world's save, each of the three; one saved before
+     * there were teams is private or public, as it was.
+     */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void whoMayUseANetworkComesBackFromTheSave(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        with(new StandInTeams(), () -> {
+            for (Sharing sharing : Sharing.values()) {
+                UUID network = network(helper, owner);
+                helper.assertTrue(manager.share(network, owner, sharing), "the rig: a network set to " + sharing);
+                CompoundTag saved = manager.save(new CompoundTag(), registries);
+                helper.assertValueEqual(LinkNetworkManager.load(saved, registries).sharing(network), sharing, "a network saved as " + sharing);
+                for (Tag entry : saved.getList("Networks", Tag.TAG_COMPOUND)) {
+                    ((CompoundTag) entry).remove("Team");
+                }
+                helper.assertValueEqual(LinkNetworkManager.load(saved, registries).sharing(network),
+                        sharing == Sharing.TEAM ? Sharing.PRIVATE : sharing, "and in a save from before there were teams");
+            }
+        });
+        helper.succeed();
+    }
+
+    /**
+     * The owner gives a network another name in the picker, whichever network the block is on:
+     * its pads say the new one at once, and nothing else about it changes. A guest may not, a
+     * blank name is none, a long one is cut, and a window its player lost renames nothing.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aNetworksOwnerGivesItAnotherName(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        UUID network = network(helper, owner);
+        String old = manager.networkName(network);
+        helper.assertTrue(manager.invite(network, owner, guest.getUUID(), "ag-guest"), "the rig: the guest is invited");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        int colour = manager.colour(network);
+
+        NetworkPickerMenu guests = open(helper, guest, SOURCE_PAD);
+        LinkNetworkManager.Summary theirs = row(guests, network);
+        helper.assertTrue(theirs != null && !NetworkPickerMenu.canRename(theirs), "a guest's row has no pencil");
+        guests.rename(guest, network, "Taken");
+        helper.assertValueEqual(manager.networkName(network), old, "the name after a guest gave it another");
+
+        // From a block on no network at all: the pencil is the row's.
+        NetworkPickerMenu picker = open(helper, owner, NEAR_PAD);
+        LinkNetworkManager.Summary mine = row(picker, network);
+        helper.assertTrue(mine != null && NetworkPickerMenu.canRename(mine), "the owner's row has one");
+        picker.rename(owner, network, "   ");
+        helper.assertValueEqual(manager.networkName(network), old, "the name after a blank one");
+        picker.rename(owner, network, "  Smelter line ");
+        helper.assertValueEqual(manager.networkName(network), "Smelter line", "the name the owner gave it");
+        helper.assertValueEqual(face(helper, SOURCE_PAD).networkName(), "Smelter line", "what its pad says at once");
+        helper.assertTrue(row(picker, network) != null && row(picker, network).name().equals("Smelter line"), "and the open window");
+        helper.assertTrue(face(helper, SOURCE_PAD).isLinked() && manager.colour(network) == colour && manager.canAccess(network, guest),
+                "its pads, its colour and its guests stay");
+        picker.rename(owner, network, "x".repeat(LinkNetworkManager.MAX_NAME_LENGTH + 5));
+        helper.assertValueEqual(manager.networkName(network), "x".repeat(LinkNetworkManager.MAX_NAME_LENGTH), "a name too long");
+
+        // The window over a pad that went onto somebody else's network is nobody's any more.
+        ServerPlayer other = testPlayer(helper, "ag-other");
+        manager.join(face(helper, NEAR_PAD), network(helper, other), other);
+        picker.rename(owner, network, "Late");
+        helper.assertValueEqual(manager.networkName(network), "x".repeat(LinkNetworkManager.MAX_NAME_LENGTH),
+                "the name after a window its player may no longer use gave it another");
+        helper.succeed();
+    }
+
+    /**
+     * The search leaves the networks with the typed letters in their name or their owner's, in the
+     * list's order and as their places in it: the row found presses its own network. Enter joins
+     * the first of them, with nothing typed the Linking Tool's last network, and otherwise nothing.
+     * The box is there only while there are more networks than rows.
+     */
+    @GameTest(template = PLATFORM)
+    public static void theSearchInThePickerFindsNamesAndOwners(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper, "ag-search");
+        List<LinkNetworkManager.Summary> choices = new ArrayList<>();
+        for (String each : List.of("Base:Ada", "Iron smelter:Bo", "Ore line:Ada", "Quarry:Cy", "SMELTER two:Cy", "Storage:Bo")) {
+            choices.add(new LinkNetworkManager.Summary(UUID.randomUUID(), each.split(":")[0], 0, 0, 0,
+                    new LinkNetworkManager.Access(each.split(":")[1], Sharing.PRIVATE, true)));
+        }
+        NetworkPickerMenu few = picker(helper, player, choices, null);
+        helper.assertTrue(!few.searches(), "six networks fit the six rows, so there is no search box");
+        choices.add(new LinkNetworkManager.Summary(UUID.randomUUID(), "Ada's farm", 0, 0, 0,
+                new LinkNetworkManager.Access("", Sharing.PUBLIC, false)));
+        NetworkPickerMenu many = picker(helper, player, choices, null);
+        helper.assertTrue(many.searches(), "a seventh does not, so there is one");
+
+        helper.assertValueEqual(many.found(" "), List.of(0, 1, 2, 3, 4, 5, 6), "nothing typed");
+        helper.assertValueEqual(many.found("smelter"), List.of(1, 4), "a word of the name, in any case");
+        helper.assertValueEqual(many.found("ada"), List.of(0, 2, 6), "an owner, and a name with the owner's in it");
+        helper.assertValueEqual(many.found(" QUA "), List.of(3), "with blanks round it");
+        helper.assertValueEqual(many.found("nether"), List.of(), "what none of them has");
+
+        helper.assertValueEqual(many.enterJoins("smelter"), 1, "the row Enter joins with a word typed");
+        helper.assertValueEqual(many.enterJoins("nether"), -1, "with nothing found");
+        helper.assertValueEqual(many.enterJoins(""), -1, "with nothing typed and no last network");
+        helper.assertValueEqual(picker(helper, player, choices, choices.get(5).id()).enterJoins(""), 5, "with nothing typed, the last network");
+        helper.succeed();
+    }
+
+    private static NetworkPickerMenu picker(GameTestHelper helper, ServerPlayer player, List<LinkNetworkManager.Summary> choices,
+                                            @Nullable UUID remembered) {
+        return new NetworkPickerMenu(1, player.getInventory(), helper.absolutePos(SOURCE_PAD), Direction.NORTH,
+                new NetworkPickerMenu.Snapshot(List.copyOf(choices), Optional.empty(), false, List.of(),
+                        Optional.ofNullable(remembered), false), false);
+    }
+}

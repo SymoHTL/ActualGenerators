@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.gametest.StandInSystem.WayIn;
@@ -11,12 +10,14 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -185,7 +186,8 @@ public final class SystemStoreTests {
                 .thenExecute(() -> {
                     send(helper, TransferKind.ITEM);
                     LinkNetworkManager networks = manager(helper);
-                    helper.assertTrue(networks.setShared(face(helper, NEAR_PAD).networkId(), testPlayer(helper, "ag-sys-op", 2), true),
+                    helper.assertTrue(networks.share(face(helper, NEAR_PAD).networkId(), testPlayer(helper, "ag-sys-op", 2),
+                                    Sharing.PUBLIC),
                             "the rig: the network is public");
                     filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(IRON));
                     turn(helper, TransferKind.ITEM);

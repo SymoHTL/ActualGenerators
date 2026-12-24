@@ -4,11 +4,15 @@ paths:
   - "src/main/java/**/logistics/LinkReach.java"
   - "src/main/java/**/logistics/PadSnapshot.java"
   - "src/main/java/**/logistics/Network*.java"
+  - "src/main/java/**/logistics/Sharing.java"
+  - "src/main/java/**/logistics/Teams.java"
+  - "src/main/java/**/compat/ftbteams/**"
   - "src/main/java/**/menu/Network*.java"
   - "src/main/java/**/menu/EnergyInjectorMenu.java"
   - "src/main/java/**/client/Network*.java"
   - "src/main/java/**/item/ConfigCardItem.java"
   - "src/main/java/**/gametest/PadLabelFilterTests.java"
+  - "src/main/java/**/gametest/PadNetworkTests.java"
 ---
 
 # Pad networks, reach, labels and cards
@@ -36,6 +40,16 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
 - A network is a named, coloured thing its maker owns (private by default, invites, transfer, operators
   count as owner). Nothing forgets a network on its own, no pad joins on its own, breaking is never
   refused. The overview is read-only and rides the opening packet.
+- **A network is private, its owner's team's or public** (`Sharing`; who is in a team is asked through `Teams`
+  alone, FTB Teams behind it, allies not). A Team network admits like an invite and counts as trusted, never as public. Who
+  leaves the team is off it, pads and all; **while nobody can say who is in a team, nothing comes off**
+  (`Teams.unknown`): the mod gone for a day must not strip a base. Gates in `PadNetworkTests`:
+  `aTeamsNetworkIsForItsOwnersTeamAsLongAsTheyAreInIt`, `aTeamsNetworkKeepsItsPadsWhileNobodyCanSayWhoIsInIt`,
+  `whoMayUseANetworkComesBackFromTheSave`; `-Pcompat` only
+  `FtbChunksClaimTests.aTeamsNetworkIsForItsOwnersFtbParty`.
+- **Only the owner renames a network, and its id never changes** (`LinkNetworkManager.rename`). The picker's search is
+  worked out in `NetworkPickerMenu` (`found`, `enterJoins`), so that a test can ask it. Gates in `PadNetworkTests`:
+  `aNetworksOwnerGivesItAnotherName`, `theSearchInThePickerFindsNamesAndOwners`.
 - **Reach is the network's, never a pad's**, measured from its centre and worked out in `LinkReach` alone:
   16, doubled per range upgrade in an injector, a full slot the whole dimension, the Unbound Link Card every
   dimension, one card a network, the best injector counts. Gates in `LogicPadTests`:

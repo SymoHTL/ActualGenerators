@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -275,7 +276,7 @@ public final class PadLifecycleTests {
         manager.setChannelKind(network, 3, TransferKind.ITEM, true);
         manager.setChannelKind(network, 3, TransferKind.ENERGY, true);
         manager.setChannelName(network, 3, "Smelter feed");
-        manager.setShared(network, owner, true);
+        manager.share(network, owner, Sharing.PUBLIC);
         manager.invite(network, owner, UUID.randomUUID(), "save_member");
         manager.relabel(face(helper, SOURCE_PAD), "smelter in", false, owner);
 
@@ -292,7 +293,7 @@ public final class PadLifecycleTests {
         helper.assertTrue(back.labels(network).contains("smelter in"), "its labels, but they are " + back.labels(network));
         helper.assertTrue(back.summaries(owner).stream().anyMatch(summary -> summary.id().equals(network)
                         && summary.name().equals(name) && summary.pads() == 2 && summary.injectors() == 1
-                        && summary.access().mine() && summary.access().shared()
+                        && summary.access().mine() && summary.access().sharing() == Sharing.PUBLIC
                         && summary.access().ownerName().equals(owner.getGameProfile().getName())),
                 "and its owner finds it under its name, shared, with two pads and an injector, but finds "
                         + back.summaries(owner).stream().filter(summary -> summary.id().equals(network)).toList());

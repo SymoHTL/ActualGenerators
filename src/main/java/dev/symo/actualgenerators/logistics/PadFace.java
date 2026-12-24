@@ -362,7 +362,7 @@ public class PadFace {
 
     private boolean isEverybodys() {
         return level() instanceof ServerLevel serverLevel
-                && LinkNetworkManager.get(serverLevel.getServer()).isShared(networkId);
+                && LinkNetworkManager.get(serverLevel.getServer()).sharing(networkId) == Sharing.PUBLIC;
     }
 
     /** The system the block behind this face is a way into, as this pad's sends see it; null for any other block. */

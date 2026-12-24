@@ -2,6 +2,7 @@ package dev.symo.actualgenerators;
 
 import dev.symo.actualgenerators.compat.advancedrocketry.AdvancedRocketryCompat;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.ftbteams.FtbTeamsCompat;
 import dev.symo.actualgenerators.compat.immersiveengineering.IeCompat;
 import dev.symo.actualgenerators.compat.mekanism.MekanismCompat;
 import dev.symo.actualgenerators.compat.mi.MiCompat;
@@ -68,6 +69,10 @@ public class ActualGenerators {
         // A pad on an Interface of theirs works on their whole storage (compat/refinedstorage).
         if (ModList.get().isLoaded("refinedstorage")) {
             RefinedStorageCompat.init();
+        }
+        // Who is in whose team, for a network set to its owner's (compat/ftbteams).
+        if (ModList.get().isLoaded("ftbteams")) {
+            FtbTeamsCompat.init();
         }
         // The ports of one multiblock of theirs are one machine to such a pattern (compat/StructurePorts).
         if (ModList.get().isLoaded("modern_industrialization")) {

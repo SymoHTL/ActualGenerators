@@ -1140,8 +1140,10 @@ public final class MachineFrameworkTests {
         }
         NetworkPickerMenu picker = new NetworkPickerMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkPickerMenu.Snapshot.EMPTY, false);
-        assertNothingOverlaps(helper, "network_picker", NetworkPickerMenu.chrome(), picker.slots,
-                NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+        for (boolean searching : new boolean[]{false, true}) {
+            assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : ""),
+                    NetworkPickerMenu.chrome(searching), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+        }
         NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN, false,
                 NetworkOverview.EMPTY);
         assertNothingOverlaps(helper, "network_overview", NetworkOverviewMenu.chrome(), overview.slots,
