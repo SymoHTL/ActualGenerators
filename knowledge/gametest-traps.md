@@ -215,3 +215,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   and `tick`. Gate: `whatAPlayerLeavesLiesOnTheGround`, also in a `-Pcompat` run.
 - **PvP is the whole server's.** Two tests that switch it at the same time switch it for each other, so each
   runs in a `batch` of its own (`pylonModes`, `pylonPlayers`) and puts it back. HAZARD: no gate.
+- **A rig that empties another mod's block does it past the block's own rules.** `EmpowererTests` cleared its
+  altar with `extractItem`; Actually Additions' Empowerer gives a pipe only what it made, never an
+  ingredient, so the crystal stayed and the next part of the test was red for the rig ("the altar is empty: 1
+  actuallyadditions:restonia_crystal on the Empowerer", 2026-12-24). It sets the slot empty
+  (`IItemHandlerModifiable`) and asserts that it is. The lines had been committed without a `-Pcompat` run,
+  the only one that has them. HAZARD: no gate; CI does not run `-Pcompat`.
