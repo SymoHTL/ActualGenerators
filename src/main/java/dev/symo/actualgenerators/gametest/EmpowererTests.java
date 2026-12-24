@@ -16,6 +16,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -126,12 +127,19 @@ public final class EmpowererTests {
                 CompatTests.ae2Enum("appeng.api.config.LockCraftingMode", mode));
     }
 
-    /** Takes what lies on the altar off it, by the way a pipe would. */
+    /** Takes what lies on the altar off it, as a hand would: a pipe gets no ingredient out of an Empowerer, only what it made. */
     private static void clear(GameTestHelper helper, List<BlockPos> stands) {
-        slots(helper, CORE).extractItem(0, 64, false);
-        stands.forEach(stand -> slots(helper, stand).extractItem(0, 64, false));
+        takeOff(helper, CORE);
+        stands.forEach(stand -> takeOff(helper, stand));
         helper.assertTrue(on(helper, CORE).isEmpty() && stands.stream().allMatch(stand -> on(helper, stand).isEmpty()),
                 "the rig: the altar is empty: " + laid(helper, stands));
+    }
+
+    private static void takeOff(GameTestHelper helper, BlockPos pos) {
+        if (!(slots(helper, pos) instanceof IItemHandlerModifiable slots)) {
+            throw new GameTestAssertException("the rig: what lies at " + pos + " can not be taken off");
+        }
+        slots.setStackInSlot(0, ItemStack.EMPTY);
     }
 
     private static IItemHandler slots(GameTestHelper helper, BlockPos pos) {
