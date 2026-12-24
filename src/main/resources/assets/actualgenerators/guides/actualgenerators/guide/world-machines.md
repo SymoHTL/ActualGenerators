@@ -133,13 +133,20 @@ Two blocks tall. It throws an arc at the nearest mob in its box: 10 damage, five
 arc jumps to the next one, 80 % as strong with every jump, for up to 8 mobs. Walls do not stop it.
 **Stack upgrades** throw more arcs at a time.
 
-It strikes hostile mobs only. The button makes it all mobs, and even then never a player, an
-animal somebody owns, a young one or one with a name tag.
+Its button says whom it strikes:
 
-What dies drops as if you had killed it, and the drops go into its slots. The experience goes into its
+- **Hostile mobs**, which is where it starts.
+- **All mobs**, but none that somebody owns, no young one and none with a name tag.
+- **Everything**: pets, named and young mobs, and every player, you too.
+- **Players only**, you too.
+
+Players in creative are spared, and where PvP is off or a claim forbids it no player is struck.
+
+What dies drops as if a player had killed it, but it counts as nobody's kill. The drops go into its slots. The experience goes into its
 tank as **Liquid Experience**, 20 mB a point. Click the tank with an empty hand and you drink it, or
 send it on through a face, a pipe or a [Logic Pad](logic-pads.md); any mod that knows
 `c:experience` takes it. With the tank full the experience lies there as orbs; with the slots full the
-pylon strikes nobody until there is room. It never takes an item that somebody dropped.
+pylon strikes no mob until there is room, only players if its button says so. It never takes an item that somebody dropped, and what a
+player loses stays on the ground where they died.
 
 A bare one throws an arc a second for 100 FE/t.

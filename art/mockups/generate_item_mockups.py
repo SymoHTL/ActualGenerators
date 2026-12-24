@@ -1011,17 +1011,8 @@ def geothermal_tap_side():
 
 
 def geothermal_tap_front(formed=False):
-    """The wellhead: a heat dial above a sight glass of corium. Formed, it is let into the
-    outermost ring of its plate, so the ring's fins run on into it from either side."""
+    """The wellhead: a heat dial above a sight glass of corium. Formed, the rim burns like every shell block's."""
     c = machine_casing()
-    if formed:
-        c.rect(0, 0, 15, 15, CASING[2])
-        for y, colour in FIN_ROWS.items():
-            c.hline(0, 15, y, colour)
-        # The recess the instruments sit in, a lit edge above and left of it as on every front.
-        c.rect(3, 2, 12, 14, CASING[1])
-        c.hline(3, 12, 2, CASING[3])
-        c.vline(3, 2, 14, CASING[3])
     c.rect(4, 3, 11, 8, CASING[0])
     c.rect(5, 4, 10, 7, NICKEL[2])
     c.hline(5, 10, 4, NICKEL[4])
@@ -1036,6 +1027,8 @@ def geothermal_tap_front(formed=False):
     c.dot(7, 11, MAGMA[3])
     c.dot(8, 10, MAGMA[2])
     if formed:
+        for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+            c.dot(x, y, HEAT[3])
         c.hline(5, 10, 12, MAGMA[4])
         c.dot(6, 6, HEAT[3])
         c.dot(9, 6, HEAT[3])

@@ -206,3 +206,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   window that was wrong (`NewMachineTests`, 2026-12-22). A check that is only possible for a while
   keeps the exception it got and the step after throws it (`OneLot.tick`, `through`). HAZARD: no gate;
   `ChemicalPlantTests.everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults` still has the shape.
+- **A player who stands in the world for an arc to hit is no `ServerPlayer`, and must not tick.** A real
+  one brings chunk tickets and random ticks for every test around it, so `ArcPylonTests.stands` adds a plain
+  `Player` to the level. Three things a plain one lacks, each a red of the rig's own (2026-12-24): only
+  `ServerPlayer.drop` puts what a dying player drops into the world; the throw it gives the item can
+  carry it off the platform; and its tick event reaches mods that cast every ticking player on a
+  server to `ServerPlayer` (McJtyLib), which ended the whole `-Pcompat` run. The class overrides `drop`
+  and `tick`. Gate: `whatAPlayerLeavesLiesOnTheGround`, also in a `-Pcompat` run.
+- **PvP is the whole server's.** Two tests that switch it at the same time switch it for each other, so each
+  runs in a `batch` of its own (`pylonModes`, `pylonPlayers`) and puts it back. HAZARD: no gate.

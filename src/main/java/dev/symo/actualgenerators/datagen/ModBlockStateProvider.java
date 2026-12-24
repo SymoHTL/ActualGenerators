@@ -211,10 +211,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 modLoc("block/geothermal_tap_front"),
                 modLoc("block/geothermal_tap_bottom"),
                 modLoc("block/geothermal_tap_top"));
-        // It is let into the front edge of its plate, so formed it wears the fins of the ring it interrupts, from above as well.
-        String fins = "geothermal_casing_ring";
-        controller(ModBlocks.GEOTHERMAL_TAP.get(), tapIdle, facing -> connected("geothermal_tap_formed_" + facing.getSerializedName(),
-                fins, fins, fins, facing.getAxis() == Direction.Axis.Z ? "nw" : "swap", facing, "geothermal_tap_front_formed", NO_DETAILS, null));
+        // It stands in a side of the cap, so formed it is rimmed with the Machine Casing round it.
+        controller(ModBlocks.GEOTHERMAL_TAP.get(), "geothermal_tap", tapIdle, "geothermal_tap_front_formed", "machine_casing", NO_DETAILS);
 
         ModelFile furnaceIdle = models().orientableWithBottom(
                 "annihilation_furnace",

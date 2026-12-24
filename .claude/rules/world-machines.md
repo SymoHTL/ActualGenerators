@@ -55,10 +55,20 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   `GearTests.aCutterBringsDownEveryKindOfTreeWhole`, `GearTests.aHouseAgainstATreeStaysWhenTheTreeGoes`,
   `GearTests.aWallAtATrunkOfFourAndAFloorAroundAFootStay`, `GearTests.aRoofAndAThickWallGoNoFartherThanABranch`,
   `GearTests.aBeamThroughTheLeavesGoesAShortWayWithTheTree`, `GearTests.aPostUnderABranchGoesWithTheTree`.
-- **An arc never strikes a player, a tame, a young or a named mob**, whatever the button says. Gate:
-  `ArcPylonTests.itStrikesOnlyWhomItsButtonSays`.
-- **An arc has no attacker**: the damage names nobody, and the kill is the placer's through `lastHurtByPlayer`. With the
-  stand-in as its attacker whatever lived came for the pylon (Symo, 2026-12-23: "why does the arc pylon attrakt
+- **The pylon's button says whom an arc strikes**: hostile, all (no tame, young or named mob), everything (those and
+  every player, the placer too), players only. No player with PvP off, in creative, in the three seconds
+  after they come into the world (`isPrey`: nothing hurts them then, which is no claim's no), or where a claim says no, to the
+  placer's blow (`AttackEntityEvent`) or to the damage of one player by another (`ArcOfNobody`). Gates:
+  `ArcPylonTests.itStrikesOnlyWhomItsButtonSays`, `ArcPylonTests.everythingStrikesWhateverLivesAndPlayersOnlyPlayers`,
+  `ArcPylonTests.aClaimGuardsAPlayerByTheBlowAndByTheDamage`, `ArcPylonTests.whoHasJustComeIntoTheWorldIsNotStruckYet`; `-Pcompat` only
+  `FtbChunksClaimTests.aPylonStrikesNoPlayerInAClaimWithoutPvp`.
+- **What a player leaves stays on the ground**, so full slots stop no arc at a player, on "Everything" as well: there it
+  spares the mobs until it has room. Gate:
+  `ArcPylonTests.whatAPlayerLeavesLiesOnTheGround`.
+- **A kill is a player's and not its placer's** (Symo, 2026-12-24: "they should count as player kills but not the players
+  kills"): `lastHurtByPlayer` is the stand-in `NOBODY`, never one with the placer's id, whose advancements it would share.
+  Gate: `ArcPylonTests.aKillIsAPlayersAndNotItsPlacers`.
+- **An arc at a mob has no attacker**: the damage names nobody. With a stand-in as its attacker whatever lived came for the pylon (Symo, 2026-12-23: "why does the arc pylon attrakt
   mobs?"), and piglins held it against the placer, whose id the stand-in has. Gate:
   `ArcPylonTests.nobodyItStrikesGoesForIt`.
 - **A machine two blocks tall has one block entity, in its foot.** Every click, tool and break on the other half goes

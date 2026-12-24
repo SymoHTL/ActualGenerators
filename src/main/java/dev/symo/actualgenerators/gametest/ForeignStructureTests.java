@@ -171,6 +171,7 @@ public final class ForeignStructureTests {
         for (boolean standing : new boolean[] {false, true}) {
             controller.formed = standing;
             for (BlockPos port : ports) {
+                helper.assertTrue(WholePush.isKnown(helper.getLevel(), helper.absolutePos(port)), "a port is known, standing or not");
                 helper.assertValueEqual(inTheRig(helper, WholePush.machineAt(helper.getLevel(), helper.absolutePos(port))),
                         standing ? controllerAt : port, "the machine a port is of, its reactor " + (standing ? "" : "not ") + "standing");
             }
@@ -212,6 +213,8 @@ public final class ForeignStructureTests {
             helper.assertValueEqual(WholePush.machineAt(helper.getLevel(), fluidPorts.get(structure).pos), machine,
                     "both ports of " + name + " are one machine");
             helper.assertTrue(structure == 0 || !machine.equals(first), "and the two are not the same one");
+            helper.assertTrue(WholePush.isKnown(helper.getLevel(), itemPorts.get(structure).pos)
+                    && WholePush.isKnown(helper.getLevel(), fluidPorts.get(structure).pos), "and both are ports of a mod that is known");
         }
 
         LogicPadTests.barrel(helper, SOURCE);

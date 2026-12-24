@@ -39,8 +39,9 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 /**
  * An AE2 pattern into Draconic Evolution's fusion crafting (Symo, 2026-12-23: "i made a draconic
  * evolution crafting setup, 1 network, 21 pads, 18 on injectors with prio -1 and keep 1 item in and
- * energy in, then in the fusion crafter keep 1 and prio 0 but Ae2 doesnt push into it"; {@code
- * compat/draconicevolution/DraconicCompat}). The rule without that mod is {@link PatternAltarTests}.
+ * energy in, then in the fusion crafter keep 1 and prio 0 but Ae2 doesnt push into it"). No code of ours
+ * names that mod: this is the rule of {@link PatternAltarTests} on its real blocks (2026-12-24: "it has
+ * to work for everything not just this one thing i tested with").
  * Registered by {@link CompatTests}, so it runs with {@code -Pcompat} only.
  */
 @PrefixGameTestTemplate(false)
@@ -57,11 +58,10 @@ public final class DraconicEvolutionTests {
     /**
      * His setup with ten injectors for his eighteen, and the mod's own recipe for a Draconium
      * Chest: a chest on the core, five furnaces, two cores, two crafting tables and a block of
-     * draconium round it. Keep 1 on every pad, the core's at priority 0 and the injectors' at -1.
+     * draconium round it. No Keep on any pad, the core's at priority 0 and the injectors' at -1.
      * The provider's pattern goes in, an item an injector and the chest on the core; a second one
      * waits. A signal starts the craft and it finishes. While its chest lies in the core the next
-     * pattern waits; taken out, it goes in, and with no Keep on any pad: the core knows its
-     * injectors by now.
+     * pattern waits; taken out, it goes in, now with the Keep 1 he had on every pad.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 2400)
     public static void anAe2PatternGoesIntoAFusionCoreAndItsInjectors(GameTestHelper helper) {
@@ -98,7 +98,6 @@ public final class DraconicEvolutionTests {
                     for (PadFace pad : pads) {
                         PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
                         link.setRole(true, false);
-                        link.setKeep(1);
                         link.setPriority(pad == pads.getLast() ? 0 : -1);
                     }
                 })
@@ -127,12 +126,12 @@ public final class DraconicEvolutionTests {
                     LOGGER.info("[compat] an ae2 pattern of {} items into a fusion core and {} injectors: laid whole, crafted in {} ticks",
                             recipe.stream().mapToInt(ItemStack::getCount).sum(), injectors.size(), helper.getTick() - startedAt[0]);
                     Object provider = CompatTests.providerAt(helper, SOURCE);
-                    pads.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(0));
+                    pads.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(1));
                     helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
                             "the next waits while the made chest lies in the core: " + laid(helper, injectors));
                     core(helper).setOutputStack(ItemStack.EMPTY);
                     helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "and goes in after it, without a Keep: " + laid(helper, injectors));
+                            "and goes in after it, with a Keep on every pad: " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertTrue(!CompatTests.busy(provider), "nothing is left to send: " + CompatTests.stateOf(provider));
                 })

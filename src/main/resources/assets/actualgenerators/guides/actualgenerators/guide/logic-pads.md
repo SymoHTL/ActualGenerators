@@ -79,8 +79,8 @@ hopper there would be pulled from as well as pushing, so leave Out off unless yo
 An AE2 pattern provider's pattern goes whole to ONE machine. Every pad on the provider's faces is
 one door, and all the pattern's ingredients go to a single block whose pads take every one of them
 (a hatch counts as its structure's controller). A Metallurgic Infuser with one pad for the metal and
-one for the infusing item gets both; two pads on the provider, on two networks, work the same. A
-pattern no machine can take whole is refused, and AE2 keeps the ingredients until one can. With
+one for the infusing item gets both; two pads on the provider, on two networks, work the same. While
+the machines a pattern fits are busy or full it is refused, and AE2 keeps the ingredients. With
 AE2's blocking mode on, a machine that still holds ingredients of a pattern gets no second one, so
 twenty patterns go to twenty idle machines.
 
@@ -88,15 +88,27 @@ Items and fluids go together in one pattern: switch both kinds on in the channel
 provider's pad and **In** at the machine's, each on both kinds. A machine of one block needs one
 pad. A multiblock needs a pad on every input hatch its recipe uses, and all the hatches of one
 standing multiblock count as one machine: ours, and those of Modern Industrialization, Immersive
-Engineering, Oritech, NuclearCraft and Advanced Rocketry. A multiblock of any other mod whose ports
-are separate blocks counts as one machine a port.
+Engineering, Oritech, NuclearCraft and Advanced Rocketry.
 
-An altar with its pedestals is one recipe laid out over many single blocks. Set a **Keep** on every pad of
-it (1 for a block that holds one item), and give the pad on the altar itself the highest priority: a
-pattern no block takes alone is then laid out over all of them at once, while they are all empty, and
-the first item of the pattern goes to the pad with the highest priority. Use one channel for each altar.
-Draconic Evolution's fusion core and its injectors are known: once the core has been clicked, or got its
-first item, they need no Keep.
+Crafting that is laid out over many single blocks, an altar with its pedestals or a fusion core with
+its injectors, works with any mod. Put a pad on every block of it, all on one channel, and give the pad on the
+middle block the highest priority. When no block there could hold every ingredient, they take the
+pattern together: its first item goes to the pad with the highest priority, the others to the blocks
+round it, one item a block when there are blocks enough. One craft at a time: the next pattern waits
+until every block is empty again, the finished item taken out too.
+
+- Give each altar a channel of its own. Two on one channel count as one.
+- Mark the middle block by its priority every time. Where all the pads of an altar have the same one, a
+  block alone on another channel with a higher priority is taken for the middle.
+- Set **Keep** to 1 on every pad of it for a recipe that takes several of a single item, which any one
+  block would hold alone.
+- A machine that could hold every ingredient, empty or not, gets the pattern whole or the pattern waits
+  for it.
+- Machines that each take only some of the ingredients look like an altar when they share a channel, and
+  the parts are spread over them. Give each of them a channel of its own.
+- Something that stays in a block of the altar, a leftover for one, keeps the next pattern waiting.
+- The hatches of any other mod's multiblock work the same way when they are all on one channel with
+  nothing else on it: one craft at a time.
 
 A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
 items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.

@@ -44,7 +44,7 @@ public class ArcPylonMenu extends AreaMachineMenu<ArcPylonBlockEntity> {
 
     @Override
     protected List<Icons.Icon> modeIcons() {
-        return List.of(Icons.HOSTILE, Icons.EVERYTHING);
+        return List.of(Icons.HOSTILE, Icons.ALL_MOBS, Icons.EVERYTHING, Icons.PLAYERS);
     }
 
     /** The experience in the tank, in points. */

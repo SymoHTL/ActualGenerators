@@ -1,10 +1,13 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,12 +30,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A pattern pushed into an altar: one machine made of many blocks that take one item each
- * ({@code logistics/WholePush}). Symo, 2026-12-23: "i made a draconic evolution crafting setup, 1
+ * A pattern pushed into a setup: one crafting place made of many blocks, a core and what stands
+ * round it ({@code logistics/WholePush}). Symo, 2026-12-23: "i made a draconic evolution crafting setup, 1
  * network, 21 pads, 18 on injectors with prio -1 and keep 1 item in and energy in, then in the
- * fusion crafter keep 1 and prio 0 but Ae2 doesnt push into it". The core and the injectors
- * themselves are {@link DraconicEvolutionTests} in the compat run; the blocks here behave as they do
- * and no mod says what they are, unless a test does.
+ * fusion crafter keep 1 and prio 0 but Ae2 doesnt push into it", and 2026-12-24: "it has to work for
+ * everything not just this one thing i tested with". So nobody says here what the blocks are. The
+ * same with other mods' own blocks, none of which our code names, are {@link DraconicEvolutionTests}
+ * and {@link EmpowererTests} in the compat run.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -79,46 +83,237 @@ public final class PatternAltarTests {
     }
 
     /**
-     * Nobody guesses: the same blocks with no Keep on their pads are nine machines, none of which
-     * takes the pattern whole, and it waits with nothing moved.
+     * The same nine blocks with no Keep on any pad. None of them could hold a chest, a furnace, a
+     * diamond and a block of iron, so none is a machine for the pattern and it is laid the same:
+     * one item a block, the chest on the core. A pattern of more items than there are blocks goes in
+     * as whole as it can, each of its items on a block of its own.
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
-    public static void blocksWithoutAKeepAreNoAltar(GameTestHelper helper) {
+    public static void anAltarNeedsNoKeep(GameTestHelper helper) {
         PadFace door = altar(helper, 0, 0);
-        helper.assertTrue(!push(door, RECIPE), "without a Keep every block is a machine of its own: " + blocks(helper));
-        assertEmpty(helper);
+        helper.assertTrue(push(door, RECIPE), "the pattern goes into the empty altar: " + blocks(helper));
+        assertLaid(helper);
+        helper.assertTrue(!push(door, RECIPE), "the next waits while the altar is at work: " + blocks(helper));
+        assertLaid(helper);
+        clear(helper);
+        helper.assertTrue(push(door, List.of(new ItemStack(Items.CHEST), new ItemStack(Items.FURNACE, 6), new ItemStack(Items.DIAMOND, 4))),
+                "a pattern of eleven items goes over the nine blocks: " + blocks(helper));
+        helper.assertTrue(slotsAt(helper, CORE).getStackInSlot(0).is(Items.CHEST), "its first item on the core: " + blocks(helper));
+        List<Integer> stacks = ROUND.stream().map(pos -> slotsAt(helper, pos).getStackInSlot(0).getCount()).filter(count -> count > 0).sorted().toList();
+        helper.assertValueEqual(stacks, List.of(4, 6), "the stacks round it: " + blocks(helper));
         helper.succeed();
     }
 
     /**
-     * A machine that takes the whole pattern is on the channel too, and is full: the pattern waits
-     * for it, though the altar's blocks stand empty. Emptied, it gets the pattern whole.
+     * Two machines that could each hold some of all the pattern asks for, but not as much as it
+     * asks: the pattern is too big for them, and half of it in each would be stuck there. It waits
+     * with nothing moved, whatever their pads keep. So does one of a single item that neither has
+     * room for, though two together would.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPatternTooBigForAMachineIsNotSharedOverTwo(GameTestHelper helper) {
+        List<PadFace> pads = new ArrayList<>();
+        for (BlockPos pos : ROUND.subList(0, 2)) {
+            ForeignInventories.install(helper, pos, new ForeignInventories.DeepSlots(3, 4, true));
+            pads.add(padOn(helper, pos));
+        }
+        PadFace door = link(helper, pads, TransferKind.ITEM);
+        for (int keep : new int[] {4, 0}) {
+            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setKeep(keep));
+            for (List<ItemStack> pattern : List.of(List.of(new ItemStack(Items.DIAMOND, 10), new ItemStack(Items.IRON_BLOCK)),
+                    List.of(new ItemStack(Items.DIAMOND, 6), new ItemStack(Items.IRON_BLOCK)), List.of(new ItemStack(Items.DIAMOND, 16)))) {
+                if (keep == 0 && pattern.getFirst().getCount() == 6) {
+                    continue;
+                }
+                helper.assertTrue(!push(door, pattern), pattern + " waits, Keep " + keep + ": neither machine has room for all of it");
+                for (BlockPos pos : ROUND.subList(0, 2)) {
+                    helper.assertValueEqual(slotsAt(helper, pos).total(), 0L, "what went into the machine at " + pos + " of " + pattern);
+                }
+            }
+        }
+        helper.assertTrue(push(door, List.of(new ItemStack(Items.DIAMOND, 4), new ItemStack(Items.IRON_BLOCK, 4))), "one that fits goes");
+        helper.succeed();
+    }
+
+    /**
+     * Two machines that each take one item and so only a part of the pattern: on one channel they
+     * look like the blocks of an altar and get a part each. With a channel each they are two
+     * machines, whatever their priorities, and the pattern waits.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void machinesWithAChannelEachAreNeverOneAltar(GameTestHelper helper) {
+        List<ItemStack> pattern = List.of(new ItemStack(Items.DIAMOND), new ItemStack(Items.IRON_BLOCK));
+        List<BlockPos> two = ROUND.subList(0, 2);
+        List<PadFace> pads = new ArrayList<>();
+        for (BlockPos pos : two) {
+            ForeignInventories.install(helper, pos, new ForeignInventories.DeepSlots(1, 64, true));
+            pads.add(padOn(helper, pos));
+        }
+        PadFace door = link(helper, pads, TransferKind.ITEM);
+        PadFace apart = pads.getLast();
+        apart.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
+        onAChannel(helper, door, apart, CHANNEL + 1);
+        for (int priority = -1; priority <= 1; priority++) {
+            apart.link(CHANNEL + 1, TransferKind.ITEM).setPriority(priority);
+            helper.assertTrue(!push(door, pattern), "a pattern was shared over two machines with a channel each, the priorities 0 and " + priority);
+            for (BlockPos pos : two) {
+                helper.assertValueEqual(slotsAt(helper, pos).total(), 0L, "what went into the machine at " + pos);
+            }
+        }
+        apart.link(CHANNEL + 1, TransferKind.ITEM).setRole(false, false);
+        apart.link(CHANNEL, TransferKind.ITEM).setRole(true, false);
+        helper.assertTrue(push(door, pattern), "on one channel they take it together");
+        for (BlockPos pos : two) {
+            helper.assertValueEqual(slotsAt(helper, pos).total(), 1L, "what went into the block at " + pos);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * The core on a channel of its own and the blocks round it on another. What hangs on the second
+     * could take the pattern without the core, and the craft would never start: the first item lies
+     * on the core all the same.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aCoreOnAChannelOfItsOwnIsPartOfWhatStandsRoundIt(GameTestHelper helper) {
+        PadFace door = altar(helper, 0, 0);
+        PadFace core = LogicPadTests.face(helper, CORE.south(), Direction.NORTH);
+        core.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
+        onAChannel(helper, door, core, CHANNEL + 1);
+        core.link(CHANNEL + 1, TransferKind.ITEM).setPriority(0);
+        helper.assertTrue(push(door, RECIPE), "the pattern goes into the core and what stands round it: " + blocks(helper));
+        assertLaid(helper);
+        helper.assertTrue(!push(door, RECIPE), "the next waits while they are at work: " + blocks(helper));
+        assertLaid(helper);
+        helper.succeed();
+    }
+
+    /**
+     * A block alone on another channel, of a higher priority than anything there: a furnace that
+     * has nothing to do with the altar. The altar has a core of its own, so the pattern goes there
+     * and nothing of it into the furnace.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aBlockAloneIsNotTheCoreOfAnAltarThatHasOne(GameTestHelper helper) {
+        PadFace door = altar(helper, 0, 0);
+        ForeignInventories.DeepSlots furnace = beside(helper, door, new ForeignInventories.DeepSlots(1, 64, true));
+        helper.assertTrue(push(door, RECIPE), "the pattern goes into the altar: " + blocks(helper));
+        helper.assertValueEqual(furnace.total(), 0L, "what went into the block that is not the altar's");
+        assertLaid(helper);
+        helper.succeed();
+    }
+
+    /**
+     * Filters round the core: the block of iron may go to one pedestal alone. The core takes it as
+     * well, and it has the fewest ways to go, but the core is the first item's.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void theFirstItemLiesOnTheCoreWhateverTheOthersMayGoTo(GameTestHelper helper) {
+        PadFace door = altar(helper, 0, 0);
+        BlockPos only = ROUND.getLast();
+        for (BlockPos pos : ROUND.subList(0, ROUND.size() - 1)) {
+            ItemStack filter = ModItems.FILTER.toStack();
+            FilterItem.setContents(filter, FilterContents.EMPTY.add(
+                    FilterContents.Entry.ofItem(new ItemStack(Items.IRON_BLOCK)).withBlacklist(true)));
+            LogicPadTests.face(helper, pos.south(), Direction.NORTH).filterHandler()
+                    .setStackInSlot(PadFace.filterSlot(CHANNEL, TransferKind.ITEM), filter);
+        }
+        helper.assertTrue(push(door, RECIPE), "the pattern goes into the altar: " + blocks(helper));
+        assertLaid(helper);
+        helper.assertTrue(slotsAt(helper, only).getStackInSlot(0).is(Items.IRON_BLOCK), "the iron on the one pedestal that lets it in: " + blocks(helper));
+        helper.succeed();
+    }
+
+    /**
+     * A block that holds something for good, a mould or a leftover, on another channel. One that
+     * could never be a machine for the pattern keeps nobody waiting; one that could, emptied, does:
+     * by its slots, by the two of one item it would hold, and by its slot and its tank.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void onlyABlockThatCouldTakeThePatternOnceEmptyIsWaitedFor(GameTestHelper helper) {
+        PadFace door = altar(helper, 0, 0);
+        List<ItemStack> twoOfOne = List.of(new ItemStack(Items.DIAMOND, 4));
+        ItemStack mould = new ItemStack(Items.BOWL);
+
+        beside(helper, door, new ForeignInventories.DeepSlots(1, 64, true).with(0, mould, 1));
+        helper.assertTrue(push(door, RECIPE), "a block with one slot is no machine for four items: " + blocks(helper));
+        assertLaid(helper);
+        clear(helper);
+        for (BlockPos pos : all()) {
+            LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setKeep(1);
+        }
+        helper.assertTrue(!push(door, twoOfOne), "a slot for a stack could take four of one item");
+        assertEmpty(helper);
+        beside(helper, door, new ForeignInventories.DeepSlots(1, 1, true).with(0, mould, 1));
+        helper.assertTrue(push(door, twoOfOne), "a slot for one item is a stand");
+        helper.assertValueEqual(all().stream().mapToLong(pos -> slotsAt(helper, pos).total()).sum(), 4L, "diamonds in the altar: " + blocks(helper));
+        clear(helper);
+        beside(helper, door, new ForeignInventories.DeepSlots(4, 64, true).with(0, mould, 1));
+        helper.assertTrue(!push(door, RECIPE), "four slots, one of them full, could take four items");
+        assertEmpty(helper);
+        helper.succeed();
+    }
+
+    /** The same for a pattern of an item and a fluid: a plant at work with a slot and a tank is waited for, a tank alone is not. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPlantAtWorkIsWaitedForByItsSlotAndItsTank(GameTestHelper helper) {
+        ForeignInventories.DeepSlots stand = ForeignInventories.install(helper, ROUND.getFirst(), new ForeignInventories.DeepSlots(1, 64, true));
+        ForeignInventories.Tanks basin = ForeignInventories.install(helper, CORE, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY));
+        PadFace door = link(helper, List.of(padOn(helper, ROUND.getFirst()), padOn(helper, CORE)), TransferKind.ITEM, TransferKind.FLUID);
+        // With no core among them the block beside them would be taken for it.
+        LogicPadTests.face(helper, ROUND.getFirst().south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setPriority(1);
+        List<ItemStack> item = List.of(new ItemStack(Items.IRON_BLOCK));
+        List<FluidStack> fluid = List.of(new FluidStack(Fluids.WATER, 1_000));
+        ForeignInventories.Vat plant = new ForeignInventories.Vat(1, new ForeignInventories.Tanks(8_000, new FluidStack(Fluids.LAVA, 500)), 0, null);
+        beside(helper, door, plant);
+        helper.assertTrue(!door.pushWhole(item, fluid, EnumSet.of(Direction.SOUTH), null), "the pattern waits for the plant");
+        helper.assertTrue(stand.total() == 0 && basin.total() == 0, "and nothing lies on the stand or in the basin");
+        beside(helper, door, new ForeignInventories.Tanks(8_000, new FluidStack(Fluids.LAVA, 500)));
+        helper.assertTrue(door.pushWhole(item, fluid, EnumSet.of(Direction.SOUTH), null), "a tank alone takes no iron, so nobody waits for it");
+        helper.assertTrue(stand.total() == 1 && basin.amountOf(Fluids.WATER) == 1_000, "the iron on the stand and the water in the basin");
+        helper.succeed();
+    }
+
+    /**
+     * A machine that takes the whole pattern hangs on the altar's channel or on another, and is
+     * full: the pattern waits for it, though the altar's blocks stand empty, Keep or not. Emptied,
+     * it gets the pattern whole.
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aBusyMachineMakesNoAltarOfItsNeighbours(GameTestHelper helper) {
-        PadFace door = altar(helper, 1, 0);
+        PadFace door = altar(helper, 0, 0);
         BlockPos machine = new BlockPos(1, 2, 7);
         ForeignInventories.DeepSlots slots = ForeignInventories.install(helper, machine, new ForeignInventories.DeepSlots(4, 64, true));
         PadFace pad = padOn(helper, machine);
         LogicPadTests.manager(helper).join(pad, door.networkId());
-        pad.link(CHANNEL, TransferKind.ITEM).setRole(true, false);
-        for (int slot = 0; slot < slots.getSlots(); slot++) {
-            slots.with(slot, new ItemStack(Items.COBBLESTONE), 64);
+        for (int channel : new int[] {CHANNEL, CHANNEL + 1}) {
+            pad.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
+            onAChannel(helper, door, pad, channel);
+            for (int slot = 0; slot < slots.getSlots(); slot++) {
+                slots.with(slot, new ItemStack(Items.COBBLESTONE), 64);
+            }
+            for (int keep = 0; keep <= 1; keep++) {
+                for (BlockPos pos : all()) {
+                    LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setKeep(keep);
+                }
+                helper.assertTrue(!push(door, RECIPE), "the pattern waits for the machine that takes it whole, on channel "
+                        + channel + ", Keep " + keep + ": " + blocks(helper));
+                assertEmpty(helper);
+            }
+            for (int slot = 0; slot < slots.getSlots(); slot++) {
+                slots.with(slot, ItemStack.EMPTY, 0);
+            }
+            helper.assertTrue(push(door, RECIPE), "and goes once it is empty, on channel " + channel);
+            helper.assertValueEqual(slots.total(), 7L, "whole into the machine");
+            assertEmpty(helper);
         }
-        helper.assertTrue(!push(door, RECIPE), "the pattern waits for the machine that takes it whole: " + blocks(helper));
-        assertEmpty(helper);
-        for (int slot = 0; slot < slots.getSlots(); slot++) {
-            slots.with(slot, ItemStack.EMPTY, 0);
-        }
-        helper.assertTrue(push(door, RECIPE), "and goes once it is empty");
-        helper.assertValueEqual(slots.total(), 7L, "whole into the machine");
-        assertEmpty(helper);
         helper.succeed();
     }
 
     /**
      * Two machines of ours, a tank each, are never one altar, Keep or not: a pattern of two fluids
-     * waits. Two tanks nobody knows, with the same Keep, take one fluid each.
+     * waits. Neither are two hatches of a mod we know whose multiblock does not stand, or not yet.
+     * Two tanks nobody knows, with the same Keep, take one fluid each.
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void machinesOfOursAreNeverTheBlocksOfAnAltar(GameTestHelper helper) {
@@ -137,13 +332,20 @@ public final class PatternAltarTests {
             helper.assertTrue(pad.targetFluids() != null && pad.targetFluids().getFluidInTank(0).isEmpty(), "and neither got anything");
             pad.link(CHANNEL, TransferKind.FLUID).setRole(false, false);
         }
-        List<ForeignInventories.Tanks> tanks = new ArrayList<>();
+        List<ForeignInventories.Vat> open = new ArrayList<>();
         for (BlockPos pos : theirs) {
-            tanks.add(ForeignInventories.install(helper, pos, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY)));
+            open.add(ForeignInventories.install(helper, pos,
+                    new ForeignInventories.Vat(0, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY), 0, null).open()));
             PadFace pad = padOn(helper, pos);
             LogicPadTests.manager(helper).join(pad, door.networkId());
             pad.link(CHANNEL, TransferKind.FLUID).setRole(true, false);
-            pad.link(CHANNEL, TransferKind.FLUID).setKeep(4_000);
+        }
+        helper.assertTrue(!pushFluids(door, twoFluids), "two hatches of a multiblock that does not stand take nothing");
+        helper.assertTrue(open.stream().allMatch(vat -> vat.getFluidInTank(0).isEmpty()), "and neither of them got anything");
+        List<ForeignInventories.Tanks> tanks = new ArrayList<>();
+        for (BlockPos pos : theirs) {
+            tanks.add(ForeignInventories.install(helper, pos, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY)));
+            LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.FLUID).setKeep(4_000);
         }
         helper.assertTrue(pushFluids(door, twoFluids), "two tanks nobody knows take a fluid each");
         for (Fluid fluid : List.of(Fluids.WATER, Fluids.LAVA)) {
@@ -154,48 +356,53 @@ public final class PatternAltarTests {
     }
 
     /**
-     * Two altars of a mod we know on one channel, and no Keep on any pad: their ports hold a full
-     * stack each, and still get one item each, the first item lying on the altar's own block. The
-     * second pattern goes into the second altar, and a third waits. A mod we know needs no Keep.
+     * Two altars on two channels, no Keep on any pad and nothing said about either: the first
+     * pattern lies in one of them whole, the second in the other though the first is at work, and a
+     * third waits for both. Emptied, an altar takes the next while the other still works.
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
-    public static void twoKnownAltarsTakeAPatternEachWithoutAKeep(GameTestHelper helper) {
+    public static void twoAltarsOnTwoChannelsTakeAPatternEach(GameTestHelper helper) {
         List<List<BlockPos>> places = List.of(
                 List.of(new BlockPos(3, 2, 7), new BlockPos(3, 2, 3), new BlockPos(2, 2, 5), new BlockPos(4, 2, 5), new BlockPos(3, 4, 5)),
                 List.of(new BlockPos(7, 2, 7), new BlockPos(7, 2, 3), new BlockPos(6, 2, 5), new BlockPos(8, 2, 5), new BlockPos(7, 4, 5)));
-        List<List<ForeignInventories.Vat>> altars = new ArrayList<>();
-        List<PadFace> pads = new ArrayList<>();
+        PadFace door = link(helper, List.of(), TransferKind.ITEM);
         for (List<BlockPos> place : places) {
-            List<ForeignInventories.Vat> blocks = new ArrayList<>();
             for (BlockPos pos : place) {
-                blocks.add(ForeignInventories.install(helper, pos,
-                        new ForeignInventories.Vat(1, new ForeignInventories.Tanks(1_000), 0, helper.absolutePos(place.getFirst()))));
-                pads.add(padOn(helper, pos));
+                ForeignInventories.install(helper, pos, new ForeignInventories.DeepSlots(1, 64, true));
+                PadFace pad = padOn(helper, pos);
+                LogicPadTests.manager(helper).join(pad, door.networkId());
+                onAChannel(helper, door, pad, CHANNEL + places.indexOf(place));
+                pad.link(CHANNEL + places.indexOf(place), TransferKind.ITEM).setPriority(pos.equals(place.getFirst()) ? 0 : -1);
             }
-            blocks.getFirst().altar = true;
-            altars.add(blocks);
         }
-        PadFace door = link(helper, pads, TransferKind.ITEM);
         List<ItemStack> recipe = List.of(new ItemStack(Items.CHEST), new ItemStack(Items.FURNACE, 3), new ItemStack(Items.DIAMOND));
         for (int pattern = 1; pattern <= 2; pattern++) {
             helper.assertTrue(push(door, recipe), "pattern " + pattern + " goes into an altar of its own");
-            int laid = 0;
-            for (List<ForeignInventories.Vat> altar : altars) {
-                if (altar.getFirst().count(Items.CHEST) == 0) {
-                    helper.assertTrue(altar.stream().allMatch(block -> block.slots.getStackInSlot(0).isEmpty()), "nothing of it lies in the other altar");
-                    continue;
-                }
-                laid++;
-                helper.assertTrue(altar.stream().allMatch(block -> block.slots.getStackInSlot(0).getCount() == 1), "one item a block: "
-                        + altar.stream().map(block -> block.slots.getStackInSlot(0).toString()).toList());
-                helper.assertValueEqual(altar.stream().mapToInt(block -> block.count(Items.FURNACE)).sum(), 3, "furnaces of the pattern");
-            }
-            helper.assertValueEqual(laid, pattern, "altars with a chest on their own block");
+            assertAltarsLaid(helper, places, pattern);
         }
         helper.assertTrue(!push(door, recipe), "a third waits while both are at work");
-        altars.getLast().getFirst().slots.setStackInSlot(0, ItemStack.EMPTY);
-        helper.assertTrue(!push(door, recipe), "and while the last pattern lies round an empty altar");
+        assertAltarsLaid(helper, places, 2);
+        slotsAt(helper, places.getLast().getFirst()).with(0, ItemStack.EMPTY, 0);
+        helper.assertTrue(!push(door, recipe), "and while the last pattern lies round an empty core");
+        places.getLast().forEach(pos -> slotsAt(helper, pos).with(0, ItemStack.EMPTY, 0));
+        helper.assertTrue(push(door, recipe), "the emptied altar takes it while the other still works");
+        assertAltarsLaid(helper, places, 2);
         helper.succeed();
+    }
+
+    /** So many of the altars hold the recipe, an item a block and the chest on the core, and the others nothing. */
+    private static void assertAltarsLaid(GameTestHelper helper, List<List<BlockPos>> places, int laid) {
+        int found = 0;
+        for (List<BlockPos> place : places) {
+            List<ItemStack> held = place.stream().map(pos -> slotsAt(helper, pos).getStackInSlot(0)).toList();
+            if (held.stream().allMatch(ItemStack::isEmpty)) {
+                continue;
+            }
+            found++;
+            helper.assertTrue(held.getFirst().is(Items.CHEST) && held.stream().allMatch(stack -> stack.getCount() == 1)
+                    && held.stream().filter(stack -> stack.is(Items.FURNACE)).count() == 3, "one pattern in one altar: " + held);
+        }
+        helper.assertValueEqual(found, laid, "altars that hold a pattern");
     }
 
     /**
@@ -254,6 +461,19 @@ public final class PatternAltarTests {
         return door;
     }
 
+    /** This behind a pad on the next channel, above everything else in priority. */
+    private static <S> S beside(GameTestHelper helper, PadFace door, S store) {
+        BlockPos at = new BlockPos(1, 2, 7);
+        ForeignInventories.install(helper, at, store);
+        PadFace pad = padOn(helper, at);
+        LogicPadTests.manager(helper).join(pad, door.networkId());
+        for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID)) {
+            onAChannel(helper, door, pad, CHANNEL + 1, kind);
+            pad.link(CHANNEL + 1, kind).setPriority(5);
+        }
+        return store;
+    }
+
     private static List<BlockPos> all() {
         List<BlockPos> all = new ArrayList<>(ROUND);
         all.add(CORE);
@@ -285,6 +505,22 @@ public final class PatternAltarTests {
             door.link(CHANNEL, kind).setPush(true);
         }
         return door;
+    }
+
+    /** Has the door push items on this channel too, and this pad receive them there. */
+    private static void onAChannel(GameTestHelper helper, PadFace door, PadFace pad, int channel) {
+        onAChannel(helper, door, pad, channel, TransferKind.ITEM);
+    }
+
+    private static void onAChannel(GameTestHelper helper, PadFace door, PadFace pad, int channel, TransferKind kind) {
+        LogicPadTests.manager(helper).setChannelKind(door.networkId(), channel, kind, true);
+        door.link(channel, kind).setRole(false, false);
+        door.link(channel, kind).setPush(true);
+        pad.link(channel, kind).setRole(true, false);
+    }
+
+    private static void clear(GameTestHelper helper) {
+        all().forEach(pos -> slotsAt(helper, pos).with(0, ItemStack.EMPTY, 0));
     }
 
     private static boolean push(PadFace door, List<ItemStack> items) {

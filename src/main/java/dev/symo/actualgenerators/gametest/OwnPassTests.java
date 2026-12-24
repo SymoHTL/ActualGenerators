@@ -574,7 +574,7 @@ public final class OwnPassTests {
      */
     @GameTest(template = ARENA, timeoutTicks = 900)
     public static void geothermalTapRunsOnItsOwnPass(GameTestHelper helper) {
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos door = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         multiblock(helper, "geothermal_tap",
                 () -> EnergyBalanceTests.at(helper, tap, MachineBlockEntity.class),

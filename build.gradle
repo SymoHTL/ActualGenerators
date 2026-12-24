@@ -211,7 +211,6 @@ def compatDoors = [
                                                                      'dev/symo/actualgenerators/compat/oritech/OritechCompat',
                                                                      'dev/symo/actualgenerators/compat/nuclearcraft/NuclearCraftCompat',
                                                                      'dev/symo/actualgenerators/compat/advancedrocketry/AdvancedRocketryCompat',
-                                                                     'dev/symo/actualgenerators/compat/draconicevolution/DraconicCompat',
                                                                      'dev/symo/actualgenerators/compat/mekanism/MekanismCompat'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]

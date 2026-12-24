@@ -34,6 +34,11 @@ public final class AdvancedRocketryCompat extends StructurePorts {
     }
 
     @Override
+    protected boolean port(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PortBlockEntity;
+    }
+
+    @Override
     protected @Nullable BlockPos structure(Level level, BlockPos port) {
         if (!(level.getBlockEntity(port) instanceof PortBlockEntity) || !MultiblockMachine.isPartClaimed(level, port)) {
             return null;

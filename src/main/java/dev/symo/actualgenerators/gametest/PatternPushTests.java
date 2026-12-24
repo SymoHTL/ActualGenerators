@@ -293,8 +293,9 @@ public final class PatternPushTests {
 
     /**
      * Another mod's multiblocks, an item port and a fluid port each and no port that takes both,
-     * whose mod says which ports are one structure: each pattern goes whole into one of them. Two
-     * ports nobody says that of are two machines, and the pattern waits with nothing moved.
+     * whose mod says which ports are one structure: each pattern goes whole into one of them. Where
+     * nobody says it, the ports on one channel are one setup: a pattern goes into them, whole and
+     * nowhere twice, and the next waits until they are empty.
      */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void thePortsOfAnotherModsStructureAreOneMachineToAPattern(GameTestHelper helper) {
@@ -322,13 +323,18 @@ public final class PatternPushTests {
             WholePush.Busy ironOrWater = busyWith(Items.RAW_IRON, Fluids.WATER);
             for (int pattern = 0; pattern < itemPorts.size(); pattern++) {
                 boolean went = pushMixed(door, ironOrWater, new ItemStack(Items.RAW_IRON, 3), new FluidStack(Fluids.WATER, 1_000));
-                helper.assertValueEqual(went, known, known ? "pattern " + (pattern + 1) + " goes whole into a structure of its own"
-                        : "a pattern waits where no one block takes it whole and nobody says two are one");
+                helper.assertValueEqual(went, known || pattern == 0, known ? "pattern " + (pattern + 1) + " goes whole into a structure of its own"
+                        : "of ports nobody knows on one channel, whether pattern " + (pattern + 1) + " goes in");
+            }
+            if (!known) {
+                helper.assertValueEqual(items.stream().mapToInt(port -> port.count(Items.RAW_IRON)).sum(), 3, "raw iron in ports nobody knows");
+                helper.assertValueEqual(fluids.stream().mapToInt(port -> port.inputs.amountOf(Fluids.WATER)).sum(), 1_000,
+                        "water in ports nobody knows");
+                continue;
             }
             for (int structure = 0; structure < itemPorts.size(); structure++) {
-                helper.assertValueEqual(items.get(structure).count(Items.RAW_IRON), known ? 3 : 0, "raw iron in structure " + structure);
-                helper.assertValueEqual(fluids.get(structure).inputs.amountOf(Fluids.WATER), known ? 1_000 : 0,
-                        "water in structure " + structure);
+                helper.assertValueEqual(items.get(structure).count(Items.RAW_IRON), 3, "raw iron in structure " + structure);
+                helper.assertValueEqual(fluids.get(structure).inputs.amountOf(Fluids.WATER), 1_000, "water in structure " + structure);
             }
         }
         helper.succeed();
@@ -479,12 +485,19 @@ public final class PatternPushTests {
                 asked[0]++;
                 return false;
             }
+
+            @Override
+            protected boolean port(Level level, BlockPos pos) {
+                asked[0]++;
+                return true;
+            }
         };
         BlockPos at = helper.absolutePos(BlockPos.ZERO);
         helper.assertTrue(!moved.fillsFromOutside(helper.getLevel(), at, 0), "a mod that answers is asked");
         for (int time = 0; time < 2; time++) {
             helper.assertTrue(moved.structureOf(helper.getLevel(), at) == null, "a port of a mod that moved is a block of its own");
             helper.assertTrue(moved.fillsFromOutside(helper.getLevel(), at, 0), "and its tanks are what the block says they are");
+            helper.assertTrue(!moved.isPort(helper.getLevel(), at), "and it is a block like any other");
         }
         helper.assertValueEqual(asked[0], 2, "questions asked: the one it answered and the one that failed");
         helper.succeed();

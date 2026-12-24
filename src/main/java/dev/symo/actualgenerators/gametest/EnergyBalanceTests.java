@@ -24,7 +24,6 @@ import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaShape;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
-import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
@@ -712,7 +711,7 @@ public final class EnergyBalanceTests {
     @GameTest(template = ARENA, timeoutTicks = 800)
     public static void geothermalTapRate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         Supplier<GeothermalTapBlockEntity> generator = () -> at(helper, tap, GeothermalTapBlockEntity.class);
         BlockPos door = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         Outlet outlet = pastHatch(helper, door, Direction.EAST);

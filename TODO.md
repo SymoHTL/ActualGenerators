@@ -3,6 +3,28 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## From the showroom, second look (Symo, 2026-12-24)
+
+His words, to the list of what was behind each bug and how it was fixed: "good thing i asked, 1 thats not a
+fix, and actually it doesnt need a fix, if it only gets energy every other tick that isnt my problem, it is
+displaying correctly / 2 that s good fix / 3 ok but how did you actually fix it? i wont support code that only
+works for 1 specific fucking mod, we cant test them all, the passthroug hhas to somehow figure it out if it
+should send a whole pattern to a whole machine or if the setup is some random in world autocrafting stuff where
+there are many individual machines, it has to work for everything not just this one thing i tested with / [...] / 7
+ohh, good thing you brought up the tap, i think the tap has to be the one exclusion since it would otherwisse
+always be in its own way when resizing / [...] / 10 wdym yours? they should count as player kills but not the
+players kills, it also needs targeting modes for everything, and just players". 2, 4, 5, 6, 8, 9 and 11: ok.
+
+Built 2026-12-24, not yet seen in a client (the clicks are under "In game, not yet seen"):
+
+- [x] 1, the Crystal Charger's even pace is out again.
+- [x] 3, a pattern into a setup of many single blocks works for every mod, none named
+  (`design/pads-and-ae2-patterns.md`). The classes for five mods' multiblocks stay: "Keep it as an extra",
+  "multiblocks we sadly have todo for each mod since they are smth very different per mod".
+- [x] 7, the Geothermal Fissure Tap's controller is in the side of its cap again.
+- [x] 10, the Arc Pylon's kills are a player's and nobody's, and its button has "Everything" and "Players only"
+  (`design/world-storage-tools.md`, section 8).
+
 ## From the showroom (Symo, 2026-12-23)
 
 His words: "the crystal charger swaps between -90k to idle every other tick with a max crystal inside /
@@ -22,12 +44,13 @@ everythign needs conencted textures bro, dont worry about continuum anymore we s
 
 Built 2026-12-23, not yet seen in a client (the clicks are under "In game, not yet seen"):
 
-- [x] 1, the Crystal Charger works evenly instead of in jumps.
+- [x] 1, the Crystal Charger works evenly instead of in jumps. Out again on 2026-12-24, his word (above).
 - [x] 2, an even split hands a full receiver's share to the ones that still take, in the same send.
 - [x] 3, Reactor Glass is see through.
 - [x] 4, a pattern of AE2 into a Draconic Evolution fusion setup (an altar and its pedestals).
 - [x] 5, a fresh pad's Push starts on "Ignored".
-- [x] 6, the controller of every multiblock sits in the bottom course, in the middle of the front.
+- [x] 6, the controller of every multiblock sits in the bottom course, in the middle of the front (the tap's not,
+  since 2026-12-24).
 - [x] 7, every block of every multiblock has a connected texture.
 - [x] 8, the Particle Collider's housing is much smaller.
 
@@ -850,18 +873,23 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
-- [ ] **The Crystal Charger and the even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the
-      largest crystal in it: the charger's FE/t stays one steady number instead of jumping between -90k and
-      idle, and no siphon sits full while the charger is empty.
-- [ ] **AE2 into the Draconic Evolution fusion setup (2026-12-23)**. One network, the provider's pad, the core's pad on
-      priority 0, the injectors' on -1. Click the core once (it finds its injectors), then ask AE2 for the
-      craft: the first item of the pattern lies on the core, one item on every injector, the craft starts with the
-      redstone signal, and the next one goes in when the made item is out. No Keep needed.
+- [ ] **The even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the largest crystal in it: no siphon
+      sits full while the charger is empty.
+- [ ] **AE2 into many single blocks (2026-12-24)**. The Draconic Evolution fusion setup: one network, the provider's
+      pad, the core's pad on priority 0, the injectors' on -1, all on one channel, with or without a Keep. Ask AE2 for
+      the craft: the first item of the pattern lies on the core, one item on every injector round it, the craft starts
+      with the redstone signal, and the next one goes in when the made item is out. Then the same with an altar of any
+      other mod.
+- [ ] **The Arc Pylon's four modes (2026-12-24)**. The button in its window goes round: Hostile mobs, All mobs, Everything
+      (a skull), Players only (a head). On "Everything" it strikes a named cow and you in survival; on "Players only"
+      you and no mob, and what you lose lies on the ground. With PvP off in `server.properties` it strikes no
+      player and says "PvP is off". What it kills gives you no "Monster Hunter".
 - [ ] **A fresh pad's Push says "Ignored" (2026-12-23)**. Place a new pad, open Push: Redstone is on "Ignored". A pad
       that stood before keeps what it had.
 - [ ] **Controllers at the bottom, joined walls, glass (2026-12-23)**. Every structure from before says it is not
       formed until its controller stands in the lowest course, in the middle of the front (what is in it stays): Growth
-      Chamber, Geothermal Fissure Tap (in the plate's front edge now), Particle Collider. Then look at the
+      Chamber, Particle Collider. The Geothermal Fissure Tap has it in the side of its cap, as it always had before
+      2026-12-23; one laid on 23 or 24 December is taken down and built again. Then look at the
       roofs and the edges: one plate with one rim round it, no grid; a hatch at an edge has the wall's own edge
       (brown on the collider, bolted on the chamber). Reactor Glass: clear, with a steel frame round each window.
 - [ ] **The Particle Collider's small housing (2026-12-23)**. Build lays a box of 3x3x3 in the middle of the ring's
@@ -925,7 +953,7 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       - **Arc Pylon**: two blocks tall. Zombies in its box are struck by arcs that jump from one to
         the next; their drops are in its slots, the tank fills with Liquid Experience and a click on it
         with an empty hand gives you the levels. A cow is struck only after the button says all, your dog
-        never. What an arc did not kill goes on as before and does not walk up to the pylon. With the mouse on
+        only on "Everything". What an arc did not kill goes on as before and does not walk up to the pylon. With the mouse on
         its ball, Jade shows the machine.
 - [ ] **Sounds (2026-12-23; the playing is client code no test loads)**. In the showroom, with the Blocks slider up and
       subtitles on: (1) Walk past the Resonance Crusher while it works: a low, quiet ringing that goes on without a gap or a click,

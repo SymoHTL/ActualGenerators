@@ -82,15 +82,15 @@ public final class ForeignInventories {
             }
 
             @Override
-            public boolean fillsFromOutside(Level level, BlockPos pos, int tank) {
+            public boolean isPort(Level level, BlockPos pos) {
                 Vat vat = vatAt(level, pos);
-                return vat == null || tank < vat.inputs.getTanks();
+                return vat != null && (vat.structure != null || vat.open);
             }
 
             @Override
-            public boolean isAltar(Level level, BlockPos structure) {
-                Vat vat = vatAt(level, structure);
-                return vat != null && vat.altar;
+            public boolean fillsFromOutside(Level level, BlockPos pos, int tank) {
+                Vat vat = vatAt(level, pos);
+                return vat == null || tank < vat.inputs.getTanks();
             }
         });
     }
@@ -691,14 +691,19 @@ public final class ForeignInventories {
         final Tanks inputs;
         private final int outputs;
         private final @Nullable BlockPos structure;
-        /** The block that stands for its structure says so: a crafting altar. */
-        boolean altar;
+        private boolean open;
 
         Vat(int slots, Tanks inputs, int outputs, @Nullable BlockPos structure) {
             this.slots = new ItemStackHandler(slots);
             this.inputs = inputs;
             this.outputs = outputs;
             this.structure = structure;
+        }
+
+        /** It is a port of a mod that is known, and its structure does not stand; with no structure and without this nobody knows it. */
+        Vat open() {
+            open = true;
+            return this;
         }
 
         int count(Item item) {

@@ -77,7 +77,9 @@ public enum Halt {
     /** An Arc Pylon with nothing in its area it may strike. */
     NO_TARGET,
     /** What it makes is kept in by the Filter in every output hatch there is for it. */
-    FILTERED;
+    FILTERED,
+    /** An Arc Pylon that is to strike players only, on a server where nobody may hurt another. */
+    PVP_OFF;
 
     private static final Halt[] VALUES = values();
 

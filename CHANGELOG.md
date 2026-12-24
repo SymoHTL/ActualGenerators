@@ -39,7 +39,8 @@ guide is in English.
   Silk Touch or Fortune book), the **Pump** (draws from a pool that never runs dry and leaves it, or
   drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
   tick, fells whole trees and replants them) and the **Arc Pylon** (arcs that jump from mob to mob,
-  drops into its slots, experience into its tank as Liquid Experience). A tier makes their area
+  drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
+  mobs, everything or players only). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
   Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
@@ -62,8 +63,9 @@ guide is in English.
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
   the Electric Blast Furnace and both plants on the third, the Growth
   Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
-- Every multiblock has its controller in the middle of the front of its lowest course and is one
-  connected surface once it stands; Reactor Glass is see-through.
+- Every multiblock has its controller in the middle of the front of its lowest course, but for the
+  Geothermal Fissure Tap, which has it in a side of its cap. Each is one connected surface once it
+  stands. Reactor Glass is see-through.
 - Machines are heard while they work: the crusher at the frequency of its material, the collider
   at the speed of its beam, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
@@ -103,9 +105,9 @@ guide is in English.
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
   per ingredient gets every part; AE2's blocking mode counts per machine. Items and fluids go
   together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
-  Oritech, NuclearCraft or Advanced Rocketry are one machine. An altar with pedestals takes a
-  pattern laid out over all its blocks: Draconic Evolution's fusion crafting by itself, any other
-  with a Keep on each of its pads. None of these mods is required.
+  Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
+  round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for
+  the whole of it, the core's pad on the highest priority. None of these mods is required.
 
 ### World
 

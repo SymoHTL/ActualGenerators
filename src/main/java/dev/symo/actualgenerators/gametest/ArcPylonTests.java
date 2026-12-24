@@ -12,29 +12,42 @@ import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.ArcPylonBlock;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -43,6 +56,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /** The Arc Pylon: whom it strikes and how hard, what of the dead it keeps, and that its two blocks are one machine. */
@@ -117,6 +131,254 @@ public final class ArcPylonTests {
                 })
                 .thenIdle(30)
                 .thenExecute(() -> WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.NO_TARGET, "among mobs it spares"))
+                .thenSucceed();
+    }
+
+    /**
+     * Everything is everything: a pet, a named and a young mob and both players, the one who placed
+     * the pylon like the other. Players only is them and no mob. The first two modes spare every
+     * player, and none strikes one in creative. With PvP off no player is struck in any mode, and a
+     * pylon set to players says why it stands still. Symo's picks of 2026-12-24: "it also needs
+     * targeting modes for everything, and just players", "Nobody, me too", "No, really everything".
+     * PvP is the whole server's, so this runs in a batch of its own, as the next one does.
+     */
+    @GameTest(template = ARENA, batch = "pylonModes", timeoutTicks = 600)
+    public static void everythingStrikesWhateverLivesAndPlayersOnlyPlayers(GameTestHelper helper) {
+        List<LivingEntity> mobs = new ArrayList<>();
+        List<LivingEntity> players = new ArrayList<>();
+        Player[] creative = new Player[1];
+        MinecraftServer server = helper.getLevel().getServer();
+        boolean pvp = server.isPvpAllowed();
+        GameTestSequence sequence = helper.startSequence()
+                .thenExecute(() -> {
+                    server.setPvpAllowed(true);
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "pylon-modes");
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.ARC_PYLON.get(), FLOOR, ArcPylonBlockEntity.class);
+                    Mob calf = WorldMachineRigs.still(helper, EntityType.COW, FOOT.offset(-2, 0, 2), true);
+                    calf.setBaby(true);
+                    Mob named = WorldMachineRigs.still(helper, EntityType.COW, FOOT.offset(2, 0, 2), true);
+                    named.setCustomName(Component.literal("Berta"));
+                    Wolf wolf = WorldMachineRigs.still(helper, EntityType.WOLF, FOOT.offset(0, 0, 2), true);
+                    wolf.tame(placer);
+                    mobs.addAll(List.of(calf, named, wolf));
+                    Player whoPlacedIt = stands(helper, GameType.SURVIVAL, FOOT.offset(-2, 0, -2));
+                    whoPlacedIt.setUUID(placer.getUUID());
+                    players.addAll(List.of(whoPlacedIt, stands(helper, GameType.SURVIVAL, FOOT.offset(2, 0, -2))));
+                    players.forEach(helper.getLevel()::addFreshEntity);
+                    creative[0] = stands(helper, GameType.CREATIVE, FOOT.offset(0, 0, -2));
+                    helper.getLevel().addFreshEntity(creative[0]);
+                });
+        for (String mode : List.of("hostile", "all", "everything", "players")) {
+            for (boolean allowed : new boolean[] {true, false}) {
+                boolean strikesMobs = mode.equals("everything");
+                boolean strikesPlayers = allowed && (strikesMobs || mode.equals("players"));
+                String how = " in the mode " + mode + (allowed ? "" : ", PvP off");
+                sequence.thenExecute(() -> {
+                            server.setPvpAllowed(allowed);
+                            heal(mobs);
+                            heal(players);
+                            WorldMachineRigs.power(pylon(helper));
+                            WorldMachineRigs.setMode(pylon(helper), mode);
+                        })
+                        .thenIdle(ONE_ARC)
+                        .thenExecute(() -> {
+                            mobs.forEach(mob -> assertStruck(helper, mob, strikesMobs, mob.getType() + how));
+                            assertStruck(helper, players.get(0), strikesPlayers, "the player who placed it" + how);
+                            assertStruck(helper, players.get(1), strikesPlayers, "another player" + how);
+                            assertStruck(helper, creative[0], false, "a player in creative" + how);
+                            if (!strikesMobs && !strikesPlayers) {
+                                WorldMachineRigs.assertHalt(helper, pylon(helper), mode.equals("players") ? Halt.PVP_OFF : Halt.NO_TARGET, how);
+                            }
+                        });
+            }
+        }
+        sequence.thenExecute(() -> {
+                    server.setPvpAllowed(pvp);
+                    players.forEach(LivingEntity::discard);
+                    creative[0].discard();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A player who stands there and is on no list of the server's: no chunk loads and nothing grows
+     * for them. What they drop reaches the world, which is the part of a real one that a mock lacks.
+     * They do not tick: a mod may take every player that ticks on a server for a ServerPlayer
+     * (McJtyLib does, and the whole run ended with it).
+     */
+    static Player stands(GameTestHelper helper, GameType mode, BlockPos at) {
+        Player player = new Player(helper.getLevel(), BlockPos.ZERO, 0, new GameProfile(UUID.randomUUID(), "pylon-prey")) {
+            @Override
+            public boolean isSpectator() {
+                return mode == GameType.SPECTATOR;
+            }
+
+            @Override
+            public boolean isCreative() {
+                return mode.isCreative();
+            }
+
+            @Override
+            public void tick() {
+                invulnerableTime = Math.max(0, invulnerableTime - 1);
+            }
+
+            @Override
+            public ItemEntity drop(ItemStack stack, boolean around, boolean named) {
+                ItemEntity drop = super.drop(stack, around, named);
+                if (drop != null) {
+                    // It falls where they stood; the throw a real one gives it can carry it off the platform.
+                    drop.setDeltaMovement(Vec3.ZERO);
+                }
+                if (drop != null && captureDrops() != null) {
+                    captureDrops().add(drop);
+                } else if (drop != null) {
+                    level().addFreshEntity(drop);
+                }
+                return drop;
+            }
+        };
+        player.setPos(helper.absoluteVec(at.getBottomCenter()));
+        return player;
+    }
+
+    private static void heal(List<LivingEntity> all) {
+        all.forEach(one -> one.setHealth(one.getMaxHealth()));
+    }
+
+    private static void assertStruck(GameTestHelper helper, LivingEntity one, boolean struck, String who) {
+        helper.assertTrue(one.getHealth() < one.getMaxHealth() == struck, who + (struck ? " was not struck" : " was struck")
+                + ": " + one.getHealth() + " of " + one.getMaxHealth());
+    }
+
+    /**
+     * What a player leaves is not the pylon's: their diamond and their experience lie where they
+     * died ("On the ground", Symo, 2026-12-24). So full slots, which make it spare every mob, are
+     * no reason to spare a player: set to everything it strikes the player and not the cow. The
+     * death message names the pylon.
+     */
+    @GameTest(template = ARENA, batch = "pylonPlayers", timeoutTicks = 400)
+    public static void whatAPlayerLeavesLiesOnTheGround(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        boolean pvp = server.isPvpAllowed();
+        int[] before = new int[1];
+        Player[] prey = new Player[1];
+        Mob[] cow = new Mob[1];
+        List<String> said = new ArrayList<>();
+        Consumer<LivingDeathEvent> listener = event -> {
+            if (event.getEntity() == prey[0] && event.getSource().getLocalizedDeathMessage(prey[0]).getContents() instanceof TranslatableContents text) {
+                said.add(text.getKey() + " " + (text.getArgs().length > 1 && text.getArgs()[1] instanceof Component killer
+                        && killer.getContents() instanceof TranslatableContents name ? name.getKey() : "by nobody a language has a word for"));
+            }
+        };
+        GameTestSequence sequence = helper.startSequence()
+                .thenExecute(() -> {
+                    helmeted(helper, FOOT.offset(1, 0, 0));
+                    EnergyBalanceTests.fill(stand(helper, "hostile").outputHandler(), Items.DIRT);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 0,
+                        "the rig: the creepers left alive"))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.NO_ROOM, "the rig: with full slots");
+                    before[0] = pylon(helper).tank().getFluidAmount();
+                    server.setPvpAllowed(true);
+                    cow[0] = WorldMachineRigs.still(helper, EntityType.COW, FOOT.offset(2, 0, 2), true);
+                    NeoForge.EVENT_BUS.addListener(LivingDeathEvent.class, listener);
+                });
+        List<String> modes = List.of("players", "everything");
+        for (String mode : modes) {
+            sequence.thenExecute(() -> {
+                        prey[0] = stands(helper, GameType.SURVIVAL, FOOT.offset(-1, 0, 0));
+                        prey[0].getInventory().add(new ItemStack(Items.DIAMOND));
+                        prey[0].experienceLevel = 5;
+                        prey[0].setHealth(1);
+                        helper.getLevel().addFreshEntity(prey[0]);
+                        WorldMachineRigs.power(pylon(helper));
+                        WorldMachineRigs.setMode(pylon(helper), mode);
+                    })
+                    .thenIdle(ONE_ARC)
+                    .thenExecute(() -> {
+                        helper.assertTrue(!prey[0].isAlive(), "with full slots it spared a player in the mode " + mode);
+                        helper.assertValueEqual(lying(helper, Items.DIAMOND), 1 + modes.indexOf(mode), "the diamonds that lie there");
+                        helper.assertTrue(!helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).isEmpty(), "the player's experience is nowhere");
+                        helper.assertValueEqual(pylon(helper).tank().getFluidAmount(), before[0], "the experience in its tank");
+                        // The game asks twice about a player's death.
+                        helper.assertValueEqual(said.stream().distinct().toList(), List.of("death.attack.lightningBolt.player block.actualgenerators.arc_pylon"),
+                                "what the chat says, in everybody's own language");
+                        said.clear();
+                        prey[0].discard();
+                    });
+        }
+        sequence.thenIdle(ONE_ARC)
+                .thenExecute(() -> {
+                    server.setPvpAllowed(pvp);
+                    NeoForge.EVENT_BUS.unregister(listener);
+                    assertHealth(helper, cow[0], 0, "a cow beside a pylon with full slots, in the mode everything");
+                    WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.NO_ROOM, "with full slots and no player left, in the mode everything");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The game lets nothing hurt a player in their first three seconds in the world. The pylon has
+     * nobody to strike there, where a refused arc is a claim's no and spares its player for a minute.
+     */
+    @GameTest(template = ARENA)
+    public static void whoHasJustComeIntoTheWorldIsNotStruckYet(GameTestHelper helper) {
+        ArcPylonBlockEntity pylon = stand(helper, "players");
+        // Never in the level, where a real player makes the chunks tick at random.
+        ServerPlayer back = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+                new GameProfile(UUID.randomUUID(), "pylon-back"), ClientInformation.createDefault()) {
+            @Override
+            public boolean isCreative() {
+                return false;
+            }
+        };
+        helper.assertTrue(!pylon.isPrey(back, true), "it strikes a player the game still guards");
+        back.spawnInvulnerableTime = 0;
+        helper.assertTrue(pylon.isPrey(back, true), "and spares them afterwards");
+        helper.succeed();
+    }
+
+    /**
+     * What an arc kills drops as after a player's hit, and is nobody's kill: a placer who is online
+     * got "Monster Hunter" and the rest for every mob their pylon struck, for the stand-in has their
+     * id and with it their advancements (Symo, 2026-12-24: "they should count as player kills but
+     * not the players kills").
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aKillIsAPlayersAndNotItsPlacers(GameTestHelper helper) {
+        ServerPlayer placer = LogicPadTests.testPlayer(helper, "pylon-credit");
+        MinecraftServer server = helper.getLevel().getServer();
+        // The server keeps advancements by a player's id, and a test player's under one id for all of them.
+        ServerPlayer online = new ServerPlayer(server, helper.getLevel(), new GameProfile(placer.getUUID(), "pylon-credit"),
+                ClientInformation.createDefault());
+        AdvancementHolder hunter = server.getAdvancements().get(ResourceLocation.withDefaultNamespace("adventure/kill_a_mob"));
+        helper.assertTrue(hunter != null, "the rig: the game has the advancement");
+        Mob[] prey = new Mob[1];
+        List<String> died = new ArrayList<>();
+        Consumer<LivingDropsEvent> listener = event -> {
+            if (event.getEntity() == prey[0]) {
+                LivingEntity credit = prey[0].getKillCredit();
+                died.add((event.isRecentlyHit() ? "a player's kill" : "no player's kill")
+                        + (credit instanceof Player && !credit.getUUID().equals(placer.getUUID()) ? ", nobody's" : ", credited to " + credit));
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(LivingDropsEvent.class, listener);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    prey[0] = WorldMachineRigs.creeper(helper, FOOT.offset(1, 0, 0), false);
+                    prey[0].setHealth(1);
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.ARC_PYLON.get(), FLOOR, ArcPylonBlockEntity.class);
+                })
+                .thenIdle(ONE_ARC)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(listener);
+                    helper.assertTrue(!prey[0].isAlive(), "the rig: the creeper died");
+                    helper.assertTrue(!online.getAdvancements().getOrStartProgress(hunter).isDone(), "its placer got the advancement for the kill");
+                    helper.assertValueEqual(died, List.of("a player's kill, nobody's"), "what the creeper died as");
+                })
                 .thenSucceed();
     }
 
@@ -343,6 +605,64 @@ public final class ArcPylonTests {
                     assertHealth(helper, guarded[0], 0, "a creeper in somebody's claim");
                     helper.assertValueEqual(asked[0], 1, "how often the claim was asked");
                     WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.CLAIMED, "with nobody it may strike");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Neither a player its placer may not hit, nor one who stands where no player may hurt another:
+     * claims mods ask for the first as the blow is struck and for the second as the damage comes in,
+     * by the player it names (FTB Chunks does, {@link FtbChunksClaimTests}). Each is asked for once.
+     * One nobody guards is struck, and nothing of theirs is sent after a player who is not there.
+     */
+    @GameTest(template = ARENA, batch = "pylonClaims", timeoutTicks = 300)
+    public static void aClaimGuardsAPlayerByTheBlowAndByTheDamage(GameTestHelper helper) {
+        MinecraftServer server = helper.getLevel().getServer();
+        boolean pvp = server.isPvpAllowed();
+        ServerPlayer placer = LogicPadTests.testPlayer(helper, "pylon-guards");
+        List<Player> guarded = List.of(stands(helper, GameType.SURVIVAL, FOOT.offset(2, 0, 0)), stands(helper, GameType.SURVIVAL, FOOT.offset(-2, 0, 0)));
+        Player open = stands(helper, GameType.SURVIVAL, FOOT.offset(0, 0, 2));
+        List<String> asked = new ArrayList<>();
+        Consumer<AttackEntityEvent> blow = event -> {
+            if (event.getTarget() == guarded.getFirst() && event.getEntity().getUUID().equals(placer.getUUID())) {
+                asked.add("blow");
+                event.setCanceled(true);
+            }
+        };
+        Consumer<LivingIncomingDamageEvent> damage = event -> {
+            if (event.getEntity() == guarded.getLast() && event.getSource().getEntity() instanceof Player by
+                    && by.distanceToSqr(helper.absoluteVec(BALL.getCenter())) < 4) {
+                asked.add("damage");
+                event.setCanceled(true);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    server.setPvpAllowed(true);
+                    NeoForge.EVENT_BUS.addListener(AttackEntityEvent.class, blow);
+                    NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, damage);
+                    guarded.forEach(helper.getLevel()::addFreshEntity);
+                    helper.getLevel().addFreshEntity(open);
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.ARC_PYLON.get(), FLOOR, ArcPylonBlockEntity.class);
+                    WorldMachineRigs.setMode(pylon(helper), "players");
+                })
+                .thenIdle(ONE_ARC)
+                .thenExecute(() -> {
+                    assertStruck(helper, open, true, "a player nobody guards");
+                    helper.assertTrue(open.getLastHurtByMob() == null, "their wolves go for " + open.getLastHurtByMob());
+                    open.discard();
+                    WorldMachineRigs.power(pylon(helper));
+                })
+                .thenIdle(2 * ONE_ARC)
+                .thenExecute(() -> {
+                    server.setPvpAllowed(pvp);
+                    NeoForge.EVENT_BUS.unregister(blow);
+                    NeoForge.EVENT_BUS.unregister(damage);
+                    assertStruck(helper, guarded.getFirst(), false, "a player its placer may not hit");
+                    assertStruck(helper, guarded.getLast(), false, "a player where no player may hurt another");
+                    helper.assertValueEqual(asked.stream().sorted().toList(), List.of("blow", "damage"), "what the claims were asked");
+                    WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.CLAIMED, "with nobody left it may strike");
+                    guarded.forEach(LivingEntity::discard);
                 })
                 .thenSucceed();
     }

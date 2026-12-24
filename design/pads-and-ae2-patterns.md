@@ -180,21 +180,36 @@ works".
 The cause, read off his world: the core and eighteen injectors were nineteen machines to "whole
 pattern, 1 machine", and none of them takes a recipe whole. A hopper pushes one item at a time.
 
-As built, the agent's calls, his to change:
+The first answer (2026-12-23) knew that mod's core by name and wanted a Keep on every pad of any other
+altar. Symo, 2026-12-24: "3 ok but how did you actually fix it? i wont support code that only works for 1
+specific fucking mod, we cant test them all, the passthroug hhas to somehow figure it out if it should
+send a whole pattern to a whole machine or if the setup is some random in world autocrafting stuff where
+there are many individual machines, it has to work for everything not just this one thing i tested with".
+And on the classes for five mods' multiblocks: "Keep it as an extra", then "multiblocks we sadly have todo for
+each mod since they are smth very different per mod".
 
-- Draconic Evolution's fusion core and its injectors are one machine, known by name. One item an
-  injector, the pattern's first item on the core, and nothing goes in while anything lies in it, the
-  made item included: one craft at a time.
-- Any other mod's altar is told by the player: a **Keep on every pad** of it. When no block takes the
-  pattern whole and all of them are empty, they take it together, the first item to the pad of the
-  highest priority. His setup already looked like that. Without a Keep nothing changed: blocks nobody
-  knows are machines of their own.
-- One channel for each such altar: two on one channel are one to a pattern.
-- A part too big for one hatch of a multiblock is shared over its hatches.
+As built since then, no mod named:
 
-Seen red on the code before it, each with its own message (`PatternAltarTests`): "the pattern goes into
-the empty altar: 0 air on the core", "nothing of it lies in the other altar", "the structure takes what
-one door of it does not"; and by mutation for the Keep, for a busy neighbour and for a known altar that
-is busy. Among the pack's mods `DraconicEvolutionTests` lays a Draconium Chest's eleven items over a core
-and ten injectors and lets the mod craft it. Cost: nothing on a tick; on a refused push one look at the
-receivers' slots and at most one more plan. Untested in a game.
+- A machine that could hold every ingredient gets the pattern whole, or the pattern waits for it.
+- Where not one block on a channel could, and all of them are empty, they are one setup and take it
+  together.
+
+My calls in it, his to change:
+
+- The first item of the pattern goes to the pad of the highest priority, the rest to the blocks nearest to
+  that one; one item a block while there are blocks enough, whole stacks otherwise.
+- One craft at a time: the next pattern waits until every block of the setup is empty, the made item out.
+- One channel for each setup: two on one channel are one to a pattern. A core alone on its channel, above
+  everything else in priority, is one with the blocks on the other channels of the same door.
+- A recipe of several of one single item fits any block, so nothing tells a setup from a row of
+  machines there: Keep 1 on every pad does.
+- Machines that each take only a part of a pattern and share a channel look like a setup and get the parts spread
+  over them. Nothing in a block tells the two apart; a channel for each machine does.
+- A block that holds something and could take the whole pattern once empty is waited for, on whatever channel. Any
+  other, one with a mould in it, keeps only its own setup waiting.
+- The hatches of a multiblock whose mod has a class here are no blocks of a setup while it does not stand; a hatch
+  that holds the whole pattern alone still takes it. The hatches of any other mod's multiblock fall under the rule above.
+
+How each was seen red is in `knowledge/logic-pads.md` and in the commit. Among the pack's mods
+`DraconicEvolutionTests` lays a Draconium Chest's eleven items over a core and ten injectors and lets the mod craft
+it, and `EmpowererTests` does it with Actually Additions' Empowerer, a mod nothing here names. Untested in a game.

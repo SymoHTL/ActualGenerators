@@ -236,7 +236,7 @@ public final class Icons {
             "##########");
 
     /** A paw print: an Arc Pylon that strikes animals as well. */
-    public static final Icon EVERYTHING = new Icon("a paw print",
+    public static final Icon ALL_MOBS = new Icon("a paw print",
             "...#...#...",
             "..###.###..",
             "..###.###..",
@@ -247,6 +247,32 @@ public final class Icons {
             "..#######..",
             "..#######..",
             "...##.##...");
+
+    /** A skull: an Arc Pylon that strikes whatever lives. */
+    public static final Icon EVERYTHING = new Icon("a skull",
+            "..######..",
+            ".########.",
+            "##########",
+            "#...##...#",
+            "#...##...#",
+            "#...##...#",
+            "####..####",
+            ".########.",
+            "..#.##.#..",
+            "..#.##.#..");
+
+    /** Head and shoulders: an Arc Pylon that strikes players. */
+    public static final Icon PLAYERS = new Icon("a player",
+            "...####...",
+            "..######..",
+            "..######..",
+            "..######..",
+            "...####...",
+            "..........",
+            ".########.",
+            "##########",
+            "##########",
+            "##########");
 
     /** One block: a drill that takes what it hits. */
     public static final Icon ONE_BLOCK = new Icon("one block",
