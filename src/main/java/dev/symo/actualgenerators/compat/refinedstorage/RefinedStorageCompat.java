@@ -1,0 +1,173 @@
+package dev.symo.actualgenerators.compat.refinedstorage;
+
+import com.refinedmods.refinedstorage.api.core.Action;
+import com.refinedmods.refinedstorage.api.network.Network;
+import com.refinedmods.refinedstorage.api.network.impl.node.iface.InterfaceNetworkNode;
+import com.refinedmods.refinedstorage.api.network.node.container.NetworkNodeContainer;
+import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponent;
+import com.refinedmods.refinedstorage.api.resource.ResourceAmount;
+import com.refinedmods.refinedstorage.api.resource.ResourceKey;
+import com.refinedmods.refinedstorage.api.storage.Actor;
+import com.refinedmods.refinedstorage.common.api.support.network.InWorldNetworkNodeContainer;
+import com.refinedmods.refinedstorage.common.api.support.network.NetworkNodeContainerProvider;
+import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
+import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
+import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
+import dev.symo.actualgenerators.logistics.SystemStore;
+import dev.symo.actualgenerators.logistics.SystemStores;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * A Refined Storage network behind an Interface of it: a pad puts into the network's storage, by its
+ * priorities and filters, and not into the Interface's slots. Loaded only behind
+ * {@code ModList.isLoaded("refinedstorage")}, and nothing outside this package names a class of that mod
+ * (gate {@code checkJarShipsOnlyTheMod}).
+ */
+public final class RefinedStorageCompat implements SystemStores.Source {
+    private RefinedStorageCompat() {
+    }
+
+    public static void init() {
+        SystemStores.ask(new RefinedStorageCompat());
+    }
+
+    @Override
+    public Supplier<@Nullable SystemStore> behind(ServerLevel level, BlockPos pos, Direction side) {
+        BlockCapabilityCache<NetworkNodeContainerProvider, @Nullable Direction> cache = BlockCapabilityCache.create(
+                RefinedStorageNeoForgeApi.INSTANCE.getNetworkNodeContainerProviderCapability(), level, pos, side);
+        return new Supplier<>() {
+            private @Nullable NetworkNodeContainerProvider asked;
+            private @Nullable Storage found;
+
+            @Override
+            public @Nullable SystemStore get() {
+                NetworkNodeContainerProvider now = cache.getCapability();
+                if (now != asked) {
+                    asked = now;
+                    InterfaceNetworkNode way = now == null ? null : interfaceIn(now);
+                    found = way == null ? null : new Storage(way, level);
+                }
+                return found;
+            }
+        };
+    }
+
+    private static @Nullable InterfaceNetworkNode interfaceIn(NetworkNodeContainerProvider provider) {
+        for (InWorldNetworkNodeContainer container : provider.getContainers()) {
+            if (((NetworkNodeContainer) container).getNode() instanceof InterfaceNetworkNode way) {
+                return way;
+            }
+        }
+        return null;
+    }
+
+    /** The network an Interface is on at the moment: none while it is off. */
+    private record Storage(InterfaceNetworkNode way, ServerLevel level, Actor actor) implements SystemStore {
+        private Storage(InterfaceNetworkNode way, ServerLevel level) {
+            this(way, level, () -> "Logic Pad");
+        }
+
+        private @Nullable StorageNetworkComponent storage() {
+            Network network = way.isActive() ? way.getNetwork() : null;
+            return network == null ? null : network.getComponent(StorageNetworkComponent.class);
+        }
+
+        @Override
+        public Object identity() {
+            StorageNetworkComponent storage = storage();
+            return storage == null ? this : storage;
+        }
+
+        private long insert(ResourceKey what, long amount, boolean simulate) {
+            StorageNetworkComponent storage = storage();
+            return storage == null || amount <= 0 ? 0 : storage.insert(what, amount, simulate ? Action.SIMULATE : Action.EXECUTE, actor);
+        }
+
+        private long extract(ResourceKey what, long amount, boolean simulate) {
+            StorageNetworkComponent storage = storage();
+            return storage == null || amount <= 0 ? 0 : storage.extract(what, amount, simulate ? Action.SIMULATE : Action.EXECUTE, actor);
+        }
+
+        private long held(ResourceKey what) {
+            StorageNetworkComponent storage = storage();
+            return storage == null ? 0 : storage.get(what);
+        }
+
+        private SystemStores.Listing listing() {
+            StorageNetworkComponent storage = storage();
+            if (storage == null) {
+                return new SystemStores.Listing(List.of(), List.of(), 0);
+            }
+            return SystemStores.listing(storage, level.getGameTime(), () -> {
+                List<ItemStack> items = new ArrayList<>();
+                List<FluidStack> fluids = new ArrayList<>();
+                for (ResourceAmount each : storage.getAll()) {
+                    if (each.resource() instanceof ItemResource item) {
+                        items.add(item.toItemStack());
+                    } else if (each.resource() instanceof FluidResource fluid) {
+                        fluids.add(new FluidStack(fluid.fluid().builtInRegistryHolder(), 1, fluid.components()));
+                    }
+                }
+                return new SystemStores.Listing(items, fluids, level.getGameTime());
+            });
+        }
+
+        private static ResourceKey of(ItemStack item) {
+            return ItemResource.ofItemStack(item);
+        }
+
+        private static ResourceKey of(FluidStack fluid) {
+            return new FluidResource(fluid.getFluid(), fluid.getComponentsPatch());
+        }
+
+        @Override
+        public long insert(ItemStack item, long count, boolean simulate) {
+            return insert(of(item), count, simulate);
+        }
+
+        @Override
+        public long extract(ItemStack item, long count, boolean simulate) {
+            return extract(of(item), count, simulate);
+        }
+
+        @Override
+        public long held(ItemStack item) {
+            return held(of(item));
+        }
+
+        @Override
+        public long insert(FluidStack fluid, long amount, boolean simulate) {
+            return insert(of(fluid), amount, simulate);
+        }
+
+        @Override
+        public long extract(FluidStack fluid, long amount, boolean simulate) {
+            return extract(of(fluid), amount, simulate);
+        }
+
+        @Override
+        public long held(FluidStack fluid) {
+            return held(of(fluid));
+        }
+
+        @Override
+        public List<ItemStack> items() {
+            return listing().items();
+        }
+
+        @Override
+        public List<FluidStack> fluids() {
+            return listing().fluids();
+        }
+    }
+}
