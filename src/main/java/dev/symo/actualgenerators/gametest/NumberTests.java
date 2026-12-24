@@ -301,7 +301,7 @@ public final class NumberTests {
      * writers in {@link Numbers} sees a line that goes past them. So this reads the compiled classes, the client's
      * too, which a server cannot load: every int, long, float or double among a line's arguments, in a piece of
      * literal text, in the text a method of a window gives back or in a box for typing has come through
-     * {@link Numbers}, however small it is today. HAZARD: a number made text and handed on through a variable or a
+     * {@link Numbers}, however small it is today, and a box for typing opens without marks. HAZARD: a number made text and handed on through a variable or a
      * String of one of our own methods is not seen (looked through by hand on 2026-12-24).
      */
     @GameTest(template = EMPTY)
@@ -339,14 +339,17 @@ public final class NumberTests {
             if (step instanceof MethodInsnNode call && isALine(call)) {
                 lines[0]++;
             }
+            AbstractInsnNode next = following(step);
+            if (step instanceof MethodInsnNode call && call.owner.equals(OWN + "Numbers") && !call.name.equals("unmarked") && fillsABox(next)) {
+                bare.add(read.sourceFile + ":" + line + " (a box for typing opens with marks in its number)");
+            }
             if (!isANumberLeftBare(step)) {
                 continue;
             }
-            AbstractInsnNode next = following(step);
             boolean argument = next != null && next.getOpcode() == Opcodes.AASTORE && isALine(consumer(next));
             boolean text = next instanceof MethodInsnNode call && call.desc.endsWith("Ljava/lang/String;)" + returned(call))
                     && isAComponent(call) && !call.name.startsWith("translatable") && !call.name.equals("tr");
-            boolean typed = next instanceof MethodInsnNode call && call.name.equals("setValue") && call.desc.equals("(Ljava/lang/String;)V");
+            boolean typed = fillsABox(next);
             boolean given = givesText && next != null && next.getOpcode() == Opcodes.ARETURN;
             if (argument || text || typed || given) {
                 bare.add(read.sourceFile + ":" + line);
@@ -359,6 +362,10 @@ public final class NumberTests {
     /** A call that makes a line out of a key and what goes into it: the game's own, or one of ours that hands it on. */
     private static boolean isALine(@Nullable MethodInsnNode call) {
         return call != null && call.desc.contains("[Ljava/lang/Object;)") && isAComponent(call);
+    }
+
+    private static boolean fillsABox(@Nullable AbstractInsnNode step) {
+        return step instanceof MethodInsnNode call && call.name.equals("setValue") && call.desc.equals("(Ljava/lang/String;)V");
     }
 
     private static boolean isAComponent(MethodInsnNode call) {
