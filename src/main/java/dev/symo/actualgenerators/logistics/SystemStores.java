@@ -1,0 +1,102 @@
+package dev.symo.actualgenerators.logistics;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
+
+/**
+ * The storage systems of the mods in the game, asked of whoever knows them, as {@link Chemicals} are:
+ * a class under {@code compat/} says so once at start, and the pads name no other mod.
+ */
+public final class SystemStores {
+    /** How old the list of what a system holds may be, in ticks: both mods make theirs anew each time they are asked. */
+    public static final int LISTED_FOR = 40;
+
+    private static final List<Source> SOURCES = new CopyOnWriteArrayList<>();
+    private static final Logger LOGGER = LogUtils.getLogger();
+    /** The ways in that broke. */
+    private static final Set<Object> MOVED = Collections.newSetFromMap(new WeakHashMap<>());
+    /** The last list of every system, for all the pads on it. The server's thread alone. */
+    private static final Map<Object, Listing> LISTINGS = new WeakHashMap<>();
+
+    private SystemStores() {
+    }
+
+    /** One mod's systems. */
+    @FunctionalInterface
+    public interface Source {
+        /**
+         * The system behind one face of a block, or null while the block is no way into one: asked
+         * for every send, so the supplier keeps what it found until the block changes.
+         */
+        Supplier<@Nullable SystemStore> behind(ServerLevel level, BlockPos pos, Direction side);
+    }
+
+    /** What a system held when it was last listed, one of each. */
+    public record Listing(List<ItemStack> items, List<FluidStack> fluids, long at) {
+    }
+
+    /** Asks this mod too, from now on. */
+    public static void ask(Source source) {
+        SOURCES.add(source);
+    }
+
+    /** Whether any mod in the game has such systems. */
+    static boolean present() {
+        return !SOURCES.isEmpty();
+    }
+
+    /** The system behind one face of a block, for a pad to keep; the first mod that has one there answers. */
+    static Supplier<@Nullable SystemStore> behind(ServerLevel level, BlockPos pos, Direction side) {
+        List<Supplier<@Nullable SystemStore>> asked = SOURCES.stream()
+                .<Supplier<@Nullable SystemStore>>map(source -> source.behind(level, pos, side)).toList();
+        return () -> {
+            for (Supplier<@Nullable SystemStore> each : asked) {
+                SystemStore system = MOVED.contains(each) ? null : asked(each);
+                if (system != null) {
+                    return system;
+                }
+            }
+            return null;
+        };
+    }
+
+    /** A mod that renamed what its class here asks for is not asked again, and its blocks are the plain stores they were. */
+    private static @Nullable SystemStore asked(Supplier<@Nullable SystemStore> way) {
+        try {
+            SystemStore system = way.get();
+            if (system != null) {
+                system.identity();
+            }
+            return system;
+        } catch (LinkageError moved) {
+            MOVED.add(way);
+            LOGGER.warn("A storage system could not be asked for its storage ({}): its Interfaces are plain blocks to the pads",
+                    way.getClass().getName(), moved);
+            return null;
+        }
+    }
+
+    /** The list of a system, made anew when it is older than {@link #LISTED_FOR}: one for all the pads that ask. */
+    public static Listing listing(Object system, long now, Supplier<Listing> fresh) {
+        Listing last = LISTINGS.get(system);
+        if (last == null || now < last.at || now - last.at >= LISTED_FOR) {
+            last = fresh.get();
+            LISTINGS.put(system, last);
+        }
+        return last;
+    }
+}

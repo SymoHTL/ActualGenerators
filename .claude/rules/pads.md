@@ -189,6 +189,13 @@ sends; Keep holds N in the target.
   only a part of a pattern and share a channel get it spread over them (a channel each is the way out, gate
   `PatternAltarTests.machinesWithAChannelEachAreNeverOneAltar`); a lone block of the highest priority on a channel of
   its own is taken for the core of two or more blocks that have none among them.
+- **A pad on a way into a storage system works on the system, not on that block's slots** (`SystemStores`, a
+  `SystemStore` a mod: `MeSystems`, `RefinedStorageCompat`, both named because Symo named them, 2026-12-24): in by
+  the system's rules, Keep counts all it holds, out only what an Allow entry names and never on a public network
+  (`PadFace.sourceItems`), two ways into one system are one store (`identity`). An ME Pattern Provider is no such way.
+  Never ask a system for its list more than once in `SystemStores.LISTED_FOR` ticks: AE2 adds it all up each time.
+  Chemicals go through the block's own slots. Gates: `SystemStoreTests`; `-Pcompat` only `SystemStoreCompatTests`.
+  Story: `knowledge/pads-on-storage-systems.md`.
 - **A part too big for one door of a structure is shared over its doors** (`Plan.shareOut`). Gate:
   `PatternAltarTests.aPartIsSharedOutOverTheDoorsOfOneMachine`.
 - **The ports of one standing multiblock of a mod we know are one machine, and two fluids need a tank each**
@@ -229,5 +236,5 @@ sends; Keep holds N in the target.
 
 HAZARD: the tests among the pack's real mods run only with `-Pcompat`, by hand; CI does not run them:
 `CompatTests`, `FtbChunksClaimTests`, `MekanismChemicalTests`, `ForeignStructureTests`,
-`ModernIndustrializationTests`, `DraconicEvolutionTests`, `EmpowererTests`, `BuildersToolTests`, `WrenchTests`. A CI job with `-Pcompat` would be the
+`ModernIndustrializationTests`, `DraconicEvolutionTests`, `EmpowererTests`, `SystemStoreCompatTests`, `BuildersToolTests`, `WrenchTests`. A CI job with `-Pcompat` would be the
 gate.

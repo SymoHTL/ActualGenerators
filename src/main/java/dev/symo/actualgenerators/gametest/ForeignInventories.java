@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.ChemicalStore;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.ForeignMachines;
+import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.logistics.WholePush;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -74,6 +75,7 @@ public final class ForeignInventories {
         event.registerItem(Capabilities.FluidHandler.ITEM,
                 (stack, context) -> Flask.isOne(stack) ? new Flask(stack) : null, STAND_IN);
         Chemicals.ask(new StandInChemicals());
+        SystemStores.ask((level, pos, side) -> () -> installed(level, pos, StandInSystem.WayIn.class));
         WholePush.ask(new ForeignMachines() {
             @Override
             public @Nullable BlockPos structureOf(Level level, BlockPos port) {

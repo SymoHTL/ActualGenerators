@@ -569,6 +569,24 @@ public record FilterContents(List<Entry> entries) {
         return found;
     }
 
+    /** Whether an Allow entry for Out names items at all: only then may a pad take from a whole system ({@link SystemStore}). */
+    public boolean namesItemsForOut() {
+        return entries.stream().anyMatch(entry -> entry.isItem() && entry.send() && !entry.blacklist());
+    }
+
+    public boolean namesFluidsForOut() {
+        return entries.stream().anyMatch(entry -> entry.isFluid() && entry.send() && !entry.blacklist());
+    }
+
+    /** Whether an item may leave because an Allow entry for Out names it, and not for want of one. */
+    public boolean namesForOut(ItemStack stack) {
+        return namesItemsForOut() && allowsItem(stack, false);
+    }
+
+    public boolean namesForOut(FluidStack fluid) {
+        return namesFluidsForOut() && allowsFluid(fluid, false);
+    }
+
     /** Whether the list for this direction lets an item through. */
     public boolean allowsItem(ItemStack stack, boolean receiving) {
         boolean anyWhitelisted = false;

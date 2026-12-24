@@ -41,7 +41,8 @@ pads' earlier picks (labels, the card, export and import) are `design/pad-config
    go on (the off hand, the card's paste, Import): 2026-12-12, "no you cant steal other players
    settings if you dont have access to their network".
 7. ~~Area link on the Config Card~~: **discarded** 2026-12-12 ("it required too much brain for
-   the avg minecraft player"). Not to be built.
+   the avg minecraft player"), and **back since 2026-12-24** ("i guess we add it again", on the Config
+   Card by his pick), as a run between two corners with a window: `pads-many-machines.md`, 1.
 8. **Crouch-use a Filter on a chest, a tank or a machine** adds every item and fluid in it as an
    EXACT entry, up to the filter's 64. **On a pad** it adds the pad's filter to the end of the
    held one (the filter under the view the pad's window last showed, else the pad's first set

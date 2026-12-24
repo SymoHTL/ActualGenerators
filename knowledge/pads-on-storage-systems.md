@@ -1,0 +1,47 @@
+# Pads on storage systems
+
+Symo, 2026-12-24: "if we put a pad on a thingy that is a AE2 or refined storage "ingest" block we should skip the
+buffer and directly tell them to add it based on their rules ofc (prio and all that)". For the other way he picked "Only
+what the filter allows". The design is `design/pads-many-machines.md`, 4; the rule is in `.claude/rules/pads.md`.
+
+## What was there before
+
+A pad saw an Interface as any other block, through its item handler: nine slots. What it put in lay there until the
+Interface's own tick handed it on, so a full buffer stopped a send while the system had room, and Keep counted nine slots
+that are empty most of the time (it never held anything back). Out saw only what the Interface was set to stock.
+
+AE2 also offers `ME_STORAGE` on the block. With something set to be stocked that is the nine slots again
+(`InterfaceLogic.getInventory` hands out its local storage), so the pads do not ask it: they take the grid from the
+Interface's node and its storage service. Refined Storage has no such capability; its network comes from the node.
+
+## The pieces
+
+- `SystemStore`: one system as the pads need it: put in, take out, how many, and a list of what there is. `identity()` is
+  the grid or the network's storage, so two Interfaces are known to be one store: no send from one to the other, one plan
+  for a pattern, one refusal a send.
+- `SystemStores`: who is asked (`ask`), and the shared list. A class of a mod that changed under us throws a
+  `LinkageError` once, is written down once and is not asked again: the pad falls back to the block's slots.
+- `SystemItems`, `SystemFluids`: the system dressed as the handler every mover already knows. Into it: empty slots, all of
+  them the same way in (one for a send, 81 for a pattern, since a plan seats every part in a slot of its own). Out of it:
+  a slot for every thing the filter names.
+- `SystemViews`: what one pad keeps of it. The match of filter against list is worked out again only when either changed.
+- `compat/ae2/MeSystems`, `compat/refinedstorage/RefinedStorageCompat`: the two mods. A third is one more class with a
+  `Source`, and a line where the mod is known to be loaded.
+
+## What bit, or would have
+
+- **AE2's list is expensive.** `getCachedInventory()` adds up every cell again when it is asked after a tick has ended. So
+  one list serves all pads of a system for 40 ticks, and "how many of this one thing" is a pretended extract. A thing that
+  arrives in the system for the first time can be up to 40 ticks late for an Out pad; the count of a thing on the list
+  is always live. Measured by `aSystemOfFiveThousandKindsIsListedOnceForAllItsPads` (its `[perf]` row).
+- **A system never runs out of the first thing.** A chest's first slot empties and the second has its turn. A million iron
+  do not empty, and gold behind it would never leave. Each send starts one thing further on, and looks at 256 at
+  most; with more named things the next send goes on behind them.
+- **What "everybody" may do.** On a public network anyone may set the filter of a pad, so an Allow entry there would open
+  the owner's whole system. Public pads keep to the Interface's own slots.
+- **A Pattern Provider must stay a block.** AE2 unlocks "Until primary crafting result is returned" when the result comes in
+  through the provider's own return slots. It is no `InterfaceLogicHost`, so nothing had to be written for that.
+- **Blocking** asks the system for the pattern's own things (`Busy.isIn`), not the list, which may be 40 ticks old.
+- **Chemicals** are in such a system only with an add-on (Applied Mekanistics, a Refined Storage one), and neither is in the
+  pack's test run. They go through the Interface's own slots as before; the way to do it is `Chemicals.ask`'s adapter
+  plus the add-on's key type.

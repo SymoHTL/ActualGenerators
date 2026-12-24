@@ -70,7 +70,7 @@ public final class LinkTransfer {
         PadChannel link = sender.link(channel, kind);
         return switch (kind) {
             case ITEM -> {
-                IItemHandler items = sender.targetItems();
+                IItemHandler items = sender.sourceItems(channel);
                 if (items == null) {
                     yield false;
                 }
@@ -81,7 +81,7 @@ public final class LinkTransfer {
                 yield carried > 0;
             }
             case FLUID -> {
-                IFluidHandler fluids = sender.targetFluids();
+                IFluidHandler fluids = sender.sourceFluids(channel);
                 if (fluids == null) {
                     yield false;
                 }
@@ -122,7 +122,7 @@ public final class LinkTransfer {
         };
     }
 
-    private static int clampToInt(long value) {
+    static int clampToInt(long value) {
         return (int) Math.clamp(value, 0, Integer.MAX_VALUE);
     }
 
@@ -184,7 +184,7 @@ public final class LinkTransfer {
                     IItemHandler handler = receiver.targetItems();
                     int arrived = REFUSED;
                     PadChannel link = null;
-                    if (handler != null) {
+                    if (handler != null && !SystemItems.areOne(source, handler)) {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // Only Out is held to an Amount and a tier: a receiver takes what the
                         // send carries, up to its filter and its Keep (Symo, 2026-12-19: "only
@@ -252,9 +252,18 @@ public final class LinkTransfer {
     private static final class Stock {
         private final Object2LongOpenCustomHashMap<ItemStack> held =
                 new Object2LongOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
+        /** A system knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
+        private final @Nullable SystemStore system;
+
+        private Stock(@Nullable SystemStore system) {
+            this.system = system;
+        }
 
         static Stock of(IItemHandler handler) {
-            Stock stock = new Stock();
+            if (handler instanceof SystemItems whole) {
+                return new Stock(whole.system());
+            }
+            Stock stock = new Stock(null);
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack inSlot = handler.getStackInSlot(slot);
                 if (!inSlot.isEmpty()) {
@@ -265,10 +274,13 @@ public final class LinkTransfer {
         }
 
         long of(ItemStack item) {
-            return held.getLong(item);
+            return system != null ? system.held(item) : held.getLong(item);
         }
 
         void add(ItemStack item, long count) {
+            if (system != null) {
+                return;
+            }
             if (held.containsKey(item)) {
                 held.addTo(item, count);
             } else {
@@ -470,7 +482,7 @@ public final class LinkTransfer {
                 continue;
             }
             shown = true;
-            if (heldEarlier(source, tank, held)) {
+            if (!(source instanceof SystemFluids) && heldEarlier(source, tank, held)) {
                 continue;
             }
             int moved = sendFluid(sender, distribution, source,
@@ -525,7 +537,7 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
-            if (handler == null) {
+            if (handler == null || SystemFluids.areOne(source, handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -972,6 +984,11 @@ public final class LinkTransfer {
      * split comes back to is asked for the whole of what it was promised, and answers for that.
      */
     private static boolean askedBefore(@Nullable LongSet asked, PadFace receiver, Turns turns) {
-        return asked != null && turns.took() == 0 && !asked.add(receiver.targetPos().asLong());
+        if (asked == null || turns.took() != 0) {
+            return false;
+        }
+        // Two ways into one system are one store to put into, wherever they stand.
+        SystemStore system = receiver.targetSystem();
+        return !asked.add(system == null ? receiver.targetPos().asLong() : System.identityHashCode(system.identity()));
     }
 }

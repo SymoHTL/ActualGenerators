@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.compat.ae2;
 
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.SystemStore;
+import dev.symo.actualgenerators.logistics.WholePush;
+import dev.symo.actualgenerators.registry.ModItems;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.implementations.blockentities.ICraftingMachine;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
@@ -11,9 +15,6 @@ import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.helpers.patternprovider.PatternProviderLogic;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
-import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.logistics.WholePush;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -163,6 +164,18 @@ final class PadCraftingMachine implements ICraftingMachine {
             public boolean holds(FluidStack fluid) {
                 AEFluidKey key = AEFluidKey.of(fluid);
                 return key != null && wanted.contains(key.dropSecondary());
+            }
+
+            /** By name and as it is now: a system's list is a moment old, and the pattern before this one went in since. */
+            @Override
+            public boolean isIn(SystemStore system) {
+                for (AEKey key : wanted) {
+                    if (key instanceof AEItemKey item && system.held(item.toStack()) > 0
+                            || key instanceof AEFluidKey fluid && system.held(fluid.toStack(1)) > 0) {
+                        return true;
+                    }
+                }
+                return false;
             }
         };
     }

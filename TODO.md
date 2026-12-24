@@ -3,6 +3,26 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## Pads for many machines (Symo, 2026-12-24)
+
+His words, to the comparison with the newest Logistics Network: "Many machines we need our own fix/way of doing
+that atleast at the same level as them / Filters match theirs or better / Overview add stuff if it doesnt degrade
+performance / Reach i like ours more / Items per tick, diamond / netherite, idk if anybody needs more than we do / 1 i
+think they have an area tool, i guess we add it again / 3 we definately need that [an amount to keep, per filter
+entry] / 4 no / 5 wdym they read the me system directly / 6 we can add that [sharing with an FTB team] / 7 we can add that
+[search and rename networks] / 8 wdym / also if we put a pad on a thingy that is a AE2 or refined storage "ingest" block
+we should skip the buffer and directly tell them to add it based on their rules ofc (prio and all that)".
+
+His picks after that: the area on the Config Card; paid from the inventory and the ME/RS system; out of a system only
+what the filter allows; "no patterns inside our mod". The whole design: `design/pads-many-machines.md`.
+
+- [ ] A, networks: search, rename, shared with an FTB team
+- [x] B, a pad on an AE2 or Refined Storage Interface works on the whole system (built 2026-12-24, the clicks are
+  under "In game, not yet seen"; its tests among the pack's mods wait until no client is open)
+- [ ] C, filters: mod, name, Keep, Amount and slots per entry, 270 entries
+- [ ] D, an area of machines gets its pads in one go, with the Config Card
+- [ ] E, the overview: live rates, a chart, a pad list that can be searched
+
 ## From the showroom, second look (Symo, 2026-12-24)
 
 His words, to the list of what was behind each bug and how it was fixed: "good thing i asked, 1 thats not a
@@ -879,6 +899,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **A pad on an ME Interface and on a Refined Storage Interface (2026-12-24)**. A chest with an Out pad, the
+      Interface with an In pad, one channel: the items show up in the terminal at once and never lie in the Interface's
+      nine slots; two drives with different priorities fill in the order AE2 says. Keep 100 on the In pad: it stops when
+      the whole system holds 100 of an item. Then the pad on the Interface on Out with a chest's pad on In: without a
+      filter nothing leaves but what the Interface itself stocks; with a filter that has an Allow entry for iron, iron
+      leaves the system. On a public network nothing leaves the system, filter or not.
 - [ ] **The even split (2026-12-23)**. Spawner Siphon, pads, Crystal Charger with the largest crystal in it: no siphon
       sits full while the charger is empty.
 - [ ] **AE2 into many single blocks (2026-12-24)**. The Draconic Evolution fusion setup: one network, the provider's

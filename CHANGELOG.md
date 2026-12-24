@@ -108,6 +108,11 @@ guide is in English.
   Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
   round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for
   the whole of it, the core's pad on the highest priority, Keep 1 on all of them. None of these mods is required.
+- A pad on an AE2 or Refined Storage Interface works on the whole system: what it brings goes
+  straight into the system by the system's own priorities, Keep counts everything the system
+  holds (Keep 64 stops at 64 in the whole system), and Out takes what the pad's filter allows
+  out of it. Without an Allow entry, and on public networks, it takes only what the Interface
+  stocks.
 
 ### World
 

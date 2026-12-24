@@ -237,6 +237,8 @@ public class PadFace {
     private @Nullable BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluidTarget;
     private @Nullable BlockCapabilityCache<IEnergyStorage, @Nullable Direction> energyTarget;
     private @Nullable Supplier<@Nullable ChemicalStore> chemicalTarget;
+    private @Nullable Supplier<@Nullable SystemStore> systemTarget;
+    private @Nullable SystemViews systemViews;
 
     /**
      * The block this pad was last seen on, and whether a block it stood on ever had anything
@@ -330,7 +332,63 @@ public class PadFace {
         return hostPos().relative(direction);
     }
 
+    /**
+     * What this pad puts items into: the slots of the block behind its face, or the whole system
+     * where that block is a way into one ({@link SystemStores}).
+     */
     public @Nullable IItemHandler targetItems() {
+        SystemViews system = system();
+        return system == null ? blockItems() : seen(system.itemsIn());
+    }
+
+    /** As {@link #targetItems}, with a slot for every part a pattern can have. */
+    @Nullable IItemHandler targetItemsForAPattern() {
+        SystemViews system = system();
+        return system == null ? blockItems() : seen(system.itemsForAPattern());
+    }
+
+    /**
+     * What this pad takes items out of on a channel: the slots of the block behind its face, and the
+     * whole system where that block is a way into one and the filter says what may leave it (Symo,
+     * 2026-12-24: "Only what the filter allows"). Without an Allow entry a pad would empty the
+     * system into a chest, and on a network that is everybody's anybody could write that entry.
+     */
+    @Nullable IItemHandler sourceItems(int channel) {
+        SystemViews system = system();
+        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.ITEM));
+        return filter == null || !filter.namesItemsForOut() || isEverybodys()
+                ? blockItems() : seen(system.itemsOut(channel, filter));
+    }
+
+    private boolean isEverybodys() {
+        return level() instanceof ServerLevel serverLevel
+                && LinkNetworkManager.get(serverLevel.getServer()).isShared(networkId);
+    }
+
+    /** The system the block behind this face is a way into, as this pad's sends see it; null for any other block. */
+    private @Nullable SystemViews system() {
+        if (!SystemStores.present() || !(level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (systemTarget == null) {
+            systemTarget = SystemStores.behind(serverLevel, targetPos(), direction.getOpposite());
+        }
+        SystemStore now = systemTarget.get();
+        if (now == null) {
+            systemViews = null;
+        } else if (systemViews == null || systemViews.system() != now) {
+            systemViews = new SystemViews(now);
+        }
+        return systemViews;
+    }
+
+    /** The system behind this face, or null for a block that is no way into one. */
+    @Nullable SystemStore targetSystem() {
+        SystemViews system = system();
+        return system == null ? null : system.system();
+    }
+
+    private @Nullable IItemHandler blockItems() {
         if (!(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
@@ -341,7 +399,27 @@ public class PadFace {
         return seen(itemTarget.getCapability());
     }
 
+    /** {@link #targetItems} for fluids. */
     public @Nullable IFluidHandler targetFluids() {
+        SystemViews system = system();
+        return system == null ? blockFluids() : seen(system.fluidsIn());
+    }
+
+    /** {@link #targetItemsForAPattern} for fluids. */
+    @Nullable IFluidHandler targetFluidsForAPattern() {
+        SystemViews system = system();
+        return system == null ? blockFluids() : seen(system.fluidsForAPattern());
+    }
+
+    /** {@link #sourceItems} for fluids. */
+    @Nullable IFluidHandler sourceFluids(int channel) {
+        SystemViews system = system();
+        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.FLUID));
+        return filter == null || !filter.namesFluidsForOut() || isEverybodys()
+                ? blockFluids() : seen(system.fluidsOut(channel, filter));
+    }
+
+    private @Nullable IFluidHandler blockFluids() {
         if (!(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
@@ -379,6 +457,8 @@ public class PadFace {
         fluidTarget = null;
         energyTarget = null;
         chemicalTarget = null;
+        systemTarget = null;
+        systemViews = null;
     }
 
     // ------------------------------------------------------------------ the block it stands on
@@ -693,25 +773,30 @@ public class PadFace {
                 BlockState state = level.getBlockState(target);
                 yield state.hasAnalogOutputSignal() ? state.getAnalogOutputSignal(level, target) : 0;
             }
-            case STOCK -> stockLevel(link);
+            case STOCK -> stockLevel(channel, link);
         };
     }
 
     /** A comparator's arithmetic over what the link's filter lets through: full at the link's number, one at the first. */
-    private int stockLevel(PadChannel link) {
-        IItemHandler handler = targetItems();
-        if (handler == null) {
-            return 0;
-        }
+    private int stockLevel(int channel, PadChannel link) {
         ItemStack filter = link.filter();
+        int full = link.keepAmount();
+        SystemViews system = system();
         long count = 0;
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (!stack.isEmpty() && FilterItem.allowsItem(filter, stack, true) && FilterItem.allowsItem(filter, stack, false)) {
-                count += stack.getCount();
+        if (system != null && FilterItem.contents(filter).namesItemsForOut() && !isEverybodys()) {
+            count = system.holdsOf(channel, FilterItem.contents(filter), Math.max(full, 1));
+        } else {
+            IItemHandler handler = blockItems();
+            if (handler == null) {
+                return 0;
+            }
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack stack = handler.getStackInSlot(slot);
+                if (!stack.isEmpty() && FilterItem.allowsItem(filter, stack, true) && FilterItem.allowsItem(filter, stack, false)) {
+                    count += stack.getCount();
+                }
             }
         }
-        int full = link.keepAmount();
         if (count <= 0) {
             return 0;
         }

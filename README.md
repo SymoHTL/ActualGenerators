@@ -439,6 +439,12 @@ it, the core's pad on the highest priority, Keep 1 on all of them. No block ther
 could hold every ingredient, so each gets as much as its Keep lets in. When the
 next craft goes in is up to AE2's Lock Crafting or its blocking mode.
 
+A pad on an ME Interface (AE2) or a Refined Storage Interface works on the whole
+system behind it: items and fluids go straight into the system by its own
+priorities, Keep counts all the system holds, and Out takes whatever the pad's
+filter allows without the Interface being set to stock it. With no Allow entry,
+and always on a public network, it takes only what the Interface stocks.
+
 A network has a name, a colour and a centre. Clicking an unlinked pad with the
 Linking Tool offers the networks that exist, or a name box for a new one; the
 tool remembers the last network it put a pad on, lists it first, framed, and

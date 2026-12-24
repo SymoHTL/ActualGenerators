@@ -192,7 +192,7 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
 // the classes directory), so an exclude that took one class too many would first show there.
 // And it needs no other mod: a class outside compat/ names no class of JEI, Jade, GuideME, AE2,
-// Modern Industrialization, Mekanism or spark, and names a class of compat/ only where it is one of the doors listed here, each of
+// Refined Storage, Modern Industrialization, Mekanism or spark, and names a class of compat/ only where it is one of the doors listed here, each of
 // which asks ModList first. The gametests without those mods (-Pbare) run a server, which
 // loads no screen; a screen that named JEI would first fail in a player's game without JEI.
 def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'appeng/', 'appeng.',
@@ -200,6 +200,7 @@ def otherMods = ['mezz/jei/', 'mezz.jei.', 'snownee/jade/', 'snownee.jade.', 'ap
                  // Not 'mekanism/' alone: our own compat/mekanism/ has that in its path.
                  'mekanism/api/', 'mekanism.api.', 'mekanism/common/', 'mekanism.common.',
                  'mekanism/client/', 'mekanism.client.',
+                 'com/refinedmods/', 'com.refinedmods.',
                  'blusunrize/', 'blusunrize.', 'rearth/oritech/', 'rearth.oritech.',
                  'igentuman/', 'igentuman.', 'advRocketry/', 'advRocketry.',
                  'com/brandon3055/', 'com.brandon3055.',
@@ -211,7 +212,8 @@ def compatDoors = [
                                                                      'dev/symo/actualgenerators/compat/oritech/OritechCompat',
                                                                      'dev/symo/actualgenerators/compat/nuclearcraft/NuclearCraftCompat',
                                                                      'dev/symo/actualgenerators/compat/advancedrocketry/AdvancedRocketryCompat',
-                                                                     'dev/symo/actualgenerators/compat/mekanism/MekanismCompat'],
+                                                                     'dev/symo/actualgenerators/compat/mekanism/MekanismCompat',
+                                                                     'dev/symo/actualgenerators/compat/refinedstorage/RefinedStorageCompat'],
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
@@ -1202,6 +1204,9 @@ dependencies {
     // AE2's crafting-machine hook (compat/ae2): the AE2 of the pack's list, compiled against and
     // never a dependency; the mod loads it only when AE2 is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('ae2:') }}"
+    // Refined Storage's Interface (compat/refinedstorage), the same way: a pad on one works on the
+    // whole network of that mod, only when it is there.
+    compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('refined-storage:') }}"
     // Modern Industrialization's multiblock hatches (compat/mi), the same way: a pattern pushed
     // through the pads asks which structure a hatch belongs to, only when that mod is there.
     compileOnly "maven.modrinth:${project.compat_mods.split(',').collect { it.trim() }.find { it.startsWith('modern-industrialization:') }}"

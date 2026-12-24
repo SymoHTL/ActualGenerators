@@ -13,7 +13,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 
 /**
  * One pad's part in one kind on one channel: what it does with the items, the fluids or the
@@ -490,6 +489,9 @@ public class PadChannel {
 
     /** In a long: a drawer's slot holds more than a stack and two of them more than an int. */
     private static long countOf(ItemStack stack, IItemHandler handler) {
+        if (handler instanceof SystemItems whole) {
+            return whole.system().held(stack);
+        }
         long held = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack inSlot = handler.getStackInSlot(slot);
@@ -501,6 +503,9 @@ public class PadChannel {
     }
 
     private static long amountOf(FluidStack fluid, IFluidHandler handler) {
+        if (handler instanceof SystemFluids whole) {
+            return whole.system().held(fluid);
+        }
         long held = 0;
         for (int tank = 0; tank < handler.getTanks(); tank++) {
             FluidStack inTank = handler.getFluidInTank(tank);
