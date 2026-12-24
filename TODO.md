@@ -51,7 +51,7 @@ machienes/multiblocks / 4 more stuff"
 - [ ] His to change in the three machines: what differs from the sheet (`design/new-machines.md`,
   section 6), the German names, the detail tiles of the new walls.
 - [x] None of it goes into FTB Continuum 2: "nono this doesnt go into continuum no new stuff there
-  only fixes" (2026-12-22). That pack's jar comes from the branch `continuum/fixes`.
+  only fixes" (2026-12-22). That pack's jar came from the branch `continuum/fixes`.
 - [x] 4a, "Build shopping list": the Build tab's tooltip lists every block the size set still
   takes, how many you carry of how many, green or red; on a Resize what the old walls give back
   counts as carried. Built 2026-12-22 (`knowledge/multiblocks.md`); untested in game.
@@ -113,113 +113,34 @@ machienes/multiblocks / 4 more stuff"
   FE (`design/battery-chemistries.md`, section 8, with the calls that are his to change). A world that
   has a config already keeps its old numbers for the three there were.
 
-## FTB Continuum 2 (Symo, 2026-12-20)
+## FTB Continuum 2 (Symo, 2026-12-20 to 23): over
 
-His words: "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be able to
-add it officially sadly but i still want to add my mod since i find it awesome, so after doing
-everything else on your todo you will prepare / check if my mod works greatly with the modpack
-then at the end you will propose balance changes based on the modpack (especially for the
-annhilation furnance since there is probably an easy way to get infinite obsidian)"
+His words of 2026-12-23: "dont worry about continuum anymore we stopped playing", and on 2026-12-24
+"Remove them (Recommended)" to the question whether its rules, its pack files and the build checks
+on them go. They are out of the repo; the last commit with them is 32338e0, the branch
+`continuum/fixes` stays. What was asked, picked and built for that pack is
+`design/continuum-2-balance.md`, what the runs among its mods showed `knowledge/pack-compat-run.md`.
+Everything still open that was about that pack alone (the calls inside its scripts, the proof run
+of its files, the clicks in its world) is closed with it.
 
-- [x] The mod at the pack's NeoForge 21.1.268, JEI 19.76.1.484, Jade 15.11.0 and GuideME
-  21.1.22: the plain run green (509), versions by `-P` overrides, nothing of the build moved.
-- [x] The compat run among the pack's mods: the rig mods at Continuum 2's versions and
-  thirty-eight more of its jars, 610 green (`knowledge/pack-compat-run.md`, "FTB Continuum 2").
-  Two tests of ours that assumed a bare game were put right (lava's hit, a recipe with no
-  type key).
-- [x] The whole server set, about 290 of the pack's mods, four runs (local, nothing of it
-  committed): the server comes up, all 610 tests run, no crash, 600 green in the last. The
-  ten reds by cause (`knowledge/pack-compat-run.md`, "The whole server set, once"): five are
-  the pack's era gate on AE2, three are Graveless keeping a dead player's things, one is FTB
-  Teams' kick of a player who is not online, and one is real: the End has skylight in this
-  pack, so a Tesla Array there is paid the overworld's rain and storm. An eleventh was the
-  rig's player looking the other way (rig put right, green since). One run of the four had
-  five more, a packet codec missing in Architectury: the pack's own, most likely a race
-  while the mods load.
-- [x] The pack's eras and the pads: "Remove its recipe (Recommended)" (2026-12-20). The pack
-  lets nothing cross between its three eras but through its own Time Vault and knows nothing
-  of the Logic Pads; with the Unbound Link Card a network of ours carried items, fluids and
-  energy across eras. The card's recipe is removed and the card hidden by the pack script
-  (`pack/continuum-2/kubejs/server_scripts/actualgenerators.js`); no new jar.
-- [x] An era for our items. His words of 2026-12-21: "what are the Era tags? like you
-  presented the stages nicely cant we map that to what the mods in the pack are already gated
-  to?", and on the three open points: "1 a, 2 a, 3a" (pads and what goes with them Modern
-  with an eye of ender in the pad's recipe; the Spawner Siphon Modern with one Modern
-  ingredient; the Tesla Array Future with a Draconium ingot). Built as a second pack script,
-  `pack/continuum-2/kubejs/server_scripts/actualgenerators_eras.js`: 24 items Prehistoric,
-  117 Modern, 2 Future, three recipes changed; no new jar for it
-  (`design/continuum-2-balance.md`, section 9; the run guide, section 6).
-- [ ] His to change in that script (the agent's calls inside his picks): the siphon's Modern
-  ingredient is two Blaze Rods; the array takes ONE Draconium Ingot; the Unbound Link Card
-  is Future. (The upgrades, the crusher and the Hydrostatic Generator were Prehistoric by
-  the agent's call until 2026-12-21; they are Modern since the entry below.)
-- [x] The pack's ladder. His words of 2026-12-21: "we need more fixes, our steel is way
-  easier, the resonance crusher is also broken (in terms of gating/easy access earlier) and
-  many things more i didnt even see yet". His picks: "No steel from ours", "With electricity
-  (Recommended)", "Follow MI's ladder (Recommended)", "All six off (Recommended)". Built
-  beside the jar: `actualgenerators_gates.js` (thirty recipes out, seven written again with
-  Modern Industrialization's hulls, its Cupronickel Coil and its Silicon Ingot), the data
-  pack `actualgenerators_no_ores`, thirteen era lines moved (11 / 130 / 2), the silicon line
-  of the materials fix put right, the build gate `checkThePackGatesFitTheMod`
-  (`design/continuum-2-balance.md`, section 11; the run guide, section 6). NOT RUN in a
-  server or a game.
-- [x] The crusher's gems, its bonus and the Hammer. His words of 2026-12-22: "remove diamond and emerald and set the bonus to 0, also remove hammer recepies".
-  Built beside the jar: `actualgenerators_gates.js` takes nineteen more recipes out (49:
-  the crusher's diamond and emerald ore, the Hammer's sixteen and the Hammer's own, the
-  Hammer hidden), Calcite Dust moved to the Modern list (10 / 131 / 2), the bonus as one
-  line of the server's config in the run guide (section 2, step 6b), the build gate reading
-  that nothing a removal made is left with no recipe (`design/continuum-2-balance.md`,
-  section 11, the addendum). NOT RUN in a server or a game.
+What it left that is not about that pack:
+
 - [x] AE2 patterns of items and fluids. His question of 2026-12-22: "1 thing i just notices we have
   passthourgh and good support for ae2 but what about recepies that hav eitems and fluids? (modern
   industrialization?)"; his pick "Yes, always one machine (Recommended)". The hatches of one
   standing Modern Industrialization multiblock are one machine to a pattern
   (`compat/mi/MiCompat`), and two fluids at one machine need an input tank each
-  (`design/pads-and-ae2-patterns.md`, the last section). Needs a new jar on the server.
-- [x] Another mod's multiblock with ports on separate blocks was still a machine a port. Looked up
-  and built the same day: 4c above.
-- [ ] His to change in the crusher and Hammer change (the agent's calls): the Hammer's own recipe out and the Hammer
-  hidden; Calcite Dust Modern; the crusher's other yields as they are (two dust a raw ore
-  against the pack's one and a half, redstone 8, lapis 12, quartz 2, coal 2).
-- [ ] His to change in the ladder fix (the agent's calls, section 11 there): one hull for
-  four casings; where the pack's part sits in each recipe; the hatches, upgrades and Wrench
-  Modern; the Crude Blast Furnace and Calcite Blend hidden and not removed; constantan and
-  aluminium still out of our Electric Blast Furnace; every FE figure as it was. (Calcite
-  Dust Prehistoric and the Hammer as it was: overtaken on 2026-12-22, the entry above.)
-- [ ] The in-game guide still gives the mod's own steel and tungsten recipes
-  (`crude-blast-furnace.md`, `electric-blast-furnace.md`, the crusher page's recipes for
-  iron dust), which the pack script takes out, and since 2026-12-22 the Hammer's page and
-  the crusher's gems. Only a new jar changes a guide page; his call
-  whether the guide says so for packs, or stays as it is.
-- [ ] The proof run of the pack files, owed since 2026-12-21 and not started while a game
-  ran on the PC: the whole server set at the pack's versions with the instance's
-  `config/ftbmaterials/` copied in, our unifier file, all four scripts and the data pack;
-  first without our unifier file to see the break red. Record which tests are red by design
-  (`knowledge/pack-compat-run.md`).
-- [ ] His call: the world's weather where a dimension has skylight and no rain (the End in
-  this pack): leave it, or pay only where the biome at the array has rain.
-- [x] The pack's KubeJS scripts, configs and datapacks, read off the instance he installed
-  ("i downloaded it through Curseforge"): `design/continuum-2-balance.md`, section 8.
-- [x] The balance proposal, his picks (`design/continuum-2-balance.md`, section 7). The
-  Annihilation Furnace: "C, but that has to be achieveable through a config / kubejs very
-  easily". Obsidian and crying obsidian go into the block tag the mod already had
-  (`actualgenerators:annihilation_refused`) by the pack script; no number changed, no new
-  jar. Seen working: a fifth whole-server-set run with the script in, the three tests that
-  burn obsidian and craft the card red with their own messages.
-- [x] "for all the stull i will have to apply to the server pack i want a VERY detailed
-  README/RUN_GUIDE": `pack/continuum-2/RUN_GUIDE.md`, the script beside it.
-- [ ] His: the jar and the script into the server and every client (the run guide's steps),
-  a first launch, the run guide's five checks, and the two hours without a crash of the
-  release list below.
-- [ ] His call: the cobblestone figure. Industrial Foregoing makes cobblestone for nothing in
-  the Modern era and the furnace pays 25,000 FE a block; the three config lines for a tenth
-  of everything are in the run guide, section 7.
+  (`design/pads-and-ae2-patterns.md`, the last section). The other mods' multiblocks: 4c above.
+- [ ] His call: the world's weather where a dimension has skylight and no rain (the End among the
+  mods of that pack): leave it, or pay only where the biome at the array has rain.
+- [ ] His call: the cobblestone figure. Industrial Foregoing makes cobblestone for nothing and the
+  Annihilation Furnace pays 25,000 FE a block of it.
 - [ ] His call (the acceptance judge on pull request 4, 2026-12-20): the Flux Coupler's
   switch wears the same power picture switched on and off, its colour saying which; the
   Crystal Charger's two-state button wears two. A second picture, or his word that the colour
   is enough.
-- [ ] His call: whether the build's versions and the jar's NeoForge floor move from Infinity
-  Legacy II's to Continuum 2's (the jar as built loads on 21.1.268; the floor is 21.1.236).
+- [ ] His call: whether the build's versions and the jar's NeoForge floor move up from Infinity
+  Legacy II's (the jar as built loads on 21.1.268; the floor is 21.1.236).
 
 ## His review of 2026-12-18, after the showroom client
 
@@ -1016,10 +937,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       beside a working Growth Chamber cracks. (7) Link a pad, then leave the network: one dull knock each, the second lower. (8) Set
       `machineVolume = 0` in `config/actualgenerators-client.toml`: the machines are silent, the Linking Tool is not. Say
       of each clip whether it annoys after five minutes: most run all day.
-- [ ] **The Wrench on other mods' blocks (2026-12-22; the FTB Continuum 2 fixes jar needs only the
-      server changed, the main line's jar every client too: its protocol is 4)**. With our
-      Wrench: a click on a Create Gearbox or an AE2 ME Drive turns it, a crouched click takes it down;
-      a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
+- [ ] **The Wrench on other mods' blocks (2026-12-22)**. With our Wrench: a click on a Create
+      Gearbox or an AE2 ME Drive turns it, a crouched click takes it down; a crouched click takes a Mekanism Energized Smelter or an Ender IO Fluid Tank down. With another
       mod's wrench (AE2's, Create's): a crouched click on a hatch of ours flips its IN or OUT toggle,
       as our Wrench does.
 - [ ] **The Wrench on our own machines (2026-12-22)**. A click on a Resonance Crusher turns it a quarter
@@ -1109,35 +1028,6 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       Chemical Reactor needs one pad with both kinds on. The same with an Immersive Engineering
       Mixer (sand, gravel, clay and water: a pad on its item side and one on its fluid input), an
       Oritech Refinery (two of its Machine Cores) or an Advanced Rocketry Chemical Reactor.
-- [ ] **FTB Continuum 2, the crusher and the Hammer (2026-12-22), NOT RUN anywhere**: with
-      the new `actualgenerators_gates.js` and `actualgenerators_eras.js` in the server and
-      `tunedBonusPermille = 0` in its `config/actualgenerators-server.toml`: the Hammer is
-      not listed in the recipe viewer and no dust has a recipe with one; the Resonance
-      Crusher has no recipe for diamond ore or emerald ore; 64 raw ore through a crusher
-      that says Tuned give exactly 128 dust; Refractory Bricks can be made with Modern
-      Industrialization's Calcite Dust; `/continuum2 era` on our Calcite Dust says Modern.
-- [ ] **FTB Continuum 2, the ladder fix (2026-12-21), NOT RUN anywhere**: with
-      `actualgenerators_gates.js`, the new `actualgenerators_eras.js`, the corrected unifier
-      file and unify script and the data pack `actualgenerators_no_ores` in the server and
-      the server restarted: the recipe viewer shows the Machine Casing with a Basic Machine
-      Hull in its top left corner, the Copper Heating Coil with a Cupronickel Coil, the
-      Geothermal Casing with an Advanced Machine Hull, the Extreme Temperature Casing with a
-      Turbo Machine Hull; the Crude Blast Furnace and the Calcite Blend are not listed; no
-      machine of ours makes steel, tungsten or silicon; `/continuum2 era` on a Resonance
-      Crusher says Modern; `/datapack list` names `actualgenerators_no_ores` and a chunk made
-      afterwards holds no ore of ours; `logs/kubejs/server.log` has no line starting
-      `actualgenerators_gates.js:`. A Crude Blast Furnace that stands, with iron dust and a
-      blend in its hatch, says "No recipe for this".
-- [ ] **FTB Continuum 2, the materials fix (2026-12-21), NOT RUN anywhere**: with
-      `config/ftbmaterials/unifier/actualgenerators.json` and `actualgenerators_unify.js` in the
-      server and the server restarted, the Resonance Crusher on raw iron gives Modern
-      Industrialization's Iron Dust, our own dusts and ingots are gone from the recipe viewer,
-      and an old dust of ours in a crafting grid becomes the pack's. Owed with it: the
-      whole-server-set run with the pack's `config/ftbmaterials/` copied in
-      (`knowledge/pack-compat-run.md`), not started while a game ran on the PC.
-- [ ] His to change in the materials fix (`design/continuum-2-balance.md`, section 10): every
-      material form and not only dusts; the eight ore blocks replaced in new chunks; the
-      one-for-one recipes; wolframite ore and Rock Salt left ours.
 
 - Built 2026-12-21 on his picks of 2026-12-20 (priority, the label's filter, German, the jar's
   name), none of it seen in a client:
@@ -1171,13 +1061,6 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
   - The same pad cut out with the Cut and Paste Gadget and not pasted: the banner in the
     other pads' windows goes down by one. Pasted somewhere else: it is counted once, and a
     blank Filter put into it takes the count to nought.
-  - In FTB Continuum 2 with both pack scripts in (the run guide's checks 5 and 6): with the
-    item in hand `/continuum2 era` says Prehistoric for Refractory Bricks, Modern for a Logic
-    Pad and
-    Future for a Tesla Array; the recipe viewer shows the pad with an Eye of Ender, the
-    Spawner Siphon with two Blaze Rods and the Tesla Array with a Draconium Ingot, one recipe
-    each; an AE2 network in the Prehistoric takes a Speed Upgrade and refuses a Logic Pad;
-    no item of another mod has lost its era.
 - After his review of 2026-12-18 (built 2026-12-19, none of it seen in a client):
   - Crystal Charger, fully fitted, a Darmstadtium Flux Crystal charging: the FE/t line is the
     charger's real draw, never a nine-digit negative; with the buffer empty it is 0 at once.

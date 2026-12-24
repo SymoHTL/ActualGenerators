@@ -14,9 +14,8 @@ paths:
   where datagen cannot reach (textures, custom geometry). After adding content run `runData`. Gate: the CI step
   "Generated resources are datagen's". `knowledge/datagen-drift.md`.
 - **A new item or block** gets, in the same commit: a recipe, English and German names, a line in a guide page's
-  `item_ids`, new lines in `frozen-ids.txt` (`-Pwriteids`), its line in `pack/continuum-2/not-in-this-pack.txt`, and a
-  texture written by one script. A block of ours is in `minecraft:mineable/pickaxe` by the loop in
-  `ModBlockTagsProvider`: without that tag nothing drops in survival.
+  `item_ids`, new lines in `frozen-ids.txt` (`-Pwriteids`), and a texture written by one script. A block of ours is in
+  `minecraft:mineable/pickaxe` by the loop in `ModBlockTagsProvider`: without that tag nothing drops in survival.
 - **Everything registered can be made by a survival player**, a walk from the ground up through recipes, machines and
   fluids; nothing is exempt. Gate: `CraftingTests.everythingTheModAddsCanBeMade`. **Every material of ours is used** by a
   recipe it does not come back from. Gate: `CraftingTests.everyMaterialOfOursIsUsed`. **A recipe gives nothing of ours

@@ -540,6 +540,10 @@ got as far as its tests" instead of a pass. With the pack's own versions beside 
 
 ## FTB Continuum 2 1.2.0 (2026-12-20)
 
+He stopped playing it on 2026-12-23. The files this section names under `pack/continuum-2/`, their rule
+file and their three build checks left the repo the day after; the last commit with them is 32338e0
+(`git show 32338e0:pack/continuum-2/RUN_GUIDE.md`). What the runs showed holds for any pack like it.
+
 Symo, 2026-12-20: "ok the pack i am going to play TOMORROW is FTB continuum 2, we will not be
 able to add it officially sadly but i still want to add my mod". The pack was not installed
 on the PC, so nothing here is read off an instance: the versions and file ids are the ones
@@ -720,7 +724,7 @@ recipe).
   names only blocks the pack has; the run guide says so beside the list.
 - The pack as installed (its era tags, its dimensions, what of ours waits for which era) is
   `design/continuum-2-balance.md`, section 8. How the jar and the script go into a server and
-  a client is `pack/continuum-2/RUN_GUIDE.md`.
+  a client is in its `RUN_GUIDE.md`.
 
 ### The whole server set on the polish branch (2026-12-21)
 
@@ -749,7 +753,7 @@ versions, "All 547" under `-Pbare` and in the default run.
 - **One unknown id drops a whole era tag, and that tag is the PACK'S**: every item the pack
   put into `ftb:era/modern` would lose its era with ours. The era script filters its ids
   through `Item.exists` and logs "no such item, left out of its era"; the build's gate
-  `checkThePackScriptGivesEveryItemOneEra` keeps the lists the mod's own.
+  `checkThePackScriptGivesEveryItemOneEra` kept the lists the mod's own.
 - In this server the era tags held our items only (the pack's datapack that fills them is
   not among the mods), so what the pack DOES with an item of each era was not seen.
 
@@ -775,8 +779,8 @@ which went into nothing: the first machine's steel could not be made into a Mach
 - The same goes for any pack config a mod reads its behaviour from: a run among the pack's
   JARS is not a run of the PACK. `design/continuum-2-balance.md` section 8 read the pack's
   KubeJS and era tags; `config/` was not walked.
-- The fix and its gate: `.claude/rules/continuum-2.md`; `design/continuum-2-balance.md`
-  section 10; how it goes into a server, `pack/continuum-2/RUN_GUIDE.md` section 6.
+- The fix: `design/continuum-2-balance.md` section 10; how it went into a server, section 6 of
+  the `RUN_GUIDE.md`.
 
 ### An era tag is not a gate: the pack's ladder and our steel (2026-12-21)
 
@@ -808,8 +812,8 @@ Casing, the Resonance Crusher and the Hydrostatic Generator into the Prehistoric
   Modern Industrialization's Silicon Ingot wherever the gem is taken or made. The materials
   fix of the same morning mapped our Silicon onto the dead gem.
 - The fix, his four picks and the calls inside them: `design/continuum-2-balance.md` section
-  11; the rule and its gate `checkThePackGatesFitTheMod`: `.claude/rules/continuum-2.md`;
-  how it goes into a server: `pack/continuum-2/RUN_GUIDE.md` section 6. NOT RUN in a server.
+  11; its gate was `checkThePackGatesFitTheMod`; how it went into a server: section 6 of the
+  `RUN_GUIDE.md`. NOT RUN in a server by us.
   With the gates script in a whole-server-set run, the tests that make our steel, tungsten
   or silicon, craft a casing out of bare steel or smelt a dust are red by design; which ones
   is not recorded yet.

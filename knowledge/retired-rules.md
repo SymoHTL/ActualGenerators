@@ -30,6 +30,7 @@ every quote and date, is in git: `git show 9a6a264:CLAUDE.md`.
 | 2026-12-23 | the tap's controller stands in the cap, the chamber's and the collider's one block above the floor | every controller sits in the lowest course, in the middle of the front; `multiblocks.md` |
 | 2026-12-23 | a part of a pattern is never split over two routes | never over two machines; over the doors of one it is; `logic-pads.md` |
 | 2026-12-23 | the rules, their stories and the list of standing gates in one CLAUDE.md of 165,000 bytes, loaded into every session (he asked for it to shrink) | a short CLAUDE.md, `.claude/rules/` loaded with the files they cover, stories here; gate `checkTheInstructionFilesStayTrue` |
+| 2026-12-24 | FTB Continuum 2 gets fixes only, from the branch `continuum/fixes`; a new item of ours gets a line in its `not-in-this-pack.txt`; the files for that pack are held against the mod by three build checks | nothing is made for that pack any more (his "dont worry about continuum anymore we stopped playing", and "Remove them" to the question whether its rules, files and checks go). The rule file, `pack/continuum-2/` and the checks `checkThePackScriptGivesEveryItemOneEra`, `checkThePackGatesFitTheMod` and `checkThePacksUnifierHasEveryMaterialOfOurs` are in git: `git show 32338e0:.claude/rules/continuum-2.md`; the last jar's branch stays |
 
 Two things the old file said that were already untrue when it was split: a "Crystal Resonator" among the
 generators (never built), and a v0.1 target of "2-3 early generators" (nine are built).
