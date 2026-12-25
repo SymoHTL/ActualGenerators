@@ -124,11 +124,19 @@ the centre.
 
 ## The overview
 
-Every network row in the picker ends in an eye. Click it and the network is laid out to read:
-whose it is and where its centre is; every channel that carries something, with how many loaded
-pads send and receive on it; every pad, with a dot for its reach (green in, red
-out, grey when its chunk is not loaded) and a letter and arrows per link in the channel's colour
-(I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
-line for the words, and a pad's label sits on its line. Click a pad or injector line and the block
-flashes red in the world for seven and a half seconds, through walls, tool in hand or not, so it can be found.
-Nothing in it changes anything, and looking joins nothing; Back is the picker.
+Every network row in the picker ends in an eye. Click it and the network is laid out in three tabs, under
+its name, its owner and its centre. Looking joins nothing; Back is the picker.
+
+- **Live** is what the network moves. Pick items, fluids or energy (chemicals too with Mekanism) and a channel, or all
+  channels. The rate is per tick, averaged over the last ten seconds; the chart has a column for every second and
+  holds two minutes; at the bottom are the things that move most, hover one for its rate. Counting starts when the window opens.
+- **Pads** is every pad on the network: the block it is on, its label or place, and a letter and
+  arrows per link in the channel's colour (I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door). The bar at
+  the front of the line is green in reach, red out of it and grey where the chunk is not loaded. Type in the box to find a
+  pad by its label, its block or its place.
+- **Injectors** is every injector, what it holds and what it pays a tick.
+
+Click a pad or injector line and the block flashes red in the world for seven and a half seconds, through walls, tool in
+hand or not. The button at the end of a pad's line opens that pad's own window from where you stand: the pad has to
+be loaded and in your dimension, and a claim that keeps you from the pad keeps you from its window. The network's line in that
+window leads back to the overview.

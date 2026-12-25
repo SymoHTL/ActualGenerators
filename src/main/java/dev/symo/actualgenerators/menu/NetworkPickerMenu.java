@@ -501,7 +501,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (overview == null || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
             }
-            NetworkOverviewMenu.open(serverPlayer, pos, face, returnToBlock, overview);
+            NetworkOverviewMenu.open(serverPlayer, pos, face, returnToBlock, overview, NetworkOverviewMenu.Tab.LIVE);
             return true;
         }
         int index = row(id, BUTTON_PICK_BASE, choices.size());

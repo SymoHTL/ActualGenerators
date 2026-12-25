@@ -11,22 +11,26 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Everything the overview window shows for one network, as of the moment the server looked:
- * whose it is, where its centre is, every pad on it (loaded or not), every injector and every
- * channel that carries something. A snapshot: it travels in the window's opening packet and is
- * never updated, since looking is all the window does.
+ * What the overview window says over its lists: whose the network is, where its centre is, how far
+ * its pads reach, how many pads and injectors are on it and which channels carry something. It
+ * rides the opening packet and is sent again when it is no longer what the window was told.
+ *
+ * <p>The pads are not in it. A network of two thousand is a list no one packet should hold, so
+ * they follow as {@link Row}s, a part a tick ({@code menu/NetworkOverviewMenu}).
  */
-public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManager.Access access,
-                              List<LinkNetworkManager.Member> members, ResourceKey<Level> home, Vec3 center,
-                              List<Pad> pads, List<Injector> injectors, List<Channel> channels) {
+public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManager.Access access, ResourceKey<Level> home,
+                              Vec3 center, LinkReach reach, int pads, int injectors, List<Channel> channels) {
     public static final NetworkOverview EMPTY = new NetworkOverview(new UUID(0, 0), "", 0,
-            new LinkNetworkManager.Access("", Sharing.PRIVATE, false), List.of(), Level.OVERWORLD, Vec3.ZERO, List.of(), List.of(), List.of());
+            new LinkNetworkManager.Access("", Sharing.PRIVATE, false), Level.OVERWORLD, Vec3.ZERO, LinkReach.NONE, 0, 0, List.of());
 
     private static final StreamCodec<ByteBuf, Vec3> VEC3_STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.DOUBLE, vec -> vec.x,
@@ -35,7 +39,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
             Vec3::new);
     private static final StreamCodec<ByteBuf, ResourceKey<Level>> DIMENSION_STREAM_CODEC =
             ResourceKey.streamCodec(Registries.DIMENSION);
-    private static final StreamCodec<ByteBuf, TransferKind> KIND_STREAM_CODEC =
+    public static final StreamCodec<ByteBuf, TransferKind> KIND_STREAM_CODEC =
             ByteBufCodecs.VAR_INT.map(TransferKind::byOrdinal, TransferKind::ordinal);
 
     // Ten fields: more than composite takes, so written out.
@@ -45,11 +49,11 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                 buffer.writeUtf(overview.name);
                 buffer.writeInt(overview.colour);
                 LinkNetworkManager.Access.STREAM_CODEC.encode(buffer, overview.access);
-                LinkNetworkManager.Member.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, overview.members);
                 DIMENSION_STREAM_CODEC.encode(buffer, overview.home);
                 VEC3_STREAM_CODEC.encode(buffer, overview.center);
-                Pad.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, overview.pads);
-                Injector.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, overview.injectors);
+                LinkReach.STREAM_CODEC.encode(buffer, overview.reach);
+                buffer.writeVarInt(overview.pads);
+                buffer.writeVarInt(overview.injectors);
                 Channel.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, overview.channels);
             },
             buffer -> new NetworkOverview(
@@ -57,11 +61,11 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                     buffer.readUtf(),
                     buffer.readInt(),
                     LinkNetworkManager.Access.STREAM_CODEC.decode(buffer),
-                    LinkNetworkManager.Member.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
                     DIMENSION_STREAM_CODEC.decode(buffer),
                     VEC3_STREAM_CODEC.decode(buffer),
-                    Pad.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
-                    Injector.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
+                    LinkReach.STREAM_CODEC.decode(buffer),
+                    buffer.readVarInt(),
+                    buffer.readVarInt(),
                     Channel.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer)));
 
     /** One link a pad has switched on: the channel, the kind, and which of its three switches are on. */
@@ -75,54 +79,84 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                 Link::new);
     }
 
-    /** One pad. An unloaded one is a position and a face, and nothing else is known of it. */
-    public record Pad(GlobalPos at, Direction face, boolean loaded, boolean inReach, LinkReach reach, List<Link> links,
+    /** One pad, and the block it is on. An unloaded one is a position and a face, and nothing else is known of it. */
+    public record Pad(GlobalPos at, Direction face, boolean loaded, boolean inReach, boolean paused, Block host, List<Link> links,
                       String label) {
-        /** Seven fields: one more than {@code composite} takes, so written out. */
-        public static final StreamCodec<ByteBuf, Pad> STREAM_CODEC = StreamCodec.of(
+        private static final StreamCodec<RegistryFriendlyByteBuf, Block> BLOCK_STREAM_CODEC =
+                ByteBufCodecs.registry(Registries.BLOCK);
+
+        /** Eight fields: more than {@code composite} takes, so written out. */
+        public static final StreamCodec<RegistryFriendlyByteBuf, Pad> STREAM_CODEC = StreamCodec.of(
                 (buffer, pad) -> {
                     GlobalPos.STREAM_CODEC.encode(buffer, pad.at);
                     Direction.STREAM_CODEC.encode(buffer, pad.face);
-                    buffer.writeBoolean(pad.loaded);
-                    buffer.writeBoolean(pad.inReach);
-                    LinkReach.STREAM_CODEC.encode(buffer, pad.reach);
+                    buffer.writeByte((pad.loaded ? 1 : 0) | (pad.inReach ? 2 : 0) | (pad.paused ? 4 : 0));
+                    BLOCK_STREAM_CODEC.encode(buffer, pad.host);
                     Link.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, pad.links);
                     ByteBufCodecs.STRING_UTF8.encode(buffer, pad.label);
                 },
-                buffer -> new Pad(
-                        GlobalPos.STREAM_CODEC.decode(buffer),
-                        Direction.STREAM_CODEC.decode(buffer),
-                        buffer.readBoolean(),
-                        buffer.readBoolean(),
-                        LinkReach.STREAM_CODEC.decode(buffer),
-                        Link.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
-                        ByteBufCodecs.STRING_UTF8.decode(buffer)));
+                buffer -> {
+                    GlobalPos at = GlobalPos.STREAM_CODEC.decode(buffer);
+                    Direction face = Direction.STREAM_CODEC.decode(buffer);
+                    int flags = buffer.readByte();
+                    return new Pad(at, face, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
+                            BLOCK_STREAM_CODEC.decode(buffer),
+                            Link.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
+                            ByteBufCodecs.STRING_UTF8.decode(buffer));
+                });
+
+        /** A pad whose chunk is away. */
+        public static Pad away(PadRef ref) {
+            return new Pad(ref.at(), ref.face(), false, false, false, Blocks.AIR, List.of(), "");
+        }
     }
 
-    /** One injector, with what it holds when it is loaded. */
-    public record Injector(GlobalPos at, boolean loaded, long stored, long capacity) {
+    /** One injector, with what it holds and what the last second's sends took out of it, when it is loaded. */
+    public record Injector(GlobalPos at, boolean loaded, long stored, long capacity, long paid) {
         public static final StreamCodec<ByteBuf, Injector> STREAM_CODEC = StreamCodec.composite(
                 GlobalPos.STREAM_CODEC, Injector::at,
                 ByteBufCodecs.BOOL, Injector::loaded,
                 ByteBufCodecs.VAR_LONG, Injector::stored,
                 ByteBufCodecs.VAR_LONG, Injector::capacity,
+                ByteBufCodecs.VAR_LONG, Injector::paid,
                 Injector::new);
     }
 
-    /**
-     * One channel that carries something: its kinds as a bitmask and how many loaded pads send
-     * and receive on it. How a send is spread is each sending pad's own and is not here.
-     */
-    public record Channel(int channel, int kinds, int senders, int receivers) {
+    /** One channel that carries something: its kinds as a bitmask, and what the network calls it, empty for nothing. */
+    public record Channel(int channel, int kinds, String name) {
         public static final StreamCodec<ByteBuf, Channel> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Channel::channel,
                 ByteBufCodecs.VAR_INT, Channel::kinds,
-                ByteBufCodecs.VAR_INT, Channel::senders,
-                ByteBufCodecs.VAR_INT, Channel::receivers,
+                ByteBufCodecs.STRING_UTF8, Channel::name,
                 Channel::new);
 
         public boolean carries(TransferKind kind) {
             return (kinds & ChannelSettings.bit(kind)) != 0;
         }
+
+        /**
+         * How many of the listed pads send and receive on this channel, of any kind it carries: a
+         * pad that does both is in both. Unloaded pads are in neither.
+         */
+        public Users users(Collection<Pad> pads) {
+            int senders = 0;
+            int receivers = 0;
+            for (Pad pad : pads) {
+                boolean sends = false;
+                boolean receives = false;
+                for (Link link : pad.links) {
+                    if (link.channel == channel) {
+                        sends |= PadLook.sends(link, carries(link.kind));
+                        receives |= PadLook.receives(link, carries(link.kind));
+                    }
+                }
+                senders += sends ? 1 : 0;
+                receivers += receives ? 1 : 0;
+            }
+            return new Users(senders, receivers);
+        }
+    }
+
+    public record Users(int senders, int receivers) {
     }
 }

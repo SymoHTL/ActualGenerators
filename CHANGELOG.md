@@ -99,6 +99,9 @@ guide is in English.
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
   and then out of your ME or Refined Storage system. The window says beforehand what it takes and how
   many pads would be out of reach, and Take Off removes them again.
+- The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
+  and by thing, with a chart of the last two minutes; every pad, with a search and a button that
+  opens the pad's window from where you stand; and what every injector pays.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.

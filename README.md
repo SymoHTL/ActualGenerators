@@ -454,8 +454,11 @@ Linking Tool offers the networks that exist, or a name box for a new one; the
 tool remembers the last network it put a pad on, lists it first, framed, and
 Enter puts the pad on it. A linked pad opens its own window, whose network line
 does the same and can leave.
-An eye on every row of that list opens the network's overview: its channels,
-every pad with its reach and its links, every injector and what it holds.
+An eye on every row of that list opens the network's overview: what it moves a
+tick, by channel and by thing, with a chart of the last two minutes; every pad
+with its block, its reach and its links, to search through and to open from
+there; every injector, what it holds and what it pays. It counts only
+while somebody has it open.
 A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
 of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams

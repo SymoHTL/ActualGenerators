@@ -154,6 +154,17 @@ public final class Icons {
             "...##....##...",
             ".....####.....");
 
+    /** An arrow out of a box: opens the window of the thing on the row. */
+    public static final Icon OPEN = new Icon("an arrow out of a box",
+            "####.####",
+            "#......##",
+            "#.....#.#",
+            "#....#..#",
+            "#...#....",
+            "#.......#",
+            "#.......#",
+            "#########");
+
     /** A pickaxe: a Block Shifter that breaks. */
     public static final Icon BREAK = new Icon("a pickaxe",
             "..#######..",

@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -470,10 +471,11 @@ public final class PadChemicalTests {
         LinkNetworkManager loaded = LinkNetworkManager.load(manager.save(new CompoundTag(), registries), registries);
         helper.assertTrue(loaded.channelCarries(network, ITEMS, TransferKind.CHEMICAL), "the channel still carries chemicals");
         var overview = manager.overview(network);
+        List<NetworkOverview.Pad> pads = manager.pads(network).stream().map(ref -> manager.overviewPad(network, ref)).toList();
         helper.assertTrue(overview != null && overview.channels().getFirst().carries(TransferKind.CHEMICAL)
-                        && overview.channels().getFirst().senders() == 1 && overview.channels().getFirst().receivers() == 1,
+                        && overview.channels().getFirst().users(pads).equals(new NetworkOverview.Users(1, 1)),
                 "and the overview has a sender and a receiver on it");
-        helper.assertValueEqual(overview.pads().stream()
+        helper.assertValueEqual(pads.stream()
                         .filter(pad -> pad.links().stream().anyMatch(link -> link.kind() == TransferKind.CHEMICAL)).count(), 2L,
                 "pads whose row in the overview shows the chemicals' link");
         helper.succeed();
