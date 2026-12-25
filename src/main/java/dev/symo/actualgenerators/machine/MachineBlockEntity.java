@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.machine;
 
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,6 +24,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -31,10 +33,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
-import net.neoforged.neoforge.fluids.FluidStack;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * The chassis every machine and generator in the mod is built on.
@@ -1280,7 +1281,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         saveAdditional(tag, registries);
-        return tag;
+        return ClientTag.fitted(tag);
     }
 
     @Override

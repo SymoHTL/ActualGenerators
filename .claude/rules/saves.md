@@ -55,6 +55,10 @@ paths:
   `checkPayloadsFindTheirWindowThroughModNetwork`,
   `LogicPadTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`,
   `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`.
+- **What a block tells clients fits what a client reads of one block, 2 MiB** (`ClientTag.fitted` in every `getUpdateTag`; a pad
+  tells no Filters at all): it goes with the chunk, so one block over it throws out whoever comes near, again at each
+  login. Gates in `ClientTagTests`: `whateverLiesInABlockAClientCanReadItsChunk` (every block of ours, full),
+  `onlyTheBiggestIsLeftOutOfWhatAClientIsTold`.
 - **A changed wire form raises the protocol version** in `ModNetwork` (now "6"): a stream codec of a component or a
   payload, or a window's container data. HAZARD: no gate; a frozen list of the wire forms would be one.
 

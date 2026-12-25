@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -62,11 +63,6 @@ public record PadSnapshot(CompoundTag tag) {
     public static final int MAX_TEXT = 1 << 20;
     /** The longest text Export hands out and Import sends back: a character is four of those bytes at worst. */
     public static final int LONGEST_TEXT = MAX_TEXT / 4;
-    /**
-     * How big the settings on a card may be, as {@link CompoundTag#sizeInBytes} counts: a card goes to everybody who sees it, and
-     * a client that is sent 2 MiB of such a tag is thrown out.
-     */
-    private static final int BIGGEST_ON_A_CARD = 3 << 19;
 
     private static final String KEY_LABEL = "Label";
     private static final String KEY_NETWORK = "Network";
@@ -240,8 +236,9 @@ public record PadSnapshot(CompoundTag tag) {
         return new PadSnapshot(tag);
     }
 
+    /** A card goes to everybody who sees it, so it holds no more than a client can read. */
     public boolean fitsOnACard() {
-        return tag.sizeInBytes() <= BIGGEST_ON_A_CARD;
+        return ClientTag.fits(tag);
     }
 
     /** The clipboard form. */

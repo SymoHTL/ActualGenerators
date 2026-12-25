@@ -132,7 +132,8 @@ its name, its owner and its centre. Looking joins nothing; Back is the picker.
   holds two minutes; at the bottom are the things that move most, hover one for its rate. Counting starts when the window opens.
 - **Pads** is every pad on the network: the block it is on, its label or place, and a letter and
   arrows per link in the channel's colour (I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door). The bar at
-  the front of the line is green in reach, red out of it and grey where the chunk is not loaded. Type in the box to find a
+  the front of the line is green in reach, red out of it and grey where the chunk is not loaded. "System off" stands
+  there for a pad on an ME or Refined Storage system without power or a channel. Type in the box to find a
   pad by its label, its block or its place.
 - **Injectors** is every injector, what it holds and what it pays a tick.
 

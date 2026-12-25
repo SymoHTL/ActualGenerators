@@ -23,7 +23,7 @@ their gates: `.claude/rules/pad-filters.md`. The window's shape before that: `kn
 ## What a filter of 270 entries costs
 
 Asked about 1.513 items one after another (the `[perf]` row of
-`FilterTermsTests.aFullFilterIsReadOnceForEachKindOfThing`): about 31 microseconds an item the first time, about 0,35 after
+`FilterTermsTests.aFullFilterIsReadOnceForEachKindOfThing`): 31 to 55 microseconds an item the first time, 0.3 to 0.4 after
 that. A pad asks the same few items over and over, so after its first pass 270 entries cost what three do. What a thing
 carries itself (a name, wear, an enchantment) is no kind: those are held against the entries each time, and of the entries only
 against the ones its kind could match.
@@ -79,6 +79,12 @@ left 56 pixels for the name.
 - A mutation that stays green can be a bug in the code and not in the test: sending `send` in place of `push` was not
   noticed because `Entry.equals` did not compare Push (2026-12-25). In the game that would have been a button whose mark
   never changes, since a stack that equals the old one is not sent again.
+- **A block that tells clients all it holds can lock a chunk.** Until 2026-12-25 a pad sent its Filters with its chunk. A client
+  reads 2 MiB of one block; thirteen full Filters of long names on the pads of one block are over it, and whoever comes near is
+  thrown out, again each time they join. Nothing a client draws asks for them, and an open window gets its slots from the menu, so
+  they are not sent any more. Found by the acceptance judge reading the code. The machines had it too, with a heavy enough
+  thing in a slot (a box full of written books in an input hatch): `ClientTag.fitted` leaves the biggest part out there. Red
+  on nearly every block of ours with a slot before the fix.
 - **A text that can grow past its packet throws the player out.** A slot list is written anew from what was typed ("1,3,5,7..."), so
   a short box could give a long text; over 256 letters it is refused now, as a typing mistake is. And the box took 64 letters while an
   entry held 256: opened and left, it cut the entry short. Both lengths come from one place since 2026-12-25.

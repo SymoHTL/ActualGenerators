@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
@@ -1122,9 +1123,13 @@ public class PadFace {
         }
     }
 
-    /** The save, with what the pad looks like beside it: what a client is sent. */
+    /**
+     * What a client is sent: the save, with what the pad looks like beside it and without its Filters. Sixty-four full ones a
+     * pad are more than a client can read of one block ({@link ClientTag}), nothing it draws asks for them, and an open window is
+     * told of its slots by itself.
+     */
     CompoundTag saveForClients(HolderLookup.Provider registries) {
-        CompoundTag tag = save(registries);
+        CompoundTag tag = saveWithoutFilters(registries);
         tag.putLong(KEY_LOOK, PadLook.of(this).packed());
         return tag;
     }
@@ -1221,6 +1226,12 @@ public class PadFace {
     // ------------------------------------------------------------------ persistence
 
     public CompoundTag save(HolderLookup.Provider registries) {
+        CompoundTag tag = saveWithoutFilters(registries);
+        tag.put(KEY_FILTERS, filters.serializeNBT(registries));
+        return tag;
+    }
+
+    private CompoundTag saveWithoutFilters(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putByte(KEY_FACE, (byte) direction.get3DDataValue());
         if (placer != null) {
@@ -1269,7 +1280,6 @@ public class PadFace {
         }
         tag.put(KEY_CHANNELS, list);
         tag.put(KEY_UPGRADES, upgrades.serializeNBT(registries));
-        tag.put(KEY_FILTERS, filters.serializeNBT(registries));
         return tag;
     }
 

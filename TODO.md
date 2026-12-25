@@ -937,7 +937,8 @@ is turned away when it joins.
       type "mine", Minecraft is first, Enter picks it. Name: type `*_ingot`, the page shows the ingots it finds. More on an
       item entry: Keep 64 for coal, a second entry with Keep 16 for redstone, the filter in an In pad on a chest: it
       stops at 64 coal and 16 redstone. Slots `1-9`: things go into the first row of the chest only. A tag entry with
-      Durability 0 to 10 on an Out pad: only the worn out tools leave. Click Enchanted left and right: it goes on and
+      Durability 0 to 10 on an Out pad: only the worn out tools leave. Leave the world, join again and open that pad: the
+      filter lies in its slot and its tooltip counts its entries as before. Click Enchanted left and right: it goes on and
       back. In German every caption fits.
 - [ ] **Push on a filter's entry (2026-12-25)**. A filter's list: the name on the first line, under it Allow or Block and
       In, Out, Push, green where the entry counts. On an entry's page the buttons NBT, In, Out, Push, Allow stand in
