@@ -79,18 +79,21 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                 Link::new);
     }
 
-    /** One pad, and the block it is on. An unloaded one is a position and a face, and nothing else is known of it. */
-    public record Pad(GlobalPos at, Direction face, boolean loaded, boolean inReach, boolean paused, Block host, List<Link> links,
-                      String label) {
+    /**
+     * One pad, and the block it is on; {@code systemOff} for one on a way into a storage system that takes nothing at the
+     * moment. An unloaded one is a position and a face, and nothing else is known of it.
+     */
+    public record Pad(GlobalPos at, Direction face, boolean loaded, boolean inReach, boolean paused, boolean systemOff, Block host,
+                      List<Link> links, String label) {
         private static final StreamCodec<RegistryFriendlyByteBuf, Block> BLOCK_STREAM_CODEC =
                 ByteBufCodecs.registry(Registries.BLOCK);
 
-        /** Eight fields: more than {@code composite} takes, so written out. */
+        /** Nine fields: more than {@code composite} takes, so written out. */
         public static final StreamCodec<RegistryFriendlyByteBuf, Pad> STREAM_CODEC = StreamCodec.of(
                 (buffer, pad) -> {
                     GlobalPos.STREAM_CODEC.encode(buffer, pad.at);
                     Direction.STREAM_CODEC.encode(buffer, pad.face);
-                    buffer.writeByte((pad.loaded ? 1 : 0) | (pad.inReach ? 2 : 0) | (pad.paused ? 4 : 0));
+                    buffer.writeByte((pad.loaded ? 1 : 0) | (pad.inReach ? 2 : 0) | (pad.paused ? 4 : 0) | (pad.systemOff ? 8 : 0));
                     BLOCK_STREAM_CODEC.encode(buffer, pad.host);
                     Link.STREAM_CODEC.apply(ByteBufCodecs.list()).encode(buffer, pad.links);
                     ByteBufCodecs.STRING_UTF8.encode(buffer, pad.label);
@@ -99,7 +102,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                     GlobalPos at = GlobalPos.STREAM_CODEC.decode(buffer);
                     Direction face = Direction.STREAM_CODEC.decode(buffer);
                     int flags = buffer.readByte();
-                    return new Pad(at, face, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0,
+                    return new Pad(at, face, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0, (flags & 8) != 0,
                             BLOCK_STREAM_CODEC.decode(buffer),
                             Link.STREAM_CODEC.apply(ByteBufCodecs.list()).decode(buffer),
                             ByteBufCodecs.STRING_UTF8.decode(buffer));
@@ -107,7 +110,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
 
         /** A pad whose chunk is away. */
         public static Pad away(PadRef ref) {
-            return new Pad(ref.at(), ref.face(), false, false, false, Blocks.AIR, List.of(), "");
+            return new Pad(ref.at(), ref.face(), false, false, false, false, Blocks.AIR, List.of(), "");
         }
     }
 

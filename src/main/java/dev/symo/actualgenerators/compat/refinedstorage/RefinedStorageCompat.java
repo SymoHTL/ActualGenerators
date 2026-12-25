@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.compat.refinedstorage;
 
+import dev.symo.actualgenerators.logistics.SystemStore;
+import dev.symo.actualgenerators.logistics.SystemStores;
 import com.refinedmods.refinedstorage.api.core.Action;
 import com.refinedmods.refinedstorage.api.network.Network;
 import com.refinedmods.refinedstorage.api.network.impl.node.iface.InterfaceNetworkNode;
@@ -13,8 +15,8 @@ import com.refinedmods.refinedstorage.common.api.support.network.NetworkNodeCont
 import com.refinedmods.refinedstorage.common.support.resource.FluidResource;
 import com.refinedmods.refinedstorage.common.support.resource.ItemResource;
 import com.refinedmods.refinedstorage.neoforge.api.RefinedStorageNeoForgeApi;
-import dev.symo.actualgenerators.logistics.SystemStore;
-import dev.symo.actualgenerators.logistics.SystemStores;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -88,6 +90,11 @@ public final class RefinedStorageCompat implements SystemStores.Source {
             return storage == null ? this : storage;
         }
 
+        @Override
+        public boolean on() {
+            return storage() != null;
+        }
+
         private long insert(ResourceKey what, long amount, boolean simulate) {
             StorageNetworkComponent storage = storage();
             return storage == null || amount <= 0 ? 0 : storage.insert(what, amount, simulate ? Action.SIMULATE : Action.EXECUTE, actor);
@@ -103,22 +110,25 @@ public final class RefinedStorageCompat implements SystemStores.Source {
             return storage == null ? 0 : storage.get(what);
         }
 
-        private SystemStores.Listing listing() {
+        @Override
+        public SystemStores.Listing listed() {
             StorageNetworkComponent storage = storage();
             if (storage == null) {
-                return new SystemStores.Listing(List.of(), List.of(), 0);
+                return SystemStores.Listing.NOTHING;
             }
             return SystemStores.listing(storage, level.getGameTime(), () -> {
                 List<ItemStack> items = new ArrayList<>();
+                LongList counts = new LongArrayList();
                 List<FluidStack> fluids = new ArrayList<>();
                 for (ResourceAmount each : storage.getAll()) {
                     if (each.resource() instanceof ItemResource item) {
                         items.add(item.toItemStack());
+                        counts.add(each.amount());
                     } else if (each.resource() instanceof FluidResource fluid) {
                         fluids.add(new FluidStack(fluid.fluid().builtInRegistryHolder(), 1, fluid.components()));
                     }
                 }
-                return new SystemStores.Listing(items, fluids, level.getGameTime());
+                return new SystemStores.Listing(items, counts.toLongArray(), fluids, level.getGameTime());
             });
         }
 
@@ -158,16 +168,6 @@ public final class RefinedStorageCompat implements SystemStores.Source {
         @Override
         public long held(FluidStack fluid) {
             return held(of(fluid));
-        }
-
-        @Override
-        public List<ItemStack> items() {
-            return listing().items();
-        }
-
-        @Override
-        public List<FluidStack> fluids() {
-            return listing().fluids();
         }
     }
 }

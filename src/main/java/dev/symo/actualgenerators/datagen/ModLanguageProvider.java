@@ -932,7 +932,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.data", "Data");
         add("gui.actualgenerators.filter.entry.data.placeholder", "No data on this entry. Type components here and Apply.");
         add("gui.actualgenerators.filter.entry.data.apply", "Apply");
-        add("gui.actualgenerators.filter.entry.data.apply.tip", "Click: the text becomes the entry's data, and Match goes on");
+        add("gui.actualgenerators.filter.entry.data.apply.tip", "Click: the text becomes the entry's data, and NBT goes on");
         add("gui.actualgenerators.filter.entry.data.applied", "Applied");
         add("gui.actualgenerators.filter.entry.data.bad", "Not applied: %s");
         add("gui.actualgenerators.filter.marks", "%s, for %s");
@@ -1059,7 +1059,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.link.sends", "sends");
         add("gui.actualgenerators.overview.link.receives", "receives");
         add("gui.actualgenerators.overview.link.door", "door");
-        add("gui.actualgenerators.overview.injectors.none", "No injector: nothing moves");
+        add("gui.actualgenerators.overview.injectors.none", "No injector: pads send nothing");
+        add("gui.actualgenerators.overview.injectors.none.list", "None: pads send only energy");
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Centre %s %s %s");
@@ -1087,7 +1088,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.pads.none", "No pads yet");
         add("gui.actualgenerators.overview.pad.out.short", "Out of reach");
         add("gui.actualgenerators.overview.pad.paused", "Paused");
-        add("gui.actualgenerators.overview.injectors.flat", "Injectors empty: nothing moves");
+        add("gui.actualgenerators.overview.pad.system.off", "System off");
+        add("gui.actualgenerators.overview.pad.system.off.tip", "The storage system behind it has no power or no channel");
+        add("gui.actualgenerators.overview.injectors.flat", "No power: pads send nothing");
         add("gui.actualgenerators.overview.injector.pays", "pays %s FE/t");
         add("gui.actualgenerators.overview.injector.pays.tip", "What sending costs it, averaged over the last second");
         add("gui.actualgenerators.overview.open", "Open this pad's window");
@@ -1111,6 +1114,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.hint", "Click: apply the setup on the clipboard to this pad");
         add("gui.actualgenerators.link.export.done", "Pad setup copied to the clipboard");
+        add("gui.actualgenerators.link.too_big", "This pad's filters are too big to copy");
         add("gui.actualgenerators.link.import.bad", "The clipboard does not hold a pad setup");
         add("gui.actualgenerators.link.import.done", "Pad setup applied");
         add("gui.actualgenerators.link.settings_locked", "Settings from a network that is not yours: nothing changed");

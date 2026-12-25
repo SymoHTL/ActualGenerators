@@ -313,6 +313,75 @@ public final class FilterTermsTests {
         helper.succeed();
     }
 
+    /** What an entry holds at its longest goes through the box it is typed into and comes out as it was, whichever box. */
+    @GameTest(template = EMPTY)
+    public static void theLongestAnEntryHoldsGoesThroughItsBox(GameTestHelper helper) {
+        FilterThings things = new FilterThings();
+        Entry entry = Entry.ofTag(Tags.Items.INGOTS.location());
+        StringBuilder slots = new StringBuilder();
+        for (int slot = 1000; slots.length() + 6 <= SlotList.LONGEST; slot += 2) {
+            slots.append(slots.isEmpty() ? "" : ", ").append(slot);
+        }
+        Map<Term, List<String>> longest = new java.util.EnumMap<>(Map.of(
+                Term.KEEP, List.of(Integer.toString(FilterTerms.HIGHEST)), Term.AMOUNT, List.of(Integer.toString(FilterTerms.HIGHEST)),
+                Term.SLOTS, List.of(slots.toString()), Term.NAME, List.of("n".repeat(NamePattern.LONGEST)),
+                Term.MOD, net.neoforged.fml.ModList.get().getMods().stream().map(net.neoforged.neoforgespi.language.IModInfo::getModId).toList(),
+                Term.FROM, List.of("100"), Term.TO, List.of("0")));
+        List<String> wrong = new ArrayList<>();
+        for (Term term : Term.values()) {
+            if (!term.isTyped()) {
+                continue;
+            }
+            for (String typed : longest.get(term)) {
+                Entry held = FilterTermsLayout.typed(term, typed, entry, things);
+                if (held == null) {
+                    // A mod without a thing of its own cannot be asked for.
+                    if (term != Term.MOD) {
+                        wrong.add(term + " does not take " + typed);
+                    }
+                    continue;
+                }
+                for (boolean typing : new boolean[]{true, false}) {
+                    String shown = FilterTermsLayout.written(term, held.terms(), typing);
+                    String kept = shown.substring(0, Math.min(shown.length(), FilterTermsLayout.longest(term)));
+                    if (!held.equals(FilterTermsLayout.typed(term, kept, held, things))) {
+                        wrong.add(term + " of " + shown.length() + " characters comes back as another");
+                    }
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " boxes cut what is in them: " + wrong);
+        helper.assertTrue(slots.length() > SlotList.LONGEST - 6, "the rig: a list of slots about as long as one may be, " + slots.length());
+        helper.succeed();
+    }
+
+    /** A list of slots that takes more to write than one may is no list, typed, saved or sent: 32.767 characters throw a client out. */
+    @GameTest(template = EMPTY)
+    public static void aListOfSlotsIsNeverTooLongToSend(GameTestHelper helper) {
+        StringBuilder every = new StringBuilder();
+        for (int slot = 1; slot <= SlotList.HIGHEST; slot += 2) {
+            every.append(every.isEmpty() ? "" : ",").append(slot);
+        }
+        helper.assertTrue(SlotList.parse(every.toString()) == null, "every other slot of 9.999 is refused in its box");
+        helper.assertValueEqual(SlotList.parse("1-" + SlotList.HIGHEST).text(), "1-" + SlotList.HIGHEST, "a long list that is short to write");
+        Entry entry = Entry.ofTag(Tags.Items.INGOTS.location());
+        Tag saved = Entry.CODEC.encodeStart(NbtOps.INSTANCE, entry.withTerms(entry.terms().withSlots(SlotList.parse("1, 3")))).getOrThrow();
+        Tag longer = replaced(saved, "1, 3", every.toString());
+        helper.assertTrue(!longer.equals(saved), "the rig: the slots are in the save as they are written: " + saved);
+        Entry read = Entry.CODEC.parse(NbtOps.INSTANCE, longer).getOrThrow();
+        helper.assertTrue(read.terms().slots().isAll(), "a save that says so names no slot");
+        helper.succeed();
+    }
+
+    private static Tag replaced(Tag tag, String text, String by) {
+        if (tag instanceof CompoundTag compound) {
+            CompoundTag changed = new CompoundTag();
+            compound.getAllKeys().forEach(key -> changed.put(key, replaced(compound.get(key), text, by)));
+            return changed;
+        }
+        return tag.getAsString().equals(text) ? net.minecraft.nbt.StringTag.valueOf(by) : tag;
+    }
+
     /** A box stands on an entry's page only where it says something about that entry. */
     @GameTest(template = EMPTY)
     public static void anEntrysPageHasTheBoxesThatSaySomethingAboutIt(GameTestHelper helper) {

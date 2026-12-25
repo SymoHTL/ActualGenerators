@@ -23,7 +23,7 @@ final class SystemViews {
     private final SystemFluids fluidsForAPattern;
     private final Out<?>[] itemsOut = new Out<?>[PadFace.CHANNELS];
     private final Out<?>[] fluidsOut = new Out<?>[PadFace.CHANNELS];
-    private final Out<?>[] itemsSensed = new Out<?>[PadFace.CHANNELS];
+    private final Stock[] stocks = new Stock[PadFace.CHANNELS];
 
     SystemViews(SystemStore system) {
         this.system = system;
@@ -55,19 +55,31 @@ final class SystemViews {
 
     /** The items of the system a channel's filter names, for one send of it. */
     SystemItems itemsOut(int channel, FilterContents filter) {
-        return SystemItems.outOf(system, of(itemsOut, channel, filter, system.items(), filter::namesForOut));
+        return SystemItems.outOf(system, of(itemsOut, channel, filter, system.listed().items(), filter::namesForOut));
     }
 
     /** The fluids of the system a channel's filter names, for one send of it. */
     SystemFluids fluidsOut(int channel, FilterContents filter) {
-        return SystemFluids.outOf(system, of(fluidsOut, channel, filter, system.fluids(), filter::namesForOut));
+        return SystemFluids.outOf(system, of(fluidsOut, channel, filter, system.listed().fluids(), filter::namesForOut));
     }
 
-    /** How many the system holds of all the items a channel's filter names, counted no further than {@code enough}. */
+    /**
+     * How many the system holds of all the items a channel's filter names, counted no further than {@code enough}.
+     * Up to {@link #KINDS_A_SEND} kinds are asked for as they are now; for more the counts that came with the list are added up,
+     * once for each list.
+     */
     long holdsOf(int channel, FilterContents filter, long enough) {
+        SystemStores.Listing listed = system.listed();
+        Stock stock = stocks[channel];
+        if (stock == null || stock.filter != filter || stock.listed != listed) {
+            stock = Stock.of(filter, listed);
+            stocks[channel] = stock;
+        }
+        if (stock.named.size() > KINDS_A_SEND) {
+            return stock.counted;
+        }
         long held = 0;
-        for (ItemStack item : of(itemsSensed, channel, filter, system.items(),
-                item -> filter.namesForOut(item) && filter.allowsItem(item, PadAction.IN))) {
+        for (ItemStack item : stock.named) {
             held += system.held(item);
             if (held >= enough) {
                 break;
@@ -85,6 +97,22 @@ final class SystemViews {
             perChannel[channel] = out;
         }
         return out.next();
+    }
+
+    /** What a filter's stock reading is about in what a system was last listed to hold, and how many of it there were. */
+    private record Stock(FilterContents filter, SystemStores.Listing listed, List<ItemStack> named, long counted) {
+        private static Stock of(FilterContents filter, SystemStores.Listing listed) {
+            List<ItemStack> named = new ArrayList<>();
+            long counted = 0;
+            for (int index = 0; index < listed.items().size(); index++) {
+                ItemStack item = listed.items().get(index);
+                if (filter.namesForOut(item) && filter.allowsItem(item, PadAction.IN)) {
+                    named.add(item);
+                    counted += listed.counts()[index];
+                }
+            }
+            return new Stock(filter, listed, named, counted);
+        }
     }
 
     /** What a filter names of what a system was last listed to hold: worked out again when either changes. */

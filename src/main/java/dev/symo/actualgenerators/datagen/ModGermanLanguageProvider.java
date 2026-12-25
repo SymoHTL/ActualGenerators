@@ -252,7 +252,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.data", "Daten");
         add("gui.actualgenerators.filter.entry.data.applied", "Gesetzt");
         add("gui.actualgenerators.filter.entry.data.apply", "Setzen");
-        add("gui.actualgenerators.filter.entry.data.apply.tip", "Klick: der Text wird zu den Daten des Eintrags, und NBT prüfen geht an");
+        add("gui.actualgenerators.filter.entry.data.apply.tip", "Klick: der Text wird zu den Daten des Eintrags, und NBT geht an");
         add("gui.actualgenerators.filter.entry.data.bad", "Nicht gesetzt: %s");
         add("gui.actualgenerators.filter.entry.data.placeholder", "Keine Daten in diesem Eintrag. Komponenten hier eintippen und Setzen.");
         add("gui.actualgenerators.filter.entry.item", "Item-Eintrag");
@@ -320,10 +320,10 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.name.elsewhere.more", "Server hat vielleicht andere");
         add("gui.actualgenerators.filter.entry.name.language", "Der Server liest Namen in seiner eigenen Sprache, meist Englisch");
         add("gui.actualgenerators.filter.term.keep", "Soll");
-        add("gui.actualgenerators.filter.term.keep.tip", "Rein füllt bis so viel davon auf, Raus lässt so viel davon übrig");
+        add("gui.actualgenerators.filter.term.keep.tip", "In füllt bis so viel davon auf, Out lässt so viel davon übrig");
         add("gui.actualgenerators.filter.term.keep.tip.more", "Leer: wie das Pad eingestellt ist · Gezählt im ganzen Block");
         add("gui.actualgenerators.filter.term.amount", "Menge");
-        add("gui.actualgenerators.filter.term.amount.tip", "Raus: höchstens so viel davon je Sendung, bis zur Grenze der Pad-Stufe");
+        add("gui.actualgenerators.filter.term.amount.tip", "Out: höchstens so viel davon je Sendung, bis zur Grenze der Pad-Stufe");
         add("gui.actualgenerators.filter.term.slots", "Slots");
         add("gui.actualgenerators.filter.term.slots.tip", "Der Eintrag gilt nur für diese Slots des Blocks");
         add("gui.actualgenerators.filter.term.slots.tip.more", "1-9, 12 · Der erste Slot ist 1 · Leer: jeder Slot");
@@ -484,6 +484,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.distribution.round_robin", "Reihum");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.done", "Pad-Setup in die Zwischenablage kopiert");
+        add("gui.actualgenerators.link.too_big", "Die Filter dieses Pads sind zu groß zum Kopieren");
         add("gui.actualgenerators.link.export.hint", "Klick: das Setup dieses Pads als Text in die Zwischenablage");
         add("gui.actualgenerators.link.extract", "Sendet: %s");
         add("gui.actualgenerators.link.filter.slot", "Filter für diese Art auf diesem Kanal");
@@ -717,7 +718,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.pads.none", "Noch keine Pads");
         add("gui.actualgenerators.overview.pad.out.short", "Außer Reichweite");
         add("gui.actualgenerators.overview.pad.paused", "Pausiert");
-        add("gui.actualgenerators.overview.injectors.flat", "Injektoren leer: nichts läuft");
+        add("gui.actualgenerators.overview.pad.system.off", "System aus");
+        add("gui.actualgenerators.overview.pad.system.off.tip", "Das Lagersystem dahinter hat keinen Strom oder keinen Kanal");
+        add("gui.actualgenerators.overview.injectors.flat", "Kein Strom: Pads ruhen");
         add("gui.actualgenerators.overview.injector.pays", "zahlt %s FE/t");
         add("gui.actualgenerators.overview.injector.pays.tip", "Was das Senden ihn kostet, im Schnitt der letzten Sekunde");
         add("gui.actualgenerators.overview.open", "Fenster dieses Pads öffnen");
@@ -725,7 +728,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.channel.counts.tip", "%s senden, %s empfangen, von den geladenen Pads");
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s von %s FE");
-        add("gui.actualgenerators.overview.injectors.none", "Kein Injektor: nichts läuft");
+        add("gui.actualgenerators.overview.injectors.none", "Kein Injektor: Pads ruhen");
+        add("gui.actualgenerators.overview.injectors.none.list", "Keiner: Pads senden nur FE");
         add("gui.actualgenerators.overview.link.door", "Tür");
         add("gui.actualgenerators.overview.link.receives", "empfängt");
         add("gui.actualgenerators.overview.link.sends", "sendet");

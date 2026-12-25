@@ -36,7 +36,7 @@ final class FilterTermsPage {
                 EditBox box = new EditBox(font, left + placed.control().x() + 3, top + placed.control().y() + 2,
                         placed.control().width() - 6, 9, FilterWindowText.caption(placed).fit(font::width));
                 box.setBordered(false);
-                box.setMaxLength(64);
+                box.setMaxLength(FilterTermsLayout.longest(placed.term()));
                 box.setTextColor(FilterScreen.EDITOR_INK);
                 box.setHint(FilterWindowText.hint(placed).fit(font::width).copy().withStyle(ChatFormatting.DARK_GRAY));
                 box.setValue(FilterTermsLayout.written(placed.term(), entry.terms(), false));

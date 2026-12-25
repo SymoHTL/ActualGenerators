@@ -257,10 +257,26 @@ public final class PadRun {
             count(Went.PASSED);
             return;
         }
-        supply.take(new ItemStack(ModItems.LOGIC_PAD.get()), 1);
+        PadSupply.Paid paid = supply.paying(takes);
+        if (!paid.lacked().isEmpty()) {
+            // A system that said it would and did not: the pad that stands there by now is nobody's.
+            off(at, site.face());
+            end(End.SHORT, paid.lacked());
+            return;
+        }
+        paid.take(new ItemStack(ModItems.LOGIC_PAD.get()), 1);
         pad.setPlacer(player.getUUID());
-        card.applyTo(pad, supply, true);
+        card.applyTo(pad, paid, true);
+        paid.giveBackTheRest();
         count(Went.DONE);
+    }
+
+    /** The pad first, then its plate: a plate that goes with its pad still there drops it on the floor. */
+    private void off(BlockPos at, Direction face) {
+        if (level.getBlockEntity(at) instanceof LogicPadBlockEntity block) {
+            block.removeFace(face);
+        }
+        level.setBlock(at, LogicPadBlock.without(level.getBlockState(at), face), Block.UPDATE_ALL);
     }
 
     /** A pad that stood there: only where its network is the player's to use, and a right-click there is theirs to make. */
@@ -278,12 +294,19 @@ public final class PadRun {
             count(Went.REFUSED);
             return;
         }
-        Optional<ItemStack> lacked = lacking(parts.lackedBy(pad));
+        List<ItemStack> wanted = parts.lackedBy(pad);
+        Optional<ItemStack> lacked = lacking(wanted);
         if (lacked.isPresent()) {
             end(End.SHORT, lacked.get());
             return;
         }
-        card.applyTo(pad, supply, true);
+        PadSupply.Paid paid = supply.paying(wanted);
+        if (!paid.lacked().isEmpty()) {
+            end(End.SHORT, paid.lacked());
+            return;
+        }
+        card.applyTo(pad, paid, true);
+        paid.giveBackTheRest();
         count(Went.SET_UP);
     }
 
@@ -315,11 +338,7 @@ public final class PadRun {
         if (!supply.endless()) {
             supply.giveBack(new ItemStack(ModItems.LOGIC_PAD.get()));
         }
-        // The pad first, then its plate: a plate that goes with its pad still there drops it on the floor.
-        if (level.getBlockEntity(at) instanceof LogicPadBlockEntity block) {
-            block.removeFace(site.face());
-        }
-        level.setBlock(at, LogicPadBlock.without(level.getBlockState(at), site.face()), Block.UPDATE_ALL);
+        off(at, site.face());
         count(Went.DONE);
     }
 }

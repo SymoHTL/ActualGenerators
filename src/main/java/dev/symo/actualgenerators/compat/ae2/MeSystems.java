@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.compat.ae2;
 
+import dev.symo.actualgenerators.logistics.SystemStore;
+import dev.symo.actualgenerators.logistics.SystemStores;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
@@ -12,8 +14,8 @@ import appeng.api.stacks.AEKey;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.StorageHelper;
 import appeng.helpers.InterfaceLogicHost;
-import dev.symo.actualgenerators.logistics.SystemStore;
-import dev.symo.actualgenerators.logistics.SystemStores;
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -99,6 +101,11 @@ final class MeSystems implements SystemStores.Source {
             return grid == null ? this : grid;
         }
 
+        @Override
+        public boolean on() {
+            return grid() != null;
+        }
+
         private long insert(@Nullable AEKey what, long amount, boolean simulate) {
             IGrid grid = grid();
             return grid == null || what == null || amount <= 0 ? 0
@@ -121,22 +128,25 @@ final class MeSystems implements SystemStores.Source {
             return grid.getStorageService().getInventory();
         }
 
-        private SystemStores.Listing listing() {
+        @Override
+        public SystemStores.Listing listed() {
             IGrid grid = grid();
             if (grid == null) {
-                return new SystemStores.Listing(List.of(), List.of(), 0);
+                return SystemStores.Listing.NOTHING;
             }
             return SystemStores.listing(grid, way.getBlockEntity().getLevel().getGameTime(), () -> {
                 List<ItemStack> items = new ArrayList<>();
+                LongList counts = new LongArrayList();
                 List<FluidStack> fluids = new ArrayList<>();
                 for (var each : grid.getStorageService().getCachedInventory()) {
                     if (each.getKey() instanceof AEItemKey item) {
                         items.add(item.toStack());
+                        counts.add(each.getLongValue());
                     } else if (each.getKey() instanceof AEFluidKey fluid) {
                         fluids.add(fluid.toStack(1));
                     }
                 }
-                return new SystemStores.Listing(items, fluids, way.getBlockEntity().getLevel().getGameTime());
+                return new SystemStores.Listing(items, counts.toLongArray(), fluids, way.getBlockEntity().getLevel().getGameTime());
             });
         }
 
@@ -168,16 +178,6 @@ final class MeSystems implements SystemStores.Source {
         @Override
         public long held(FluidStack fluid) {
             return held(AEFluidKey.of(fluid));
-        }
-
-        @Override
-        public List<ItemStack> items() {
-            return listing().items();
-        }
-
-        @Override
-        public List<FluidStack> fluids() {
-            return listing().fluids();
         }
     }
 }

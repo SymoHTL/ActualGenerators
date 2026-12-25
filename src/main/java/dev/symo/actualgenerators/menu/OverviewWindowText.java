@@ -148,7 +148,7 @@ public final class OverviewWindowText {
                 tr("channels.none"));
     }
 
-    /** Over the busiest things; why nothing can move, where that is so. */
+    /** Over the busiest things; why no pad can send, where that is so. What is pushed into a pad is counted all the same. */
     public static Line busiest(boolean powered, int injectors, int seconds, boolean any) {
         if (seconds == 0) {
             return PadWindowText.line(NetworkOverviewMenu.BUSIEST, Tone.MUTED, tr("chart.empty"));
@@ -191,7 +191,7 @@ public final class OverviewWindowText {
     /** Why the pad moves nothing whatever its switches say, or null for a pad that can. */
     public static @Nullable Component trouble(NetworkOverview.Pad pad) {
         return !pad.loaded() ? tr("pad.unloaded") : !pad.inReach() ? tr("pad.out.short") : pad.paused() ? tr("pad.paused")
-                : pad.links().isEmpty() ? tr("pad.idle") : null;
+                : pad.links().isEmpty() ? tr("pad.idle") : pad.systemOff() ? tr("pad.system.off") : null;
     }
 
     /** What is wrong with a pad, if anything is; then where it is, and a letter with arrows for every link, in the channel's colour. */
@@ -211,9 +211,10 @@ public final class OverviewWindowText {
         return PadWindowText.cut(words(Tab.PADS, index, "state", 1), !pad.loaded() ? Tone.QUIET : trouble == null ? Tone.SOFT : Tone.ALERT, text);
     }
 
+    /** Instead of the list of injectors: what a network without one still does, energy and redstone being free. */
     public static Line injectorsNone() {
         MachineLayout.Box row = NetworkOverviewMenu.row(Tab.INJECTORS, 0);
-        return PadWindowText.line(PadWindowText.part(row, "text", 2, 5, row.width() - 4, 8), Tone.BAD, tr("injectors.none"));
+        return PadWindowText.line(PadWindowText.part(row, "text", 2, 5, row.width() - 4, 8), Tone.BAD, tr("injectors.none.list"));
     }
 
     public static Line injectorPlace(int index, NetworkOverview overview, NetworkOverview.Injector injector) {

@@ -127,19 +127,23 @@ public class ConfigCardItem extends Item {
         }
         ResourceKey<Level> here = player.level().dimension();
         PadArea area = card.get(ModDataComponents.PAD_AREA.get());
-        if (area != null && area.holds(here, pos)) {
-            PadAreaMenu.open(serverPlayer, area, pad, pos, side);
-        } else if (area == null || area.second().isPresent() || !area.dimension().equals(here)) {
+        boolean again = area != null && area.holds(here, pos);
+        if (!again && (area == null || area.second().isPresent() || !area.dimension().equals(here))) {
             card.set(ModDataComponents.PAD_AREA.get(), new PadArea(here, pos.immutable(), Optional.empty()));
             feedback(player, "item.actualgenerators.config_card.corner");
-        } else if (area.blocksTo(pos) > PadArea.mostBlocks()) {
-            player.displayClientMessage(Component.translatable("item.actualgenerators.config_card.corner.too_big",
-                    Numbers.sent(area.blocksTo(pos)), Numbers.sent(PadArea.mostBlocks())).withStyle(ChatFormatting.RED), true);
-        } else {
-            PadArea whole = new PadArea(here, area.first(), Optional.of(pos.immutable()));
-            card.set(ModDataComponents.PAD_AREA.get(), whole);
-            PadAreaMenu.open(serverPlayer, whole, pad, pos, side);
+            return InteractionResult.CONSUME;
         }
+        BlockPos last = again ? area.second().orElse(pos) : pos.immutable();
+        // Asked of a finished box too: the limit may be lower by now than when the card got it.
+        if (area.blocksTo(last) > PadArea.mostBlocks()) {
+            card.set(ModDataComponents.PAD_AREA.get(), new PadArea(here, area.first(), Optional.empty()));
+            player.displayClientMessage(Component.translatable("item.actualgenerators.config_card.corner.too_big",
+                    Numbers.sent(area.blocksTo(last)), Numbers.sent(PadArea.mostBlocks())).withStyle(ChatFormatting.RED), true);
+            return InteractionResult.CONSUME;
+        }
+        PadArea whole = new PadArea(here, area.first(), Optional.of(last));
+        card.set(ModDataComponents.PAD_AREA.get(), whole);
+        PadAreaMenu.open(serverPlayer, whole, pad, pos, side);
         return InteractionResult.CONSUME;
     }
 
@@ -168,8 +172,13 @@ public class ConfigCardItem extends Item {
             if (player instanceof ServerPlayer serverPlayer && !LinkNetworkManager.admits(serverPlayer, face.networkId())) {
                 return InteractionResult.CONSUME;
             }
+            PadSnapshot copy = PadSnapshot.of(face);
+            if (!copy.fitsOnACard()) {
+                player.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+                return InteractionResult.CONSUME;
+            }
             clear(card);
-            card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face));
+            card.set(ModDataComponents.PAD_CONFIG.get(), copy);
             feedback(player, "item.actualgenerators.config_card.pad.copied");
         } else if (!card.has(ModDataComponents.PAD_CONFIG.get())) {
             feedback(player, card.has(ModDataComponents.MACHINE_CONFIG.get())
