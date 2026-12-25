@@ -47,9 +47,9 @@ run all go through it.
 
 ## Measured
 
-[perf] row of `aRunOfTwoThousandPadsStaysCheap`, 18 runs, most of them beside other gradle runs: a box of 8,208 blocks opens in 34 to
+[perf] row of `aRunOfTwoThousandPadsStaysCheap`, 20 runs, most of them beside other gradle runs: a box of 8,208 blocks opens in 34 to
 86 ms the first time and 0.9 to 1.5 ms after that; 2,048 pads are on in 128 ticks at 1.6 to 3.3 ms a tick on average, 11 to 29 ms at
-worst. Nothing runs when no run goes on.
+worst and 39 ms in one run. Nothing runs when no run goes on.
 
 ## Seen red
 

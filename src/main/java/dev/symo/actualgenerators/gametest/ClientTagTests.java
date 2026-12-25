@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,6 +20,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -72,7 +74,12 @@ public final class ClientTagTests {
                 slots = slotsOf(helper.getBlockEntity(SPOT));
                 slots.forEach(handler -> fill(handler, paperWith(2_200_000), paperWith(100_000)));
             }
-            filled += slots.isEmpty() ? 0 : 1;
+            // A Flux Rack keeps its crystals in no handler.
+            FluxRackBlockEntity rack = helper.getBlockEntity(SPOT) instanceof FluxRackBlockEntity cells ? cells : null;
+            for (int cell = 0; rack != null && cell < FluxRackBlockEntity.CELLS; cell++) {
+                rack.put(cell, carrying(ModItems.fluxCrystals().getFirst().get(), cell == 0 ? 2_200_000 : 100_000));
+            }
+            filled += slots.isEmpty() && rack == null ? 0 : 1;
             BlockEntity block = helper.getBlockEntity(SPOT);
             CompoundTag told = block.getUpdateTag(registries);
             FriendlyByteBuf chunk = new FriendlyByteBuf(Unpooled.buffer());
@@ -87,6 +94,9 @@ public final class ClientTagTests {
             }
             // Nothing of it is to drop when the next one takes the spot.
             slots.forEach(handler -> fill(handler, ItemStack.EMPTY, ItemStack.EMPTY));
+            for (int cell = 0; rack != null && cell < FluxRackBlockEntity.CELLS; cell++) {
+                rack.take(cell);
+            }
         }
         helper.assertTrue(filled > 20, "the rig: only " + filled + " blocks had slots to fill");
         helper.assertTrue(wrong.isEmpty(), "a client is thrown out by the chunk with: " + wrong);
@@ -116,11 +126,15 @@ public final class ClientTagTests {
     }
 
     private static ItemStack paperWith(int bytes) {
+        return carrying(Items.PAPER, bytes);
+    }
+
+    private static ItemStack carrying(Item item, int bytes) {
         CompoundTag much = new CompoundTag();
         much.putByteArray("Much", new byte[bytes]);
-        ItemStack paper = new ItemStack(Items.PAPER);
-        paper.set(DataComponents.CUSTOM_DATA, CustomData.of(much));
-        return paper;
+        ItemStack stack = new ItemStack(item);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(much));
+        return stack;
     }
 
     private static ItemStack fullFilter() {

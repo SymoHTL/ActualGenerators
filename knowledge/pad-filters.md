@@ -24,7 +24,7 @@ their gates: `.claude/rules/pad-filters.md`. The window's shape before that: `kn
 
 Asked about 1.513 items one after another (the `[perf]` row of
 `FilterTermsTests.aFullFilterIsReadOnceForEachKindOfThing`): 24 to 60 microseconds an item the first time, 0.3 to 0.8 after
-that (24 runs). A pad asks the same few items over and over, so after its first pass 270 entries cost what three do. What a thing
+that (26 runs). A pad asks the same few items over and over, so after its first pass 270 entries cost what three do. What a thing
 carries itself (a name, wear, an enchantment) is no kind: those are held against the entries each time, and of the entries only
 against the ones its kind could match.
 

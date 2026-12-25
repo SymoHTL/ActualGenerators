@@ -50,8 +50,8 @@ section 3). Rules and gates: `.claude/rules/pad-networks.md`. Tests: `PadOvervie
 
 ## Measured
 
-[perf] row of `anOpenOverviewCostsLittle`: over twelve runs a send of up to 64 items takes 1.3 to 2.4 us, and up to
-0.8 us more while an overview is open (in two of them nothing that could be measured); the overview's look at 202 pads takes 0.05 to
+[perf] row of `anOpenOverviewCostsLittle`: over fourteen runs a send of up to 64 items takes 1.3 to 2.4 us, and up to
+0.8 us more while an overview is open (in some of them nothing that could be measured); the overview's look at 202 pads takes 0.05 to
 0.11 ms, every ten ticks.
 
 ## Seen red
