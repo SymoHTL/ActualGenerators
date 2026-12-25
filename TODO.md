@@ -27,7 +27,8 @@ what the filter allows; "no patterns inside our mod". The whole design: `design/
 - [x] "our filters need a new settings if an entry should apply to push, we currently only have in / out" (Symo,
   2026-12-24, while the above was being built): In, Out and Push on every entry (built 2026-12-25, the clicks are under
   "In game, not yet seen")
-- [ ] E, the overview: live rates, a chart, a pad list that can be searched
+- [x] E, the overview: live rates, a chart, a pad list that can be searched (built 2026-12-25, the clicks are under
+  "In game, not yet seen")
 
 ## From the showroom, second look (Symo, 2026-12-24)
 
@@ -905,6 +906,14 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+- [ ] **The network overview (2026-12-25)**. The Linking Tool on an unlinked pad, the eye on a row that has pads and a flat
+      out farm or two: the window opens on Live and says "Counting from now", after a second the chart gets a column, and one more
+      each second. The little buttons over it pick items, fluids or energy; a click on a channel shows that channel alone,
+      "All channels" the whole network; the pictures at the bottom are what moves most, hover one for its name and its rate a
+      tick. Hover a column of the chart: how many seconds ago it was and its rate. Pads: the block, its place or label, the arrows; type a part of a label or "chest"; a click on the line flashes the
+      block, the button at its end opens that pad's window though you stand elsewhere. Change something there, look
+      at the pad: it changed. The network line leads back, the search and the place in the list are as you left them. A pad in the
+      nether or in an unloaded chunk has no button. Injectors: what each holds and pays. In German every line fits.
 - [ ] **Networks: Team, another name, a search (2026-12-24)**. The Linking Tool on an unlinked pad, the button under the
       colours, with FTB Teams in the pack: left click goes Private, Team, Public, right click goes back; Team is blue. A
       friend in your FTB party sees the network in their picker and can put a pad on it; when they leave the party the

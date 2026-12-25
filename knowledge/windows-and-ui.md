@@ -244,6 +244,9 @@ pixels apart"). The four windows that still drew their own text then are the nex
 
 ## The filter, the overview, the size row and the injector's button (2026-12-17)
 
+(The overview was built anew on 2026-12-25, with three tabs: `pads-overview.md`. What is said of it here is how the
+one list looked before.)
+
 `FilterScreen`, `NetworkOverviewScreen`, `MultiblockPreviewRow` and the button of
 `EnergyInjectorScreen` placed their strings themselves. Moving each to lines its menu builds
 (`menu/FilterWindowText`, `menu/OverviewWindowText`, `MultiblockControllerMenu.stepperLines`

@@ -816,6 +816,10 @@ public final class WholePush {
                     FluidStack share = fluids.get(part - items.size()).copyWithAmount(piece.amount);
                     IFluidHandler handler = piece.route.receiver.targetFluidsForAPattern();
                     int filled = handler == null ? 0 : handler.fill(share.copy(), IFluidHandler.FluidAction.EXECUTE);
+                    NetworkTraffic traffic = piece.route.door.traffic();
+                    if (traffic != null) {
+                        traffic.fluid(piece.route.line.channel, share, filled);
+                    }
                     if (filled < piece.amount) {
                         giveBack(piece.route.door, share.copyWithAmount(piece.amount - filled));
                     }
@@ -842,6 +846,10 @@ public final class WholePush {
                 if (!left.isEmpty()) {
                     left = LinkTransfer.insert(route.receiving, handler, left, false);
                 }
+            }
+            NetworkTraffic traffic = route.door.traffic();
+            if (traffic != null) {
+                traffic.item(route.line.channel, part, amount - left.getCount());
             }
             if (!left.isEmpty()) {
                 giveBack(route.door, left);

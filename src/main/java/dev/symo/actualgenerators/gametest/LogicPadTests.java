@@ -59,6 +59,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
@@ -96,6 +98,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -3313,26 +3316,29 @@ public final class LogicPadTests {
 
         NetworkOverview overview = manager.overview(network);
         helper.assertTrue(overview != null, "a network has an overview");
-        helper.assertValueEqual(overview.pads().size(), 2, "both pads are on it");
-        NetworkOverview.Pad source = overview.pads().get(0);
+        helper.assertValueEqual(overview.pads(), 2, "both pads are on it");
+        List<NetworkOverview.Pad> pads = manager.pads(network).stream().map(ref -> manager.overviewPad(network, ref)).toList();
+        NetworkOverview.Pad source = pads.get(0);
         helper.assertTrue(source.at().pos().equals(helper.absolutePos(SOURCE_PAD)) && source.face() == Direction.NORTH,
                 "a pad is its position and its face");
         helper.assertValueEqual(source.label(), "in", "and its label");
-        helper.assertTrue(source.loaded() && source.inReach() && source.reach().range() > 0, "loaded, in reach, with a reach");
+        helper.assertTrue(source.loaded() && source.inReach() && overview.reach().range() > 0, "loaded, in reach, with a reach");
+        helper.assertTrue(source.host() == Blocks.BARREL, "and it says what it is on");
         helper.assertValueEqual(source.links().size(), 1, "one link switched on");
         NetworkOverview.Link link = source.links().get(0);
         helper.assertTrue(link.channel() == ITEMS && link.kind() == TransferKind.ITEM && link.send() && !link.receive() && !link.push(),
                 "white items, sending");
-        helper.assertTrue(overview.pads().get(1).links().get(0).receive(), "and the far one receives");
-        helper.assertValueEqual(overview.injectors().size(), 1, "the injector is listed");
-        NetworkOverview.Injector injector = overview.injectors().get(0);
+        helper.assertTrue(pads.get(1).links().get(0).receive(), "and the far one receives");
+        helper.assertValueEqual(overview.injectors(), 1, "the injector is counted");
+        helper.assertValueEqual(manager.overviewInjectors(network).size(), 1, "and listed");
+        NetworkOverview.Injector injector = manager.overviewInjectors(network).get(0);
         helper.assertTrue(injector.loaded() && injector.stored() == injector.capacity() && injector.capacity() > 0,
                 "with what it holds, which is everything");
         helper.assertValueEqual(overview.channels().size(), 1, "one channel carries something");
         NetworkOverview.Channel white = overview.channels().get(0);
         helper.assertTrue(white.channel() == ITEMS && white.carries(TransferKind.ITEM) && !white.carries(TransferKind.ENERGY),
                 "white carries items and nothing else");
-        helper.assertTrue(white.senders() == 1 && white.receivers() == 1, "one sender, one receiver");
+        helper.assertValueEqual(white.users(pads), new NetworkOverview.Users(1, 1), "one sender, one receiver");
         helper.assertTrue(manager.overview(UUID.randomUUID()) == null, "and a network that is not there has none");
 
         // Through the picker: the tool on a third, unlinked pad, the eye on our network's row.
@@ -3520,6 +3526,24 @@ public final class LogicPadTests {
         return SAID_LAST.getOrDefault(player.getUUID(), List.of());
     }
 
+    /** What the packet that opened a {@link #testPlayer}'s last window carried: what their client builds its own window from. */
+    private static final Map<UUID, RegistryFriendlyByteBuf> OPENED_WITH = new HashMap<>();
+
+    static RegistryFriendlyByteBuf openedWith(ServerPlayer player) {
+        RegistryFriendlyByteBuf opening = OPENED_WITH.get(player.getUUID());
+        if (opening == null) {
+            throw new GameTestAssertException("the rig: no window was opened for this player");
+        }
+        return opening;
+    }
+
+    /** The last packet of a mod's own a {@link #testPlayer} was sent. */
+    private static final Map<UUID, CustomPacketPayload> TOLD_LAST = new HashMap<>();
+
+    static @Nullable CustomPacketPayload toldLast(ServerPlayer player) {
+        return TOLD_LAST.get(player.getUUID());
+    }
+
     private static List<String> keysOf(Component message) {
         List<String> keys = new ArrayList<>();
         if (message.getContents() instanceof TranslatableContents told) {
@@ -3618,6 +3642,9 @@ public final class LogicPadTests {
                 if (menu == null) {
                     return OptionalInt.empty();
                 }
+                RegistryFriendlyByteBuf opening = new RegistryFriendlyByteBuf(Unpooled.buffer(), registryAccess(), ConnectionType.NEOFORGE);
+                extraData.accept(opening);
+                OPENED_WITH.put(getUUID(), opening);
                 containerMenu = menu;
                 return OptionalInt.of(menu.containerId);
             }
@@ -3642,10 +3669,14 @@ public final class LogicPadTests {
                 CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
             @Override
             public void send(Packet<?> packet) {
+                send(packet, null);
             }
 
             @Override
             public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
+                if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
+                    TOLD_LAST.put(player.getUUID(), payload);
+                }
             }
         };
         if (player.connection == null) {

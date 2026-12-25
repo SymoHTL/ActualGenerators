@@ -56,6 +56,8 @@ public class LogicPadBlockEntity extends BlockEntity {
      */
     @NotSaved("what a client draws, taken from the faces whenever the pad's data is loaded")
     private volatile long[] shown = new long[Direction.values().length];
+    @NotSaved("a count of this run's syncs, compared by a window opened from afar")
+    private int syncs;
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
     // block) read the receiver's output as its own signal and held the channel high forever after
@@ -333,6 +335,7 @@ public class LogicPadBlockEntity extends BlockEntity {
 
     public void syncToClients() {
         if (level != null && !level.isClientSide) {
+            syncs++;
             faces.values().forEach(PadFace::toldNow);
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
@@ -439,6 +442,23 @@ public class LogicPadBlockEntity extends BlockEntity {
         setChanged();
         syncToClients();
         serverLevel.scheduleTick(worldPosition, state.getBlock(), 1);
+    }
+
+    /** How often clients were told of this block: a window opened from afar is told again when it moved. */
+    public int syncs() {
+        return syncs;
+    }
+
+    /** What a client is told of one pad here and of no other: for a window over a block its level may not hold. */
+    public CompoundTag tagOf(Direction direction, HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        ListTag one = new ListTag();
+        PadFace face = faces.get(direction);
+        if (face != null) {
+            one.add(face.saveForClients(registries));
+        }
+        tag.put(KEY_FACES, one);
+        return tag;
     }
 
     @Override

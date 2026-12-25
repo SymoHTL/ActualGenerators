@@ -681,7 +681,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     /** The colour a kind is drawn in: the drop's blue, the bolt's red, the torch's, the flask's violet, the given ink for items. */
-    private static int kindInk(TransferKind kind, int itemInk) {
+    static int kindInk(TransferKind kind, int itemInk) {
         return switch (kind) {
             case ITEM -> itemInk;
             case FLUID -> Chrome.DROP_BLUE;
@@ -1143,7 +1143,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (!pad.inReach()) {
             lines.add(tr("out_of_reach.tip").withStyle(ChatFormatting.RED));
         }
-        lines.add(hint("gui.actualgenerators.link.network.hint"));
+        lines.add(hint(menu.isFromAfar() ? "gui.actualgenerators.link.network.afar.hint" : "gui.actualgenerators.link.network.hint"));
         return lines;
     }
 

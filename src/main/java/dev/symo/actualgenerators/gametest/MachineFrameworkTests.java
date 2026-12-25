@@ -1154,9 +1154,13 @@ public final class MachineFrameworkTests {
                     NetworkPickerMenu.chrome(searching), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
         }
         NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN, false,
-                NetworkOverview.EMPTY);
-        assertNothingOverlaps(helper, "network_overview", NetworkOverviewMenu.chrome(), overview.slots,
-                NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+                NetworkOverview.EMPTY, NetworkOverviewMenu.Tab.LIVE);
+        for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
+            for (boolean energy : new boolean[]{false, true}) {
+                assertNothingOverlaps(helper, "network_overview on " + tab + (energy ? " for energy" : ""),
+                        NetworkOverviewMenu.chrome(tab, energy), overview.slots, NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+            }
+        }
         assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
         assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
                 RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
@@ -3113,6 +3117,10 @@ public final class MachineFrameworkTests {
         if (pictureFits("flux_coupler", FluxCouplerMenu.TOGGLE_BUTTON, FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON),
                 wrong)) {
             seen.merge("the coupler's switch", 1, Integer::sum);
+        }
+        // On a pad's row in the overview, a box made for its row and no field.
+        if (pictureFits("network_overview", NetworkOverviewMenu.openButton(0), NetworkOverviewMenu.openIcon(), wrong)) {
+            seen.merge("the overview's open button", 1, Integer::sum);
         }
         // The switch in the window of a Config Card's box: one picture for on, one for off.
         for (boolean also : new boolean[]{false, true}) {

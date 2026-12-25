@@ -109,6 +109,13 @@ world; open its window), **Injectors**. Per tick, as everywhere. The chart start
 - "Open its window" ends the rule "the overview is read-only": only for a player who may use the network and whom the claim
   lets use the pad, only a loaded pad; the server asks again at every click.
 
+Built 2026-12-25 (`knowledge/pads-overview.md`). Calls made while building, his to change: the first tab is called
+"Live"; the rates are averaged over ten seconds and the chart has a column a second; at most 512 things a second
+are named, the rest is in the total; a pad opens from afar only while it is loaded and in the viewer's dimension, and the claim is
+asked when it opens; its network line leads back to the overview; pads with a label come first in the list and there are no
+group headings; the search and the place in the list stay only when coming back from a pad; the window closes when the
+viewer walks away from the block they opened it at.
+
 ## 4. ME and RS systems
 
 His wish: a pad on an Interface puts things straight into the system, by the system's rules.

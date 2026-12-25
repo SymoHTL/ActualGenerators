@@ -47,7 +47,18 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
   `LogicPadTests.anInjectorSaysWhatItPaidATickOverTheLastSecond`.
 - A network is a named, coloured thing its maker owns (private by default, invites, transfer, operators
   count as owner). Nothing forgets a network on its own, no pad joins on its own, breaking is never
-  refused. The overview is read-only and rides the opening packet.
+  refused.
+- **What a network moves is counted only while somebody has its overview open** (`NetworkTraffic`,
+  `LinkNetworkManager.watch`): every new way to move something writes down what ARRIVED, once, where `traffic()` is not
+  null, and never for a simulated push. Gates in `PadOverviewTests`: `aNetworkIsCountedOnlyWhileSomebodyLooks`, one test
+  a kind for sends and for pushes, `aWholePatternPushedIsCounted`; `anOpenOverviewCostsLittle` is the [perf] row.
+- **The overview's pads go over in parts, and after that only what changed** (`NetworkOverviewMenu.lookAtPads`), never the
+  whole list in the opening packet. Gate: `PadOverviewTests.thePadsComeInPartsAndThenOnlyWhatChanged`.
+- **A pad's window opened from the overview asks what a click at the pad asks** (the network, the claim, the dimension, a
+  loaded chunk) and closes with the network, the pad and the viewer's distance from the block they opened the overview at;
+  the client draws it from a stand-in the server tells. Gates in `PadOverviewTests`: `aPadsWindowDoesNotOpenPastAClaim`,
+  `aPadsWindowOpensFromItsRowAndLeadsBack`, `aPadsWindowFromAfarShowsWhatTheServerTellsIt`,
+  `theOverviewClosesForAGuestTakenOffTheNetwork`.
 - **A network is private, its owner's team's or public** (`Sharing`; who is in a team is asked through `Teams`
   alone, FTB Teams behind it, allies not). A Team network admits like an invite and counts as trusted, never as public. Who
   leaves the team is off it, pads and all; **while nobody can say who is in a team, nothing comes off**

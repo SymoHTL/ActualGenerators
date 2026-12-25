@@ -36,6 +36,7 @@ every quote and date, is in git: `git show 9a6a264:CLAUDE.md`.
 | 2026-12-24 | the Geothermal Fissure Tap's controller sits in the lowest course too, in the front edge of its plate | it sits in the middle of a side of the cap (his "i think the tap has to be the one exclusion since it would otherwisse always be in its own way when resizing"); `corium-and-geothermal-tap.md` |
 | 2026-12-24 | an altar takes a pattern laid out over its blocks when it is Draconic Evolution's, known by name, or has a Keep on every pad | any mod's does, told by the blocks themselves (his "it has to work for everything not just this one thing i tested with"); `logic-pads.md` |
 | 2026-12-24 | an arc never strikes a player, whatever its button says, and its kill is the placer's | two more modes strike players, and a kill is a player's and nobody's (his "they should count as player kills but not the players kills, it also needs targeting modes for everything, and just players"); `world-machines.md` |
+| 2026-12-25 | the network overview is read-only and rides the opening packet | it shows live rates and opens a pad's own window (his "Overview add stuff if it doesnt degrade performance"); the pads come over in parts and the rates once a second; `pads-overview.md` |
 
 Two things the old file said that were already untrue when it was split: a "Crystal Resonator" among the
 generators (never built), and a v0.1 target of "2-3 early generators" (nine are built).

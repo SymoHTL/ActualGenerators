@@ -66,7 +66,8 @@ public final class LinkTransfer {
                               Distribution distribution,
                               PadFace sender,
                               List<PadFace> receivers,
-                              LinkNetworkManager.PowerBank power) {
+                              LinkNetworkManager.PowerBank power,
+                              @Nullable NetworkTraffic traffic) {
         PadChannel link = sender.link(channel, kind);
         return switch (kind) {
             case ITEM -> {
@@ -76,7 +77,7 @@ public final class LinkTransfer {
                 }
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10);
                 int budget = clampToInt(Math.min(link.amount(), power.affords(fee)));
-                int carried = moveItems(link, distribution, items, receivers, channel, budget);
+                int carried = moveItems(link, distribution, items, receivers, channel, budget, traffic);
                 power.spend((long) carried * fee);
                 yield carried > 0;
             }
@@ -90,7 +91,7 @@ public final class LinkTransfer {
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
                 int budget = clampToInt(Math.min(link.amount(), affordable));
-                int carried = moveFluid(link, distribution, fluids, receivers, channel, budget);
+                int carried = moveFluid(link, distribution, fluids, receivers, channel, budget, traffic);
                 power.spend(Math.ceilDiv((long) carried * fee, 1000L));
                 yield carried > 0;
             }
@@ -103,7 +104,7 @@ public final class LinkTransfer {
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
                 long carried = moveChemical(link, distribution, chemicals, receivers, channel,
-                        Math.min(link.amount(), affordable), link.delayTicks());
+                        Math.min(link.amount(), affordable), link.delayTicks(), traffic);
                 power.spend(Math.ceilDiv(carried * fee, 1000L));
                 yield carried > 0;
             }
@@ -117,6 +118,9 @@ public final class LinkTransfer {
                 // Moving energy is free (Symo, 2026-12-15: "it shouldnt cost energy to move
                 // energy"); only items and fluids pay the injectors. design/energy-tiers.md.
                 long carried = moveEnergy(distribution, energy, receivers, channel, link.amount(), link.delayTicks());
+                if (traffic != null) {
+                    traffic.energy(channel, carried);
+                }
                 yield carried > 0;
             }
         };
@@ -128,13 +132,20 @@ public final class LinkTransfer {
 
     // ------------------------------------------------------------------ items
 
-    /** @return how many items actually arrived somewhere. */
+    /** A send nobody watches. */
+    public static int moveItems(PadChannel sender, Distribution distribution, IItemHandler source, List<PadFace> receivers,
+                                int channel, int budget) {
+        return moveItems(sender, distribution, source, receivers, channel, budget, null);
+    }
+
+    /** @return how many items actually arrived somewhere; each is written down in {@code traffic} where somebody watches. */
     public static int moveItems(PadChannel sender,
                                 Distribution distribution,
                                 IItemHandler source,
                                 List<PadFace> receivers,
                                 int channel,
-                                int budget) {
+                                int budget,
+                                @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -249,6 +260,9 @@ public final class LinkTransfer {
                 }
                 if (rule.amount() > 0) {
                     sent.add(probe, moved);
+                }
+                if (traffic != null) {
+                    traffic.item(channel, probe, moved);
                 }
                 budget -= moved;
                 carried += moved;
@@ -495,7 +509,8 @@ public final class LinkTransfer {
                                 IFluidHandler source,
                                 List<PadFace> receivers,
                                 int channel,
-                                int budget) {
+                                int budget,
+                                @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -515,7 +530,7 @@ public final class LinkTransfer {
             }
             int moved = sendFluid(sender, distribution, source,
                     source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget);
+                    receivers, channel, budget, traffic);
             budget -= moved;
             carried += moved;
         }
@@ -523,7 +538,7 @@ public final class LinkTransfer {
             // A block that shows no tank and gives when asked: an endless source, a wrapper.
             carried += sendFluid(sender, distribution, source,
                     source.drain(budget, IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget);
+                    receivers, channel, budget, traffic);
         }
         return carried;
     }
@@ -551,7 +566,8 @@ public final class LinkTransfer {
                                  FluidStack available,
                                  List<PadFace> receivers,
                                  int channel,
-                                 int budget) {
+                                 int budget,
+                                 @Nullable NetworkTraffic traffic) {
         FilterRule rule = available.isEmpty() ? FilterRule.STOP : sender.fluidRule(available, PadAction.OUT);
         if (!rule.passes()) {
             return 0;
@@ -603,6 +619,9 @@ public final class LinkTransfer {
             }
             turns.offered(due, accepted);
         }
+        if (traffic != null) {
+            traffic.fluid(channel, available, carried);
+        }
         return carried;
     }
 
@@ -622,7 +641,8 @@ public final class LinkTransfer {
                                     List<PadFace> receivers,
                                     int channel,
                                     long budget,
-                                    int calls) {
+                                    int calls,
+                                    @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -636,6 +656,9 @@ public final class LinkTransfer {
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
                     Math.max(calls, 1));
             budget -= moved;
+            if (traffic != null) {
+                traffic.chemical(channel, chemical, moved);
+            }
             carried += moved;
         }
         return carried;

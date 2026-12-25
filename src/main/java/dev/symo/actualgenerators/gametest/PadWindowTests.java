@@ -11,9 +11,11 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -629,28 +631,21 @@ public final class PadWindowTests {
     /** What an injector holds and can hold. */
     private static final long[][] CHARGES = {{0, 1_000_000}, {1, 1}, {999_999, 2_000_000}, {1_500_000, 2_000_000},
             {123_456_789_012L, 999_999_999_999L}, {Long.MAX_VALUE, Long.MAX_VALUE}};
-    /** How many pads send and receive on a channel. */
-    private static final int[] CHANNEL_COUNTS = {0, 1, 68, 999};
+    /** What moves a tick: nothing, a trickle, a hopper's worth, and up to what no network has. */
+    private static final double[] RATES = {0, 0.004, 0.05, 0.4, 3.2, 9.96, 64, 999.9, 1_000, 12_345.6, 999_999.9, 1_500_000, 2.1e9, 9e15};
 
     /**
      * Every line the network overview draws, in every shipped language: the head (the name and
-     * its counts, whose it is, where the centre is) and every kind of row. A channel's row says
-     * how many pads send and receive on it whatever it carries, every colour, every set of
-     * kinds: with three or four kinds written out the counts were past the row's end and cut
-     * away, so the row falls back to the kinds' letters and last drops the colour's name. An
-     * injector's row within a hundred thousand blocks of the origin says what it holds, up to
-     * a charge no buffer has. A row nobody bounds (a pad's label and
-     * its marks, the world border, another dimension's name) is cut by the drawer and held to
-     * its place. The subtitle used to be the owner and the centre on one line, and the centre
-     * never fitted on it: it has a line of its own now.
+     * its counts, whose it is, where the centre is), the three tabs, every rate of every kind, a
+     * channel by its colour and by any name, and what an injector holds and pays. The words
+     * that say why a pad moves nothing come first on its line and fit there. A row nobody bounds
+     * (a pad's label, its place at the world border, a mark for every link) is cut by the drawer
+     * and held to its place.
      */
     @GameTest(template = PLATFORM)
     public static void everyLineOfTheOverviewFits(GameTestHelper helper) {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
-        int[] channelForms = new int[4];
-        int[] injectorForms = new int[4];
-        List<MachineLayout.Box> chrome = NetworkOverviewMenu.chrome();
         NetworkOverview overview = NetworkOverview.EMPTY;
         helper.assertTrue(overview.home().equals(Level.OVERWORLD), "the empty overview's home is the overworld");
         List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
@@ -663,99 +658,116 @@ public final class PadWindowTests {
         }
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             Map<String, String> lang = language.getValue();
-            LineCheck check = new LineCheck(language.getKey(), lang, chrome, failures, measured);
-            check.fits(OverviewWindowText.back());
+            LineCheck head = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.LIVE, false), failures, measured);
+            head.fits(OverviewWindowText.back());
+            head.fits("a pad that did not open", OverviewWindowText.refused());
+            for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
+                head.fits("the tab " + tab, OverviewWindowText.tab(tab));
+            }
             for (String name : networkNames) {
                 for (int pads : PICKER_COUNTS) {
                     for (int injectors : PICKER_COUNTS) {
-                        check.fits("the name and its counts", OverviewWindowText.title(name, pads, injectors));
+                        head.fits("the name and its counts", OverviewWindowText.title(name, pads, injectors));
                     }
                 }
             }
             for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
                 for (Sharing sharing : Sharing.values()) {
-                    check.fits("the owner", OverviewWindowText.owner(player, sharing));
+                    head.fits("the owner", OverviewWindowText.owner(player, sharing));
                 }
             }
             for (int[] at : NEAR_SPOTS) {
-                check.fitsAsWritten("the centre", OverviewWindowText.centre(at[0], at[1], at[2]));
+                head.fitsAsWritten("the centre", OverviewWindowText.centre(at[0], at[1], at[2]));
             }
             for (int[] at : FAR_SPOTS) {
-                check.fitsAsWritten("the centre at the world border", OverviewWindowText.centre(at[0], at[1], at[2]));
+                head.fitsAsWritten("the centre at the world border", OverviewWindowText.centre(at[0], at[1], at[2]));
             }
-            for (int index = 0; index < NetworkOverviewMenu.ROWS; index++) {
-                check.fits("the channels' header", OverviewWindowText.channelsHeader().line(index));
-                check.fits("no channel", OverviewWindowText.channelsNone().line(index));
-                check.fits("the pads' header", OverviewWindowText.padsHeader(68).line(index));
-                check.fits("the injectors' header", OverviewWindowText.injectorsHeader(3).line(index));
-                check.fits("no injector", OverviewWindowText.injectorsNone().line(index));
-            }
-            // Every row is as wide as the next: the sweeps go over the first and the last.
-            for (int index : new int[] {0, NetworkOverviewMenu.ROWS - 1}) {
-                for (int channel = 0; channel < 16; channel++) {
-                    for (int kinds = 1; kinds < 1 << TransferKind.all().length; kinds++) {
-                        for (int senders : CHANNEL_COUNTS) {
-                            for (int receivers : CHANNEL_COUNTS) {
-                                OverviewWindowText.Row row = OverviewWindowText.channel(
-                                        new NetworkOverview.Channel(channel, kinds, senders, receivers));
-                                check.fitsAsWritten("a channel's row", row.line(index));
-                                channelForms[form(row, index, check, lang)]++;
-                            }
-                        }
+            overviewsLiveTab(language.getKey(), lang, networkNames, failures, measured);
+
+            LineCheck pads = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.PADS, false), failures, measured);
+            pads.fits("the search box", OverviewWindowText.search());
+            pads.fits("no pad", OverviewWindowText.padsNone(false));
+            pads.fits("no pad found", OverviewWindowText.padsNone(true));
+            LineCheck injectors = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.INJECTORS, false), failures, measured);
+            injectors.fits("no injector", OverviewWindowText.injectorsNone());
+            GlobalPos here = GlobalPos.of(Level.OVERWORLD, new BlockPos(8, -64, 8));
+            for (int row = 0; row < NetworkOverviewMenu.PAD_ROWS; row++) {
+                List<NetworkOverview.Pad> troubled = List.of(NetworkOverview.Pad.away(new PadRef(here, Direction.UP)),
+                        new NetworkOverview.Pad(here, Direction.UP, true, false, false, Blocks.BARREL, List.of(), ""),
+                        new NetworkOverview.Pad(here, Direction.UP, true, true, true, Blocks.BARREL, List.of(), ""),
+                        new NetworkOverview.Pad(here, Direction.UP, true, true, false, Blocks.BARREL, List.of(), ""));
+                for (NetworkOverview.Pad pad : troubled) {
+                    PadWindowText.Line drawn = OverviewWindowText.padState(row, overview, pad);
+                    pads.placed("a pad's second line", drawn);
+                    Component trouble = OverviewWindowText.trouble(pad);
+                    if (trouble == null) {
+                        failures.putIfAbsent("trouble", "a pad that moves nothing does not say why: " + pad);
+                    } else {
+                        pads.fits("why a pad moves nothing", PadWindowText.line(drawn.box(), drawn.tone(), trouble));
                     }
-                }
-                for (int[] at : NEAR_SPOTS) {
-                    GlobalPos spot = GlobalPos.of(Level.OVERWORLD, new BlockPos(at[0], at[1], at[2]));
-                    for (long[] charge : CHARGES) {
-                        OverviewWindowText.Row row = OverviewWindowText.injector(overview,
-                                new NetworkOverview.Injector(spot, true, charge[0], charge[1]));
-                        check.fitsAsWritten("an injector's row", row.line(index));
-                        injectorForms[form(row, index, check, lang)]++;
-                        String drawn = TextWidth.asWritten(row.line(index).fit(check.written), lang);
-                        String bare = TextWidth.asWritten(OverviewWindowText.position(overview, spot), lang);
-                        if (drawn.equals(bare) && charge[1] != Long.MAX_VALUE) {
-                            failures.putIfAbsent("what an injector holds", language.getKey() + ", an injector at "
-                                    + spot.pos().toShortString() + " holding " + charge[0] + " of " + charge[1]
-                                    + " FE: its row says only where it is");
-                        }
-                    }
-                    check.fitsAsWritten("an unloaded injector's row", OverviewWindowText.injector(overview,
-                            new NetworkOverview.Injector(spot, false, 0, 0)).line(index));
                 }
                 for (int[] at : FAR_SPOTS) {
                     GlobalPos far = GlobalPos.of(Level.NETHER, new BlockPos(at[0], at[1], at[2]));
-                    check.placed("an injector's row in another dimension", OverviewWindowText.injector(overview,
-                            new NetworkOverview.Injector(far, true, Long.MAX_VALUE, Long.MAX_VALUE)).line(index));
                     for (String label : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
-                        check.placed("a pad's row", OverviewWindowText.pad(overview, new NetworkOverview.Pad(far, Direction.UP,
-                                true, true, LinkReach.NONE, everyLink, label)).line(index));
+                        NetworkOverview.Pad pad = new NetworkOverview.Pad(far, Direction.UP, true, true, false, Blocks.BARREL, everyLink, label);
+                        pads.placed("a pad's name", OverviewWindowText.padName(row, pad));
+                        pads.placed("a pad's place and marks", OverviewWindowText.padState(row, overview, pad));
                     }
+                }
+            }
+            for (int row = 0; row < NetworkOverviewMenu.INJECTOR_ROWS; row++) {
+                injectors.fits("an unloaded injector", OverviewWindowText.injectorState(row, new NetworkOverview.Injector(here, false, 0, 0, 0)));
+                for (long[] charge : CHARGES) {
+                    for (double rate : RATES) {
+                        injectors.fitsAsWritten("what an injector holds and pays", OverviewWindowText.injectorState(row,
+                                new NetworkOverview.Injector(here, true, charge[0], charge[1], (long) (rate * 20))));
+                    }
+                }
+                for (int[] at : NEAR_SPOTS) {
+                    injectors.fitsAsWritten("where an injector is", OverviewWindowText.injectorPlace(row, overview, new NetworkOverview.Injector(
+                            GlobalPos.of(Level.OVERWORLD, new BlockPos(at[0], at[1], at[2])), true, 0, 0, 0)));
                 }
             }
         }
         if (!failures.isEmpty()) {
             helper.fail(LineCheck.report("the overview's text", failures));
         }
-        helper.assertTrue(measured[0] > 5_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
-        helper.assertTrue(channelForms[0] > 0 && channelForms[1] + channelForms[2] + channelForms[3] > 0, "channel rows were seen with their kinds"
-                + " written out and with the letters, so the sweep tried a row too long for its words: "
-                + java.util.Arrays.toString(channelForms));
-        helper.assertTrue(injectorForms[0] > 0, "an injector's row at an ordinary place says what it holds, what it can and"
-                + " the unit: " + java.util.Arrays.toString(injectorForms));
-        ActualGenerators.LOGGER.info("[overview text] {} lines measured; channel rows by form {}, injector rows by form {}",
-                measured[0], java.util.Arrays.toString(channelForms), java.util.Arrays.toString(injectorForms));
+        helper.assertTrue(measured[0] > 3_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        ActualGenerators.LOGGER.info("[overview text] {} lines measured", measured[0]);
         helper.succeed();
     }
 
-    /** Which of a row's forms is drawn: 0 the longest; the last when none fits. */
-    private static int form(OverviewWindowText.Row row, int index, LineCheck check, Map<String, String> lang) {
-        String drawn = TextWidth.asWritten(row.line(index).fit(check.written), lang);
-        for (int form = 0; form < row.forms().size(); form++) {
-            if (drawn.equals(TextWidth.asWritten(row.forms().get(form), lang))) {
-                return form;
+    /** The rates, the chart and the channels, for energy and for what has things to name. */
+    private static void overviewsLiveTab(String code, Map<String, String> lang, List<String> names, Map<String, String> failures, int[] measured) {
+        for (TransferKind kind : NetworkOverviewMenu.KINDS) {
+            boolean energy = kind == TransferKind.ENERGY;
+            LineCheck check = new LineCheck(code, lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.LIVE, energy), failures, measured);
+            check.fits("the empty chart", OverviewWindowText.chartEmpty());
+            check.fits("no channel", OverviewWindowText.channelsNone());
+            for (double rate : RATES) {
+                check.fitsAsWritten("what the channel moves", OverviewWindowText.total(kind, rate));
+                check.fitsAsWritten("the chart's top", OverviewWindowText.peak(kind, rate));
+            }
+            for (int row = 0; row < (energy ? NetworkOverviewMenu.ENERGY_CHANNEL_ROWS : NetworkOverviewMenu.CHANNEL_ROWS); row++) {
+                for (int channel = NetworkTraffic.EVERY_CHANNEL; channel < 16; channel++) {
+                    check.fits("a channel's colour", OverviewWindowText.channelName(row, channel, ""));
+                }
+                for (String name : names) {
+                    check.fits("a channel's name", OverviewWindowText.channelName(row, 3, name));
+                }
+                for (double rate : RATES) {
+                    check.fitsAsWritten("a channel's rate", OverviewWindowText.channelRate(row, kind, rate));
+                }
+            }
+            if (!energy) {
+                for (int seconds = 0; seconds <= NetworkTraffic.KEPT; seconds++) {
+                    check.fitsAsWritten("the busiest things", OverviewWindowText.busiest(true, 1, seconds, true));
+                    check.fitsAsWritten("nothing moved", OverviewWindowText.busiest(true, 1, seconds, false));
+                    check.fits("no injector", OverviewWindowText.busiest(false, 0, seconds, false));
+                    check.fits("empty injectors", OverviewWindowText.busiest(false, 2, seconds, false));
+                }
             }
         }
-        return row.forms().size() - 1;
     }
 
     /** What a row of the picker counts: his screenshot's 1 and 68, and past what any world has. */

@@ -216,6 +216,8 @@ public class LinkNetworkManager extends SavedData {
         private long woken;
         /** Whether any pad put a redstone level out last pass, so a pass that finds none still clears them. */
         private boolean signalling;
+        /** What it moves, second by second, while somebody has its overview open; null otherwise, and never saved. */
+        private @Nullable NetworkTraffic traffic;
 
         Network() {
             for (int index = 0; index < channels.length; index++) {
@@ -366,77 +368,117 @@ public class LinkNetworkManager extends SavedData {
         return found;
     }
 
+    // ------------------------------------------------------------------ the overview
+
     /**
-     * Everything the overview window shows for one network, or null for one that is not there.
-     * Every pad on the record is listed, loaded or not; what a pad does is read off the loaded
-     * ones only, since an unloaded pad is a position and a face and nothing else.
+     * What the overview window says over its lists, or null for a network that is not there. The
+     * pads are asked for one by one ({@link #overviewPad}) and the injectors apart.
      */
     public @Nullable NetworkOverview overview(@Nullable UUID id) {
         Network network = id == null ? null : networks.get(id);
         if (network == null) {
             return null;
         }
-        List<PadFace> loaded = loadedPads(network);
-        Map<PadRef, PadFace> byRef = new HashMap<>();
-        for (PadFace face : loaded) {
-            byRef.put(face.ref(), face);
-        }
-        List<NetworkOverview.Pad> pads = new ArrayList<>(network.pads.size());
-        for (PadRef ref : network.pads) {
-            PadFace face = byRef.get(ref);
-            if (face == null) {
-                pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), false, false, network.reach, List.of(), ""));
-                continue;
-            }
-            List<NetworkOverview.Link> links = new ArrayList<>();
-            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                for (TransferKind kind : TransferKind.listed()) {
-                    PadChannel link = face.link(channel, kind);
-                    if (link.participates()) {
-                        links.add(new NetworkOverview.Link(channel, kind,
-                                link.extractEnabled(), link.insertEnabled(), link.pushEnabled()));
-                    }
-                }
-            }
-            pads.add(new NetworkOverview.Pad(ref.at(), ref.face(), true, face.inReach(), network.reach, links, face.label()));
-        }
-        List<EnergyInjectorBlockEntity> loadedInjectors = loadedInjectors(network);
-        List<NetworkOverview.Injector> injectors = new ArrayList<>(network.injectors.size());
-        for (GlobalPos at : network.injectors) {
-            EnergyInjectorBlockEntity found = null;
-            for (EnergyInjectorBlockEntity injector : loadedInjectors) {
-                if (injector.globalPos().equals(at)) {
-                    found = injector;
-                    break;
-                }
-            }
-            injectors.add(found == null
-                    ? new NetworkOverview.Injector(at, false, 0, 0)
-                    : new NetworkOverview.Injector(at, true, found.energyStorage().stored(), found.energyStorage().capacity()));
-        }
+        // Strikes the pads that are gone from the record, so the count is of what the list shows.
+        loadedPads(network);
         List<NetworkOverview.Channel> channels = new ArrayList<>();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             ChannelSettings settings = network.channels[channel];
-            if (!settings.carriesAnything()) {
-                continue;
+            if (settings.carriesAnything()) {
+                channels.add(new NetworkOverview.Channel(channel, settings.kinds(), settings.name()));
             }
-            int senders = 0;
-            int receivers = 0;
-            for (PadFace face : loaded) {
-                boolean sends = false;
-                boolean receives = false;
-                for (TransferKind kind : TransferKind.all()) {
-                    PadChannel link = face.link(channel, kind);
-                    sends |= PadLook.sends(link, settings.carries(kind));
-                    receives |= PadLook.receives(link, settings.carries(kind));
-                }
-                senders += sends ? 1 : 0;
-                receivers += receives ? 1 : 0;
-            }
-            channels.add(new NetworkOverview.Channel(channel, settings.kinds(), senders, receivers));
         }
         return new NetworkOverview(id, network.name, network.colour, new Access(network.ownerName, shown(network), false),
-                members(id), network.home, network.center, pads, injectors, channels);
+                network.home, network.center, network.reach, network.pads.size(), network.injectors.size(), channels);
+    }
+
+    /** Every pad on the network's record, loaded or not, in the order they joined. */
+    public Set<PadRef> pads(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        return network == null ? Set.of() : Collections.unmodifiableSet(network.pads);
+    }
+
+    /**
+     * One pad as the overview lists it, or null when it is not on the network. What a pad does is
+     * read off a loaded one only: an unloaded pad is a position and a face and nothing else.
+     */
+    public @Nullable NetworkOverview.Pad overviewPad(@Nullable UUID id, PadRef ref) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null || !network.pads.contains(ref)) {
+            return null;
+        }
+        PadFace face = loadedPad(ref);
+        if (face == null) {
+            return NetworkOverview.Pad.away(ref);
+        }
+        List<NetworkOverview.Link> links = new ArrayList<>();
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            for (TransferKind kind : TransferKind.listed()) {
+                PadChannel link = face.link(channel, kind);
+                if (link.participates()) {
+                    links.add(new NetworkOverview.Link(channel, kind,
+                            link.extractEnabled(), link.insertEnabled(), link.pushEnabled()));
+                }
+            }
+        }
+        return new NetworkOverview.Pad(ref.at(), ref.face(), true, face.inReach(), face.paused(),
+                face.level().getBlockState(face.targetPos()).getBlock(), links, face.label());
+    }
+
+    /** The pad at a place the record names, or null while its chunk is away. */
+    public @Nullable PadFace loadedPad(PadRef ref) {
+        ServerLevel level = server == null ? null : server.getLevel(ref.at().dimension());
+        return level != null && level.hasChunkAt(ref.at().pos())
+                && level.getBlockEntity(ref.at().pos()) instanceof LogicPadBlockEntity padBlock ? padBlock.face(ref.face()) : null;
+    }
+
+    /** Every injector on the record, with what it holds and pays while it is loaded. */
+    public List<NetworkOverview.Injector> overviewInjectors(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null) {
+            return List.of();
+        }
+        Map<GlobalPos, EnergyInjectorBlockEntity> loaded = new HashMap<>();
+        loadedInjectors(network).forEach(injector -> loaded.put(injector.globalPos(), injector));
+        List<NetworkOverview.Injector> injectors = new ArrayList<>(network.injectors.size());
+        for (GlobalPos at : network.injectors) {
+            EnergyInjectorBlockEntity found = loaded.get(at);
+            injectors.add(found == null
+                    ? new NetworkOverview.Injector(at, false, 0, 0, 0)
+                    : new NetworkOverview.Injector(at, true, found.energyStorage().stored(), found.energyStorage().capacity(),
+                            found.paidOverTheLastSecond()));
+        }
+        return injectors;
+    }
+
+    /** What the network's loaded injectors hold between them: nothing but energy and redstone moves without any. */
+    public long power(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        return network == null ? 0 : new PowerBank(loadedInjectors(network)).available();
+    }
+
+    /**
+     * What the network moves, written down from now on for as long as somebody keeps asking: an
+     * open overview asks every tick, and two seconds after the last one did it is forgotten.
+     * Null for a network that is not there.
+     */
+    public @Nullable NetworkTraffic watch(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null || server == null) {
+            return null;
+        }
+        long time = server.overworld().getGameTime();
+        if (network.traffic == null) {
+            network.traffic = new NetworkTraffic(time);
+        }
+        network.traffic.want(time);
+        return network.traffic;
+    }
+
+    /** Where a move over the network is written down, or null while nobody watches. */
+    @Nullable NetworkTraffic traffic(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        return network == null ? null : network.traffic;
     }
 
     // ------------------------------------------------------------------ whose it is
@@ -1373,6 +1415,9 @@ public class LinkNetworkManager extends SavedData {
             if (network.settleAt != 0 && time >= network.settleAt) {
                 recenter(network);
             }
+            if (network.traffic != null && !network.traffic.tick(time)) {
+                network.traffic = null;
+            }
             if (time < network.nextPassAt) {
                 continue;
             }
@@ -1443,7 +1488,8 @@ public class LinkNetworkManager extends SavedData {
                         link.sentAt(time);
                         List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true);
                         if (!receivers.isEmpty()
-                                && LinkTransfer.run(kind, channel, distribution, sender, receivers, power)) {
+                                && LinkTransfer.run(kind, channel, distribution, sender, receivers, power,
+                                        network.traffic)) {
                             moved = true;
                         } else {
                             link.movedNothing(quietUntil, network.woken);

@@ -92,6 +92,16 @@ public record PadLook(int sends, int receives, Corners corners) {
         return carried && link.insertEnabled();
     }
 
+    /** {@link #sends(PadChannel, boolean)} for a link as the overview window was told of it. */
+    static boolean sends(NetworkOverview.Link link, boolean carried) {
+        return carried && (link.send() || link.push());
+    }
+
+    /** {@link #receives(PadChannel, boolean)} for a link as the overview window was told of it. */
+    static boolean receives(NetworkOverview.Link link, boolean carried) {
+        return carried && link.receive();
+    }
+
     /**
      * The look of a pad as it is set up right now. Reads what the pad's channels carry, which on a
      * linked pad only the server knows; a client asks {@link PadFace#look()}.

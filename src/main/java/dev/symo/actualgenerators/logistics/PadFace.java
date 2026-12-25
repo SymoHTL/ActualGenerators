@@ -557,6 +557,12 @@ public class PadFace {
                 : null;
     }
 
+    /** Where what this pad's pushes carry is written down, while somebody has its network's overview open; null otherwise. */
+    @Nullable NetworkTraffic traffic() {
+        LinkNetworkManager manager = manager();
+        return manager == null ? null : manager.traffic(networkId);
+    }
+
     /**
      * Whether something pushed into the pad may leave through a channel: the link's PU switch is
      * on and Push's redstone mode allows. PU is its own switch because EX is the timed pull, and a hopper
@@ -587,8 +593,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
                 if (!receivers.isEmpty()) {
+                    int before = remaining.getCount();
                     remaining = LinkTransfer.pushItems(link, link.distribution(), remaining,
                             receivers, channel, simulate);
+                    NetworkTraffic traffic = simulate ? null : traffic();
+                    if (traffic != null) {
+                        traffic.item(channel, stack, before - remaining.getCount());
+                    }
                     // A promise is one channel's: the next may lead to the same block, and its room is there once.
                     if (simulate && remaining.getCount() < stack.getCount()) {
                         break;
@@ -659,8 +670,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushFluid(link, link.distribution(),
+                    int went = LinkTransfer.pushFluid(link, link.distribution(),
                             fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
+                    NetworkTraffic traffic = action.simulate() ? null : traffic();
+                    if (traffic != null) {
+                        traffic.fluid(channel, fluid, went);
+                    }
+                    carried += went;
                     if (action.simulate() && carried > 0) {
                         break;
                     }
@@ -688,8 +704,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.CHEMICAL, simulate);
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushChemical(link, link.distribution(), chemical, amount - carried,
+                    long went = LinkTransfer.pushChemical(link, link.distribution(), chemical, amount - carried,
                             receivers, channel, simulate);
+                    NetworkTraffic traffic = simulate ? null : traffic();
+                    if (traffic != null) {
+                        traffic.chemical(channel, chemical, went);
+                    }
+                    carried += went;
                     if (simulate && carried > 0) {
                         break;
                     }
@@ -717,8 +738,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushEnergy(link.distribution(), amount - carried,
+                    int went = LinkTransfer.pushEnergy(link.distribution(), amount - carried,
                             receivers, simulate);
+                    NetworkTraffic traffic = simulate ? null : traffic();
+                    if (traffic != null) {
+                        traffic.energy(channel, went);
+                    }
+                    carried += went;
                     if (simulate && carried > 0) {
                         break;
                     }

@@ -488,18 +488,12 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the cursor jumped to the middle of the screen on every click. A network with no owner
       (from before there were owners, or made by a test) is everyone's, to use and to run, until
       someone clicks Claim (`claim`).
-    - **The overview is read-only and rides the opening packet** (`NetworkOverview`, built by
-      `LinkNetworkManager.overview(id)`; `NetworkOverviewMenu`/`NetworkOverviewScreen`): the eye
+    - **The overview** (`NetworkOverviewMenu`/`NetworkOverviewScreen`): the eye
       at the end of every picker row (`NetworkPickerMenu.rowView`, `BUTTON_VIEW_BASE`) opens it
       for anyone the network admits, joining nothing; Back reopens the picker with the same
-      pos/face/returnToBlock. Every pad on the record, loaded or not (an unloaded one is a
-      position and a face and nothing else), its reach as a dot, its switched-on links as a kind
-      letter and arrows in the channel colour; injectors with their FE; channels that carry
-      something with sender/receiver counts of the loaded pads (no spread since 2026-12-16: it is
-      each sending pad's own). One scrolling
-      list of fifteen lines, built once in `init`. Symo: "a network overview would also be
-      nice". A pad's label is on its line (`NetworkOverview.Pad.label`, seven fields so a
-      hand-written stream codec). **Clicking a pad or injector line flashes the block** red
+      pos/face/returnToBlock. Symo: "a network overview would also be nice". Since 2026-12-25 it has
+      three tabs, live rates and a button that opens a pad's window: [pads-overview.md](pads-overview.md).
+      **Clicking a pad or injector line flashes the block** red
       through walls for 7.5 s (`LinkOverlayRenderer.highlight(GlobalPos)`, `HIGHLIGHTS`, a
       quarter-second flash, drawn tool in hand or not: the renderer's early return is on "no
       tool AND nothing to flash"). Symo: "if i click on an injector or Port that it gets
