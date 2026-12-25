@@ -66,7 +66,8 @@ group, gives the unit. The server file's sections:
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy
   Injector pays (`energyPerItem`, `energyPerBucket`), and the tier lists `itemsPerSecond`,
-  `millibucketsPerTick`, `energyPerTick`, `itemDelayTicks` and `delayTicks`.
+  `millibucketsPerTick`, `energyPerTick`, `itemDelayTicks` and `delayTicks`. `areaBlocks` (32,768) and
+  `areaPads` (2,048) are how big a box a Config Card may span and how many pads one press on Place or Take Off does.
 
 A list has one entry a tier, lowest first. A key the mod no longer reads stays in the file with
 a comment that says so.
