@@ -383,6 +383,11 @@ public class PadFace {
     }
 
     /** The system behind this face, or null for a block that is no way into one. */
+    /** Whether this is still the pad on its face of its block. */
+    boolean stands() {
+        return !host.isRemoved() && host.face(direction) == this;
+    }
+
     @Nullable SystemStore targetSystem() {
         SystemViews system = system();
         return system == null ? null : system.system();

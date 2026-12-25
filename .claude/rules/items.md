@@ -21,7 +21,8 @@ paths:
   before `useOn`.
 - **Linking Tool**: linking only; no wrench mode, no pickup mode, no mode switch. **Config Card**, cheap and early: copies and
   pastes machine AND pad settings, one component at a time (`MACHINE_CONFIG` or `PAD_CONFIG`); used at nothing it
-  is blanked.
+  gives up its box, and without one it is blanked. A card that holds a pad, in the main hand, sets a corner on any
+  block that is no pad (`.claude/rules/pad-networks.md`, "One pad on many machines").
 - **The Wrench is a wrench to every other mod, and theirs is one to us**: it is in `c:tools/wrench` and answers
   `WrenchItem.ABILITIES` by name; any item of that tag, crouched on a hatch, flips the hatch's toggle
   (`MultiblockEvents.onWrenchClick`). Gates: `AutoIoTests.theWrenchSaysItIsAWrench`; `-Pcompat` only

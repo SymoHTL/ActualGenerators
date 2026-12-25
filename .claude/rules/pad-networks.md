@@ -3,6 +3,14 @@ paths:
   - "src/main/java/**/logistics/LinkNetworkManager.java"
   - "src/main/java/**/logistics/LinkReach.java"
   - "src/main/java/**/logistics/PadSnapshot.java"
+  - "src/main/java/**/logistics/PadRun.java"
+  - "src/main/java/**/logistics/PadSites.java"
+  - "src/main/java/**/logistics/PadSupply.java"
+  - "src/main/java/**/logistics/PadSurvey.java"
+  - "src/main/java/**/item/PadArea.java"
+  - "src/main/java/**/menu/PadArea*.java"
+  - "src/main/java/**/client/PadArea*.java"
+  - "src/main/java/**/gametest/PadAreaTests.java"
   - "src/main/java/**/logistics/Network*.java"
   - "src/main/java/**/logistics/Sharing.java"
   - "src/main/java/**/logistics/Teams.java"
@@ -57,6 +65,34 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
   `everyRangeUpgradeDoublesTheReachAndOnlyTheCardLeavesTheDimension`, `aNetworkTakesOnlyOneUnboundCard`;
   `PadWindowTests.rangeUpgradesAndTheCardGoInTheNetworksInjectorByHand`,
   `PadLifecycleTests.breakingAnInjectorDropsItsReachAndTheNetworkLosesIt`.
+
+## One pad on many machines
+
+`knowledge/pads-on-many-machines.md`; his picks in `design/pads-many-machines.md`, 1. All gates in `PadAreaTests`.
+
+- **Two clicks and a button**: a card that holds a pad sets the first corner, then the last one, and the window
+  (`PadAreaMenu`) opens by itself; the corners stay on the card (`PadArea`) until it is used outside the box, at nothing,
+  or copies something. Gates: `aCardUsedOnTheFirstAndTheLastMachineOpensItsWindow`,
+  `theCornersStayOnTheCardUntilItIsUsedElsewhere`, `aBoxOverTheLimitIsRefusedAndSaysSo`,
+  `aCardOffSomebodyElsesNetworkSetsNoCorner`, `theWindowShutsWithoutTheCardInTheHand`.
+- **A pad goes on whole or not at all** (`PadRun`): what it takes is there before it is placed, paid from the inventory and
+  then from the system one of the network's pads stands on (`PadSupply`), never on a Public network, and a set Filter is
+  never taken for a blank one. Creative pays nothing and gets nothing back. Gates:
+  `everyMachineInTheBoxGetsThePadOnTheCard`, `onlyWholePadsArePlaced`, `creativePaysNothing`,
+  `whatTheInventoryLacksComesOutOfTheNetworksSystem`.
+- **Every spot is asked as a hand's placing is** (`AsPlayer`), a pad that stands there as a right-click on it and of its
+  network; each kind of refusal is counted apart. A place taken back after a refusal drops nothing
+  (`restoringBlockSnapshots`). Gates: `aClaimIsAskedForEverySpotAndNothingIsMinted`,
+  `padsThatStandThereAreSetUpOnlyWhereThePlayerMay`, `aPasteSaysWhyItLeftAPadOut`.
+- **Take Off is Place undone**: only pads on the card's network, only the face on the lit side, and all they held goes back.
+  Gate: `takeOffGivesBackWhatPlaceTook`.
+- **What the window says is counted before a press** (`PadSurvey`): free, standing, no room, not loaded, out of reach with
+  the new ones on. Gates: `theWindowCountsWhatStandsBesideTheMachines`, `padsThatWouldBeOutOfReachAreCountedOldOnesToo`,
+  `everyLineOfTheWindowFitsItsPlace`.
+- **Sixteen pads a tick, and a network tells its pads of its middle once a second meanwhile** (`LinkNetworkManager.quietly`):
+  whatever sets up pads in bulk goes through it. The [perf] row: `aRunOfTwoThousandPadsStaysCheap`. A run ends with
+  its player: `aRunStopsWhenToldToOrWhenThePlayerLeaves`.
+- HAZARD: the box in the world (`AreaPreviewRenderer`) and the window's drawing are client code no test loads.
 
 ## Labels, cards and settings
 

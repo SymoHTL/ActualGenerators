@@ -53,6 +53,9 @@ field FilterTerms written
 field MachineConfigSnapshot learned
 field MachineConfigSnapshot redstone_mode
 field MachineConfigSnapshot side_modes
+field PadArea dimension
+field PadArea first
+field PadArea second
 field Tuning block
 field Tuning cut
 key AnnihilationFurnaceBlockEntity Duration

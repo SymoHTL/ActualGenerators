@@ -233,6 +233,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_ITEM_DELAY_TICKS;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> LINK_TIER_DELAY_TICKS;
     public static final ModConfigSpec.IntValue LINK_BASE_RANGE;
+    public static final ModConfigSpec.IntValue LINK_AREA_BLOCKS;
+    public static final ModConfigSpec.IntValue LINK_AREA_PADS;
     public static final ModConfigSpec.IntValue LINK_MAX_RANGE_UPGRADES;
     public static final ModConfigSpec.IntValue LINK_FE_PER_ITEM;
     public static final ModConfigSpec.IntValue LINK_FE_PER_BUCKET;
@@ -1395,6 +1397,14 @@ public final class ServerConfig {
                 "network's home dimension, whatever the doubling has come to; 21 doublings of 16",
                 "are past the world border already. Other dimensions take the Unbound Link Card.");
         LINK_MAX_RANGE_UPGRADES = BUILDER.defineInRange("maxRangeUpgrades", 21, 1, 64);
+
+        BUILDER.comment(
+                "How many blocks the box between the two corners of a Config Card may have. It is read once",
+                "when its window opens, so this is what one click may cost the server.");
+        LINK_AREA_BLOCKS = BUILDER.defineInRange("areaBlocks", 32_768, 1, 1_048_576);
+
+        BUILDER.comment("How many pads one press on Place or Take Off in that window sets up or takes off, sixteen a tick.");
+        LINK_AREA_PADS = BUILDER.defineInRange("areaPads", 2_048, 1, 65_536);
 
         BUILDER.comment(
                 "FE an Energy Injector spends to move one item across a network.",

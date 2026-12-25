@@ -483,7 +483,12 @@ or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
 in the off hand it sets up every pad placed with the other; used at nothing it
-is blank again. Settings copied off a network you may not use go on nowhere. Tabs off the window's right edge **export** the
+is blank again. Settings copied off a network you may not use go on nowhere. Used on
+the first and the last of many machines, a card that holds a pad opens a window
+that puts that pad on every one of them, on the sides you light: whole pads with
+their filters and upgrades, paid out of your inventory and your ME or Refined
+Storage system, up to 2,048 a press, every spot asked of the claim it lies in;
+**Take Off** in the same window undoes it. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and

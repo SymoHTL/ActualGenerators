@@ -142,6 +142,8 @@ config server lead_flux_crystal.capacity long
 config server lead_flux_crystal.transferRate int
 config server lithium_flux_crystal.capacity long
 config server lithium_flux_crystal.transferRate int
+config server logic_pads.areaBlocks int
+config server logic_pads.areaPads int
 config server logic_pads.baseRange int
 config server logic_pads.delayTicks list
 config server logic_pads.energyPerBucket int
@@ -397,6 +399,7 @@ minecraft:data_component_type actualgenerators:gear_setting
 minecraft:data_component_type actualgenerators:last_network
 minecraft:data_component_type actualgenerators:machine_config
 minecraft:data_component_type actualgenerators:next_seed
+minecraft:data_component_type actualgenerators:pad_area
 minecraft:data_component_type actualgenerators:pad_config
 minecraft:data_component_type actualgenerators:slots
 minecraft:data_component_type actualgenerators:tuning
@@ -619,6 +622,7 @@ minecraft:menu actualgenerators:impact_dynamo
 minecraft:menu actualgenerators:logic_pad
 minecraft:menu actualgenerators:network_overview
 minecraft:menu actualgenerators:network_picker
+minecraft:menu actualgenerators:pad_area
 minecraft:menu actualgenerators:particle_collider
 minecraft:menu actualgenerators:photovore
 minecraft:menu actualgenerators:pump

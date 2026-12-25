@@ -59,6 +59,39 @@ goes for imported text.
 
 Use the card at nothing (at the sky) to blank it.
 
+## One pad on many machines
+
+A card that holds a pad puts it on a whole row, wall or hall of machines:
+
+1. Use the card on the **first machine**. A box is drawn from it to whatever you look at.
+2. Use it on the **last machine**, at the opposite corner. A window opens.
+3. Press **Place**.
+
+The window lists the kinds of block in the box; the one you clicked is chosen, and so is the side you
+clicked. Light more sides, or other ones, on the cross beside the list: every block of the chosen kind gets
+a pad on every lit side that is free. Under the list stands what it takes, green when you have enough. Hover
+it for how many you carry.
+
+Every pad is set up like the one on the card: network, channels, numbers, label, filters and upgrades. You pay
+the pads, blank Filters and upgrades out of your inventory. What you do not carry comes out of your ME or
+Refined Storage system when a pad of the card's network is on one of its Interfaces and the network is not
+Public. Nothing is crafted for it. When something runs out the run ends there: a pad without its filter is
+never placed.
+
+- **Pads that stand there already** are left alone. The button with the barred ring in the lower right sets
+  them up like the card's pad too, as far as their network is yours to use.
+- **Take Off** takes the card's network's pads off the lit sides again, with all they hold, back to you: the way
+  out of a wrong side.
+- **Stop** stands where Place was while it runs. Closing the window does not stop it; walking into another
+  dimension does.
+- A red line says how many pads, old and new, would be **out of reach**: reach is measured from the middle
+  of all pads of a network.
+- Spots inside somebody's claim are skipped and counted.
+
+The box stays on the card. Use the card on any block inside it to open the window again, outside it to start
+a new box, and at nothing to give up the box; the card then still holds the pad. A box has up to 32,768
+blocks and one press does up to 2,048 pads; a server can set other limits.
+
 <RecipeFor id="actualgenerators:config_card" />
 
 ## Export and import

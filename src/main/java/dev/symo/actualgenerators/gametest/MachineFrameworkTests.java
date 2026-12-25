@@ -54,6 +54,7 @@ import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -822,6 +823,14 @@ public final class MachineFrameworkTests {
             Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
             Map.entry("gui.actualgenerators.overview.channel.counts.tip", "two counts with no noun after them"),
             Map.entry("item.actualgenerators.config_card.pad.missing", "a count with no noun after it"),
+            Map.entry("item.actualgenerators.config_card.corner.too_big", "two counts, the second the server's limit"),
+            Map.entry("gui.actualgenerators.pad_area.short", "two counts, the noun after the second"),
+            Map.entry("gui.actualgenerators.pad_area.later", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.blocked", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.refused", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.passed", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.cost.carried", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.cost.stored", "two counts with no noun after them"),
             Map.entry("gui.actualgenerators.spawn_count", "a count before \"per spawn\""),
             Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
@@ -1148,6 +1157,7 @@ public final class MachineFrameworkTests {
                 NetworkOverview.EMPTY);
         assertNothingOverlaps(helper, "network_overview", NetworkOverviewMenu.chrome(), overview.slots,
                 NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+        assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
         assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
                 RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
 
@@ -3103,6 +3113,15 @@ public final class MachineFrameworkTests {
         if (pictureFits("flux_coupler", FluxCouplerMenu.TOGGLE_BUTTON, FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON),
                 wrong)) {
             seen.merge("the coupler's switch", 1, Integer::sum);
+        }
+        // The switch in the window of a Config Card's box: one picture for on, one for off.
+        for (boolean also : new boolean[]{false, true}) {
+            if (pictureFits("pad_area", PadAreaMenu.ALSO_BUTTON, PadAreaMenu.alsoIcon(also), wrong)) {
+                seen.merge(PadAreaMenu.ALSO_BUTTON.name(), 1, Integer::sum);
+            }
+        }
+        if (PadAreaMenu.alsoIcon(false) == PadAreaMenu.alsoIcon(true)) {
+            wrong.add("pad_area wears one picture for on and off");
         }
         // The buttons of a tool's window, and the pictures of one window are no two alike.
         for (var gear : ModItems.gear()) {

@@ -145,9 +145,21 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
         if (face == null || (existing.is(this) && hasFace(existing, face))) {
             return null;
         }
-        BlockState base = existing.is(this) ? existing : defaultBlockState()
+        return with(level, pos, face);
+    }
+
+    /** What stands at a spot with a pad more on it: the pads that are there keep their places, and water stays. */
+    BlockState with(Level level, BlockPos pos, Direction face) {
+        BlockState there = level.getBlockState(pos);
+        BlockState base = there.is(this) ? there : defaultBlockState()
                 .setValue(WATERLOGGED, level.getFluidState(pos).getType() == Fluids.WATER);
         return base.setValue(FACE_PROPERTIES.get(face), true);
+    }
+
+    /** What stands at a spot with that pad off it: the others, or what the block stood in. */
+    static BlockState without(BlockState state, Direction face) {
+        BlockState left = state.setValue(FACE_PROPERTIES.get(face), false);
+        return anyFace(left) ? left : left.getFluidState().createLegacyBlock();
     }
 
     /**

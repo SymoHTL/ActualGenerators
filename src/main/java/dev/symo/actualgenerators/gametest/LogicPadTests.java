@@ -3512,6 +3512,23 @@ public final class LogicPadTests {
         return List.copyOf(HEARD.getOrDefault(player.getUUID(), List.of()));
     }
 
+    /** Every key in the last line each {@link #testPlayer} was told, for a line that is put together out of several. */
+    private static final Map<UUID, List<String>> SAID_LAST = new HashMap<>();
+
+    /** The translation keys in the last line a {@link #testPlayer} was told, as they are read. */
+    static List<String> saidLast(ServerPlayer player) {
+        return SAID_LAST.getOrDefault(player.getUUID(), List.of());
+    }
+
+    private static List<String> keysOf(Component message) {
+        List<String> keys = new ArrayList<>();
+        if (message.getContents() instanceof TranslatableContents told) {
+            keys.add(told.getKey());
+        }
+        message.getSiblings().forEach(sibling -> keys.addAll(keysOf(sibling)));
+        return List.copyOf(keys);
+    }
+
     static ServerPlayer testPlayer(GameTestHelper helper, String name) {
         return testPlayer(helper, name, 0);
     }
@@ -3577,6 +3594,7 @@ public final class LogicPadTests {
             @Override
             public void displayClientMessage(Component message, boolean actionBar) {
                 assertNoNumberIsWrittenYet(message);
+                SAID_LAST.put(getUUID(), keysOf(message));
                 if (message.getContents() instanceof TranslatableContents told) {
                     HEARD.computeIfAbsent(getUUID(), id -> new ArrayList<>()).add(told.getKey());
                 }

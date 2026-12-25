@@ -195,6 +195,18 @@ public final class Icons {
             "..##.......",
             "...#.......");
 
+    /** A barred ring: the pads that stand there are left as they are. */
+    public static final Icon LEFT_ALONE = new Icon("a barred ring",
+            "..#####..",
+            ".#.....#.",
+            "#.....#.#",
+            "#....#..#",
+            "#...#...#",
+            "#..#....#",
+            "#.#.....#",
+            ".#.....#.",
+            "..#####..");
+
     /** A drop that never ends: a Pump on water that comes back. */
     public static final Icon ENDLESS = new Icon("a drop over the sign for endless",
             "....#....",

@@ -22,7 +22,8 @@ what the filter allows; "no patterns inside our mod". The whole design: `design/
   under "In game, not yet seen"; its tests among the pack's mods wait until no client is open)
 - [x] C, filters: mod, name, Keep, Amount and slots per entry, 270 entries (built 2026-12-24, the clicks are under
   "In game, not yet seen")
-- [ ] D, an area of machines gets its pads in one go, with the Config Card
+- [x] D, an area of machines gets its pads in one go, with the Config Card (built 2026-12-24, the clicks are under
+  "In game, not yet seen")
 - [ ] E, the overview: live rates, a chart, a pad list that can be searched
 
 ## From the showroom, second look (Symo, 2026-12-24)
@@ -907,6 +908,14 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       network is gone from their picker and their pads come off. The pencil on a row of yours: the name turns into a
       text box, Enter or the green tick keeps the new one, Esc the old one. With seven networks or more a search box
       stands over the list and is ready to type in; Enter takes the first one found.
+- [ ] **One pad on many machines (2026-12-24)**. A finished pad with a filter, the Config Card on it crouched. A row of
+      chests: the card on the first one, a blue box follows what you look at; the card on the last one, the window opens
+      with the chest chosen and the side you clicked lit. Under the list the pads and Filters it takes, green when you
+      have enough. Place: the pads go on sixteen a tick with a sound, the last line says how many. Take Off: all of them
+      are in your inventory again, the Filters blank. Look at the box from inside and from far away; a box over 32,768
+      blocks is red. Light a second side on the cross. The button in the lower right wears a barred ring, and two arrows
+      once it is pressed. With five Filters for ten chests: five pads and "Not enough: Filter". With an ME Interface
+      on the network: what you do not carry comes out of the system. In German every line fits.
 - [ ] **A filter's new entries (2026-12-24)**. A filter's window, Add an entry: four buttons, Item, Tag, Mod and Name. Mod:
       type "mine", Minecraft is first, Enter picks it. Name: type `*_ingot`, the page shows the ingots it finds. More on an
       item entry: Keep 64 for coal, a second entry with Keep 16 for redstone, the filter in an In pad on a chest: it

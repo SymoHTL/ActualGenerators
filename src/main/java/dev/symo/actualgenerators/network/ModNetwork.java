@@ -38,6 +38,7 @@ public final class ModNetwork {
         registrar.playToServer(CreateNetworkPayload.TYPE, CreateNetworkPayload.STREAM_CODEC, CreateNetworkPayload::handle);
         registrar.playToServer(InviteMemberPayload.TYPE, InviteMemberPayload.STREAM_CODEC, InviteMemberPayload::handle);
         registrar.playToServer(RenameNetworkPayload.TYPE, RenameNetworkPayload.STREAM_CODEC, RenameNetworkPayload::handle);
+        registrar.playToClient(PadAreaPayload.TYPE, PadAreaPayload.STREAM_CODEC, PadAreaPayload::handle);
         registrar.playToClient(PickerSnapshotPayload.TYPE, PickerSnapshotPayload.STREAM_CODEC, PickerSnapshotPayload::handle);
         registrar.playToServer(SetPadNumberPayload.TYPE, SetPadNumberPayload.STREAM_CODEC, SetPadNumberPayload::handle);
         registrar.playToServer(SetPadLabelPayload.TYPE, SetPadLabelPayload.STREAM_CODEC, SetPadLabelPayload::handle);

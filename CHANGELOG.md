@@ -94,6 +94,11 @@ guide is in English.
   filters. A pad that could not get the label's filter, because you had none to give, is
   counted by a red banner in every window of the label until it has one, whether the label
   came by the window, a Config Card or an import.
+- One pad on many machines: a Config Card that holds a pad, used on the first and the last machine of
+  a row, a wall or a hall, opens a window that puts the pad on every machine of a kind between them,
+  on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
+  and then out of your ME or Refined Storage system. The window says beforehand what it takes and how
+  many pads would be out of reach, and Take Off removes them again.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.

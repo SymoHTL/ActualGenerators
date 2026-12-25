@@ -66,11 +66,19 @@ public final class AsPlayer {
             return false;
         }
         if (EventHooks.onBlockPlace(player, before, Direction.UP)) {
-            if (was.is(wanted.getBlock())) {
-                // The same block entity stood through it all: a restore would load it again.
-                level.setBlock(pos, was, QUIET);
-            } else {
-                before.restore(QUIET);
+            // As the game's own undoing of a hand's placing: a block that drops something when a part of it goes
+            // (a pad on a block of pads) was never paid for here, and drops nothing.
+            boolean restoring = level.restoringBlockSnapshots;
+            level.restoringBlockSnapshots = true;
+            try {
+                if (was.is(wanted.getBlock())) {
+                    // The same block entity stood through it all: a restore would load it again.
+                    level.setBlock(pos, was, QUIET);
+                } else {
+                    before.restore(QUIET);
+                }
+            } finally {
+                level.restoringBlockSnapshots = restoring;
             }
             return false;
         }

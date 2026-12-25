@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.registry;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
@@ -139,6 +140,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("tuning", builder -> builder
                     .persistent(Tuning.CODEC)
                     .networkSynchronized(Tuning.STREAM_CODEC));
+
+    /** The corners a Config Card that holds a pad was used on. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PadArea>> PAD_AREA =
+            DATA_COMPONENTS.registerComponentType("pad_area", builder -> builder
+                    .persistent(PadArea.CODEC)
+                    .networkSynchronized(PadArea.STREAM_CODEC));
 
     private ModDataComponents() {
     }

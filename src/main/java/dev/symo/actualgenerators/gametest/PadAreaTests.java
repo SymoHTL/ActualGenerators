@@ -1,0 +1,847 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.StandInSystem.WayIn;
+import dev.symo.actualgenerators.item.ConfigCardItem;
+import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.LinkUpgradeItem;
+import dev.symo.actualgenerators.item.PadArea;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadRun;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.PadSurvey;
+import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.PadAreaWindowText;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.heard;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.pad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.rightClick;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.saidLast;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
+
+/**
+ * One pad on many machines: a Config Card used on the first and the last of them, the window that opens, and
+ * the run it starts ({@code design/pads-many-machines.md}, 1). "Many machines we need our own fix/way of doing
+ * that atleast at the same level as them" (Symo, 2026-12-24).
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class PadAreaTests {
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final String CARD = "item.actualgenerators.config_card.";
+    private static final String WINDOW = "gui.actualgenerators.pad_area.";
+
+    /** Five barrels in a row, their pads to the north. */
+    private static final List<BlockPos> ROW = List.of(new BlockPos(3, 2, 7), new BlockPos(4, 2, 7), new BlockPos(5, 2, 7),
+            new BlockPos(6, 2, 7), new BlockPos(7, 2, 7));
+    private static final BlockPos FIRST = ROW.getFirst();
+    private static final BlockPos LAST = ROW.getLast();
+
+    private PadAreaTests() {
+    }
+
+    // ------------------------------------------------------------------ the rig
+
+    /** A pad that sends, keeps five, has a filter for gold and is called "row", on the card of a player who looks south. */
+    private static ServerPlayer withACard(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        linkAll(helper, SOURCE_PAD);
+        carry(helper, ITEMS, TransferKind.ITEM);
+        PadFace source = face(helper, SOURCE_PAD);
+        items(helper, SOURCE_PAD).setRole(true, false);
+        items(helper, SOURCE_PAD).setKeep(5);
+        source.filterHandler().setStackInSlot(0, goldFilter());
+        source.setLabel("row");
+        ServerPlayer player = testPlayer(helper);
+        player.setPos(helper.absoluteVec(new Vec3(5.5, 2.0, 3.5)));
+        player.setYRot(0.0F);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.CONFIG_CARD.toStack());
+        rightClick(helper, player, SOURCE_PAD, true);
+        player.setShiftKeyDown(false);
+        helper.assertTrue(card(player).has(ModDataComponents.PAD_CONFIG.get()), "the rig: the card holds the pad");
+        return player;
+    }
+
+    private static FilterContents only(FilterContents.Entry entry) {
+        return new FilterContents(List.of(entry));
+    }
+
+    private static ItemStack goldFilter() {
+        ItemStack filter = ModItems.FILTER.toStack();
+        FilterItem.setContents(filter, only(FilterContents.Entry.ofItem(new ItemStack(Items.GOLD_INGOT))));
+        return filter;
+    }
+
+    private static void row(GameTestHelper helper) {
+        ROW.forEach(pos -> helper.setBlock(pos, Blocks.BARREL));
+    }
+
+    private static ItemStack card(ServerPlayer player) {
+        return player.getMainHandItem();
+    }
+
+    private static Optional<PadArea> area(ServerPlayer player) {
+        return Optional.ofNullable(card(player).get(ModDataComponents.PAD_AREA.get()));
+    }
+
+    /** Uses what is in the main hand on this side of a block, as a click does. */
+    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos, Direction side) {
+        BlockPos at = helper.absolutePos(pos);
+        player.gameMode.useItemOn(player, helper.getLevel(), player.getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(at.getCenter().relative(side, 0.5), side, at, false));
+    }
+
+    private static PadAreaMenu window(ServerPlayer player) {
+        if (player.containerMenu instanceof PadAreaMenu window) {
+            return window;
+        }
+        throw new GameTestAssertException("the card's window did not open, there is " + player.containerMenu.getClass().getSimpleName());
+    }
+
+    /** The window over the row, by the two clicks that open it. */
+    private static PadAreaMenu overTheRow(GameTestHelper helper, ServerPlayer player) {
+        click(helper, player, FIRST, Direction.NORTH);
+        click(helper, player, LAST, Direction.NORTH);
+        return window(player);
+    }
+
+    private static void press(GameTestHelper helper, ServerPlayer player, int button) {
+        helper.assertTrue(window(player).clickMenuButton(player, button), "the window takes button " + button + " in " + window(player).state());
+    }
+
+    /** A network of this player's, private to them. */
+    private static UUID networkOf(GameTestHelper helper, ServerPlayer owner) {
+        return manager(helper).create("Theirs", helper.getLevel().dimension(), owner);
+    }
+
+    private static void give(ServerPlayer player, Item item, int count) {
+        for (int left = count; left > 0; left -= 64) {
+            player.getInventory().add(new ItemStack(item, Math.min(64, left)));
+        }
+    }
+
+    private static int carried(ServerPlayer player, Item item) {
+        return player.getInventory().countItem(item);
+    }
+
+    private static List<BlockPos> padsOf(GameTestHelper helper) {
+        return ROW.stream().map(BlockPos::north).filter(at -> helper.getBlockState(at).is(ModBlocks.LOGIC_PAD.get())
+                && LogicPadBlock.hasFace(helper.getBlockState(at), Direction.SOUTH)).toList();
+    }
+
+    private static PadFace rowPad(GameTestHelper helper, int index) {
+        return face(helper, ROW.get(index).north(), Direction.SOUTH);
+    }
+
+    private static int onTheFloor(GameTestHelper helper) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16)).stream()
+                .mapToInt(item -> item.getItem().getCount()).sum();
+    }
+
+    /** Runs what is going on to its end, and has the window told of it as the game does every tick. */
+    private static void whenOver(GameTestHelper helper, ServerPlayer player) {
+        helper.assertTrue(PadRun.of(player) == null, "the run is over");
+        player.containerMenu.broadcastChanges();
+    }
+
+    private static PadRun.Tally ended(ServerPlayer player) {
+        return window(player).state().run().orElseThrow(() -> new GameTestAssertException("the window says nothing of the run"));
+    }
+
+    // ------------------------------------------------------------------ the corners
+
+    /**
+     * The first machine, then the last one: the window is there, says what is in the box, and has the kind and
+     * the side that were clicked chosen. No barrel opened on the way.
+     */
+    @GameTest(template = ARENA)
+    public static void aCardUsedOnTheFirstAndTheLastMachineOpensItsWindow(GameTestHelper helper) {
+        row(helper);
+        // Stone has nothing a pad moves, so it is no kind to choose.
+        helper.setBlock(ROW.get(2), Blocks.STONE);
+        ServerPlayer player = withACard(helper);
+        click(helper, player, FIRST, Direction.NORTH);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "one corner opens nothing, the barrel stays shut too");
+        helper.assertTrue(heard(player).contains(CARD + "corner"), "the first corner is said, and was " + heard(player));
+        click(helper, player, LAST, Direction.NORTH);
+        PadAreaMenu window = window(player);
+        helper.assertValueEqual(area(player).flatMap(PadArea::box),
+                Optional.of(BoundingBox.fromCorners(helper.absolutePos(FIRST), helper.absolutePos(LAST))), "the box on the card");
+        helper.assertValueEqual(window.head().kinds(), List.of(new PadAreaMenu.Kind(Blocks.BARREL, 4)), "the kinds of block in the box");
+        helper.assertValueEqual(window.head().front(), Direction.NORTH, "the side that looks at the player");
+        helper.assertValueEqual(window.state().sides(), 1 << Direction.NORTH.get3DDataValue(), "the sides that are lit");
+        helper.assertValueEqual(window.state().found().fresh(), 4, "pads to place");
+        helper.assertValueEqual(window.head().label(), "row", "the label the window names");
+        helper.succeed();
+    }
+
+    /**
+     * The corners stay on the card: used inside the box it opens the window again, used outside it starts a new
+     * box, used at nothing it gives up the corners first and only then the pad, and copying a pad starts over.
+     */
+    @GameTest(template = ARENA)
+    public static void theCornersStayOnTheCardUntilItIsUsedElsewhere(GameTestHelper helper) {
+        row(helper);
+        BlockPos outside = new BlockPos(5, 5, 7);
+        helper.setBlock(outside, Blocks.BARREL);
+        ServerPlayer player = withACard(helper);
+        overTheRow(helper, player);
+        player.closeContainer();
+        click(helper, player, ROW.get(2), Direction.UP);
+        helper.assertValueEqual(window(player).state().sides(), 1 << Direction.UP.get3DDataValue(), "opened again by its top, the sides lit");
+        player.closeContainer();
+
+        click(helper, player, outside, Direction.NORTH);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "a click outside opens nothing");
+        helper.assertValueEqual(area(player), Optional.of(new PadArea(helper.getLevel().dimension(), helper.absolutePos(outside),
+                Optional.empty())), "a click outside starts a new box");
+
+        // A corner in another dimension is no corner here.
+        card(player).set(ModDataComponents.PAD_AREA.get(), new PadArea(Level.NETHER, helper.absolutePos(FIRST), Optional.empty()));
+        click(helper, player, LAST, Direction.NORTH);
+        helper.assertValueEqual(area(player), Optional.of(new PadArea(helper.getLevel().dimension(), helper.absolutePos(LAST),
+                Optional.empty())), "a corner from another dimension is started over");
+
+        player.setPos(helper.absoluteVec(new Vec3(5.5, 8.0, 3.5)));
+        player.getAttribute(Attributes.BLOCK_INTERACTION_RANGE).setBaseValue(0.5);
+        ModItems.CONFIG_CARD.get().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(area(player).isEmpty() && card(player).has(ModDataComponents.PAD_CONFIG.get()),
+                "used at nothing the card gives up its corners and keeps the pad");
+        ModItems.CONFIG_CARD.get().use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(!card(player).has(ModDataComponents.PAD_CONFIG.get()), "and with none it is blank");
+
+        rightClick(helper, player, SOURCE_PAD, true);
+        player.setShiftKeyDown(false);
+        click(helper, player, FIRST, Direction.NORTH);
+        rightClick(helper, player, SOURCE_PAD, true);
+        helper.assertTrue(area(player).isEmpty(), "copying a pad starts the corners over");
+        helper.succeed();
+    }
+
+    /** A box over the server's limit is not made, and the card says how big it would have been. */
+    @GameTest(template = ARENA)
+    public static void aBoxOverTheLimitIsRefusedAndSaysSo(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        PadArea far = new PadArea(helper.getLevel().dimension(), helper.absolutePos(FIRST).offset(200, 30, 200), Optional.empty());
+        helper.assertTrue(far.blocksTo(helper.absolutePos(LAST)) > PadArea.mostBlocks(), "the rig: that box is over the limit");
+        card(player).set(ModDataComponents.PAD_AREA.get(), far);
+        click(helper, player, LAST, Direction.NORTH);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "no window opens over it");
+        helper.assertValueEqual(area(player), Optional.of(far), "the first corner stays");
+        helper.assertTrue(heard(player).contains(CARD + "corner.too_big"), "the card says so, and said " + heard(player));
+        helper.succeed();
+    }
+
+    /** The settings of a pad on a network that is not the player's go on nowhere, one at a time or many at once. */
+    @GameTest(template = ARENA)
+    public static void aCardOffSomebodyElsesNetworkSetsNoCorner(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer owner = withACard(helper);
+        ServerPlayer stranger = testPlayer(helper, "ag-stranger");
+        manager(helper).leave(face(helper, SOURCE_PAD));
+        UUID theirs = networkOf(helper, owner);
+        manager(helper).join(face(helper, SOURCE_PAD), theirs, owner);
+        stranger.setItemInHand(InteractionHand.MAIN_HAND, card(owner).copy());
+        card(stranger).set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, SOURCE_PAD)));
+        helper.assertTrue(!manager(helper).canAccess(theirs, stranger), "the rig: the network is not the stranger's");
+        click(helper, stranger, FIRST, Direction.NORTH);
+        helper.assertTrue(area(stranger).isEmpty() && heard(stranger).contains(PadSnapshot.LOCKED_MESSAGE),
+                "no corner is set and it is said why: " + heard(stranger));
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ what the window counts
+
+    /** Free spots, pads that stand there, the card's own among them, and spots with no room, each on its own. */
+    @GameTest(template = ARENA)
+    public static void theWindowCountsWhatStandsBesideTheMachines(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        pad(helper, ROW.get(0).north(), Direction.SOUTH);
+        manager(helper).join(rowPad(helper, 0), network);
+        pad(helper, ROW.get(1).north(), Direction.SOUTH);
+        helper.setBlock(ROW.get(2).north(), Blocks.STONE);
+        // Grass and water are no obstacle, as for a hand.
+        helper.setBlock(ROW.get(3).north(), Blocks.WATER);
+        give(player, ModItems.LOGIC_PAD.get(), 64);
+        give(player, ModItems.FILTER.get(), 64);
+        PadAreaMenu window = overTheRow(helper, player);
+        PadSurvey.Result found = window.state().found();
+        helper.assertValueEqual(found.fresh(), 2, "pads to place");
+        helper.assertValueEqual(found.standing(), 2, "pads that stand there");
+        helper.assertValueEqual(found.own(), 1, "of them on the card's network");
+        helper.assertValueEqual(found.blocked(), 1, "machines without room");
+        helper.assertValueEqual(found.costs().stream().map(PadSurvey.Cost::needed).toList(), List.of(2, 2), "pads and filters it takes");
+
+        press(helper, player, PadAreaMenu.BUTTON_ALSO);
+        found = window(player).state().found();
+        helper.assertValueEqual(found.jobs(), 4, "what is done with the pads there set up too");
+        helper.assertValueEqual(found.costs().stream().map(PadSurvey.Cost::needed).toList(), List.of(2, 4), "pads and filters that takes");
+
+        press(helper, player, PadAreaMenu.BUTTON_SIDE_BASE + Direction.UP.get3DDataValue());
+        helper.assertValueEqual(window(player).state().found().fresh(), 7, "pads to place with the tops lit too");
+        press(helper, player, PadAreaMenu.BUTTON_SIDE_BASE + Direction.UP.get3DDataValue());
+        press(helper, player, PadAreaMenu.BUTTON_SIDE_BASE + Direction.NORTH.get3DDataValue());
+        helper.assertTrue(window(player).state().sides() == 0 && !window(player).canPlace() && !window(player).canTakeOff()
+                && !window(player).showsAlso(), "with no side lit there is no button to press");
+        helper.succeed();
+    }
+
+    /** How far the network's middle would move is worked out before anything is placed, over old pads and new ones. */
+    @GameTest(template = ARENA)
+    public static void padsThatWouldBeOutOfReachAreCountedOldOnesToo(GameTestHelper helper) {
+        withACard(helper);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        GlobalPos near = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(FIRST));
+        GlobalPos far = GlobalPos.of(helper.getLevel().dimension(), helper.absolutePos(FIRST).offset(200, 0, 0));
+        helper.assertValueEqual(manager(helper).outOfReach(network, List.of(near)), 0, "out of reach with one more beside the rest");
+        helper.assertValueEqual(manager(helper).outOfReach(network, List.of(far)), 2, "out of reach with one two hundred blocks away, the old one too");
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ placing
+
+    /** Every machine gets a pad set up as the card holds it, and each is paid: a pad, a blank Filter. */
+    @GameTest(template = ARENA)
+    public static void everyMachineInTheBoxGetsThePadOnTheCard(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        give(player, ModItems.LOGIC_PAD.get(), 6);
+        give(player, ModItems.FILTER.get(), 7);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.assertTrue(window(player).state().running() && !window(player).canPlace(), "while it runs there is no second Place");
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 5, "machines with a pad");
+                    for (int index = 0; index < ROW.size(); index++) {
+                        PadFace pad = rowPad(helper, index);
+                        helper.assertValueEqual(pad.networkId(), face(helper, SOURCE_PAD).networkId(), "the network of pad " + index);
+                        helper.assertValueEqual(pad.link(ITEMS, TransferKind.ITEM).keepAmount(), 5, "the Keep of pad " + index);
+                        helper.assertValueEqual(pad.label(), "row", "the label of pad " + index);
+                        helper.assertValueEqual(FilterItem.contents(pad.filterHandler().getStackInSlot(0)),
+                                FilterItem.contents(goldFilter()), "the filter of pad " + index);
+                    }
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left of six");
+                    helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 2, "filters left of seven");
+                    helper.assertValueEqual(ended(player).done(), 5, "pads the window says were placed");
+                    helper.assertValueEqual(saidLast(player), List.of(WINDOW + "placed"), "what the action bar says");
+                    helper.assertValueEqual(window(player).state().found().own(), 5, "pads there afterwards");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A pad without its filter would move everything: where the filters run out the run ends, and no half pad is
+     * left. A filter somebody has set is never taken for a blank one.
+     */
+    @GameTest(template = ARENA)
+    public static void onlyWholePadsArePlaced(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 3);
+        ItemStack set = ModItems.FILTER.toStack();
+        FilterItem.setContents(set, only(FilterContents.Entry.ofItem(new ItemStack(Items.DIAMOND))));
+        player.getInventory().add(set.copy());
+        overTheRow(helper, player);
+        PadSurvey.Result found = window(player).state().found();
+        helper.assertTrue(found.jobs() == 5 && found.payable() == 3, "it says there is enough for three of five, and says " + found);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 3, "pads placed with three filters");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 2, "pads left");
+                    helper.assertTrue(player.getInventory().contains(stack -> ItemStack.matches(stack, set)), "the filter set for diamonds is still there");
+                    helper.assertTrue(ended(player).end() == PadRun.End.SHORT && ended(player).lacked().is(ModItems.FILTER.get()),
+                            "it says what ran out: " + ended(player));
+                    helper.assertValueEqual(saidLast(player), List.of(WINDOW + "placed", WINDOW + "ended.short"), "what the action bar says");
+                    helper.assertTrue(!window(player).canPlace(), "with nothing to pay with there is no Place");
+                })
+                .thenSucceed();
+    }
+
+    /** Whoever builds in creative pays nothing and gets nothing back, as with every block. */
+    @GameTest(template = ARENA)
+    public static void creativePaysNothing(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        player.getAbilities().instabuild = true;
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 5, "pads placed out of an empty inventory");
+                    press(helper, player, PadAreaMenu.BUTTON_TAKE_OFF);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 0, "pads left after Take Off");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 0, "pads in the inventory");
+                    helper.assertValueEqual(onTheFloor(helper), 0, "things on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What the inventory lacks comes out of the ME or Refined Storage system a pad of the card's network stands
+     * on (Symo's pick, 2026-12-24), and not on a Public network: anybody may hold a card of that one.
+     */
+    @GameTest(template = ARENA)
+    public static void whatTheInventoryLacksComesOutOfTheNetworksSystem(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        StandInSystem system = new StandInSystem(10_000).with(ModItems.LOGIC_PAD.toStack(), 3).with(ModItems.FILTER.toStack(), 9);
+        behindAPad(helper, NEAR, new WayIn(system));
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        manager(helper).join(face(helper, NEAR_PAD), network);
+        manager(helper).claim(network, player);
+        give(player, ModItems.LOGIC_PAD.get(), 2);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertTrue(manager(helper).share(network, player, Sharing.PUBLIC), "the rig: the network is Public");
+                    overTheRow(helper, player);
+                    helper.assertValueEqual(window(player).state().found().payable(), 0, "pads a Public network's system pays for");
+                    helper.assertTrue(manager(helper).share(network, player, Sharing.PRIVATE), "the rig: the network is private again");
+                    click(helper, player, FIRST, Direction.NORTH);
+                    PadSurvey.Result found = window(player).state().found();
+                    helper.assertValueEqual(found.payable(), 5, "pads there is enough for with the system");
+                    helper.assertTrue(found.costs().getFirst().carried() == 2 && found.costs().getFirst().stored() == 3,
+                            "the window tells the two apart: " + found.costs());
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 5, "pads placed");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 0, "pads left with the player");
+                    helper.assertValueEqual(system.holds(ModItems.LOGIC_PAD.toStack()), 0L, "pads left in the system");
+                    helper.assertValueEqual(system.holds(ModItems.FILTER.toStack()), 4L, "filters left in the system of nine");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A claim is asked for every spot: one that is refused is counted and costs nothing, and nothing is minted
+     * on the floor, on a spot of its own or beside a pad that stands there already.
+     */
+    @GameTest(template = ARENA)
+    public static void aClaimIsAskedForEverySpotAndNothingIsMinted(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        // Behind the pad's place stands another machine with a pad in the same block.
+        BlockPos shared = ROW.get(1).north();
+        helper.setBlock(shared.north(), Blocks.BARREL);
+        pad(helper, shared, Direction.NORTH);
+        List<BlockPos> claimed = List.of(helper.absolutePos(shared), helper.absolutePos(ROW.get(3).north()));
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 5);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        Consumer<BlockEvent.EntityPlaceEvent> claim = event -> {
+            if (claimed.contains(event.getPos())) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(claim);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(claim);
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 3, "pads placed beside two claimed spots");
+                    helper.assertValueEqual(ended(player).refused(), 2, "spots the window says are not the player's");
+                    helper.assertTrue(LogicPadBlock.hasFace(helper.getBlockState(shared), Direction.NORTH), "the pad that shares a claimed block is still there");
+                    helper.assertValueEqual(onTheFloor(helper), 0, "things on the floor");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 2, "pads left");
+                    helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 2, "filters left");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A pad that stands there is set up only with the switch on, never on a network that is not the player's,
+     * and only where they may right-click it; the last two are told apart.
+     */
+    @GameTest(template = ARENA)
+    public static void padsThatStandThereAreSetUpOnlyWhereThePlayerMay(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        ServerPlayer other = testPlayer(helper, "ag-other");
+        for (int index = 0; index < 3; index++) {
+            pad(helper, ROW.get(index).north(), Direction.SOUTH);
+        }
+        manager(helper).join(rowPad(helper, 1), networkOf(helper, other), other);
+        BlockPos claimed = helper.absolutePos(ROW.get(2).north());
+        Consumer<PlayerInteractEvent.RightClickBlock> claim = event -> {
+            if (event.getPos().equals(claimed)) {
+                event.setCanceled(true);
+            }
+        };
+        give(player, ModItems.LOGIC_PAD.get(), 8);
+        give(player, ModItems.FILTER.get(), 8);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertTrue(rowPad(helper, 0).networkId() == null && rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keepAmount() == 0,
+                            "with the switch off a pad that stands there is left as it is");
+                    press(helper, player, PadAreaMenu.BUTTON_ALSO);
+                    NeoForge.EVENT_BUS.addListener(claim);
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(claim);
+                    whenOver(helper, player);
+                    helper.assertValueEqual(rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keepAmount(), 5, "the Keep of the free pad");
+                    helper.assertValueEqual(rowPad(helper, 1).link(ITEMS, TransferKind.ITEM).keepAmount(), 0, "the Keep of the pad on another player's network");
+                    helper.assertValueEqual(rowPad(helper, 2).link(ITEMS, TransferKind.ITEM).keepAmount(), 0, "the Keep of the pad in a claim");
+                    PadRun.Tally tally = ended(player);
+                    helper.assertTrue(tally.setUp() == 3 && tally.foreign() == 1 && tally.refused() == 1, "each is counted for what it is: " + tally);
+                })
+                .thenSucceed();
+    }
+
+    /** Stop stops it, and so does leaving; what was done stays done. The run goes on with the window closed. */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void aRunStopsWhenToldToOrWhenThePlayerLeaves(GameTestHelper helper) {
+        for (int x = 2; x < 22; x++) {
+            for (int y = 2; y < 8; y++) {
+                helper.setBlock(new BlockPos(x, y, 7), Blocks.BARREL);
+            }
+        }
+        ServerPlayer player = withACard(helper);
+        player.getAbilities().instabuild = true;
+        click(helper, player, new BlockPos(2, 2, 7), Direction.NORTH);
+        click(helper, player, new BlockPos(21, 7, 7), Direction.NORTH);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        int[] placed = {0};
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    press(helper, player, PadAreaMenu.BUTTON_STOP);
+                    placed[0] = ended(player).done();
+                    helper.assertTrue(placed[0] > 0 && placed[0] < 120 && ended(player).end() == PadRun.End.STOPPED,
+                            "it is stopped on its way: " + ended(player));
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()), placed[0] + 1, "pads on the network after Stop");
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                    player.closeContainer();
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertTrue(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()) > placed[0] + 1 && PadRun.of(player) != null,
+                            "with the window closed it goes on");
+                    player.setHealth(0.0F);
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    helper.assertTrue(PadRun.of(player) == null, "it ends with the player");
+                    helper.assertTrue(saidLast(player).contains(WINDOW + "ended.left"), "and says so: " + saidLast(player));
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ taking off
+
+    /**
+     * Take Off is Place undone: every pad of the card's network on these sides comes off with all it holds, the
+     * filters blank as they went in, and water stays where it was. A pad on another network stays.
+     */
+    @GameTest(template = ARENA)
+    public static void takeOffGivesBackWhatPlaceTook(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        helper.setBlock(ROW.get(3).north(), Blocks.WATER);
+        // One of the pads shares its block with a pad that is not the run's to take.
+        BlockPos shared = ROW.get(1).north();
+        helper.setBlock(shared.north(), Blocks.BARREL);
+        pad(helper, shared, Direction.NORTH);
+        pad(helper, ROW.get(4).north(), Direction.SOUTH);
+        give(player, ModItems.LOGIC_PAD.get(), 4);
+        give(player, ModItems.FILTER.get(), 4);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 0, "the rig: pads left");
+                    helper.assertValueEqual(window(player).state().found().own(), 4, "pads of the card's network there");
+                    press(helper, player, PadAreaMenu.BUTTON_TAKE_OFF);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper), List.of(ROW.get(4).north()), "the pad on no network stays, and only that");
+                    helper.assertTrue(LogicPadBlock.hasFace(helper.getBlockState(shared), Direction.NORTH)
+                            && !LogicPadBlock.hasFace(helper.getBlockState(shared), Direction.SOUTH), "of two pads in a block only the run's comes off");
+                    helper.assertTrue(helper.getLevel().getFluidState(helper.absolutePos(ROW.get(3).north())).is(Fluids.WATER), "the water is there again");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 4, "pads back in the inventory");
+                    helper.assertValueEqual(player.getInventory().items.stream().filter(stack -> stack.is(ModItems.FILTER.get())
+                            && !FilterItem.isConfigured(stack)).mapToInt(ItemStack::getCount).sum(), 4, "blank filters back in the inventory");
+                    helper.assertValueEqual(onTheFloor(helper), 0, "things on the floor");
+                    helper.assertValueEqual(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()), 1, "pads on the network");
+                })
+                .thenSucceed();
+    }
+
+    /** The window is the card's: it shuts when the card with this pad and these corners leaves the hand. */
+    @GameTest(template = ARENA)
+    public static void theWindowShutsWithoutTheCardInTheHand(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 5);
+        PadAreaMenu window = overTheRow(helper, player);
+        ItemStack card = card(player);
+        helper.assertTrue(window.stillValid(player), "with the card in the hand it is open");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        helper.assertTrue(!window.stillValid(player) && !window.clickMenuButton(player, PadAreaMenu.BUTTON_PLACE), "with a stick it shuts and places nothing");
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        card.remove(ModDataComponents.PAD_AREA.get());
+        helper.assertTrue(!window.stillValid(player), "and so it does without the corners");
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ what it writes
+
+    /** Every line of the window fits its place in both languages, at the most a box may hold and at the longest names. */
+    @GameTest(template = ARENA)
+    public static void everyLineOfTheWindowFitsItsPlace(GameTestHelper helper) {
+        Map<String, String> failures = new LinkedHashMap<>();
+        int[] measured = {0};
+        List<ItemStack> lacked = new ArrayList<>(List.of(ModItems.LOGIC_PAD.toStack(), ModItems.FILTER.toStack()));
+        BuiltInRegistries.ITEM.stream().filter(LinkUpgradeItem.class::isInstance).forEach(item -> lacked.add(new ItemStack(item)));
+        helper.assertTrue(lacked.size() > 3, "the rig: the upgrades a pad takes are " + lacked);
+        int[] counts = {1, 2, 2_048, 32_768};
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            PadWindowTests.LineCheck line = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), PadAreaMenu.chrome(), failures, measured);
+            for (String name : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
+                for (boolean gone : new boolean[]{false, true}) {
+                    PadAreaMenu.Head head = new PadAreaMenu.Head(name, 0, gone, "", 32_768, 4_064, 32_768, Direction.NORTH, List.of());
+                    line.fits(PadAreaWindowText.title(head));
+                    line.fits("the network " + (gone ? "that is gone" : name.isEmpty() ? "that is none" : "by its name"), PadAreaWindowText.network(head));
+                }
+            }
+            for (int row = 0; row < PadAreaMenu.ROWS; row++) {
+                for (int count : counts) {
+                    PadAreaMenu.Kind kind = new PadAreaMenu.Kind(Blocks.WAXED_OXIDIZED_CUT_COPPER_STAIRS, count);
+                    line.fitsAsWritten("a kind's count", PadAreaWindowText.count(row, kind));
+                    line.placed("a kind's name", PadAreaWindowText.kind(row, kind));
+                }
+            }
+            for (int index = 0; index < PadAreaMenu.COSTS; index++) {
+                for (int count : counts) {
+                    line.fitsAsWritten("what it takes", PadAreaWindowText.cost(index, new PadSurvey.Cost(ModItems.FILTER.toStack(), count * PadFace.UPGRADE_SLOTS, 0, 0), false));
+                }
+            }
+            for (RelativeSide side : RelativeSide.values()) {
+                line.fits(PadAreaWindowText.sideLetter(side));
+            }
+            line.fits("Place", PadAreaWindowText.place());
+            line.fits("Take Off", PadAreaWindowText.takeOff());
+            line.fits("Stop", PadAreaWindowText.stop());
+
+            List<PadAreaWindowText.Fact> facts = new ArrayList<>();
+            PadAreaMenu.Head here = new PadAreaMenu.Head("Base", 0, false, "", 5, 1, 1, Direction.NORTH, List.of());
+            PadAreaMenu.Head gone = new PadAreaMenu.Head("", 0, true, "", 5, 1, 1, Direction.NORTH, List.of());
+            for (int count : counts) {
+                for (boolean also : new boolean[]{false, true}) {
+                    for (PadSurvey.Result found : List.of(
+                            new PadSurvey.Result(count, count, count, count, 2_048, count, count, count, 0, 0, false, List.of()),
+                            new PadSurvey.Result(count, count, 0, count, 2_048, 0, 0, 0, count, count, false, List.of()),
+                            PadSurvey.Result.NOTHING)) {
+                        facts.addAll(PadAreaWindowText.facts(here, new PadAreaMenu.State(0, 1, also, found, Optional.empty())));
+                        facts.addAll(PadAreaWindowText.facts(gone, new PadAreaMenu.State(0, 1, also, found, Optional.empty())));
+                        facts.addAll(PadAreaWindowText.facts(here, new PadAreaMenu.State(0, 0, also, found, Optional.empty())));
+                    }
+                }
+                for (PadRun.Job job : PadRun.Job.values()) {
+                    for (PadRun.End end : PadRun.End.values()) {
+                        lacked.forEach(item -> facts.addAll(PadAreaWindowText.told(new PadRun.Tally(job, end, count, count, count, count, count, count, item))));
+                    }
+                }
+            }
+            Set<String> said = new TreeSet<>();
+            facts.forEach(fact -> {
+                String key = ((TranslatableContents) fact.text().getContents()).getKey();
+                said.add(key);
+                line.fits(key, PadAreaWindowText.fact(0, fact));
+            });
+            helper.assertTrue(said.size() > 25, "the sweep saw " + said.size() + " kinds of line, too few to mean anything: " + said);
+        }
+        helper.assertTrue(failures.isEmpty(), failures.size() + " lines do not fit: " + String.join("; ", failures.values()));
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ a paste over a wall of pads
+
+    /** A pad in a claim and a pad on somebody else's network are two reasons, and the card says which. */
+    @GameTest(template = ARENA)
+    public static void aPasteSaysWhyItLeftAPadOut(GameTestHelper helper) {
+        ServerPlayer player = withACard(helper);
+        ServerPlayer other = testPlayer(helper, "ag-other");
+        barrel(helper, NEAR);
+        manager(helper).join(face(helper, NEAR_PAD), networkOf(helper, other), other);
+        ConfigCardItem.applyPad(player, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
+        helper.assertTrue(saidLast(player).contains(PadAreaWindowText.FOREIGN) && !saidLast(player).contains(PadAreaWindowText.REFUSED),
+                "a pad on another player's network: " + saidLast(player));
+        manager(helper).leave(face(helper, NEAR_PAD));
+        BlockPos claimed = helper.absolutePos(NEAR_PAD);
+        Consumer<PlayerInteractEvent.RightClickBlock> claim = event -> {
+            if (event.getPos().equals(claimed)) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(claim);
+        try {
+            ConfigCardItem.applyPad(player, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(claim);
+        }
+        helper.assertTrue(saidLast(player).contains(PadAreaWindowText.REFUSED) && !saidLast(player).contains(PadAreaWindowText.FOREIGN),
+                "a pad in a claim: " + saidLast(player));
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ what it costs the server
+
+    /**
+     * [perf] Two thousand pads in one run, and what is over the limit waits for the next press. The network
+     * tells its pads of their middle once a second and not once a pad.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 600, batch = "aRunOfTwoThousandPads")
+    public static void aRunOfTwoThousandPadsStaysCheap(GameTestHelper helper) {
+        ServerPlayer player = withACard(helper);
+        player.getAbilities().instabuild = true;
+        BlockPos from = new BlockPos(0, 4, 5);
+        BlockPos to = new BlockPos(23, 21, 23);
+        Block box = Blocks.BARREL;
+        for (BlockPos pos : BlockPos.betweenClosed(from, to)) {
+            if (pos.getZ() % 2 == 1) {
+                helper.getLevel().setBlock(helper.absolutePos(pos), box.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        click(helper, player, from, Direction.NORTH);
+        long start = System.nanoTime();
+        click(helper, player, to, Direction.NORTH);
+        long opening = System.nanoTime() - start;
+        long again = Long.MAX_VALUE;
+        for (int time = 0; time < 20; time++) {
+            start = System.nanoTime();
+            click(helper, player, to, Direction.NORTH);
+            again = Math.min(again, System.nanoTime() - start);
+        }
+        long warm = again;
+        PadSurvey.Result found = window(player).state().found();
+        helper.assertTrue(found.fresh() == PadArea.mostPads() && found.later() > 0, "one press does as many as the limit says: " + found);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        PadRun run = PadRun.of(player);
+        // What every listener to the end of a server tick takes together while it goes, the pads' own passes with it.
+        long[] began = {0};
+        long[] worst = {0};
+        long[] sum = {0};
+        int[] ticks = {0};
+        Consumer<ServerTickEvent.Post> before = event -> began[0] = System.nanoTime();
+        Consumer<ServerTickEvent.Post> after = event -> {
+            long spent = System.nanoTime() - began[0];
+            worst[0] = Math.max(worst[0], spent);
+            sum[0] += spent;
+            ticks[0]++;
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerTickEvent.Post.class, before);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, after);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(PadRun.of(player) == null, "the run ends: " + run.tally()))
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(before);
+                    NeoForge.EVENT_BUS.unregister(after);
+                    helper.assertValueEqual(run.tally().done(), PadArea.mostPads(), "pads placed");
+                    helper.assertValueEqual(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()), PadArea.mostPads() + 1, "pads on the network");
+                    LOGGER.info("[perf] a box of {} blocks opened in {} ms the first time and {} at best; {} pads placed in {} ticks, {} ms a tick on average, {} at worst",
+                            24 * 18 * 19, opening / 1_000_000.0, warm / 1_000_000.0, run.tally().done(), ticks[0], sum[0] / 1_000_000.0 / Math.max(1, ticks[0]), worst[0] / 1_000_000.0);
+                })
+                .thenSucceed();
+    }
+}

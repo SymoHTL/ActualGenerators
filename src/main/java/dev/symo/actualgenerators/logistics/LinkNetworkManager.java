@@ -1,11 +1,11 @@
 package dev.symo.actualgenerators.logistics;
 
-import net.minecraft.ChatFormatting;
-import com.mojang.authlib.GameProfile;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import com.mojang.authlib.GameProfile;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -48,6 +48,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Every Logic Pad network on the server, and the thing that actually moves anything.
@@ -113,6 +114,10 @@ public class LinkNetworkManager extends SavedData {
     private final Map<UUID, Network> networks = new HashMap<>();
     /** How many times any network was woken; each waking takes the next number. Never saved. */
     private long wakings;
+    /** Whether pads are coming and going in {@link #quietly}. Never saved, and never left on. */
+    private boolean quiet;
+    /** How often the pads of a network hear of its middle while a run puts pads on it or takes them off. */
+    private static final int SETTLE_TICKS = 20;
     private @Nullable MinecraftServer server;
     /** Somebody changed teams since the last tick ({@link #teamsChanged}). */
     private static volatile boolean teamsMoved;
@@ -170,6 +175,11 @@ public class LinkNetworkManager extends SavedData {
          * per hopper item added up.
          */
         private @Nullable List<PadFace> loaded;
+        /**
+         * When the pads of a run over many machines ({@link #quietly}) are told where the middle is
+         * now; 0 while there is nothing to tell. Never saved: a pad that loads asks for itself.
+         */
+        private long settleAt;
         /**
          * The pads sending on each channel and kind, out of the loaded ones, and every link
          * holding a receiver list sorted for this network ({@link PadChannel#receivers()}).
@@ -662,6 +672,8 @@ public class LinkNetworkManager extends SavedData {
             tellLooks(network);
         }
         recenter(joined, network);
+        // Told already, unless the others are to hear of it later.
+        face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
         adoptLabel(network, face);
         setDirty();
         wake(joined);
@@ -911,8 +923,38 @@ public class LinkNetworkManager extends SavedData {
     }
 
     private void recenter(Network network) {
+        if (quiet && server != null) {
+            if (network.settleAt == 0) {
+                network.settleAt = server.overworld().getGameTime() + SETTLE_TICKS;
+            }
+            return;
+        }
+        network.settleAt = 0;
         computeCenter(network);
         broadcast(network);
+    }
+
+    /**
+     * Pads that come and go in here do not each make every other pad hear of it: the network works out its
+     * middle and tells its pads once in {@link #SETTLE_TICKS}, and at the end when it is asked to
+     * ({@link #settle}). Two thousand pads set up one by one would otherwise be told two thousand times.
+     */
+    void quietly(Runnable pads) {
+        boolean before = quiet;
+        quiet = true;
+        try {
+            pads.run();
+        } finally {
+            quiet = before;
+        }
+    }
+
+    /** What {@link #quietly} put off is said now. */
+    void settle(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network != null && network.settleAt != 0) {
+            recenter(network);
+        }
     }
 
     /** Every loaded pad and injector hears the network's name, colour and centre. */
@@ -931,11 +973,20 @@ public class LinkNetworkManager extends SavedData {
      * part of its reach.
      */
     private static void computeCenter(Network network) {
+        Middle middle = middle(network.home, network.pads.stream().map(PadRef::at).toList());
+        network.home = middle.home();
+        network.center = middle.center();
+    }
+
+    /** Where a network is at home, and the middle of its pads there. */
+    private record Middle(ResourceKey<Level> home, Vec3 center) {
+    }
+
+    private static Middle middle(ResourceKey<Level> home, List<GlobalPos> pads) {
         Map<ResourceKey<Level>, Integer> counts = new HashMap<>();
-        for (PadRef ref : network.pads) {
-            counts.merge(ref.at().dimension(), 1, Integer::sum);
+        for (GlobalPos pad : pads) {
+            counts.merge(pad.dimension(), 1, Integer::sum);
         }
-        ResourceKey<Level> home = network.home;
         int best = counts.getOrDefault(home, 0);
         for (Map.Entry<ResourceKey<Level>, Integer> entry : counts.entrySet()) {
             if (entry.getValue() > best) {
@@ -943,22 +994,60 @@ public class LinkNetworkManager extends SavedData {
                 home = entry.getKey();
             }
         }
-        network.home = home;
-
         double x = 0;
         double y = 0;
         double z = 0;
         int counted = 0;
-        for (PadRef ref : network.pads) {
-            if (ref.at().dimension().equals(home)) {
-                BlockPos pos = ref.at().pos();
+        for (GlobalPos pad : pads) {
+            if (pad.dimension().equals(home)) {
+                BlockPos pos = pad.pos();
                 x += pos.getX() + 0.5;
                 y += pos.getY() + 0.5;
                 z += pos.getZ() + 0.5;
                 counted++;
             }
         }
-        network.center = counted == 0 ? Vec3.ZERO : new Vec3(x / counted, y / counted, z / counted);
+        return new Middle(home, counted == 0 ? Vec3.ZERO : new Vec3(x / counted, y / counted, z / counted));
+    }
+
+    /**
+     * How many of a network's pads would be out of reach with these on it as well, old ones and new ones:
+     * reach is measured from the middle of all of them, so pads somewhere else move it away from the rest.
+     */
+    public int outOfReach(@Nullable UUID id, List<GlobalPos> more) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null) {
+            return 0;
+        }
+        List<GlobalPos> pads = new ArrayList<>(network.pads.size() + more.size());
+        network.pads.forEach(pad -> pads.add(pad.at()));
+        pads.addAll(more);
+        Middle middle = middle(network.home, pads);
+        int out = 0;
+        for (GlobalPos pad : pads) {
+            if (!network.reach.reaches(pad.dimension(), Vec3.atCenterOf(pad.pos()), middle.home(), middle.center())) {
+                out++;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The ME or Refined Storage system one of this network's pads stands on a way into, for a run over many
+     * machines to be paid out of: looked for once, and asked for anew every time. Never one of a Public
+     * network: anybody may hold a card of that one.
+     */
+    Supplier<@Nullable SystemStore> systemOf(@Nullable UUID id) {
+        Network network = id == null ? null : networks.get(id);
+        if (network == null || !SystemStores.present()) {
+            return () -> null;
+        }
+        for (PadFace face : loadedPads(network)) {
+            if (face.targetSystem() != null) {
+                return () -> network.sharing != Sharing.PUBLIC && face.stands() ? face.targetSystem() : null;
+            }
+        }
+        return () -> null;
     }
 
     /** Brings the next pass forward. Cheap enough to call from any event that might matter. */
@@ -1281,6 +1370,9 @@ public class LinkNetworkManager extends SavedData {
 
     private void tick(long time) {
         for (Network network : networks.values()) {
+            if (network.settleAt != 0 && time >= network.settleAt) {
+                recenter(network);
+            }
             if (time < network.nextPassAt) {
                 continue;
             }

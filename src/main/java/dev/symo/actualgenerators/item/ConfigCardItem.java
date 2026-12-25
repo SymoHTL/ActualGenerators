@@ -5,17 +5,21 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
-import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadRun;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
+import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.PadAreaWindowText;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -36,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -50,10 +55,15 @@ import java.util.Set;
  * to neighbour and never diagonally; {@link #applyPad} is the answer. A card holding a pad in the
  * OFF hand while a pad is placed is applied to the new pad at once ({@link #applyOnPlacing}, Symo's
  * pick 6), filters and upgrades out of the inventory as with every apply.
+ *
+ * <p>A card that holds a pad is also used on the first and on the last of many machines: those are the two
+ * corners of a box ({@link PadArea}), and the second opens the window that puts the pad on every machine of a
+ * kind in it ({@link PadAreaMenu}).
  */
 public class ConfigCardItem extends Item {
     /** How many pad blocks one paste may walk out to: a wall of pads, not a whole base. */
     private static final int FLOOD_LIMIT = 256;
+    private static final String SEPARATOR = " · ";
 
     public ConfigCardItem(Properties properties) {
         super(properties);
@@ -72,6 +82,12 @@ public class ConfigCardItem extends Item {
             PadFace face = padBlock.faceFor(context.getClickedFace());
             return face == null ? InteractionResult.PASS : usePad(stack, level, pos, face, player);
         }
+        PadSnapshot pad = stack.get(ModDataComponents.PAD_CONFIG.get());
+        if (pad != null && player != null && !player.isSecondaryUseActive()) {
+            // In the off hand the card waits for a pad to be placed, and the block's own click comes first.
+            return context.getHand() != InteractionHand.MAIN_HAND ? InteractionResult.PASS
+                    : corner(stack, pad, player, context.getClickedPos(), context.getClickedFace());
+        }
         if (!(level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
             return InteractionResult.PASS;
         }
@@ -81,21 +97,62 @@ public class ConfigCardItem extends Item {
 
         boolean copying = player != null && player.isSecondaryUseActive();
         if (copying) {
+            clear(stack);
             stack.set(ModDataComponents.MACHINE_CONFIG.get(), MachineConfigSnapshot.copyOf(machine));
-            stack.remove(ModDataComponents.PAD_CONFIG.get());
             feedback(player, "item.actualgenerators.config_card.copied");
         } else {
             MachineConfigSnapshot stored = stack.get(ModDataComponents.MACHINE_CONFIG.get());
             if (stored == null) {
-                feedback(player, stack.has(ModDataComponents.PAD_CONFIG.get())
-                        ? "item.actualgenerators.config_card.machine.pad"
-                        : "item.actualgenerators.config_card.empty");
+                feedback(player, "item.actualgenerators.config_card.empty");
                 return InteractionResult.CONSUME;
             }
             stored.applyTo(machine);
             feedback(player, "item.actualgenerators.config_card.pasted");
         }
         return InteractionResult.CONSUME;
+    }
+
+    /**
+     * A card that holds a pad, used on any block that is no pad: the first corner of a box, then the last one,
+     * and with that the window over it; used inside a finished box it opens the window again, anywhere else it
+     * starts a new one.
+     */
+    private static InteractionResult corner(ItemStack card, PadSnapshot pad, Player player, BlockPos pos, Direction side) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return InteractionResult.SUCCESS;
+        }
+        if (!pad.mayBeUsedBy(player, LinkNetworkManager.get(serverPlayer.server))) {
+            player.displayClientMessage(Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED), true);
+            return InteractionResult.CONSUME;
+        }
+        ResourceKey<Level> here = player.level().dimension();
+        PadArea area = card.get(ModDataComponents.PAD_AREA.get());
+        if (area != null && area.holds(here, pos)) {
+            PadAreaMenu.open(serverPlayer, area, pad, pos, side);
+        } else if (area == null || area.second().isPresent() || !area.dimension().equals(here)) {
+            card.set(ModDataComponents.PAD_AREA.get(), new PadArea(here, pos.immutable(), Optional.empty()));
+            feedback(player, "item.actualgenerators.config_card.corner");
+        } else if (area.blocksTo(pos) > PadArea.mostBlocks()) {
+            player.displayClientMessage(Component.translatable("item.actualgenerators.config_card.corner.too_big",
+                    Numbers.sent(area.blocksTo(pos)), Numbers.sent(PadArea.mostBlocks())).withStyle(ChatFormatting.RED), true);
+        } else {
+            PadArea whole = new PadArea(here, area.first(), Optional.of(pos.immutable()));
+            card.set(ModDataComponents.PAD_AREA.get(), whole);
+            PadAreaMenu.open(serverPlayer, whole, pad, pos, side);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    /** What the action bar says of a run over many machines when it is over. */
+    public static Component told(PadRun.Tally tally) {
+        MutableComponent message = Component.empty();
+        for (PadAreaWindowText.Fact fact : PadAreaWindowText.told(tally)) {
+            if (!message.getSiblings().isEmpty()) {
+                message.append(SEPARATOR);
+            }
+            message.append(fact.text());
+        }
+        return message;
     }
 
     /** Crouch copies the pad; a plain use with a pad on the card asks the question, and the answer comes back as a payload. */
@@ -111,8 +168,8 @@ public class ConfigCardItem extends Item {
             if (player instanceof ServerPlayer serverPlayer && !LinkNetworkManager.admits(serverPlayer, face.networkId())) {
                 return InteractionResult.CONSUME;
             }
+            clear(card);
             card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face));
-            card.remove(ModDataComponents.MACHINE_CONFIG.get());
             feedback(player, "item.actualgenerators.config_card.pad.copied");
         } else if (!card.has(ModDataComponents.PAD_CONFIG.get())) {
             feedback(player, card.has(ModDataComponents.MACHINE_CONFIG.get())
@@ -122,7 +179,10 @@ public class ConfigCardItem extends Item {
         return InteractionResult.CONSUME;
     }
 
-    /** Used at nothing, a card that holds something is blank again. Anything else it is pointed at is a paste. */
+    /**
+     * Used at nothing, a card gives up its corners, and one without any is blank again. Anything else it is
+     * pointed at is a paste or a corner.
+     */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack card = player.getItemInHand(hand);
@@ -131,8 +191,12 @@ public class ConfigCardItem extends Item {
             return InteractionResultHolder.pass(card);
         }
         if (!level.isClientSide) {
-            clear(card);
-            feedback(player, "item.actualgenerators.config_card.cleared");
+            if (card.remove(ModDataComponents.PAD_AREA.get()) != null) {
+                feedback(player, "item.actualgenerators.config_card.corners.cleared");
+            } else {
+                clear(card);
+                feedback(player, "item.actualgenerators.config_card.cleared");
+            }
         }
         return InteractionResultHolder.sidedSuccess(card, level.isClientSide);
     }
@@ -140,14 +204,15 @@ public class ConfigCardItem extends Item {
     public static void clear(ItemStack card) {
         card.remove(ModDataComponents.MACHINE_CONFIG.get());
         card.remove(ModDataComponents.PAD_CONFIG.get());
+        card.remove(ModDataComponents.PAD_AREA.get());
     }
 
     /**
      * The card's question answered, on the server: the pad on {@code face} of the block at
      * {@code pos}, and with {@code flood} every pad block reachable from it face to face that has
-     * a pad on the same side. A block with no pad on that side ends the walk there, a pad on a
-     * network the player may not use or where the player may not right-click is skipped and
-     * counted, and the card has to be in a hand.
+     * a pad on the same side. A block with no pad on that side ends the walk there; a pad on a
+     * network the player may not use is skipped and counted, one where the player may not
+     * right-click is skipped and counted apart; and the card has to be in a hand.
      */
     public static void applyPad(ServerPlayer player, BlockPos pos, Direction face, boolean flood) {
         InteractionHand hand = InteractionHand.MAIN_HAND;
@@ -162,6 +227,7 @@ public class ConfigCardItem extends Item {
         Level level = player.level();
         LinkNetworkManager manager = LinkNetworkManager.get(player.server);
         PadSnapshot.Applied applied = PadSnapshot.Applied.NONE;
+        int foreign = 0;
         int refused = 0;
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
@@ -177,14 +243,15 @@ public class ConfigCardItem extends Item {
             if (pad == null) {
                 continue;
             }
-            if (mayTouch(player, hand, at, face)
-                    && (pad.networkId() == null || manager.canAccess(pad.networkId(), player))) {
+            if (pad.networkId() != null && !manager.canAccess(pad.networkId(), player)) {
+                foreign++;
+            } else if (!mayTouch(player, hand, at, face)) {
+                refused++;
+            } else {
                 applied = applied.plus(snapshot.applyTo(pad, player, true));
                 if (applied.locked()) {
                     break;
                 }
-            } else {
-                refused++;
             }
             if (!flood) {
                 break;
@@ -196,7 +263,7 @@ public class ConfigCardItem extends Item {
                 }
             }
         }
-        player.displayClientMessage(pasted(applied, refused), true);
+        player.displayClientMessage(pasted(applied, foreign, refused), true);
     }
 
     /**
@@ -206,6 +273,10 @@ public class ConfigCardItem extends Item {
      * {@code RightClickBlock}). Asked of every pad, the clicked one too: the flood reaches pads
      * the player never clicked, and the payload names a position its client chose.
      */
+    public static boolean mayTouch(ServerPlayer player, BlockPos at, Direction face) {
+        return mayTouch(player, InteractionHand.MAIN_HAND, at, face);
+    }
+
     private static boolean mayTouch(ServerPlayer player, InteractionHand hand, BlockPos at, Direction face) {
         if (!player.mayInteract(player.level(), at)) {
             return false;
@@ -225,21 +296,24 @@ public class ConfigCardItem extends Item {
         if (snapshot == null) {
             return;
         }
-        player.displayClientMessage(pasted(snapshot.applyTo(face, player, true), 0), true);
+        player.displayClientMessage(pasted(snapshot.applyTo(face, player, true), 0, 0), true);
     }
 
-    private static MutableComponent pasted(PadSnapshot.Applied applied, int refused) {
+    private static MutableComponent pasted(PadSnapshot.Applied applied, int foreign, int refused) {
         if (applied.locked()) {
             return Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED);
         }
         MutableComponent message = Component.translatable(Counted.key("item.actualgenerators.config_card.pad.pasted", applied.pads()),
                 Numbers.sent(applied.pads()));
         if (applied.lacksAnything()) {
-            message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.missing",
+            message.append(SEPARATOR).append(Component.translatable("item.actualgenerators.config_card.pad.missing",
                     Numbers.sent(Math.max(applied.missingFilters(), applied.missingUpgrades()))));
         }
+        if (foreign > 0) {
+            message.append(SEPARATOR).append(Component.translatable(PadAreaWindowText.FOREIGN, Numbers.sent(foreign)));
+        }
         if (refused > 0) {
-            message.append(" · ").append(Component.translatable("item.actualgenerators.config_card.pad.refused", Numbers.sent(refused)));
+            message.append(SEPARATOR).append(Component.translatable(PadAreaWindowText.REFUSED, Numbers.sent(refused)));
         }
         return message;
     }
@@ -247,6 +321,7 @@ public class ConfigCardItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         PadSnapshot pad = stack.get(ModDataComponents.PAD_CONFIG.get());
+        PadArea area = stack.get(ModDataComponents.PAD_AREA.get());
         boolean machine = stack.has(ModDataComponents.MACHINE_CONFIG.get());
         if (pad != null) {
             tooltip.add((pad.label().isEmpty()
@@ -259,8 +334,21 @@ public class ConfigCardItem extends Item {
                     ? "item.actualgenerators.config_card.tooltip.stored"
                     : "item.actualgenerators.config_card.tooltip.empty").withStyle(ChatFormatting.GRAY));
         }
+        if (area != null) {
+            BlockPos first = area.first();
+            tooltip.add(area.box()
+                    .map(box -> PadAreaWindowText.titleOf(box.getXSpan(), box.getYSpan(), box.getZSpan()).copy())
+                    .orElseGet(() -> Component.translatable("item.actualgenerators.config_card.tooltip.corner",
+                            Numbers.place(first.getX(), first.getY(), first.getZ())))
+                    .withStyle(ChatFormatting.AQUA));
+        }
+        if (pad != null) {
+            tooltip.add(Component.translatable("item.actualgenerators.config_card.tooltip.many").withStyle(ChatFormatting.DARK_GRAY));
+        }
         if (pad != null || machine) {
-            tooltip.add(Component.translatable("item.actualgenerators.config_card.tooltip.clear").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable(area != null
+                    ? "item.actualgenerators.config_card.tooltip.corners.clear"
+                    : "item.actualgenerators.config_card.tooltip.clear").withStyle(ChatFormatting.DARK_GRAY));
         }
     }
 

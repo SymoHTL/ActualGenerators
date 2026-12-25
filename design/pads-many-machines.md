@@ -61,10 +61,15 @@ chest it is used on.
 - **Permission**: every place is asked like a hand's placing (`AsPlayer`, claims); a refused one is skipped and counted.
   The network is asked once (`PadSnapshot.mayBeUsedBy`).
 - **Cost**: the box is read once when the window opens (32,768 block states) and nothing is read a tick. Placing goes 16
-  pads a tick, as Build does: 2,048 pads in 6.4 seconds. The network works out its middle and tells its pads once a tick
-  and not once a pad (2,048 pads told 128 times, not 2,048 times).
-- **Texts**: "Nothing here a pad fits on", "Too big: %s of %s blocks", "%s pads, %s with you" (red when short), "%s not yours to
-  build in", "%s out of reach", "%s in unloaded chunks", "The card's network is gone", "Stopped: you left".
+  pads a tick, as Build does: 2,048 pads in 6.4 seconds. The network works out its middle and tells its pads once a
+  second and at the end, not once a pad.
+- **Built 2026-12-24** as above. What the building decided, his to change: the corners stay on the card after the window
+  closes, so using it inside the box opens the window again and Take Off is there the next day too; copying a pad starts
+  the corners over; Take Off takes only pads of the card's network, and what does not fit into the inventory goes into the
+  storage system and then to the floor; a filter that was set like the card's comes back blank; creative pays nothing and gets
+  nothing back; nothing is paid out of a system for a Public network; a run goes on with the window closed; pads take the
+  place of water, lava, grass and snow; free spots are done before pads that are set up too. Map and measurements:
+  `knowledge/pads-on-many-machines.md`.
 
 ## 2. Filters
 
