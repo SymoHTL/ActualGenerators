@@ -1,19 +1,20 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.ChemicalStore;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenCustomHashMap;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.items.IItemHandler;
-
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,6 +26,10 @@ final class StandInSystem {
     private final Map<FluidType, FluidStack> fluids = new HashMap<>();
     private final long capacity;
     boolean on = true;
+    /** It holds what it holds and lets none of it out, as Refined Storage's "Insert only". */
+    boolean insertOnly;
+    /** It says it would give and gives nothing. */
+    boolean breaksItsWord;
     /** How often it made the list of all it holds, was asked to give something, simulated or not, and gave something. */
     int listed;
     int asked;
@@ -57,7 +62,7 @@ final class StandInSystem {
     }
 
     /** A block that is a way into the system, with slots of its own as the mods' Interfaces have. */
-    static final class WayIn implements IItemHandler, SystemStore {
+    static class WayIn implements IItemHandler, SystemStore {
         final StandInSystem system;
         final ForeignInventories.DeepSlots slots = new ForeignInventories.DeepSlots(9, 64, true);
 
@@ -68,6 +73,11 @@ final class StandInSystem {
         @Override
         public Object identity() {
             return system;
+        }
+
+        @Override
+        public boolean on() {
+            return system.on;
         }
 
         @Override
@@ -82,7 +92,7 @@ final class StandInSystem {
         @Override
         public long extract(ItemStack item, long count, boolean simulate) {
             system.asked++;
-            long out = Math.min(count, held(item));
+            long out = system.insertOnly || system.breaksItsWord && !simulate ? 0 : Math.min(count, held(item));
             if (!simulate && out > 0) {
                 system.gave++;
                 system.items.addTo(item, -out);
@@ -118,22 +128,13 @@ final class StandInSystem {
             return system.on ? system.holds(fluid.getFluidType()) : 0;
         }
 
-        private SystemStores.Listing listing() {
+        @Override
+        public SystemStores.Listing listed() {
             long now = ServerLifecycleHooks.getCurrentServer().getTickCount();
             return SystemStores.listing(system, now, () -> {
                 system.listed++;
-                return new SystemStores.Listing(new ArrayList<>(system.items.keySet()), new ArrayList<>(system.fluids.values()), now);
+                return new SystemStores.Listing(new ArrayList<>(system.items.keySet()), system.items.values().toLongArray(), new ArrayList<>(system.fluids.values()), now);
             });
-        }
-
-        @Override
-        public List<ItemStack> items() {
-            return listing().items();
-        }
-
-        @Override
-        public List<FluidStack> fluids() {
-            return listing().fluids();
         }
 
         @Override
@@ -164,6 +165,41 @@ final class StandInSystem {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return slots.isItemValid(slot, stack);
+        }
+    }
+
+    /** A way in with tanks for chemicals of its own, as an ME Interface has with Applied Mekanistics. */
+    static final class WayInWithTanks extends WayIn implements ChemicalStore {
+        final ForeignInventories.Flasks tanks;
+
+        WayInWithTanks(StandInSystem system, ForeignInventories.Flasks tanks) {
+            super(system);
+            this.tanks = tanks;
+        }
+
+        @Override
+        public int tanks() {
+            return tanks.tanks();
+        }
+
+        @Override
+        public @Nullable ResourceLocation chemicalIn(int tank) {
+            return tanks.chemicalIn(tank);
+        }
+
+        @Override
+        public long amountIn(int tank) {
+            return tanks.amountIn(tank);
+        }
+
+        @Override
+        public long insert(ResourceLocation chemical, long amount, boolean simulate) {
+            return tanks.insert(chemical, amount, simulate);
+        }
+
+        @Override
+        public long extract(ResourceLocation chemical, long amount, boolean simulate) {
+            return tanks.extract(chemical, amount, simulate);
         }
     }
 }

@@ -110,8 +110,8 @@ Overworld. A network takes one card; every other injector on it refuses a second
 Moving things costs FE, and the injector is what pays. Link it onto a network with the same tool and
 the same two clicks as a pad. Every send of items, fluids or chemicals is paid for out of the injectors on the
 network, a price per item and per bucket, and every budget is clamped to what the network can afford
-before anything moves, so a network with flat injectors moves nothing but energy. Energy moves
-free: moving power costs no power.
+before anything moves, so with flat injectors no pad sends any of the three. Energy, redstone and
+what a block pushes into a pad are free: moving power costs no power.
 
 It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 

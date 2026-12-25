@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.logistics;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
-import java.util.List;
 
 /**
  * The whole storage of another mod's network, reached through a block that is a way into it: an
@@ -18,13 +17,19 @@ public interface SystemStore {
     /** The system itself: the same object for every way into it. */
     Object identity();
 
+    /** Whether it takes and gives anything at the moment: not while it has no power, or its Interface no channel. */
+    boolean on();
+
     /** @return how many of it went in */
     long insert(ItemStack item, long count, boolean simulate);
 
     /** @return how many of it came out */
     long extract(ItemStack item, long count, boolean simulate);
 
-    /** How many of exactly this item could be taken out now. */
+    /**
+     * How many of exactly this item are in it: what Keep, a stock and a blocking pusher count. Not all of them need
+     * come out, from a storage that only takes in or without the power for it: {@link #extract} says what would.
+     */
     long held(ItemStack item);
 
     /** @return how many millibuckets of it went in */
@@ -33,12 +38,9 @@ public interface SystemStore {
     /** @return how many millibuckets of it came out */
     long extract(FluidStack fluid, long amount, boolean simulate);
 
-    /** How many millibuckets of exactly this fluid could be taken out now. */
+    /** How many millibuckets of exactly this fluid are in it, as {@link #held(ItemStack)}. */
     long held(FluidStack fluid);
 
-    /** One of every item in it, up to {@link SystemStores#LISTED_FOR} ticks old; the same list until it is made anew. */
-    List<ItemStack> items();
-
-    /** One of every fluid in it, as {@link #items}. */
-    List<FluidStack> fluids();
+    /** All that is in it, up to {@link SystemStores#LISTED_FOR} ticks old; the same object until it is made anew. */
+    SystemStores.Listing listed();
 }

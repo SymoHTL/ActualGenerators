@@ -45,8 +45,15 @@ public final class SystemStores {
         Supplier<@Nullable SystemStore> behind(ServerLevel level, BlockPos pos, Direction side);
     }
 
-    /** What a system held when it was last listed, one of each. */
-    public record Listing(List<ItemStack> items, List<FluidStack> fluids, long at) {
+    /**
+     * What a system held when it was last listed.
+     *
+     * @param items  one of each
+     * @param counts how many of each, in the order of the items
+     * @param fluids one millibucket of each
+     */
+    public record Listing(List<ItemStack> items, long[] counts, List<FluidStack> fluids, long at) {
+        public static final Listing NOTHING = new Listing(List.of(), new long[0], List.of(), 0);
     }
 
     /** Asks this mod too, from now on. */

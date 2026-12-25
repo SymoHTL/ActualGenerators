@@ -20,8 +20,9 @@ section 3). Rules and gates: `.claude/rules/pad-networks.md`. Tests: `PadOvervie
 - **Live**: a kind (items, fluids, chemicals, energy), a channel or all of them; the rate a tick over the last ten seconds, a
   chart with a column a second, the channels with their rates and their senders and receivers, and the busiest things with a
   rate each.
-- **Pads**: a picture of the block, its place or label, what it does; a search; a click flashes the block in the world, the
-  button at the end opens the pad's window.
+- **Pads**: a picture of the block, its place or label, what it does and what is wrong with it ("System off" for one on an
+  ME or RS system without power or a channel); a search; a click flashes the block in the world, the button at the end opens the
+  pad's window.
 - **Injectors**: what each holds and what it pays a tick.
 
 ## Why it is the way it is
@@ -43,6 +44,10 @@ section 3). Rules and gates: `.claude/rules/pad-networks.md`. Tests: `PadOvervie
   opened at, the pad is loaded and on that network, and they may use both.
 - **Its network line leads back to the overview** and not to the picker: the picker would be the far pad's.
 
+- **A look at a pad must not load the chunk beside it.** A pad's chunk can be the last one loaded, with its machine, its signal or its
+  comparator's block in the next. Asking a level for a block there loads the chunk, on the server thread, for every such pad and
+  every look. The row shows the block the pad saw last, and a signal is read from loaded blocks only.
+
 ## Measured
 
 [perf] row of `anOpenOverviewCostsLittle`: over three runs a send of up to 64 items takes 1.3 to 2.0 us, and 0.15 to
@@ -50,7 +55,8 @@ section 3). Rules and gates: `.claude/rules/pad-networks.md`. Tests: `PadOvervie
 
 ## Seen red
 
-Every test, with its own message: the counts never dropped, a channel off by one, one too many of a fluid, a chemical and FE, a
+Every test but the [perf] row (which only writes its numbers down), with its own message: "System off" turned round and
+swapped with "Paused" on the wire, the row, the comparator and the signal each loading the chunk beside, the counts never dropped, a channel off by one, one too many of a fluid, a chemical and FE, a
 simulated push counted, a pushed thing counted twice, a pattern's fluid not counted, every pad told again at every look, a pad that
 left kept in the window, labels unsorted, a second told twice drawn twice, the claim not asked, a click answered a
 second late, the network's members not asked, a pad off the network left open, seconds past the tenth kept, a window from afar not told

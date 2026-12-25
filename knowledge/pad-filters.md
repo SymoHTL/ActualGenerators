@@ -79,8 +79,18 @@ left 56 pixels for the name.
 - A mutation that stays green can be a bug in the code and not in the test: sending `send` in place of `push` was not
   noticed because `Entry.equals` did not compare Push (2026-12-25). In the game that would have been a button whose mark
   never changes, since a stack that equals the old one is not sent again.
+- **A text that can grow past its packet throws the player out.** A slot list is written anew from what was typed ("1,3,5,7..."), so
+  a short box could give a long text; over 256 letters it is refused now, as a typing mistake is. And the box took 64 letters while an
+  entry held 256: opened and left, it cut the entry short. Both lengths come from one place since 2026-12-25.
 - `minecraft:ingots` is a valid id of a tag nobody has. A word typed into the tag box goes to the closest tag there IS, and
   only a text with a colon that matches none is taken as written.
+
+## Seen red
+
+`FilterTermsTests`, `FilterMoveTests` and the Push tests, each with its own message: a name pattern that always fits, the shown name
+not looked at, mod, Enchanted and wear not asked, a text longer than its box, the wrong entry removed, a kept answer that
+outlives `/reload`, Keep, Amount and slots left out of each mover one at a time, a push asked for as Out for each kind and for a
+pattern, an old entry's Push always on, a hatch that reads Push, Out asked for as Push, Push not compared.
 
 ## What it does not do
 

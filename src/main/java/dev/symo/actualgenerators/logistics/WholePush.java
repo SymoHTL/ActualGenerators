@@ -106,8 +106,8 @@ public final class WholePush {
 
         /** Whether a whole system holds one: asked of the system as it is now, where the pusher can name what it looks for. */
         default boolean isIn(SystemStore system) {
-            return system.items().stream().anyMatch(item -> holds(item) && system.held(item) > 0)
-                    || system.fluids().stream().anyMatch(fluid -> holds(fluid) && system.held(fluid) > 0);
+            return system.listed().items().stream().anyMatch(item -> holds(item) && system.held(item) > 0)
+                    || system.listed().fluids().stream().anyMatch(fluid -> holds(fluid) && system.held(fluid) > 0);
         }
     }
 

@@ -693,9 +693,11 @@ public final class PadWindowTests {
             GlobalPos here = GlobalPos.of(Level.OVERWORLD, new BlockPos(8, -64, 8));
             for (int row = 0; row < NetworkOverviewMenu.PAD_ROWS; row++) {
                 List<NetworkOverview.Pad> troubled = List.of(NetworkOverview.Pad.away(new PadRef(here, Direction.UP)),
-                        new NetworkOverview.Pad(here, Direction.UP, true, false, false, Blocks.BARREL, List.of(), ""),
-                        new NetworkOverview.Pad(here, Direction.UP, true, true, true, Blocks.BARREL, List.of(), ""),
-                        new NetworkOverview.Pad(here, Direction.UP, true, true, false, Blocks.BARREL, List.of(), ""));
+                        new NetworkOverview.Pad(here, Direction.UP, true, false, false, false, Blocks.BARREL, List.of(), ""),
+                        new NetworkOverview.Pad(here, Direction.UP, true, true, true, false, Blocks.BARREL, List.of(), ""),
+                        new NetworkOverview.Pad(here, Direction.UP, true, true, false, false, Blocks.BARREL, List.of(), ""),
+                        new NetworkOverview.Pad(here, Direction.UP, true, true, false, true, Blocks.BARREL,
+                                List.of(new NetworkOverview.Link(15, TransferKind.CHEMICAL, true, true, true)), ""));
                 for (NetworkOverview.Pad pad : troubled) {
                     PadWindowText.Line drawn = OverviewWindowText.padState(row, overview, pad);
                     pads.placed("a pad's second line", drawn);
@@ -709,7 +711,7 @@ public final class PadWindowTests {
                 for (int[] at : FAR_SPOTS) {
                     GlobalPos far = GlobalPos.of(Level.NETHER, new BlockPos(at[0], at[1], at[2]));
                     for (String label : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
-                        NetworkOverview.Pad pad = new NetworkOverview.Pad(far, Direction.UP, true, true, false, Blocks.BARREL, everyLink, label);
+                        NetworkOverview.Pad pad = new NetworkOverview.Pad(far, Direction.UP, true, true, false, false, Blocks.BARREL, everyLink, label);
                         pads.placed("a pad's name", OverviewWindowText.padName(row, pad));
                         pads.placed("a pad's place and marks", OverviewWindowText.padState(row, overview, pad));
                     }

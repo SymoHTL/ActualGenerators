@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
@@ -16,12 +17,15 @@ import dev.symo.actualgenerators.logistics.PadSurvey;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import com.mojang.logging.LogUtils;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -55,6 +59,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +83,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.pad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.padWindow;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.rightClick;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.saidLast;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
@@ -109,6 +115,11 @@ public final class PadAreaTests {
 
     /** A pad that sends, keeps five, has a filter for gold and is called "row", on the card of a player who looks south. */
     private static ServerPlayer withACard(GameTestHelper helper) {
+        return withACard(helper, ItemStack.EMPTY);
+    }
+
+    /** The same with this tier upgrade in the pad the card was used on. */
+    private static ServerPlayer withACard(GameTestHelper helper, ItemStack tier) {
         barrel(helper, SOURCE);
         linkAll(helper, SOURCE_PAD);
         carry(helper, ITEMS, TransferKind.ITEM);
@@ -116,6 +127,7 @@ public final class PadAreaTests {
         items(helper, SOURCE_PAD).setRole(true, false);
         items(helper, SOURCE_PAD).setKeep(5);
         source.filterHandler().setStackInSlot(0, goldFilter());
+        source.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, tier);
         source.setLabel("row");
         ServerPlayer player = testPlayer(helper);
         player.setPos(helper.absoluteVec(new Vec3(5.5, 2.0, 3.5)));
@@ -298,6 +310,59 @@ public final class PadAreaTests {
         helper.succeed();
     }
 
+    /** A finished box is held to the limit as well, each time it is used: a server may have lowered it since. */
+    @GameTest(template = ARENA)
+    public static void aFinishedBoxOverTheLimitDoesNotOpenAgain(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        BlockPos far = helper.absolutePos(FIRST).offset(200, 30, 200);
+        BlockPos last = helper.absolutePos(LAST);
+        card(player).set(ModDataComponents.PAD_AREA.get(), new PadArea(helper.getLevel().dimension(), far, Optional.of(last)));
+        click(helper, player, LAST, Direction.NORTH);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu, "no window opens over it");
+        helper.assertTrue(heard(player).contains(CARD + "corner.too_big"), "the card says so, and said " + heard(player));
+        helper.assertValueEqual(area(player), Optional.of(new PadArea(helper.getLevel().dimension(), far, Optional.empty())), "the first corner stays");
+        helper.succeed();
+    }
+
+    /**
+     * What a card or the clipboard carries is small enough to be sent: a client that gets 2 MiB of such a tag is thrown out,
+     * with everybody who sees the card. A pad over that is not copied, and says so.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aPadWithTooMuchInItsFiltersIsNotCopied(GameTestHelper helper) {
+        ServerPlayer player = withACard(helper);
+        PadSnapshot small = card(player).get(ModDataComponents.PAD_CONFIG.get());
+        PadFace source = face(helper, SOURCE_PAD);
+        List<FilterContents.Entry> entries = new ArrayList<>();
+        for (int index = 0; index < FilterContents.MAX_ENTRIES; index++) {
+            entries.add(FilterContents.Entry.ofName(NamePattern.of("a long name to look for that nothing in the game will ever have " + index)));
+        }
+        ItemStack full = ModItems.FILTER.toStack();
+        FilterItem.setContents(full, new FilterContents(entries));
+        PadSnapshot last = small;
+        int filters = 0;
+        for (PadSnapshot next = small; next.fitsOnACard() && filters < PadFace.FILTER_SLOTS; next = PadSnapshot.of(source)) {
+            last = next;
+            source.filterHandler().setStackInSlot(filters++, full.copy());
+        }
+        helper.assertTrue(!PadSnapshot.of(source).fitsOnACard(), "the rig: " + filters + " filters full of names are too much");
+        ByteBuf wire = Unpooled.buffer();
+        PadSnapshot.STREAM_CODEC.encode(wire, last);
+        LOGGER.info("[size] the most a card takes: {} filters of {} names, {} bytes on the wire", filters - 1, FilterContents.MAX_ENTRIES, wire.readableBytes());
+        helper.assertValueEqual(PadSnapshot.STREAM_CODEC.decode(wire), last, "the biggest that is copied, sent and read");
+
+        rightClick(helper, player, SOURCE_PAD, true);
+        player.setShiftKeyDown(false);
+        helper.assertValueEqual(card(player).get(ModDataComponents.PAD_CONFIG.get()), small, "the card keeps what it had");
+        helper.assertTrue(heard(player).contains(PadSnapshot.TOO_BIG_MESSAGE), "it says why, and said " + heard(player));
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        rightClick(helper, player, SOURCE_PAD, false);
+        padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_EXPORT);
+        helper.assertValueEqual(Collections.frequency(heard(player), PadSnapshot.TOO_BIG_MESSAGE), 2, "how often it was said, with Export");
+        helper.succeed();
+    }
+
     /** The settings of a pad on a network that is not the player's go on nowhere, one at a time or many at once. */
     @GameTest(template = ARENA)
     public static void aCardOffSomebodyElsesNetworkSetsNoCorner(GameTestHelper helper) {
@@ -432,6 +497,46 @@ public final class PadAreaTests {
                 .thenSucceed();
     }
 
+    /** An upgrade on the card is a part of the pad as its filter is: each is paid for and fitted, there is no pad without one, and Take Off gives them back. */
+    @GameTest(template = ARENA)
+    public static void anUpgradeOnTheCardIsPaidForFittedAndGivenBack(GameTestHelper helper) {
+        row(helper);
+        Item upgrade = ModItems.GOLD_TIER_UPGRADE.get();
+        ServerPlayer player = withACard(helper, new ItemStack(upgrade));
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 5);
+        for (int one = 0; one < 3; one++) {
+            give(player, upgrade, 1);
+        }
+        overTheRow(helper, player);
+        helper.assertValueEqual(window(player).state().found().payable(), 3, "pads there is enough for with three upgrades");
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 3, "pads placed with three upgrades");
+                    for (int index = 0; index < ROW.size(); index++) {
+                        if (padsOf(helper).contains(ROW.get(index).north())) {
+                            helper.assertTrue(rowPad(helper, index).upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).is(upgrade), "pad " + index + " has the upgrade");
+                        }
+                    }
+                    helper.assertValueEqual(carried(player, upgrade), 0, "upgrades left");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 2, "pads left");
+                    helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 2, "filters left");
+                    helper.assertTrue(ended(player).end() == PadRun.End.SHORT && ended(player).lacked().is(upgrade), "it says what ran out: " + ended(player));
+                    press(helper, player, PadAreaMenu.BUTTON_TAKE_OFF);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 0, "pads left on the machines");
+                    helper.assertValueEqual(carried(player, upgrade), 3, "upgrades back in the inventory");
+                    helper.assertValueEqual(onTheFloor(helper), 0, "things on the floor");
+                })
+                .thenSucceed();
+    }
+
     /** Whoever builds in creative pays nothing and gets nothing back, as with every block. */
     @GameTest(template = ARENA)
     public static void creativePaysNothing(GameTestHelper helper) {
@@ -492,6 +597,93 @@ public final class PadAreaTests {
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 0, "pads left with the player");
                     helper.assertValueEqual(system.holds(ModItems.LOGIC_PAD.toStack()), 0L, "pads left in the system");
                     helper.assertValueEqual(system.holds(ModItems.FILTER.toStack()), 4L, "filters left in the system of nine");
+                })
+                .thenSucceed();
+    }
+
+    /** What lies in a system and does not come out of it is not there to pay with, and the window does not say it is. */
+    @GameTest(template = ARENA)
+    public static void whatASystemOnlyTakesInPaysForNoPad(GameTestHelper helper) {
+        paidWithTwoAndASystemThat(helper, system -> system.insertOnly = true, 2);
+    }
+
+    /** A system that says it would give and then does not: the run stops short, and the pad nobody paid for is gone again. */
+    @GameTest(template = ARENA)
+    public static void aSystemThatDoesNotGiveAfterAllPaysForNoPad(GameTestHelper helper) {
+        paidWithTwoAndASystemThat(helper, system -> system.breaksItsWord = true, 5);
+    }
+
+    /** Five machines, a player with three pads and two filters, and a system with plenty of both that gives none. */
+    private static void paidWithTwoAndASystemThat(GameTestHelper helper, Consumer<StandInSystem> keepsAll, int promised) {
+        boolean promises = promised > 2;
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        StandInSystem system = new StandInSystem(10_000).with(ModItems.LOGIC_PAD.toStack(), 9).with(ModItems.FILTER.toStack(), 9);
+        keepsAll.accept(system);
+        behindAPad(helper, NEAR, new WayIn(system));
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        manager(helper).join(face(helper, NEAR_PAD), network);
+        manager(helper).claim(network, player);
+        give(player, ModItems.LOGIC_PAD.get(), 3);
+        give(player, ModItems.FILTER.get(), 2);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    overTheRow(helper, player);
+                    helper.assertValueEqual(window(player).state().found().payable(), promised, "pads the window says there is enough for");
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    PadRun.Tally tally = ended(player);
+                    helper.assertTrue(tally.end() == PadRun.End.SHORT && tally.lacked().is(ModItems.FILTER.get()), "the run ends for want of a filter: " + tally);
+                    helper.assertValueEqual(padsOf(helper).size(), 2, "pads placed with what the player had");
+                    helper.assertValueEqual(tally.done(), 2, "pads the window says were placed");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left with the player");
+                    helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 0, "filters left with the player");
+                    helper.assertValueEqual(system.holds(ModItems.LOGIC_PAD.toStack()), 9L, "pads in the system");
+                    helper.assertValueEqual(onTheFloor(helper), 0, "things on the floor");
+                    // Now nothing but pads that stand there: free spots would come first, and end the run before it got to them.
+                    for (int index = 2; index < ROW.size(); index++) {
+                        pad(helper, ROW.get(index).north(), Direction.SOUTH);
+                    }
+                    press(helper, player, PadAreaMenu.BUTTON_ALSO);
+                    helper.assertValueEqual(window(player).clickMenuButton(player, PadAreaMenu.BUTTON_PLACE), promises, "whether there is anything to place with");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    for (int index = 2; index < ROW.size(); index++) {
+                        PadFace blank = rowPad(helper, index);
+                        helper.assertTrue(blank.networkId() == null && blank.link(ITEMS, TransferKind.ITEM).keepAmount() == 0
+                                && blank.filterHandler().getStackInSlot(0).isEmpty(), "pad " + index + ", which stands there without a filter, is left as it is");
+                    }
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left with the player");
+                })
+                .thenSucceed();
+    }
+
+    /** With two systems on the network, one of them off, the other pays. */
+    @GameTest(template = ARENA)
+    public static void aSystemThatIsOffIsPassedOverForTheNext(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        StandInSystem off = new StandInSystem(10_000);
+        off.on = false;
+        StandInSystem on = new StandInSystem(10_000).with(ModItems.LOGIC_PAD.toStack(), 9).with(ModItems.FILTER.toStack(), 9);
+        BlockPos second = new BlockPos(5, 1, 1);
+        behindAPad(helper, NEAR, new WayIn(off));
+        behindAPad(helper, second, new WayIn(on));
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        manager(helper).join(face(helper, NEAR_PAD), network);
+        manager(helper).join(face(helper, second.south()), network);
+        manager(helper).claim(network, player);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    overTheRow(helper, player);
+                    helper.assertValueEqual(window(player).state().found().payable(), 5, "pads the system that is on pays for");
                 })
                 .thenSucceed();
     }

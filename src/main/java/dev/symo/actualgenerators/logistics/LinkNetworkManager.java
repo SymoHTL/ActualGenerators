@@ -421,8 +421,9 @@ public class LinkNetworkManager extends SavedData {
                 }
             }
         }
-        return new NetworkOverview.Pad(ref.at(), ref.face(), true, face.inReach(), face.paused(),
-                face.level().getBlockState(face.targetPos()).getBlock(), links, face.label());
+        SystemStore system = face.targetSystem();
+        return new NetworkOverview.Pad(ref.at(), ref.face(), true, face.inReach(), face.paused(), system != null && !system.on(),
+                face.standsOn(), links, face.label());
     }
 
     /** The pad at a place the record names, or null while its chunk is away. */
@@ -1076,8 +1077,8 @@ public class LinkNetworkManager extends SavedData {
 
     /**
      * The ME or Refined Storage system one of this network's pads stands on a way into, for a run over many
-     * machines to be paid out of: looked for once, and asked for anew every time. Never one of a Public
-     * network: anybody may hold a card of that one.
+     * machines to be paid out of: looked for once, and asked for anew every time. One that is off is passed over
+     * for the next. Never one of a Public network: anybody may hold a card of that one.
      */
     Supplier<@Nullable SystemStore> systemOf(@Nullable UUID id) {
         Network network = id == null ? null : networks.get(id);
@@ -1085,7 +1086,8 @@ public class LinkNetworkManager extends SavedData {
             return () -> null;
         }
         for (PadFace face : loadedPads(network)) {
-            if (face.targetSystem() != null) {
+            SystemStore system = face.targetSystem();
+            if (system != null && system.on()) {
                 return () -> network.sharing != Sharing.PUBLIC && face.stands() ? face.targetSystem() : null;
             }
         }

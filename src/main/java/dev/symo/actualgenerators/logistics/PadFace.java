@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -382,12 +383,12 @@ public class PadFace {
         return systemViews;
     }
 
-    /** The system behind this face, or null for a block that is no way into one. */
     /** Whether this is still the pad on its face of its block. */
     boolean stands() {
         return !host.isRemoved() && host.face(direction) == this;
     }
 
+    /** The system behind this face, or null for a block that is no way into one. */
     @Nullable SystemStore targetSystem() {
         SystemViews system = system();
         return system == null ? null : system.system();
@@ -495,6 +496,15 @@ public class PadFace {
             hostBlock = serverLevel.getBlockState(targetPos()).getBlock();
             offersAnything();
         }
+    }
+
+    /** The block it is on, for whoever only looks: while that chunk is away the one it was last seen on, and nothing loads it. */
+    Block standsOn() {
+        Level level = level();
+        if (level != null && level.isLoaded(targetPos())) {
+            return level.getBlockState(targetPos()).getBlock();
+        }
+        return hostBlock == null ? Blocks.AIR : hostBlock;
     }
 
     /** Whether this is another block than the one the pad was last seen on. */
@@ -799,8 +809,11 @@ public class PadFace {
         PadChannel link = link(channel, TransferKind.REDSTONE);
         BlockPos target = targetPos();
         return switch (link.signalSource()) {
-            case SIGNAL -> host.whileMuted(() -> level.getBestNeighborSignal(hostPos()));
+            case SIGNAL -> host.powerHere(level);
             case COMPARATOR -> {
+                if (!level.isLoaded(target)) {
+                    yield 0;
+                }
                 BlockState state = level.getBlockState(target);
                 yield state.hasAnalogOutputSignal() ? state.getAnalogOutputSignal(level, target) : 0;
             }

@@ -11,6 +11,8 @@ import java.util.BitSet;
 public final class SlotList {
     /** The highest slot that can be written: a wall of the largest store of ours has fewer. */
     public static final int HIGHEST = 9999;
+    /** The longest a list may be written: it goes to everybody who sees the Filter, and a text over 32,767 characters throws them out. */
+    public static final int LONGEST = 256;
     public static final SlotList ALL = new SlotList(new BitSet());
 
     /** The slots from nought, as a block numbers them; empty for all of them. */
@@ -20,7 +22,7 @@ public final class SlotList {
         this.slots = slots;
     }
 
-    /** What was typed, or null for a text that is no list of slots. */
+    /** What was typed, or null for a text that is no list of slots, or one longer than {@link #LONGEST} at its shortest. */
     public static @Nullable SlotList parse(String text) {
         BitSet slots = new BitSet();
         for (String part : text.split(",")) {
@@ -36,7 +38,11 @@ public final class SlotList {
             }
             slots.set(from - 1, to);
         }
-        return slots.isEmpty() ? ALL : new SlotList(slots);
+        if (slots.isEmpty()) {
+            return ALL;
+        }
+        SlotList list = new SlotList(slots);
+        return list.text().length() > LONGEST ? null : list;
     }
 
     private static int number(String text) {

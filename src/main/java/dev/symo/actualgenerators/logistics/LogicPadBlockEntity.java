@@ -277,7 +277,39 @@ public class LogicPadBlockEntity extends BlockEntity {
      * straight back, so a pad lighting a lamp would read "powered" and hold up its other links.
      */
     public boolean readPower(Level level) {
-        return whileMuted(() -> level.hasNeighborSignal(worldPosition) ? 1 : 0) != 0;
+        return powerHere(level) != 0;
+    }
+
+    /**
+     * How strongly redstone powers this block from any side, 0 to 15, as {@link #readPower} says whether it does.
+     * A network reads its senders every pass, and vanilla's own look goes into the chunk beside this one whether it is there or
+     * not: a pad at the edge of the loaded world would load it again and again. There, only what is loaded is read.
+     */
+    int powerHere(Level level) {
+        return whileMuted(() -> level.isAreaLoaded(worldPosition, 2) ? level.getBestNeighborSignal(worldPosition) : loadedPower(level));
+    }
+
+    /** {@link Level#getBestNeighborSignal}, past every block that is not loaded. */
+    private int loadedPower(Level level) {
+        int most = 0;
+        for (Direction side : Direction.values()) {
+            BlockPos beside = worldPosition.relative(side);
+            if (!level.isLoaded(beside)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(beside);
+            most = Math.max(most, state.getSignal(level, beside, side));
+            if (!state.shouldCheckWeakPower(level, beside, side)) {
+                continue;
+            }
+            for (Direction further : Direction.values()) {
+                BlockPos behind = beside.relative(further);
+                if (level.isLoaded(behind)) {
+                    most = Math.max(most, level.getDirectSignal(behind, further));
+                }
+            }
+        }
+        return most;
     }
 
     int whileMuted(IntSupplier reading) {

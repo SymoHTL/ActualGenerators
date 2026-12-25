@@ -491,6 +491,9 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         if (pad.loaded() && pad.links().isEmpty()) {
             tooltip.add(tr("pad.idle").withStyle(ChatFormatting.GRAY));
         }
+        if (pad.systemOff()) {
+            tooltip.add(tr("pad.system.off.tip").withStyle(ChatFormatting.RED));
+        }
         for (NetworkOverview.Link link : pad.links()) {
             tooltip.add(linkLine(link));
         }

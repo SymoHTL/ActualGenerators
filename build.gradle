@@ -1030,9 +1030,10 @@ tasks.named('check') { dependsOn checkTheGuidePagesParse }
 def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') {
     def guide = fileTree('src/main/resources/assets/actualgenerators/guides') { include '**/*.md' }
     def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
+    def german = file('src/generated/resources/assets/actualgenerators/lang/de_de.json')
     def docs = [file('README.md'), file('CHANGELOG.md')]
     def root = projectDir.toPath()
-    inputs.files(guide, lang, docs)
+    inputs.files(guide, lang, german, docs)
     doLast {
         def retired = [
                 [~/(?i)(?<!\ba )\blots?\b(?! of\b)/, 'a machine works a batch, a pad sends an amount'],
@@ -1041,11 +1042,17 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
                 [~/(?i)machine frame\b/, 'the Machine Frame is gone, the block is the Machine Casing'],
                 [~/(?i)molten slag/, 'Corium'],
                 [~/(?i)field projector/, 'the Field Projector was never built'],
+                [~/\bMatch goes on\b|\b(Match|Ignore) NBT\b/, 'the switch of a filter entry is called NBT'],
+        ]
+        def retiredInGerman = [
+                [~/\b(Rein|Raus)\b/, 'In and Out, as the buttons say in both languages'],
+                [~/NBT prüfen|NBT egal/, 'the switch of a filter entry is called NBT'],
         ]
         def read = []
         read.addAll(guide.files)
         read.addAll(docs)
         read << lang
+        read << german
         def missing = read.findAll { !it.isFile() }
         if (guide.files.isEmpty() || !missing.isEmpty()) {
             throw new GradleException("checkProseUsesNoRetiredWord: ${guide.files.size()} guide pages, and not found: "
@@ -1054,7 +1061,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
         def offenders = []
         read.sort().each { file ->
             file.getText('UTF-8').readLines().eachWithIndex { line, index ->
-                retired.each { word ->
+                (file == german ? retiredInGerman : retired).each { word ->
                     def matcher = line =~ word[0]
                     while (matcher.find()) {
                         def from = Math.max(0, matcher.start() - 30)
@@ -1069,8 +1076,8 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
             throw new GradleException("checkProseUsesNoRetiredWord: ${offenders.size()} uses of a word the mod no longer "
                     + "uses for the thing:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkProseUsesNoRetiredWord: ${read.size()} files (${guide.files.size()} guide pages, the lang "
-                + "file, the README, the CHANGELOG), ${retired.size()} retired words, none used")
+        logger.lifecycle("checkProseUsesNoRetiredWord: ${read.size()} files (${guide.files.size()} guide pages, both "
+                + "lang files, the README, the CHANGELOG), ${retired.size()} retired words and ${retiredInGerman.size()} German ones, none used")
     }
 }
 tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }

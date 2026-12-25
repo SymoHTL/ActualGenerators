@@ -906,6 +906,9 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 
 ## In game, not yet seen
 
+Everything of 2026-12-24 and 2026-12-25 below needs the same new jar on the server and on every client: a client with an older one
+is turned away when it joins.
+
 - [ ] **The network overview (2026-12-25)**. The Linking Tool on an unlinked pad, the eye on a row that has pads and a flat
       out farm or two: the window opens on Live and says "Counting from now", after a second the chart gets a column, and one more
       each second. The little buttons over it pick items, fluids or energy; a click on a channel shows that channel alone,
@@ -913,7 +916,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       tick. Hover a column of the chart: how many seconds ago it was and its rate. Pads: the block, its place or label, the arrows; type a part of a label or "chest"; a click on the line flashes the
       block, the button at its end opens that pad's window though you stand elsewhere. Change something there, look
       at the pad: it changed. The network line leads back, the search and the place in the list are as you left them. A pad in the
-      nether or in an unloaded chunk has no button. Injectors: what each holds and pays. In German every line fits.
+      nether or in an unloaded chunk has no button. Cut the ME network's power: a pad on its Interface says "System off".
+      Injectors: what each holds and pays. In German every line fits.
 - [ ] **Networks: Team, another name, a search (2026-12-24)**. The Linking Tool on an unlinked pad, the button under the
       colours, with FTB Teams in the pack: left click goes Private, Team, Public, right click goes back; Team is blue. A
       friend in your FTB party sees the network in their picker and can put a pad on it; when they leave the party the
@@ -927,7 +931,8 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       are in your inventory again, the Filters blank. Look at the box from inside and from far away; a box over 32,768
       blocks is red. Light a second side on the cross. The button in the lower right wears a barred ring, and two arrows
       once it is pressed. With five Filters for ten chests: five pads and "Not enough: Filter". With an ME Interface
-      on the network: what you do not carry comes out of the system. In German every line fits.
+      on the network: what you do not carry comes out of the system. With an RS disk on "Insert only" nothing comes out of
+      it. In German every line fits.
 - [ ] **A filter's new entries (2026-12-24)**. A filter's window, Add an entry: four buttons, Item, Tag, Mod and Name. Mod:
       type "mine", Minecraft is first, Enter picks it. Name: type `*_ingot`, the page shows the ingots it finds. More on an
       item entry: Keep 64 for coal, a second entry with Keep 16 for redstone, the filter in an In pad on a chest: it

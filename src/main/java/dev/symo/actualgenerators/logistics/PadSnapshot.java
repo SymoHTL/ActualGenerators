@@ -17,7 +17,6 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -56,8 +55,18 @@ public record PadSnapshot(CompoundTag tag) {
     /** What the action bar says when settings went on nowhere because they are not the player's ({@link Applied#locked}). */
     public static final String LOCKED_MESSAGE = "gui.actualgenerators.link.settings_locked";
 
-    /** The longest clipboard text the server will look at. Forty-eight filters of sixty-four entries fit. */
+    /** What it says when a pad's filters hold more than a Config Card or the clipboard can carry. */
+    public static final String TOO_BIG_MESSAGE = "gui.actualgenerators.link.too_big";
+
+    /** The most bytes a clipboard text takes on its way to the server. */
     public static final int MAX_TEXT = 1 << 20;
+    /** The longest text Export hands out and Import sends back: a character is four of those bytes at worst. */
+    public static final int LONGEST_TEXT = MAX_TEXT / 4;
+    /**
+     * How big the settings on a card may be, as {@link CompoundTag#sizeInBytes} counts: a card goes to everybody who sees it, and
+     * a client that is sent 2 MiB of such a tag is thrown out.
+     */
+    private static final int BIGGEST_ON_A_CARD = 3 << 19;
 
     private static final String KEY_LABEL = "Label";
     private static final String KEY_NETWORK = "Network";
@@ -229,6 +238,10 @@ public record PadSnapshot(CompoundTag tag) {
         }
         tag.put(KEY_UPGRADES, upgrades);
         return new PadSnapshot(tag);
+    }
+
+    public boolean fitsOnACard() {
+        return tag.sizeInBytes() <= BIGGEST_ON_A_CARD;
     }
 
     /** The clipboard form. */
@@ -516,8 +529,9 @@ public record PadSnapshot(CompoundTag tag) {
      * connection (a gametest's) would otherwise throw.
      */
     public static void giveBack(Player player, ItemStack stack) {
-        if (!stack.isEmpty()) {
-            player.getInventory().placeItemBackInInventory(stack, false);
+        // A stack at a time: what a pad was paid with is counted in one, and one over 99 on the floor is not saved.
+        while (!stack.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(stack.split(stack.getMaxStackSize()), false);
         }
     }
 }

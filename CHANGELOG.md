@@ -97,7 +97,7 @@ guide is in English.
 - One pad on many machines: a Config Card that holds a pad, used on the first and the last machine of
   a row, a wall or a hall, opens a window that puts the pad on every machine of a kind between them,
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
-  and then out of your ME or Refined Storage system. The window says beforehand what it takes and how
+  and then out of the ME or Refined Storage system the network's pads are on, unless the network is Public. The window says beforehand what it takes and how
   many pads would be out of reach, and Take Off removes them again.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
   and by thing, with a chart of the last two minutes; every pad, with a search and a button that

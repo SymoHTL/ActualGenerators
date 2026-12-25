@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Flasks;
@@ -8,21 +7,27 @@ import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
+import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
-import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Flow;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Live;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Row;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Tab;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.network.AfarPadPayload;
 import dev.symo.actualgenerators.network.OverviewLivePayload;
 import dev.symo.actualgenerators.network.OverviewPadsPayload;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import com.mojang.logging.LogUtils;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,11 +37,15 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -324,6 +333,87 @@ public final class PadOverviewTests {
         });
     }
 
+    /** A pad on a way into a storage system says when that system is off, and stops saying it when it is on again. */
+    @GameTest(template = PLATFORM)
+    public static void aPadBeforeASystemThatIsOffSaysSo(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        StandInSystem system = new StandInSystem(1_000);
+        behindAPad(helper, NEAR, new StandInSystem.WayIn(system));
+        send(helper, TransferKind.ITEM);
+        helper.runAfterDelay(5, () -> {
+            helper.assertValueEqual(whyNothingMoves(helper, NEAR_PAD), "", "what is wrong with a pad before a system that is on");
+            system.on = false;
+            helper.assertValueEqual(whyNothingMoves(helper, NEAR_PAD), "gui.actualgenerators.overview.pad.system.off", "and before one that is off");
+            helper.assertValueEqual(whyNothingMoves(helper, SOURCE_PAD), "", "and with the pad on a barrel of the same network");
+            system.on = true;
+            helper.assertValueEqual(whyNothingMoves(helper, NEAR_PAD), "", "and with the system on again");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A pad in the last chunk that is loaded, on a block in the first that is not: the overview, which looks every second, and a
+     * network, which reads its signals every pass, load nothing, and still read the redstone that is there.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 600)
+    public static void aPadAtTheEdgeOfTheLoadedWorldLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        // A forced chunk ticks and so does the next one; the one after that is only there, and the one beyond is not.
+        ChunkPos forced = new ChunkPos(-70_000, 70_000);
+        BlockPos at = new ChunkPos(forced.x + 2, forced.z).getBlockAt(15, 100, 8);
+        level.setChunkForced(forced.x, forced.z, true);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(level.hasChunk(forced.x + 2, forced.z), "the chunks are loaded"))
+                .thenExecute(() -> {
+                    int quietly = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+                    loadsNothing(helper, forced, "the rig");
+                    level.setBlock(at.above(), Blocks.STONE.defaultBlockState(), quietly);
+                    level.setBlock(at, ModBlocks.LOGIC_PAD.get().defaultBlockState()
+                            .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.EAST), true), quietly);
+                    loadsNothing(helper, forced, "a pad that is put there");
+                    if (!(level.getBlockEntity(at) instanceof LogicPadBlockEntity block)) {
+                        throw new GameTestAssertException("the rig: no pad at the edge");
+                    }
+                    block.addFace(Direction.EAST);
+                    PadFace pad = block.face(Direction.EAST);
+                    LinkNetworkManager manager = manager(helper);
+                    UUID network = manager.create("Edge", level.dimension());
+                    manager.join(pad, network);
+                    loadsNothing(helper, forced, "a pad that joins a network");
+                    PadChannel link = pad.link(ITEMS, TransferKind.REDSTONE);
+                    for (SignalSource source : SignalSource.values()) {
+                        link.setSignalSource(source);
+                        helper.assertValueEqual(pad.readSignal(ITEMS), 0, "what " + source + " reads with nothing there");
+                        loadsNothing(helper, forced, "reading " + source);
+                    }
+                    helper.assertTrue(!block.readPower(level), "nothing powers the pad");
+                    loadsNothing(helper, forced, "asking whether it is powered");
+                    NetworkOverview.Pad row = manager.overviewPad(network, pad.ref());
+                    helper.assertTrue(row != null && row.loaded(), "the overview has the pad: " + row);
+                    loadsNothing(helper, forced, "the overview's row");
+
+                    level.setBlock(at.west(), Blocks.REDSTONE_BLOCK.defaultBlockState(), quietly);
+                    link.setSignalSource(SignalSource.SIGNAL);
+                    helper.assertValueEqual(pad.readSignal(ITEMS), 15, "a block of redstone on the side that is loaded");
+                    helper.assertTrue(block.readPower(level), "and it powers the pad");
+                    loadsNothing(helper, forced, "reading that");
+                    manager.join(pad, null);
+                    level.setChunkForced(forced.x, forced.z, false);
+                })
+                .thenSucceed();
+    }
+
+    private static void loadsNothing(GameTestHelper helper, ChunkPos forced, String what) {
+        helper.assertTrue(!helper.getLevel().hasChunk(forced.x + 3, forced.z), what + " loaded the chunk beyond the edge");
+    }
+
+    private static String whyNothingMoves(GameTestHelper helper, BlockPos pos) {
+        PadFace pad = face(helper, pos);
+        Component trouble = OverviewWindowText.trouble(manager(helper).overviewPad(pad.networkId(), pad.ref()));
+        return trouble == null ? "" : ((TranslatableContents) trouble.getContents()).getKey();
+    }
+
     /** The search goes by the label, the block, the place and the dimension, and an unloaded pad is found by its place. */
     @GameTest(template = PLATFORM)
     public static void aSearchFindsAPadByLabelBlockAndPlace(GameTestHelper helper) {
@@ -426,7 +516,10 @@ public final class PadOverviewTests {
         PadRef ref = face(helper, SOURCE_PAD).ref();
         NetworkOverview.Pad pad = manager(helper).overviewPad(overview.id(), ref);
         same(helper, OverviewPadsPayload.STREAM_CODEC, new OverviewPadsPayload(7, List.of(new Row(3, Optional.of(pad)),
-                new Row(300, Optional.empty()), new Row(4, Optional.of(NetworkOverview.Pad.away(ref))))));
+                new Row(300, Optional.empty()),
+                new Row(5, Optional.of(new NetworkOverview.Pad(ref.at(), Direction.UP, true, false, true, false, Blocks.BARREL, pad.links(), ""))),
+                new Row(6, Optional.of(new NetworkOverview.Pad(ref.at(), Direction.UP, true, false, false, true, Blocks.BARREL, List.of(), ""))),
+                new Row(4, Optional.of(NetworkOverview.Pad.away(ref))))));
         Live live = new Live(Tab.INJECTORS, TransferKind.CHEMICAL, NetworkTraffic.EVERY_CHANNEL, 700, 10,
                 List.of(new Flow(15, TransferKind.ENERGY, Long.MAX_VALUE), new Flow(0, TransferKind.ITEM, 1)), true,
                 Optional.of(List.of(FilterContents.Entry.ofItem(IRON), FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1)),
@@ -753,7 +846,7 @@ public final class PadOverviewTests {
     }
 
     private static NetworkOverview.Pad pad(int x, int y, int z, Block host, String label) {
-        return new NetworkOverview.Pad(GlobalPos.of(Level.OVERWORLD, new BlockPos(x, y, z)), Direction.NORTH, true, true, false, host, List.of(), label);
+        return new NetworkOverview.Pad(GlobalPos.of(Level.OVERWORLD, new BlockPos(x, y, z)), Direction.NORTH, true, true, false, false, host, List.of(), label);
     }
 
     /** A second in which channel 3 moved this many items and channel 4 one; the busiest thing has the last ten seconds' worth of a count that goes up by one. */

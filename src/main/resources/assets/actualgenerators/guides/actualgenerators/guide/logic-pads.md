@@ -56,8 +56,8 @@ looks.
 ## Wireless costs FE for things, not for power
 
 An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items,
-fluids and chemicals that network moves; the prices per item and per bucket are server config. Energy moves
-free, so a network whose injectors are flat still carries power, and nothing else. A network's
+fluids and chemicals its pads send; the prices per item and per bucket are server config. Energy, redstone and
+what a block pushes into a pad are free, so a network whose injectors are flat still carries those. A network's
 reach is fitted in its injector too: without one it reaches sixteen blocks from its centre. An injector's window says what it
 paid a tick, over the last second.
 

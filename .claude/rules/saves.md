@@ -55,7 +55,7 @@ paths:
   `checkPayloadsFindTheirWindowThroughModNetwork`,
   `LogicPadTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`,
   `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`.
-- **A changed wire form raises the protocol version** in `ModNetwork` (now "5"): a stream codec of a component or a
+- **A changed wire form raises the protocol version** in `ModNetwork` (now "6"): a stream codec of a component or a
   payload, or a window's container data. HAZARD: no gate; a frozen list of the wire forms would be one.
 
 ## Claims

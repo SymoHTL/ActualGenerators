@@ -68,7 +68,8 @@ chest it is used on.
   the corners over; Take Off takes only pads of the card's network, and what does not fit into the inventory goes into the
   storage system and then to the floor; a filter that was set like the card's comes back blank; creative pays nothing and gets
   nothing back; nothing is paid out of a system for a Public network; a run goes on with the window closed; pads take the
-  place of water, lava, grass and snow; free spots are done before pads that are set up too. Map and measurements:
+  place of water, lava, grass and snow; free spots are done before pads that are set up too; a pad whose filters are very
+large (nine full ones of long names is the most) is not copied and says so. Map and measurements:
   `knowledge/pads-on-many-machines.md`.
 
 ## 2. Filters
@@ -114,7 +115,7 @@ Built 2026-12-25 (`knowledge/pads-overview.md`). Calls made while building, his 
 are named, the rest is in the total; a pad opens from afar only while it is loaded and in the viewer's dimension, and the claim is
 asked when it opens; its network line leads back to the overview; pads with a label come first in the list and there are no
 group headings; the search and the place in the list stay only when coming back from a pad; the window closes when the
-viewer walks away from the block they opened it at.
+viewer walks away from the block they opened it at; a pad on a storage system without power or a channel says "System off".
 
 ## 4. ME and RS systems
 

@@ -486,11 +486,11 @@ or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
 in the off hand it sets up every pad placed with the other; used at nothing it
-is blank again. Settings copied off a network you may not use go on nowhere. Used on
+forgets the machines it was used on, and used at nothing again it is blank. Settings copied off a network you may not use go on nowhere. Used on
 the first and the last of many machines, a card that holds a pad opens a window
 that puts that pad on every one of them, on the sides you light: whole pads with
 their filters and upgrades, paid out of your inventory and your ME or Refined
-Storage system, up to 2,048 a press, every spot asked of the claim it lies in;
+Storage system (not that system on a Public network), up to 2,048 a press, every spot asked of the claim it lies in;
 **Take Off** in the same window undoes it. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
@@ -571,7 +571,7 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**
+card**: crouch to copy, use to paste, use at nothing to blank it (a card with machines marked forgets those first). The **Wrench**
 used on a machine turns it; used crouched it takes the machine down into your inventory with
 everything it held but the FE in its buffer, which is lost as under a pickaxe. A controller whose
 multiblock stands, is being built or is half taken down is not turned. Crouched and used on a

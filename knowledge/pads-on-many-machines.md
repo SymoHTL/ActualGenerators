@@ -26,8 +26,16 @@ run all go through it.
 - **A refused place must not drop.** `AsPlayer` places the block, posts the event and takes the block back when a claim
   says no. Taking it back ran the block's own removal, which dropped a pad nobody had paid. The undo runs with
   `restoringBlockSnapshots` set, as the game's own undo does. Test: `aClaimIsAskedForEverySpotAndNothingIsMinted`.
-- **Pay first, whole pads only.** What the next pad takes is asked for as a whole before the block is placed. A pad without its
-  filter would move everything.
+- **Whole pads only, and paid is what was taken.** What the next pad takes is asked for as a whole before the block is placed: a pad
+  without its filter would move everything. Once the block stands, all of it is taken in one go (`PadSupply.paying`), and the pad is
+  set up out of that and nothing else. If something is missing after all, the pad comes off again and the run ends with "Not
+  enough". Until 2026-12-25 the run went by what the system HELD: a Refined Storage disk on "Insert only" counts there and gives
+  nothing, and pads and filters came out of it for nothing.
+- **The first system that is on pays.** Of two systems on one network the first was taken, on or off.
+- **The limit holds for a finished box too.** A box on a card can be from before the config got smaller, or from another server.
+- **A pad with too much in its filters is not copied.** The card is an item everybody around is sent, and a client throws itself out at
+  a tag of 2 MiB. The most that goes on (1.5 MiB as the game counts it) is nine full filters of names of 64 letters, about 250 kB on
+  the wire; the tenth is refused, and the card keeps what it had. Export says the same.
 - **A Filter somebody has set is never taken** as payment: only a blank one is (`PadSupply.pays`). Same for the ones in a
   storage system.
 - **The network is told once a second while a run goes on.** Each join moves the network's middle and with it which pads are in
@@ -45,7 +53,8 @@ Nothing runs when no run goes on.
 
 ## Seen red
 
-Every test but one was seen red with its own message under mutations of the four classes above, among them: the
-undo without its flag, a set Filter accepted as payment, the system not charged, the shared plate of two pads
+Every test of `PadAreaTests` was seen red with its own message under mutations of the four classes
+above, among them: the undo without its flag, pads paid on a system's word, what is held counted as what there is, an upgrade
+not asked for, the rest not given back, a finished box not held to the limit, a copy of any size, a system taken though it is off, a set Filter accepted as payment, the system not charged, the shared plate of two pads
 removed whole, `quietly` switched off (the average went from 1.6 to 18.9 ms a tick). Not gated: the count of blocks in
 unloaded chunks (a gametest's box is always loaded).

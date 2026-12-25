@@ -52,8 +52,10 @@ How it is built: `knowledge/pad-filters.md`. His picks: `design/pads-many-machin
 - **The page shows only the boxes that can mean something for the entry** (`FilterTermsLayout.of`), and what is typed is
   read there and nowhere else. Gates: `FilterTermsTests.anEntrysPageHasTheBoxesThatSaySomethingAboutIt`,
   `FilterTermsTests.everyBoxOfAnEntrysPageReadsWhatIsTyped`.
-- **What a client sends is made one the save can write** before it goes on the item. Gates:
-  `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`,
+- **What a client sends is made one the save can write** before it goes on the item, and every text of an entry has a longest
+  length that its box, its packet and its save share (`FilterTermsLayout.longest`, `SlotList.LONGEST`). Gates:
+  `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`, `FilterTermsTests.aListOfSlotsIsNeverTooLongToSend`,
+  `FilterTermsTests.theLongestAnEntryHoldsGoesThroughItsBox`,
   `FilterTermsTests.whatAnEntryAsksForComesBackFromASaveAndOverTheWire`.
 - **`Entry.equals` is written by hand and names every part of the record.** A stack is sent to its player again only when
   its filter no longer equals the old one, so a part left out is a button that changes nothing on the screen.

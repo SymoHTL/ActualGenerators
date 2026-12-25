@@ -37,6 +37,11 @@ Interface's node and its storage service. Refined Storage has no such capability
 - **A system never runs out of the first thing.** A chest's first slot empties and the second has its turn. A million iron
   do not empty, and gold behind it would never leave. Each send starts one thing further on, and looks at 256 at
   most; with more named things the next send goes on behind them.
+- **Held is not what comes out.** A Refined Storage disk on "Insert only" and an ME network whose power has run out
+  both have a count and give nothing. `held` is for Keep and for the reading in the window; whatever pays or moves pretends an `extract`.
+- **A stock of hundreds of kinds jumped.** The reading in the window asked 256 kinds a time and went on with the next 256, so with an
+  Allow entry for a whole mod the number changed at every look. Over 256 kinds the counts of the shared list are added
+  up, once a list; below that each is asked live.
 - **What "everybody" may do.** On a public network anyone may set the filter of a pad, so an Allow entry there would open
   the owner's whole system. Public pads keep to the Interface's own slots.
 - **A Pattern Provider must stay a block.** AE2 unlocks "Until primary crafting result is returned" when the result comes in
@@ -45,3 +50,12 @@ Interface's node and its storage service. Refined Storage has no such capability
 - **Chemicals** are in such a system only with an add-on (Applied Mekanistics, a Refined Storage one), and neither is in the
   pack's test run. They go through the Interface's own slots as before; the way to do it is `Chemicals.ask`'s adapter
   plus the add-on's key type.
+
+## Seen red
+
+`SystemStoreTests`, each with its own message: things and fluids put into the block and not the system, a Public network not
+asked about, each send starting at the same thing, a system carried into itself, the reading taken from the slots alone, 5,000
+kinds a send, Blocking and Keep not asking the system, Out without an Allow entry, a pattern with the slots of one part,
+fluids the filter does not name, a list made anew for each pad, chemicals hidden behind the system, a stock of hundreds of kinds read
+a few hundred at a time. `SystemStoreCompatTests` run only with `-Pcompat`: they are the proof that AE2 and Refined Storage do
+what `StandInSystem` stands in for, and no mutation of ours was tried on them.

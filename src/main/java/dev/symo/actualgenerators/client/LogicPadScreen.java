@@ -1235,9 +1235,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (over(mouseX, mouseY, LogicPadMenu.IMPORT_TAB)) {
             if (minecraft != null) {
                 String text = minecraft.keyboardHandler.getClipboard();
-                // Four bytes a character at worst, and the payload's limit is in bytes.
-                if (text.length() > PadSnapshot.MAX_TEXT / 4) {
-                    text = text.substring(0, PadSnapshot.MAX_TEXT / 4);
+                if (text.length() > PadSnapshot.LONGEST_TEXT) {
+                    text = text.substring(0, PadSnapshot.LONGEST_TEXT);
                 }
                 PacketDistributor.sendToServer(new ImportPadConfigPayload(menu.containerId, text));
             }

@@ -98,6 +98,46 @@ public final class SystemStoreCompatTests {
                 .thenSucceed();
     }
 
+    /** The other half of "their rules": a cell partitioned for dirt takes the dirt and none of the cobblestone, though its drive comes first. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aPartitionedAe2CellTakesOnlyWhatItIsSetTo(GameTestHelper helper) {
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
+        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        barrel.setItem(1, new ItemStack(Items.DIRT, 64));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    anAe2Network(helper, NEAR);
+                    place(helper, ABOVE, "ae2:drive", Direction.SOUTH);
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    cell(helper, BESIDE, "ae2:item_storage_cell_1k");
+                    ItemStack forDirt = new ItemStack(item("ae2:item_storage_cell_1k"));
+                    Object partition = call("appeng.api.storage.cells.ICellWorkbenchItem", forDirt.getItem(), "getConfigInventory", forDirt);
+                    call("appeng.util.ConfigInventory", partition, "addFilter", Items.DIRT);
+                    helper.assertTrue(itemsOf(helper, ABOVE).insertItem(0, forDirt, false).isEmpty(), "the rig: a cell goes into the drive");
+                    call("appeng.helpers.IPriorityHost", helper.getBlockEntity(ABOVE), "setPriority", 10);
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 64L, "the barrel's cobblestone in the network");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIRT), 64L, "the barrel's dirt in the network");
+                })
+                .thenExecute(() -> itemsOf(helper, ABOVE).extractItem(0, 1, false))
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 64L, "cobblestone left with the cell for dirt taken out");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIRT), 0L, "dirt left with the cell for dirt taken out");
+                })
+                .thenSucceed();
+    }
+
     /** Out of the network by the filter's Allow entry, with nothing set to be stocked in the interface. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
     public static void aFilterTakesThingsOutOfAnAe2NetworkThroughAnInterfaceThatStocksNothing(GameTestHelper helper) {

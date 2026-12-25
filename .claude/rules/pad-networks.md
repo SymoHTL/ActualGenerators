@@ -54,6 +54,9 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
   a kind for sends and for pushes, `aWholePatternPushedIsCounted`; `anOpenOverviewCostsLittle` is the [perf] row.
 - **The overview's pads go over in parts, and after that only what changed** (`NetworkOverviewMenu.lookAtPads`), never the
   whole list in the opening packet. Gate: `PadOverviewTests.thePadsComeInPartsAndThenOnlyWhatChanged`.
+- **Looking at a pad loads no chunk.** Whatever reads the block a pad sits on, its signal or its comparator for a window asks
+  first whether that chunk is there (`PadFace.standsOn`, `LogicPadBlockEntity.powerHere`): a pad's own chunk can be the last
+  one loaded. Gate: `PadOverviewTests.aPadAtTheEdgeOfTheLoadedWorldLoadsNothing`.
 - **A pad's window opened from the overview asks what a click at the pad asks** (the network, the claim, the dimension, a
   loaded chunk) and closes with the network, the pad and the viewer's distance from the block they opened the overview at;
   the client draws it from a stand-in the server tells. Gates in `PadOverviewTests`: `aPadsWindowDoesNotOpenPastAClaim`,
@@ -84,13 +87,18 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
 - **Two clicks and a button**: a card that holds a pad sets the first corner, then the last one, and the window
   (`PadAreaMenu`) opens by itself; the corners stay on the card (`PadArea`) until it is used outside the box, at nothing,
   or copies something. Gates: `aCardUsedOnTheFirstAndTheLastMachineOpensItsWindow`,
-  `theCornersStayOnTheCardUntilItIsUsedElsewhere`, `aBoxOverTheLimitIsRefusedAndSaysSo`,
+  `theCornersStayOnTheCardUntilItIsUsedElsewhere`, `aBoxOverTheLimitIsRefusedAndSaysSo`, `aFinishedBoxOverTheLimitDoesNotOpenAgain`,
   `aCardOffSomebodyElsesNetworkSetsNoCorner`, `theWindowShutsWithoutTheCardInTheHand`.
 - **A pad goes on whole or not at all** (`PadRun`): what it takes is there before it is placed, paid from the inventory and
-  then from the system one of the network's pads stands on (`PadSupply`), never on a Public network, and a set Filter is
-  never taken for a blank one. Creative pays nothing and gets nothing back. Gates:
+  then from the first system that is on among those the network's pads stand on (`PadSupply`), never on a Public network, and a
+  set Filter is never taken for a blank one. Creative pays nothing and gets nothing back. Gates:
   `everyMachineInTheBoxGetsThePadOnTheCard`, `onlyWholePadsArePlaced`, `creativePaysNothing`,
-  `whatTheInventoryLacksComesOutOfTheNetworksSystem`.
+  `whatTheInventoryLacksComesOutOfTheNetworksSystem`, `aSystemThatIsOffIsPassedOverForTheNext`.
+- **Paid is what was taken, never what a system holds or promised** (`PadSupply.paying` takes it all in hand, then the pad is
+  set up out of that): a storage that only takes in shows things it gives nobody, and pads came out of it for nothing.
+  Gates: `whatASystemOnlyTakesInPaysForNoPad`, `aSystemThatDoesNotGiveAfterAllPaysForNoPad`.
+- **What a card or the clipboard carries has a size limit** (`PadSnapshot.fitsOnACard`): a client that is sent a tag over
+  2 MiB is thrown out, and everybody who sees the card with it. Gate: `aPadWithTooMuchInItsFiltersIsNotCopied`.
 - **Every spot is asked as a hand's placing is** (`AsPlayer`), a pad that stands there as a right-click on it and of its
   network; each kind of refusal is counted apart. A place taken back after a refusal drops nothing
   (`restoringBlockSnapshots`). Gates: `aClaimIsAskedForEverySpotAndNothingIsMinted`,

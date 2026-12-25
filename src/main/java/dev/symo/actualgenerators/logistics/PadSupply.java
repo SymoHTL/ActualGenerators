@@ -7,6 +7,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
@@ -17,7 +19,7 @@ import java.util.function.Supplier;
  * <p>No slot packet of its own: the player's open window sends what changed on its next broadcast, and a
  * player with no connection (a gametest's) would otherwise throw.
  */
-public final class PadSupply {
+public class PadSupply {
     private final Player player;
     private final Supplier<@Nullable SystemStore> system;
     /** Whoever builds in creative pays nothing, on a run. */
@@ -67,10 +69,10 @@ public final class PadSupply {
         return count;
     }
 
-    /** How many the system has to give. */
+    /** How many the system would give now: what lies in it and does not come out of it pays for nothing. */
     public long stored(ItemStack sample) {
         SystemStore store = system.get();
-        return store == null ? 0 : Math.max(0, store.held(sample));
+        return store == null ? 0 : Math.max(0, store.extract(sample, Long.MAX_VALUE, true));
     }
 
     public boolean has(ItemStack sample, int count) {
@@ -79,6 +81,30 @@ public final class PadSupply {
         }
         long carried = carried(sample);
         return carried >= count || carried + stored(sample) >= count;
+    }
+
+    /**
+     * Takes all of these there and then, to set up one pad with and nothing else. A system may give less than it
+     * said it would, and a pad set up on its word would be one nobody has paid for. When not all of them come,
+     * what did is given back and {@link Paid#lacked} names the first that did not.
+     *
+     * @param wanted one entry a thing, as {@link PadSnapshot.Parts} lists them
+     */
+    Paid paying(List<ItemStack> wanted) {
+        Paid paid = new Paid(this);
+        for (ItemStack each : wanted) {
+            ItemStack came = take(each, each.getCount());
+            int count = came.getCount();
+            if (count > 0) {
+                paid.things.add(came);
+            }
+            if (count < each.getCount()) {
+                paid.lacked = each;
+                paid.giveBackTheRest();
+                break;
+            }
+        }
+        return paid;
     }
 
     /** One blank Filter, or nothing. */
@@ -130,5 +156,38 @@ public final class PadSupply {
             }
         }
         PadSnapshot.giveBack(player, stack);
+    }
+
+    /** What was taken for one pad ({@link #paying}). What that pad gives back goes where it would have gone without. */
+    static final class Paid extends PadSupply {
+        private final List<ItemStack> things = new ArrayList<>();
+        private ItemStack lacked = ItemStack.EMPTY;
+
+        private Paid(PadSupply from) {
+            super(from.player, from.system, from.endless);
+        }
+
+        /** What nobody gave after all, or nothing when everything is here. */
+        ItemStack lacked() {
+            return lacked;
+        }
+
+        @Override
+        ItemStack take(ItemStack sample, int count) {
+            for (ItemStack thing : things) {
+                if (!thing.isEmpty() && pays(thing, sample)) {
+                    return thing.split(count);
+                }
+            }
+            return ItemStack.EMPTY;
+        }
+
+        /** What the pad had no use for. */
+        void giveBackTheRest() {
+            if (!endless()) {
+                things.forEach(this::giveBack);
+            }
+            things.clear();
+        }
     }
 }

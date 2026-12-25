@@ -1184,7 +1184,12 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
         if (id == BUTTON_EXPORT) {
             if (player instanceof ServerPlayer serverPlayer) {
-                PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(PadSnapshot.of(face).toText()));
+                String text = PadSnapshot.of(face).toText();
+                if (text.length() > PadSnapshot.LONGEST_TEXT) {
+                    serverPlayer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+                    return true;
+                }
+                PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(text));
                 serverPlayer.displayClientMessage(Component.translatable("gui.actualgenerators.link.export.done"), true);
             }
             return true;

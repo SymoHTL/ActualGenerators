@@ -98,6 +98,16 @@ public final class FilterTermsLayout {
         return entry.isAbout(TransferKind.ITEM) && !entry.terms().name().isBlank();
     }
 
+    /** How much can be typed into a term's box: never less than an entry can hold there, or opening its page would cut it. */
+    public static int longest(Term term) {
+        return switch (term) {
+            case SLOTS -> SlotList.LONGEST;
+            case NAME -> NamePattern.LONGEST;
+            case MOD -> 256;
+            case KEEP, AMOUNT, FROM, TO, ENCHANTED -> 64;
+        };
+    }
+
     /** What stands in a term's box; nothing for one that asks for nothing. {@code typing}: without marks, to go on from. */
     public static String written(Term term, FilterTerms terms, boolean typing) {
         return switch (term) {

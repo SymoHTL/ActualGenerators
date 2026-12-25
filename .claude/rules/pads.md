@@ -138,7 +138,8 @@ sends; Keep holds N in the target.
   `SystemStore` a mod: `MeSystems`, `RefinedStorageCompat`, both named because Symo named them, 2026-12-24): in by
   the system's rules, Keep counts all it holds, out only what an Allow entry names and never on a public network
   (`PadFace.sourceItems`), two ways into one system are one store (`identity`). An ME Pattern Provider is no such way.
-  Never ask a system for its list more than once in `SystemStores.LISTED_FOR` ticks: AE2 adds it all up each time.
+  Never ask a system for its list more than once in `SystemStores.LISTED_FOR` ticks: AE2 adds it all up each time. What it
+  holds (`held`) and what comes out of it (`extract`) are two questions: whoever pays or moves asks the second.
   Chemicals go through the block's own slots. Gates: `SystemStoreTests`; `-Pcompat` only `SystemStoreCompatTests`.
   Story: `knowledge/pads-on-storage-systems.md`.
 - **A part too big for one door of a structure is shared over its doors** (`Plan.shareOut`). Gate:

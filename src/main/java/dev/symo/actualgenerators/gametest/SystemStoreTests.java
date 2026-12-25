@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.ForeignInventories.Flasks;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.gametest.StandInSystem.WayIn;
+import dev.symo.actualgenerators.gametest.StandInSystem.WayInWithTanks;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -21,6 +23,7 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
@@ -39,6 +42,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
+import static dev.symo.actualgenerators.gametest.ForeignInventories.GAS;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.send;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
@@ -113,6 +117,19 @@ public final class SystemStoreTests {
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(tanks.getFluidInTank(0).getAmount(), 3_000, "the water back in the tank, in mB"))
                 .thenExecute(() -> helper.assertValueEqual(system.holds(Fluids.LAVA.getFluidType()), 9_000, "the lava the filter does not name, in mB"))
+                .thenSucceed();
+    }
+
+    /** Chemicals are no part of what we ask a system for: they go into the interface's own tanks and out of them, as before. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aChemicalGoesThroughTheInterfacesOwnTanks(GameTestHelper helper) {
+        Flasks flasks = behindAPad(helper, SOURCE, new Flasks(1, 100_000).with(0, GAS, 700));
+        WayInWithTanks way = behindAPad(helper, NEAR, new WayInWithTanks(new StandInSystem(100_000), new Flasks(1, 100_000)));
+        helper.startSequence()
+                .thenExecute(() -> send(helper, TransferKind.CHEMICAL))
+                .thenWaitUntil(() -> helper.assertValueEqual(way.tanks.amountOf(GAS), 700L, "the gas in the interface's own tank, in mB"))
+                .thenExecute(() -> turn(helper, TransferKind.CHEMICAL))
+                .thenWaitUntil(() -> helper.assertValueEqual(flasks.amountOf(GAS), 700L, "the gas back where it came from, in mB"))
                 .thenSucceed();
     }
 
@@ -324,6 +341,36 @@ public final class SystemStoreTests {
         helper.assertValueEqual(pad.readSignal(ITEMS), 8, "500 iron of 1.000");
         filter(helper, NEAR_PAD, TransferKind.REDSTONE, FilterContents.Entry.ofItem(GOLD));
         helper.assertValueEqual(pad.readSignal(ITEMS), 15, "9.000 gold of 1.000");
+        helper.succeed();
+    }
+
+    /**
+     * A filter that names more kinds than one send looks at reads the same level every time, and the right one: all of them
+     * count, and not the next few hundred at each look.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aStockOfHundredsOfKindsReadsTheSameEveryTime(GameTestHelper helper) {
+        StandInSystem system = new StandInSystem(1_000_000);
+        List<Item> kinds = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR
+                && BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft")).limit(700).toList();
+        for (int index = 0; index < kinds.size(); index++) {
+            // The first three hundred are nearly all there is.
+            system.with(new ItemStack(kinds.get(index)), index < 300 ? 10 : 1);
+        }
+        behindAPad(helper, NEAR, new WayIn(system));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        send(helper, TransferKind.ITEM);
+        PadChannel link = link(helper, NEAR_PAD, TransferKind.REDSTONE);
+        link.setSignalSource(SignalSource.STOCK);
+        link.setKeep(6_800);
+        filter(helper, NEAR_PAD, TransferKind.REDSTONE, FilterContents.Entry.ofMod("minecraft"));
+        PadFace pad = face(helper, NEAR_PAD);
+        List<Integer> read = new ArrayList<>();
+        for (int look = 0; look < 6; look++) {
+            read.add(pad.readSignal(ITEMS));
+        }
+        // 3.400 of 6.800: a comparator over a half full block reads 8.
+        helper.assertValueEqual(read, List.of(8, 8, 8, 8, 8, 8), "3.400 things of 700 kinds of 6.800, looked at six times");
         helper.succeed();
     }
 
