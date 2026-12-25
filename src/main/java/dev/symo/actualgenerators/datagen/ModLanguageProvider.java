@@ -1059,7 +1059,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.link.sends", "sends");
         add("gui.actualgenerators.overview.link.receives", "receives");
         add("gui.actualgenerators.overview.link.door", "door");
-        add("gui.actualgenerators.overview.injectors.none", "No injector: only FE moves");
+        add("gui.actualgenerators.overview.injectors.none", "No injector: pads send only FE");
         add("gui.actualgenerators.overview.injectors.none.list", "None: pads send only energy");
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
@@ -1090,7 +1090,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.pad.paused", "Paused");
         add("gui.actualgenerators.overview.pad.system.off", "System off");
         add("gui.actualgenerators.overview.pad.system.off.tip", "The storage system behind it has no power or no channel");
-        add("gui.actualgenerators.overview.injectors.flat", "Injector empty: only FE moves");
+        add("gui.actualgenerators.overview.injectors.flat", "No power: pads send only FE");
         add("gui.actualgenerators.overview.injector.pays", "pays %s FE/t");
         add("gui.actualgenerators.overview.injector.pays.tip", "What sending costs it, averaged over the last second");
         add("gui.actualgenerators.overview.open", "Open this pad's window");
