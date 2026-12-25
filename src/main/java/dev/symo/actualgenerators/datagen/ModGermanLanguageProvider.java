@@ -720,7 +720,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.pad.paused", "Pausiert");
         add("gui.actualgenerators.overview.pad.system.off", "System aus");
         add("gui.actualgenerators.overview.pad.system.off.tip", "Das Lagersystem dahinter hat keinen Strom oder keinen Kanal");
-        add("gui.actualgenerators.overview.injectors.flat", "Injektor leer: nur FE fließt");
+        add("gui.actualgenerators.overview.injectors.flat", "Ohne Strom nur FE-Versand");
         add("gui.actualgenerators.overview.injector.pays", "zahlt %s FE/t");
         add("gui.actualgenerators.overview.injector.pays.tip", "Was das Senden ihn kostet, im Schnitt der letzten Sekunde");
         add("gui.actualgenerators.overview.open", "Fenster dieses Pads öffnen");
@@ -728,7 +728,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.channel.counts.tip", "%s senden, %s empfangen, von den geladenen Pads");
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s von %s FE");
-        add("gui.actualgenerators.overview.injectors.none", "Kein Injektor: nur FE fließt");
+        add("gui.actualgenerators.overview.injectors.none", "Ohne Injektor nur FE-Versand");
         add("gui.actualgenerators.overview.injectors.none.list", "Keiner: Pads senden nur FE");
         add("gui.actualgenerators.overview.link.door", "Tür");
         add("gui.actualgenerators.overview.link.receives", "empfängt");
