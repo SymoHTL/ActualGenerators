@@ -1,20 +1,22 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.datafixers.util.Pair;
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterContents.Entry;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterLookup;
 import dev.symo.actualgenerators.logistics.FilterRule;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterTermsLayout.Term;
+import dev.symo.actualgenerators.menu.FilterTermsLayout;
+import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.datafixers.util.Pair;
+import com.mojang.logging.LogUtils;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
@@ -124,7 +126,7 @@ public final class FilterTermsTests {
         Entry enchanted = mod.withTerms(FilterTerms.NONE.withEnchanted(FilterTerms.Enchanted.YES));
         Entry unenchanted = mod.withTerms(FilterTerms.NONE.withEnchanted(FilterTerms.Enchanted.NO));
         FilterContents one = FilterContents.EMPTY.add(enchanted);
-        helper.assertTrue(!one.allowsItem(plain, true) && one.allowsItem(sharp, true) && !one.allowsItem(plain, true) && one.allowsItem(book, true),
+        helper.assertTrue(!one.allowsItem(plain, PadAction.IN) && one.allowsItem(sharp, PadAction.IN) && !one.allowsItem(plain, PadAction.IN) && one.allowsItem(book, PadAction.IN),
                 "enchanted: the enchanted sword and the book, asked in turn with the plain one");
         helper.assertTrue(passes(unenchanted, plain) && !passes(unenchanted, sharp) && !passes(unenchanted, book), "not enchanted: the plain sword alone");
         Entry exact = Entry.ofItem(plain).withTerms(FilterTerms.NONE.withEnchanted(FilterTerms.Enchanted.YES));
@@ -164,17 +166,17 @@ public final class FilterTermsTests {
         FluidStack lava = new FluidStack(Fluids.LAVA, 1);
         FilterContents ours = FilterContents.EMPTY.add(Entry.ofMod(ActualGenerators.MODID));
         FilterContents theirs = FilterContents.EMPTY.add(Entry.ofMod("minecraft"));
-        helper.assertTrue(theirs.allowsFluid(water, true) && !ours.allowsFluid(water, true), "water is Minecraft's");
+        helper.assertTrue(theirs.allowsFluid(water, PadAction.IN) && !ours.allowsFluid(water, PadAction.IN), "water is Minecraft's");
         FilterContents named = FilterContents.EMPTY.add(Entry.ofName(NamePattern.of("lava")));
-        helper.assertTrue(named.allowsFluid(lava, true) && !named.allowsFluid(water, true) && named.allowsItem(new ItemStack(Items.LAVA_BUCKET), true),
+        helper.assertTrue(named.allowsFluid(lava, PadAction.IN) && !named.allowsFluid(water, PadAction.IN) && named.allowsItem(new ItemStack(Items.LAVA_BUCKET), PadAction.IN),
                 "the name finds the fluid and its bucket");
         FilterContents acid = FilterContents.EMPTY.add(Entry.ofName(NamePattern.of(ACID.getPath())));
         FilterContents gasMod = FilterContents.EMPTY.add(Entry.ofMod(GAS.getNamespace()));
-        helper.assertTrue(acid.allowsChemical(ACID, true) && !acid.allowsChemical(GAS, true), "and a chemical");
-        helper.assertTrue(gasMod.allowsChemical(GAS, true) && !theirs.allowsChemical(GAS, true), "whose mod counts as well");
+        helper.assertTrue(acid.allowsChemical(ACID, PadAction.IN) && !acid.allowsChemical(GAS, PadAction.IN), "and a chemical");
+        helper.assertTrue(gasMod.allowsChemical(GAS, PadAction.IN) && !theirs.allowsChemical(GAS, PadAction.IN), "whose mod counts as well");
         FilterContents enchanted = FilterContents.EMPTY.add(Entry.ofMod("minecraft")
                 .withTerms(FilterTerms.NONE.withEnchanted(FilterTerms.Enchanted.YES)));
-        helper.assertTrue(!enchanted.allowsFluid(water, true), "no water is enchanted");
+        helper.assertTrue(!enchanted.allowsFluid(water, PadAction.IN), "no water is enchanted");
         helper.succeed();
     }
 
@@ -186,26 +188,26 @@ public final class FilterTermsTests {
                 .add(Entry.ofItem(IRON).withTerms(FilterTerms.NONE.withKeep(64).withSlots(SlotList.parse("1-3"))))
                 .add(tag.withTerms(FilterTerms.NONE.withKeep(32).withAmount(5).withSlots(SlotList.parse("5"))))
                 .add(Entry.ofItem(GOLD).withBlacklist(true));
-        FilterRule sending = list.itemRule(IRON, false);
+        FilterRule sending = list.itemRule(IRON, PadAction.OUT);
         helper.assertTrue(sending.passes(), "iron goes");
         helper.assertValueEqual(sending.keep(), 64, "its Keep, of the first entry that has one");
         helper.assertValueEqual(sending.amount(), 5, "its Amount, of the first entry that has one");
         helper.assertValueEqual(slots(sending, 7), "0 1 2 4", "its slots, of both entries, counted from nought");
-        helper.assertValueEqual(list.itemRule(IRON, true).amount(), 0, "an Amount is about sending alone");
-        helper.assertTrue(!list.itemRule(GOLD, false).passes(), "gold stays, though the tag lets it through");
-        helper.assertTrue(!list.itemRule(STONE, false).passes(), "and so does a stone no entry lets through");
+        helper.assertValueEqual(list.itemRule(IRON, PadAction.IN).amount(), 0, "an Amount is about sending alone");
+        helper.assertTrue(!list.itemRule(GOLD, PadAction.OUT).passes(), "gold stays, though the tag lets it through");
+        helper.assertTrue(!list.itemRule(STONE, PadAction.OUT).passes(), "and so does a stone no entry lets through");
 
         FilterContents everySlot = FilterContents.EMPTY.add(Entry.ofItem(IRON))
                 .add(tag.withTerms(FilterTerms.NONE.withSlots(SlotList.parse("5"))));
-        helper.assertValueEqual(slots(everySlot.itemRule(IRON, true), 6), "0 1 2 3 4 5", "one entry for every slot leaves every slot");
+        helper.assertValueEqual(slots(everySlot.itemRule(IRON, PadAction.IN), 6), "0 1 2 3 4 5", "one entry for every slot leaves every slot");
         FilterContents notThere = FilterContents.EMPTY
                 .add(Entry.ofItem(IRON).withBlacklist(true).withTerms(FilterTerms.NONE.withSlots(SlotList.parse("1, 4"))));
-        helper.assertValueEqual(slots(notThere.itemRule(IRON, true), 6), "1 2 4 5", "Block with slots keeps it out of those alone");
-        helper.assertTrue(notThere.allowsItem(IRON, true) && notThere.itemRule(STONE, true) == FilterRule.PASS, "and stops nothing else");
+        helper.assertValueEqual(slots(notThere.itemRule(IRON, PadAction.IN), 6), "1 2 4 5", "Block with slots keeps it out of those alone");
+        helper.assertTrue(notThere.allowsItem(IRON, PadAction.IN) && notThere.itemRule(STONE, PadAction.IN) == FilterRule.PASS, "and stops nothing else");
         FilterContents never = notThere.add(tag.withBlacklist(true));
-        helper.assertTrue(!never.itemRule(IRON, true).passes(), "beside a Block for every slot it stays out");
-        FilterContents oneWay = FilterContents.EMPTY.add(Entry.ofItem(IRON).withDirections(true, false).withTerms(FilterTerms.NONE.withKeep(9)));
-        helper.assertTrue(oneWay.itemRule(IRON, true).keep() == 9 && oneWay.itemRule(IRON, false) == FilterRule.PASS, "an entry for In says nothing about Out");
+        helper.assertTrue(!never.itemRule(IRON, PadAction.IN).passes(), "beside a Block for every slot it stays out");
+        FilterContents oneWay = FilterContents.EMPTY.add(Entry.ofItem(IRON).withDirections(true, false, false).withTerms(FilterTerms.NONE.withKeep(9)));
+        helper.assertTrue(oneWay.itemRule(IRON, PadAction.IN).keep() == 9 && oneWay.itemRule(IRON, PadAction.OUT) == FilterRule.PASS, "an entry for In says nothing about Out");
         helper.succeed();
     }
 
@@ -218,7 +220,7 @@ public final class FilterTermsTests {
         Map<TagKey<Item>, List<Holder<Item>>> before = new HashMap<>();
         BuiltInRegistries.ITEM.getTags().map(pair -> Pair.of(pair.getFirst(), pair.getSecond().stream().toList()))
                 .forEach(pair -> before.put(pair.getFirst(), pair.getSecond()));
-        helper.assertTrue(!list.allowsItem(STONE, true) && things.under(list.entry(0)).isEmpty(), "nothing is under the tag");
+        helper.assertTrue(!list.allowsItem(STONE, PadAction.IN) && things.under(list.entry(0)).isEmpty(), "nothing is under the tag");
         Map<TagKey<Item>, List<Holder<Item>>> after = new HashMap<>(before);
         after.put(tag, List.of(STONE.getItemHolder()));
         boolean passes;
@@ -226,7 +228,7 @@ public final class FilterTermsTests {
         try {
             BuiltInRegistries.ITEM.bindTags(after);
             FilterLookup.onTagsRead(null);
-            passes = list.allowsItem(STONE, true);
+            passes = list.allowsItem(STONE, PadAction.IN);
             shown = things.under(list.entry(0)).size();
         } finally {
             BuiltInRegistries.ITEM.bindTags(before);
@@ -234,7 +236,7 @@ public final class FilterTermsTests {
         }
         helper.assertTrue(passes, "a stone that a reload put under the tag goes through");
         helper.assertValueEqual(shown, 1, "things the window shows under the tag");
-        helper.assertTrue(!list.allowsItem(STONE, true), "and stays out once a reload took it off again");
+        helper.assertTrue(!list.allowsItem(STONE, PadAction.IN), "and stays out once a reload took it off again");
         helper.succeed();
     }
 
@@ -321,6 +323,8 @@ public final class FilterTermsTests {
         wanted.put(Entry.ofItem(IRON), EnumSet.of(Term.KEEP, Term.AMOUNT, Term.SLOTS, Term.ENCHANTED));
         wanted.put(sword, EnumSet.of(Term.KEEP, Term.AMOUNT, Term.SLOTS, Term.ENCHANTED, Term.FROM, Term.TO));
         wanted.put(sword.withBlacklist(true), EnumSet.of(Term.SLOTS, Term.ENCHANTED, Term.FROM, Term.TO));
+        wanted.put(sword.withDirections(true, false, false), EnumSet.of(Term.KEEP, Term.SLOTS, Term.ENCHANTED, Term.FROM, Term.TO));
+        wanted.put(sword.withDirections(false, false, true), EnumSet.of(Term.ENCHANTED, Term.FROM, Term.TO));
         wanted.put(Entry.ofFluid(new FluidStack(Fluids.WATER, 1)), EnumSet.of(Term.KEEP, Term.AMOUNT));
         wanted.put(Entry.ofFluid(new FluidStack(Fluids.WATER, 1)).withBlacklist(true), EnumSet.noneOf(Term.class));
         wanted.put(Entry.ofTag(Tags.Items.INGOTS.location()), EnumSet.allOf(Term.class));
@@ -330,7 +334,7 @@ public final class FilterTermsTests {
             EnumSet<Term> there = EnumSet.noneOf(Term.class);
             FilterTermsLayout.of(entry).forEach(placed -> there.add(placed.term()));
             helper.assertValueEqual(there, terms, "the boxes of " + entry.kind().getSerializedName() + " " + entry.pictureId()
-                    + (entry.blacklist() ? ", blocked" : ""));
+                    + (entry.blacklist() ? ", blocked" : "") + ", for " + FilterWindowText.counts(entry).getString());
         });
         helper.succeed();
     }
@@ -345,7 +349,7 @@ public final class FilterTermsTests {
             List<Entry> under = things.under(entry);
             FilterContents list = FilterContents.EMPTY.add(entry);
             List<Item> shown = under.stream().filter(Entry::isItem).map(each -> each.item().getItem()).toList();
-            List<Item> through = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR && list.allowsItem(halfWorn(item), true)).toList();
+            List<Item> through = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR && list.allowsItem(halfWorn(item), PadAction.IN)).toList();
             helper.assertTrue(!through.isEmpty() && shown.equals(through), "under " + entry.terms() + " stand " + shown.size()
                     + " items, and it lets " + through.size() + " through");
         }
@@ -371,7 +375,7 @@ public final class FilterTermsTests {
     public static void anEntryThatIsGivenAnotherGroupKeepsWhatItSaid(GameTestHelper helper) {
         FilterTerms said = FilterTerms.NONE.withKeep(64).withAmount(3).withSlots(SlotList.parse("2")).withEnchanted(FilterTerms.Enchanted.YES)
                 .withMod("minecraft").withName(NamePattern.of("iron"));
-        Entry from = Entry.ofTag(Tags.Items.INGOTS.location()).withTerms(said).withBlacklist(true).withDirections(false, true);
+        Entry from = Entry.ofTag(Tags.Items.INGOTS.location()).withTerms(said).withBlacklist(true).withDirections(false, true, true);
         Entry tag = from.standingFor(Entry.ofTag(Tags.Items.ORES.location()));
         helper.assertTrue(tag.terms().equals(said) && tag.blacklist() && !tag.receive() && tag.send()
                 && tag.tag().equals(java.util.Optional.of(Tags.Items.ORES.location())), "another tag: " + tag);
@@ -423,13 +427,13 @@ public final class FilterTermsTests {
         List<FilterRule> first = new ArrayList<>();
         long start = System.nanoTime();
         for (ItemStack item : items) {
-            first.add(list.itemRule(item, true));
+            first.add(list.itemRule(item, PadAction.IN));
         }
         long cold = System.nanoTime() - start;
         int same = 0;
         start = System.nanoTime();
         for (int index = 0; index < items.size(); index++) {
-            same += list.itemRule(items.get(index), true) == first.get(index) ? 1 : 0;
+            same += list.itemRule(items.get(index), PadAction.IN) == first.get(index) ? 1 : 0;
         }
         long warm = System.nanoTime() - start;
         LOGGER.info("[perf] a filter of {} entries asked about {} items: {} ns each the first time, {} ns each after that", list.size(), items.size(),
@@ -442,7 +446,7 @@ public final class FilterTermsTests {
     // ------------------------------------------------------------------ the rig
 
     private static boolean passes(Entry entry, ItemStack item) {
-        return FilterContents.EMPTY.add(entry).allowsItem(item, true);
+        return FilterContents.EMPTY.add(entry).allowsItem(item, PadAction.IN);
     }
 
     private static String slots(FilterRule rule, int count) {

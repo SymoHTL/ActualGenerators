@@ -1,11 +1,12 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.menu.PadWindowText.Line;
-import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.FilterThings;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.menu.PadWindowText.Line;
+import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -75,21 +76,50 @@ public final class FilterWindowText {
         return PadWindowText.line(FilterMenu.EMPTY_LINE, Tone.MUTED, tr("empty"));
     }
 
-    /** What a row stands for: a thing's name or a tag, cut at the marks beside it. */
+    /** What a row stands for: a thing's name or a tag, cut at the button that removes it. */
     public static Line rowLabel(int row, Component label) {
         return PadWindowText.cut(FilterMenu.rowLabel(row), Tone.TEXT, label);
     }
 
-    /** A row's three marks, each in its own part of the marks' box: IN, OUT, and A or B. */
-    public static List<Line> rowMarks(int row, boolean receive, boolean send, boolean block) {
+    /** A row's second line, each word in its own part of the marks' box: Allow or Block, and what it counts for. */
+    public static List<Line> rowMarks(int row, FilterContents.Entry entry) {
         MachineLayout.Box marks = FilterMenu.rowMarks(row);
         return List.of(
-                PadWindowText.line(PadWindowText.part(marks, "in", 0, 0, 12, 9), receive ? Tone.ON : Tone.MUTED,
-                        tr("receive.short")),
-                PadWindowText.line(PadWindowText.part(marks, "out", 14, 0, 18, 9), send ? Tone.ON : Tone.MUTED,
-                        tr("send.short")),
-                PadWindowText.line(PadWindowText.part(marks, "mode", 34, 0, 14, 9), block ? Tone.WARN : Tone.ON,
-                        tr(block ? "mode.block.short" : "mode.allow.short")));
+                PadWindowText.line(PadWindowText.part(marks, "mode", 0, 0, 32, 9), entry.blacklist() ? Tone.WARN : Tone.ON,
+                        mode(entry)),
+                mark(PadWindowText.part(marks, "in", 36, 0, 12, 9), entry, PadAction.IN),
+                mark(PadWindowText.part(marks, "out", 50, 0, 18, 9), entry, PadAction.OUT),
+                mark(PadWindowText.part(marks, "push", 70, 0, 28, 9), entry, PadAction.PUSH));
+    }
+
+    private static Line mark(MachineLayout.Box box, FilterContents.Entry entry, PadAction action) {
+        return PadWindowText.line(box, entry.on(action) ? Tone.ON : Tone.MUTED, word(action));
+    }
+
+    /** In, Out or Push: the words the pad's own window has on its three buttons. */
+    private static MutableComponent word(PadAction action) {
+        return Component.translatable("gui.actualgenerators.link.button." + switch (action) {
+            case IN -> "in";
+            case OUT -> "out";
+            case PUSH -> "push";
+        });
+    }
+
+    private static MutableComponent mode(FilterContents.Entry entry) {
+        return tr(entry.blacklist() ? "mode.block" : "mode.allow");
+    }
+
+    /** A row's second line in one sentence, for the tooltip over it: "Allow, for In, Push". */
+    public static Component counts(FilterContents.Entry entry) {
+        MutableComponent on = Component.empty();
+        boolean any = false;
+        for (PadAction action : PadAction.values()) {
+            if (entry.on(action)) {
+                on.append(any ? ", " : "").append(word(action));
+                any = true;
+            }
+        }
+        return any ? tr("marks", mode(entry), on) : tr("marks.none");
     }
 
     public static Line rowRemove(int row) {
@@ -130,16 +160,30 @@ public final class FilterWindowText {
         return PadWindowText.onButton(FilterMenu.ENTRY_WRITTEN_BUTTON, Tone.LIGHT, tr("entry.written"));
     }
 
-    public static Line match(boolean match) {
-        return PadWindowText.onButton(FilterMenu.ENTRY_MATCH_BUTTON, Tone.LIGHT, tr(match ? "entry.match" : "entry.ignore"));
+    public static Line match() {
+        return PadWindowText.onButton(FilterMenu.ENTRY_MATCH_BUTTON, Tone.LIGHT, tr("entry.match"));
     }
 
-    public static Line receive() {
-        return PadWindowText.onButton(FilterMenu.ENTRY_RECEIVE_BUTTON, Tone.LIGHT, tr("receive.short"));
+    /** The word on one of the three buttons that say what an entry counts for. */
+    public static Line counts(PadAction action) {
+        return PadWindowText.onButton(button(action), Tone.LIGHT, word(action));
     }
 
-    public static Line send() {
-        return PadWindowText.onButton(FilterMenu.ENTRY_SEND_BUTTON, Tone.LIGHT, tr("send.short"));
+    public static MachineLayout.Box button(PadAction action) {
+        return switch (action) {
+            case IN -> FilterMenu.ENTRY_RECEIVE_BUTTON;
+            case OUT -> FilterMenu.ENTRY_SEND_BUTTON;
+            case PUSH -> FilterMenu.ENTRY_PUSH_BUTTON;
+        };
+    }
+
+    /** What one of the three buttons does right now, for its tooltip. */
+    public static Component explained(PadAction action, boolean on) {
+        return tr(switch (action) {
+            case IN -> on ? "receive.on" : "receive.off";
+            case OUT -> on ? "send.on" : "send.off";
+            case PUSH -> on ? "push.on" : "push.off";
+        });
     }
 
     public static Line mode(boolean block) {
@@ -277,13 +321,13 @@ public final class FilterWindowText {
         if (terms.asksForWear()) {
             lines.add(tr("says.durability", Numbers.sent(terms.from()), Numbers.sent(terms.to())));
         }
-        if (!terms.slots().isAll()) {
+        if (!terms.slots().isAll() && entry.saysSlots()) {
             lines.add(tr("says.slots", terms.slots().text()));
         }
-        if (terms.keep() > 0 && !entry.blacklist()) {
+        if (terms.keep() > 0 && entry.saysKeep()) {
             lines.add(tr("says.keep", Numbers.sent(terms.keep())));
         }
-        if (terms.amount() > 0 && !entry.blacklist()) {
+        if (terms.amount() > 0 && entry.saysAmount()) {
             lines.add(tr("says.amount", Numbers.sent(terms.amount())));
         }
         return lines;
@@ -292,10 +336,13 @@ public final class FilterWindowText {
     /** Every line whose words are ours, in every state it has: each has to fit its box whole. */
     public static List<Line> fixed() {
         List<Line> lines = new ArrayList<>(List.of(add(), addItem(), addTag(), addMod(), addName(), full(), empty(), moreTitle(),
-                entrySlotEmpty(), entryNothing(), written(), more(), noMods(), match(true), match(false), receive(), send(), mode(false), mode(true), apply(), back(),
+                entrySlotEmpty(), entryNothing(), written(), more(), noMods(), match(), mode(false), mode(true), apply(), back(),
                 remove()));
         for (FilterContents.Kind kind : FilterContents.Kind.values()) {
             lines.add(entryTitle(kind));
+        }
+        for (PadAction action : PadAction.values()) {
+            lines.add(counts(action));
         }
         lines.addAll(namesExplained());
         lines.addAll(nothingFound(false, false));
@@ -305,9 +352,9 @@ public final class FilterWindowText {
         lines.addAll(noTags(false));
         for (int row = 0; row < FilterMenu.ROWS; row++) {
             lines.add(rowRemove(row));
-            for (int state = 0; state < 8; state++) {
-                lines.addAll(rowMarks(row, (state & 1) != 0, (state & 2) != 0, (state & 4) != 0));
-            }
+            FilterContents.Entry entry = FilterContents.Entry.ofMod("minecraft");
+            lines.addAll(rowMarks(row, entry));
+            lines.addAll(rowMarks(row, entry.withBlacklist(true).withDirections(false, false, false)));
         }
         return lines;
     }

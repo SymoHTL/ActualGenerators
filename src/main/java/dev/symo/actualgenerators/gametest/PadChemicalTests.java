@@ -403,7 +403,7 @@ public final class PadChemicalTests {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         ResourceLocation gone = ResourceLocation.fromNamespaceAndPath("a_mod_taken_out", "its_gas");
         FilterContents contents = FilterContents.EMPTY
-                .add(FilterContents.Entry.ofChemical(GAS).withDirections(true, false))
+                .add(FilterContents.Entry.ofChemical(GAS).withDirections(true, false, false))
                 .add(FilterContents.Entry.ofChemical(ACID).withTag(ACIDS).withBlacklist(true))
                 .add(FilterContents.Entry.ofChemical(gone));
         Tag saved = FilterContents.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), contents).getOrThrow();
@@ -413,10 +413,10 @@ public final class PadChemicalTests {
         FilterContents.STREAM_CODEC.encode(wire, contents);
         helper.assertTrue(FilterContents.STREAM_CODEC.decode(wire).equals(contents) && wire.readableBytes() == 0, "off the wire, to the byte");
 
-        helper.assertTrue(loaded.allowsChemical(GAS, true), "receiving, the gas goes through");
-        helper.assertTrue(!loaded.allowsChemical(ACID, true) && !loaded.allowsChemical(STRONG_ACID, true), "neither acid does, by their tag");
-        helper.assertTrue(!loaded.allowsChemical(GAS, false), "sending, only the third entry's would");
-        helper.assertTrue(loaded.allowsItem(new ItemStack(Items.DIRT), true), "a chemical's entry says nothing about an item");
+        helper.assertTrue(loaded.allowsChemical(GAS, PadAction.IN), "receiving, the gas goes through");
+        helper.assertTrue(!loaded.allowsChemical(ACID, PadAction.IN) && !loaded.allowsChemical(STRONG_ACID, PadAction.IN), "neither acid does, by their tag");
+        helper.assertTrue(!loaded.allowsChemical(GAS, PadAction.OUT), "sending, only the third entry's would");
+        helper.assertTrue(loaded.allowsItem(new ItemStack(Items.DIRT), PadAction.IN), "a chemical's entry says nothing about an item");
         helper.assertTrue(Chemicals.name(gone).getString().contains("its_gas"), "a chemical nobody has is named by its id");
         helper.assertTrue(FilterContents.Entry.ofChemical(gone).asSentByAClient(registries).isEmpty(), "and a client writes no such entry");
         helper.assertTrue(!FilterContents.Entry.ofChemical(GAS).asSentByAClient(registries).isEmpty(), "though it does one this game has");

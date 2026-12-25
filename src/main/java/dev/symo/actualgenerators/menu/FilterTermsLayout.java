@@ -17,8 +17,8 @@ import java.util.OptionalLong;
 /**
  * The filter window's last page: an entry's own numbers and its further conditions, a row each.
  *
- * <p>Only what can mean something for the entry has a row: a Block entry keeps no stock, a single item has
- * no mod to narrow down, a fluid has no slots and wears nothing out. The rows close up, so a page
+ * <p>Only what can mean something for the entry has a row: a Block entry keeps no stock, an entry for pushes alone
+ * neither, a single item has no mod to narrow down, a fluid has no slots and wears nothing out. The rows close up, so a page
  * with two of them has no gaps. What is typed into a box is read here and written out here, on either side
  * of the wire, so a test can type into every one of them.
  */
@@ -61,12 +61,14 @@ public final class FilterTermsLayout {
             return rows;
         }
         int row = 0;
-        if (!entry.blacklist()) {
-            rows.add(placed(Term.KEEP, row, 8, 32, 42, 44));
-            rows.add(placed(Term.AMOUNT, row++, 90, 34, 124, 44));
+        if (entry.saysKeep()) {
+            if (entry.saysAmount()) {
+                rows.add(placed(Term.AMOUNT, row, 90, 34, 124, 44));
+            }
+            rows.add(placed(Term.KEEP, row++, 8, 32, 42, 44));
         }
         boolean ofItems = entry.isAbout(TransferKind.ITEM);
-        if (ofItems) {
+        if (entry.saysSlots()) {
             rows.add(placed(Term.SLOTS, row++, 8, 60, 70, 98));
         }
         if (entry.isGroup() && entry.kind() != FilterContents.Kind.MOD) {

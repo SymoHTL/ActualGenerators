@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -41,9 +42,9 @@ import java.util.List;
 public class FilterMenu extends AbstractContainerMenu {
     /** Takes every entry off at once; the list page's bay tab, armed by its first click. */
     public static final int BUTTON_RESET = 1;
-    /** Per entry, five buttons. The id carries the entry's index. */
+    /** Per entry, six buttons. The id carries the entry's index. */
     public static final int BUTTON_ENTRY_BASE = 8;
-    public static final int ENTRY_BUTTONS = 5;
+    public static final int ENTRY_BUTTONS = 6;
     public static final int ENTRY_RECEIVE = 0;
     public static final int ENTRY_SEND = 1;
     /** Whitelist or blacklist, the entry's own. */
@@ -51,12 +52,13 @@ public class FilterMenu extends AbstractContainerMenu {
     /** Whether the entry's data has to match. Exact entries only. */
     public static final int ENTRY_MATCH = 3;
     public static final int ENTRY_REMOVE = 4;
+    public static final int ENTRY_PUSH = 5;
 
     public static final int WIDTH = MachineLayout.WIDTH;
-    public static final int HEIGHT = 224;
+    public static final int HEIGHT = 234;
     /** Rows shown at once; the wheel scrolls the rest. */
     public static final int ROWS = 5;
-    public static final int ROW_HEIGHT = 18;
+    public static final int ROW_HEIGHT = 20;
     public static final int ROW_Y = 36;
 
     // ------------------------------------------------------------------ the list page
@@ -76,8 +78,8 @@ public class FilterMenu extends AbstractContainerMenu {
     /** The word over the player's slots, on the list page. */
     public static final MachineLayout.Box INVENTORY_LABEL = new MachineLayout.Box("inventory label", 8, HEIGHT - 94, 160, 9);
     /**
-     * What a list with nothing in it says, across its first row. A box of its own: the row's
-     * label box ends where the marks begin, and an empty list has no marks to stop for.
+     * What a list with nothing in it says, across its first row. A box of its own: a row's
+     * label box ends at the button that removes it, and an empty list has none.
      */
     public static final MachineLayout.Box EMPTY_LINE = new MachineLayout.Box("empty line", 28, ROW_Y + 5, 140, 9);
 
@@ -93,11 +95,12 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box ENTRY_SLOT = MachineLayout.slotFrame("entry slot", 9, 19);
     public static final MachineLayout.Box ENTRY_NAME = new MachineLayout.Box("entry name", 30, 18, 138, 9);
     /** Item page only: whether the data written below has to match. */
-    public static final MachineLayout.Box ENTRY_MATCH_BUTTON = new MachineLayout.Box("entry match", 30, 29, 62, 12);
+    public static final MachineLayout.Box ENTRY_MATCH_BUTTON = new MachineLayout.Box("entry match", 30, 29, 38, 12);
     /** In the same place on the pages with a name to look for: whether it is looked for in what is written on an item too. */
-    public static final MachineLayout.Box ENTRY_WRITTEN_BUTTON = new MachineLayout.Box("entry written", 30, 29, 62, 12);
-    public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 94, 29, 16, 12);
-    public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 112, 29, 22, 12);
+    public static final MachineLayout.Box ENTRY_WRITTEN_BUTTON = new MachineLayout.Box("entry written", 30, 29, 38, 12);
+    public static final MachineLayout.Box ENTRY_RECEIVE_BUTTON = new MachineLayout.Box("entry receive", 69, 29, 16, 12);
+    public static final MachineLayout.Box ENTRY_SEND_BUTTON = new MachineLayout.Box("entry send", 86, 29, 20, 12);
+    public static final MachineLayout.Box ENTRY_PUSH_BUTTON = new MachineLayout.Box("entry push", 107, 29, 28, 12);
     public static final MachineLayout.Box ENTRY_MODE_BUTTON = new MachineLayout.Box("entry mode", 136, 29, 32, 12);
     /** The item page's data box: the entry's components as text to edit, Apply under it, and what came of the last Apply. */
     public static final MachineLayout.Box ENTRY_DATA = new MachineLayout.Box("entry data", 8, 44, 160, 66);
@@ -121,20 +124,20 @@ public class FilterMenu extends AbstractContainerMenu {
     // The pieces of a row, as boxes, so the layout test sees each one.
 
     public static MachineLayout.Box rowIcon(int row) {
-        return new MachineLayout.Box("row " + row + " icon", 8, ROW_Y + row * ROW_HEIGHT, 18, 18);
+        return new MachineLayout.Box("row " + row + " icon", 8, ROW_Y + row * ROW_HEIGHT + 1, 18, 18);
     }
 
     public static MachineLayout.Box rowLabel(int row) {
-        return new MachineLayout.Box("row " + row + " label", 28, ROW_Y + row * ROW_HEIGHT + 5, 72, 9);
+        return new MachineLayout.Box("row " + row + " label", 28, ROW_Y + row * ROW_HEIGHT + 1, 122, 9);
     }
 
-    /** IN, OUT and the mode, as small marks. */
+    /** Under the name: Allow or Block, and In, Out and Push, lit where the entry counts. */
     public static MachineLayout.Box rowMarks(int row) {
-        return new MachineLayout.Box("row " + row + " marks", 102, ROW_Y + row * ROW_HEIGHT + 5, 48, 9);
+        return new MachineLayout.Box("row " + row + " marks", 28, ROW_Y + row * ROW_HEIGHT + 10, 122, 9);
     }
 
     public static MachineLayout.Box rowRemove(int row) {
-        return new MachineLayout.Box("row " + row + " remove", 152, ROW_Y + row * ROW_HEIGHT + 2, 14, 14);
+        return new MachineLayout.Box("row " + row + " remove", 152, ROW_Y + row * ROW_HEIGHT + 3, 14, 14);
     }
 
     /** One line of the list under the box to type into. */
@@ -180,14 +183,14 @@ public class FilterMenu extends AbstractContainerMenu {
 
     public static List<MachineLayout.Box> itemEntryChrome() {
         return new ArrayList<>(List.of(ENTRY_TITLE, ENTRY_SLOT, ENTRY_NAME, ENTRY_MATCH_BUTTON, ENTRY_RECEIVE_BUTTON,
-                ENTRY_SEND_BUTTON, ENTRY_MODE_BUTTON, ENTRY_DATA, ENTRY_APPLY_BUTTON, ENTRY_DATA_STATUS, ENTRY_BACK_BUTTON,
+                ENTRY_SEND_BUTTON, ENTRY_PUSH_BUTTON, ENTRY_MODE_BUTTON, ENTRY_DATA, ENTRY_APPLY_BUTTON, ENTRY_DATA_STATUS, ENTRY_BACK_BUTTON,
                 ENTRY_MORE_BUTTON, ENTRY_REMOVE_BUTTON));
     }
 
     /** The tag, the mod and the name page: the name page has the switch, and all three the box and the list. */
     public static List<MachineLayout.Box> listEntryChrome() {
         List<MachineLayout.Box> boxes = new ArrayList<>(List.of(ENTRY_TITLE, ENTRY_SLOT, ENTRY_NAME, ENTRY_WRITTEN_BUTTON,
-                ENTRY_RECEIVE_BUTTON, ENTRY_SEND_BUTTON, ENTRY_MODE_BUTTON, ENTRY_TEXT_BOX));
+                ENTRY_RECEIVE_BUTTON, ENTRY_SEND_BUTTON, ENTRY_PUSH_BUTTON, ENTRY_MODE_BUTTON, ENTRY_TEXT_BOX));
         for (int row = 0; row < ENTRY_ROWS; row++) {
             boxes.add(entryRow(row));
         }
@@ -274,8 +277,9 @@ public class FilterMenu extends AbstractContainerMenu {
             return false;
         }
         FilterItem.setContents(filter, switch (which) {
-            case ENTRY_RECEIVE -> contents.set(index, entry.withDirections(!entry.receive(), entry.send()));
-            case ENTRY_SEND -> contents.set(index, entry.withDirections(entry.receive(), !entry.send()));
+            case ENTRY_RECEIVE -> contents.set(index, entry.switched(PadAction.IN));
+            case ENTRY_SEND -> contents.set(index, entry.switched(PadAction.OUT));
+            case ENTRY_PUSH -> contents.set(index, entry.switched(PadAction.PUSH));
             case ENTRY_MODE -> contents.set(index, entry.withBlacklist(!entry.blacklist()));
             case ENTRY_MATCH -> contents.set(index, entry.withMatchComponents(!entry.matchComponents()));
             default -> contents.remove(index);

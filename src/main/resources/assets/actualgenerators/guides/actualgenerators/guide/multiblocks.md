@@ -190,8 +190,8 @@ open on every face and moves nothing itself. An item input hatch on IN beside a 
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all.
 
 The window of an item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter's
-**IN** side says what may come in, in an output hatch its **OUT** side what may go there: two output hatches
-with a Filter each sort what a Refinery makes. An empty slot lets everything through. When no output hatch
+entries for **In** say what may come in, in an output hatch those for **Out** what may go there: two output hatches
+with a Filter each sort what a Refinery makes. Push means nothing in a hatch. An empty slot lets everything through. When no output hatch
 lets a product through, the machine stops and says **Filter keeps it in**. The Geothermal Fissure Tap alone runs
 on: it is there for the power, and brine no hatch takes is lost, as it is with a full one.
 

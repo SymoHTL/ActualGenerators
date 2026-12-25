@@ -122,7 +122,8 @@ guide is in English.
   a name (`iron`, `*_ingot`, `raw*|*ore`), and can ask for several things at once: this tag, from
   that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its
   own Amount a send and its own slots of the block, so one pad stocks a machine with 64 of one thing
-  and 16 of another.
+  and 16 of another. In, Out and Push are switched for each entry, so what is pushed into a pad has a
+  list of its own; an entry from before does for Push what it does for Out.
 - A network is private, public or, with FTB Teams installed, its owner's team's. Its owner can give it
   another name with the pencil in the network picker, and the picker has a search box once it lists
   more than six networks.

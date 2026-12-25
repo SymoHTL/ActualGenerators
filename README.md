@@ -389,9 +389,9 @@ up in its own window: one list of up to 270 entries, an Add button, which offers
 an item (or the fluid in it), a tag, a mod or a name, and a Reset tab that clears
 the list on a second click. An item entry's page is a slot (click with an
 item for the item, right click for the fluid inside it, or drag from JEI), its
-NBT as text to edit with Match or Ignore beside it (Pipez's rule: matching means
-the stack carries what the entry carries and may carry more), IN and OUT for
-which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
+NBT as text to edit with a button beside it that makes it count (Pipez's rule:
+the stack carries what the entry carries and may carry more), In, Out and Push for
+which of the pad's three jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list; a name entry takes a part of
 a name, `*_ingot` or `raw*|*ore`. Every entry can have its own Keep, Amount and
 slots of the block (`1-9, 12`), and ask for a mod, a name, an enchantment or a
