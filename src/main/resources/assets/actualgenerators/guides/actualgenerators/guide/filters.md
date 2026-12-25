@@ -20,8 +20,8 @@ The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one
 
 The window is a list of entries, one per row, with one button over it: **Add an entry**. Click it
 and it becomes four: **Item**, **Tag**, **Mod** and **Name**. Each opens the entry's page in the same
-window, and Back is the list again. A row shows the entry's picture and name, an IN and an OUT mark for
-the directions it counts in, an A or a B for allow or block, and a × that removes it. Click a row to open
+window, and Back is the list again. A row shows the entry's picture and name, under it Allow or Block and
+the words In, Out and Push, green where the entry counts, and a × that removes it. Click a row to open
 its page; point at it to read everything it asks for. The wheel scrolls; a list holds 270 entries.
 
 ## An item or fluid entry
@@ -37,10 +37,10 @@ and a chemical drags out of JEI like a fluid. A tag works on chemicals too; ther
 Under the slot, the item's data is text you can edit: its components as they are saved, one per
 line. Change a line, delete one, or type components onto an item that had none, then **Apply**;
 text that is not a component list is refused with the reason and nothing changes. Beside the slot
-is the choice: **Ignore NBT** (the default: the item is the item, whatever it is named or enchanted
-with) or **Match NBT** (a stack must carry every component the entry was set with, and may carry
-more, so a "Rock"-named cobblestone entry passes a "Rock" with lore on it and not a plain one).
-Applying data switches Match on for you. That is Pipez's rule.
+is the **NBT** button. Off, as it starts, the item is the item, whatever it is named or enchanted
+with. On, a stack must carry every component the entry was set with, and may carry
+more, so a "Rock"-named cobblestone entry passes a "Rock" with lore on it and not a plain one.
+Applying data switches it on for you. That is Pipez's rule.
 
 ## A tag entry
 
@@ -72,7 +72,7 @@ in another language use the English word or the id.
 ## More: numbers and conditions of one entry
 
 Every entry has a second page behind **More**. An empty box asks for nothing, and only the boxes that mean
-something for the entry are there.
+something for the entry are there: one that counts for Push alone has no Keep, no Amount and no slots.
 
 - **Keep**: how much of it stays. An In pad fills the block up to this much of it, an Out pad leaves this much
   behind, a pattern pushed in stops at it too. It stands in for the pad's own Keep, for this entry alone, and
@@ -91,12 +91,22 @@ Amount gives the Amount, and the slots of all of them count together. An ME or R
 so there an entry counts without them. A [hatch](multiblocks.md) reads what an entry lets through, and none
 of its numbers.
 
-## Three switches on every entry
+## Four switches on every entry
 
-**IN** and **OUT** say which of the pad's two jobs the entry counts for: what the pad receives, what
-it sends, or both (a fresh entry is on both). **Allow** or **Block** says what the entry does:
+**In**, **Out** and **Push** are the three buttons of the pad's own window, and an entry counts for any of them
+(a fresh entry for all three):
 
-- An **Allow** entry is a whitelist line. Once a kind has any Allow entries for a direction, only
+- **In**: what the pad puts into its block.
+- **Out**: what the pad takes out of its block by itself.
+- **Push**: what a pipe, a machine or an AE2 Pattern Provider pushes into the pad to be sent on.
+
+A push is asked about twice: by the entries for Push on the pad it goes into, and by the entries for In on the pad
+it comes out of. So a pad on a Pattern Provider can let every pattern through and still take nothing but
+ingots out of the Provider by itself.
+
+**Allow** or **Block** says what the entry does:
+
+- An **Allow** entry is a whitelist line. Once a kind has any Allow entries for In, for Out or for Push, only
   what one of them matches passes that way. A kind with no Allow entries passes everything of
   that kind.
 - A **Block** entry is a blacklist line: what it matches never passes, whatever else is on the

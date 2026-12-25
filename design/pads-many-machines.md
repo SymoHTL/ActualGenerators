@@ -73,7 +73,12 @@ chest it is used on.
 
 ## 2. Filters
 
-The filter stays one item with one list, IN / OUT and Allow / Block per entry (his picks). New:
+The filter stays one item with one list, In / Out and Allow / Block per entry (his picks), and since 2026-12-25 Push. His words,
+2026-12-24: "our filters need a new settings if an entry should apply to push, we currently only have in / out". What the
+building decided, his to change: a fresh entry counts for all three; an entry from before follows its Out; the pad a
+push comes out of still goes by In; the three buttons carry the pad window's words In, Out, Push; "Match NBT" and "Ignore NBT"
+became one button "NBT" that is on or off, to make room; a row of the list has two lines (the name, under it Allow or
+Block and the three words) instead of A and B beside a cut name, and the window is 10 pixels taller for it. New:
 
 | Theirs | Ours |
 |---|---|

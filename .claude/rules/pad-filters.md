@@ -16,7 +16,7 @@ How it is built: `knowledge/pad-filters.md`. His picks: `design/pads-many-machin
 
 - **A filter is an ITEM with ONE list of up to 270 entries** (`FilterItem`, `FilterContents.MAX_ENTRIES`), edited in its
   own window and dropped into a pad's or a hatch's slot. An entry is an item (or the fluid or chemical in it), a tag, a
-  mod or a name; it has IN, OUT and Allow or Block of its own. Its slots are ghosts, fluids drain by `FluidStack`. Gates:
+  mod or a name; it has In, Out, Push and Allow or Block of its own. Its slots are ghosts, fluids drain by `FluidStack`. Gates:
   `FilterTests`, `FilterTermsTests.aFullFilterTakesNoMoreEntriesAndStillChangesTheOnesItHas`.
 - **Every condition of an entry has to hold, and entries stand beside each other** (`FilterTerms`): mod, name, enchanted
   and durability narrow the one entry; another entry widens the list. Gate:
@@ -24,6 +24,12 @@ How it is built: `knowledge/pad-filters.md`. His picks: `design/pads-many-machin
 - **What a filter says about one thing is one `FilterRule`, and every mover asks for that** and reads no entry itself:
   Block wins; of several entries that fit, the first Keep and the first Amount count and all their slots together; a
   Block for some slots takes those slots out alone. Gate: `FilterTermsTests.whatSeveralEntriesSayAboutOneThing`.
+- **In, Out and Push are three questions, and each mover asks its own** (`PadAction`, `FilterContents.lookup`): a pad's door asks for
+  Push, its timed send for Out, the pad a thing comes out of for In whatever brought it, a hatch for In or Out. A door that
+  asked for Out is the shape of the defect (Symo, 2026-12-24: "our filters need a new settings if an entry should apply to
+  push"). An entry for Push alone has no Keep, Amount or slots. Gates: `FilterTests.pushIsAnActionOfItsOwnAndAnOldEntrysFollowsItsOut`,
+  `HatchIntakeTests.aHatchReadsNoEntryForPush`; in `FilterMoveTests` `aPushGoesByTheEntriesForPush`,
+  `aPushedFluidGoesByTheEntriesForPush`, `aPushedChemicalGoesByTheEntriesForPush`, `whatAPadSendsByItselfIgnoresTheEntriesForPush`.
 - **An entry's Keep stands in for the pad's Keep for what it matches**, in, out, pushed and in a pattern, counted over
   the whole block; its Amount is for Out alone and never lifts a tier's rate; its slots hold for the sender, the
   receiver, a push and a pattern. Gates in `FilterMoveTests`: `aSenderLeavesWhatEachEntryKeeps`,
@@ -49,3 +55,6 @@ How it is built: `knowledge/pad-filters.md`. His picks: `design/pads-many-machin
 - **What a client sends is made one the save can write** before it goes on the item. Gates:
   `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`,
   `FilterTermsTests.whatAnEntryAsksForComesBackFromASaveAndOverTheWire`.
+- **`Entry.equals` is written by hand and names every part of the record.** A stack is sent to its player again only when
+  its filter no longer equals the old one, so a part left out is a button that changes nothing on the screen.
+  Gate: `FilterTests.everyPartOfAnEntryTellsTwoApart`.

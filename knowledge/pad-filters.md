@@ -7,7 +7,7 @@ their gates: `.claude/rules/pad-filters.md`. The window's shape before that: `kn
 ## The pieces
 
 - `FilterContents`: the list, up to 270 entries. `Entry` has a kind (item or fluid or chemical, tag, mod, name), a
-  picture, IN, OUT, Allow or Block, and its `FilterTerms`.
+  picture, In, Out, Push (`PadAction`), Allow or Block, and its `FilterTerms`.
 - `FilterTerms`: what else an entry asks for (mod, name, also in the tooltip, enchanted, durability from and to) and its
   own numbers (keep, amount, slots). Saved only where it says something, under save keys of its own, so an older
   filter is byte for byte what it was.
@@ -45,6 +45,28 @@ them. A test that reloads tags has to look through a filter that was asked BEFOR
 - A storage system (`SystemStore`) has no slots, a fluid's tanks are not slots a player can name, and a hatch reads
   `passes` alone. There a Block for some slots blocks nothing.
 
+## In, Out and Push
+
+Until 2026-12-25 an entry had In and Out alone and a push asked the list for Out, so a pad on a Pattern Provider could not
+let patterns through and take one thing out by itself. Now:
+
+| What moves | The pad it leaves by | The pad it arrives at |
+|---|---|---|
+| a timed send | Out | In |
+| a pipe, a machine or a hopper pushing into a pad | Push | In |
+| an AE2 pattern (`WholePush`) | Push | In |
+| a hatch of ours | Out | In |
+
+The switch is saved as `push`. An entry without it was saved before and follows its Out, so a filter from an older world does what
+it did. The stock reading asks In and Out, as before: nothing is pushed there.
+
+An entry for Push alone has no Keep, no Amount and no slots, because a door has no block of its own to count or fill;
+the window hides those boxes, and a Block with slots left over from before is a plain Block there
+(`FilterLookup`, `Entry.isAboutTheBlock`). An entry for Out and Push that names slots blocks no push: it speaks about slots.
+
+The row in the window has two lines since then, the name over the words: three words and the mode beside the name would have
+left 56 pixels for the name.
+
 ## Traps met while building it
 
 - An Allow entry for every slot followed by one that names slots must stay every slot: joining lists by "add its slots"
@@ -54,6 +76,9 @@ them. A test that reloads tags has to look through a filter that was asked BEFOR
 - A button that goes through states needs its way back (`checkCyclesGoBothWays`): Enchanted turns with both mouse buttons.
 - Two mutations in one set can hide each other (a filter that forgets nothing hid that a system's slots were asked). A
   mutation that shows nothing gets a set of its own before the test is called weak.
+- A mutation that stays green can be a bug in the code and not in the test: sending `send` in place of `push` was not
+  noticed because `Entry.equals` did not compare Push (2026-12-25). In the game that would have been a button whose mark
+  never changes, since a stack that equals the old one is not sent again.
 - `minecraft:ingots` is a valid id of a tag nobody has. A word typed into the tag box goes to the closest tag there IS, and
   only a text with a colon that matches none is taken as written.
 

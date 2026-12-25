@@ -420,32 +420,32 @@ public class PadChannel {
     }
 
     /**
-     * Whether this pad will handle a stack in the given direction. No filter, or a blank one,
-     * means anything; otherwise the receiving list or the sending list decides.
+     * Whether this pad will handle a stack for one of its actions. No filter, or a blank one,
+     * means anything; otherwise the entries that count for that action decide.
      */
-    public boolean allowsItem(ItemStack stack, boolean receiving) {
-        return itemRule(stack, receiving).passes();
+    public boolean allowsItem(ItemStack stack, PadAction action) {
+        return itemRule(stack, action).passes();
     }
 
-    public boolean allowsFluid(FluidStack fluid, boolean receiving) {
-        return fluidRule(fluid, receiving).passes();
+    public boolean allowsFluid(FluidStack fluid, PadAction action) {
+        return fluidRule(fluid, action).passes();
     }
 
-    public boolean allowsChemical(ResourceLocation chemical, boolean receiving) {
-        return chemicalRule(chemical, receiving).passes();
+    public boolean allowsChemical(ResourceLocation chemical, PadAction action) {
+        return chemicalRule(chemical, action).passes();
     }
 
-    /** All the filter says about a stack in the given direction: whether it goes, how much of it, and through which slots. */
-    FilterRule itemRule(ItemStack stack, boolean receiving) {
-        return FilterItem.itemRule(filter(), stack, receiving);
+    /** All the filter says about a stack for one of the pad's actions: whether it goes, how much of it, and through which slots. */
+    FilterRule itemRule(ItemStack stack, PadAction action) {
+        return FilterItem.itemRule(filter(), stack, action);
     }
 
-    FilterRule fluidRule(FluidStack fluid, boolean receiving) {
-        return FilterItem.fluidRule(filter(), fluid, receiving);
+    FilterRule fluidRule(FluidStack fluid, PadAction action) {
+        return FilterItem.fluidRule(filter(), fluid, action);
     }
 
-    FilterRule chemicalRule(ResourceLocation chemical, boolean receiving) {
-        return FilterItem.chemicalRule(filter(), chemical, receiving);
+    FilterRule chemicalRule(ResourceLocation chemical, PadAction action) {
+        return FilterItem.chemicalRule(filter(), chemical, action);
     }
 
     // ------------------------------------------------------------------ keep, both ways
@@ -457,13 +457,13 @@ public class PadChannel {
 
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
-        int keep = keepUnder(itemRule(stack, true));
+        int keep = keepUnder(itemRule(stack, PadAction.IN));
         return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, countOf(stack, target));
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        int keep = keepUnder(itemRule(stack, false));
+        int keep = keepUnder(itemRule(stack, PadAction.OUT));
         return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, countOf(stack, source));
     }
 
@@ -479,25 +479,25 @@ public class PadChannel {
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */
     public int acceptableAmount(FluidStack fluid, IFluidHandler target) {
-        int keep = keepUnder(fluidRule(fluid, true));
+        int keep = keepUnder(fluidRule(fluid, PadAction.IN));
         return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, amountOf(fluid, target));
     }
 
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
-        int keep = keepUnder(fluidRule(fluid, false));
+        int keep = keepUnder(fluidRule(fluid, PadAction.OUT));
         return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, amountOf(fluid, source));
     }
 
     /** How much more of this chemical a receiving pad may put into its block, in millibuckets. */
     public long acceptableAmount(ResourceLocation chemical, ChemicalStore target) {
-        int keep = keepUnder(chemicalRule(chemical, true));
+        int keep = keepUnder(chemicalRule(chemical, PadAction.IN));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, keep - amountOf(chemical, target));
     }
 
     /** How much of this chemical a sending pad may still take out of its block. */
     public long surplusAmount(ResourceLocation chemical, ChemicalStore source) {
-        int keep = keepUnder(chemicalRule(chemical, false));
+        int keep = keepUnder(chemicalRule(chemical, PadAction.OUT));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
     }
 

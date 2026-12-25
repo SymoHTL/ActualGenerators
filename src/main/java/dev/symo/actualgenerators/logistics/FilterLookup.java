@@ -20,7 +20,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * A filter's entries for one direction and what they say about everything they were asked about. The whole
+ * A filter's entries for one of a pad's actions and what they say about everything they were asked about. The whole
  * list is walked once for a kind of thing and the answer kept, so a filter of 270 entries costs a pad what
  * one of three does; only a thing that carries data of its own (a name, wear, an enchantment) is held
  * against the entries again, and of those only against the few its kind could match.
@@ -36,7 +36,7 @@ public final class FilterLookup {
 
     private final int builtAt = tagsRead;
     private final Language builtIn = Language.getInstance();
-    private final boolean receiving;
+    private final PadAction action;
     private final List<FilterContents.Entry> items = new ArrayList<>();
     private final List<FilterContents.Entry> fluids = new ArrayList<>();
     private final List<FilterContents.Entry> chemicals = new ArrayList<>();
@@ -57,10 +57,10 @@ public final class FilterLookup {
         }
     }
 
-    FilterLookup(List<FilterContents.Entry> entries, boolean receiving) {
-        this.receiving = receiving;
+    FilterLookup(List<FilterContents.Entry> entries, PadAction action) {
+        this.action = action;
         for (FilterContents.Entry entry : entries) {
-            if (entry.on(receiving)) {
+            if (entry.on(action)) {
                 addIfAbout(entry, TransferKind.ITEM, items);
                 addIfAbout(entry, TransferKind.FLUID, fluids);
                 addIfAbout(entry, TransferKind.CHEMICAL, chemicals);
@@ -192,7 +192,7 @@ public final class FilterLookup {
             }
             FilterTerms terms = entry.terms();
             if (entry.blacklist()) {
-                if (terms.slots().isAll()) {
+                if (terms.slots().isAll() || !entry.isAboutTheBlock()) {
                     return FilterRule.STOP;
                 }
                 never = never == null ? terms.slots() : never.with(terms.slots());
@@ -202,7 +202,7 @@ public final class FilterLookup {
             only = everySlotAlready || terms.slots().isAll() ? null : only == null ? terms.slots() : only.with(terms.slots());
             allowed = true;
             keep = keep > 0 ? keep : terms.keep();
-            amount = amount > 0 || receiving ? amount : terms.amount();
+            amount = amount > 0 || action != PadAction.OUT ? amount : terms.amount();
         }
         if (!allowed) {
             return FilterRule.STOP;

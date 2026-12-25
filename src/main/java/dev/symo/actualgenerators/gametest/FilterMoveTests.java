@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -197,6 +198,80 @@ public final class FilterMoveTests {
         helper.assertTrue(!door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "a second one has no room in the third slot, though others are empty");
         helper.assertValueEqual(counts(to), List.of(0, 0, 40, 0, 2), "and nothing of it went in");
         helper.succeed();
+    }
+
+    /**
+     * What is pushed into a pad goes by the entries for Push, and by none of those for Out: "our filters need a new settings if
+     * an entry should apply to push, we currently only have in / out" (Symo, 2026-12-24). A pipe's items, a fluid, a chemical
+     * and a whole pattern, each its own way in.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPushGoesByTheEntriesForPush(GameTestHelper helper) {
+        behindAPad(helper, NEAR, new DeepSlots(4, 1_000, false));
+        PadFace door = doorFor(helper, TransferKind.ITEM);
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withDirections(false, false, true));
+        helper.assertTrue(door.pushItems(IRON, true).isEmpty(), "iron, allowed for Push, goes through the door");
+        helper.assertValueEqual(door.pushItems(GOLD, true).getCount(), 1, "gold that comes back, with iron alone allowed for Push");
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withDirections(true, true, false));
+        helper.assertTrue(door.pushItems(GOLD, true).isEmpty(), "gold goes through where the one entry counts for In and Out alone");
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withBlacklist(true).withDirections(false, true, false));
+        helper.assertTrue(door.pushItems(IRON, true).isEmpty(), "iron blocked for Out can still be pushed");
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withBlacklist(true).withDirections(false, false, true).withTerms(slots("2")));
+        helper.assertValueEqual(door.pushItems(IRON, true).getCount(), 1, "iron blocked for Push alone comes back, slots it was given earlier or not");
+
+        List<ItemStack> pattern = List.of(IRON.copyWithCount(2), GOLD.copyWithCount(1));
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(GOLD).withBlacklist(true).withDirections(true, false, true));
+        helper.assertTrue(!door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "a pattern with gold in it, blocked for Push, is refused");
+        filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(GOLD).withBlacklist(true).withDirections(true, true, false));
+        helper.assertTrue(door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "and goes in where gold is blocked for In and Out alone");
+        helper.succeed();
+    }
+
+    /** The same for a fluid, and for the fluid of a pattern. */
+    @GameTest(template = PLATFORM)
+    public static void aPushedFluidGoesByTheEntriesForPush(GameTestHelper helper) {
+        behindAPad(helper, NEAR, new Tanks(20_000, FluidStack.EMPTY, FluidStack.EMPTY));
+        PadFace door = doorFor(helper, TransferKind.FLUID);
+        FluidStack water = new FluidStack(Fluids.WATER, 100);
+        Entry block = Entry.ofFluid(water).withBlacklist(true);
+        filter(helper, SOURCE_PAD, TransferKind.FLUID, block.withDirections(true, true, false));
+        helper.assertValueEqual(door.pushFluid(water, IFluidHandler.FluidAction.SIMULATE), 100, "water taken where it is blocked for In and Out alone");
+        helper.assertTrue(door.pushWhole(List.of(), List.of(water), EnumSet.of(Direction.NORTH), null), "and as a pattern");
+        filter(helper, SOURCE_PAD, TransferKind.FLUID, block.withDirections(false, false, true));
+        helper.assertValueEqual(door.pushFluid(water, IFluidHandler.FluidAction.SIMULATE), 0, "water taken where it is blocked for Push");
+        helper.assertTrue(!door.pushWhole(List.of(), List.of(water), EnumSet.of(Direction.NORTH), null), "nor as a pattern");
+        helper.succeed();
+    }
+
+    /** And for a chemical. */
+    @GameTest(template = PLATFORM)
+    public static void aPushedChemicalGoesByTheEntriesForPush(GameTestHelper helper) {
+        behindAPad(helper, NEAR, new Flasks(2, 20_000));
+        PadFace door = doorFor(helper, TransferKind.CHEMICAL);
+        Entry block = Entry.ofChemical(GAS).withBlacklist(true);
+        filter(helper, SOURCE_PAD, TransferKind.CHEMICAL, block.withDirections(true, true, false));
+        helper.assertValueEqual(door.pushChemical(GAS, 100, true), 100L, "gas taken where it is blocked for In and Out alone");
+        filter(helper, SOURCE_PAD, TransferKind.CHEMICAL, block.withDirections(false, false, true));
+        helper.assertValueEqual(door.pushChemical(GAS, 100, true), 0L, "gas taken where it is blocked for Push");
+        helper.succeed();
+    }
+
+    /** The other way round: what a pad takes out of its block by itself takes no notice of an entry for Push alone. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void whatAPadSendsByItselfIgnoresTheEntriesForPush(GameTestHelper helper) {
+        DeepSlots from = behindAPad(helper, SOURCE, new DeepSlots(2, 1_000, false).with(0, IRON, 60).with(1, GOLD, 60));
+        behindAPad(helper, NEAR, new DeepSlots(4, 1_000, false));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                    filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withBlacklist(true).withDirections(true, false, true),
+                            Entry.ofItem(DIRT).withDirections(true, false, true));
+                })
+                .thenIdle(100)
+                .thenExecute(() -> helper.assertValueEqual(held(from, IRON) + held(from, GOLD), 0,
+                        "iron and gold still in the block, where iron is blocked and dirt alone allowed, both for In and Push"))
+                .thenSucceed();
     }
 
     /** Keep and Amount of an entry hold for a fluid too, at both ends. */

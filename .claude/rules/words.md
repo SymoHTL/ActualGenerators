@@ -11,7 +11,7 @@ paths:
 # Names, languages, README and guide
 
 - **One word for one thing**: what a window calls a thing is what the guide, the README and the tooltips call it. A
-  batch is a Batch (never "lot"), a thing is used "crouched", the filter's marks are IN, OUT, Allow and Block. A word
+  batch is a Batch (never "lot"), a thing is used "crouched", the filter's marks are In, Out, Push, Allow and Block. A word
   retired from now on gets its line in the list in `build.gradle` the same day. Gate: `checkProseUsesNoRetiredWord`.
   HAZARD: a stale FACT is not seen; read the README and the guide against a change that retires a behaviour.
   `knowledge/prose-drift.md`.

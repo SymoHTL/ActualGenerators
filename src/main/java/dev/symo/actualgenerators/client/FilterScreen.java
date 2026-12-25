@@ -1,17 +1,18 @@
 package dev.symo.actualgenerators.client;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.network.SetFilterPayload;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -375,7 +376,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             MachineLayout.Box icon = FilterMenu.rowIcon(row);
             drawPicture(graphics, entry, icon);
             Chrome.drawLine(graphics, font, leftPos, topPos, FilterWindowText.rowLabel(row, Chrome.entryLabel(entry)));
-            for (PadWindowText.Line mark : FilterWindowText.rowMarks(row, entry.receive(), entry.send(), entry.blacklist())) {
+            for (PadWindowText.Line mark : FilterWindowText.rowMarks(row, entry)) {
                 Chrome.drawLine(graphics, font, leftPos, topPos, mark);
             }
             button(graphics, FilterMenu.rowRemove(row), Chrome.DARK, FilterWindowText.rowRemove(row), mouseX, mouseY);
@@ -394,7 +395,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         int x = leftPos + slot.x() + 1;
         int y = topPos + slot.y() + 1;
         Chrome.drawEntry(graphics, Chrome.shownNow(entry, things.under(entry)), x, y);
-        if (entry.terms().keep() > 0 && !entry.blacklist()) {
+        if (entry.terms().keep() > 0 && entry.saysKeep()) {
             Chrome.drawKeep(graphics, entry.terms().keep(), x, y);
         }
     }
@@ -460,19 +461,18 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         // (Symo, 2026-12-17: "we should only show buttons when they can be pressed").
         boolean set = !entry.isEmpty();
         if (page == Page.ITEM && canMatch(entry)) {
-            boolean match = entry.matchComponents();
-            button(graphics, FilterMenu.ENTRY_MATCH_BUTTON, match ? Chrome.ACCENT : Chrome.OFF, FilterWindowText.match(match),
-                    mouseX, mouseY);
+            button(graphics, FilterMenu.ENTRY_MATCH_BUTTON, entry.matchComponents() ? Chrome.ACCENT : Chrome.OFF,
+                    FilterWindowText.match(), mouseX, mouseY);
         }
         if (canLookElsewhere(entry)) {
             button(graphics, FilterMenu.ENTRY_WRITTEN_BUTTON, entry.terms().written() ? Chrome.ACCENT : Chrome.OFF,
                     FilterWindowText.written(), mouseX, mouseY);
         }
         if (set) {
-            button(graphics, FilterMenu.ENTRY_RECEIVE_BUTTON, entry.receive() ? Chrome.ON : Chrome.OFF,
-                    FilterWindowText.receive(), mouseX, mouseY);
-            button(graphics, FilterMenu.ENTRY_SEND_BUTTON, entry.send() ? Chrome.ON : Chrome.OFF,
-                    FilterWindowText.send(), mouseX, mouseY);
+            for (PadAction action : PadAction.values()) {
+                button(graphics, FilterWindowText.button(action), entry.on(action) ? Chrome.ON : Chrome.OFF,
+                        FilterWindowText.counts(action), mouseX, mouseY);
+            }
             button(graphics, FilterMenu.ENTRY_MODE_BUTTON, entry.blacklist() ? Chrome.WARN : Chrome.ON,
                     FilterWindowText.mode(entry.blacklist()), mouseX, mouseY);
         }
@@ -731,7 +731,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 return lines;
             }
             if (over(mouseX, mouseY, FilterMenu.rowMarks(row))) {
-                return List.of(marksText(entry),
+                return List.of(FilterWindowText.counts(entry),
                         Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.DARK_GRAY));
             }
             if (over(mouseX, mouseY, FilterMenu.rowRemove(row))) {
@@ -754,15 +754,6 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         return lines;
     }
 
-    private static Component marksText(FilterContents.Entry entry) {
-        Component direction = Component.translatable(entry.receive() && entry.send()
-                ? "gui.actualgenerators.filter.marks.both"
-                : entry.receive() ? "gui.actualgenerators.filter.marks.receive"
-                : entry.send() ? "gui.actualgenerators.filter.marks.send" : "gui.actualgenerators.filter.marks.none");
-        return direction.copy().append(" · ").append(Component.translatable(entry.blacklist()
-                ? "gui.actualgenerators.filter.blacklist" : "gui.actualgenerators.filter.whitelist"));
-    }
-
     private List<Component> pageTooltip(int mouseX, int mouseY) {
         FilterContents.Entry entry = menu.entry(index);
         if (over(mouseX, mouseY, FilterMenu.ENTRY_SLOT)) {
@@ -770,7 +761,9 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                     Component.translatable(ADD_HINT).withStyle(ChatFormatting.DARK_GRAY));
         }
         if (page == Page.ITEM && canMatch(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON)) {
-            return List.of(Component.translatable("gui.actualgenerators.filter.entry.hint"));
+            return List.of(Component.translatable(entry.matchComponents()
+                            ? "gui.actualgenerators.filter.entry.match.on" : "gui.actualgenerators.filter.entry.match.off"),
+                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.data.apply.tip"));
@@ -798,15 +791,11 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (entry.isEmpty()) {
             return List.of();
         }
-        if (over(mouseX, mouseY, FilterMenu.ENTRY_RECEIVE_BUTTON)) {
-            return List.of(Component.translatable(entry.receive()
-                            ? "gui.actualgenerators.filter.receive.on" : "gui.actualgenerators.filter.receive.off"),
-                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
-        }
-        if (over(mouseX, mouseY, FilterMenu.ENTRY_SEND_BUTTON)) {
-            return List.of(Component.translatable(entry.send()
-                            ? "gui.actualgenerators.filter.send.on" : "gui.actualgenerators.filter.send.off"),
-                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+        for (PadAction action : PadAction.values()) {
+            if (over(mouseX, mouseY, FilterWindowText.button(action))) {
+                return List.of(FilterWindowText.explained(action, entry.on(action)),
+                        Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+            }
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_MODE_BUTTON)) {
             return List.of(Component.translatable(entry.blacklist()
@@ -956,6 +945,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_SEND_BUTTON)) {
             press(FilterMenu.entryButton(index, FilterMenu.ENTRY_SEND));
+            return true;
+        }
+        if (over(mouseX, mouseY, FilterMenu.ENTRY_PUSH_BUTTON)) {
+            press(FilterMenu.entryButton(index, FilterMenu.ENTRY_PUSH));
             return true;
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_MODE_BUTTON)) {

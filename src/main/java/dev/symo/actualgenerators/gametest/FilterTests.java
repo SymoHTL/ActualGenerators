@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -12,6 +13,7 @@ import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -23,6 +25,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
@@ -47,9 +50,14 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 
+import java.lang.reflect.Constructor;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -72,27 +80,103 @@ public final class FilterTests {
         ItemStack dirt = new ItemStack(Items.DIRT);
 
         FilterContents blank = FilterContents.EMPTY;
-        helper.assertTrue(blank.allowsItem(cobble, true) && blank.allowsItem(dirt, false),
+        helper.assertTrue(blank.allowsItem(cobble, PadAction.IN) && blank.allowsItem(dirt, PadAction.OUT),
                 "a blank filter passes anything, either way");
 
         FilterContents both = blank.add(FilterContents.Entry.ofItem(cobble));
-        helper.assertTrue(both.allowsItem(cobble, true) && both.allowsItem(cobble, false), "a fresh entry counts both ways");
-        helper.assertTrue(!both.allowsItem(dirt, true) && !both.allowsItem(dirt, false), "and stops what is not on it, both ways");
+        helper.assertTrue(both.allowsItem(cobble, PadAction.IN) && both.allowsItem(cobble, PadAction.OUT), "a fresh entry counts both ways");
+        helper.assertTrue(!both.allowsItem(dirt, PadAction.IN) && !both.allowsItem(dirt, PadAction.OUT), "and stops what is not on it, both ways");
 
-        FilterContents only = blank.add(FilterContents.Entry.ofItem(cobble).withDirections(true, false));
-        helper.assertTrue(only.allowsItem(cobble, true) && !only.allowsItem(dirt, true),
+        FilterContents only = blank.add(FilterContents.Entry.ofItem(cobble).withDirections(true, false, false));
+        helper.assertTrue(only.allowsItem(cobble, PadAction.IN) && !only.allowsItem(dirt, PadAction.IN),
                 "switched to receiving only, it is the receiving whitelist");
-        helper.assertTrue(only.allowsItem(dirt, false), "while the sending list, with nothing on it, passes anything");
+        helper.assertTrue(only.allowsItem(dirt, PadAction.OUT), "while the sending list, with nothing on it, passes anything");
 
-        FilterContents sending = blank.add(FilterContents.Entry.ofItem(dirt).withDirections(false, true));
-        helper.assertTrue(sending.allowsItem(dirt, false) && !sending.allowsItem(cobble, false), "and the other way round");
-        helper.assertTrue(sending.allowsItem(cobble, true), "says nothing about receiving");
+        FilterContents sending = blank.add(FilterContents.Entry.ofItem(dirt).withDirections(false, true, true));
+        helper.assertTrue(sending.allowsItem(dirt, PadAction.OUT) && !sending.allowsItem(cobble, PadAction.OUT), "and the other way round");
+        helper.assertTrue(sending.allowsItem(cobble, PadAction.IN), "says nothing about receiving");
 
-        FilterContents off = blank.add(FilterContents.Entry.ofItem(cobble).withDirections(false, false));
-        helper.assertTrue(off.allowsItem(dirt, true) && off.allowsItem(dirt, false), "an entry switched off both ways is no list");
-        helper.assertValueEqual(off.count(true) + off.count(false), 0, "and counts for neither");
-        helper.assertValueEqual(both.count(true) + both.count(false), 2, "where a fresh one counts for both");
+        FilterContents off = blank.add(FilterContents.Entry.ofItem(cobble).withDirections(false, false, false));
+        helper.assertTrue(off.allowsItem(dirt, PadAction.IN) && off.allowsItem(dirt, PadAction.OUT), "an entry switched off both ways is no list");
+        helper.assertValueEqual(off.count(PadAction.IN) + off.count(PadAction.OUT), 0, "and counts for neither");
+        helper.assertValueEqual(both.count(PadAction.IN) + both.count(PadAction.OUT), 2, "where a fresh one counts for both");
 
+        helper.succeed();
+    }
+
+    /**
+     * A filter is sent to its owner again only when it no longer equals what was sent, so an entry that differs in any one
+     * part is another entry. Push was left out of that until 2026-12-25: its button was pressed and the window kept the old
+     * mark. Every part of the record is asked, a new one included.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyPartOfAnEntryTellsTwoApart(GameTestHelper helper) throws ReflectiveOperationException {
+        FilterContents.Entry entry = FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE));
+        Map<String, Object> others = Map.ofEntries(
+                Map.entry("item", new ItemStack(Items.DIRT)),
+                Map.entry("fluid", new FluidStack(Fluids.WATER, 1)),
+                Map.entry("chemical", Optional.of(ResourceLocation.withDefaultNamespace("some_gas"))),
+                Map.entry("kind", FilterContents.Kind.MOD),
+                Map.entry("key", Optional.of(ResourceLocation.withDefaultNamespace("some_key"))),
+                Map.entry("matchComponents", !entry.matchComponents()),
+                Map.entry("receive", !entry.receive()),
+                Map.entry("send", !entry.send()),
+                Map.entry("push", !entry.push()),
+                Map.entry("blacklist", !entry.blacklist()),
+                Map.entry("terms", new FilterTerms("", NamePattern.NONE, true, entry.terms().enchanted(), 0, 100, 0, 0, entry.terms().slots())));
+
+        RecordComponent[] parts = FilterContents.Entry.class.getRecordComponents();
+        Class<?>[] types = new Class<?>[parts.length];
+        Object[] values = new Object[parts.length];
+        for (int part = 0; part < parts.length; part++) {
+            types[part] = parts[part].getType();
+            values[part] = parts[part].getAccessor().invoke(entry);
+        }
+        Constructor<FilterContents.Entry> made = FilterContents.Entry.class.getDeclaredConstructor(types);
+        helper.assertTrue(made.newInstance(values).equals(entry), "the same parts are the same entry");
+        List<String> missed = new ArrayList<>();
+        for (int part = 0; part < parts.length; part++) {
+            String name = parts[part].getName();
+            helper.assertTrue(others.containsKey(name), "the entry has a part this test has no second value for: " + name);
+            Object[] changed = values.clone();
+            changed[part] = others.get(name);
+            if (made.newInstance(changed).equals(entry)) missed.add(name);
+        }
+        helper.assertTrue(missed.isEmpty(), "two entries that differ in these count as the same: " + missed);
+        helper.succeed();
+    }
+
+    /**
+     * Push is the third thing an entry can count for, and an entry from before it had a switch goes on as it did: a push
+     * asked the list for sending then. What is saved now carries the switch, out of a save and off the wire.
+     */
+    @GameTest(template = EMPTY)
+    public static void pushIsAnActionOfItsOwnAndAnOldEntrysFollowsItsOut(GameTestHelper helper) {
+        ItemStack cobble = new ItemStack(Items.COBBLESTONE);
+        ItemStack dirt = new ItemStack(Items.DIRT);
+        FilterContents.Entry entry = FilterContents.Entry.ofItem(cobble);
+        helper.assertTrue(entry.on(PadAction.PUSH), "a fresh entry counts for a push too");
+        FilterContents only = FilterContents.EMPTY.add(entry.withDirections(false, false, true));
+        helper.assertTrue(only.allowsItem(cobble, PadAction.PUSH) && !only.allowsItem(dirt, PadAction.PUSH), "on Push alone it is the list for pushes");
+        helper.assertTrue(only.allowsItem(dirt, PadAction.IN) && only.allowsItem(dirt, PadAction.OUT) && !only.namesItemsForOut(),
+                "and says nothing about In or Out");
+
+        RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        for (PadAction action : PadAction.values()) {
+            FilterContents.Entry off = entry.switched(action);
+            helper.assertTrue(!off.on(action) && off.switched(action).equals(entry), action + " off and on again");
+            Tag saved = FilterContents.Entry.CODEC.encodeStart(ops, off).getOrThrow();
+            helper.assertValueEqual(FilterContents.Entry.CODEC.parse(ops, saved).getOrThrow(), off, "without " + action + ", out of a save");
+            RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
+            FilterContents.Entry.STREAM_CODEC.encode(wire, off);
+            helper.assertValueEqual(FilterContents.Entry.STREAM_CODEC.decode(wire), off, "without " + action + ", off the wire");
+            helper.assertValueEqual(off.asSentByAClient(helper.getLevel().registryAccess()), off, "without " + action + ", as a client sends it");
+
+            CompoundTag old = (CompoundTag) saved.copy();
+            old.remove("push");
+            FilterContents.Entry before = FilterContents.Entry.CODEC.parse(ops, old).getOrThrow();
+            helper.assertValueEqual(before.push(), off.send(), "Push of an entry saved before 2026-12-25 without " + action);
+        }
         helper.succeed();
     }
 
@@ -104,23 +188,23 @@ public final class FilterTests {
         ItemStack sand = new ItemStack(Items.SAND);
 
         FilterContents allBut = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(dirt).withBlacklist(true));
-        helper.assertTrue(allBut.allowsItem(cobble, true) && allBut.allowsItem(sand, false),
+        helper.assertTrue(allBut.allowsItem(cobble, PadAction.IN) && allBut.allowsItem(sand, PadAction.OUT),
                 "a blacklist entry alone passes everything else");
-        helper.assertTrue(!allBut.allowsItem(dirt, true) && !allBut.allowsItem(dirt, false), "and stops its match, both ways");
+        helper.assertTrue(!allBut.allowsItem(dirt, PadAction.IN) && !allBut.allowsItem(dirt, PadAction.OUT), "and stops its match, both ways");
 
         FilterContents mixed = allBut.add(FilterContents.Entry.ofItem(cobble));
-        helper.assertTrue(mixed.allowsItem(cobble, true), "with a whitelist entry beside it, the whitelisted thing passes");
-        helper.assertTrue(!mixed.allowsItem(sand, true), "what is on neither list is stopped, since there is now a whitelist");
-        helper.assertTrue(!mixed.allowsItem(dirt, true), "and the blacklisted thing is still stopped");
+        helper.assertTrue(mixed.allowsItem(cobble, PadAction.IN), "with a whitelist entry beside it, the whitelisted thing passes");
+        helper.assertTrue(!mixed.allowsItem(sand, PadAction.IN), "what is on neither list is stopped, since there is now a whitelist");
+        helper.assertTrue(!mixed.allowsItem(dirt, PadAction.IN), "and the blacklisted thing is still stopped");
 
         FilterContents logs = FilterContents.EMPTY
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.OAK_LOG)).withTag(ResourceLocation.parse("minecraft:logs")))
                 .add(FilterContents.Entry.ofItem(new ItemStack(Items.BIRCH_LOG)).withBlacklist(true));
-        helper.assertTrue(logs.allowsItem(new ItemStack(Items.OAK_LOG), true), "every log is allowed by the tag");
-        helper.assertTrue(!logs.allowsItem(new ItemStack(Items.BIRCH_LOG), true), "except the one a blacklist entry names");
+        helper.assertTrue(logs.allowsItem(new ItemStack(Items.OAK_LOG), PadAction.IN), "every log is allowed by the tag");
+        helper.assertTrue(!logs.allowsItem(new ItemStack(Items.BIRCH_LOG), PadAction.IN), "except the one a blacklist entry names");
 
-        FilterContents oneWay = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(dirt).withBlacklist(true).withDirections(true, false));
-        helper.assertTrue(!oneWay.allowsItem(dirt, true) && oneWay.allowsItem(dirt, false), "a blacklist entry has directions too");
+        FilterContents oneWay = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(dirt).withBlacklist(true).withDirections(true, false, false));
+        helper.assertTrue(!oneWay.allowsItem(dirt, PadAction.IN) && oneWay.allowsItem(dirt, PadAction.OUT), "a blacklist entry has directions too");
 
         helper.assertTrue(!FilterContents.Entry.ofItem(dirt).withBlacklist(true).equals(FilterContents.Entry.ofItem(dirt)),
                 "and the mode is part of the entry, so the filters differ");
@@ -161,9 +245,9 @@ public final class FilterTests {
         FluidStack lava = new FluidStack(Fluids.LAVA, 1000);
 
         FilterContents filter = FilterContents.EMPTY.add(FilterContents.Entry.ofFluid(water));
-        helper.assertTrue(filter.allowsFluid(water, true), "a water entry passes water");
-        helper.assertTrue(!filter.allowsFluid(lava, true), "and stops lava");
-        helper.assertTrue(filter.allowsItem(new ItemStack(Items.COBBLESTONE), true),
+        helper.assertTrue(filter.allowsFluid(water, PadAction.IN), "a water entry passes water");
+        helper.assertTrue(!filter.allowsFluid(lava, PadAction.IN), "and stops lava");
+        helper.assertTrue(filter.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.IN),
                 "while items, which it says nothing about, all pass");
 
         helper.succeed();
@@ -217,7 +301,7 @@ public final class FilterTests {
         helper.assertTrue(FilterContents.EMPTY.add(FilterMenu.entryFor(ItemStack.EMPTY, false)).isBlank(),
                 "and adding nothing adds nothing");
 
-        FilterContents.Entry sendingBlock = FilterContents.Entry.ofItem(bucket).withDirections(false, true).withBlacklist(true);
+        FilterContents.Entry sendingBlock = FilterContents.Entry.ofItem(bucket).withDirections(false, true, true).withBlacklist(true);
         FilterContents.Entry repictured = sendingBlock.repictured(FilterContents.Entry.ofItem(new ItemStack(Items.DIRT)));
         helper.assertTrue(repictured.item().is(Items.DIRT) && !repictured.receive() && repictured.send() && repictured.blacklist(),
                 "a new picture on an entry keeps the entry's switches");
@@ -282,10 +366,10 @@ public final class FilterTests {
     }
 
     private static FilterContents.Entry sent(ItemStack item, FluidStack fluid) {
-        return new FilterContents.Entry(item, fluid, FilterContents.Kind.EXACT, java.util.Optional.empty(), false, true, true, false);
+        return new FilterContents.Entry(item, fluid, FilterContents.Kind.EXACT, java.util.Optional.empty(), false, true, true, true, false);
     }
 
-    /** The five buttons of a row, by absolute index, through the menu as the window presses them. */
+    /** The six buttons of an entry, by absolute index, through the menu as the window presses them. */
     @GameTest(template = EMPTY)
     public static void theWindowsButtonsFlipAnEntrysSwitchesAndRemoveIt(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
@@ -301,6 +385,11 @@ public final class FilterTests {
         helper.assertTrue(menu.entry(0).receive(), "and no other");
         menu.clickMenuButton(player, FilterMenu.entryButton(1, FilterMenu.ENTRY_SEND));
         helper.assertTrue(!menu.entry(1).send(), "EX likewise");
+        helper.assertTrue(menu.entry(1).push(), "and neither says anything about Push");
+        menu.clickMenuButton(player, FilterMenu.entryButton(1, FilterMenu.ENTRY_PUSH));
+        helper.assertTrue(!menu.entry(1).push() && menu.entry(0).push(), "which has a button of its own");
+        menu.clickMenuButton(player, FilterMenu.entryButton(1, FilterMenu.ENTRY_PUSH));
+        helper.assertTrue(menu.entry(1).push(), "that switches it on again too");
         menu.clickMenuButton(player, FilterMenu.entryButton(1, FilterMenu.ENTRY_MODE));
         helper.assertTrue(menu.entry(1).blacklist(), "the mode button makes it a blacklist entry");
         menu.clickMenuButton(player, FilterMenu.entryButton(1, FilterMenu.ENTRY_MATCH));
@@ -483,7 +572,7 @@ public final class FilterTests {
         helper.assertTrue(!nothing.matches(new ItemStack(Items.IRON_INGOT)), "that matches nothing");
         FilterContents list = FilterContents.EMPTY.add(nothing);
         helper.assertValueEqual(list.size(), 1, "and a list keeps it");
-        helper.assertTrue(!list.allowsItem(new ItemStack(Items.IRON_INGOT), true), "as a whitelist line nothing gets past");
+        helper.assertTrue(!list.allowsItem(new ItemStack(Items.IRON_INGOT), PadAction.IN), "as a whitelist line nothing gets past");
 
         RegistryOps<Tag> ops = helper.getLevel().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         FilterContents back = FilterContents.CODEC.parse(ops, FilterContents.CODEC.encodeStart(ops, list).getOrThrow()).getOrThrow();

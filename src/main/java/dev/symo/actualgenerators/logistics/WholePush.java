@@ -171,8 +171,8 @@ public final class WholePush {
             if (only == 0) {
                 return false;
             }
-            int keep = route.receiving.keepUnder(items.isEmpty() ? route.receiving.fluidRule(fluids.getFirst(), true)
-                    : route.receiving.itemRule(items.getFirst(), true));
+            int keep = route.receiving.keepUnder(items.isEmpty() ? route.receiving.fluidRule(fluids.getFirst(), PadAction.IN)
+                    : route.receiving.itemRule(items.getFirst(), PadAction.IN));
             return keep > 0 && keep < only;
         }
 
@@ -203,8 +203,8 @@ public final class WholePush {
                             store -> new boolean[slots.getSlots() * placesASlot][parts]);
                     for (int kind = 0; kind < kinds.size(); kind++) {
                         ItemStack part = kinds.get(kind);
-                        FilterRule rule = LinkTransfer.at(slots, route.receiving.itemRule(part, true));
-                        boolean allowed = route.sending.allowsItem(part, false) && rule.passes();
+                        FilterRule rule = LinkTransfer.at(slots, route.receiving.itemRule(part, PadAction.IN));
+                        boolean allowed = route.sending.allowsItem(part, PadAction.PUSH) && rule.passes();
                         for (int place = 0; place < ofStore.length; place++) {
                             int slot = place / placesASlot;
                             ofStore[place][kind] |= allowed && rule.slot(slot) && slots.isItemValid(slot, part)
@@ -218,7 +218,7 @@ public final class WholePush {
                             store -> new boolean[tanks.getTanks()][parts]);
                     for (int fluid = 0; fluid < fluids.size(); fluid++) {
                         FluidStack part = fluids.get(fluid);
-                        boolean allowed = route.sending.allowsFluid(part, false) && route.receiving.allowsFluid(part, true);
+                        boolean allowed = route.sending.allowsFluid(part, PadAction.PUSH) && route.receiving.allowsFluid(part, PadAction.IN);
                         for (int tank = 0; tank < tanks.getTanks(); tank++) {
                             ofStore[tank][kinds.size() + fluid] |= allowed && tanks.isFluidValid(tank, part);
                         }
@@ -573,7 +573,7 @@ public final class WholePush {
                 List<Way> ways = new ArrayList<>();
                 for (Route route : routes) {
                     IItemHandler handler = route.kind == TransferKind.ITEM ? route.receiver.targetItemsForAPattern() : null;
-                    if (handler != null && route.sending.allowsItem(part, false) && route.receiving.allowsItem(part, true)) {
+                    if (handler != null && route.sending.allowsItem(part, PadAction.PUSH) && route.receiving.allowsItem(part, PadAction.IN)) {
                         int room = route.receiving.acceptableCount(part, handler);
                         if (room > 0) {
                             ways.add(new Way(route, room));
@@ -586,7 +586,7 @@ public final class WholePush {
                 List<Way> ways = new ArrayList<>();
                 for (Route route : routes) {
                     IFluidHandler handler = route.kind == TransferKind.FLUID ? route.receiver.targetFluidsForAPattern() : null;
-                    if (handler != null && route.sending.allowsFluid(part, false) && route.receiving.allowsFluid(part, true)) {
+                    if (handler != null && route.sending.allowsFluid(part, PadAction.PUSH) && route.receiving.allowsFluid(part, PadAction.IN)) {
                         int room = route.receiving.acceptableAmount(part, handler);
                         if (room > 0) {
                             ways.add(new Way(route, room));
@@ -688,7 +688,7 @@ public final class WholePush {
                 // Keep counts what stands in the block, so what another pad on it was promised comes off
                 int asked = Math.min(amount, way.room - store.planned(item));
                 int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole,
-                        LinkTransfer.at(handler, way.route.receiving.itemRule(item, true)));
+                        LinkTransfer.at(handler, way.route.receiving.itemRule(item, PadAction.IN)));
                 if (took == null) {
                     return 0;
                 }

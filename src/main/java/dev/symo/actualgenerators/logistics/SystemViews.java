@@ -67,7 +67,7 @@ final class SystemViews {
     long holdsOf(int channel, FilterContents filter, long enough) {
         long held = 0;
         for (ItemStack item : of(itemsSensed, channel, filter, system.items(),
-                item -> filter.namesForOut(item) && filter.allowsItem(item, true))) {
+                item -> filter.namesForOut(item) && filter.allowsItem(item, PadAction.IN))) {
             held += system.held(item);
             if (held >= enough) {
                 break;

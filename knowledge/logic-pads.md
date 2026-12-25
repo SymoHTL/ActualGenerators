@@ -171,9 +171,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     A held stack gives ONE filter off (`split(1)`, `PadSnapshot.giveBack`), the rest untouched.
     Gametests `FilterTests.aFilterUsedOnAChestOrAMachineTakesEveryItemInIt` and
     `aFilterUsedOnATankOrAPadTakesItsFluidsOrThePadsFilter`.
-  - **A filter is ONE LIST, and each entry carries its own three switches** (`FilterContents.entries`,
-    `Entry.receive/send/blacklist`): IN and OUT for which of the pad's two jobs it counts in (a
-    fresh entry is on both) and Allow or Block. Matching (`allowsItem/allowsFluid`): a Block
+  - **A filter is ONE LIST, and each entry carries its own switches** (`FilterContents.entries`,
+    `Entry.receive/send/push/blacklist`): In, Out and Push for which of the pad's three jobs it counts in (a
+    fresh entry is on all; Push since 2026-12-25, `pad-filters.md`) and Allow or Block. Matching (`allowsItem/allowsFluid`): a Block
     entry that matches refuses; otherwise, once a kind has any Allow entries for the direction,
     one of them must match; a kind with none passes. The mode PER DIRECTION (`receiveBlacklist`/
     `sendBlacklist`) was the second shape and is gone: an old save's per-direction mode becomes
@@ -184,7 +184,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
     when i click that i have 2 options: ItemStack or Tag"): the list page has ONE button, Add,
     which becomes Item-or-fluid and Tag (`ADD_BUTTON`, `ADD_ITEM_BUTTON`, `ADD_TAG_BUTTON`); an
     entry's page opens IN THE SAME WINDOW (`Page.ITEM`/`Page.TAG`, `itemEntryChrome()`/
-    `tagEntryChrome()`, one slot `ENTRY_SLOT`, name, Match/Ignore NBT, IN, OUT, Allow/Block, the
+    `tagEntryChrome()`, one slot `ENTRY_SLOT`, name, NBT, In, Out, Push, Allow/Block, the
     data box or the tag rows, Back and Remove). Never a second screen: `FilterEntryScreen` was
     built and thrown out. Rows: `rowIcon/rowLabel/rowMarks/rowRemove`, buttons `entryButton(index,
     which)` with the ABSOLUTE index (the scroll offset is the screen's), `MAX_ENTRIES` 270 since 2026-12-24;

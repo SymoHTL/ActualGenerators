@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -13,8 +14,8 @@ import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -224,14 +225,19 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return filter;
     }
 
+    /** Which entries of its Filter count for this hatch: those for In where it takes in, those for Out where it hands out, Push for neither. */
+    public PadAction filterCounts() {
+        return direction() == HatchDirection.INPUT ? PadAction.IN : PadAction.OUT;
+    }
+
     /** Whether the Filter in this hatch lets an item through, the way the hatch goes. */
     boolean lets(ItemStack stack) {
-        return FilterItem.allowsItem(filter.getStackInSlot(0), stack, direction() == HatchDirection.INPUT);
+        return FilterItem.allowsItem(filter.getStackInSlot(0), stack, filterCounts());
     }
 
     /** The same for a fluid. */
     boolean lets(FluidStack fluid) {
-        return FilterItem.allowsFluid(filter.getStackInSlot(0), fluid, direction() == HatchDirection.INPUT);
+        return FilterItem.allowsFluid(filter.getStackInSlot(0), fluid, filterCounts());
     }
 
     /** The first fluid of a store that the Filter lets through; empty for none. */

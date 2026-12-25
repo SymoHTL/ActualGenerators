@@ -2039,14 +2039,14 @@ public final class LogicPadTests {
         ItemStack cobble = new ItemStack(Items.COBBLESTONE);
         ItemStack dirt = new ItemStack(Items.DIRT);
 
-        helper.assertTrue(white.allowsItem(cobble, true) && white.allowsItem(dirt, true), "no filter: anything passes");
+        helper.assertTrue(white.allowsItem(cobble, PadAction.IN) && white.allowsItem(dirt, PadAction.IN), "no filter: anything passes");
 
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(cobble)));
         pad.filterHandler().setStackInSlot(0, filter);
-        helper.assertTrue(white.allowsItem(cobble, true), "a filter in white's slot passes what it lists");
-        helper.assertTrue(!white.allowsItem(dirt, true), "and stops the rest");
-        helper.assertTrue(pad.link(1, TransferKind.ITEM).allowsItem(dirt, true),
+        helper.assertTrue(white.allowsItem(cobble, PadAction.IN), "a filter in white's slot passes what it lists");
+        helper.assertTrue(!white.allowsItem(dirt, PadAction.IN), "and stops the rest");
+        helper.assertTrue(pad.link(1, TransferKind.ITEM).allowsItem(dirt, PadAction.IN),
                 "while the next channel, with no filter of its own, still passes anything");
         helper.assertTrue(!pad.filterHandler().isItemValid(0, cobble), "and the slot takes nothing but a Filter");
 
@@ -2935,21 +2935,21 @@ public final class LogicPadTests {
     public static void aTagOrModEntryPassesEverythingItStandsFor(GameTestHelper helper) {
         ItemStack iron = new ItemStack(Items.IRON_INGOT);
         FilterContents byTag = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(iron).withTag(Tags.Items.INGOTS.location())
-                .withDirections(true, false));
-        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.GOLD_INGOT), true), "#c:ingots passes a gold ingot");
-        helper.assertTrue(!byTag.allowsItem(new ItemStack(Items.COBBLESTONE), true), "and stops cobblestone");
-        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.COBBLESTONE), false),
+                .withDirections(true, false, false));
+        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.GOLD_INGOT), PadAction.IN), "#c:ingots passes a gold ingot");
+        helper.assertTrue(!byTag.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.IN), "and stops cobblestone");
+        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.OUT),
                 "on the receiving list only: the sending list is still blank");
 
         FilterContents byMod = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(iron).withMod("minecraft"));
-        helper.assertTrue(byMod.allowsItem(new ItemStack(Items.COBBLESTONE), true), "a minecraft entry passes cobblestone");
-        helper.assertTrue(!byMod.allowsItem(ModItems.MACHINE_CASING.toStack(), true), "and stops a Machine Casing");
+        helper.assertTrue(byMod.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.IN), "a minecraft entry passes cobblestone");
+        helper.assertTrue(!byMod.allowsItem(ModItems.MACHINE_CASING.toStack(), PadAction.IN), "and stops a Machine Casing");
 
         FluidStack water = new FluidStack(Fluids.WATER, 1000);
         FilterContents fluids = FilterContents.EMPTY.add(FilterContents.Entry.ofFluid(water).withTag(Tags.Fluids.WATER.location()));
-        helper.assertTrue(fluids.allowsFluid(water, true), "a fluid tag entry reads the fluid's tags");
-        helper.assertTrue(!fluids.allowsFluid(new FluidStack(Fluids.LAVA, 1000), true), "and stops lava");
-        helper.assertTrue(fluids.allowsItem(new ItemStack(Items.WATER_BUCKET), true),
+        helper.assertTrue(fluids.allowsFluid(water, PadAction.IN), "a fluid tag entry reads the fluid's tags");
+        helper.assertTrue(!fluids.allowsFluid(new FluidStack(Fluids.LAVA, 1000), PadAction.IN), "and stops lava");
+        helper.assertTrue(fluids.allowsItem(new ItemStack(Items.WATER_BUCKET), PadAction.IN),
                 "while the item list, with nothing on it, still passes the bucket");
 
         FilterContents.Entry named = FilterContents.Entry.ofItem(iron).withMatchComponents(true).withTag(Tags.Items.INGOTS.location());

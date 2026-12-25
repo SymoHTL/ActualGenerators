@@ -797,8 +797,8 @@ public class PadFace {
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack stack = handler.getStackInSlot(slot);
-                if (!stack.isEmpty() && isRead(FilterItem.itemRule(filter, stack, true), slot)
-                        && isRead(FilterItem.itemRule(filter, stack, false), slot)) {
+                if (!stack.isEmpty() && isRead(FilterItem.itemRule(filter, stack, PadAction.IN), slot)
+                        && isRead(FilterItem.itemRule(filter, stack, PadAction.OUT), slot)) {
                     count += stack.getCount();
                 }
             }

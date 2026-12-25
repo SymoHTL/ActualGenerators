@@ -206,6 +206,14 @@ public final class HatchIntakeTests {
                 FilterContents.Entry.ofItem(blend).withBlacklist(true).withTerms(FilterTerms.NONE.withSlots(SlotList.parse("1-3")))));
     }
 
+    /** A hatch that takes in reads the entries for In: what an entry blocks for Out and Push alone comes in. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aHatchReadsNoEntryForPush(GameTestHelper helper) {
+        ItemStack blend = new ItemStack(ModItems.CALCITE_BLEND.get());
+        everySlotFillsWith(helper, blend, StoreRigs.filter(FilterContents.Entry.ofItem(blend).withDirections(true, false, false),
+                FilterContents.Entry.ofItem(blend).withBlacklist(true).withDirections(false, true, true)));
+    }
+
     private static void everySlotFillsWith(GameTestHelper helper, ItemStack blend, ItemStack filter) {
         int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
         EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop,

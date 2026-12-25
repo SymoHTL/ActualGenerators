@@ -159,7 +159,7 @@ public final class LinkTransfer {
             // call, so the slot is asked again for as long as the receivers took all it gave.
             while (budget > 0) {
                 ItemStack probe = source.extractItem(slot, budget, true);
-                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, false));
+                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, PadAction.OUT));
                 if (!rule.passes() || !rule.slot(slot)) {
                     break;
                 }
@@ -201,7 +201,7 @@ public final class LinkTransfer {
                         // send carries, up to its filter and its Keep (Symo, 2026-12-19: "only
                         // the "Out" caps based on the upgrade, In and Passthrough have no limits").
                         int room = 0;
-                        FilterRule taking = link.itemRule(probe, true);
+                        FilterRule taking = link.itemRule(probe, PadAction.IN);
                         if (taking.passes()) {
                             room = Integer.MAX_VALUE;
                             int keep = link.keepUnder(taking);
@@ -435,7 +435,7 @@ public final class LinkTransfer {
         if (slots <= 0 || stack.isEmpty()) {
             return stack;
         }
-        FilterRule rule = at(handler, receiver.itemRule(stack, true));
+        FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
         for (int pass = firstPass(stack); pass < 2 && !stack.isEmpty(); pass++) {
@@ -552,7 +552,7 @@ public final class LinkTransfer {
                                  List<PadFace> receivers,
                                  int channel,
                                  int budget) {
-        FilterRule rule = available.isEmpty() ? FilterRule.STOP : sender.fluidRule(available, false);
+        FilterRule rule = available.isEmpty() ? FilterRule.STOP : sender.fluidRule(available, PadAction.OUT);
         if (!rule.passes()) {
             return 0;
         }
@@ -571,7 +571,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
-            if (!link.allowsFluid(available, true)) {
+            if (!link.allowsFluid(available, PadAction.IN)) {
                 continue;
             }
             // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
@@ -660,7 +660,7 @@ public final class LinkTransfer {
                                      int channel,
                                      long budget,
                                      int calls) {
-        FilterRule rule = sender.chemicalRule(chemical, false);
+        FilterRule rule = sender.chemicalRule(chemical, PadAction.OUT);
         if (!rule.passes()) {
             return 0;
         }
@@ -682,7 +682,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
-            if (!link.allowsChemical(chemical, true)) {
+            if (!link.allowsChemical(chemical, PadAction.IN)) {
                 continue;
             }
             // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
@@ -838,7 +838,7 @@ public final class LinkTransfer {
                                       List<PadFace> receivers,
                                       int channel,
                                       boolean simulate) {
-        if (stack.isEmpty() || receivers.isEmpty() || !sender.allowsItem(stack, false)) {
+        if (stack.isEmpty() || receivers.isEmpty() || !sender.allowsItem(stack, PadAction.PUSH)) {
             return stack;
         }
         ItemStack remaining = stack.copy();
@@ -851,7 +851,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.ITEM);
-            if (!link.allowsItem(remaining, true)) {
+            if (!link.allowsItem(remaining, PadAction.IN)) {
                 continue;
             }
             int due = (int) Math.min(turns.share(), remaining.getCount());
@@ -880,7 +880,7 @@ public final class LinkTransfer {
      * the push that follows starts where the promise set the hint.
      */
     private static ItemStack promise(PadChannel receiver, IItemHandler handler, ItemStack stack) {
-        FilterRule rule = at(handler, receiver.itemRule(stack, true));
+        FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
         int slots = handler.getSlots();
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
@@ -907,7 +907,7 @@ public final class LinkTransfer {
                                 List<PadFace> receivers,
                                 int channel,
                                 IFluidHandler.FluidAction action) {
-        if (fluid.isEmpty() || receivers.isEmpty() || !sender.allowsFluid(fluid, false)) {
+        if (fluid.isEmpty() || receivers.isEmpty() || !sender.allowsFluid(fluid, PadAction.PUSH)) {
             return 0;
         }
         int remaining = fluid.getAmount();
@@ -921,7 +921,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
-            if (!link.allowsFluid(fluid, true)) {
+            if (!link.allowsFluid(fluid, PadAction.IN)) {
                 continue;
             }
             int due = (int) Math.min(turns.share(), remaining);
@@ -946,7 +946,7 @@ public final class LinkTransfer {
                                     List<PadFace> receivers,
                                     int channel,
                                     boolean simulate) {
-        if (amount <= 0 || receivers.isEmpty() || !sender.allowsChemical(chemical, false)) {
+        if (amount <= 0 || receivers.isEmpty() || !sender.allowsChemical(chemical, PadAction.PUSH)) {
             return 0;
         }
         long remaining = amount;
@@ -959,7 +959,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
-            if (!link.allowsChemical(chemical, true)) {
+            if (!link.allowsChemical(chemical, PadAction.IN)) {
                 continue;
             }
             long due = Math.min(turns.share(), remaining);

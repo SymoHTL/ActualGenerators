@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -318,9 +319,9 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
 
     /** What passes this hatch: everything, the one thing its Filter names, or what is on the list. */
     public Component filterLine() {
-        boolean receiving = machine.direction() == HatchDirection.INPUT;
+        PadAction action = machine.filterCounts();
         List<FilterContents.Entry> named = FilterItem.contents(slots.get(machineSlotCount() - 1).getItem()).entries().stream()
-                .filter(entry -> entry.on(receiving) && entry.isAbout(kind() == HatchKind.FLUID ? TransferKind.FLUID : TransferKind.ITEM))
+                .filter(entry -> entry.on(action) && entry.isAbout(kind() == HatchKind.FLUID ? TransferKind.FLUID : TransferKind.ITEM))
                 .toList();
         if (named.isEmpty()) {
             return Component.translatable("gui.actualgenerators.hatch.filter.all");

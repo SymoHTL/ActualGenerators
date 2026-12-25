@@ -24,6 +24,9 @@ what the filter allows; "no patterns inside our mod". The whole design: `design/
   "In game, not yet seen")
 - [x] D, an area of machines gets its pads in one go, with the Config Card (built 2026-12-24, the clicks are under
   "In game, not yet seen")
+- [x] "our filters need a new settings if an entry should apply to push, we currently only have in / out" (Symo,
+  2026-12-24, while the above was being built): In, Out and Push on every entry (built 2026-12-25, the clicks are under
+  "In game, not yet seen")
 - [ ] E, the overview: live rates, a chart, a pad list that can be searched
 
 ## From the showroom, second look (Symo, 2026-12-24)
@@ -922,6 +925,12 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
       stops at 64 coal and 16 redstone. Slots `1-9`: things go into the first row of the chest only. A tag entry with
       Durability 0 to 10 on an Out pad: only the worn out tools leave. Click Enchanted left and right: it goes on and
       back. In German every caption fits.
+- [ ] **Push on a filter's entry (2026-12-25)**. A filter's list: the name on the first line, under it Allow or Block and
+      In, Out, Push, green where the entry counts. On an entry's page the buttons NBT, In, Out, Push, Allow stand in
+      one row; a click turns one off. Leave Push alone on: More has no Keep, no Amount and no Slots. Then a hopper into a
+      pad with Push on, its filter with cobblestone on Block for Push alone: cobblestone stays in the hopper, dirt goes. The
+      same filter on Out: the pad still takes cobblestone out of a chest by itself. A filter from before
+      has Push lit wherever Out is.
 - [ ] **A pad on an ME Interface and on a Refined Storage Interface (2026-12-24)**. A chest with an Out pad, the
       Interface with an In pad, one channel: the items show up in the terminal at once and never lie in the Interface's
       nine slots; two drives with different priorities fill in the order AE2 says. Keep 100 on the In pad: it stops when
