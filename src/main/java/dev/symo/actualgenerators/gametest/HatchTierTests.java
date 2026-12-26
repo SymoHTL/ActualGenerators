@@ -124,7 +124,7 @@ public class HatchTierTests {
 
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aGradedFluidHatchHasABiggerTank(GameTestHelper helper) {
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         int plain = ServerConfig.hatchFluidCapacity(MachineTier.NONE);
         int graded = ServerConfig.hatchFluidCapacity(MachineTier.NETHERITE);

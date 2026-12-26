@@ -149,7 +149,7 @@ public final class GeothermalTapTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aStandingTapGrowsWithAPlateWidenedByHand(GameTestHelper helper) {
         BlockPos corner = CORNER.offset(1, 0, 0);
-        BlockPos tap = MultiblockRigs.tapPos(corner, 5);
+        BlockPos tap = MultiblockRigs.tapPos(corner, 5, 5);
         var sequence = helper.startSequence()
                 .thenExecute(() -> MultiblockRigs.buildTap(helper, corner, 5, 5, pos -> true))
                 .thenExecuteAfter(5, () -> helper.assertValueEqual(tap(helper, tap).plates(), 25, "plates of the tap as built"));
@@ -169,7 +169,7 @@ public final class GeothermalTapTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void nothingFormsWithoutThePlateTheCapOrTheCapCentredOnIt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
         BlockPos plateCorner = CORNER;
         BlockPos capCorner = MultiblockRigs.capCentre(CORNER, 5, 5).offset(1, 0, 1);
@@ -196,13 +196,13 @@ public final class GeothermalTapTests {
                 .thenExecuteAfter(5, () -> {
                     helper.assertFalse(tap(helper, tap).isFormed(), "a cap with a block missing is no cap");
                     helper.setBlock(capCorner, ModBlocks.MACHINE_CASING.get());
-                    // One more row of plate on the east side only: the tap is no longer in the middle.
+                    // One more row of plate on the east side only: the cap is no longer centred.
                     for (int z = 0; z < 5; z++) {
                         helper.setBlock(CORNER.offset(5, 0, z), ModBlocks.GEOTHERMAL_CASING.get());
                     }
                 })
                 .thenExecuteAfter(5, () -> {
-                    helper.assertFalse(tap(helper, tap).isFormed(), "a plate the tap is not in the middle of is no plate");
+                    helper.assertFalse(tap(helper, tap).isFormed(), "a plate the cap is not centred on is no plate");
                     for (int z = 0; z < 5; z++) {
                         helper.setBlock(CORNER.offset(5, 0, z), Blocks.AIR);
                     }
@@ -221,7 +221,7 @@ public final class GeothermalTapTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aFormedTapDrawsOnItsChunksPocketAndBringsUpBrine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
         ServerPlayer player = LogicPadTests.testPlayer(helper);
@@ -298,7 +298,7 @@ public final class GeothermalTapTests {
         ServerLevel level = helper.getLevel();
         int size = 7;
         int plates = 49;
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, size);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, size, size);
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
 
         helper.startSequence()
@@ -321,7 +321,7 @@ public final class GeothermalTapTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aBucketOnTheHatchesWindowTankOrOnTheHatchTakesBrine(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         BlockPos hatch = MultiblockRigs.capCentre(CORNER, 5, 5).east();
         ChunkPos chunk = new ChunkPos(helper.absolutePos(tap));
         ServerPlayer player = LogicPadTests.testPlayer(helper);
@@ -425,7 +425,7 @@ public final class GeothermalTapTests {
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void thePreviewSizeSticksWithTheController(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5);
+        BlockPos tap = MultiblockRigs.tapPos(CORNER, 5, 5);
         ServerPlayer player = LogicPadTests.testPlayer(helper);
 
         helper.startSequence()
@@ -487,7 +487,7 @@ public final class GeothermalTapTests {
         helper.startSequence()
                 .thenExecute(() -> MultiblockRigs.buildTap(helper, CORNER, 5, 5, pos -> true))
                 .thenExecuteAfter(5, () -> {
-                    helper.assertTrue(tap(helper, MultiblockRigs.tapPos(CORNER, 5)).isFormed(), "the tap formed");
+                    helper.assertTrue(tap(helper, MultiblockRigs.tapPos(CORNER, 5, 5)).isFormed(), "the tap formed");
                     helper.assertValueEqual(helper.getBlockState(centre).getValue(CoilPiece.COIL), CoilPiece.PLAIN, "the middle is plain plate");
                     helper.assertValueEqual(helper.getBlockState(centre.offset(2, 0, 2)).getValue(CoilPiece.COIL), CoilPiece.CORNER_SE,
                             "the outer ring wears fins: south-east of the centre, the south-east corner");
@@ -504,7 +504,7 @@ public final class GeothermalTapTests {
                     helper.setBlock(centre.offset(2, 0, 2), Blocks.AIR);
                 })
                 .thenExecuteAfter(5, () -> {
-                    helper.assertTrue(!tap(helper, MultiblockRigs.tapPos(CORNER, 5)).isFormed(), "a corner gone, the tap is not formed");
+                    helper.assertTrue(!tap(helper, MultiblockRigs.tapPos(CORNER, 5, 5)).isFormed(), "a corner gone, the tap is not formed");
                     helper.assertValueEqual(helper.getBlockState(centre).getValue(CoilPiece.COIL), CoilPiece.NONE, "and the coil is gone with it");
                 })
                 .thenSucceed();

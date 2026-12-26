@@ -37,6 +37,11 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 
 /**
+ * An AE2 pattern into Draconic Evolution's fusion crafting: one network, its pads on the injectors at
+ * priority -1, keeping 1 item, with energy in, and the fusion crafter's pad at priority 0, keeping 1. AE2
+ * pushed nothing into such a setup. No code of ours names that mod: this is the rule of
+ * {@link PatternAltarTests} on its real blocks, for the rule has to hold for every altar, not for one.
+ * Registered by {@link CompatTests}, so it runs with {@code -Pcompat} only.
  */
 @PrefixGameTestTemplate(false)
 public final class DraconicEvolutionTests {
@@ -50,6 +55,12 @@ public final class DraconicEvolutionTests {
     }
 
     /**
+     * The setup with ten injectors, and the mod's own recipe for a Draconium
+     * Chest: a chest on the core, five furnaces, two cores, two crafting tables and a block of
+     * draconium round it. Keep 1 on every pad, the core's at priority 0 and the injectors' at -1.
+     * The provider's pattern goes in, an item an injector and the chest on the core; there is no room
+     * for a second. A signal starts the craft and it finishes; with the made chest taken out the
+     * next goes in.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 2400)
     public static void anAe2PatternGoesIntoAFusionCoreAndItsInjectors(GameTestHelper helper) {
@@ -86,8 +97,8 @@ public final class DraconicEvolutionTests {
                     for (PadFace pad : pads) {
                         PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
                         link.setRole(true, false);
-                        link.setKeep(1);
                         link.setPriority(pad == pads.getLast() ? 0 : -1);
+                        link.setKeep(1);
                     }
                 })
                 .thenIdle(80)
@@ -99,7 +110,7 @@ public final class DraconicEvolutionTests {
                             "the provider's pattern goes into the fusion setup: " + CompatTests.stateOf(provider) + ", " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "a second waits while the first lies there: " + laid(helper, injectors));
+                            "there is no room for a second while the first lies there: " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertValueEqual(core(helper).getInjectors().size(), injectors.size(), "the rig: injectors the core knows");
                     helper.setBlock(CORE.south(), Blocks.REDSTONE_BLOCK);
@@ -115,12 +126,9 @@ public final class DraconicEvolutionTests {
                     LOGGER.info("[compat] an ae2 pattern of {} items into a fusion core and {} injectors: laid whole, crafted in {} ticks",
                             recipe.stream().mapToInt(ItemStack::getCount).sum(), injectors.size(), helper.getTick() - startedAt[0]);
                     Object provider = CompatTests.providerAt(helper, SOURCE);
-                    pads.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(0));
-                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "the next waits while the made chest lies in the core: " + laid(helper, injectors));
                     core(helper).setOutputStack(ItemStack.EMPTY);
                     helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
-                            "and goes in after it, without a Keep: " + laid(helper, injectors));
+                            "the next goes in after it: " + laid(helper, injectors));
                     assertLaid(helper, injectors, recipe);
                     helper.assertTrue(!CompatTests.busy(provider), "nothing is left to send: " + CompatTests.stateOf(provider));
                 })

@@ -192,6 +192,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.drain", "Leeren: nimmt das Becken weg");
         add("gui.actualgenerators.area.mode.hostile", "Nur feindliche Kreaturen");
         add("gui.actualgenerators.area.mode.all", "Alle Kreaturen außer jungen, zahmen und benannten");
+        add("gui.actualgenerators.area.mode.everything", "Alles: auch zahme, benannte und junge Kreaturen und jeden Spieler");
+        add("gui.actualgenerators.area.mode.players", "Nur Spieler, dich eingeschlossen");
         add("gui.actualgenerators.block_shifter.book", "Buch mit Behutsamkeit oder Glück: zählt für alles, was sie abbaut, und nutzt sich langsam ab");
         add("gui.actualgenerators.block_shifter.blocks", "Blöcke zum Setzen");
         add("gui.actualgenerators.block_shifter.learning", "Der erste seiner Art dauert länger");
@@ -321,6 +323,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.not_endless", "Becken würde leer");
         add("gui.actualgenerators.halt.nothing_ripe", "Nichts ist reif");
         add("gui.actualgenerators.halt.no_target", "Kein Ziel");
+        add("gui.actualgenerators.halt.pvp_off", "PvP ist aus");
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
         add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");

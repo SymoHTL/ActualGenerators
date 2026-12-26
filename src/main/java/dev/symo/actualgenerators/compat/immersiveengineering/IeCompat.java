@@ -25,6 +25,11 @@ public final class IeCompat extends StructurePorts {
     }
 
     @Override
+    protected boolean port(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof IMultiblockBE<?>;
+    }
+
+    @Override
     protected @Nullable BlockPos structure(Level level, BlockPos port) {
         if (!(level.getBlockEntity(port) instanceof IMultiblockBE<?> part)) {
             return null;

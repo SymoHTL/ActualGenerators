@@ -1,19 +1,21 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.authlib.GameProfile;
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
-import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.AfterBatch;
@@ -25,10 +27,12 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -76,6 +80,9 @@ public final class FtbChunksClaimTests {
     private static final String TEAM = "dev.ftb.mods.ftbteams.api.Team";
     private static final String PRIVACY = "dev.ftb.mods.ftbteams.api.property.PrivacyMode";
     private static final String PARTY = "dev.ftb.mods.ftbteams.data.PartyTeam";
+    private static final String CONFIG = "dev.ftb.mods.ftbchunks.FTBChunksWorldConfig";
+    private static final String CONFIG_VALUE = "dev.ftb.mods.ftblibrary.snbt.config.EnumValue";
+    private static final String PVP_MODE = "dev.ftb.mods.ftbchunks.data.PvPMode";
 
     private static final String CARD = "ftbchunks_card";
     private static final String STRANGERS_PHOTOVORE = "ftbchunks_strangers_photovore";
@@ -84,6 +91,7 @@ public final class FtbChunksClaimTests {
     private static final String KICKED = "ftbchunks_kicked";
     private static final String WRENCH = "ftbchunks_wrench";
     private static final String FLOOR = "ftbchunks_floor";
+    private static final String PYLON = "ftbchunks_pylon";
 
     private FtbChunksClaimTests() {
     }
@@ -395,6 +403,52 @@ public final class FtbChunksClaimTests {
                 .thenSucceed();
     }
 
+    /**
+     * An Arc Pylon set to players, in a claim. Where the server lets players fight in claims, which
+     * is how FTB Chunks starts, it strikes one there; where it does not, it strikes nobody and says
+     * so. FTB judges the damage and not the blow, by the player the damage names and where both stand.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = AnnihilationFurnaceTests.ARENA, batch = PYLON,
+            timeoutTicks = 400)
+    public static void aPylonStrikesNoPlayerInAClaimWithoutPvp(GameTestHelper helper) {
+        BlockPos floor = new BlockPos(4, 1, 4);
+        MinecraftServer server = helper.getLevel().getServer();
+        boolean pvp = server.isPvpAllowed();
+        ServerPlayer owner = player(helper, "ftb_owner");
+        Player visitor = ArcPylonTests.stands(helper, GameType.SURVIVAL, floor.offset(2, 1, 0));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    claimTheTest(helper, owner);
+                    pvpInClaims("ALWAYS");
+                    server.setPvpAllowed(true);
+                    helper.getLevel().addFreshEntity(visitor);
+                    WorldMachineRigs.placedBy(helper, owner, ModBlocks.ARC_PYLON.get(), floor, ArcPylonBlockEntity.class);
+                    WorldMachineRigs.setMode(EnergyBalanceTests.at(helper, floor.above(), ArcPylonBlockEntity.class), "players");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(visitor.getHealth() < visitor.getMaxHealth(),
+                        "the pylon struck nobody in a claim where players may fight"))
+                .thenExecute(() -> {
+                    pvpInClaims("NEVER");
+                    visitor.setHealth(visitor.getMaxHealth());
+                    WorldMachineRigs.power(EnergyBalanceTests.at(helper, floor.above(), ArcPylonBlockEntity.class));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    server.setPvpAllowed(pvp);
+                    helper.assertValueEqual(visitor.getHealth(), visitor.getMaxHealth(), "the health of a player in a claim without PvP");
+                    WorldMachineRigs.assertHalt(helper, EnergyBalanceTests.at(helper, floor.above(), ArcPylonBlockEntity.class), Halt.CLAIMED,
+                            "with a player in a claim without PvP");
+                    visitor.discard();
+                })
+                .thenSucceed();
+    }
+
+    /** FTB Chunks' own switch for the whole server, {@code pvp_mode}. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void pvpInClaims(String mode) {
+        CompatTests.call(CONFIG_VALUE, staticField(CONFIG, "PVP_MODE"), "set", Enum.valueOf((Class) CompatTests.foreign(PVP_MODE), mode));
+    }
+
     private static void click(GameTestHelper helper, ServerPlayer player, BlockPos controller, Item held) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(held));
         AnnihilationFurnaceTests.clickFront(helper, player, controller);
@@ -428,6 +482,16 @@ public final class FtbChunksClaimTests {
     @AfterBatch(batch = BUILD)
     public static void takeBackTheBuildsClaims(ServerLevel level) {
         takeBackEveryClaim(level, BUILD);
+    }
+
+    @AfterBatch(batch = PYLON)
+    public static void takeBackThePylonsClaims(ServerLevel level) {
+        takeBackEveryClaim(level, PYLON);
+        try {
+            pvpInClaims("ALWAYS");
+        } catch (RuntimeException thrown) {
+            LOGGER.error("[rig] {}: PvP in claims could not be put back", PYLON, thrown);
+        }
     }
 
     /** Never throws: a batch's end that dies takes the run down with it. */
