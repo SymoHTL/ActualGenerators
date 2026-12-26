@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
@@ -27,6 +28,7 @@ import dev.symo.actualgenerators.registry.ModRecipes;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.MachineTank;
+import dev.symo.actualgenerators.world.RefusedPlaces;
 import dev.symo.actualgenerators.world.WorkArea;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
@@ -64,6 +66,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.PitcherCropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -535,6 +538,76 @@ public final class HardeningTests {
             throw new GameTestAssertException("a storage system that is too old throws in the middle of a send");
         }
         helper.assertValueEqual(tried[0], 1, "how often it was asked");
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ the state machines, 2026-12-26
+
+    /**
+     * A tree at the edge of what is loaded: its leaves in the last row rot by themselves, and one whose
+     * wood reaches that far waits. Each log and leaf there made the server read the chunk next door.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aTreeAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerChunkCache chunks = level.getChunkSource();
+        ChunkPos chunk = new ChunkPos(-71_000, -71_100);
+        BlockPos machine = chunk.getBlockAt(12, 100, 8);
+        BlockPos first = chunk.getBlockAt(14, 100, 6);
+        BlockPos second = chunk.getBlockAt(14, 100, 10);
+        int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+        chunks.addRegionTicket(HELD, chunk, 0, chunk);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(LiveChunks.isThere(level, chunk.x, chunk.z), "the chunk is there"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the rig: the chunk next to it is not");
+                    for (BlockPos foot : List.of(first, second)) {
+                        level.setBlock(foot.below(), Blocks.DIRT.defaultBlockState(), unheard);
+                        for (int up = 0; up < 3; up++) {
+                            level.setBlock(foot.above(up), Blocks.OAK_LOG.defaultBlockState(), unheard);
+                        }
+                        for (Direction side : Direction.values()) {
+                            if (side != Direction.DOWN) {
+                                level.setBlock(foot.above(2).relative(side), leaf, unheard);
+                            }
+                        }
+                    }
+                    BlockPos branch = second.above(2).east();
+                    level.setBlock(branch, Blocks.OAK_LOG.defaultBlockState(), unheard);
+                    level.setBlock(machine, ModBlocks.HARVESTER.get().defaultBlockState(), unheard);
+                    if (!(level.getBlockEntity(machine) instanceof HarvesterBlockEntity harvester)) {
+                        throw new GameTestAssertException("the rig: no harvester far away");
+                    }
+                    for (int tick = 0; tick < 200; tick++) {
+                        WorldMachineRigs.power(harvester);
+                        harvester.serverTick(level, machine, harvester.getBlockState());
+                    }
+                    helper.assertTrue(level.getBlockState(first).is(Blocks.OAK_SAPLING), "the rig: it fells the tree inside the chunk");
+                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the harvester loaded the chunk next to its own");
+                    helper.assertTrue(level.getBlockState(second).is(Blocks.OAK_LOG) && level.getBlockState(branch).is(Blocks.OAK_LOG),
+                            "a tree whose wood is at the edge waits whole");
+                    level.setBlock(machine, Blocks.AIR.defaultBlockState(), unheard);
+                    chunks.removeRegionTicket(HELD, chunk, 0, chunk);
+                })
+                .thenSucceed();
+    }
+
+    /** Each chunk by its own refusals: while a neighbour's claim went on refusing, one that had let go was never asked again. */
+    @GameTest(template = "empty")
+    public static void aChunkThatRefusedIsAskedAgainWhileAnotherGoesOnRefusing(GameTestHelper helper) {
+        int lasts = ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200);
+        BlockPos other = new BlockPos(64, 0, 0);
+        RefusedPlaces refused = new RefusedPlaces();
+        for (int x = 0; x < RefusedPlaces.A_CHUNK; x++) {
+            refused.add(0, new BlockPos(x, 0, 0));
+        }
+        refused.add(lasts / 2, other);
+        BlockPos beside = new BlockPos(9, 5, 9);
+        helper.assertTrue(refused.has(lasts - 1, beside.asLong()), "a chunk that refused this often was asked again at once");
+        refused.forgetOld(lasts);
+        helper.assertTrue(refused.has(lasts, other.asLong()), "a refusal half as old as it lasts was forgotten");
+        helper.assertFalse(refused.has(lasts, beside.asLong()), "a chunk whose refusals are over is still left alone");
         helper.succeed();
     }
 }

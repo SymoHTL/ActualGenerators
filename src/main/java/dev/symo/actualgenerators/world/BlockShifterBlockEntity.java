@@ -35,7 +35,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -292,15 +291,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (!outputs.takesAll(drops)) {
             return Outcome.NO_ROOM;
         }
-        switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
-            case REFUSED -> {
-                return Outcome.REFUSED;
-            }
-            case GONE -> {
-                return Outcome.GONE;
-            }
-            case MINE -> {
-            }
+        Outcome whyNot = whyNotTake(level, placer, pos, state);
+        if (whyNot != null) {
+            return whyNot;
         }
         outputs.putAll(drops);
         wearTheBook();
@@ -354,6 +347,14 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             holder.setChanged();
         }
         block.setPlacedBy(level, pos, standing, placer, stack);
+    }
+
+    @Override
+    protected void startOver() {
+        super.startOver();
+        learning = false;
+        lastAt = null;
+        lastBlock = null;
     }
 
     /** One sound and, for what was broken, one puff an operation, however many blocks it was. */

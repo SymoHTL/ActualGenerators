@@ -132,6 +132,8 @@ key FluxRackBlockEntity Cell
 key FluxVaultBlockEntity Crystals
 key GeothermalTapBlockEntity Fee
 key GrowthChamberBlockEntity QuietUntil
+key HarvesterBlockEntity Felling
+key HarvesterBlockEntity Foot
 key HarvesterBlockEntity Sapling
 key HatchBlockEntity Controller
 key HatchBlockEntity Emitted
@@ -255,6 +257,7 @@ key ResonanceCrusherBlockEntity Tuned
 key ResonanceCrusherBlockEntity WorkingOn
 key SearchingMachineBlockEntity Batch
 key SearchingMachineBlockEntity Job
+key SearchingMachineBlockEntity JobAt
 key SearchingMachineBlockEntity Progress
 key SideConfig Auto
 key SideConfig Modes

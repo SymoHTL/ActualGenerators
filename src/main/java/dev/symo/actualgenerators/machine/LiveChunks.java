@@ -17,6 +17,10 @@ public final class LiveChunks {
         return level.getChunkSource().getChunkNow(x, z) != null;
     }
 
+    public static boolean isThere(ServerLevel level, BlockPos pos) {
+        return isThere(level, SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
+    }
+
     /**
      * The same of a block and everything that touches it. A block that is set or taken tells its
      * neighbours, and at the edge of what is loaded that made the server read, or generate, the

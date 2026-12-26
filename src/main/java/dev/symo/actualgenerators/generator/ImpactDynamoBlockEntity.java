@@ -21,6 +21,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -108,10 +110,23 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         // cools down again. With no landing to remember it reports nothing and goes back to sleep
         // in the chassis' idle back-off.
         if (warmTicks <= 0) {
-            return stop(Halt.NO_IMPACT);
+            return stop(whyNothing(level, pos));
         }
         warmTicks--;
         return true;
+    }
+
+    /** What it turned down lies on top of it, and is what its slots have no room for. */
+    private Halt whyNothing(ServerLevel level, BlockPos pos) {
+        if (energy.isFull()) {
+            return Halt.BUFFER_FULL;
+        }
+        Block above = level.getBlockState(pos.above()).getBlock();
+        return above instanceof Fallable && !fits(new ItemStack(above)) ? Halt.NO_ROOM : Halt.NO_IMPACT;
+    }
+
+    private boolean fits(ItemStack salvage) {
+        return salvage.isEmpty() || ItemHandlerHelper.insertItem(outputs, salvage, true).isEmpty();
     }
 
     public int warmTicksPerImpact() {
@@ -137,7 +152,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
      * @return true if the dynamo swallowed it — the caller then stops the block from placing
      */
     public boolean absorb(FallingBlockEntity falling, float fallDistance) {
-        if (energy.isFull()) {
+        if (!mayRun() || energy.isFull()) {
             return false;
         }
 
@@ -154,7 +169,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         // Refuse rather than destroy: a dynamo with no room lets the block land where a player
         // can see it piling up.
         ItemStack salvage = salvageOf(falling);
-        if (!salvage.isEmpty() && !ItemHandlerHelper.insertItem(outputs, salvage, true).isEmpty()) {
+        if (!fits(salvage)) {
             return false;
         }
 

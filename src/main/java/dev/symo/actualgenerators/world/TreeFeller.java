@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.world;
 
+import dev.symo.actualgenerators.machine.LiveChunks;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -47,11 +48,13 @@ public final class TreeFeller {
     /**
      * @param feet     the logs that stand on earth, in a fixed order; the first of them stands for the tree
      * @param touching every log that was followed to find them, the ones that are no part of it included
+     * @param cutOff   whether its wood reaches the edge of what is loaded: half of it may be behind
      */
     public record Tree(List<BlockPos> logs, List<BlockPos> feet, List<BlockPos> leaves, @Nullable Block leaf,
-                       List<BlockPos> touching) {
+                       List<BlockPos> touching, boolean cutOff) {
+        /** A whole tree, to be felled. */
         public boolean isGrown() {
-            return !feet.isEmpty() && leaves.size() >= LEAVES_OF_A_TREE;
+            return !cutOff && !feet.isEmpty() && leaves.size() >= LEAVES_OF_A_TREE;
         }
 
         public List<BlockPos> logsFromTheTop() {
@@ -85,11 +88,13 @@ public final class TreeFeller {
         LongArrayFIFOQueue edge = new LongArrayFIFOQueue();
         seen.add(foot.asLong());
         edge.enqueue(foot.asLong());
+        boolean cutOff = false;
         while (!edge.isEmpty() && touching.size() < mostLogs) {
             BlockPos at = BlockPos.of(edge.dequeueLong());
             touching.add(at);
+            cutOff |= !LiveChunks.isThereAround(level, at);
             for (BlockPos beside : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
-                if (!seen.contains(beside.asLong()) && level.isLoaded(beside) && level.getBlockState(beside).is(log)) {
+                if (!seen.contains(beside.asLong()) && LiveChunks.isThere(level, beside) && level.getBlockState(beside).is(log)) {
                     seen.add(beside.asLong());
                     edge.enqueue(beside.asLong());
                 }
@@ -101,7 +106,7 @@ public final class TreeFeller {
         feet.sort(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparing(BlockPos::getX).thenComparing(BlockPos::getZ));
         List<BlockPos> leaves = new ArrayList<>();
         Block leaf = leavesOf(level, logs, leaves);
-        return new Tree(logs, feet, leaves, leaf, touching);
+        return new Tree(logs, feet, leaves, leaf, touching, cutOff);
     }
 
     /**
@@ -122,7 +127,7 @@ public final class TreeFeller {
         for (BlockPos at : touching) {
             for (Direction side : Direction.values()) {
                 BlockPos beside = at.relative(side);
-                if (level.isLoaded(beside) && isLeafAt(level.getBlockState(beside), 1)) {
+                if (LiveChunks.isThere(level, beside) && isLeafAt(level.getBlockState(beside), 1)) {
                     crown = Math.min(crown, at.getY());
                     if (!own.containsKey(at.asLong())) {
                         own.put(at.asLong(), 0);
@@ -205,7 +210,7 @@ public final class TreeFeller {
         return there;
     }
 
-    /** Every leaf that lives off these logs, the nearest first; the kind of the first one. */
+    /** Every leaf that lives off these logs, the nearest first; the kind of the first one. Those at the edge of what is loaded rot. */
     private static @Nullable Block leavesOf(ServerLevel level, List<BlockPos> logs, List<BlockPos> leaves) {
         LongOpenHashSet seen = new LongOpenHashSet();
         List<BlockPos> ring = logs;
@@ -215,7 +220,7 @@ public final class TreeFeller {
             for (BlockPos from : ring) {
                 for (Direction side : Direction.values()) {
                     BlockPos at = from.relative(side);
-                    if (!level.isLoaded(at) || leaves.size() >= MOST_LEAVES) {
+                    if (leaves.size() >= MOST_LEAVES || !LiveChunks.isThereAround(level, at)) {
                         continue;
                     }
                     BlockState state = level.getBlockState(at);
