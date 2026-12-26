@@ -10,6 +10,7 @@ import net.neoforged.neoforge.common.crafting.SizedIngredient;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The items of the lot a multiblock is at. Consume first: what a lot takes leaves the input
@@ -55,8 +56,9 @@ final class ItemLot {
     }
 
     /** What falls out with the controller: what the lot took while the work is not {@code done}, what it made once it is. */
-    List<ItemStack> leavings(boolean done) {
-        return done ? pending : charge;
+    void takeLeavings(boolean done, Consumer<ItemStack> to) {
+        List.copyOf(done ? pending : charge).forEach(to);
+        clear();
     }
 
     /** The lot is called off: it makes nothing any more. */

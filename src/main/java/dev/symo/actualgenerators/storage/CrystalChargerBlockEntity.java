@@ -21,9 +21,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
+
+import java.util.function.Consumer;
 
 /**
  * The bulk charger and discharger for flux crystals, every kind of them: a crystal is filled to
@@ -292,9 +293,9 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spill(level, pos, processing);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        take(processing, to);
     }
 
     // ------------------------------------------------------------------ menu
@@ -321,8 +322,8 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        loadSlots(tag, KEY_INPUT, inputs, registries);
-        loadSlots(tag, KEY_OUTPUT, outputs, registries);
+        OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
+        OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         moved = tag.getLong(KEY_MOVED);
         needed = tag.getLong(KEY_NEEDED);

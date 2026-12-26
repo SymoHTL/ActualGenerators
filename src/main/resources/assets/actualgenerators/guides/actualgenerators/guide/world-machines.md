@@ -110,17 +110,17 @@ It cuts what is ripe and sows it again in the same tick, with a seed out of the 
 - Sweet berries and glow berries are picked, and the plant stays.
 - Melons and pumpkins are taken and the stem stays. The stem has to be in the box, and so has the fruit.
 - Sugar cane, cactus and bamboo are cut down to their lowest block.
-- **A tree comes down whole**, leaves and all, and a sapling stands where its lowest log was, four
-  for a trunk of 2×2. Only the lowest log has to be in the box. A tree has leaves that grew there:
+- **A tree comes down whole**, leaves and all, and the sapling that stood there is planted again, four
+  for a trunk of 2×2. Only the lowest log has to be in the box. A mangrove's is up to seven blocks above its sapling, and its roots stay. A tree has leaves that grew there:
   the wall of a log house is none, and a house that only touches the trunk stays. Logs of the same wood that
   touch the leaves look like branches: they go with the tree, and so do up to four logs on from them and what
   stands straight under or over those.
 
-Items that lie in its box are not its harvest and stay where they are. What a pack's other plants
+Items that lie in its box are not its harvest and stay where they are. A plant that gives its fruit only
+to a hand and drops nothing when it is cut is left alone. What a pack's other plants
 need to be cut is a [tag](pack-makers.md).
 
-Trees that do not stand on earth are left alone: mangroves on their roots and the huge fungi of the
-Nether. So are trees that lean more than four logs to the side. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
+The huge fungi of the Nether are left alone. So are trees that lean more than four logs to the side. What it cuts comes out at the bottom. A bare one takes 2 plants a second for 20 FE/t, a tree
 as much as a carrot.
 
 ## Arc Pylon
@@ -147,7 +147,7 @@ tank as **Liquid Experience**, 20 mB a point. Click the tank with an empty hand 
 send it on through a face, a pipe or a [Logic Pad](logic-pads.md); any mod that knows
 `c:experience` takes it. With the tank full the experience lies there as orbs; with the slots full it
 strikes no mob until there is room and says "Output is full", on **Everything** also while it goes on at
-players. It never takes an item that somebody dropped, and what a
+players. A mob that an arc does not hurt is left alone for five seconds. It never takes an item that somebody dropped, and what a
 player loses stays on the ground where they died.
 
 A bare one throws an arc a second for 100 FE/t.

@@ -17,6 +17,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -38,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -55,7 +57,7 @@ import java.util.function.Supplier;
  * nothing rescans the world. Anything that could give a sleeping machine something to do
  * calls {@link #wake()}.
  */
-public abstract class MachineBlockEntity extends BlockEntity {
+public abstract class MachineBlockEntity extends BlockEntity implements Clearable {
     protected static final String KEY_ENERGY = "Energy";
     private static final String KEY_UPGRADES = "Upgrades";
     private static final String KEY_TIER = "Tier";
@@ -408,17 +410,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * the rate; the count is a config so a fitted machine visibly holds more than a bare one.
      */
     public int inputSlotLimit() {
-        return wholeStacks(slotOperations() * maxBatch() * inputsPerBatchItem());
+        return wholeStacks((long) slotOperations() * maxBatch() * inputsPerBatchItem());
     }
 
     /** What an output slot holds: the same number of operations' worth of results. */
     public int outputSlotLimit() {
-        return wholeStacks(slotOperations() * maxBatch() * outputsPerBatchItem());
+        return wholeStacks((long) slotOperations() * maxBatch() * outputsPerBatchItem());
     }
 
     /** At least so many items, as whole stacks of sixty-four: a slot that stops at 72 looks like a mistake. */
-    private static int wholeStacks(int items) {
-        return Math.max(1, Math.ceilDiv(items, 64)) * 64;
+    private static int wholeStacks(long items) {
+        return (int) Math.clamp(Math.ceilDiv(items, 64L), 1, Integer.MAX_VALUE / 64) * 64;
     }
 
     /** Operations' worth a slot holds. */
@@ -1260,13 +1262,6 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------------ persistence
 
-    /** Reads slots back, where the save has them: a machine from before it had them keeps empty ones. */
-    protected static void loadSlots(CompoundTag tag, String key, ItemStackHandler slots, HolderLookup.Provider registries) {
-        if (tag.contains(key)) {
-            slots.deserializeNBT(registries, tag.getCompound(key));
-        }
-    }
-
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -1284,8 +1279,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        loadSlots(tag, KEY_UPGRADES, upgrades, registries);
-        loadSlots(tag, KEY_TIER, tierSlot, registries);
+        OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
+        OversizedStacks.load(tag, KEY_TIER, tierSlot, registries);
         if (tag.contains(KEY_SIDES)) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
         }
@@ -1335,15 +1330,45 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /** Drops the upgrade slots and the tier when the machine is broken. */
-    public void dropContents(Level level, BlockPos pos) {
-        spillAll(level, pos, tierSlot);
-        spillAll(level, pos, upgrades);
+    public final void dropContents(Level level, BlockPos pos) {
+        takeContents(stack -> spill(level, pos, stack));
     }
 
-    /** Drops whatever lies in these slots. */
-    protected static void spillAll(Level level, BlockPos pos, IItemHandler slots) {
+    /**
+     * A command that moves a block, or puts another one in its place, empties it first: what is in it is
+     * already in the copy, or meant to be gone, and falling on the floor as well it was there twice.
+     */
+    @Override
+    public final void clearContent() {
+        takeContents(stack -> {
+        });
+        forgetFluidInHand();
+        onUpgradesChanged();
+        contentsChanged();
+        syncToClients();
+    }
+
+    /** Lets go of the fluid of {@link #fluidsLeavingWithTheBlock}, which is in the copy, without handing it to anybody. */
+    protected void forgetFluidInHand() {
+    }
+
+    /** Takes out all that lies on the floor once the block is broken. */
+    protected void takeContents(Consumer<ItemStack> to) {
+        takeAll(tierSlot, to);
+        takeAll(upgrades, to);
+    }
+
+    /** The stacks themselves are emptied: no slot tells a machine that is just being broken of a change. */
+    protected static void takeAll(IItemHandler slots, Consumer<ItemStack> to) {
         for (int slot = 0; slot < slots.getSlots(); slot++) {
-            spill(level, pos, slots.getStackInSlot(slot));
+            take(slots.getStackInSlot(slot), to);
+        }
+    }
+
+    protected static void take(ItemStack held, Consumer<ItemStack> to) {
+        if (!held.isEmpty()) {
+            to.accept(held.copy());
+            held.setCount(0);
         }
     }
 

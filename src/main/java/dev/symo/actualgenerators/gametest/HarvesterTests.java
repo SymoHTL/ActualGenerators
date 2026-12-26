@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
@@ -10,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
@@ -28,13 +30,22 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
 
 /** The Harvester: what is ripe to it, what stands there afterwards, and whom it asks. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -400,15 +411,17 @@ public final class HarvesterTests {
      * walls, all in one tick, and again on every pass. Now it is a few hundred logs a tick, and once
      * for a good while.
      */
-    @GameTest(template = ARENA, timeoutTicks = 1000)
+    @GameTest(template = FIELD, timeoutTicks = 1000)
     public static void aHouseOfLogsIsFollowedALittleATickAndNotAgainForAWhile(GameTestHelper helper) {
-        BlockPos machine = new BlockPos(4, 1, 4);
+        BlockPos machine = new BlockPos(8, 1, 8);
+        int oneTree = ServerConfig.valueOr(ServerConfig.HARVESTER_MOST_LOGS, 1024);
         int[] most = new int[1];
         int[] all = new int[1];
         int[] late = new int[1];
         helper.startSequence()
                 .thenExecute(() -> {
-                    for (BlockPos pos : BlockPos.betweenClosed(0, 4, 0, 8, 8, 8)) {
+                    // More of them than one tree may have.
+                    for (BlockPos pos : BlockPos.betweenClosed(0, 4, 0, 16, 8, 16)) {
                         helper.setBlock(pos, pos.getY() == 4 ? Blocks.DIRT : Blocks.OAK_LOG);
                     }
                     stand(helper, machine).setArea(new WorkArea(9, 1, 9, 0, 4, 0));
@@ -420,8 +433,8 @@ public final class HarvesterTests {
                 })
                 .thenExecuteFor(650, () -> late[0] += harvester(helper, machine).logsFollowed(helper.getLevel()))
                 .thenExecute(() -> {
-                    helper.assertTrue(all[0] > 1024, "the rig: the harvester follows the logs, " + all[0] + " of them");
-                    helper.assertTrue(most[0] <= 1024, most[0] + " logs followed in one tick");
+                    helper.assertTrue(all[0] > 4 * oneTree, "the rig: the harvester follows the logs, " + all[0] + " of them");
+                    helper.assertTrue(most[0] <= HarvesterBlockEntity.LOGS_A_TICK + oneTree, most[0] + " logs followed in one tick");
                     helper.assertValueEqual(late[0], 0, "logs followed again within the next 650 ticks");
                 })
                 .thenSucceed();
@@ -527,5 +540,275 @@ public final class HarvesterTests {
                     helper.assertBlockPresent(Blocks.AIR, foot);
                 })
                 .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ what a tree grew from (2026-12-26)
+
+    /**
+     * A flowering azalea grows into the same tree as an azalea, and a mangrove's leaves do not say what
+     * it grew from at all: the machine remembers what stood there, over a load as well.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1600)
+    public static void itSowsTheKindThatStoodThere(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(10, 2, 9);
+        Map<Block, TreeGrower> kinds = new LinkedHashMap<>();
+        kinds.put(Blocks.FLOWERING_AZALEA, TreeGrower.AZALEA);
+        kinds.put(Blocks.AZALEA, TreeGrower.AZALEA);
+        kinds.put(Blocks.MANGROVE_PROPAGULE, TreeGrower.MANGROVE);
+        var sequence = helper.startSequence().thenExecute(() -> stand(helper, BESIDE_THE_TREE));
+        kinds.forEach((sapling, grower) -> {
+            for (int number = 1; number <= 3; number++) {
+                int seed = number;
+                sequence.thenExecute(() -> {
+                    clear(helper);
+                    helper.setBlock(foot.below(), Blocks.DIRT);
+                    helper.setBlock(foot, sapling);
+                    WorldMachineRigs.power(harvester(helper, BESIDE_THE_TREE));
+                }).thenIdle(20).thenExecute(() -> {
+                    Saves.reload(helper, BESIDE_THE_TREE);
+                    EnergyBalanceTests.empty(harvester(helper, BESIDE_THE_TREE).outputHandler());
+                    harvester(helper, BESIDE_THE_TREE).setArea(new WorkArea(5, 5, 5, 0, 2, 0));
+                    ServerLevel level = helper.getLevel();
+                    // A mangrove on roots taller than the area is out of its reach, and another is grown in its place.
+                    helper.assertTrue(IntStream.range(0, 60).anyMatch(again -> {
+                        clear(helper);
+                        helper.setBlock(foot, sapling);
+                        return grower.growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(foot), sapling.defaultBlockState(),
+                                RandomSource.create(seed + 100L * again))
+                                && BlockPos.betweenClosedStream(foot.offset(-1, 0, -1), foot.offset(1, 3, 1))
+                                .anyMatch(pos -> helper.getBlockState(pos).is(BlockTags.LOGS));
+                    }), "the rig: " + sapling + " grows within reach from seed " + seed);
+                    helper.assertTrue(standing(helper, true) >= 4, "the rig: a tree of " + standing(helper, true) + " logs");
+                    // Not every tree drops what it grows from, and a mangrove's leaves never do.
+                    for (Block one : kinds.keySet()) {
+                        ItemHandlerHelper.insertItemStacked(harvester(helper, BESIDE_THE_TREE).outputHandler(), new ItemStack(one), false);
+                    }
+                }).thenIdle(60).thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true), 0, sapling + ", seed " + seed + ": logs that stand, and it says "
+                            + harvester(helper, BESIDE_THE_TREE).halt() + " over " + harvester(helper, BESIDE_THE_TREE).box());
+                    helper.assertValueEqual(helper.getBlockState(foot).getBlock(), sapling, sapling + ", seed " + seed + ": what is sown");
+                });
+            }
+        });
+        sequence.thenSucceed();
+    }
+
+    /** Everything a tree is and leaves behind, but for the machine. */
+    private static void clear(GameTestHelper helper) {
+        for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))) {
+            if (!pos.equals(BESIDE_THE_TREE) && !helper.getBlockState(pos).isAir()) {
+                helper.setBlock(pos, Blocks.AIR);
+            }
+        }
+    }
+
+    /** A foot of five logs grew from one sapling; there is a sapling for each log only where the trunk is two by two. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aFootThatSpreadsGetsOneSapling(GameTestHelper helper) {
+        BlockPos foot = MACHINE.offset(2, 0, -2);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    smallTree(helper, foot, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        plant(helper, foot.relative(side), Blocks.DIRT, Blocks.OAK_LOG.defaultBlockState());
+                    }
+                    stand(helper, MACHINE).setArea(new WorkArea(9, 3, 9, 0, 0, 0));
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.OAK_LOG), 7, "the logs it got");
+                    helper.assertBlockPresent(Blocks.OAK_SAPLING, foot);
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        helper.assertBlockPresent(Blocks.AIR, foot.relative(side));
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** A tick's share of blocks that ends between the four feet of a trunk left the other feet standing, and three saplings short. */
+    @GameTest(template = FIELD, timeoutTicks = 300)
+    public static void aTreeIsFinishedWhenATickEndsAmongItsFeet(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(10, 2, 9);
+        List<BlockPos> feet = List.of(foot, foot.east(), foot.south(), foot.south().east());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    int blocks = 0;
+                    for (BlockPos at : feet) {
+                        plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_LOG.defaultBlockState());
+                    }
+                    int aTick = ServerConfig.valueOr(ServerConfig.HARVESTER_TREE_BLOCKS_PER_TICK, 64);
+                    BlockState leaf = Blocks.DARK_OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+                    // Two of the feet are left for the next tick.
+                    for (int up = 1; up < 18 && blocks < aTick - 2; up++) {
+                        for (BlockPos at : feet) {
+                            if (blocks < aTick - 2) {
+                                helper.setBlock(at.above(up), Blocks.DARK_OAK_LOG);
+                                blocks++;
+                            }
+                        }
+                        for (BlockPos at : List.of(foot.north(), foot.west(), foot.east(2), foot.south(2))) {
+                            if (up > 1 && blocks < aTick - 2) {
+                                helper.setBlock(at.above(up), leaf);
+                                blocks++;
+                            }
+                        }
+                    }
+                    helper.assertValueEqual(blocks, aTick - 2, "the rig: the blocks over its feet");
+                    stand(helper, BESIDE_THE_TREE);
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true) + standing(helper, false), 0, "blocks of the tree that stand");
+                    feet.forEach(at -> helper.assertBlockPresent(Blocks.DARK_OAK_SAPLING, at));
+                })
+                .thenSucceed();
+    }
+
+    /** A propagule in the leaves has not been planted, and nothing is sown where it hung. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPropaguleThatHangsIsNotRemembered(GameTestHelper helper) {
+        BlockPos planted = MACHINE.offset(2, 0, -2);
+        BlockPos hangs = MACHINE.offset(2, 0, 0);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, planted, Blocks.DIRT, Blocks.MANGROVE_PROPAGULE.defaultBlockState());
+                    helper.setBlock(hangs.above(), Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true));
+                    helper.setBlock(hangs, Blocks.MANGROVE_PROPAGULE.defaultBlockState().setValue(BlockStateProperties.HANGING, true));
+                    stand(helper, MACHINE).setArea(new WorkArea(5, 3, 5, 0, 0, 0));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> helper.assertValueEqual(remembered(helper), List.of(helper.absolutePos(planted)), "the saplings it remembers"))
+                .thenSucceed();
+    }
+
+    /**
+     * A tomato on a stick of another mod drops nothing as a block and gives its fruit to a hand alone: such a
+     * plant was set back to a young one for nothing. In a batch of its own, since beetroots drop nothing meanwhile.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200, batch = "a crop without drops")
+    public static void aRipePlantThatGivesNothingIsLeftAlone(GameTestHelper helper) {
+        BlockPos bare = MACHINE.offset(2, 0, -2);
+        BlockPos wheat = MACHINE.offset(2, 0, 2);
+        BlockState ripe = Blocks.BEETROOTS.defaultBlockState().setValue(BeetrootBlock.AGE, BeetrootBlock.MAX_AGE);
+        ResourceKey<LootTable> theirs = Blocks.BEETROOTS.getLootTable();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    lootOf(Blocks.BEETROOTS, BuiltInLootTables.EMPTY);
+                    plant(helper, bare, Blocks.FARMLAND, ripe);
+                    plant(helper, wheat, Blocks.FARMLAND, RIPE);
+                    stand(helper, MACHINE).setArea(new WorkArea(5, 1, 5, 0, 0, 0));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> lootOf(Blocks.BEETROOTS, theirs))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(helper.getBlockState(bare), ripe, "a ripe plant that gives nothing");
+                    helper.assertValueEqual(held(helper, Items.WHEAT), 1, "the wheat it got beside it");
+                    harvester(helper, MACHINE).setArea(new WorkArea(5, 1, 5, 0, 0, 0));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> helper.assertValueEqual(held(helper, Items.BEETROOT), 1, "the beetroot it got once it gives some"))
+                .thenSucceed();
+    }
+
+    private static void lootOf(Block block, ResourceKey<LootTable> loot) {
+        ObfuscationReflectionHelper.setPrivateValue(BlockBehaviour.class, block, loot, "drops");
+    }
+
+    /** The Harvester saw three of the four saplings, and a dark oak of three never grows again. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aSquareItSawThreeOfIsSownWhole(GameTestHelper helper) {
+        BlockPos foot = MACHINE.offset(1, 0, -1);
+        List<BlockPos> feet = List.of(foot, foot.east(), foot.north(), foot.north().east());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    feet.subList(0, 3).forEach(at -> plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_SAPLING.defaultBlockState()));
+                    stand(helper, MACHINE).setArea(new WorkArea(5, 5, 5, 0, 2, 0));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(remembered(helper).size(), 3, "the rig: the saplings it saw");
+                    BlockState leaf = Blocks.DARK_OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+                    for (BlockPos at : feet) {
+                        plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_LOG.defaultBlockState());
+                        helper.setBlock(at.above(), Blocks.DARK_OAK_LOG);
+                        helper.setBlock(at.above(2), leaf);
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> feet.forEach(at -> helper.assertBlockPresent(Blocks.DARK_OAK_SAPLING, at)))
+                .thenSucceed();
+    }
+
+    /** Two floors of trees in one area: a tree on the upper one was taken for the one that grew from the sapling under its floor. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aTreeOnTheFloorAboveIsSownWhereItStood(GameTestHelper helper) {
+        BlockPos below = MACHINE.offset(2, 0, -2);
+        BlockPos foot = below.above(3);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, below, Blocks.DIRT, Blocks.BIRCH_SAPLING.defaultBlockState());
+                    stand(helper, MACHINE).setArea(new WorkArea(5, 5, 5, 0, 2, 0));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(remembered(helper), List.of(helper.absolutePos(below)), "the rig: the saplings it saw");
+                    smallTree(helper, foot, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.OAK_LOG), 3, "the logs it got");
+                    helper.assertBlockPresent(Blocks.OAK_SAPLING, foot);
+                    helper.assertBlockPresent(Blocks.BIRCH_SAPLING, below);
+                })
+                .thenSucceed();
+    }
+
+    /** With no room for the root in the sapling's place it forgot the place, and nothing was sown there. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aRootThatFindsNoRoomIsTakenLater(GameTestHelper helper) {
+        BlockPos planted = MACHINE.offset(2, 0, -2);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, planted, Blocks.DIRT, Blocks.MANGROVE_PROPAGULE.defaultBlockState());
+                    stand(helper, MACHINE).setArea(new WorkArea(5, 5, 5, 0, 2, 0));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(remembered(helper), List.of(helper.absolutePos(planted)), "the rig: the saplings it saw");
+                    var slots = harvester(helper, MACHINE).outputHandler();
+                    slots.insertItem(0, new ItemStack(Items.MANGROVE_LOG, 32), false);
+                    slots.insertItem(1, new ItemStack(Items.STICK, 32), false);
+                    for (int slot = 2; slot < slots.getSlots(); slot++) {
+                        slots.insertItem(slot, new ItemStack(Items.COBBLESTONE, 64), false);
+                    }
+                    helper.setBlock(planted, Blocks.MANGROVE_ROOTS);
+                    helper.setBlock(planted.above(), Blocks.MANGROVE_ROOTS);
+                    helper.setBlock(planted.above(2), Blocks.MANGROVE_LOG);
+                    helper.setBlock(planted.above(3), Blocks.MANGROVE_LOG);
+                    BlockState leaf = Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+                    for (Direction side : Direction.values()) {
+                        if (side != Direction.DOWN) {
+                            helper.setBlock(planted.above(3).relative(side), leaf);
+                        }
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_ROOTS), 0, "the rig: the roots that found room");
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NO_ROOM, "with a root it has no room for");
+                    harvester(helper, MACHINE).outputHandler().extractItem(2, 64, false);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_ROOTS), 1, "the root out of the sapling's place");
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_LOG), 34, "the logs it has");
+                    helper.assertBlockPresent(Blocks.MANGROVE_PROPAGULE, planted);
+                })
+                .thenSucceed();
+    }
+
+    private static List<BlockPos> remembered(GameTestHelper helper) {
+        CompoundTag saved = harvester(helper, MACHINE).saveWithoutMetadata(helper.getLevel().registryAccess()).getCompound("Planted");
+        return saved.getAllKeys().stream().flatMapToLong(kind -> Arrays.stream(saved.getLongArray(kind))).mapToObj(BlockPos::of).toList();
     }
 }

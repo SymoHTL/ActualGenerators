@@ -322,6 +322,8 @@ tasks.named('check') { dependsOn checkJarShipsOnlyTheMod }
 // furnace's lot hold more: the Electric Blast Furnace's largest lot could neither be saved nor
 // sent to a player (2026-12-09). A read anywhere else is a save that went round the helper; a
 // save that went round it without its read is caught by gametest/Saves on every balance row.
+// The slots as a whole too: a handler that reads its own save takes the number of slots from it,
+// and with "Size: 0" in it the next tick crashed the server (2026-12-26).
 def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
     def sources = fileTree('src/main/java') { include '**/*.java' }
     def root = projectDir.toPath()
@@ -329,13 +331,15 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
     doLast {
         def home = 'OversizedStacks.java'
         def pattern = ~/ItemStack\s*\.\s*(parse|parseOptional)\s*\(|\.saveOptional\s*\(/
+        def slots = ~/\.deserializeNBT\s*\(/
         def offenders = []
         def files = 0
         sources.each { file ->
             files++
             if (file.name != home) {
+                def isTest = file.parentFile.name == 'gametest'
                 file.readLines('UTF-8').eachWithIndex { line, i ->
-                    if (line =~ pattern) {
+                    if (line =~ pattern || !isTest && line =~ slots) {
                         offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
                     }
                 }
@@ -346,7 +350,7 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkStacksAreSavedOneWay: a stack is saved or read past machine/OversizedStacks "
-                    + "(a count over 99 throws there):\n  " + offenders.join('\n  '))
+                    + "(a count over 99 throws there, and slots take their number from the save):\n  " + offenders.join('\n  '))
         }
         logger.lifecycle("checkStacksAreSavedOneWay: ${files} sources, every stack read through machine/OversizedStacks")
     }

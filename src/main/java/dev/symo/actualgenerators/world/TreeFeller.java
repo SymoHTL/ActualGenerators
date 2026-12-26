@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -21,11 +22,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * What belongs to a tree, found from the lowest block of its trunk: logs of one kind that touch,
- * corners included, and grew with each other ({@link #ownLogs}), one of which stands on earth, and
- * the leaves that live off them.
+ * What belongs to a tree, found from the lowest block of its trunk: logs of one wood that touch,
+ * corners included, and grew with each other ({@link #ownLogs}), one of which stands on earth or on
+ * roots, and the leaves that live off them.
  *
  * <p>Leaves say how far their next log is ({@link LeavesBlock#DISTANCE}), so the ones of this
  * tree are those reached from its logs in as many steps as they say, or fewer: the leaves of a
@@ -44,6 +49,18 @@ public final class TreeFeller {
      * the leaves looks like one, and without an end to it their whole house would come along.
      */
     private static final int MOST_ASIDE = 4;
+    /**
+     * So far from the trunk the logs that stick out of it are its own, a foot that spreads or a stump of a branch.
+     * How many they are says nothing: a redwood's foot has 58, more than a bench around an oak.
+     */
+    private static final int MOST_STICKING_OUT = 2;
+    /** The same for a piece that stands on the earth, where the tree has no other foot: a trunk that bends. */
+    private static final int MOST_TO_A_FOOT = 6;
+    /** {@code oak} out of {@code oak_log}, {@code oak_wood} and {@code oak_branch}, {@code stripped_oak} out of a wall's. */
+    private static final Pattern WOOD = Pattern.compile("(.+?)_(?:log|wood|stem|hyphae|branch)(?:_.*)?");
+    private static final Map<Block, String> WOODS = new ConcurrentHashMap<>();
+    private static final Comparator<BlockPos> IN_ORDER =
+            Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparing(BlockPos::getX).thenComparing(BlockPos::getZ);
 
     /**
      * @param feet     the logs that stand on earth, in a fixed order; the first of them stands for the tree
@@ -63,13 +80,16 @@ public final class TreeFeller {
             return all;
         }
 
-        /** From the top down: the logs, the leaves, and last the ones a new tree stands in the place of. */
+        /**
+         * From the top down: the logs, the leaves, and last the feet, where the next tree stands. The one
+         * that stands for the tree is the very last: a tree begun is found again by it.
+         */
         List<BlockPos> inOrder() {
             List<BlockPos> all = new ArrayList<>(logs);
             all.removeAll(feet);
             all.sort((one, other) -> Integer.compare(other.getY(), one.getY()));
             all.addAll(leaves);
-            all.addAll(feet);
+            all.addAll(feet.reversed());
             return all;
         }
     }
@@ -78,7 +98,36 @@ public final class TreeFeller {
     }
 
     static boolean isFoot(ServerLevel level, BlockPos pos, BlockState state) {
-        return state.is(BlockTags.LOGS) && level.getBlockState(pos.below()).is(BlockTags.DIRT);
+        if (!state.is(BlockTags.LOGS)) {
+            return false;
+        }
+        BlockState below = level.getBlockState(pos.below());
+        return below.is(BlockTags.DIRT) || isRoot(below);
+    }
+
+    /** What a mangrove stands on, and many a tree of another mod: roots, by their name, since no tag has them. They stay. */
+    static boolean isRoot(BlockState state) {
+        if (state.isAir() || state.is(BlockTags.LOGS) || !state.blocksMotion()) {
+            return false;
+        }
+        String name = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return name.equals("root") || name.equals("roots") || name.endsWith("_root") || name.endsWith("_roots");
+    }
+
+    /**
+     * The wood a log is of, by its name, and no tag ties them together either: a trunk may have logs, bark all
+     * round and branches in it. Stripped wood is another one, because nothing grows stripped.
+     */
+    private static String woodOf(Block log) {
+        return WOODS.computeIfAbsent(log, block -> {
+            ResourceLocation name = BuiltInRegistries.BLOCK.getKey(block);
+            Matcher wood = WOOD.matcher(name.getPath());
+            return name.getNamespace() + ':' + (wood.matches() ? wood.group(1) : name.getPath());
+        });
+    }
+
+    private static boolean isOfOneWood(BlockState state, Block log) {
+        return state.is(log) || state.is(BlockTags.LOGS) && woodOf(state.getBlock()).equals(woodOf(log));
     }
 
     public static Tree treeAt(ServerLevel level, BlockPos foot, int mostLogs) {
@@ -94,7 +143,7 @@ public final class TreeFeller {
             touching.add(at);
             cutOff |= !LiveChunks.isThereAround(level, at);
             for (BlockPos beside : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
-                if (!seen.contains(beside.asLong()) && LiveChunks.isThere(level, beside) && level.getBlockState(beside).is(log)) {
+                if (!seen.contains(beside.asLong()) && LiveChunks.isThere(level, beside) && isOfOneWood(level.getBlockState(beside), log)) {
                     seen.add(beside.asLong());
                     edge.enqueue(beside.asLong());
                 }
@@ -103,7 +152,7 @@ public final class TreeFeller {
         List<BlockPos> logs = ownLogs(level, touching);
         List<BlockPos> feet = new ArrayList<>(logs);
         feet.removeIf(at -> !isFoot(level, at, level.getBlockState(at)));
-        feet.sort(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparing(BlockPos::getX).thenComparing(BlockPos::getZ));
+        feet.sort(IN_ORDER);
         List<BlockPos> leaves = new ArrayList<>();
         Block leaf = leavesOf(level, logs, leaves);
         return new Tree(logs, feet, leaves, leaf, touching, cutOff);
@@ -116,7 +165,8 @@ public final class TreeFeller {
      * of {@link #MOST_ASIDE}: sideways and up among the leaves, along a branch that lies, and
      * slantwise down where a trunk leans, which has nothing straight below it, neither wood nor
      * earth, and nothing straight above the other log. So what touches the bare trunk from the side
-     * is never reached, and a roof that slopes away from the leaves ends as a beam does.
+     * is never reached, and a roof that slopes away from the leaves ends as a beam does. What little is
+     * left over then and touches nothing built is the tree's as well ({@link #whatSticksOut}).
      */
     private static List<BlockPos> ownLogs(ServerLevel level, List<BlockPos> touching) {
         LongOpenHashSet cluster = new LongOpenHashSet(touching.size());
@@ -159,6 +209,7 @@ public final class TreeFeller {
             }
             wholeTrunks(cluster, own, edge);
         }
+        whatSticksOut(level, touching, cluster, own);
         return touching.stream().filter(at -> own.containsKey(at.asLong())).toList();
     }
 
@@ -195,6 +246,110 @@ public final class TreeFeller {
                 }
             }
         }
+    }
+
+    /**
+     * The logs no way down from the leaves comes to: the foot of a trunk that spreads, or that bends under
+     * its crown. They are the tree's when none of their piece is far from it and the piece touches nothing
+     * that was built, so that a beam between two posts stays, and so does whatever a wall begins with.
+     */
+    private static void whatSticksOut(ServerLevel level, List<BlockPos> touching, LongOpenHashSet cluster, Long2IntOpenHashMap own) {
+        if (own.isEmpty() || own.size() == cluster.size()) {
+            return;
+        }
+        boolean stands = false;
+        Long2IntOpenHashMap steps = new Long2IntOpenHashMap(cluster.size());
+        LongArrayFIFOQueue edge = new LongArrayFIFOQueue();
+        for (long log : own.keySet().toLongArray()) {
+            BlockPos at = BlockPos.of(log);
+            stands |= isFoot(level, at, level.getBlockState(at));
+            steps.put(log, 0);
+            edge.enqueue(log);
+        }
+        while (!edge.isEmpty()) {
+            long from = edge.dequeueLong();
+            BlockPos at = BlockPos.of(from);
+            for (BlockPos next : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
+                if (cluster.contains(next.asLong()) && !steps.containsKey(next.asLong())) {
+                    steps.put(next.asLong(), steps.get(from) + 1);
+                    edge.enqueue(next.asLong());
+                }
+            }
+        }
+        LongOpenHashSet left = new LongOpenHashSet();
+        touching.stream().mapToLong(BlockPos::asLong).filter(log -> !own.containsKey(log)).forEach(left::add);
+        while (!left.isEmpty()) {
+            List<BlockPos> piece = pieceOf(left);
+            int farthest = piece.stream().mapToInt(at -> steps.get(at.asLong())).max().orElse(0);
+            boolean onEarth = !stands && piece.stream().anyMatch(at -> isFoot(level, at, level.getBlockState(at)));
+            if (farthest <= (onEarth ? MOST_TO_A_FOOT : MOST_STICKING_OUT)
+                    && piece.stream().noneMatch(at -> touchesSomethingBuilt(level, at, cluster))) {
+                piece.forEach(at -> own.put(at.asLong(), MOST_ASIDE));
+            }
+        }
+    }
+
+    /** Takes one log out of the set, and every other one that hangs together with it. */
+    private static List<BlockPos> pieceOf(LongOpenHashSet left) {
+        List<BlockPos> piece = new ArrayList<>();
+        long first = left.iterator().nextLong();
+        left.remove(first);
+        piece.add(BlockPos.of(first));
+        for (int done = 0; done < piece.size(); done++) {
+            BlockPos at = piece.get(done);
+            for (BlockPos next : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 1, 1))) {
+                if (left.remove(next.asLong())) {
+                    piece.add(next.immutable());
+                }
+            }
+        }
+        return piece;
+    }
+
+    /**
+     * A solid block over it or beside it that is neither the ground nor of a tree. Another wood's log is
+     * somebody's wall. What it stands on says nothing: a tree in a paved yard spreads its foot over the paving.
+     */
+    private static boolean touchesSomethingBuilt(ServerLevel level, BlockPos log, LongSet cluster) {
+        for (Direction side : Direction.values()) {
+            BlockPos at = log.relative(side);
+            if (side == Direction.DOWN || cluster.contains(at.asLong()) || !LiveChunks.isThere(level, at)) {
+                continue;
+            }
+            BlockState beside = level.getBlockState(at);
+            if (beside.blocksMotion() && !beside.is(BlockTags.LEAVES) && !beside.is(BlockTags.DIRT)
+                    && !beside.is(BlockTags.OVERWORLD_CARVER_REPLACEABLES) && !isRoot(beside)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Where the saplings stood of what grew these feet, as far as the feet can say: of those that touch,
+     * the four in a square nearest their middle, or the one nearest it. A foot that spreads has more logs
+     * on the earth than it had saplings.
+     */
+    static List<BlockPos> sownAt(List<BlockPos> feet) {
+        LongOpenHashSet left = new LongOpenHashSet();
+        feet.forEach(foot -> left.add(foot.asLong()));
+        List<BlockPos> sown = new ArrayList<>();
+        while (!left.isEmpty()) {
+            List<BlockPos> together = pieceOf(left);
+            LongOpenHashSet all = new LongOpenHashSet();
+            together.forEach(foot -> all.add(foot.asLong()));
+            double x = together.stream().mapToInt(BlockPos::getX).average().orElse(0);
+            double z = together.stream().mapToInt(BlockPos::getZ).average().orElse(0);
+            together.stream().filter(corner -> squareOf(all, corner) == 4)
+                    .min(Comparator.<BlockPos>comparingDouble(corner -> Mth.square(corner.getX() + 0.5 - x) + Mth.square(corner.getZ() + 0.5 - z))
+                            .thenComparing(IN_ORDER))
+                    .ifPresentOrElse(corner -> BlockPos.betweenClosed(corner, corner.offset(1, 0, 1)).forEach(at -> sown.add(at.immutable())),
+                            () -> together.stream()
+                                    .min(Comparator.<BlockPos>comparingDouble(foot -> Mth.square(foot.getX() - x) + Mth.square(foot.getZ() - z))
+                                            .thenComparing(IN_ORDER))
+                                    .ifPresent(sown::add));
+        }
+        return sown;
     }
 
     /** How many of the four places from this corner on, east and south, are in the set. */

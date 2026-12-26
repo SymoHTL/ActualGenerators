@@ -981,7 +981,7 @@ public final class ServerConfig {
         HARVESTER_TREE_BLOCKS_PER_TICK = BUILDER.defineInRange("treeBlocksPerTick", 64, 1, 4096);
 
         BUILDER.comment("Logs one tree may have. Of trees grown into each other it takes this many at a time.");
-        HARVESTER_MOST_LOGS = BUILDER.defineInRange("mostLogs", 256, 1, 4096);
+        HARVESTER_MOST_LOGS = BUILDER.defineInRange("mostLogs", 1024, 1, 4096);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");
         HARVESTER_CAPACITY = BUILDER.defineInRange("capacity", 100_000L, 0L, Long.MAX_VALUE);
@@ -1270,7 +1270,7 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "The most logs one cut takes down.");
-        GEAR_CUTTER_MOST_LOGS = BUILDER.defineInRange("cutterMostLogs", 256, 1, 4096);
+        GEAR_CUTTER_MOST_LOGS = BUILDER.defineInRange("cutterMostLogs", 1024, 1, 4096);
 
         BUILDER.comment(
                 "Damage the Arc Caster does to what it hits first.");

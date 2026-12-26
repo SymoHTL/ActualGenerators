@@ -24,10 +24,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 /**
  * Burns the enchantments off an item and keeps the item.
@@ -266,9 +267,9 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spill(level, pos, processing);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        take(processing, to);
     }
 
     // ------------------------------------------------------------------ menu
@@ -292,8 +293,8 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        loadSlots(tag, KEY_INPUT, inputs, registries);
-        loadSlots(tag, KEY_OUTPUT, outputs, registries);
+        OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
+        OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         progress = tag.getInt(KEY_PROGRESS);
     }

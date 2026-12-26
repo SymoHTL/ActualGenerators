@@ -142,6 +142,11 @@ public class ArcPylonBlock extends AreaMachineBlock {
         if (side != (isUpper(state) ? Direction.DOWN : Direction.UP)) {
             return super.updateShape(state, side, beside, level, pos, besidePos);
         }
+        // /clone … move puts a barrier where each block was before it takes the blocks away: the half that
+        // still stood broke, and what it held lay on the floor and was in the copy too.
+        if (beside.is(Blocks.BARRIER)) {
+            return state;
+        }
         if (!isOtherHalf(state, beside)) {
             return Blocks.AIR.defaultBlockState();
         }

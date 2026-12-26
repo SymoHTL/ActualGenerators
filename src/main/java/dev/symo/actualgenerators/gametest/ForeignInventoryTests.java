@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
@@ -10,8 +9,8 @@ import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -21,6 +20,7 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,13 +34,17 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -835,5 +839,110 @@ public final class ForeignInventoryTests {
             }
         }
         return found;
+    }
+
+    /**
+     * A double chest with a pad on each half is one chest: what it has room for is promised once.
+     * Each half answered for the whole of it, and the pusher was told there was room for twice as much.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aDoubleChestBehindTwoPadsIsPromisedOnce(GameTestHelper helper) {
+        doubleChest(helper);
+        IItemHandler chest = face(helper, NEAR_PAD).targetItems();
+        for (int slot = 0; slot < 53; slot++) {
+            chest.insertItem(slot, new ItemStack(Items.DIRT, 64), false);
+        }
+        LogicPadTests.pad(helper, new BlockPos(4, 1, 2), Direction.NORTH);
+        PadFace door = face(helper, new BlockPos(4, 1, 2));
+        linkAll(helper, SOURCE_PAD, NEAR_PAD, new BlockPos(4, 1, 2));
+        carry(helper, ITEMS, TransferKind.ITEM);
+        items(helper, SOURCE_PAD).setRole(true, false);
+        items(helper, NEAR_PAD).setRole(true, false);
+        door.link(ITEMS, TransferKind.ITEM).setRole(false, false);
+        door.link(ITEMS, TransferKind.ITEM).setPush(true);
+        door.link(ITEMS, TransferKind.ITEM).setDistribution(Distribution.EVEN_SPLIT);
+        ItemStack offered = new ItemStack(Items.TUFF, 100);
+        helper.assertValueEqual(100 - door.pushItems(offered, true).getCount(), 64, "an even split asks the two halves for one slot, and not for one each");
+        door.link(ITEMS, TransferKind.ITEM).setDistribution(Distribution.NEAREST_FIRST);
+        helper.assertValueEqual(100 - door.pushItems(offered, true).getCount(), 64, "one slot is free, and one slot is promised");
+        helper.succeed();
+    }
+
+    /** Out on one half of a double chest and In on the other carried the same items round for ever, for a fee. */
+    @GameTest(template = PLATFORM)
+    public static void aDoubleChestSendsNothingToItself(GameTestHelper helper) {
+        doubleChest(helper);
+        IItemHandler chest = face(helper, SOURCE_PAD).targetItems();
+        chest.insertItem(3, new ItemStack(Items.TUFF, 40), false);
+        LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
+        topTier(helper, SOURCE_PAD);
+        List<PadFace> itself = List.of(face(helper, NEAR_PAD));
+        PadFace other = face(helper, new BlockPos(4, 1, 2));
+        helper.assertValueEqual(LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, chest, itself, ITEMS, 8), 0,
+                "items carried from a chest into itself");
+        helper.assertValueEqual(LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, chest,
+                List.of(face(helper, NEAR_PAD), other), ITEMS, 8), 8, "items carried on to the next receiver");
+        helper.assertValueEqual(LogicPadTests.count(helper, new BlockPos(4, 1, 1), Items.TUFF), 8, "in the barrel");
+        helper.succeed();
+    }
+
+    /** Two pads that keep ten in one barrel keep ten, not ten each; the halves of a double chest the same. */
+    @GameTest(template = PLATFORM)
+    public static void twoPadsOnOneStoreKeepOneStock(GameTestHelper helper) {
+        Container full = LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
+        topTier(helper, new BlockPos(4, 1, 2));
+        for (boolean halves : new boolean[]{false, true}) {
+            List<PadFace> receivers;
+            if (halves) {
+                doubleChest(helper);
+                receivers = List.of(face(helper, SOURCE_PAD), face(helper, NEAR_PAD));
+                receivers.getFirst().targetItems().insertItem(0, new ItemStack(Items.DIRT), false);
+            } else {
+                LogicPadTests.barrel(helper, NEAR);
+                LogicPadTests.pad(helper, NEAR.above(), Direction.DOWN);
+                receivers = List.of(face(helper, NEAR_PAD), face(helper, NEAR.above(), Direction.DOWN));
+            }
+            receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(10));
+            full.setItem(0, new ItemStack(Items.TUFF, 64));
+            PadFace sender = face(helper, new BlockPos(4, 1, 2));
+            int moved = LinkTransfer.moveItems(sender.link(ITEMS, TransferKind.ITEM), Distribution.EVEN_SPLIT, sender.targetItems(), receivers, ITEMS, 12);
+            helper.assertValueEqual(moved, 10, (halves ? "the halves of a chest" : "a barrel") + ", two pads that keep ten: items carried");
+        }
+        helper.succeed();
+    }
+
+    /** One chest over {@link LogicPadTests#SOURCE} and {@link LogicPadTests#NEAR}, a pad on each half. */
+    private static void doubleChest(GameTestHelper helper) {
+        BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+        helper.setBlock(SOURCE, chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        helper.setBlock(NEAR, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+        helper.assertValueEqual(face(helper, SOURCE_PAD).targetItems().getSlots(), 54, "the rig: slots of a double chest");
+    }
+
+    /**
+     * A furnace shows its input on top and its fuel at the side: what one pad found in the one was taken for what
+     * lies in the other, and the pad that keeps ten coal sent more of it at every send (2026-12-26).
+     */
+    @GameTest(template = PLATFORM)
+    public static void twoPadsOnOneFurnaceCountEachItsOwnSlot(GameTestHelper helper) {
+        helper.setBlock(NEAR, Blocks.FURNACE);
+        LogicPadTests.pad(helper, NEAR.above(), Direction.DOWN);
+        LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+        PadFace top = face(helper, NEAR.above(), Direction.DOWN);
+        PadFace side = face(helper, NEAR_PAD);
+        helper.assertValueEqual(side.targetItems().insertItem(0, new ItemStack(Items.COAL, 10), false).getCount(), 0, "the rig: coal that finds no room");
+        List<PadFace> receivers = List.of(top, side);
+        receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(10));
+        Container full = LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
+        full.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+        full.setItem(1, new ItemStack(Items.COAL, 64));
+        topTier(helper, new BlockPos(4, 1, 2));
+        PadFace sender = face(helper, new BlockPos(4, 1, 2));
+        LinkTransfer.moveItems(sender.link(ITEMS, TransferKind.ITEM), Distribution.EVEN_SPLIT, sender.targetItems(), receivers, ITEMS, 12);
+        helper.assertValueEqual(top.targetItems().getStackInSlot(0).toString(), "10 minecraft:raw_iron", "on top, where a pad keeps ten");
+        helper.assertValueEqual(side.targetItems().getStackInSlot(0).toString(), "10 minecraft:coal", "at the side, where ten lay and a pad keeps ten");
+        helper.succeed();
     }
 }

@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -37,7 +38,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapability;
@@ -51,6 +51,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The block entity behind a hatch: a machine chassis with the structure's door in it.
@@ -270,11 +271,16 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         invalidateCapabilities();
     }
 
-    /** The formed controller this hatch is part of, or null while there is none to be found. */
+    /**
+     * The formed controller this hatch is part of, or null while there is none to be found. The controller
+     * has the last word: a hatch copied with all it knows, in creative or by a command, names one it was
+     * never a part of, and worked for it from anywhere.
+     */
     public @Nullable MultiblockControllerBlockEntity controller() {
         MultiblockControllerBlockEntity controller = controllerPos == null || level == null ? null
                 : LiveChunks.entityAt(level, controllerPos, MultiblockControllerBlockEntity.class);
-        return controller != null && controller.isFormed() ? controller : null;
+        return controller != null && controller.isFormed() && controller.structure() != null
+                && controller.structure().hatches().contains(worldPosition) ? controller : null;
     }
 
     /**
@@ -737,10 +743,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     /** What is in the slots, on the floor; the tank's contents go with the block (below). */
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spillAll(level, pos, items);
-        spillAll(level, pos, filter);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(items, to);
+        takeAll(filter, to);
     }
 
     /**
@@ -805,13 +811,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         if (kind != null && auto) {
             sideConfig.setAuto(kind, goesOut(), true);
         }
-        if (tag.contains(KEY_ITEMS, Tag.TAG_COMPOUND)) {
-            // ponytail: the saved slot count wins over a changed config until the hatch is re-placed.
-            items.deserializeNBT(registries, tag.getCompound(KEY_ITEMS));
-        }
-        if (tag.contains(KEY_FILTER, Tag.TAG_COMPOUND)) {
-            filter.deserializeNBT(registries, tag.getCompound(KEY_FILTER));
-        }
+        OversizedStacks.load(tag, KEY_ITEMS, items, registries);
+        OversizedStacks.load(tag, KEY_FILTER, filter, registries);
         if (tag.contains(KEY_TANK, Tag.TAG_COMPOUND)) {
             tank.readFromNBT(registries, tag.getCompound(KEY_TANK));
         }

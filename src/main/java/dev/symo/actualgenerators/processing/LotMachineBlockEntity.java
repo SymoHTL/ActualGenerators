@@ -11,13 +11,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -320,12 +320,10 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
      * would sell 1,575 steel for a tick of FE. Fuel burnt for it stays burnt.
      */
     @Override
-    public void dropContents(Level level, BlockPos pos) {
+    protected void takeContents(Consumer<ItemStack> to) {
         boolean done = workIsDone();
-        super.dropContents(level, pos);
-        for (ItemStack stack : items.leavings(done)) {
-            spill(level, pos, stack);
-        }
+        super.takeContents(to);
+        items.takeLeavings(done, to);
     }
 
     /** The lot is out of the machine and in the hatches. */

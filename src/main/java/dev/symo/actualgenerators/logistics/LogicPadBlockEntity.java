@@ -14,10 +14,13 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -28,11 +31,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.IntSupplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The block that carries the pads — up to six of them, one per face, each independent.
@@ -43,7 +48,7 @@ import java.util.function.IntSupplier;
  * <p>On the client every loaded pad registers itself, so the overlay a held linking tool draws
  * can walk the pads in view without scanning chunks for them.
  */
-public class LogicPadBlockEntity extends BlockEntity {
+public class LogicPadBlockEntity extends BlockEntity implements Clearable {
     private static final String KEY_FACES = "Faces";
 
     /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
@@ -365,6 +370,20 @@ public class LogicPadBlockEntity extends BlockEntity {
         }
     }
 
+    /** As a machine's: see {@code MachineBlockEntity.clearContent}. */
+    @Override
+    public void clearContent() {
+        for (PadFace face : faces.values()) {
+            for (ItemStackHandler handler : List.of(face.upgradeHandler(), face.filterHandler())) {
+                for (int slot = 0; slot < handler.getSlots(); slot++) {
+                    if (!handler.getStackInSlot(slot).isEmpty()) {
+                        handler.setStackInSlot(slot, ItemStack.EMPTY);
+                    }
+                }
+            }
+        }
+    }
+
     private static void drop(Level level, BlockPos pos, ItemStackHandler handler) {
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack stack = handler.getStackInSlot(slot);
@@ -433,9 +452,11 @@ public class LogicPadBlockEntity extends BlockEntity {
         ServerLevel standsIn = LiveChunks.standsIn(this);
         List<PadFace> before = standsIn == null ? List.of() : new ArrayList<>(faces.values());
         faces.clear();
-        for (Tag entry : tag.getList(KEY_FACES, Tag.TAG_COMPOUND)) {
+        ListTag saved = tag.getList(KEY_FACES, Tag.TAG_COMPOUND);
+        UnaryOperator<Direction> turn = standsIn == null ? UnaryOperator.identity() : turnOf(saved, getBlockState());
+        for (Tag entry : saved) {
             CompoundTag faceTag = (CompoundTag) entry;
-            Direction direction = PadFace.directionOf(faceTag);
+            Direction direction = turn.apply(PadFace.directionOf(faceTag));
             PadFace face = new PadFace(this, direction);
             face.load(faceTag, registries);
             faces.put(direction, face);
@@ -453,6 +474,32 @@ public class LogicPadBlockEntity extends BlockEntity {
                 }
             }
         }
+    }
+
+    /**
+     * Which way a building was turned when it was laid again: a structure turns the block and hands
+     * over the data as it was saved, with each pad on the side it was on. It is told by the plates the
+     * block shows, so pads that look the same after the turn, one opposite the other or all round,
+     * cannot tell a half turn from none: they stay on the side they were saved on.
+     */
+    private static UnaryOperator<Direction> turnOf(ListTag saved, BlockState state) {
+        Set<Direction> were = EnumSet.noneOf(Direction.class);
+        saved.forEach(entry -> were.add(PadFace.directionOf((CompoundTag) entry)));
+        Set<Direction> are = EnumSet.noneOf(Direction.class);
+        for (Direction direction : Direction.values()) {
+            if (LogicPadBlock.hasFace(state, direction)) {
+                are.add(direction);
+            }
+        }
+        for (Mirror mirror : Mirror.values()) {
+            for (Rotation rotation : Rotation.values()) {
+                UnaryOperator<Direction> turn = side -> rotation.rotate(mirror.mirror(side));
+                if (were.size() == are.size() && were.stream().map(turn).allMatch(are::contains)) {
+                    return turn;
+                }
+            }
+        }
+        return UnaryOperator.identity();
     }
 
     /**

@@ -31,11 +31,16 @@ import org.jetbrains.annotations.Nullable;
 public class CrateBlockEntity extends BlockEntity {
     private static final String KEY_ITEM = "Item";
     private static final String KEY_COUNT = "Count";
+    private static final String KEY_MAIN = "Main";
+    private static final String KEY_UNIT = "Unit";
     private static final int FULLEST = 3;
 
     /** One of the smallest form of what is in it; empty for an empty Crate. */
     private ItemStack item = ItemStack.EMPTY;
     private long count;
+    /** The form its size is told in, the ingot of a metal, and how many of {@link #item} one of it was by the recipes it was counted by. */
+    private ItemStack main = ItemStack.EMPTY;
+    private long unit = 1;
 
     /** What {@link #item} belongs to by the recipes read last; null until somebody asks. */
     @NotSaved("found again by what is in it and the recipes there are")
@@ -66,11 +71,42 @@ public class CrateBlockEntity extends BlockEntity {
         if (family == null || !ItemFamily.isCurrent(server, familyOf)) {
             familyOf = server.getRecipeManager();
             family = ItemFamily.of(server, item);
+            if (!main.isEmpty() && family.formOf(main) < 0) {
+                family = countInMain(server);
+            }
             int form = Math.max(0, family.formOf(item));
             count *= family.unit(form);
             item = family.forms().getFirst();
+            isCountedBy(family);
         }
         return family;
+    }
+
+    /**
+     * The recipes that made nuggets of an ingot are gone (another version of a pack, a script that failed
+     * to load): what was put in as ingots is ingots again and not nine nuggets each that nothing makes an
+     * ingot of any more. The few nuggets that are no whole ingot lie in front of it.
+     */
+    private ItemFamily countInMain(ServerLevel server) {
+        long odd = count % unit;
+        if (count >= unit) {
+            if (odd > 0) {
+                Block.popResource(server, worldPosition, item.copyWithCount((int) odd));
+            }
+            count /= unit;
+            item = main;
+        }
+        return ItemFamily.of(server, item);
+    }
+
+    private void isCountedBy(ItemFamily kind) {
+        ItemStack form = kind.forms().get(kind.main());
+        if (unit != kind.unit(kind.main()) || !ItemStack.isSameItemSameComponents(main, form)) {
+            // Saved with the next save, since the recipes that say it may be gone by the next start.
+            setChanged();
+        }
+        main = form;
+        unit = kind.unit(kind.main());
     }
 
     /** How many of the smallest form are in it. */
@@ -109,6 +145,7 @@ public class CrateBlockEntity extends BlockEntity {
                 item = kind.forms().getFirst();
                 family = kind;
                 familyOf = server.getRecipeManager();
+                isCountedBy(kind);
             }
             count += fits * unit;
             changed();
@@ -271,6 +308,8 @@ public class CrateBlockEntity extends BlockEntity {
         if (contents != null && !contents.item().isEmpty() && contents.count() > 0) {
             item = contents.item().copyWithCount(1);
             count = contents.count();
+            main = contents.shown().copyWithCount(1);
+            unit = Math.max(1, contents.each());
             family = null;
             changed();
             if (level != null) {
@@ -283,6 +322,8 @@ public class CrateBlockEntity extends BlockEntity {
     public void removeComponentsFromTag(CompoundTag tag) {
         tag.remove(KEY_ITEM);
         tag.remove(KEY_COUNT);
+        tag.remove(KEY_MAIN);
+        tag.remove(KEY_UNIT);
     }
 
     @Override
@@ -291,6 +332,10 @@ public class CrateBlockEntity extends BlockEntity {
         if (!isEmpty()) {
             tag.put(KEY_ITEM, OversizedStacks.write(item, registries));
             tag.putLong(KEY_COUNT, count);
+            if (unit > 1) {
+                tag.put(KEY_MAIN, OversizedStacks.write(main, registries));
+                tag.putLong(KEY_UNIT, unit);
+            }
         }
     }
 
@@ -298,8 +343,14 @@ public class CrateBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         item = tag.contains(KEY_ITEM) ? OversizedStacks.read(tag.getCompound(KEY_ITEM), registries) : ItemStack.EMPTY;
-        count = item.isEmpty() ? 0 : tag.getLong(KEY_COUNT);
+        count = item.isEmpty() ? 0 : Math.max(0, tag.getLong(KEY_COUNT));
+        main = tag.contains(KEY_MAIN) ? OversizedStacks.read(tag.getCompound(KEY_MAIN), registries) : ItemStack.EMPTY;
+        unit = Math.max(1, tag.getLong(KEY_UNIT));
         family = null;
+        // Data put into a Crate that stands: the Depot round it counted what was in it before.
+        if (counted != null) {
+            counted.forget();
+        }
     }
 
     /** Broken, or its chunk gone: a Depot that counted it counts again. */

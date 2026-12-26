@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LeftAlone;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
@@ -42,6 +43,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -54,11 +56,19 @@ import org.joml.Vector3f;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 
 /**
+ * Throws arcs at the mobs in its area. An arc strikes the nearest one and jumps on from mob to
+ * mob, weaker with every jump. Nobody it strikes knows whom to blame, so none comes for it or for
+ * its placer. What dies drops all that a player's kill does, and the kill is no player's: no
+ * advancement and no statistic of its placer moves. The drops go into its slots and the experience
+ * into its tank, as a liquid that a click drinks. What lies in its area otherwise is not its own
+ * and stays there; only what one of its dead dropped while its slots were full
+ * is taken up once they have room. A mob that takes its time to die, as many a large one of another
+ * mod does, leaves its things to the pylon that struck it dead all the same. One that nothing hurts,
+ * behind a shield or between two phases, is let be for a few seconds and does not keep the arcs busy.
  *
  * <p>Hostile mobs only until its button says otherwise: all mobs but young, owned and named ones;
  * everything, which is every mob and every player; or players only. A player it strikes may be the
@@ -85,11 +95,19 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private static final String KEY_PROGRESS = "Progress";
     /** On an item one of its dead dropped and it had no room for: the position of the pylon it is for. */
     private static final String KEY_FELL_FOR = "actualgenerators:fell_for";
+    /** On a mob it struck dead that has not dropped anything yet: the position of the pylon it dies for. */
+    private static final String KEY_DIES_FOR = "actualgenerators:dies_for";
     /** What other mods write on an item that lies there and is not to be picked up; read, never written. */
     private static final String NOT_TO_BE_TAKEN = "PreventRemoteMovement";
 
     /** How long a player's hit makes a death that player's, the game's own number. */
     private static final int PLAYERS_KILL_TICKS = 100;
+    /** The same for one that is dead and still falling over: longer than any mob takes for it. */
+    private static final int DYING_TICKS = 1_200;
+    /** So long it lets a mob be that took no harm from an arc. */
+    private static final int UNHARMED_TICKS = 100;
+    /** What a mob throws off as it is struck comes out of it no farther than this. */
+    private static final double THROWN_OFF = 1.0;
     /** Arcs drawn at most, and the ticks between two flashes: a fitted pylon strikes several times faster than anyone sees. */
     private static final int ARCS_SHOWN = 8;
     private static final int TICKS_BETWEEN_FLASHES = 4;
@@ -99,6 +117,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     /** The pylon whose arcs are in the air: what dies meanwhile dies of them. Server thread only. */
     private static @Nullable ArcPylonBlockEntity striking;
+    /** The mob an arc goes through at this moment. */
+    private static @Nullable Mob struck;
 
     /** The arcs being charged, and what a tick of it costs; nought between two operations. */
     private int arcs;
@@ -112,6 +132,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private long nextLook;
     @NotSaved("a claim is asked again after a load")
     private final LeftAlone refused = new LeftAlone();
+    @NotSaved("a few seconds at most")
+    private final LeftAlone unharmed = new LeftAlone();
     @NotSaved("a few ticks at most")
     private long nextFlash;
 
@@ -162,6 +184,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         arcs = 0;
         progress = 0;
         refused.clear();
+        unharmed.clear();
     }
 
     @Override
@@ -251,12 +274,14 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     /** Whom it may strike now, the nearest first. */
     private List<LivingEntity> prey(ServerLevel level, DamageSource arc) {
         refused.forgetOld(level.getGameTime());
+        unharmed.forgetOld(level.getGameTime());
         // With full slots it spares the mobs and no player: what a player leaves is not for its slots.
         Class<? extends LivingEntity> kind = mode() == PLAYERS || stuffed ? Player.class
                 : mode() == EVERYTHING ? LivingEntity.class : Mob.class;
         boolean pvp = level.getServer().isPvpAllowed();
         List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, AABB.of(box()),
-                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && !mob.isInvulnerableTo(arc) && !refused.has(level.getGameTime(), mob.getId()));
+                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && !mob.isInvulnerableTo(arc)
+                        && !refused.has(level.getGameTime(), mob.getId()) && !unharmed.has(level.getGameTime(), mob.getId()));
         Vec3 ball = ball();
         mobs.sort(Comparator.comparingDouble(mob -> mob.distanceToSqr(ball)));
         return mobs;
@@ -299,10 +324,6 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         } finally {
             striking = null;
         }
-        if (stuffed) {
-            // What fell cannot be picked up for half a second; until then it is no sign of room.
-            lookLater(level, FALLEN_WAIT);
-        }
         if (!shown.isEmpty() && level.getGameTime() >= nextFlash) {
             nextFlash = level.getGameTime() + TICKS_BETWEEN_FLASHES;
             PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(worldPosition), new ArcPayload(shown));
@@ -324,12 +345,17 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         for (int struck = 0; next != null && struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8); ) {
             open.remove(next);
             Vec3 at = next.getBoundingBox().getCenter();
-            if (CommonHooks.onPlayerAttackTarget(placer, next) && hits(level, next, arc, damage)) {
+            boolean may = CommonHooks.onPlayerAttackTarget(placer, next);
+            if (may && hits(level, next, arc, damage)) {
                 path.add(at.toVector3f());
                 damage *= kept;
                 struck++;
             } else {
-                refused.add(level.getGameTime(), next.getId());
+                if (may && next instanceof Mob) {
+                    unharmed.addFor(UNHARMED_TICKS, level.getGameTime(), next.getId());
+                } else {
+                    refused.add(level.getGameTime(), next.getId());
+                }
                 mobs.remove(next);
             }
             if (!next.isAlive()) {
@@ -344,7 +370,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
      * A player's kill for what it drops, and nobody's: the stand-in has its placer's id, and with
      * it the advancements of the placer who is online.
      *
-     * @return false where a player may not be hit by one here
+     * @return false where a player may not be hit by one here, and where a mob took no harm
      */
     private boolean hits(ServerLevel level, LivingEntity next, DamageSource arc, float damage) {
         FakePlayer nobody = FakePlayerFactory.get(level, NOBODY);
@@ -361,8 +387,21 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         }
         next.lastHurtByPlayer = nobody;
         next.lastHurtByPlayerTime = PLAYERS_KILL_TICKS;
-        next.hurt(arc, damage);
-        return true;
+        float before = next.getHealth() + next.getAbsorptionAmount();
+        struck = (Mob) next;
+        try {
+            next.hurt(arc, damage);
+        } finally {
+            struck = null;
+        }
+        if (!next.isAlive()) {
+            next.lastHurtByPlayer = nobody;
+            next.lastHurtByPlayerTime = DYING_TICKS;
+            next.getPersistentData().putLong(KEY_DIES_FOR, worldPosition.asLong());
+            return true;
+        }
+        // Not what it answers: some take harm and say no, and one that resists all of it says yes. One that got up again has more.
+        return next.getHealth() + next.getAbsorptionAmount() != before;
     }
 
     /** An arc as a player's, thrown from nowhere: no shield is turned to it. */
@@ -394,38 +433,64 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     // ------------------------------------------------------------------ what the dead leave
 
-    /** Whether this one dies of a pylon's arc and what it leaves is the pylon's: a player's things stay with the player. */
-    private static boolean isItsCatch(LivingEntity dead) {
-        return striking != null && dead.level() == striking.level && !(dead instanceof Player);
+    /**
+     * The pylon whose arc this one dies of, now or a while ago, and whose is what it leaves: a player's things
+     * stay with the player. A mob somebody else struck after that is no pylon's any more.
+     */
+    private static @Nullable ArcPylonBlockEntity catcherOf(LivingEntity dead) {
+        if (dead instanceof Player || !(dead.level() instanceof ServerLevel level)) {
+            return null;
+        }
+        if (striking != null) {
+            return striking.level == level ? striking : null;
+        }
+        CompoundTag written = dead.getPersistentData();
+        return written.contains(KEY_DIES_FOR) && dead.lastHurtByPlayer != null && NOBODY.getId().equals(dead.lastHurtByPlayer.getUUID())
+                ? LiveChunks.entityAt(level, BlockPos.of(written.getLong(KEY_DIES_FOR)), ArcPylonBlockEntity.class) : null;
     }
 
     /** Last of all: whatever another mod adds to the drops or takes off them has happened. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDrops(LivingDropsEvent event) {
-        if (isItsCatch(event.getEntity())) {
-            striking.take(event.getDrops().iterator());
+        ArcPylonBlockEntity pylon = catcherOf(event.getEntity());
+        if (pylon != null) {
+            event.getDrops().removeIf(pylon::take);
         }
     }
 
-    private void take(Iterator<ItemEntity> drops) {
-        while (drops.hasNext()) {
-            ItemEntity drop = drops.next();
-            ItemStack left = ItemHandlerHelper.insertItemStacked(outputs, drop.getItem().copy(), false);
-            if (left.isEmpty()) {
-                drops.remove();
-            } else {
-                drop.setItem(left);
-                drop.getPersistentData().putLong(KEY_FELL_FOR, worldPosition.asLong());
-                stuffed = true;
-                leftSome = true;
-            }
+    /** What a mob throws off by itself as it is struck, and is among no drops: many a mob of another mod does. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onThrownOff(EntityJoinLevelEvent event) {
+        if (striking != null && struck != null && event.getEntity() instanceof ItemEntity item && event.getLevel() == striking.level
+                && struck.getBoundingBox().inflate(THROWN_OFF).contains(item.position())
+                && !item.getPersistentData().contains(KEY_FELL_FOR) && !item.getPersistentData().getBoolean(NOT_TO_BE_TAKEN)
+                && striking.take(item)) {
+            event.setCanceled(true);
         }
+    }
+
+    /** Whether all of it went into the slots; what did not lies on the ground for this pylon. */
+    private boolean take(ItemEntity drop) {
+        ItemStack left = ItemHandlerHelper.insertItemStacked(outputs, drop.getItem().copy(), false);
+        if (left.isEmpty()) {
+            return true;
+        }
+        drop.setItem(left);
+        drop.getPersistentData().putLong(KEY_FELL_FOR, worldPosition.asLong());
+        stuffed = true;
+        leftSome = true;
+        if (level instanceof ServerLevel server) {
+            // What fell cannot be picked up for half a second; until then it is no sign of room.
+            lookLater(server, FALLEN_WAIT);
+        }
+        return false;
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onExperience(LivingExperienceDropEvent event) {
-        if (isItsCatch(event.getEntity())) {
-            event.setDroppedExperience(event.getDroppedExperience() - striking.store(event.getDroppedExperience()));
+        ArcPylonBlockEntity pylon = catcherOf(event.getEntity());
+        if (pylon != null) {
+            event.setDroppedExperience(event.getDroppedExperience() - pylon.store(event.getDroppedExperience()));
         }
     }
 

@@ -1,13 +1,14 @@
 package dev.symo.actualgenerators.world;
 
-import com.mojang.authlib.GameProfile;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -16,7 +17,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
@@ -221,9 +223,9 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spillAll(level, pos, outputs);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(outputs, to);
     }
 
     // ------------------------------------------------------------------ the card
@@ -318,8 +320,8 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         set = tag.contains(KEY_AREA, Tag.TAG_INT_ARRAY) ? WorkArea.of(tag.getIntArray(KEY_AREA)) : null;
         mode = Math.max(0, modes().indexOf(tag.getString(KEY_MODE)));
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
-        if (outputs.getSlots() > 0 && tag.contains(KEY_OUTPUTS)) {
-            outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUTS));
+        if (outputs.getSlots() > 0) {
+            OversizedStacks.load(tag, KEY_OUTPUTS, outputs, registries);
         }
         if (tank != null) {
             tank.readFromNBT(registries, tag.getCompound(KEY_TANK));

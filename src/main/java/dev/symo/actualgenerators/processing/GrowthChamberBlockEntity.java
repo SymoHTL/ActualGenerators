@@ -161,6 +161,20 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         quietUntil = tag.getLong(KEY_QUIET_UNTIL);
+        holdQuietToNow();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        holdQuietToNow();
+    }
+
+    /** The quiet it was saved with is no longer than a whole one: the clock may have been set back since, or be another world's. */
+    private void holdQuietToNow() {
+        if (level != null) {
+            quietUntil = Math.min(quietUntil, level.getGameTime() + ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100));
+        }
     }
 
     @Override

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -34,6 +35,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 /**
  * What pays for a wireless network.
@@ -159,9 +161,9 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
 
     /** Broken: the energy upgrades, the range upgrades and the card all come out. */
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spillAll(level, pos, linkUpgrades);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(linkUpgrades, to);
     }
 
     @Override
@@ -323,9 +325,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         networkName = tag.getString(KEY_NETWORK_NAME);
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
-        if (tag.contains(KEY_LINK_UPGRADES)) {
-            linkUpgrades.deserializeNBT(registries, tag.getCompound(KEY_LINK_UPGRADES));
-        }
+        OversizedStacks.load(tag, KEY_LINK_UPGRADES, linkUpgrades, registries);
         ServerLevel standsIn = LiveChunks.standsIn(this);
         if (standsIn != null) {
             LinkNetworkManager manager = LinkNetworkManager.get(standsIn.getServer());

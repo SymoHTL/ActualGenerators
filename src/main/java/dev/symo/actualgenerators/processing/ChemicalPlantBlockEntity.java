@@ -491,11 +491,16 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         carried.forEach(stack -> merge(rest, stack));
         chargeFluids.forEach(stack -> merge(rest, stack));
         pendingFluids.forEach(stack -> merge(rest, stack));
+        forgetFluidInHand();
+        setChanged();
+        return rest;
+    }
+
+    @Override
+    protected void forgetFluidInHand() {
         carried.clear();
         chargeFluids.clear();
         pendingFluids.clear();
-        setChanged();
-        return rest;
     }
 
     /**

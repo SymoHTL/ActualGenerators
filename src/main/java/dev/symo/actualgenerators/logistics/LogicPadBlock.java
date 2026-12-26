@@ -1,10 +1,10 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import dev.symo.actualgenerators.item.ConfigCardItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -21,7 +21,9 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -37,11 +39,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * Pads: two pixels of hardware on the face of whatever they serve, up to six in one block space.
@@ -96,6 +98,25 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(WATERLOGGED);
         FACE_PROPERTIES.values().forEach(builder::add);
+    }
+
+    /** The plates go round with the building; what each of them does follows them ({@link LogicPadBlockEntity#turnOf}). */
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return moved(state, rotation::rotate);
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return moved(state, mirror::mirror);
+    }
+
+    private static BlockState moved(BlockState state, UnaryOperator<Direction> to) {
+        BlockState moved = state;
+        for (Direction direction : Direction.values()) {
+            moved = moved.setValue(FACE_PROPERTIES.get(to.apply(direction)), hasFace(state, direction));
+        }
+        return moved;
     }
 
     @Override

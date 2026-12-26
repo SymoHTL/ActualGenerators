@@ -39,6 +39,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -595,6 +596,22 @@ public final class PadHardeningTests {
         owner.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
         LogicPadTests.rightClick(helper, owner, at, false);
         helper.assertValueEqual(injector.redstoneMode(), other, "the same after its owner's card");
+        helper.succeed();
+    }
+
+    /** What a full bank pays for of a fluid, against the same sum with no limit to its numbers. */
+    @GameTest(template = PLATFORM)
+    public static void aFullBankPaysForAFluidLikeAnyOther(GameTestHelper helper) {
+        long[] banks = {0, 1, 999, 1_000, 123_456_789, Long.MAX_VALUE / 1000 - 1, Long.MAX_VALUE / 1000 + 1, Long.MAX_VALUE / 3, Long.MAX_VALUE};
+        for (long bank : banks) {
+            for (long price : new long[]{1, 3, 10, 999, 1_000_000}) {
+                BigInteger exact = BigInteger.valueOf(bank).multiply(BigInteger.valueOf(1000)).divide(BigInteger.valueOf(price));
+                long paid = LinkNetworkManager.PowerBank.thousandths(bank, price);
+                boolean over = exact.compareTo(BigInteger.valueOf(Long.MAX_VALUE - 2_000)) >= 0;
+                helper.assertTrue(over ? paid == Long.MAX_VALUE : exact.equals(BigInteger.valueOf(paid)),
+                        "a bank of " + bank + " at " + price + " a bucket pays for " + paid + " mB, and it is " + exact);
+            }
+        }
         helper.succeed();
     }
 }

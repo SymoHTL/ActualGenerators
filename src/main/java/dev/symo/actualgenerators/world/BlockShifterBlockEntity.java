@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -35,7 +36,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BubbleColumnBlock;
@@ -54,6 +54,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The Block Shifter: takes blocks out of its area, sets blocks into it, or puts one kind in the
@@ -467,10 +468,10 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spillAll(level, pos, inputs);
-        spillAll(level, pos, book);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(inputs, to);
+        takeAll(book, to);
     }
 
     @Override
@@ -516,12 +517,8 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_INPUTS)) {
-            inputs.deserializeNBT(registries, tag.getCompound(KEY_INPUTS));
-        }
-        if (tag.contains(KEY_BOOK)) {
-            book.deserializeNBT(registries, tag.getCompound(KEY_BOOK));
-        }
+        OversizedStacks.load(tag, KEY_INPUTS, inputs, registries);
+        OversizedStacks.load(tag, KEY_BOOK, book, registries);
         tool = null;
         known.clear();
         for (Tag kind : tag.getList(KEY_KNOWN, Tag.TAG_STRING)) {

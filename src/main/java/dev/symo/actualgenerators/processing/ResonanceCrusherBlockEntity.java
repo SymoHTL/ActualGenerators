@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
@@ -428,8 +429,8 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        loadSlots(tag, KEY_INPUT, inputs, registries);
-        loadSlots(tag, KEY_OUTPUT, outputs, registries);
+        OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
+        OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         progress = tag.getInt(KEY_PROGRESS);
         lot = tag.getInt(KEY_LOT);
         workingOn = tag.contains(KEY_WORKING_ON) ? ResourceLocation.tryParse(tag.getString(KEY_WORKING_ON)) : null;

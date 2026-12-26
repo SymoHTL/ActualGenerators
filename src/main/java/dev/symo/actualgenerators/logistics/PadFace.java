@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -188,18 +189,6 @@ public class PadFace {
         @Override
         public int getSlotLimit(int slot) {
             return 1;
-        }
-
-        @Override
-        protected void onLoad() {
-            // A pad saved when this handler had fewer slots would otherwise come back too narrow.
-            if (stacks.size() < UPGRADE_SLOTS) {
-                NonNullList<ItemStack> widened = NonNullList.withSize(UPGRADE_SLOTS, ItemStack.EMPTY);
-                for (int slot = 0; slot < stacks.size(); slot++) {
-                    widened.set(slot, stacks.get(slot));
-                }
-                stacks = widened;
-            }
         }
 
         @Override
@@ -1371,11 +1360,7 @@ public class PadFace {
                 }
             }
         }
-        if (tag.contains(KEY_UPGRADES)) {
-            upgrades.deserializeNBT(registries, tag.getCompound(KEY_UPGRADES));
-        }
-        if (tag.contains(KEY_FILTERS)) {
-            filters.deserializeNBT(registries, tag.getCompound(KEY_FILTERS));
-        }
+        OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
+        OversizedStacks.loadNarrower(tag, KEY_FILTERS, filters, registries);
     }
 }

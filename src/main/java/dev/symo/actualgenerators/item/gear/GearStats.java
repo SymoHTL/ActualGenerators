@@ -95,7 +95,7 @@ public final class GearStats {
     }
 
     static int cutterMostLogs() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_MOST_LOGS, 256);
+        return ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_MOST_LOGS, 1024);
     }
 
     public static float casterDamage(int grade) {

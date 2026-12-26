@@ -10,6 +10,11 @@ import org.jetbrains.annotations.Nullable;
 public interface ChemicalStore {
     int tanks();
 
+    /** What this looks into: two stores that look into the same thing are one ({@link OneStore}). */
+    default Object handler() {
+        return this;
+    }
+
     /** What a tank holds, or null for an empty one. */
     @Nullable ResourceLocation chemicalIn(int tank);
 

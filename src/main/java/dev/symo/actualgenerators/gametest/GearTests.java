@@ -623,6 +623,7 @@ public final class GearTests {
             new Grown(TreeGrower.BIRCH, Blocks.BIRCH_SAPLING, false), new Grown(TreeGrower.SPRUCE, Blocks.SPRUCE_SAPLING, false),
             new Grown(TreeGrower.JUNGLE, Blocks.JUNGLE_SAPLING, false), new Grown(TreeGrower.ACACIA, Blocks.ACACIA_SAPLING, false),
             new Grown(TreeGrower.CHERRY, Blocks.CHERRY_SAPLING, false), new Grown(TreeGrower.AZALEA, Blocks.AZALEA, false),
+            new Grown(TreeGrower.MANGROVE, Blocks.MANGROVE_PROPAGULE, false),
             new Grown(TreeGrower.DARK_OAK, Blocks.DARK_OAK_SAPLING, true), new Grown(TreeGrower.SPRUCE, Blocks.SPRUCE_SAPLING, true),
             new Grown(TreeGrower.JUNGLE, Blocks.JUNGLE_SAPLING, true));
     private static final BlockPos FOOT = new BlockPos(11, 2, 11);
@@ -637,8 +638,10 @@ public final class GearTests {
             helper.setBlock(foot, tree.sapling());
         }
         ServerLevel level = helper.getLevel();
-        helper.assertTrue(tree.grower().growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(FOOT),
-                tree.sapling().defaultBlockState(), RandomSource.create(seed)), "the rig: a tree of " + tree.sapling() + " grows from seed " + seed);
+        // A mangrove finds no place for its roots now and then.
+        helper.assertTrue(IntStream.range(0, 10).anyMatch(again -> tree.grower().growTree(level, level.getChunkSource().getGenerator(),
+                helper.absolutePos(FOOT), tree.sapling().defaultBlockState(), RandomSource.create(seed + 100L * again))),
+                "the rig: a tree of " + tree.sapling() + " grows from seed " + seed);
     }
 
     /** Logs, or leaves, that stand in the field and over it: a jungle tree is higher than its walls. */
@@ -672,7 +675,7 @@ public final class GearTests {
                     helper.assertTrue(logs >= 4 && standing(helper, false).size() >= 10, "the rig: " + name + " is a tree of " + logs + " logs");
                     ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
                     long before = charge(player);
-                    breakBlock(helper, player, FOOT);
+                    breakBlock(helper, player, lowestLog(helper));
                     helper.assertValueEqual(standing(helper, true).size(), 0, name + ": logs of " + logs + " that still stand");
                     helper.assertValueEqual(hanging(helper), 0, name + ": leaves that still hang");
                     standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
@@ -680,9 +683,105 @@ public final class GearTests {
                     int got = GearRigs.drops(helper).stream().filter(drop -> drop.getItem().is(ItemTags.LOGS))
                             .mapToInt(drop -> drop.getItem().getCount()).sum();
                     helper.assertValueEqual(got, logs, name + ": logs it dropped");
+                    boolean rooted = clear(helper);
+                    helper.assertValueEqual(rooted, tree.sapling() == Blocks.MANGROVE_PROPAGULE, name + ": roots it stood on, left standing");
                     sweep(helper);
                 });
             }
+        }
+        sequence.thenSucceed();
+    }
+
+    /** Takes away what a tree leaves, its roots and what hangs on them; whether there were roots. */
+    private static boolean clear(GameTestHelper helper) {
+        boolean rooted = false;
+        for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))) {
+            BlockState state = helper.getBlockState(pos);
+            if (!state.isAir()) {
+                rooted |= state.is(Blocks.MANGROVE_ROOTS) || state.is(Blocks.MUDDY_MANGROVE_ROOTS);
+                helper.setBlock(pos, Blocks.AIR);
+            }
+        }
+        return rooted;
+    }
+
+    /** The foot of the trunk: a mangrove's stands on its roots, above the place it was planted in. */
+    private static BlockPos lowestLog(GameTestHelper helper) {
+        return standing(helper, true).stream().min(Comparator.comparingInt(BlockPos::getY)).orElseThrow();
+    }
+
+    /**
+     * Trees as other mods grow them (2026-12-26): bark all round and branches in the trunk, a foot that
+     * spreads, a trunk that bends under its crown. All of them stood for ever, or left wood in the air.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aCutterBringsDownTreesOfOtherShapes(GameTestHelper helper) {
+        BlockPos top = FOOT.above(6);
+        List<BlockPos> straight = IntStream.rangeClosed(0, 6).mapToObj(FOOT::above).toList();
+        Map<String, List<BlockPos>> shapes = new LinkedHashMap<>();
+        shapes.put("bark all round in the trunk", straight);
+        shapes.put("a foot that spreads", and(straight, FOOT.north(), FOOT.south(), FOOT.east(), FOOT.west(), FOOT.north().above(), FOOT.east(2)));
+        // Under the crown it goes over three to the side, along the ground, and stands there.
+        shapes.put("a trunk that bends", List.of(top, top.below(), top.below(2), top.below(2).east(), top.below(2).east(2),
+                top.below(3).east(3), top.below(4).east(3), top.below(5).east(3), FOOT.east(3)));
+        var sequence = helper.startSequence();
+        shapes.forEach((name, logs) -> sequence.thenExecuteAfter(1, () -> {
+            for (BlockPos log : logs) {
+                helper.setBlock(log.below(), log.getY() == FOOT.getY() ? Blocks.DIRT : helper.getBlockState(log.below()).getBlock());
+                helper.setBlock(log, log.getY() % 3 == 0 ? Blocks.OAK_WOOD : Blocks.OAK_LOG);
+            }
+            leavesOn(helper, top);
+            ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
+            breakBlock(helper, player, top);
+            helper.assertValueEqual(standing(helper, true).size(), 0, name + ": logs of " + logs.size() + " that still stand");
+            helper.assertValueEqual(hanging(helper), 0, name + ": leaves that still hang");
+            sweep(helper);
+        }));
+        sequence.thenSucceed();
+    }
+
+    private static List<BlockPos> and(List<BlockPos> some, BlockPos... more) {
+        List<BlockPos> all = new ArrayList<>(some);
+        all.addAll(List.of(more));
+        return all;
+    }
+
+    private static void leavesOn(GameTestHelper helper, BlockPos top) {
+        for (Direction side : Direction.values()) {
+            if (side != Direction.DOWN) {
+                helper.setBlock(top.relative(side), Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+            }
+        }
+    }
+
+    /** One log against a trunk goes with the tree, and stays when it holds something up; stripped wood never grew. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aLogThatSomethingBuiltTouchesStaysWhenItsTreeGoes(GameTestHelper helper) {
+        BlockPos post = FOOT.east();
+        List<Runnable> builds = List.of(() -> helper.setBlock(post.above(), Blocks.OAK_PLANKS), () -> helper.setBlock(post.above(), Blocks.COBBLESTONE),
+                () -> helper.setBlock(post, Blocks.STRIPPED_OAK_LOG), () -> helper.setBlock(post.south(), Blocks.BIRCH_LOG));
+        var sequence = helper.startSequence();
+        for (int number = 0; number <= builds.size(); number++) {
+            int build = number;
+            sequence.thenExecuteAfter(1, () -> {
+                for (int up = 0; up < 5; up++) {
+                    helper.setBlock(FOOT.above(up), Blocks.OAK_LOG);
+                }
+                helper.setBlock(FOOT.below(), Blocks.DIRT);
+                helper.setBlock(post, Blocks.OAK_LOG);
+                leavesOn(helper, FOOT.above(4));
+                if (build < builds.size()) {
+                    builds.get(build).run();
+                }
+                int others = standing(helper, true).size() - 5;
+                breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
+                helper.assertValueEqual(standing(helper, true).size(), build < builds.size() ? others : 0,
+                        "logs that stand with " + (build < builds.size() ? "build " + build : "nothing built") + " at the log beside the trunk");
+                for (BlockPos pos : BlockPos.betweenClosed(FOOT.offset(-1, 0, -1), FOOT.offset(2, 5, 2))) {
+                    helper.setBlock(pos, Blocks.AIR);
+                }
+                sweep(helper);
+            });
         }
         sequence.thenSucceed();
     }

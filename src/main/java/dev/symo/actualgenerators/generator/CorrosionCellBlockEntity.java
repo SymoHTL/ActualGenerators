@@ -20,13 +20,14 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.DataMapHooks;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 /**
  * A galvanic pile that drives copper up the oxidation ladder and harvests the reaction.
@@ -237,9 +238,9 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spill(level, pos, processing);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        take(processing, to);
     }
 
     // ------------------------------------------------------------------ menu
@@ -263,8 +264,8 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        loadSlots(tag, KEY_INPUT, inputs, registries);
-        loadSlots(tag, KEY_OUTPUT, outputs, registries);
+        OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
+        OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         progress = tag.getInt(KEY_PROGRESS);
     }

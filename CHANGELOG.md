@@ -38,7 +38,7 @@ guide is in English.
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
   Silk Touch or Fortune book), the **Pump** (draws from a pool that never runs dry and leaves it, or
   drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
-  tick, fells whole trees and replants them) and the **Arc Pylon** (arcs that jump from mob to mob,
+  tick, fells whole trees, mangroves on their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
   mobs, everything or players only). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster.

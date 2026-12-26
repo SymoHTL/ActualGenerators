@@ -685,8 +685,22 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super.applyImplicitComponents(input);
         Long carried = input.get(ModDataComponents.NEXT_SEED.get());
         if (carried != null) {
-            nextSeedAt = level == null ? carried
-                    : Math.min(carried, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+            nextSeedAt = carried;
+            holdTimesToNow();
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        holdTimesToNow();
+    }
+
+    /** No time it was saved with is farther away than its whole wait: the clock may have been set back since, or be another world's. */
+    private void holdTimesToNow() {
+        if (level != null) {
+            nextSeedAt = Math.min(nextSeedAt, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+            stormUntil = Math.min(stormUntil, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000));
         }
     }
 
@@ -710,6 +724,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super.loadAdditional(tag, registries);
         nextSeedAt = tag.getLong(KEY_NEXT_SEED);
         stormUntil = tag.getLong(KEY_STORM);
+        holdTimesToNow();
         lastSignal = tag.getBoolean(KEY_LAST_SIGNAL);
         if (tag.contains(KEY_SEED_MODE)) {
             try {

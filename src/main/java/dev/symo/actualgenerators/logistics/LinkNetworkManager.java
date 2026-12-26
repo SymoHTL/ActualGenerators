@@ -2229,6 +2229,20 @@ public class LinkNetworkManager extends SavedData {
             return unitCost <= 0 ? Long.MAX_VALUE : available / unitCost;
         }
 
+        /** The same for a thing that is priced by the thousand: a fluid, a chemical. */
+        public long affordsThousandths(long costOfThousand) {
+            return thousandths(available, costOfThousand);
+        }
+
+        /** Without a number on the way that is past what a long holds: a bank of racks holds more FE than a thousandth of it. */
+        public static long thousandths(long available, long costOfThousand) {
+            if (costOfThousand <= 0) {
+                return Long.MAX_VALUE;
+            }
+            long thousands = available / costOfThousand;
+            return thousands >= Long.MAX_VALUE / 1000 - 1 ? Long.MAX_VALUE : thousands * 1000 + available % costOfThousand * 1000 / costOfThousand;
+        }
+
         /** Takes the FE out of the injectors, nearest the front of the list first. */
         public void spend(long fe) {
             long left = Math.min(fe, available);

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -20,7 +21,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,6 +28,8 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 /**
  * Catches falling blocks and keeps both halves of the impact: the energy and the block.
@@ -231,9 +233,9 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spillAll(level, pos, outputs);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(outputs, to);
     }
 
     // ------------------------------------------------------------------ menu
@@ -257,9 +259,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_OUTPUT)) {
-            outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
-        }
+        OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         lastImpactEnergy = tag.getInt(KEY_LAST_ENERGY);
         lastFallDistance = tag.getInt(KEY_LAST_DISTANCE);
         warmTicks = tag.getInt(KEY_WARM_TICKS);

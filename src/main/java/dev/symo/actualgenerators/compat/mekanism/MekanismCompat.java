@@ -102,7 +102,7 @@ public final class MekanismCompat implements Chemicals.Source {
     }
 
     /** What Mekanism hands out behind a face, in the pads' words. */
-    private record Tanks(IChemicalHandler handler) implements ChemicalStore {
+    private record Tanks(@Override IChemicalHandler handler) implements ChemicalStore {
         @Override
         public int tanks() {
             return handler.getChemicalTanks();

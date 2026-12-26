@@ -1,11 +1,10 @@
 package dev.symo.actualgenerators.logistics;
 
-import com.mojang.logging.LogUtils;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import it.unimi.dsi.fastutil.longs.LongSet;
-import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import com.mojang.logging.LogUtils;
+import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +18,10 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -89,7 +91,7 @@ public final class LinkTransfer {
                 // Priced by the bucket and charged by the millibucket, rounded up, so a trickle is
                 // not free; never past what was affordable, since carried is at most affordable.
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
-                long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
+                long affordable = power.affordsThousandths(fee);
                 int budget = clampToInt(Math.min(link.amount(), affordable));
                 int carried = moveFluid(link, distribution, fluids, receivers, channel, budget, traffic);
                 power.spend(Math.ceilDiv((long) carried * fee, 1000L));
@@ -102,7 +104,7 @@ public final class LinkTransfer {
                 }
                 // A fluid's price, charged the way a fluid's is.
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
-                long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
+                long affordable = power.affordsThousandths(fee);
                 long carried = moveChemical(link, distribution, chemicals, receivers, channel,
                         Math.min(link.amount(), affordable), link.delayTicks(), traffic);
                 power.spend(Math.ceilDiv(carried * fee, 1000L));
@@ -161,6 +163,7 @@ public final class LinkTransfer {
         // controller (review, 2026-12-12).
         Stock sourceStock = null;
         Stock[] targetStock = null;
+        TargetStocks targetStocks = null;
         // What this send has carried of the items whose filter entry holds a send to an Amount.
         Stock sent = null;
 
@@ -205,7 +208,7 @@ public final class LinkTransfer {
                     IItemHandler handler = receiver.targetItems();
                     int arrived = REFUSED;
                     PadChannel link = null;
-                    if (handler != null && !SystemItems.areOne(source, handler)) {
+                    if (handler != null && !OneStore.areOne(source, handler, slot)) {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // Only Out is held to an Amount and a tier: a receiver takes what the send
                         // carries, up to its filter and its Keep.
@@ -217,9 +220,10 @@ public final class LinkTransfer {
                             if (keep > 0) {
                                 if (targetStock == null) {
                                     targetStock = new Stock[receivers.size()];
+                                    targetStocks = new TargetStocks();
                                 }
                                 if (targetStock[index] == null) {
-                                    targetStock[index] = Stock.of(handler);
+                                    targetStock[index] = receivers.size() == 1 ? Stock.of(handler) : targetStocks.of(receiver, handler);
                                 }
                                 room = PadChannel.roomUnder(keep, targetStock[index].of(probe));
                             }
@@ -279,6 +283,38 @@ public final class LinkTransfer {
     }
 
     /**
+     * One count for each store a send fills up to a Keep: two pads on one block, or on the two halves of a
+     * chest, that each counted for themselves filled it to twice what either of them keeps. A furnace shows
+     * another slot on its top than on its side, and what is in one of them is not in the other: only two
+     * that show the same slots share a count.
+     */
+    private static final class TargetStocks {
+        private final Map<GlobalPos, List<Stock>> byPlace = new HashMap<>();
+        private final Map<Object, List<Stock>> byStore = new IdentityHashMap<>();
+
+        Stock of(PadFace receiver, IItemHandler handler) {
+            ItemStack held = OneStore.heldBy(handler);
+            List<Stock> here = byPlace.computeIfAbsent(OneStore.placeOf(receiver), none -> new ArrayList<>(2));
+            List<Stock> there = byStore.computeIfAbsent(held == null ? handler : held, none -> new ArrayList<>(2));
+            Stock stock = sharedBy(here, handler);
+            stock = stock == null ? sharedBy(there, handler) : stock;
+            stock = stock == null ? Stock.of(handler) : stock;
+            here.add(stock);
+            there.add(stock);
+            return stock;
+        }
+
+        private static @Nullable Stock sharedBy(List<Stock> counted, IItemHandler handler) {
+            for (Stock stock : counted) {
+                if (stock.shown != null && OneStore.showTheSame(stock.shown, handler)) {
+                    return stock;
+                }
+            }
+            return null;
+        }
+    }
+
+    /**
      * What a block held of every item when a send first counted it, kept current with what the
      * send moved in or out: one walk of the block a send.
      */
@@ -287,20 +323,23 @@ public final class LinkTransfer {
                 new Object2LongOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
         /** A system knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
         private final @Nullable SystemStore system;
+        /** The slots it was counted from. */
+        private final @Nullable IItemHandler shown;
 
-        private Stock(@Nullable SystemStore system) {
+        private Stock(@Nullable SystemStore system, @Nullable IItemHandler shown) {
             this.system = system;
+            this.shown = shown;
         }
 
         static Stock empty() {
-            return new Stock(null);
+            return new Stock(null, null);
         }
 
         static Stock of(IItemHandler handler) {
             if (handler instanceof SystemItems whole) {
-                return new Stock(whole.system());
+                return new Stock(whole.system(), handler);
             }
-            Stock stock = new Stock(null);
+            Stock stock = new Stock(null, handler);
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack inSlot = handler.getStackInSlot(slot);
                 if (!inSlot.isEmpty()) {
@@ -581,7 +620,7 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
-            if (handler == null || SystemFluids.areOne(source, handler)) {
+            if (handler == null || OneStore.areOne(source, handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -699,7 +738,7 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             ChemicalStore store = receiver.targetChemicals();
-            if (store == null || SystemChemicals.areOne(source, store)) {
+            if (store == null || OneStore.areOne(source, store)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
@@ -784,7 +823,7 @@ public final class LinkTransfer {
 
         for (int index = turns.next(shared); index >= 0; index = turns.next(shared - carried)) {
             IEnergyStorage handler = receivers.get(index).targetEnergy();
-            if (handler == null || !handler.canReceive()) {
+            if (handler == null || !handler.canReceive() || OneStore.areOne(source, handler)) {
                 continue;
             }
             // The share and nothing else: a receiving pad's own Amount held an untiered pad on
@@ -864,7 +903,7 @@ public final class LinkTransfer {
         }
         ItemStack remaining = stack.copy();
         Turns turns = new Turns(distribution, receivers, TransferKind.ITEM);
-        LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
+        OneStore.Asked asked = simulate && receivers.size() > 1 ? new OneStore.Asked() : null;
         for (int index = turns.next(remaining.getCount()); index >= 0; index = turns.next(remaining.getCount())) {
             PadFace receiver = receivers.get(index);
             IItemHandler handler = receiver.targetItems();
@@ -878,7 +917,7 @@ public final class LinkTransfer {
             int due = (int) Math.min(turns.share(), remaining.getCount());
             int promised = simulate ? (int) turns.took() : 0;
             int offered = Math.min(due, link.acceptableCount(remaining, handler) - promised);
-            if (offered <= 0 || askedBefore(asked, receiver, turns)) {
+            if (offered <= 0 || asked != null && turns.took() == 0 && asked.before(receiver, handler)) {
                 continue;
             }
             ItemStack refused = simulate
@@ -934,7 +973,7 @@ public final class LinkTransfer {
         int remaining = fluid.getAmount();
         int carried = 0;
         Turns turns = new Turns(distribution, receivers, TransferKind.FLUID);
-        LongSet asked = action.simulate() && receivers.size() > 1 ? new LongOpenHashSet() : null;
+        OneStore.Asked asked = action.simulate() && receivers.size() > 1 ? new OneStore.Asked() : null;
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
@@ -948,7 +987,7 @@ public final class LinkTransfer {
             int due = (int) Math.min(turns.share(), remaining);
             int promised = action.simulate() ? (int) turns.took() : 0;
             int offered = Math.min(due, link.acceptableAmount(fluid, handler) - promised);
-            if (offered <= 0 || askedBefore(asked, receiver, turns)) {
+            if (offered <= 0 || asked != null && turns.took() == 0 && asked.before(receiver, handler)) {
                 continue;
             }
             int accepted = Math.max(0, handler.fill(fluid.copyWithAmount(promised + offered), action) - promised);
@@ -972,7 +1011,7 @@ public final class LinkTransfer {
         }
         long remaining = amount;
         Turns turns = new Turns(distribution, receivers, TransferKind.CHEMICAL);
-        LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
+        OneStore.Asked asked = simulate && receivers.size() > 1 ? new OneStore.Asked() : null;
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             ChemicalStore store = receiver.targetChemicals();
@@ -989,7 +1028,7 @@ public final class LinkTransfer {
             if (!simulate && turns.took() > 0) {
                 offered = Math.min(offered, callsLeft(store.insert(chemical, Long.MAX_VALUE, true), 1, turns.took()));
             }
-            if (offered <= 0 || askedBefore(asked, receiver, turns)) {
+            if (offered <= 0 || asked != null && turns.took() == 0 && asked.before(receiver, store)) {
                 continue;
             }
             long accepted = Math.max(0, store.insert(chemical, promised + offered, simulate) - promised);
@@ -1010,11 +1049,11 @@ public final class LinkTransfer {
         int remaining = amount;
         int carried = 0;
         Turns turns = new Turns(distribution, receivers, TransferKind.ENERGY);
-        LongSet asked = simulate && receivers.size() > 1 ? new LongOpenHashSet() : null;
+        OneStore.Asked asked = simulate && receivers.size() > 1 ? new OneStore.Asked() : null;
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             IEnergyStorage handler = receiver.targetEnergy();
-            if (handler == null || !handler.canReceive() || askedBefore(asked, receiver, turns)) {
+            if (handler == null || !handler.canReceive() || asked != null && turns.took() == 0 && asked.before(receiver, handler)) {
                 continue;
             }
             int due = (int) Math.min(turns.share(), remaining);
@@ -1028,21 +1067,5 @@ public final class LinkTransfer {
             carried += accepted;
         }
         return carried;
-    }
-
-    // ------------------------------------------------------------------ shared
-
-    /**
-     * Whether a simulated push has had this block's answer through another pad already: nothing is put
-     * in between two simulated calls, so two of them would count the same room twice. A pad an even
-     * split comes back to is asked for the whole of what it was promised, and answers for that.
-     */
-    private static boolean askedBefore(@Nullable LongSet asked, PadFace receiver, Turns turns) {
-        if (asked == null || turns.took() != 0) {
-            return false;
-        }
-        // Two ways into one system are one store to put into, wherever they stand.
-        SystemStore system = receiver.targetSystem();
-        return !asked.add(system == null ? receiver.targetPos().asLong() : System.identityHashCode(system.identity()));
     }
 }

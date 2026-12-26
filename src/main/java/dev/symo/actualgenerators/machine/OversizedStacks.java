@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.util.function.Consumer;
 
@@ -23,6 +24,9 @@ import java.util.function.Consumer;
  * ({@code checkStacksAreSavedOneWay} in {@code build.gradle}).
  */
 public final class OversizedStacks {
+    /** NeoForge's own name for the number of slots. */
+    private static final String KEY_SIZE = "Size";
+    private static final int MOST_SLOTS = 256;
     private static final String KEY_ITEM = "Item";
     private static final String KEY_COUNT = "Count";
     /** The shape vanilla writes carries the item's own id inline. */
@@ -77,6 +81,28 @@ public final class OversizedStacks {
                     into.accept(stack);
                 }
             }
+        }
+    }
+
+    /**
+     * Reads slots back, where the save has them: a machine from before it had them keeps empty ones. The
+     * saved number of slots counts only upwards, for a hatch whose config had more of them. A machine asks for
+     * its own slots by number, and one fewer than it has, out of a command or another mod's hands, was a crash.
+     */
+    public static void load(CompoundTag tag, String key, ItemStackHandler slots, HolderLookup.Provider registries) {
+        load(tag, key, slots, registries, slots.getSlots());
+    }
+
+    /** The same for slots that say themselves where a save with fewer of them had each stack. */
+    public static void loadNarrower(CompoundTag tag, String key, ItemStackHandler slots, HolderLookup.Provider registries) {
+        load(tag, key, slots, registries, 0);
+    }
+
+    private static void load(CompoundTag tag, String key, ItemStackHandler slots, HolderLookup.Provider registries, int fewest) {
+        if (tag.contains(key, Tag.TAG_COMPOUND)) {
+            CompoundTag saved = tag.getCompound(key).copy();
+            saved.putInt(KEY_SIZE, Math.clamp(saved.getInt(KEY_SIZE), fewest, Math.max(slots.getSlots(), MOST_SLOTS)));
+            slots.deserializeNBT(registries, saved);
         }
     }
 }
