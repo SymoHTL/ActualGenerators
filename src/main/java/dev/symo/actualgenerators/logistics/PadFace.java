@@ -112,6 +112,7 @@ public class PadFace {
     private static final String KEY_SERVED = "Served";
     private static final String KEY_PAUSED = "Paused";
     private static final String KEY_POWERED = "Powered";
+    private static final String KEY_SIGNAL_OWED = "SignalOwed";
     /** In the tag a client is sent and never in a save: {@link #saveForClients}. */
     private static final String KEY_LOOK = "Look";
 
@@ -148,6 +149,8 @@ public class PadFace {
 
     /** The redstone level this pad puts into the block behind it: the highest channel it receives on. */
     private int signalOut;
+    /** The blocks around have not been told of that level yet: some of them were in a chunk that was away. */
+    private boolean signalOwed;
     /** The pad's label. Every pad with the same label on the same network is set up the same; see {@link LinkNetworkManager#publish}. */
     private String label = "";
     /**
@@ -775,7 +778,7 @@ public class PadFace {
     /**
      * The network's word on what this pad emits. The neighbours are told the way a lever tells
      * them: the pad's own, and those of the block the pad is on, so a lamp behind a powered
-     * stone hears it too.
+     * stone hears it too. At the edge of what is loaded they are told later ({@link #tellOfSignal}).
      *
      * @return whether it changed
      */
@@ -785,12 +788,27 @@ public class PadFace {
             return false;
         }
         signalOut = clamped;
+        signalOwed = true;
         host.setChanged();
-        if (level() instanceof ServerLevel serverLevel) {
-            serverLevel.updateNeighborsAt(hostPos(), ModBlocks.LOGIC_PAD.get());
-            serverLevel.updateNeighborsAt(targetPos(), ModBlocks.LOGIC_PAD.get());
-        }
+        tellOfSignal();
         return true;
+    }
+
+    /**
+     * Tells the blocks around of a level they have not heard of, or has the block's tick do it: that
+     * one runs when everything around is there, and a save keeps that it is owed.
+     */
+    void tellOfSignal() {
+        if (!signalOwed || !(level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        Block pad = ModBlocks.LOGIC_PAD.get();
+        if (LiveChunks.tellAround(serverLevel, hostPos(), pad) && LiveChunks.tellAround(serverLevel, targetPos(), pad)) {
+            signalOwed = false;
+            host.setChanged();
+        } else {
+            serverLevel.scheduleTick(hostPos(), pad, 1);
+        }
     }
 
     /**
@@ -951,6 +969,8 @@ public class PadFace {
             return;
         }
         this.powered = powered;
+        // The lever may stand in the chunk next to this one, and nothing else here changes with it.
+        host.setChanged();
         if (networkId == null || !(level() instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -1252,6 +1272,9 @@ public class PadFace {
         if (signalOut != 0) {
             tag.putByte(KEY_SIGNAL_OUT, (byte) signalOut);
         }
+        if (signalOwed) {
+            tag.putBoolean(KEY_SIGNAL_OWED, true);
+        }
         if (!label.isEmpty()) {
             tag.putString(KEY_LABEL, label);
         }
@@ -1306,6 +1329,7 @@ public class PadFace {
         networkId = tag.hasUUID(KEY_NETWORK) ? tag.getUUID(KEY_NETWORK) : null;
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
         signalOut = Math.clamp(tag.getByte(KEY_SIGNAL_OUT), 0, 15);
+        signalOwed = tag.getBoolean(KEY_SIGNAL_OWED);
         label = LinkNetworkManager.cleanLabel(tag.getString(KEY_LABEL));
         // A block that is no longer registered reads as unknown, and unknown is looked at again.
         ResourceLocation hostId = ResourceLocation.tryParse(tag.getString(KEY_HOST));

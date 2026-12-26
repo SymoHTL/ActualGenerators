@@ -6,6 +6,8 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -142,6 +144,14 @@ public class HatchBlock extends BaseEntityBlock {
                 hatch.setPowered(level.hasNeighborSignal(pos));
             }
             MultiblockControllerBlockEntity.shellChanged(level, pos);
+        }
+    }
+
+    /** The word to the blocks around that {@link HatchBlockEntity#emit} could not give: some of them were in a chunk that was away. */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            hatch.tellOfSignal(level);
         }
     }
 

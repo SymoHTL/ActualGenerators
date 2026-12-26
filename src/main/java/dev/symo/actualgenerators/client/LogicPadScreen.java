@@ -817,6 +817,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
     private void sendLabel(String label, boolean push) {
         PacketDistributor.sendToServer(new SetPadLabelPayload(menu.containerId, label, push));
+        menu.labelGiven(label);
         closeEditor();
     }
 

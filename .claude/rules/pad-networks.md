@@ -41,9 +41,15 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
 - **A chunk that is only still in memory is not there** (`LiveChunks.isThere`, `followChunks`): nothing in it ticks and
   nothing moved there is sure to be saved, though `isLoaded` says yes. Its pads and injectors stop with it and are looked
   at again when it comes back. The block a pad sits on can be in such a chunk while the pad is not: then the pad is away
-  too (`PadFace.hostIsThere`). Whether a place is there is asked of `LiveChunks` alone, never of the level. Gates:
+  too (`PadFace.hostIsThere`). Nor does a network work in the last ring of loaded chunks (`LiveChunks.isInside`): a chest
+  filled there loads the chunk beyond. Whether a place is there is asked of `LiveChunks` alone, never of the level. Gates:
   `PadHardeningTests.aChunkThatOnlyStaysInMemoryIsNotWorkedIn`, `PadStateTests.aPadOnABlockThatOnlyStaysInMemoryMovesNothing`,
-  `checkChunksAreAskedOneWay`.
+  `aSendAtTheEdgeOfTheLoadedWorldLoadsNothing`, `checkChunksAreAskedOneWay`.
+- **A redstone level is set at once, and told where everything around is there** (`LiveChunks.tellAround`, `tellOfSignal`;
+  a hatch the same): vanilla's word to the neighbours loads the chunk beyond the edge. What is owed is saved and said on a
+  block tick. Gates: `PadStateTests.aSignalAtTheEdgeOfTheLoadedWorldLoadsNothing`,
+  `aHatchesSignalAtTheEdgeOfTheLoadedWorldLoadsNothing`, and the
+  build check `checkChunksAreAskedOneWay`.
 - **A network keeps only what says it is on it**: a pad or an injector loaded back with another network's id is dropped from
   the old list (`loadedPads`, `loadedInjectors`), and a wake during a pass is a pass on the next tick, never lost. Gates in
   `PadStateTests`: `aPadThatCameBackOnAnotherNetworkIsOnThatOneAlone`, `aLevelGoesOnOverASecondChannelAtOnce`,

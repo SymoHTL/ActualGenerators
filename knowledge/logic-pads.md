@@ -511,7 +511,9 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
       the client ctor reads it). Picking or typing a label the network KNOWS asks which way
       (`LABEL_CAPTION` names it, `LABEL_PULL_BUTTON` "Take its settings" / `LABEL_PUSH_BUTTON`
       "Push mine to it" → `SetPadLabelPayload.push`); an unknown label takes this pad's settings;
-      empty takes the label off. **The list is a POPOVER that owns the window while it is up**
+      empty takes the label off; the pad's own label again closes the box and sends nothing, by Enter as by a
+      click on its row (until 2026-12-26 Enter pushed this pad's settings onto every pad of the label, unasked).
+      **The list is a POPOVER that owns the window while it is up**
       (`LogicPadScreen.drawLabelList`, `popoverPanel`): its own `Chrome.panel` over the palette,
       the hovered row lit in ACCENT with a SELECTED_EDGE frame, no tooltip from anything under
       it (`render` returns after drawing it), and a click anywhere but a row, an answer or the

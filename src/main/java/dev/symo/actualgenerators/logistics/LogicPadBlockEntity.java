@@ -242,6 +242,22 @@ public class LogicPadBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Has the chunk saved and tells nobody: no comparator reads a pad, and the game's word to them looks two blocks
+     * on, past the edge of what is loaded.
+     */
+    @Override
+    public void setChanged() {
+        if (level != null) {
+            level.blockEntityChanged(worldPosition);
+        }
+    }
+
+    /** The blocks around that have not heard of a pad's redstone yet hear of it now. */
+    void tellOfSignals() {
+        faces.values().forEach(PadFace::tellOfSignal);
+    }
+
     /** Anything that could give a sleeping network something to do says so, for every pad. */
     public void wakeNetworks() {
         faces.values().forEach(PadFace::wakeNetwork);

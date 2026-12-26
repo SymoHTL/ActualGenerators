@@ -72,6 +72,8 @@ of s slots that is h x s steps a count where it was up to h x h x s.
 | A network's list | pads of a chunk that went and came back between two passes were missing until something else woke the network | what a pass left out is looked for by the next |
 | A pass | a wake that came during the pass was written over by the pass's own "next at" | the network runs again on the next tick |
 | Redstone | the level a pad last read was not saved, and was read only at the next change beside it | saved, and read when it loads |
+| A network at the edge of what is loaded | a chest it filled told the comparators beside it, two blocks on through a wall, and that loaded the chunk beyond at every send | it works in no chunk of the last ring, where the game ticks no machine either |
+| Redstone out | telling the blocks around a pad or a redstone hatch read them, and at the edge of what is loaded that loaded the chunk beyond, at every beat of a clock | told when everything around is there; the level itself is set at once |
 | Delay | a shorter Delay waited out the old one first | counts from the last send |
 | An injector | pasted with its data it was linked, and on no network's list | it signs on like a pad |
 | AE2 patterns | a pad out of its network's reach held up the pads that were in it | only a pad in reach takes a pattern |
@@ -79,7 +81,9 @@ of s slots that is h x s steps a count where it was up to h x h x s.
 | The picker | a press sent a row number: on a list that had moved on it met another network | a press names the list it was made on |
 | The picker, the overview | stayed open after the pad or injector they were opened at was gone | close with it |
 | A Filter in the off hand | an entry the server turned down went on being shown | sent again |
-| A typed label | one this window did not know took the settings over the pads that wore it | takes them for this pad alone. HAZARD: client only, no gate |
+| A typed label | one this window did not know took the settings over the pads that wore it | takes the label's settings for this pad alone. HAZARD: client only, no gate |
+| A typed label | given twice in one window it was new to it both times, and what was set in between was put back unasked | the window knows what was given in it, and asks which way |
+| The overview | could show a pad that is on another network by now, with its label and channels | only the network's own |
 
 By design a pad does not hear another pad's redstone: `LogicPadBlockEntity` mutes them all while one of them reads, or two
 pads beside each other would hold each other on for good.

@@ -12,6 +12,8 @@ import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
@@ -37,8 +39,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -361,6 +365,8 @@ public final class PadStateTests {
         UUID other = manager.create("Another", helper.getLevel().dimension(), null);
         Saves.reload(helper, at.south(), saved -> saved.getList("Faces", Tag.TAG_COMPOUND).getCompound(0).putUUID("Network", other));
         helper.assertValueEqual(face(helper, at.south()).networkId(), other, "the rig: the network the pad is on now");
+        helper.assertTrue(manager.overviewPad(network, face(helper, at.south()).ref()) == null,
+                "the overview of the network the pad was on shows the pad of another one");
         helper.startSequence()
                 .thenExecuteAfter(2, () -> {
                     // The overview looks the pads up again, and what is no longer the network's goes off its record.
@@ -493,7 +499,183 @@ public final class PadStateTests {
                 .thenSucceed();
     }
 
+    /**
+     * Telling the blocks around a pad of its redstone reads them, and reading a block loads its chunk: a clock on a
+     * channel loaded the chunk beyond the edge of the world that is there at every beat, and a pad that left its
+     * network did it once. The blocks hear of it when everything around them is back.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aSignalAtTheEdgeOfTheLoadedWorldLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LinkNetworkManager manager = manager(helper);
+        HeldChunks chunk = new HeldChunks(helper, -71_400, -71_200);
+        BlockPos besideThePad = chunk.at(14, 101, 4);
+        BlockPos besideTheBlock = chunk.at(15, 101, 4);
+        PadFace[] pad = new PadFace[1];
+        UUID[] network = new UUID[1];
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    level.setBlock(chunk.at(15, 100, 4), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(besideThePad, Blocks.REDSTONE_LAMP.defaultBlockState(), Block.UPDATE_ALL);
+                    level.setBlock(besideTheBlock, Blocks.REDSTONE_LAMP.defaultBlockState(), Block.UPDATE_ALL);
+                    pad[0] = padAt(level, chunk.at(14, 100, 4), Direction.EAST);
+                    network[0] = manager.join(pad[0], null);
+                    chunk.hold(HeldChunks.ALONE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the chunk beyond is away"))
+                .thenExecute(() -> {
+                    pad[0].setSignalOut(15);
+                    helper.assertTrue(!chunk.isNextThere(), "a level put out at the edge loaded the chunk beyond");
+                    manager.leave(pad[0]);
+                    helper.assertValueEqual(pad[0].signalOut(), 0, "the level of a pad that left its network");
+                    helper.assertTrue(!chunk.isNextThere(), "a pad that left its network at the edge loaded the chunk beyond");
+                    pad[0].setSignalOut(15);
+                    chunk.hold(HeldChunks.TICKED);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(isLit(level, besideThePad), "the lamp beside the pad hears of the level when the chunk beyond is back"))
+                .thenWaitUntil(() -> helper.assertTrue(isLit(level, besideTheBlock), "the lamp beside the block hears of the level when the chunk beyond is back"))
+                .thenExecute(chunk::letGo)
+                .thenSucceed();
+    }
+
+    /**
+     * What a container holds is told to the comparators beside it, two blocks on through a solid one, and a chunk at
+     * the edge of what is loaded has nothing there to read: every send into a chest by a wall loaded the chunk
+     * beyond on the spot, over and over. In the last chunks a network does not work.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aSendAtTheEdgeOfTheLoadedWorldLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = testPlayer(helper);
+        LinkNetworkManager manager = manager(helper);
+        HeldChunks chunk = new HeldChunks(helper, -71_400, -71_300);
+        Container[] barrels = new Container[2];
+        UUID[] network = new UUID[1];
+        int[] before = new int[1];
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    network[0] = manager.create("At the edge", level.dimension(), owner);
+                    level.setBlock(chunk.at(15, 100, 4), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                    barrels[0] = barrelAt(level, chunk.at(8, 100, 4));
+                    barrels[1] = barrelAt(level, chunk.at(14, 100, 4));
+                    PadFace from = padAt(level, chunk.at(7, 100, 4), Direction.EAST);
+                    PadFace to = padAt(level, chunk.at(13, 100, 4), Direction.EAST);
+                    manager.join(from, network[0]);
+                    manager.join(to, network[0]);
+                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
+                    from.link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                    from.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    to.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                    BlockPos at = chunk.at(5, 100, 8);
+                    level.setBlock(at, ModBlocks.ENERGY_INJECTOR.get().defaultBlockState(), Block.UPDATE_ALL);
+                    if (!(level.getBlockEntity(at) instanceof EnergyInjectorBlockEntity injector)) {
+                        throw new GameTestAssertException("the rig: no injector far away");
+                    }
+                    injector.energyStorage().setEnergy(injector.energyStorage().capacity());
+                    manager.joinInjector(injector, network[0]);
+                    for (int slot = 0; slot < 27; slot++) {
+                        barrels[0].setItem(slot, new ItemStack(Items.IRON_INGOT, 64));
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertTrue(iron(barrels[1]) > 0, "the network works while both chunks are there"))
+                .thenExecute(() -> chunk.hold(HeldChunks.ALONE))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the chunk beyond is away"))
+                .thenExecute(() -> {
+                    before[0] = iron(barrels[1]);
+                    helper.assertTrue(iron(barrels[0]) > 0, "the rig: something is left to send");
+                })
+                .thenExecuteFor(60, () -> helper.assertTrue(!chunk.isNextThere(), "a send at the edge loaded the chunk beyond"))
+                .thenExecute(() -> chunk.hold(HeldChunks.TICKED))
+                .thenWaitUntil(() -> helper.assertTrue(iron(barrels[1]) > before[0], "the network goes on when the chunk beyond is back"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(iron(barrels[0]) + iron(barrels[1]), 27 * 64, "iron in both barrels");
+                    manager.delete(network[0], owner);
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    /** The same edge, and a hatch of a big multiblock at it. */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aHatchesSignalAtTheEdgeOfTheLoadedWorldLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -71_400, -71_400);
+        BlockPos at = chunk.at(15, 100, 4);
+        BlockPos lamp = chunk.at(14, 100, 4);
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    level.setBlock(at, ModBlocks.REDSTONE_HATCH.get().defaultBlockState(), Block.UPDATE_ALL);
+                    Saves.reload(helper, chunk.of(15, 100, 4), saved -> saved.putInt("Emitted", 15));
+                    level.setBlock(lamp, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true), Block.UPDATE_ALL);
+                    helper.assertTrue(level.hasNeighborSignal(lamp), "the rig: the hatch powers the lamp");
+                    chunk.hold(HeldChunks.ALONE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the chunk beyond is away"))
+                .thenExecute(() -> {
+                    if (!(level.getBlockEntity(at) instanceof HatchBlockEntity hatch)) {
+                        throw new GameTestAssertException("the rig: no hatch far away");
+                    }
+                    hatch.setMode(hatch.mode() == HatchSignal.CONTROL ? HatchSignal.values()[1] : HatchSignal.CONTROL);
+                    helper.assertValueEqual(hatch.emitted(), 0, "the rig: the level of a hatch no controller has");
+                    helper.assertTrue(!chunk.isNextThere(), "a hatch's level at the edge loaded the chunk beyond");
+                    chunk.hold(HeldChunks.TICKED);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!isLit(level, lamp), "the lamp hears of the level when the chunk beyond is back"))
+                .thenExecute(chunk::letGo)
+                .thenSucceed();
+    }
+
+    /** A signal from over the edge of the chunk changes nothing else in it: the pad was saved with the one before, and sent once after a restart. */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void whetherASignalReachesAPadIsWrittenDown(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -71_500, -71_000);
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    barrelAt(level, chunk.at(14, 100, 4));
+                    PadFace pad = padAt(level, chunk.at(15, 100, 4), Direction.WEST);
+                    LevelChunk own = level.getChunkAt(chunk.at(15, 100, 4));
+                    own.setUnsaved(false);
+                    level.setBlock(chunk.at(16, 100, 4), Blocks.REDSTONE_BLOCK.defaultBlockState(), Block.UPDATE_ALL);
+                    helper.assertTrue(pad.isPowered(), "the rig: the signal reaches the pad");
+                    helper.assertTrue(own.isUnsaved(), "the pad's chunk is not to be saved after a signal reached the pad");
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    /** A label given in the window was a new one to it when it was typed again, and what the pad was set to in between was put back unasked. */
+    @GameTest(template = PLATFORM)
+    public static void aLabelGivenInTheWindowIsKnownToIt(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        manager(helper).join(face(helper, at.south()), null);
+        ServerPlayer player = testPlayer(helper);
+        rightClick(helper, player, at.south(), false);
+        LogicPadMenu window = padWindow(helper, player);
+        helper.assertValueEqual(window.labels(), List.of(), "the rig: labels the network knows");
+        for (String each : List.of("Ore", "  ", "alloys", "Ore ", "")) {
+            window.labelGiven(each);
+        }
+        helper.assertValueEqual(window.labels(), List.of("alloys", "Ore"), "labels the window knows after two were given in it");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ rigs
+
+    private static boolean isLit(ServerLevel level, BlockPos lamp) {
+        BlockState state = level.getBlockState(lamp);
+        return state.is(Blocks.REDSTONE_LAMP) && state.getValue(RedstoneLampBlock.LIT);
+    }
 
     /** How many pads of a network are there right now. */
     private static int loaded(LinkNetworkManager manager, UUID network) {

@@ -713,16 +713,22 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return emitted;
     }
 
-    /** Sets the level, and tells the neighbours only when it actually changed. */
+    /** Sets the level, and tells the neighbours only when it actually changed. At the edge of what is loaded the block's tick tells them. */
     void emit(int level) {
         if (emitted == level) {
             return;
         }
         emitted = level;
         setChanged();
-        Level world = this.level;
-        if (world != null && !world.isClientSide) {
-            world.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        if (getLevel() instanceof ServerLevel world) {
+            tellOfSignal(world);
+        }
+    }
+
+    void tellOfSignal(ServerLevel world) {
+        Block hatch = getBlockState().getBlock();
+        if (!LiveChunks.tellAround(world, worldPosition, hatch)) {
+            world.scheduleTick(worldPosition, hatch, 1);
         }
     }
 

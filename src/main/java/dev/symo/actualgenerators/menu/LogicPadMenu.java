@@ -54,6 +54,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -464,7 +465,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
     private int channel;
     private TransferKind tab = TransferKind.ITEM;
-    /** The labels the pad's network knew when the window opened, for the label box's list. */
+    /** The labels the pad's network knew when the window opened and those given in it since, for the label box's list. */
     private final List<String> labels;
     /** Client side: the network's channel names, from the opener and then {@link #acceptChannelNames}. */
     private final String[] channelNames = new String[PadFace.CHANNELS];
@@ -528,7 +529,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         super(ModMenus.LOGIC_PAD.get(), containerId);
         this.padBlock = opened.padBlock;
         this.facing = opened.facing;
-        this.labels = opened.labels;
+        this.labels = new ArrayList<>(opened.labels);
         this.afar = opened.afar;
         this.toldSyncs = padBlock.syncs();
         acceptChannelNames(opened.names);
@@ -681,9 +682,21 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return LinkNetworkManager.get(level.getServer()).labels(face.networkId());
     }
 
-    /** The labels the network knew when the window opened, alphabetical. */
+    /** The labels the network knew when the window opened, and those given in it since, alphabetical. */
     public List<String> labels() {
-        return labels;
+        return Collections.unmodifiableList(labels);
+    }
+
+    /**
+     * A label was given in this window: the network knows it from now on. Typed a second time it was still
+     * taken for a new one, and put what this pad was set to in between back without a question.
+     */
+    public void labelGiven(String label) {
+        String clean = LinkNetworkManager.cleanLabel(label);
+        if (!clean.isEmpty() && !labels.contains(clean)) {
+            labels.add(clean);
+            labels.sort(String.CASE_INSENSITIVE_ORDER);
+        }
     }
 
     /**

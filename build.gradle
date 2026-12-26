@@ -493,7 +493,8 @@ tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 // yes to a chunk that is only kept in memory or still being read: what is taken out of one is not
 // saved, and looking into one makes the server read it on the spot. Thirteen places still asked the
 // game (2026-12-26). getChunkNow is the right question, and may be asked anywhere. A place that
-// asks NOTHING before it looks is not seen.
+// asks NOTHING before it looks is not seen. Telling the blocks around a place of its redstone reads
+// them, and what they look at: LiveChunks.tellAround is the one place that does it.
 def checkChunksAreAskedOneWay = tasks.register('checkChunksAreAskedOneWay') {
     def sources = fileTree('src/main/java') {
         include '**/*.java'
@@ -503,7 +504,7 @@ def checkChunksAreAskedOneWay = tasks.register('checkChunksAreAskedOneWay') {
     inputs.files(sources)
     doLast {
         // Not a mod list's isLoaded, and not a config's.
-        def pattern = ~/(?:\.(?:hasChunk|hasChunkAt|hasChunksAt|isAreaLoaded)|(?<!ModList\.get\(\)|SPEC)\.isLoaded)\s*\(/
+        def pattern = ~/(?:\.(?:hasChunk|hasChunkAt|hasChunksAt|isAreaLoaded)|(?<!ModList\.get\(\)|SPEC)\.isLoaded|\.updateNeighborsAt)\s*\(/
         def offenders = []
         def files = 0
         sources.each { file ->
@@ -519,7 +520,7 @@ def checkChunksAreAskedOneWay = tasks.register('checkChunksAreAskedOneWay') {
             throw new GradleException("checkChunksAreAskedOneWay: no source found under src/main/java; nothing was checked")
         }
         if (!offenders.isEmpty()) {
-            throw new GradleException("checkChunksAreAskedOneWay: whether a place is there is asked past machine/LiveChunks:\n  "
+            throw new GradleException("checkChunksAreAskedOneWay: whether a place is there is asked, or the blocks around one are told, past machine/LiveChunks:\n  "
                     + offenders.join('\n  '))
         }
         logger.lifecycle("checkChunksAreAskedOneWay: ${files} sources, every chunk asked for through LiveChunks")
