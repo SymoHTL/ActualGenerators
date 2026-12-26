@@ -23,6 +23,7 @@ import dev.symo.actualgenerators.network.SetPadNumberPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -252,6 +253,24 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         resetArmedUntil = 0;
     }
 
+    /** The box that is being typed in is up again after it, with what was typed. */
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        int typing = editing;
+        String chosen = chosenLabel;
+        TypedText.keep(this, () -> {
+            super.resize(minecraft, width, height);
+            if (typing == EDIT_LABEL) {
+                openLabelEditor();
+            } else if (typing == EDIT_CHANNEL) {
+                openChannelEditor();
+            } else if (typing >= 0) {
+                openEditor(typing);
+            }
+        });
+        chosenLabel = chosen;
+    }
+
     /** No title and no "Inventory": the label box stands where the one would be, the network line where the other was. */
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -261,7 +280,6 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
         graphics.pose().pushPose();

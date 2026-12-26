@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -15,7 +14,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntity> {
     /** How far through the current operation, in thousandths. */
@@ -46,7 +44,7 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
 
     /** Client side: values arrive through the container data sync. */
     public ResonanceCrusherMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, ResonanceCrusherBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -55,13 +53,6 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
                                  ResonanceCrusherBlockEntity machine,
                                  ContainerData data) {
         super(ModMenus.RESONANCE_CRUSHER.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static ResonanceCrusherBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof ResonanceCrusherBlockEntity crusher) {
-            return crusher;
-        }
-        throw new IllegalStateException("no resonance crusher at " + pos);
     }
 
     @Override

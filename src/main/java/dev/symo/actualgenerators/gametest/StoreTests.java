@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.StoreMenu;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
+import dev.symo.actualgenerators.menu.WindowBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -591,9 +592,8 @@ public class StoreTests {
 
     /** What the server sends a client that opens this store's window. */
     private static RegistryFriendlyByteBuf opened(GameTestHelper helper, StoreRigs.Store rig) {
-        rig.at(StoreBlockEntity.class);
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
-        buffer.writeBlockPos(helper.absolutePos(rig.controllerPos()));
+        WindowBlock.write(buffer, rig.at(StoreBlockEntity.class));
         return buffer;
     }
 

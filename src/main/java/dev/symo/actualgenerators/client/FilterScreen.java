@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.network.SetFilterPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
@@ -103,6 +104,11 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         super.init();
         resetArmedUntil = 0;
         refreshEditors();
+    }
+
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        TypedText.keep(this, () -> super.resize(minecraft, width, height));
     }
 
     /** The editors belong to their pages: the item page's data box, the one line of the list pages, the boxes of More. */
@@ -309,7 +315,6 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (page == Page.ITEM && !dataStatus.getString().isEmpty() && over(mouseX, mouseY, FilterMenu.ENTRY_DATA_STATUS)) {
             graphics.renderTooltip(font, font.split(dataStatus, 220), mouseX, mouseY);

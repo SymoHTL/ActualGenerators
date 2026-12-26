@@ -2,22 +2,20 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSites;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.PadSurvey;
 import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.PadAreaPayload;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
@@ -184,6 +182,8 @@ public class PadAreaMenu extends AbstractContainerMenu {
     private final @Nullable ServerPlayer viewer;
     private @Nullable PadRun run;
     private int sinceTold;
+    /** A choice was made that nobody has looked at the box for yet. */
+    private boolean unseen;
 
     public PadAreaMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
         this(containerId, Head.STREAM_CODEC.decode(buffer), State.STREAM_CODEC.decode(buffer), null, null, null, null);
@@ -290,13 +290,16 @@ public class PadAreaMenu extends AbstractContainerMenu {
                 return false;
             }
             run.stop();
-            look(serverPlayer, state.kind, state.sides, state.also, Optional.of(run.tally()));
+            choose(serverPlayer, state.kind, state.sides, state.also, Optional.of(run.tally()));
             return true;
         }
         if (state.running()) {
             return false;
         }
         if (id == BUTTON_PLACE && canPlace() || id == BUTTON_TAKE_OFF && canTakeOff()) {
+            if (!Costly.allows(serverPlayer)) {
+                return false;
+            }
             PadRun.Job job = id == BUTTON_PLACE ? PadRun.Job.PLACE : PadRun.Job.TAKE_OFF;
             // What the window last said may be minutes old: the run goes through what is there now.
             sites.forget();
@@ -312,19 +315,29 @@ public class PadAreaMenu extends AbstractContainerMenu {
             return started != null;
         }
         if (id == BUTTON_ALSO && showsAlso()) {
-            look(serverPlayer, state.kind, state.sides, !state.also, Optional.empty());
+            choose(serverPlayer, state.kind, state.sides, !state.also, Optional.empty());
             return true;
         }
         if (id >= BUTTON_SIDE_BASE && id < BUTTON_SIDE_BASE + Direction.values().length) {
-            look(serverPlayer, state.kind, state.sides ^ 1 << id - BUTTON_SIDE_BASE, state.also, Optional.empty());
+            choose(serverPlayer, state.kind, state.sides ^ 1 << id - BUTTON_SIDE_BASE, state.also, Optional.empty());
             return true;
         }
         int row = id - BUTTON_KIND_BASE;
         if (row >= 0 && row < sites.kinds().size()) {
-            look(serverPlayer, row, state.sides, state.also, Optional.empty());
+            choose(serverPlayer, row, state.sides, state.also, Optional.empty());
             return true;
         }
         return false;
+    }
+
+    /** The box is looked through for what was chosen, at once or, for a client that sends without end, on a later tick. */
+    private void choose(ServerPlayer player, int kind, int sides, boolean also, Optional<PadRun.Tally> run) {
+        unseen = !Costly.allows(player);
+        if (unseen) {
+            state = new State(kind, sides, also, PadSurvey.Result.NOTHING, run);
+        } else {
+            look(player, kind, sides, also, run);
+        }
     }
 
     private void look(ServerPlayer player, int kind, int sides, boolean also, Optional<PadRun.Tally> run) {
@@ -344,6 +357,9 @@ public class PadAreaMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
+        if (viewer != null && unseen) {
+            choose(viewer, state.kind, state.sides, state.also, state.run);
+        }
         if (viewer == null || run == null || !state.running()) {
             return;
         }

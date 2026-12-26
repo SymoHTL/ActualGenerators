@@ -1179,6 +1179,27 @@ public final class GearTests {
 
     // ---- the window
 
+    /**
+     * The window is the tool's the server opened it on: a player who has swapped the slot by the time
+     * the packet is there had a window with fewer slots than the server's, and was thrown out of the
+     * world by the first item it named past the last one.
+     */
+    @GameTest(template = EMPTY)
+    public static void theWindowIsTheToolsWhateverIsInThatSlotByThen(GameTestHelper helper) {
+        for (var tool : ModItems.gear()) {
+            ServerPlayer player = holding(helper, tool.toStack());
+            GearMenu.open(player, player.getInventory().selected);
+            var opened = player.containerMenu;
+            helper.assertTrue(opened instanceof GearMenu, "the rig: a window for " + tool.getId());
+            var packet = new net.minecraft.network.RegistryFriendlyByteBuf(LogicPadTests.openedWith(player).copy(),
+                    helper.getLevel().registryAccess(), net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+            player.getInventory().setItem(player.getInventory().selected, new ItemStack(Items.STICK));
+            helper.assertValueEqual(opened.getType().create(opened.containerId, player.getInventory(), packet).slots.size(),
+                    opened.slots.size(), "slots of the window of " + tool.getId().getPath() + " at a client that holds a stick by then");
+        }
+        helper.succeed();
+    }
+
     /** Crouched and at nothing; a crystal and the modules go in by hand and with a shift-click, and come out again. */
     @GameTest(template = EMPTY)
     public static void theWindowOpensCrouchedAndFitsWhatBelongs(GameTestHelper helper) {

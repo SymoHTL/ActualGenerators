@@ -3626,6 +3626,7 @@ public final class LogicPadTests {
                     return OptionalInt.empty();
                 }
                 RegistryFriendlyByteBuf opening = new RegistryFriendlyByteBuf(Unpooled.buffer(), registryAccess(), ConnectionType.NEOFORGE);
+                provider.writeClientSideData(menu, opening);
                 extraData.accept(opening);
                 OPENED_WITH.put(getUUID(), opening);
                 containerMenu = menu;

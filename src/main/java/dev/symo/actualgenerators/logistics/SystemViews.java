@@ -21,8 +21,10 @@ final class SystemViews {
     private final SystemItems itemsForAPattern;
     private final SystemFluids fluidsIn;
     private final SystemFluids fluidsForAPattern;
+    private final SystemChemicals chemicalsIn;
     private final Out<?>[] itemsOut = new Out<?>[PadFace.CHANNELS];
     private final Out<?>[] fluidsOut = new Out<?>[PadFace.CHANNELS];
+    private final Out<?>[] chemicalsOut = new Out<?>[PadFace.CHANNELS];
     private final Stock[] stocks = new Stock[PadFace.CHANNELS];
 
     SystemViews(SystemStore system) {
@@ -31,6 +33,7 @@ final class SystemViews {
         this.itemsForAPattern = SystemItems.into(system, PATTERN_PARTS);
         this.fluidsIn = SystemFluids.into(system, 1);
         this.fluidsForAPattern = SystemFluids.into(system, PATTERN_PARTS);
+        this.chemicalsIn = SystemChemicals.into(system);
     }
 
     SystemStore system() {
@@ -53,6 +56,10 @@ final class SystemViews {
         return fluidsForAPattern;
     }
 
+    SystemChemicals chemicalsIn() {
+        return chemicalsIn;
+    }
+
     /** The items of the system a channel's filter names, for one send of it. */
     SystemItems itemsOut(int channel, FilterContents filter) {
         return SystemItems.outOf(system, of(itemsOut, channel, filter, system.listed().items(), filter::namesForOut));
@@ -61,6 +68,11 @@ final class SystemViews {
     /** The fluids of the system a channel's filter names, for one send of it. */
     SystemFluids fluidsOut(int channel, FilterContents filter) {
         return SystemFluids.outOf(system, of(fluidsOut, channel, filter, system.listed().fluids(), filter::namesForOut));
+    }
+
+    /** The chemicals of the system a channel's filter names, for one send of it. */
+    SystemChemicals chemicalsOut(int channel, FilterContents filter) {
+        return SystemChemicals.outOf(system, of(chemicalsOut, channel, filter, system.listed().chemicals(), filter::namesForOut));
     }
 
     /**

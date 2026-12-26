@@ -1,0 +1,56 @@
+package dev.symo.actualgenerators.world;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.BlockItemStateProperties;
+import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * A block laid the way a dispenser in the machine's place lays it, with the machine's stand-in as the player. A
+ * dispenser's own context has none, and a block that asks the player where they look takes the server down with it
+ * (Minecraft's Pointed Dripstone does).
+ */
+public final class LaidByAMachine extends DirectionalPlaceContext {
+    private final FakePlayer placer;
+    private final Direction facing;
+
+    private LaidByAMachine(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack) {
+        super(level, pos, facing, stack, Direction.UP);
+        this.placer = placer;
+        this.facing = facing;
+    }
+
+    /** The block of this item as it would stand there; null where it may not. {@code intoAFreeSpot}: only where a hand could lay it. */
+    public static @Nullable BlockState state(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack,
+                                             boolean intoAFreeSpot) {
+        LaidByAMachine context = new LaidByAMachine(level, placer, pos, facing, stack);
+        if (intoAFreeSpot && !context.canPlace()) {
+            return null;
+        }
+        BlockState wanted = ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
+        if (wanted == null) {
+            return null;
+        }
+        wanted = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).apply(wanted);
+        return wanted.canSurvive(level, pos) && level.isUnobstructed(wanted, pos, CollisionContext.empty()) ? wanted : null;
+    }
+
+    @Override
+    public Player getPlayer() {
+        return placer;
+    }
+
+    @Override
+    public Direction getNearestLookingVerticalDirection() {
+        return facing == Direction.UP ? Direction.UP : Direction.DOWN;
+    }
+}

@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
+import static dev.symo.actualgenerators.gametest.ForeignInventories.ACID;
 import static dev.symo.actualgenerators.gametest.ForeignInventories.GAS;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.send;
@@ -120,7 +121,63 @@ public final class SystemStoreTests {
                 .thenSucceed();
     }
 
-    /** Chemicals are no part of what we ask a system for: they go into the interface's own tanks and out of them, as before. */
+    /** A system that keeps chemicals takes and gives them as it does a fluid, past the interface's own tanks; Keep counts all of it. */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aChemicalGoesIntoASystemThatKeepsThemAndComesOutByItsName(GameTestHelper helper) {
+        Flasks flasks = behindAPad(helper, SOURCE, new Flasks(1, 100_000).with(0, GAS, 700));
+        StandInSystem system = new StandInSystem(100_000).with(ACID, 9_000);
+        WayInWithTanks way = behindAPad(helper, NEAR, new WayInWithTanks(system, new Flasks(1, 100_000)));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    send(helper, TransferKind.CHEMICAL);
+                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(500);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(system.holds(GAS) >= 500, "the gas goes into the system, up to what it is to keep"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(system.holds(GAS), 500L, "the gas in the system while it keeps 500 mB");
+                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(0);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(system.holds(GAS), 700L, "all the gas in the system, in mB"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(way.tanks.amountOf(GAS), 0L, "the gas in the interface's own tank, in mB");
+                    turn(helper, TransferKind.CHEMICAL);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(flasks.amountOf(GAS), 0L, "what comes out while no filter names anything, in mB");
+                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(100);
+                    filter(helper, NEAR_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(GAS));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(flasks.amountOf(GAS), 600L, "the gas back where it came from but for the 100 it keeps, in mB"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(system.holds(GAS), 100L, "what the system keeps of the gas, in mB");
+                    helper.assertValueEqual(system.holds(ACID), 9_000L, "the acid the filter does not name, in mB");
+                })
+                .thenSucceed();
+    }
+
+    /** Two ways into one system carry no chemical between them, no more than an item. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aChemicalIsNeverCarriedFromASystemIntoItself(GameTestHelper helper) {
+        StandInSystem system = new StandInSystem(100_000).with(GAS, 5_000);
+        behindAPad(helper, SOURCE, new WayInWithTanks(system, new Flasks(1, 100_000)));
+        behindAPad(helper, NEAR, new WayInWithTanks(system, new Flasks(1, 100_000)));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    send(helper, TransferKind.CHEMICAL);
+                    filter(helper, SOURCE_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(GAS));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(system.listed > 0, "the rig: the pad looked into the system");
+                    helper.assertValueEqual(system.gave, 0, "how often gas went out of the system, only to go back in");
+                })
+                .thenSucceed();
+    }
+
+    /** One that keeps none is no way in for them: they go into the interface's own tanks and out of them. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aChemicalGoesThroughTheInterfacesOwnTanks(GameTestHelper helper) {
         Flasks flasks = behindAPad(helper, SOURCE, new Flasks(1, 100_000).with(0, GAS, 700));

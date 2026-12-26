@@ -90,6 +90,12 @@ public class HatchBlockItem extends BlockItem {
             player.displayClientMessage(Component.translatable("message.actualgenerators.build.refused"), true);
             return InteractionResult.FAIL;
         }
+        // What the hatch carried comes with it, as when it is placed.
+        BlockEntity now = level.getBlockEntity(pos);
+        if (now != null) {
+            now.applyComponentsFromItemStack(stack);
+            now.setChanged();
+        }
         SoundType sound = placed.getSoundType(level, pos, player);
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         if (!player.getAbilities().instabuild) {

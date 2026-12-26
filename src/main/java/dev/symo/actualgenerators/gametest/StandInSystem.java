@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -24,7 +25,10 @@ import java.util.Map;
 final class StandInSystem {
     private final Object2LongLinkedOpenCustomHashMap<ItemStack> items = new Object2LongLinkedOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
     private final Map<FluidType, FluidStack> fluids = new HashMap<>();
+    private final Map<ResourceLocation, Long> chemicals = new LinkedHashMap<>();
     private final long capacity;
+    /** Whether chemicals are kept in it, as an ME system does with an add-on for them. */
+    boolean keepsChemicals;
     boolean on = true;
     /** It holds what it holds and lets none of it out, as Refined Storage's "Insert only". */
     boolean insertOnly;
@@ -47,6 +51,17 @@ final class StandInSystem {
     StandInSystem with(FluidStack fluid) {
         fluids.put(fluid.getFluidType(), fluid);
         return this;
+    }
+
+    /** From here on it keeps chemicals, this one among them. */
+    StandInSystem with(ResourceLocation chemical, long amount) {
+        keepsChemicals = true;
+        chemicals.put(chemical, amount);
+        return this;
+    }
+
+    long holds(ResourceLocation chemical) {
+        return chemicals.getOrDefault(chemical, 0L);
     }
 
     long holds(ItemStack item) {
@@ -129,11 +144,39 @@ final class StandInSystem {
         }
 
         @Override
+        public boolean keepsChemicals() {
+            return system.keepsChemicals;
+        }
+
+        @Override
+        public long insertChemical(ResourceLocation chemical, long amount, boolean simulate) {
+            if (!simulate && system.on) {
+                system.with(chemical, amount + system.holds(chemical));
+            }
+            return system.on ? amount : 0;
+        }
+
+        @Override
+        public long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
+            long out = Math.min(amount, heldOfChemical(chemical));
+            if (!simulate && out > 0) {
+                system.gave++;
+                system.with(chemical, system.holds(chemical) - out);
+            }
+            return out;
+        }
+
+        @Override
+        public long heldOfChemical(ResourceLocation chemical) {
+            return system.on ? system.holds(chemical) : 0;
+        }
+
+        @Override
         public SystemStores.Listing listed() {
             long now = ServerLifecycleHooks.getCurrentServer().getTickCount();
             return SystemStores.listing(system, now, () -> {
                 system.listed++;
-                return new SystemStores.Listing(new ArrayList<>(system.items.keySet()), system.items.values().toLongArray(), new ArrayList<>(system.fluids.values()), now);
+                return new SystemStores.Listing(new ArrayList<>(system.items.keySet()), system.items.values().toLongArray(), new ArrayList<>(system.fluids.values()), new ArrayList<>(system.chemicals.keySet()), now);
             });
         }
 

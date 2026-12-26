@@ -88,6 +88,15 @@ public final class WindowText {
                 panel.x() + 4 + column * FACE, panel.y() + 20 + row * FACE, FACE, FACE);
     }
 
+    /** An item's picture is sixteen wide; in a face's cell it is drawn this wide, so the mode's colour stays round it. */
+    public static final int FACE_PICTURE = 11;
+
+    /** Where the block at a face is drawn: in the middle of the cell's colour. */
+    public static MachineLayout.Box facePicture(MachineLayout.Box panel, RelativeSide side) {
+        return PadWindowText.part(face(panel, side), "picture", 3, 3, FACE_PICTURE, FACE_PICTURE);
+    }
+
+    /** The face's letter, where no block stands at it. */
     public static Line faceLetter(MachineLayout.Box panel, RelativeSide side, boolean blocked) {
         return PadWindowText.line(PadWindowText.part(face(panel, side), "letter", 5, 5, 11, 8),
                 blocked ? Tone.MUTED : Tone.DARK, Component.literal(letter(side)));

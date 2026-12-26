@@ -10,7 +10,6 @@ import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -55,7 +54,7 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
 
     /** Client side: values arrive through the container data sync. */
     public AnnihilationFurnaceMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, AnnihilationFurnaceBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -64,13 +63,6 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
                                     AnnihilationFurnaceBlockEntity machine,
                                     ContainerData data) {
         super(ModMenus.ANNIHILATION_FURNACE.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static AnnihilationFurnaceBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof AnnihilationFurnaceBlockEntity furnace) {
-            return furnace;
-        }
-        throw new IllegalStateException("no annihilation furnace at " + pos);
     }
 
     @Override

@@ -6,8 +6,11 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.LaidByAMachine;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -18,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.EnchantedBookItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -29,6 +33,8 @@ import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
@@ -449,6 +455,72 @@ public final class BlockShifterTests {
                     helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()), 0, "what it took");
                     WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.CLAIMED, "in front of a block that is claimed");
                 })
+                .thenSucceed();
+    }
+
+    /** A bed out of its slots is asked about as both its halves, and refused it is in the slots still. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aBedItsPlacerMayNotSetWholeStaysInItsSlots(GameTestHelper helper) {
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "shifter-bed");
+                    set(WorldMachineRigs.placedBy(helper, placer, ModBlocks.BLOCK_SHIFTER.get(), FLOOR, BlockShifterBlockEntity.class),
+                            "place", 1, Blocks.RED_BED);
+                    shifter(helper).inputHandler().insertItem(0, new ItemStack(Items.RED_BED), false);
+                    over.add(WorldMachineRigs.onPlace(helper, placer, SPOT, event -> event.setCanceled(
+                            event instanceof net.neoforged.neoforge.event.level.BlockEvent.EntityMultiPlaceEvent)));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertBlockPresent(Blocks.AIR, SPOT);
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), 1, "beds in its slots");
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.CLAIMED, "with a bed whose head is claimed");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Every block this game has can be asked how a machine would lay it, facing any way: one that wants to know where
+     * its player looks gets an answer, and the server stays up.
+     */
+    @GameTest(template = ARENA)
+    public static void everyBlockCanBeLaidByAMachine(GameTestHelper helper) {
+        helper.setBlock(SPOT.below(), Blocks.STONE);
+        FakePlayer placer = FakePlayerFactory.getMinecraft(helper.getLevel());
+        List<String> threw = new ArrayList<>();
+        int asked = 0;
+        for (Item item : BuiltInRegistries.ITEM) {
+            ItemStack stack = new ItemStack(item);
+            if (!BlockShifterBlockEntity.mayPlace(stack)) {
+                continue;
+            }
+            asked++;
+            for (Direction facing : Direction.values()) {
+                try {
+                    LaidByAMachine.state(helper.getLevel(), placer, helper.absolutePos(SPOT), facing, stack, true);
+                } catch (RuntimeException e) {
+                    threw.add(BuiltInRegistries.ITEM.getKey(item) + " facing " + facing + ": " + e);
+                    break;
+                }
+            }
+        }
+        helper.assertTrue(asked > 500, "the rig: only " + asked + " blocks were asked");
+        helper.assertTrue(threw.isEmpty(), "blocks no machine can lay: " + threw);
+        helper.succeed();
+    }
+
+    /** Pointed Dripstone asks where its player looks: laid by the machine it stands there, tip up. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aShifterLaysPointedDripstone(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT.below(), Blocks.STONE);
+                    stand(helper, "place", 1, Blocks.POINTED_DRIPSTONE).inputHandler().insertItem(0, new ItemStack(Items.POINTED_DRIPSTONE, 1), false);
+                })
+                .thenWaitUntil(() -> helper.assertBlockPresent(Blocks.POINTED_DRIPSTONE, SPOT))
+                .thenExecute(() -> helper.assertBlockProperty(SPOT, BlockStateProperties.VERTICAL_DIRECTION, Direction.UP))
                 .thenSucceed();
     }
 

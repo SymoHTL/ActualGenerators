@@ -356,6 +356,16 @@ public class PadChannel {
         return !pad.paused() && redstoneMode(action).canRun(pad.isPowered());
     }
 
+    /** Whether a signal reaching the pad, or one that stops, changes what this link may do as it is set. */
+    boolean mindsRedstone() {
+        return !pad.paused() && (insert && minds(PadAction.IN) || extract && minds(PadAction.OUT) || push && minds(PadAction.PUSH));
+    }
+
+    private boolean minds(PadAction action) {
+        RedstoneMode mode = redstoneMode(action);
+        return mode.canRun(true) != mode.canRun(false);
+    }
+
     // ------------------------------------------------------------------ spread
 
     /** How this pad spreads what it sends, or what is pushed into it, across the receivers. */
@@ -536,6 +546,9 @@ public class PadChannel {
     }
 
     static long amountOf(ResourceLocation chemical, ChemicalStore store) {
+        if (store instanceof SystemChemicals whole) {
+            return whole.system().heldOfChemical(chemical);
+        }
         long held = 0;
         for (int tank = 0; tank < store.tanks(); tank++) {
             if (chemical.equals(store.chemicalIn(tank))) {

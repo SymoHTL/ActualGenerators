@@ -1168,6 +1168,7 @@
   "message.actualgenerators.gear.too_little": "%1$s: too little left in the Flux Crystal, it needs %2$s FE",
   "message.actualgenerators.hatch.not_here": "The %s takes no hatch here",
   "message.actualgenerators.hatch.not_this_kind": "The %1$s takes no %2$s",
+  "message.actualgenerators.network.too_many_empty": "Too many networks with nothing on them (%s). Delete some first.",
   "message.actualgenerators.wrench.building": "Not turned: its multiblock is being built",
   "message.actualgenerators.wrench.half_down": "Not turned: half taken down, press Build to finish the resize",
   "message.actualgenerators.wrench.off": "Auto %s off",

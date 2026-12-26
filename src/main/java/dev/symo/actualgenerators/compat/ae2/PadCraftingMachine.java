@@ -52,12 +52,14 @@ final class PadCraftingMachine implements ICraftingMachine {
     /**
      * The last refusal: AE2 asks every pad on a provider in turn for the same pattern, and the
      * pads of one provider are one door, so the answer of the first stands for the rest of the
-     * tick. Server thread only; nothing here holds a level.
+     * tick. A provider that is a part on a cable, or whatever else pushes, is asked through one side
+     * only, and that is part of the question. Server thread only; nothing here holds a level.
      */
     private static @Nullable ResourceKey<Level> refusedIn;
     private static long refusedAt;
     private static long refusedTick = Long.MIN_VALUE;
     private static @Nullable IPatternDetails refusedPattern;
+    private static @Nullable Direction refusedThrough;
 
     PadCraftingMachine(PadFace pad) {
         this.pad = pad;
@@ -83,7 +85,8 @@ final class PadCraftingMachine implements ICraftingMachine {
         }
         BlockPos pusherPos = pad.targetPos();
         long tick = level.getGameTime();
-        if (refusedTick == tick && refusedAt == pusherPos.asLong() && refusedPattern == pattern
+        Direction through = level.getBlockEntity(pusherPos) instanceof PatternProviderLogicHost ? null : pad.direction();
+        if (refusedTick == tick && refusedAt == pusherPos.asLong() && refusedPattern == pattern && refusedThrough == through
                 && level.dimension().equals(refusedIn)) {
             return false;
         }
@@ -95,6 +98,7 @@ final class PadCraftingMachine implements ICraftingMachine {
             refusedAt = pusherPos.asLong();
             refusedTick = tick;
             refusedPattern = pattern;
+            refusedThrough = through;
         }
         return went;
     }

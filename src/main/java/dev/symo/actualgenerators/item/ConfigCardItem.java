@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -106,6 +107,10 @@ public class ConfigCardItem extends Item {
                 feedback(player, "item.actualgenerators.config_card.empty");
                 return InteractionResult.CONSUME;
             }
+            if (player != null && !machine.mayBeSetBy(player)) {
+                player.displayClientMessage(Component.translatable("gui.actualgenerators.link.no_access"), true);
+                return InteractionResult.CONSUME;
+            }
             stored.applyTo(machine);
             feedback(player, "item.actualgenerators.config_card.pasted");
         }
@@ -139,6 +144,9 @@ public class ConfigCardItem extends Item {
             card.set(ModDataComponents.PAD_AREA.get(), new PadArea(here, area.first(), Optional.empty()));
             player.displayClientMessage(Component.translatable("item.actualgenerators.config_card.corner.too_big",
                     Numbers.sent(area.blocksTo(last)), Numbers.sent(PadArea.mostBlocks())).withStyle(ChatFormatting.RED), true);
+            return InteractionResult.CONSUME;
+        }
+        if (!Costly.allows(serverPlayer)) {
             return InteractionResult.CONSUME;
         }
         PadArea whole = new PadArea(here, area.first(), Optional.of(last));
@@ -230,9 +238,19 @@ public class ConfigCardItem extends Item {
             hand = InteractionHand.OFF_HAND;
             snapshot = player.getOffhandItem().get(ModDataComponents.PAD_CONFIG.get());
         }
-        if (snapshot == null || !player.canInteractWithBlock(pos, 4.0)) {
+        if (snapshot == null || !player.canInteractWithBlock(pos, 4.0) || !Costly.allows(player)) {
             return;
         }
+        LinkNetworkManager manager = LinkNetworkManager.get(player.server);
+        PadSnapshot config = snapshot;
+        InteractionHand holding = hand;
+        // The network hears of them all at once: told of each, it told every pad on it every time.
+        manager.quietly(() -> paste(player, holding, config, pos, face, flood));
+        config.network().ifPresent(manager::settle);
+    }
+
+    private static void paste(ServerPlayer player, InteractionHand hand, PadSnapshot snapshot, BlockPos pos, Direction face,
+                              boolean flood) {
         Level level = player.level();
         LinkNetworkManager manager = LinkNetworkManager.get(player.server);
         PadSnapshot.Applied applied = PadSnapshot.Applied.NONE;

@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -65,7 +64,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
 
     /** Client side: values arrive through the container data sync. */
     public TeslaArrayMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, TeslaArrayBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -74,13 +73,6 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
                            TeslaArrayBlockEntity machine,
                            ContainerData data) {
         super(ModMenus.TESLA_ARRAY.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static TeslaArrayBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof TeslaArrayBlockEntity array) {
-            return array;
-        }
-        throw new IllegalStateException("no tesla array at " + pos);
     }
 
     @Override
