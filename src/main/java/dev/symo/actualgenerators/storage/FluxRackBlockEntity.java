@@ -6,7 +6,6 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -111,7 +110,7 @@ public class FluxRackBlockEntity extends BlockEntity {
     private static int lookOf(List<ItemStack> crystals) {
         int look = 0;
         for (int cell = 0; cell < CELLS && cell < crystals.size(); cell++) {
-            look |= contentOf(crystals.get(cell)) << (cell * CELL_BITS);
+            look |= FluxCrystalItem.rung(crystals.get(cell)) << (cell * CELL_BITS);
         }
         return look;
     }
@@ -124,16 +123,6 @@ public class FluxRackBlockEntity extends BlockEntity {
     /** What one cell of a {@link #look} shows: 0 for nothing, otherwise a crystal's place in the ladder from 1. */
     public static int content(int look, int cell) {
         return Math.min(look >> (cell * CELL_BITS) & CELL_MASK, CONTENTS - 1);
-    }
-
-    /** 0 for no crystal, otherwise its place in {@link ModItems#fluxCrystals} from 1. */
-    public static int contentOf(ItemStack stack) {
-        for (int kind = 0; kind < ModItems.fluxCrystals().size(); kind++) {
-            if (stack.is(ModItems.fluxCrystals().get(kind).get())) {
-                return kind + 1;
-            }
-        }
-        return 0;
     }
 
     // ------------------------------------------------------------------ on the item

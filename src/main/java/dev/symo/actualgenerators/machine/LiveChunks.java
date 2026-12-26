@@ -29,6 +29,15 @@ public final class LiveChunks {
         return level instanceof ServerLevel server ? isThere(server, pos) : level.isLoaded(pos);
     }
 
+    /**
+     * The level a block entity stands in already, or null. A chunk loads into one that is in no world yet, and
+     * its {@code onLoad} follows; data put into one that stands (a gadget's paste, a command) is followed by nothing.
+     */
+    public static @Nullable ServerLevel standsIn(BlockEntity entity) {
+        return entity.getLevel() instanceof ServerLevel level && !entity.isRemoved()
+                && entityAt(level, entity.getBlockPos(), entity.getClass()) == entity ? level : null;
+    }
+
     /** The block entity of a kind at a place, or null: none of that kind stands there, or its chunk is not there. */
     public static <T extends BlockEntity> @Nullable T entityAt(Level level, BlockPos pos, Class<T> kind) {
         BlockEntity found = isThere(level, pos) ? level.getBlockEntity(pos) : null;

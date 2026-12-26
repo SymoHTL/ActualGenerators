@@ -95,13 +95,13 @@ public record MultiblockRecipeInput(List<ItemStack> items, List<FluidStack> flui
         return true;
     }
 
-    /** How many times over the lot covers a blast-smelting recipe ({@link #coverage(List, List)}). */
-    public int coverage(BlastSmeltingRecipe recipe) {
+    /** How many times over the lot covers a recipe ({@link #coverage(List, List)}). */
+    public int coverage(LotRecipe recipe) {
         return coverage(recipe.ingredients(), recipe.fluidIngredients());
     }
 
     /**
-     * The same over any recipe's two lists: the blast furnaces', the Refinery's and the Reactor's.
+     * How many times over the lot covers a recipe's two lists.
      *
      * <p>Each ingredient alone gives a ceiling, what is here over what one operation takes. Two
      * ingredients that accept the same item ({@code #c:dusts} and {@code #c:dusts/iron} in a

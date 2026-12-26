@@ -20,12 +20,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +35,7 @@ import java.util.List;
  * <p>Like the Flux Coupler it is the window of an item, so everything said there of the slots holds
  * here ({@link ItemContents}).
  */
-public class GearMenu extends AbstractContainerMenu {
+public class GearMenu extends HeldItemMenu {
     /** The drill's three, one after the other, and from {@link #BUTTON_MODULE} the switches of the modules. */
     public static final int BUTTON_MODE = 0;
     public static final int BUTTON_MODULE = 10;
@@ -53,13 +50,6 @@ public class GearMenu extends AbstractContainerMenu {
     private static final int PLAYER_INVENTORY_X = 8;
     private static final int PLAYER_INVENTORY_Y = 112;
     private static final int HOTBAR_Y = 170;
-
-    private final Inventory playerInventory;
-    private final int gearSlot;
-    /** What the window was opened on; anything else in that slot closes it. */
-    private final @Nullable Item kind;
-    private final ItemContents contents;
-    private final int ownSlots;
 
     /** Opens it on the tool in this slot of the player's inventory, a piece that is worn included. */
     public static void open(ServerPlayer player, int slot) {
@@ -83,13 +73,10 @@ public class GearMenu extends AbstractContainerMenu {
     }
 
     private GearMenu(int containerId, Inventory playerInventory, int gearSlot, Item tool) {
-        super(ModMenus.GEAR.get(), containerId);
-        this.playerInventory = playerInventory;
-        this.gearSlot = gearSlot;
-        this.kind = tool instanceof Gear ? tool : null;
-        this.contents = new ItemContents(this::gear, GearPower.SLOT_COUNT);
+        super(ModMenus.GEAR.get(), containerId, playerInventory, gearSlot, GearPower.SLOT_COUNT,
+                stack -> tool instanceof Gear && stack.is(tool));
 
-        if (kind instanceof Gear gear) {
+        if (tool instanceof Gear gear) {
             if (gear.takesCrystal()) {
                 addSlot(new GearSlot(contents, GearPower.SLOT_CRYSTAL, SLOT_X, FIRST_ROW, gear));
             }
@@ -97,31 +84,12 @@ public class GearMenu extends AbstractContainerMenu {
                 addSlot(new GearSlot(contents, 1 + place, SLOT_X, moduleRow(gear, place), gear));
             }
         }
-        this.ownSlots = slots.size();
-
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9; column++) {
-                addSlot(playerSlot(column + row * 9 + 9, PLAYER_INVENTORY_X + column * 18, PLAYER_INVENTORY_Y + row * 18));
-            }
-        }
-        for (int column = 0; column < 9; column++) {
-            addSlot(playerSlot(column, PLAYER_INVENTORY_X + column * 18, HOTBAR_Y));
-        }
-    }
-
-    private Slot playerSlot(int index, int x, int y) {
-        return index == gearSlot ? new LockedSlot(playerInventory, index, x, y) : new Slot(playerInventory, index, x, y);
+        addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y);
     }
 
     /** The tool this window is open on, read back from the inventory each time it is needed. */
     public ItemStack gear() {
-        ItemStack stack = playerInventory.getItem(gearSlot);
-        return kind != null && stack.is(kind) ? stack : ItemStack.EMPTY;
-    }
-
-    /** How many of the slots are the tool's own; the rest are the player's. */
-    public int ownSlots() {
-        return ownSlots;
+        return host();
     }
 
     // ---- where everything stands
@@ -277,52 +245,6 @@ public class GearMenu extends AbstractContainerMenu {
     public static boolean hasModule(ItemStack stack, int place) {
         return stack.getItem() instanceof Gear gear && place >= 0 && place < gear.modules().size()
                 && !GearPower.in(stack, 1 + place).isEmpty();
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return !gear().isEmpty();
-    }
-
-    @Override
-    public void broadcastChanges() {
-        contents.refreshFromItem();
-        super.broadcastChanges();
-    }
-
-    @Override
-    public void removed(Player player) {
-        contents.refreshFromItem();
-        super.removed(player);
-        contents.writeToItem();
-    }
-
-    @Override
-    public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (LockedSlot.isSwappedAway(clickType, button, gearSlot)) {
-            return;
-        }
-        contents.refreshFromItem();
-        super.clicked(slotId, button, clickType, player);
-    }
-
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        Slot slot = slots.get(index);
-        if (!slot.hasItem() || !slot.mayPickup(player)) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack stack = slot.getItem();
-        ItemStack original = stack.copy();
-        if (!(index < ownSlots ? moveItemStackTo(stack, ownSlots, slots.size(), true) : moveItemStackTo(stack, 0, ownSlots, false))) {
-            return ItemStack.EMPTY;
-        }
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        return original;
     }
 
     /** One crystal, or the one module its row is for. */

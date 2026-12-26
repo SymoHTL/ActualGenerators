@@ -489,6 +489,44 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// Whether a place is there is asked in one spot (machine/LiveChunks). The game's own questions say
+// yes to a chunk that is only kept in memory or still being read: what is taken out of one is not
+// saved, and looking into one makes the server read it on the spot. Thirteen places still asked the
+// game (2026-12-26). getChunkNow is the right question, and may be asked anywhere. A place that
+// asks NOTHING before it looks is not seen.
+def checkChunksAreAskedOneWay = tasks.register('checkChunksAreAskedOneWay') {
+    def sources = fileTree('src/main/java') {
+        include '**/*.java'
+        exclude '**/gametest/**', '**/bench/**', '**/client/**', '**/machine/LiveChunks.java'
+    }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        // Not a mod list's isLoaded, and not a config's.
+        def pattern = ~/(?:\.(?:hasChunk|hasChunkAt|hasChunksAt|isAreaLoaded)|(?<!ModList\.get\(\)|SPEC)\.isLoaded)\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            code.readLines().each { line ->
+                if (line =~ pattern) {
+                    offenders << "${root.relativize(file.toPath())}: ${line.trim()}"
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkChunksAreAskedOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkChunksAreAskedOneWay: whether a place is there is asked past machine/LiveChunks:\n  "
+                    + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkChunksAreAskedOneWay: ${files} sources, every chunk asked for through LiveChunks")
+    }
+}
+tasks.named('check') { dependsOn checkChunksAreAskedOneWay }
+
 // Whether a player may set or break a block is asked in one place (machine/AsPlayer): spawn
 // protection and the event a claim mod answers, the block told to nobody until it may stand, and
 // another look after a break was asked, since whoever heard may have taken the block down itself.

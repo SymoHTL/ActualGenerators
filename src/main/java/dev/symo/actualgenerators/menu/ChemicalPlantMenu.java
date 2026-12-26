@@ -60,16 +60,6 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     }
 
     @Override
-    protected void addMachineSlots() {
-        // None: the hatches hold the charge and the products.
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return 0;
-    }
-
-    @Override
     protected Block machineBlock() {
         return machine.getBlockState().getBlock();
     }
@@ -87,7 +77,7 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
 
     @Override
     public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     /** Operations in the running lot. */
@@ -124,17 +114,13 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<ChemicalPlantBlockEntity> {
+    private static class MachineData extends MultiblockData<ChemicalPlantBlockEntity> {
         MachineData(ChemicalPlantBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             return switch (index) {
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_LOT -> machine.lot();

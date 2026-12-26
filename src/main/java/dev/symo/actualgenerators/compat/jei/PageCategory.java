@@ -1,9 +1,10 @@
 package dev.symo.actualgenerators.compat.jei;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.symo.actualgenerators.client.PageDrawing;
 import dev.symo.actualgenerators.recipe.Calculator;
+import dev.symo.actualgenerators.recipe.LotRecipe;
 import dev.symo.actualgenerators.recipe.RecipePage;
+import com.mojang.blaze3d.platform.InputConstants;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -157,6 +158,14 @@ abstract class PageCategory<T> implements IRecipeCategory<T> {
 
     /** The cells of one page, filled one after another. */
     record Cells(IRecipeLayoutBuilder builder, Iterator<RecipePage.Cell> cells) {
+        /** What a multiblock takes and what it gives, in the order {@link RecipePage} lays the cells. */
+        void lot(LotRecipe recipe) {
+            recipe.ingredients().forEach(this::items);
+            recipe.fluidIngredients().forEach(ingredient -> fluids(List.of(ingredient.getFluids())));
+            recipe.results().forEach(result -> items(List.of(result)));
+            recipe.fluidResults().forEach(result -> fluids(List.of(result)));
+        }
+
         private IRecipeSlotBuilder next() {
             RecipePage.Cell cell = cells.next();
             IRecipeSlotBuilder slot = builder.addSlot(cell.output() ? RecipeIngredientRole.OUTPUT : RecipeIngredientRole.INPUT,

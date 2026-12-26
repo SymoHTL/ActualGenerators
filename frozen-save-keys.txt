@@ -231,6 +231,7 @@ key PadFace NetworkY
 key PadFace NetworkZ
 key PadFace Paused
 key PadFace Placer
+key PadFace Powered
 key PadFace Served
 key PadFace SignalOut
 key PadFace Upgrades

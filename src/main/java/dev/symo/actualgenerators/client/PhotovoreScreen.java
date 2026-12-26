@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
 
-public class PhotovoreScreen extends GeneratorScreen<PhotovoreMenu> {
+public class PhotovoreScreen extends MachineScreen<PhotovoreMenu> {
     private static final int LIGHT_SPRITE_U = 192;
     private static final int LIGHT_SPRITE_V = 80;
 

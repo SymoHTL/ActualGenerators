@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,28 +15,17 @@ import java.util.List;
  * window, like every tank), and three lines: the pocket, the box and its depth, the output.
  * Before the box stands, the preview row every controller has.
  */
-public class GeothermalTapScreen extends GeneratorScreen<GeothermalTapMenu> {
+public class GeothermalTapScreen extends MultiblockScreen<GeothermalTapMenu> {
     private static final int HEAT_SPRITE_U = 192;
     private static final int HEAT_SPRITE_V = 80;
 
-    private final MultiblockPreviewRow preview;
-
     public GeothermalTapScreen(GeothermalTapMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        preview = new MultiblockPreviewRow(this, menu);
     }
 
     @Override
     protected void renderMachineExtras(GuiGraphics graphics) {
         renderGauge(graphics, menu.pocketPermille() / 1000.0, HEAT_SPRITE_U, HEAT_SPRITE_V);
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        super.renderBg(graphics, partialTick, mouseX, mouseY);
-        if (!menu.formed()) {
-            preview.render(graphics, mouseX, mouseY);
-        }
     }
 
     @Override
@@ -48,26 +36,5 @@ public class GeothermalTapScreen extends GeneratorScreen<GeothermalTapMenu> {
                         ? Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10))
                         : Component.translatable("gui.actualgenerators.pocket.none")).getVisualOrderText(),
                 Component.translatable("gui.actualgenerators.pocket.hint").withStyle(ChatFormatting.GRAY).getVisualOrderText());
-    }
-
-    @Override
-    protected void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
-        preview.renderOverlay(graphics, mouseX, mouseY);
-    }
-
-    @Override
-    protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (preview.renderTooltip(graphics, mouseX, mouseY)) {
-            return true;
-        }
-        return super.renderCustomTooltips(graphics, mouseX, mouseY);
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (preview.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
     }
 }

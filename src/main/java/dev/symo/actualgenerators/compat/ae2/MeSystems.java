@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.compat.ae2;
 
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
@@ -60,7 +61,7 @@ final class MeSystems implements SystemStores.Source {
 
         @Override
         public @Nullable SystemStore get() {
-            if (!looked && level.isLoaded(pos)) {
+            if (!looked && LiveChunks.isThere(level, pos)) {
                 if (!listening) {
                     level.registerCapabilityListener(pos, this);
                     listening = true;

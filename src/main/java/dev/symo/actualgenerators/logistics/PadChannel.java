@@ -39,6 +39,8 @@ public class PadChannel {
     /** The longest a pad may be told to wait between sends: a minute, which is already a choice. */
     public static final int MAX_DELAY_TICKS = 1200;
 
+    private static final long NEVER = Long.MIN_VALUE;
+
     private static final String KEY_INDEX = "Channel";
     private static final String KEY_KIND = "Kind";
     private static final String KEY_INSERT = "Insert";
@@ -84,8 +86,11 @@ public class PadChannel {
     /** What a redstone sender reads off the block behind the pad. Nothing to the other kinds. */
     private SignalSource source = SignalSource.SIGNAL;
 
-    /** When this pad may send again. Rebuilt from the delay, so not worth saving. */
-    private long nextSendAt;
+    /**
+     * When this pad last sent, or {@link #NEVER}. The wait is worked out from it with the Delay as it is
+     * now, so one that is set shorter counts at once. Not worth saving.
+     */
+    private long lastSentAt = NEVER;
 
     /**
      * Until when this pad is left alone because its last try moved nothing, and which waking of
@@ -398,17 +403,21 @@ public class PadChannel {
      * was woken since ({@code wake} is the network's count of that).
      */
     public boolean dueAt(long time, long wake) {
-        return time >= nextSendAt && (time >= quietUntil || wake != quietWake);
+        return time >= nextSendAt() && (time >= quietUntil || wake != quietWake);
+    }
+
+    private long nextSendAt() {
+        return lastSentAt == NEVER ? 0 : lastSentAt + delayTicks();
     }
 
     /** When this pad is next tried, for the network to sleep until. */
     public long nextTryAt(long wake) {
-        return wake != quietWake ? nextSendAt : Math.max(nextSendAt, quietUntil);
+        return wake != quietWake ? nextSendAt() : Math.max(nextSendAt(), quietUntil);
     }
 
     /** Records an attempt: the wait starts again whether anything moved or not. */
     public void sentAt(long time) {
-        nextSendAt = time + delayTicks();
+        lastSentAt = time;
         quietUntil = 0;
     }
 

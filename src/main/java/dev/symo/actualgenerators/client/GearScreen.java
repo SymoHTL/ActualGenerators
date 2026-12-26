@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearPower;
@@ -14,7 +13,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -24,10 +22,6 @@ import java.util.List;
 
 /** The window of a tool or a piece of the Arc Suit: everything in it stands where {@link GearMenu} says. */
 public class GearScreen extends AbstractContainerScreen<GearMenu> {
-    private static final ResourceLocation SHEET =
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/machine.png");
-    private static final int ENERGY_SPRITE_U = 176;
-    private static final int ENERGY_SPRITE_V = 16;
     private static final int ON = 0xFF5EAC8D;
     private static final int OFF = 0xFF8B8B8B;
 
@@ -66,7 +60,8 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
             }
         }
         if (gear.takesCrystal()) {
-            chargeBar(graphics, stack);
+            Chrome.well(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL);
+            Chrome.charge(graphics, leftPos, topPos, GearPower.energy(stack), GearPower.capacity(stack));
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
@@ -89,17 +84,6 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
         Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
-    }
-
-    private void chargeBar(GuiGraphics graphics, ItemStack stack) {
-        MachineLayout.Box bar = MachineLayout.ENERGY_FILL;
-        Chrome.well(graphics, leftPos, topPos, bar);
-        long capacity = GearPower.capacity(stack);
-        int filled = capacity <= 0 ? 0 : (int) (bar.height() * Math.clamp(GearPower.energy(stack) / (double) capacity, 0.0, 1.0));
-        if (filled > 0) {
-            graphics.blit(SHEET, leftPos + bar.x(), topPos + bar.y() + bar.height() - filled,
-                    ENERGY_SPRITE_U, ENERGY_SPRITE_V + bar.height() - filled, bar.width(), filled);
-        }
     }
 
     /** What an empty slot of the tool waits for. */

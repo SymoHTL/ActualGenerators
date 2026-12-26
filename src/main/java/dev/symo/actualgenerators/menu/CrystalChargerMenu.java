@@ -8,24 +8,13 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.items.IItemHandler;
 
 /** Crystals in, crystals out, and a button saying which way the energy is going. */
-public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
-    /** How far through the current batch, in thousandths. */
-    public static final int DATA_PROGRESS_PERMILLE = BASE_DATA_SIZE;
+public class CrystalChargerMenu extends InOutMachineMenu<CrystalChargerBlockEntity> {
     /** Which way round the machine is running. */
-    public static final int DATA_DISCHARGING = BASE_DATA_SIZE + 1;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 2;
-
-    public static final int INPUT_SLOT_X = 44;
-    public static final int INPUT_SLOT_Y = 34;
-    public static final int OUTPUT_SLOT_X = 116;
-    public static final int OUTPUT_SLOT_Y = 34;
-
-    private static final int MACHINE_SLOTS = 2;
+    public static final int DATA_DISCHARGING = IN_OUT_DATA_SIZE;
+    public static final int DATA_SIZE = IN_OUT_DATA_SIZE + 1;
 
     /** Server side: reads live values straight off the machine. */
     public CrystalChargerMenu(int containerId, Inventory playerInventory, CrystalChargerBlockEntity machine) {
@@ -43,17 +32,6 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
                                  CrystalChargerBlockEntity machine,
                                  ContainerData data) {
         super(ModMenus.CRYSTAL_CHARGER.get(), containerId, playerInventory, machine, data);
-    }
-
-    @Override
-    protected void addMachineSlots() {
-        addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
-        addSlot(new ResultSlot(machine.outputHandler(), 0, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return MACHINE_SLOTS;
     }
 
     @Override
@@ -81,17 +59,6 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
         return ModBlocks.CRYSTAL_CHARGER.get();
     }
 
-    @Override
-    public boolean hasProgressArrow() {
-        return true;
-    }
-
-    /** 0 to 1 through the current batch. */
-    @Override
-    public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
-    }
-
     /** True when it is emptying crystals rather than filling them. */
     public boolean isDischarging() {
         return data.get(DATA_DISCHARGING) != 0;
@@ -100,18 +67,6 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
     @Override
     protected Icons.Icon modeIcon() {
         return isDischarging() ? Icons.DISCHARGING : Icons.CHARGING;
-    }
-
-    /** Finished crystals may be taken out but never put back. */
-    private static class ResultSlot extends MachineMenu.MachineSlot {
-        ResultSlot(IItemHandler handler, int index, int x, int y) {
-            super(handler, index, x, y);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */

@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
 
-public class ImpactDynamoScreen extends GeneratorScreen<ImpactDynamoMenu> {
+public class ImpactDynamoScreen extends MachineScreen<ImpactDynamoMenu> {
     /** The warm fill, reused: an impact reads as heat rather than as another charge level. */
     private static final int IMPACT_SPRITE_U = 192;
     private static final int IMPACT_SPRITE_V = 80;

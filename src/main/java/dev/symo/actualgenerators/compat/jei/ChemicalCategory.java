@@ -12,7 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
 /** The pages of every plant, the Refinery's to the Particle Collider's: one category a machine over the one recipe record. */
@@ -51,11 +50,7 @@ public class ChemicalCategory extends PageCategory<RecipeHolder<ChemicalRecipe>>
 
     @Override
     protected void fill(RecipeHolder<ChemicalRecipe> holder, Cells cells) {
-        ChemicalRecipe recipe = holder.value();
-        recipe.ingredients().forEach(cells::items);
-        recipe.fluidIngredients().forEach(ingredient -> cells.fluids(List.of(ingredient.getFluids())));
-        recipe.results().forEach(result -> cells.items(List.of(result)));
-        recipe.fluidResults().forEach(result -> cells.fluids(List.of(result)));
+        cells.lot(holder.value());
     }
 
     @Override
