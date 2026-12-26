@@ -6,7 +6,6 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.SideConfig;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -14,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.MenuProvider;
@@ -61,9 +59,7 @@ public class HydrostaticGeneratorBlockEntity extends MachineBlockEntity implemen
 
     /** Power out of every face; it moves no items at all. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.OUTPUT);
-        return config;
+        return SideConfig.power(IoMode.OUTPUT);
     }
 
     // ------------------------------------------------------------------ work
@@ -173,11 +169,6 @@ public class HydrostaticGeneratorBlockEntity extends MachineBlockEntity implemen
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.hydrostatic_generator");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {

@@ -2,18 +2,16 @@ package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
-import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -27,7 +25,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.DataMapHooks;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,36 +45,19 @@ import org.jetbrains.annotations.Nullable;
  * a datapack adds. Waxed copper has no entry there and is rejected for free — which is exactly
  * right, since wax is what stops the reaction.
  */
-public class CorrosionCellBlockEntity extends MachineBlockEntity implements MenuProvider {
+public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements MenuProvider {
     private static final String KEY_INPUT = "Input";
     private static final String KEY_OUTPUT = "Output";
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_PROCESSING = "Processing";
 
-    private final ItemStackHandler inputs = new ItemStackHandler(1) {
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.isEmpty() || nextStageOf(stack) != null;
-        }
-
-        @Override
-        protected void onContentsChanged(int slot) {
-            wake();
-            setChanged();
-        }
-    };
+    private final ItemStackHandler inputs = slots(1, stack -> nextStageOf(stack) != null);
 
     /**
      * Plain handler so the machine can fill it. Insertion from outside is blocked by the sided
      * view the capability exposes, not here.
      */
-    private final ItemStackHandler outputs = new ItemStackHandler(1) {
-        @Override
-        protected void onContentsChanged(int slot) {
-            wake();
-            setChanged();
-        }
-    };
+    private final ItemStackHandler outputs = slots(1, stack -> true);
 
     /** The batch that has already been taken out of the input slot and is being worked on. */
     private ItemStack processing = ItemStack.EMPTY;
@@ -94,11 +74,7 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
 
     /** Copper in from the top, results out of the bottom, power out of every face. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.OUTPUT);
-        config.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
-        return config;
+        return SideConfig.powerAndItems(IoMode.OUTPUT);
     }
 
     // ------------------------------------------------------------------ work
@@ -241,11 +217,13 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
 
     // ------------------------------------------------------------------ inventory access
 
-    public IItemHandler inputHandler() {
+    @Override
+    public ItemStackHandler inputHandler() {
         return inputs;
     }
 
-    public IItemHandler outputHandler() {
+    @Override
+    public ItemStackHandler outputHandler() {
         return outputs;
     }
 
@@ -259,40 +237,12 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
     }
 
     @Override
-    protected @Nullable IItemHandler autoInputHandler() {
-        return inputs;
-    }
-
-    @Override
-    protected @Nullable IItemHandler autoOutputHandler() {
-        return outputs;
-    }
-
-    @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
-        dropAll(level, pos, inputs);
-        dropAll(level, pos, outputs);
-        if (!processing.isEmpty()) {
-            spill(level, pos, processing);
-        }
-    }
-
-    private static void dropAll(Level level, BlockPos pos, ItemStackHandler handler) {
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                spill(level, pos, stack);
-            }
-        }
+        spill(level, pos, processing);
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.corrosion_cell");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
@@ -313,12 +263,8 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_INPUT)) {
-            inputs.deserializeNBT(registries, tag.getCompound(KEY_INPUT));
-        }
-        if (tag.contains(KEY_OUTPUT)) {
-            outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
-        }
+        loadSlots(tag, KEY_INPUT, inputs, registries);
+        loadSlots(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         progress = tag.getInt(KEY_PROGRESS);
     }

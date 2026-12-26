@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -79,11 +78,6 @@ public class ChemicalReactorBlockEntity extends ChemicalPlantBlockEntity {
             return Requirement.INTERIOR;
         }
         return onEdge(min, max, pos) ? Requirement.SHELL : Requirement.SPECIAL;
-    }
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.chemical_reactor");
     }
 
     @Override

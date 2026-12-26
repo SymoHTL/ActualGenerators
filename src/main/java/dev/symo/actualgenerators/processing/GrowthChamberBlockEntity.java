@@ -16,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -162,11 +161,6 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         quietUntil = tag.getLong(KEY_QUIET_UNTIL);
-    }
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.growth_chamber");
     }
 
     @Override

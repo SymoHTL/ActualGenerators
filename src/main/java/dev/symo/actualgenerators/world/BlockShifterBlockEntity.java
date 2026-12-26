@@ -8,9 +8,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
-import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -130,11 +128,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     /** Blocks to place in from the top, what it broke out of the bottom, power in from every face. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
-        return config;
+        return SideConfig.powerAndItems(IoMode.INPUT);
     }
 
     // ------------------------------------------------------------------ balance

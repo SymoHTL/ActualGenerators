@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.world;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -35,8 +34,7 @@ import java.util.List;
  * a click on it is a click on the machine. Neither half stands without the other.
  */
 public class ArcPylonBlock extends AreaMachineBlock {
-    public static final MapCodec<ArcPylonBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, ArcPylonBlock::new));
+    public static final MapCodec<ArcPylonBlock> CODEC = simpleCodec(ArcPylonBlock::new);
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 
     /**

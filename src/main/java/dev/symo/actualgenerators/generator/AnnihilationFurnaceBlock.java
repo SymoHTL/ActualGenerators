@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
@@ -37,8 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * an empty bucket takes one back, so a sealed box never has to be opened to heat it.
  */
 public class AnnihilationFurnaceBlock extends MultiblockControllerBlock {
-    public static final MapCodec<AnnihilationFurnaceBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, AnnihilationFurnaceBlock::new));
+    public static final MapCodec<AnnihilationFurnaceBlock> CODEC = simpleCodec(AnnihilationFurnaceBlock::new);
 
     public AnnihilationFurnaceBlock(Properties properties) {
         super(properties);

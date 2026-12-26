@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -74,11 +73,6 @@ public class RefineryBlockEntity extends ChemicalPlantBlockEntity {
             return Requirement.INTERIOR;
         }
         return trayCourse(pos.getY() - min.getY(), max.getY() - min.getY() + 1) ? Requirement.SPECIAL : Requirement.SHELL;
-    }
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.refinery");
     }
 
     @Override

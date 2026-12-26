@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.world;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -10,8 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Takes blocks out of the area in front of it or sets them there. */
 public class BlockShifterBlock extends AreaMachineBlock {
-    public static final MapCodec<BlockShifterBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, BlockShifterBlock::new));
+    public static final MapCodec<BlockShifterBlock> CODEC = simpleCodec(BlockShifterBlock::new);
 
     public BlockShifterBlock(Properties properties) {
         super(properties);

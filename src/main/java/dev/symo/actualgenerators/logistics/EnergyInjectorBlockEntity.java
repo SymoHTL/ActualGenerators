@@ -16,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -118,8 +117,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
      * network that injector has to pay for first.
      */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
+        SideConfig config = SideConfig.power(IoMode.INPUT);
         config.setAuto(TransferKind.ENERGY, false, true);
         return config;
     }
@@ -162,9 +160,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
-        for (int slot = 0; slot < linkUpgrades.getSlots(); slot++) {
-            spill(level, pos, linkUpgrades.getStackInSlot(slot));
-        }
+        spillAll(level, pos, linkUpgrades);
     }
 
     @Override
@@ -296,11 +292,6 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.energy_injector");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
