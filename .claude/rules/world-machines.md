@@ -32,6 +32,9 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   the `[perf]` row of `AreaMachineTests.theLargestAreaIsLookedThroughInTwoSeconds`,
   `BlockShifterTests.aBlockSetIntoItsAreaWakesIt`, `HarvesterTests.aCropThatRipensIsCutAtOnce`,
   `AreaMachineTests.aMachineThatGoesLetsGoOfItsArea`.
+- **A machine works only where the blocks around the place are there too** (`LiveChunks.isThereAround`): a block that goes
+  tells its neighbours, and the server read or made the chunk next door on the spot. `hasChunkAt` and `isLoaded` do not
+  answer that; `getChunkNow` does. Gate: `HardeningTests.aMachineAtTheEdgeOfWhatIsLoadedLoadsNothing`.
 - **A position is looked at again when its operation ends**, and what is gone by then is left out, not paid out. Gates:
   `BlockShifterTests.aBlockSomebodyElseTookMeanwhileIsNotInItsSlotsToo` and its siblings in `HarvesterTests` and
   `PumpTests`.
@@ -49,7 +52,8 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   source away, and it asks the claim. Gates: `PumpTests.aPoolThatWouldRunDryIsLeftAlone`,
   `PumpTests.pumpAsksNobody`, `PumpTests.drainTakesNothingItsPlacerMayNotTake`.
 - **The Harvester sows out of the harvest, in the same tick** (`HarvesterTests.whatIsRipeIsCutAndSownAgainOutOfTheHarvest`),
-  and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`). What belongs to a
+  and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`).   and logs without leaves over them are a house, not a tree (`HarvesterTests.aHouseOfLogsIsNoTree`), followed
+  `LOGS_A_TICK` at most a tick and once for all its feet (`HarvesterTests.aHouseOfLogsIsFollowedALittleATickAndNotAgainForAWhile`). What belongs to a
   tree is `TreeFeller`'s to say, for the Arc Cutter too: read from the leaves down, so a house against the trunk stays,
   and every step but straight up and down is one of the four that wood in the leaves takes with it. Gates:
   `GearTests.aCutterBringsDownEveryKindOfTreeWhole`, `GearTests.aHouseAgainstATreeStaysWhenTheTreeGoes`,

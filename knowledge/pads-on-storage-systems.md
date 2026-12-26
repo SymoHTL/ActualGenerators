@@ -47,9 +47,11 @@ Interface's node and its storage service. Refined Storage has no such capability
 - **A Pattern Provider must stay a block.** AE2 unlocks "Until primary crafting result is returned" when the result comes in
   through the provider's own return slots. It is no `InterfaceLogicHost`, so nothing had to be written for that.
 - **Blocking** asks the system for the pattern's own things (`Busy.isIn`), not the list, which may be 40 ticks old.
-- **Chemicals** are in such a system only with an add-on (Applied Mekanistics, a Refined Storage one), and neither is in the
-  pack's test run. They go through the Interface's own slots as before; the way to do it is `Chemicals.ask`'s adapter
-  plus the add-on's key type.
+- **Chemicals** are in such a system only with an add-on. With Applied Mekanistics an ME system keeps them, and since
+  2026-12-26 a pad brings and takes them straight, by the rules of an item (`SystemChemicals`; Symo: "Chemicals still go
+  through the Interface's own slots why?"). `MeChemicals` names the kind of key (`appmek:chemical`) and asks AE2 to read one
+  from its id, so no class of the add-on is touched and nothing breaks when it is missing. Refined Storage's add-on is in none
+  of the packs he plays: there they go through the Interface's own tanks as before (`keepsChemicals` is false).
 
 ## Seen red
 

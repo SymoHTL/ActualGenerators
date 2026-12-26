@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -532,6 +533,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         }
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
+            if (manager.hasTooManyEmpty(player)) {
+                player.displayClientMessage(Component.translatable("message.actualgenerators.network.too_many_empty",
+                        Numbers.sent(LinkNetworkManager.MOST_EMPTY_NETWORKS)).withStyle(ChatFormatting.RED), true);
+                return;
+            }
             UUID made = manager.create(name, level.dimension(), player);
             join(manager, level, made, player);
             LinkingToolItem.remember(player, made);
@@ -550,9 +556,13 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Invites a player by name onto the current network; the owner's call. */
     public void invite(Player player, String name) {
         UUID current = current();
-        if (current != null && mayChange(player) && player.level() instanceof ServerLevel level
-                && LinkNetworkManager.get(level.getServer()).invite(current, player, name)) {
-            resend(player, level);
+        if (current != null && mayChange(player) && player.level() instanceof ServerLevel level) {
+            LinkNetworkManager.get(level.getServer()).invite(current, player, name, () -> {
+                // The name may have taken a while to look up.
+                if (player.containerMenu == this) {
+                    resend(player, level);
+                }
+            });
         }
     }
 
@@ -566,7 +576,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
                 return;
             }
             if (face == null && player.level().getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-                serverPlayer.openMenu(injector, buffer -> buffer.writeBlockPos(pos));
+                serverPlayer.openMenu(injector);
                 return;
             }
         }

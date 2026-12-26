@@ -8,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -36,7 +35,7 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
 
     /** Client side: values arrive through the container data sync. */
     public GeothermalTapMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, GeothermalTapBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -45,13 +44,6 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
                               GeothermalTapBlockEntity machine,
                               ContainerData data) {
         super(ModMenus.GEOTHERMAL_TAP.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static GeothermalTapBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof GeothermalTapBlockEntity tap) {
-            return tap;
-        }
-        throw new IllegalStateException("no geothermal tap at " + pos);
     }
 
     @Override

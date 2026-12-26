@@ -86,7 +86,7 @@ public class LinkingToolItem extends Item {
             if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player) {
                 if (injector.isLinked()) {
                     if (LinkNetworkManager.admits(player, injector.networkId())) {
-                        player.openMenu(injector, buffer -> buffer.writeBlockPos(pos));
+                        player.openMenu(injector);
                     }
                 } else {
                     NetworkPickerMenu.open(player, serverLevel, pos, null, false);

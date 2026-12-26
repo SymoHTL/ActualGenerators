@@ -586,6 +586,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.half_down", "Not turned: half taken down, press Build to finish the resize");
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("message.actualgenerators.break.gone", "Something else took it first");
+        add("message.actualgenerators.network.too_many_empty", "Too many networks with nothing on them (%s). Delete some first.");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");

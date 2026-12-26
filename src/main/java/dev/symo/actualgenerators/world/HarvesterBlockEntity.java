@@ -38,6 +38,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -61,6 +62,13 @@ import java.util.List;
 public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private static final List<String> MODES = List.of("harvest");
     private static final String KEY_SAPLING = "Sapling";
+    /**
+     * Past so many logs followed in a tick the next foot waits for the next one. A house of logs is
+     * nothing but feet, and following each of them through the walls was most of a second in one tick.
+     */
+    public static final int LOGS_A_TICK = 512;
+    /** So many logs that are no tree are remembered before the ones that are due again are forgotten. */
+    private static final int MOST_FEET = 1024;
 
     /** What the tree being felled grows from, kept because its leaves are gone before its last log is. */
     private @Nullable ResourceLocation sapling;
@@ -71,6 +79,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private @Nullable BlockPos fellingFrom;
     @NotSaved("a log on the ground is looked at again after a load")
     private final Long2LongOpenHashMap noTreeUntil = new Long2LongOpenHashMap();
+    @NotSaved("this tick's share of logs followed")
+    private int logsFollowed;
+    @NotSaved("this tick's share of logs followed")
+    private long logsFollowedAt = -1;
     @NotSaved("this tick's share of a tree's blocks")
     private int blocksLeft;
     @NotSaved("this tick's share of a tree's blocks")
@@ -124,6 +136,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected boolean wanted(BlockState state) {
         Block block = state.getBlock();
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+            // The top of a plant two blocks high: it is harvested at its foot.
+            return false;
+        }
         return block instanceof CropBlock crop ? crop.isMaxAge(state)
                 : block instanceof SweetBerryBushBlock ? state.getValue(SweetBerryBushBlock.AGE) == SweetBerryBushBlock.MAX_AGE
                 : block instanceof AttachedStemBlock || CaveVines.hasGlowBerries(state) || isFullAge(state)
@@ -174,16 +191,37 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (!TreeFeller.isFoot(level, pos, state) || noTreeUntil.get(pos.asLong()) > now) {
             return null;
         }
+        if (logsFollowed(level) >= LOGS_A_TICK) {
+            lookAgainSoon();
+            return null;
+        }
         TreeFeller.Tree tree = TreeFeller.treeAt(level, pos, mostLogs());
+        logsFollowed += tree.touching().size();
         if (tree.isGrown()) {
             return tree.feet().getFirst();
         }
         long until = now + ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200);
-        if (noTreeUntil.size() > 1024) {
-            noTreeUntil.clear();
+        if (noTreeUntil.size() > MOST_FEET) {
+            noTreeUntil.values().removeIf((long over) -> over <= now);
         }
-        tree.feet().forEach(foot -> noTreeUntil.put(foot.asLong(), until));
+        noTreeUntil.put(pos.asLong(), until);
+        // Wood that was followed to its end is no tree from any of its feet, and is not followed from each.
+        boolean whole = tree.touching().size() < mostLogs();
+        for (BlockPos log : whole ? tree.touching() : tree.feet()) {
+            if (TreeFeller.isFoot(level, log, level.getBlockState(log))) {
+                noTreeUntil.put(log.asLong(), until);
+            }
+        }
         return null;
+    }
+
+    /** How many logs it followed from one to the next this tick, to find out whether they are a tree. */
+    public int logsFollowed(ServerLevel level) {
+        if (logsFollowedAt != level.getGameTime()) {
+            logsFollowedAt = level.getGameTime();
+            logsFollowed = 0;
+        }
+        return logsFollowed;
     }
 
     private static int mostLogs() {
@@ -232,8 +270,32 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (CaveVines.hasGlowBerries(state)) {
             return take(level, pos, state, state.setValue(BlockStateProperties.BERRIES, false), new ItemStack(Items.GLOW_BERRIES));
         }
-        BlockState young = block instanceof CropBlock crop ? crop.getStateForAge(0) : state.setValue(ageOf(state), 0);
+        BlockState young = block instanceof CropBlock crop
+                ? keepingTheRest(state, crop.getStateForAge(crop.getAge(state)), crop.getStateForAge(0))
+                : state.setValue(ageOf(state), 0);
         return take(level, pos, state, young, null);
+    }
+
+    /**
+     * The young plant with everything the old one had beside its age: a crop is asked for its state
+     * at an age and answers with one fresh from the seed, so what another mod's crop carries, such
+     * as water round it, would be gone.
+     *
+     * @param grown what the crop answers for the age the old one has: where that and the old one
+     *              differ is what the age does not decide
+     */
+    public static BlockState keepingTheRest(BlockState old, BlockState grown, BlockState young) {
+        BlockState kept = young;
+        for (Property<?> property : old.getProperties()) {
+            if (grown.hasProperty(property) && kept.hasProperty(property) && !old.getValue(property).equals(grown.getValue(property))) {
+                kept = with(kept, old, property);
+            }
+        }
+        return kept;
+    }
+
+    private static <T extends Comparable<T>> BlockState with(BlockState state, BlockState from, Property<T> property) {
+        return state.setValue(property, from.getValue(property));
     }
 
     /**

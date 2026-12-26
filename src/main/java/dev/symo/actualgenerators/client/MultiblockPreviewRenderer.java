@@ -1,6 +1,9 @@
 package dev.symo.actualgenerators.client;
 
-import net.minecraft.util.profiling.ProfilerFiller;
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Requirement;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -9,10 +12,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Requirement;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -25,6 +24,7 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.debug.DebugRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -38,8 +38,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
-import org.joml.Matrix4f;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -128,6 +129,18 @@ public final class MultiblockPreviewRenderer {
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         forgetAll();
+        MultiblockPreview.clear();
+    }
+
+    /**
+     * Another dimension has the same places: a picture kept over a portal was of the blocks of the
+     * one left behind.
+     */
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            forgetAll();
+        }
     }
 
     /**

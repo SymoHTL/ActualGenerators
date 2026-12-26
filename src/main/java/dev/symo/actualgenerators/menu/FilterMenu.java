@@ -312,7 +312,10 @@ public class FilterMenu extends AbstractContainerMenu {
         if (filter.isEmpty() || (entry.isEmpty() && !sent.isEmpty())) {
             return;
         }
-        FilterItem.setContents(filter, contents().set(index, entry));
+        FilterContents after = contents().set(index, entry);
+        if (entry.isEmpty() || after.fits(playerInventory.player.registryAccess())) {
+            FilterItem.setContents(filter, after);
+        }
     }
 
     @Override

@@ -64,10 +64,13 @@ public class UpgradeInventory extends ItemStackHandler {
         return Math.max(0, maxInstalled.applyAsInt(typeOf(slot)));
     }
 
-    /** Last line of defence: the raw setter is public and bypasses every other limit. */
+    /**
+     * Last line of defence: the raw setter is public and bypasses every other limit. What is in
+     * already stays in when the limit is lowered: taking one out of it writes the rest back here.
+     */
     @Override
     public void setStackInSlot(int slot, ItemStack stack) {
-        int ceiling = getSlotLimit(slot);
+        int ceiling = Math.max(getSlotLimit(slot), getStackInSlot(slot).getCount());
         if (stack.getCount() > ceiling) {
             stack = stack.copyWithCount(ceiling);
         }

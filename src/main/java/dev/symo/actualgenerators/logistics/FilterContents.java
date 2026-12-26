@@ -1,14 +1,16 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.network.FromClient;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.symo.actualgenerators.machine.TransferKind;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -54,6 +56,11 @@ public final class FilterContents {
     /** Six lists of forty-five: a wall of drawers in one filter (Symo, 2026-12-24: "Filters match theirs or better"). */
     public static final int MAX_ENTRIES = 270;
     /**
+     * The most a Filter may weigh, as {@link Tag#sizeInBytes} counts: everybody who sees the item is sent all of it, and a
+     * chest of them is one message. Every entry there may be fits as long as it is an item as it was made.
+     */
+    public static final int MOST_BYTES = 1 << 19;
+    /**
      * The shape written now. A saved filter without it is from the two-grid days and is read by
      * position; one at 2 had its whitelist-or-blacklist mode per direction rather than per entry.
      */
@@ -88,6 +95,19 @@ public final class FilterContents {
 
     public List<Entry> entries() {
         return entries;
+    }
+
+    /** Whether a Filter with these entries is light enough to keep: every client near it is sent all of it. */
+    public boolean fits(HolderLookup.Provider registries) {
+        return CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), this).result()
+                .filter(tag -> tag.sizeInBytes() <= MOST_BYTES).isPresent();
+    }
+
+    /** A whole list a client sent: every entry through {@link Entry#asSentByAClient}, what comes to nothing left out. */
+    public FilterContents asSentByAClient(HolderLookup.Provider registries) {
+        FilterContents sound = new FilterContents(entries.stream().map(entry -> entry.asSentByAClient(registries))
+                .filter(entry -> !entry.isEmpty()).toList());
+        return sound.fits(registries) ? sound : new FilterContents(List.of());
     }
 
     @Override
@@ -264,7 +284,8 @@ public final class FilterContents {
         /**
          * An entry as a client sent it, made into one the server keeps: one of the item, a
          * bucket of the fluid, a chemical this game has, and {@link #EMPTY} for anything the save could not write (a count
-         * past 99, a component value its codec refuses). An honest window sends {@link #ofItem}'s
+         * past 99, a component value its codec refuses). A thing the server does not keep whole ({@link
+         * FromClient}) stands on the list without its data. An honest window sends {@link #ofItem}'s
          * one; a modified client sent 100, which went into a pad and threw every time its chunk was
          * sent to a player, and the server stopped. Every entry that comes over the wire passes
          * here before anything keeps it. Gate {@code FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite}.
@@ -273,8 +294,15 @@ public final class FilterContents {
             Entry entry = new Entry(item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1),
                     fluid.isEmpty() ? FluidStack.EMPTY : fluid.copyWithAmount(1000),
                     chemical.filter(Chemicals::knows), kind, key, matchComponents, receive, send, push, blacklist, terms);
-            return CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), entry).result().isPresent()
-                    ? entry : EMPTY;
+            Optional<Tag> saved = CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), entry).result();
+            return saved.isEmpty() ? EMPTY : FromClient.isSound(saved.get()) ? entry : entry.withoutData();
+        }
+
+        /** The same entry for the plain thing, whatever was written on the one it was made from. */
+        private Entry withoutData() {
+            return new Entry(item.isEmpty() ? ItemStack.EMPTY : new ItemStack(item.getItem()),
+                    fluid.isEmpty() ? FluidStack.EMPTY : new FluidStack(fluid.getFluid(), 1000), chemical, kind, key, false,
+                    receive, send, push, blacklist, terms);
         }
 
         /** An item entry, counting for everything, letting exactly the item through. */
@@ -749,6 +777,10 @@ public final class FilterContents {
         return lookup(PadAction.OUT).allowsSome(TransferKind.FLUID);
     }
 
+    public boolean namesChemicalsForOut() {
+        return lookup(PadAction.OUT).allowsSome(TransferKind.CHEMICAL);
+    }
+
     /** Whether an item may leave because an Allow entry for Out names it, and not for want of one. */
     public boolean namesForOut(ItemStack stack) {
         return namesItemsForOut() && allowsItem(stack, PadAction.OUT);
@@ -756,6 +788,10 @@ public final class FilterContents {
 
     public boolean namesForOut(FluidStack fluid) {
         return namesFluidsForOut() && allowsFluid(fluid, PadAction.OUT);
+    }
+
+    public boolean namesForOut(ResourceLocation chemical) {
+        return namesChemicalsForOut() && allowsChemical(chemical, PadAction.OUT);
     }
 
     /** What all entries that count for this together say about an item. */

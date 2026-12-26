@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -40,6 +41,29 @@ public interface SystemStore {
 
     /** How many millibuckets of exactly this fluid are in it, as {@link #held(ItemStack)}. */
     long held(FluidStack fluid);
+
+    /**
+     * Whether chemicals are kept in it like items and fluids. Neither mod does so itself; an ME system does with an add-on
+     * that taught it to. One that does not is no way in for a chemical, and its block's own tanks are.
+     */
+    default boolean keepsChemicals() {
+        return false;
+    }
+
+    /** @return how many millibuckets of it went in */
+    default long insertChemical(ResourceLocation chemical, long amount, boolean simulate) {
+        return 0;
+    }
+
+    /** @return how many millibuckets of it came out */
+    default long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
+        return 0;
+    }
+
+    /** How many millibuckets of this chemical are in it, as {@link #held(ItemStack)}. */
+    default long heldOfChemical(ResourceLocation chemical) {
+        return 0;
+    }
 
     /** All that is in it, up to {@link SystemStores#LISTED_FOR} ticks old; the same object until it is made anew. */
     SystemStores.Listing listed();

@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -15,7 +14,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /** Salvage only: what comes out is what fell in, so there is nothing to put back. */
 public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
@@ -41,7 +39,7 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public ImpactDynamoMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, ImpactDynamoBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -50,13 +48,6 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
                              ImpactDynamoBlockEntity machine,
                              ContainerData data) {
         super(ModMenus.IMPACT_DYNAMO.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static ImpactDynamoBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof ImpactDynamoBlockEntity dynamo) {
-            return dynamo;
-        }
-        throw new IllegalStateException("no impact dynamo at " + pos);
     }
 
     @Override

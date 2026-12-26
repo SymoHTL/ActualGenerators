@@ -1168,6 +1168,7 @@
   "message.actualgenerators.gear.too_little": "%1$s: zu wenig im Fluxkristall, gebraucht werden %2$s FE",
   "message.actualgenerators.hatch.not_here": "%s nimmt hier keine Luke",
   "message.actualgenerators.hatch.not_this_kind": "%1$s nimmt diese Luke nicht: %2$s",
+  "message.actualgenerators.network.too_many_empty": "Zu viele Netzwerke, in denen nichts ist (%s). Lösche erst welche.",
   "message.actualgenerators.wrench.building": "Nicht gedreht: der Multiblock wird gerade gebaut",
   "message.actualgenerators.wrench.half_down": "Nicht gedreht: halb abgebaut, Bauen drücken beendet die Größenänderung",
   "message.actualgenerators.wrench.off": "Auto-%s aus",

@@ -143,6 +143,11 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
             return false;
         }
 
+        if (falling.blockData != null) {
+            // What is in it would be lost with it: such a block lands.
+            return false;
+        }
+
         int distance = (int) Math.min(Math.floor(fallDistance), maxFallDistance());
         if (distance <= 0) {
             return false;

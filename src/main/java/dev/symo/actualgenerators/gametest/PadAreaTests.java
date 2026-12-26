@@ -1000,7 +1000,8 @@ public final class PadAreaTests {
         click(helper, player, to, Direction.NORTH);
         long opening = System.nanoTime() - start;
         long again = Long.MAX_VALUE;
-        for (int time = 0; time < 20; time++) {
+        // No more often than a player is answered in a tick (Costly), the placing below with it.
+        for (int time = 0; time < 5; time++) {
             start = System.nanoTime();
             click(helper, player, to, Direction.NORTH);
             again = Math.min(again, System.nanoTime() - start);
@@ -1033,6 +1034,30 @@ public final class PadAreaTests {
                     helper.assertValueEqual(manager(helper).padCount(face(helper, SOURCE_PAD).networkId()), PadArea.mostPads() + 1, "pads on the network");
                     LOGGER.info("[perf] a box of {} blocks opened in {} ms the first time and {} at best; {} pads placed in {} ticks, {} ms a tick on average, {} at worst",
                             24 * 18 * 19, opening / 1_000_000.0, warm / 1_000_000.0, run.tally().done(), ticks[0], sum[0] / 1_000_000.0 / Math.max(1, ticks[0]), worst[0] / 1_000_000.0);
+                })
+                .thenSucceed();
+    }
+
+    /** A client that sends the same press without end has the box looked through a few times a tick, and gets its answer on the next. */
+    @GameTest(template = ARENA)
+    public static void pressesWithoutEndAreLookedAtAFewTimesATick(GameTestHelper helper) {
+        ServerPlayer player = withACard(helper);
+        row(helper);
+        PadAreaMenu window = overTheRow(helper, player);
+        PadSurvey.Result first = window.state().found();
+        helper.assertTrue(first.jobs() > 0, "the rig: the window finds the row, " + first);
+        helper.startSequence()
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    for (int press = 0; press < 40; press++) {
+                        press(helper, player, PadAreaMenu.BUTTON_SIDE_BASE + Direction.EAST.get3DDataValue());
+                    }
+                    helper.assertValueEqual(window.state().found(), PadSurvey.Result.NOTHING, "what the window says after 40 presses in a tick");
+                })
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    window.broadcastChanges();
+                    helper.assertValueEqual(window.state().found().toString(), first.toString(), "what it says a tick later");
                 })
                 .thenSucceed();
     }

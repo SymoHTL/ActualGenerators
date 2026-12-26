@@ -48,9 +48,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
 
     private static final int ARROW_WIDTH = FluxCouplerMenu.DRAIN_ARROW.width();
     private static final int ARROW_HEIGHT = FluxCouplerMenu.DRAIN_ARROW.height();
-    private static final int ARROW_SPRITE_U = 176;
-    private static final int ARROW_TRACK_U = 200;
-    private static final int ARROW_SPRITE_V = 0;
 
     public FluxCouplerScreen(FluxCouplerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -61,7 +58,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (!renderCustomTooltips(graphics, mouseX, mouseY)) {
             renderTooltip(graphics, mouseX, mouseY);
@@ -88,19 +84,14 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
         Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 
-    /** Crystals travel left to right through the window, so the arrows say which way. */
+    /**
+     * Crystals travel left to right through the window. The bar is how far through the crystal in
+     * hand the coupler is, so a player sees at a glance whether it is nearly out; the empty one
+     * only moves on.
+     */
     private void renderArrows(GuiGraphics graphics) {
-        for (MachineLayout.Box arrow : List.of(FluxCouplerMenu.DRAIN_ARROW, FluxCouplerMenu.RETIRE_ARROW)) {
-            graphics.blit(TEXTURE, leftPos + arrow.x(), topPos + arrow.y(),
-                    ARROW_TRACK_U, ARROW_SPRITE_V, ARROW_WIDTH, ARROW_HEIGHT);
-        }
-        // The first arrow is how far through the crystal in hand the coupler is, so a player can
-        // see at a glance whether it is nearly out.
-        int drained = (int) Math.round(ARROW_WIDTH * menu.progress());
-        if (drained > 0) {
-            graphics.blit(TEXTURE, leftPos + FluxCouplerMenu.DRAIN_ARROW.x(), topPos + FluxCouplerMenu.DRAIN_ARROW.y(),
-                    ARROW_SPRITE_U, ARROW_SPRITE_V, drained, ARROW_HEIGHT);
-        }
+        Chrome.progress(graphics, leftPos, topPos, FluxCouplerMenu.DRAIN_ARROW, menu.progress());
+        Chrome.way(graphics, leftPos, topPos, FluxCouplerMenu.RETIRE_ARROW);
     }
 
     private void renderSlotFrames(GuiGraphics graphics) {

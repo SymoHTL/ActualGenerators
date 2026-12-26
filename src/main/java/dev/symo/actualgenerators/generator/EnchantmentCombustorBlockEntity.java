@@ -226,7 +226,9 @@ public class EnchantmentCombustorBlockEntity extends MachineBlockEntity implemen
             return new ItemStack(Items.BOOK);
         }
         ItemStack result = stack.copyWithCount(1);
-        result.remove(DataComponents.ENCHANTMENTS);
+        // Emptied, not removed: every item is born with an empty list, and one without any list
+        // stacks with none of its kind and can never be enchanted again.
+        result.set(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         result.remove(DataComponents.STORED_ENCHANTMENTS);
         return result;
     }

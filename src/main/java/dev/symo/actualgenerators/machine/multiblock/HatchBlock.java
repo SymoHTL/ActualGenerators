@@ -151,7 +151,7 @@ public class HatchBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResult.PASS;
         }
-        serverPlayer.openMenu(hatch, buffer -> buffer.writeBlockPos(pos));
+        serverPlayer.openMenu(hatch);
         return InteractionResult.CONSUME;
     }
 

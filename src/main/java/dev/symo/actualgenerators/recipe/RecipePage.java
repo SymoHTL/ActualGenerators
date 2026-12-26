@@ -61,12 +61,16 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
     }
 
-    /** The coil, or the furnace, a recipe needs; the magnets of its ring, the pipe that goes down for it. */
-    public record Tool(MachineLayout.Box icon, Block block) {
+    /**
+     * The coil, or the furnace, a recipe needs; the magnets of its ring, the pipe that goes down for it.
+     *
+     * @param need how hot, how fast or under where, for the picture's tooltip
+     */
+    public record Tool(MachineLayout.Box icon, Block block, Component need) {
     }
 
     /**
-     * The strip at the foot: a step down, the size, a step up, what the box does at that size.
+     * The strip at the foot: the size, a step down, a step up, what the box does at that size.
      *
      * @param choice the recipe the size is for: a step down stops at the smallest box that can do it
      */
@@ -93,9 +97,11 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
             return new Setting(ticks, 0, energy, null, List.of(), null, null);
         }
 
-        @Nullable Component draws() {
-            return fe > 0 ? Component.translatable("jei.actualgenerators.per_tick", PadWindowText.compact(fe))
-                    : tool != null ? Component.translatable("jei.actualgenerators.burns_coal") : null;
+        /** Longest form first; the energy bar's tooltip has the whole number. */
+        List<Component> draws() {
+            return fe > 0 ? List.of(Component.translatable("jei.actualgenerators.per_tick", PadWindowText.compact(fe)),
+                    Component.translatable("jei.actualgenerators.per_tick", CalculatorPage.shortCount(fe)))
+                    : tool != null ? List.of(Component.translatable("jei.actualgenerators.burns_coal")) : List.of();
         }
     }
 
@@ -104,19 +110,26 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
 
     public static final int WIDTH = 174;
     /** The pages with a strip, the ones without, and the ones without that have a gauge and its amount. */
-    public static final int TALL = 92;
+    public static final int TALL = 94;
     public static final int SHORT = 62;
     public static final int GAUGED = 74;
 
     private static final int SLOT = 18;
+    /** The most slots in a column beside the arrow: as tall as a gauge. */
+    private static final int ROWS = 3;
     private static final int GAUGE_HEIGHT = 55;
     private static final int GAP = 2;
     private static final int TOP = 4;
     private static final int MIDDLE = 31;
+    /** The line under the gauges: their amounts, and between those what the recipe needs. */
+    private static final int AMOUNT_Y = TOP + GAUGE_HEIGHT + 2;
     /** The column of the arrow and its two lines, and where its middle stands while both sides fit. */
-    private static final int CENTRE_WIDTH = 52;
-    private static final int CENTRE_X = 75;
+    private static final int CENTRE_WIDTH = 50;
+    private static final int CENTRE_X = 72;
     private static final int LEFT = 4;
+    /** Between the amounts of two gauges. */
+    private static final int BETWEEN = 3;
+    private static final int STRIP_Y = 75;
     /** Where the energy bar starts, and what stands left of it ends. */
     private static final int ENERGY_X = 156;
     private static final int RIGHT = ENERGY_X - 3;
@@ -205,7 +218,8 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         RecipePage page = lay(List.of(new Amount(false, 1)), back, Setting.eating(ticks, energy), SHORT);
         int x = CENTRE_X + CENTRE_WIDTH / 2;
         Line line = returns
-                ? PadWindowText.aligned(new MachineLayout.Box("what it is worth", CENTRE_X - CENTRE_WIDTH / 2, MIDDLE + 10, CENTRE_WIDTH, 9),
+                // One slot on either side ends above this line, so it may be wider than the arrow's column.
+                ? PadWindowText.aligned(new MachineLayout.Box("what it is worth", CENTRE_X - CENTRE_WIDTH, MIDDLE + 10, 2 * CENTRE_WIDTH, 9),
                         Align.CENTRE, 0, Tone.TEXT, worth)
                 : PadWindowText.line(new MachineLayout.Box("what it is worth", x, MIDDLE - 4, (energy ? RIGHT : WIDTH - LEFT) - x, 9),
                         Tone.TEXT, worth);
@@ -215,8 +229,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     /** A bucket of a fluid a machine brings up beside its work, and what it does for it, in words. */
     public static RecipePage byproduct(int millibuckets, Component... price) {
         RecipePage page = lay(List.of(), List.of(new Amount(true, millibuckets)), Setting.eating(0, true), GAUGED);
-        return page.with(PadWindowText.line(new MachineLayout.Box("what it takes", LEFT, MIDDLE - 4,
-                CENTRE_X - ARROW_WIDTH / 2 - 2 - LEFT, 9), Tone.TEXT, price), false, price[0]);
+        // Up to the arrow, where an ingredient would stand.
+        return page.with(PadWindowText.aligned(new MachineLayout.Box("what it takes", LEFT, MIDDLE - 4,
+                CENTRE_X - ARROW_WIDTH / 2 - 4 - LEFT, 9), Align.RIGHT, 0, Tone.TEXT, price), false, price[0]);
     }
 
     /** The page with one more line and what the energy bar says, and without its time where that is no figure of it. */
@@ -248,48 +263,45 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
 
     // ------------------------------------------------------------------ the layout
 
-    /** One side of the page, laid out from its left edge. */
+    /** One side of the page, laid out from the arrow's column outward: how much of the page it needs, and its cells. */
     private record Side(int width, List<Cell> cells) {
     }
 
     private static RecipePage lay(List<Amount> inputs, List<Amount> outputs, Setting setting, int height) {
-        int most = setting.tool() == null ? 3 : 2;
-        int roomLeft = CENTRE_X - CENTRE_WIDTH / 2 - LEFT;
-        int roomRight = RIGHT - CENTRE_X - CENTRE_WIDTH / 2;
-        Side in = side(inputs, false, roomLeft, most);
-        Side out = side(outputs, true, roomRight, most);
-        // The arrow keeps its place from page to page, and gives way only where a side needs the room.
-        int middle = CENTRE_X;
-        if (in.width() > roomLeft) {
-            middle = LEFT + in.width() + CENTRE_WIDTH / 2;
-        } else if (out.width() > roomRight) {
-            middle = Math.max(LEFT + in.width() + CENTRE_WIDTH / 2, RIGHT - out.width() - CENTRE_WIDTH / 2);
-        }
-        int up = setting.tool() == null ? 0 : -6;
+        int roomLeft = CENTRE_X - CENTRE_WIDTH / 2;
+        int roomRight = WIDTH - CENTRE_X - CENTRE_WIDTH / 2;
+        Side in = side(inputs, false);
+        Side out = side(outputs, true);
+        // The arrow has one place on every page, and gives way only where a pack's recipe has more on
+        // one side than the page has room for.
+        int middle = in.width() > roomLeft ? in.width() + CENTRE_WIDTH / 2
+                : out.width() > roomRight ? Math.max(in.width() + CENTRE_WIDTH / 2, WIDTH - out.width() - CENTRE_WIDTH / 2) : CENTRE_X;
         List<Cell> cells = new ArrayList<>();
-        // A gauge stands down to where the tool is, so beside a tool it goes to the edge of the page.
-        boolean aside = setting.tool() != null && inputs.stream().anyMatch(Amount::fluid);
-        shift(in.cells(), aside ? LEFT : middle - CENTRE_WIDTH / 2 - in.width(), up, cells);
-        shift(out.cells(), middle + CENTRE_WIDTH / 2, up, cells);
+        int left = middle - CENTRE_WIDTH / 2;
+        shift(in.cells(), left, cells);
+        shift(out.cells(), middle + CENTRE_WIDTH / 2, cells);
 
         List<Line> lines = new ArrayList<>();
-        int left = middle - CENTRE_WIDTH / 2;
-        lines.add(PadWindowText.aligned(new MachineLayout.Box("the time", left, MIDDLE + up - 18, CENTRE_WIDTH, 9),
+        lines.add(PadWindowText.aligned(new MachineLayout.Box("the time", left, MIDDLE - 18, CENTRE_WIDTH, 9),
                 Align.CENTRE, 0, Tone.TEXT, seconds(setting.ticks())));
-        if (setting.draws() != null) {
-            lines.add(PadWindowText.aligned(new MachineLayout.Box("what it draws", left, MIDDLE + up + 10, CENTRE_WIDTH, 9),
-                    Align.CENTRE, 0, Tone.TEXT, setting.draws()));
+        if (!setting.draws().isEmpty()) {
+            lines.add(PadWindowText.aligned(new MachineLayout.Box("what it draws", left, MIDDLE + 10, CENTRE_WIDTH, 9),
+                    Align.CENTRE, 0, Tone.TEXT, setting.draws().toArray(Component[]::new)));
         }
         Tool tool = null;
         if (setting.tool() != null) {
-            int x = aside ? LEFT + in.width() + 2 : 26;
-            tool = new Tool(new MachineLayout.Box("the coil it needs", x, 51, 16, 16), setting.tool());
-            lines.add(PadWindowText.line(new MachineLayout.Box("the heat it needs", x + 19, 56, ENERGY_X - 3 - x - 19, 9), Tone.TEXT,
-                    setting.needs().toArray(Component[]::new)));
+            int under = middle - ARROW_WIDTH / 2;
+            tool = new Tool(new MachineLayout.Box("the coil it needs", under, AMOUNT_Y - 4, 16, 16), setting.tool(), setting.needs().getFirst());
+            // A fluid result's amount stands where the words would: the picture's tooltip has them too.
+            if (outputs.stream().noneMatch(Amount::fluid)) {
+                int x = under + 19;
+                lines.add(PadWindowText.line(new MachineLayout.Box("the heat it needs", x, AMOUNT_Y, WIDTH - LEFT - x, 9), Tone.TEXT,
+                        setting.needs().toArray(Component[]::new)));
+            }
         }
         Strip strip = setting.plan() == null ? null : strip(setting.plan(), setting.choice(), lines);
         return new RecipePage(WIDTH, height, List.copyOf(cells),
-                new MachineLayout.Box("the arrow", middle - ARROW_WIDTH / 2, MIDDLE + up - ARROW_HEIGHT / 2, ARROW_WIDTH, ARROW_HEIGHT),
+                new MachineLayout.Box("the arrow", middle - ARROW_WIDTH / 2, MIDDLE - ARROW_HEIGHT / 2, ARROW_WIDTH, ARROW_HEIGHT),
                 setting.ticks(),
                 setting.energy() ? new MachineLayout.Box("the energy bar", ENERGY_X, TOP, 14, GAUGE_HEIGHT) : null,
                 setting.fe() > 0 ? Component.translatable("jei.actualgenerators.total", Numbers.grouped(setting.fe() * setting.ticks())) : null,
@@ -297,70 +309,65 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     }
 
     /**
-     * The items in as few rows as the room allows, then a gauge a fluid, each as wide as its
-     * amount; the items stand next to the arrow on the way in and on the way out.
+     * The items in columns of at most three beside the arrow, then a gauge a fluid. The gauges
+     * stand as close as their amounts let them: an amount is wider than its gauge, and reaches
+     * under the slots beside it. A side is laid out as a result's, and an ingredient's is the same
+     * thing seen in the mirror, its slots read from left to right all the same.
      */
-    private static Side side(List<Amount> amounts, boolean output, int room, int most) {
+    private static Side side(List<Amount> amounts, boolean output) {
         List<Amount> items = amounts.stream().filter(amount -> !amount.fluid()).toList();
         List<Amount> fluids = amounts.stream().filter(Amount::fluid).toList();
-        int gauges = 0;
-        for (Amount fluid : fluids) {
-            gauges += gaugeWidth(fluid) + GAP;
-        }
-        int rows = 1;
-        while (rows < most && columns(items.size(), rows) * SLOT + gauges > room) {
-            rows++;
-        }
-        int columns = columns(items.size(), rows);
-        int width = columns * SLOT + gauges - (items.isEmpty() && gauges > 0 ? GAP : 0);
         String what = output ? "a result" : "an ingredient";
         List<Cell> cells = new ArrayList<>();
-        int itemsX = output ? 0 : width - columns * SLOT;
+        int columns = (items.size() + ROWS - 1) / ROWS;
+        int rows = columns == 0 ? 0 : (items.size() + columns - 1) / columns;
+        int left = output ? 0 : -columns * SLOT;
         for (int index = 0; index < items.size(); index++) {
-            int inColumn = Math.min(rows, items.size() - index / rows * rows);
-            int x = itemsX + index / rows * SLOT;
-            int y = MIDDLE - inColumn * SLOT / 2 + index % rows * SLOT;
-            cells.add(new Cell(output, false, items.get(index).amount(),
-                    new MachineLayout.Box(what + "'s frame " + (index + 1), x, y, SLOT, SLOT), null));
+            cells.add(new Cell(output, false, items.get(index).amount(), new MachineLayout.Box(what + "'s frame " + (index + 1),
+                    left + index % columns * SLOT, MIDDLE - rows * SLOT / 2 + index / columns * SLOT, SLOT, SLOT), null));
         }
-        int x = output ? columns * SLOT + (columns > 0 ? GAP : 0) : 0;
+        int width = columns * SLOT;
+        // The middle of a gauge, and where the amount of the one before it ends.
+        int middle = width + (columns == 0 ? 0 : GAP) + SLOT / 2;
+        int taken = Integer.MIN_VALUE;
         for (int index = 0; index < fluids.size(); index++) {
-            Amount fluid = fluids.get(index);
-            int wide = gaugeWidth(fluid);
-            cells.add(new Cell(output, true, fluid.amount(),
-                    new MachineLayout.Box(what + "'s gauge " + (index + 1), x + (wide - SLOT) / 2, TOP, SLOT, GAUGE_HEIGHT),
-                    PadWindowText.aligned(new MachineLayout.Box(what + "'s amount " + (index + 1), x, TOP + GAUGE_HEIGHT + 2, wide, 9),
-                            Align.CENTRE, 0, Tone.TEXT, Component.literal(fluidAmount(fluid.amount())))));
-            x += wide + GAP;
+            int wide = amountWidth(fluids.get(index));
+            if (index > 0) {
+                middle = Math.max(middle + SLOT + GAP, taken + BETWEEN + wide / 2);
+            }
+            taken = middle + (wide + 1) / 2;
+            width = middle + SLOT / 2;
+            int centre = output ? middle : -middle;
+            cells.add(new Cell(output, true, fluids.get(index).amount(),
+                    new MachineLayout.Box(what + "'s gauge " + (index + 1), centre - SLOT / 2, TOP, SLOT, GAUGE_HEIGHT),
+                    PadWindowText.aligned(new MachineLayout.Box(what + "'s amount " + (index + 1), centre - wide / 2, AMOUNT_Y, wide, 9),
+                            Align.CENTRE, 0, Tone.TEXT, Component.literal(fluidAmount(fluids.get(index).amount())))));
         }
-        return new Side(width, cells);
+        // The results end before the energy bar; an amount may reach under it.
+        return new Side(Math.max(width + (output ? WIDTH - ENERGY_X + GAP : 0), taken), cells);
     }
 
-    private static int columns(int items, int rows) {
-        return (items + rows - 1) / rows;
+    /** An even number, so that a gauge's amount has the gauge's own middle. */
+    private static int amountWidth(Amount fluid) {
+        return Math.max(SLOT, (TextWidth.width(fluidAmount(fluid.amount())) + 1) / 2 * 2);
     }
 
-    private static int gaugeWidth(Amount fluid) {
-        return Math.max(SLOT, TextWidth.width(fluidAmount(fluid.amount())) + 1);
-    }
-
-    private static void shift(List<Cell> from, int dx, int dy, List<Cell> into) {
+    private static void shift(List<Cell> from, int dx, List<Cell> into) {
         for (Cell cell : from) {
-            // A gauge is as tall as the page has room for and never moves up.
-            into.add(new Cell(cell.output(), cell.fluid(), cell.amount(), moved(cell.frame(), dx, cell.fluid() ? 0 : dy),
-                    cell.label() == null ? null : new Line(moved(cell.label().box(), dx, 0), cell.label().align(), cell.label().lead(),
+            into.add(new Cell(cell.output(), cell.fluid(), cell.amount(), moved(cell.frame(), dx),
+                    cell.label() == null ? null : new Line(moved(cell.label().box(), dx), cell.label().align(), cell.label().lead(),
                             cell.label().tone(), cell.label().name(), cell.label().forms())));
         }
     }
 
-    private static MachineLayout.Box moved(MachineLayout.Box box, int dx, int dy) {
-        return new MachineLayout.Box(box.name(), box.x() + dx, box.y() + dy, box.width(), box.height());
+    private static MachineLayout.Box moved(MachineLayout.Box box, int dx) {
+        return new MachineLayout.Box(box.name(), box.x() + dx, box.y(), box.width(), box.height());
     }
 
     private static Strip strip(MultiblockPlan plan, MultiblockPlan.Choice choice, List<Line> lines) {
         MultiblockPlan.Figures figures = plan.figures(choice);
-        lines.add(PadWindowText.aligned(new MachineLayout.Box("the size", 16, 79, 42, 9), Align.CENTRE, 0, Tone.TEXT, plan.sizeName()));
-        MachineLayout.Box lot = new MachineLayout.Box("what the box does", 73, 79, 97, 9);
+        lines.add(PadWindowText.aligned(new MachineLayout.Box("the size", LEFT, STRIP_Y + 6, 42, 9), Align.LEFT, 0, Tone.TEXT, plan.sizeName()));
+        MachineLayout.Box lot = new MachineLayout.Box("what the box does", 73, STRIP_Y + 6, 97, 9);
         lines.add(figures.fe() > 0
                 ? PadWindowText.aligned(lot, Align.RIGHT, 0, Tone.TEXT,
                         Component.translatable("jei.actualgenerators.batch", Numbers.grouped(figures.lot()), Numbers.grouped(figures.fe())),
@@ -370,8 +377,8 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         Extent extent = plan.sliders()[0];
         MultiblockPlan smaller = plan.copy();
         smaller.step(extent, -1);
-        return new Strip(new MachineLayout.Box("the line over the strip", 0, 73, WIDTH, 1),
-                new MachineLayout.Box("the step down", 4, 77, 11, 11), new MachineLayout.Box("the step up", 59, 77, 11, 11),
+        return new Strip(new MachineLayout.Box("the line over the strip", 0, STRIP_Y, WIDTH, 1),
+                new MachineLayout.Box("the step down", 47, STRIP_Y + 4, 11, 11), new MachineLayout.Box("the step up", 59, STRIP_Y + 4, 11, 11),
                 plan.canStep(extent, -1) && (smaller.runs(choice) || !plan.runs(choice) || plan.hasCoils()), plan.canStep(extent, 1), choice);
     }
 

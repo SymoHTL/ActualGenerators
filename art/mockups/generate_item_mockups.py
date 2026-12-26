@@ -14,6 +14,8 @@ from pathlib import Path
 
 from PIL import Image
 
+import generate_progress_bar as progress_bar
+
 OUT_DIR = Path("src/main/resources/assets/actualgenerators/textures/item")
 BLOCK_DIR = Path("src/main/resources/assets/actualgenerators/textures/block")
 
@@ -1123,14 +1125,9 @@ def gui_sprites(s):
     These sit at identical coordinates on every sheet, so screen code can share one set of
     constants no matter which window a machine uses.
     """
-    # Filled progress arrow (24x13) at (176, 0).
-    for x in range(24):
-        for y in range(13):
-            edge = y in (0, 12) or x == 0
-            s.dot(176 + x, y, COPPER[2] if not edge else COPPER[1])
-    for x in range(4, 20):
-        s.dot(176 + x, 5, COPPER[4])
-        s.dot(176 + x, 6, COPPER[3])
+    # The progress bar, its trough and the arrow of a thing that only moves on (24x13 each).
+    for place, piece in progress_bar.pieces().items():
+        s.img.paste(piece, place)
 
     # Energy fill (12x53) at (176, 16), bright at the top so a full bar reads as full.
     for y in range(53):
@@ -1191,9 +1188,6 @@ def gui_sprites(s):
 
     # Empty tier-slot hint (16x16) at (240, 136), after the four upgrade hints.
     ghost_tier(s, 240, 136)
-
-    # Progress arrow track (24x13) at (200, 0): the empty groove the arrow fills.
-    s.sunken(200, 0, 223, 12, SLOT_BG)
 
     # Gauge frame (18x55) at (208, 16), for generators that read the world.
     s.sunken(208, 16, 225, 70, SLOT_DARK)

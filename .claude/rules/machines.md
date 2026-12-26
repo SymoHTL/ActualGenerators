@@ -91,6 +91,11 @@ until it has them.
   `tickOf(base)` at the speed it runs now and pays that tick's rate). Gates: `SpeedSwapTests`, with
   `everyMachineThatTakesSpeedHasASpeedSwapTest` and
   `aBurnFinishedBareAfterAFittedStartIsPaidEachShareAtItsRate`.
+- **What another mod's handler says it takes and what it takes are two numbers**: a mover counts what is gone, and the
+  rest stays or goes back (`Movers`). Gate: `HardeningTests.aHandlerThatTakesLessThanItSaidLosesNothing`. **A batch whose
+  recipe a data pack took away pays nothing and comes out as it is**:
+  `CorrosionCellTests.aBatchThatOxidisesNoMoreComesOutAndPaysNothing`. **A limit lowered in the config deletes nothing**:
+  `HardeningTests.aLowerUpgradeLimitDeletesNoUpgrade`.
 - **A machine waiting for room waits asleep.** Gate:
   `CrudeBlastFurnaceTests.aFinishedLotWaitsForRoomAsleep`.
 - **A machine that is not working says why**: one `Halt`, the one a player acts on first, set through

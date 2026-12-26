@@ -21,6 +21,12 @@ HAZARD, for every rule here: that the SCREEN draws what the menu says is client 
 gametest would be the gate. Predicates that still live in screens and have no gate: `FilterScreen.canReset`,
 `FilterScreen.canMatch`, the seed button of `TeslaArrayScreen`.
 
+**A window outlives its block on both sides.** The client builds it through `WindowBlock` (the server says where the
+block stands and which it is; one the client has not is built from the block alone), a tool's window is told which tool
+it is, and `stillValid` asks the very block it was opened on (`isRemoved`). Gates in `MachineFrameworkTests`:
+`everyWindowIsBuiltByAClientThatHasNoSuchBlock`, `everyWindowClosesWithItsBlockThoughAnotherTakesItsPlace`;
+`GearTests.theWindowIsTheToolsWhateverIsInThatSlotByThen`.
+
 ## Boxes and text
 
 - **Everything drawn is a `MachineLayout.Box` in the menu's `chrome(page)`**, text and captions included. A new
@@ -43,11 +49,17 @@ gametest would be the gate. Predicates that still live in screens and have no ga
 
 ## Layers and panels
 
+- **No window draws its background itself**: `Screen.render` does, and a second call drew the whole panel twice a frame.
+  Gate: `checkNoWindowDrawsItsBackgroundTwice`. **What is being typed survives a resize** (`TypedText`, in each screen's
+  `resize`), and a hologram belongs to its dimension (`ByDimension`). HAZARD for both: client code no gametest loads.
 - **`MachineScreen.render` is final**: background, slots and labels, side panel, `renderOverlay` at `OVERLAY_Z`
   (popovers), tooltips. The progress arrow is framework too (`hasProgressArrow`, `progress`).
 - **The side panel's place is the menu's** (`MachineMenu.sidePanel`): under the upgrade tab where there is one,
   above the bay's `BUILD_TAB`. **Anything drawn outside the window's rectangle is reserved from JEI**
   (`ActualGeneratorsJeiPlugin`, `getGuiExtraAreas`): the bay's tabs, the side panel, the upgrade panel.
+- **A face in the side panel shows the block that stands at it** (`MachineMenu.neighbour`, read from the client's own
+  world every ten ticks while the panel is out, never a frame), with the setting's colour round it; the letter only where
+  there is none. Gate: `MachineFrameworkTests.everySidePanelKnowsTheBlockAtEachFace`.
 - **Upgrade and tier slots are in the upgrade panel, never in the window body** (`MachineLayout.upgradePanel`,
   `upgradeRows`; tab `UPGRADE_TAB` at the top of the right bay, panel off the left edge). What a slot takes never
   asks whether the panel is out; a shift-clicked upgrade goes into its own slot and nowhere else. Upgrade tooltips

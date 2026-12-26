@@ -444,8 +444,8 @@ could hold every ingredient, so each gets as much as its Keep lets in. When the
 next craft goes in is up to AE2's Lock Crafting or its blocking mode.
 
 A pad on an ME Interface (AE2) or a Refined Storage Interface works on the whole
-system behind it: items and fluids go straight into the system by its own
-priorities, Keep counts all the system holds, and Out takes whatever the pad's
+system behind it: items, fluids and, with Applied Mekanistics, chemicals go
+straight into the system by its own priorities, Keep counts all the system holds, and Out takes whatever the pad's
 filter allows without the Interface being set to stock it. With no Allow entry,
 and always on a public network, it takes only what the Interface stocks.
 

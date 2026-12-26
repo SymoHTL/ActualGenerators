@@ -122,7 +122,7 @@ items and fluids out of a pattern. Send the machine its chemical with a pad on t
 A pad on an AE2 Interface, the block or the flat one on a cable, or on a Refined Storage Interface works
 on the whole system behind it, not on the Interface's few slots.
 
-- **In** hands items and fluids straight to the system. It puts them where it always would: by the
+- **In** hands items, fluids and chemicals straight to the system. It puts them where it always would: by the
   priorities of its drives, storage buses and disks and by what those are set to take. A system that is
   full, off or out of channels takes nothing, and nothing is lost.
 - **Keep** counts everything the system holds. Keep 64 on such a pad stops at 64 in the whole system,
@@ -132,7 +132,8 @@ on the whole system behind it, not on the Interface's few slots.
   what the Interface stocks in its own slots, so a pad with no filter cannot empty your storage. On a
   public network it is always only those slots, because anybody can change the filter there.
 - On the redstone tab, **stock** reads how many the system has of what the filter allows for Out.
-- Chemicals still go through the Interface's own slots.
+- Chemicals need a system that can store them: AE2 with Applied Mekanistics. In any other system, and
+  in Refined Storage, they go through the Interface's own tanks.
 
 A pad on an AE2 Pattern Provider is a pad on a machine like any other: what it brings goes into the provider, so
 Lock Crafting sees the finished item come back.

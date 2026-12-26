@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -15,7 +14,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBlockEntity> {
     /** How far through the current burn, in thousandths. */
@@ -40,7 +38,7 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
 
     /** Client side: values arrive through the container data sync. */
     public EnchantmentCombustorMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, EnchantmentCombustorBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -49,14 +47,6 @@ public class EnchantmentCombustorMenu extends MachineMenu<EnchantmentCombustorBl
                                      EnchantmentCombustorBlockEntity machine,
                                      ContainerData data) {
         super(ModMenus.ENCHANTMENT_COMBUSTOR.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static EnchantmentCombustorBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos)
-                instanceof EnchantmentCombustorBlockEntity combustor) {
-            return combustor;
-        }
-        throw new IllegalStateException("no enchantment combustor at " + pos);
     }
 
     @Override

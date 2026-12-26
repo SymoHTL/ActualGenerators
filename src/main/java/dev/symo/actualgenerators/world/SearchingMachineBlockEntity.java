@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -208,7 +209,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         boolean waits = false;
         while (done < job.size()) {
             BlockPos at = BlockPos.of(job.getLong(done));
-            Outcome outcome = level.isLoaded(at) ? work(level, at, level.getBlockState(at)) : Outcome.GONE;
+            Outcome outcome = LiveChunks.isThereAround(level, at) ? work(level, at, level.getBlockState(at)) : Outcome.GONE;
             if (outcome == Outcome.NO_ROOM) {
                 waits = true;
                 break;
@@ -240,7 +241,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         while (job.size() < most && !found.isEmpty()) {
             long next = found.removeFirstLong();
             BlockPos at = BlockPos.of(next);
-            if (!level.isLoaded(at) || isRefused(level, next)) {
+            if (!LiveChunks.isThereAround(level, at) || isRefused(level, next)) {
                 continue;
             }
             BlockState state = level.getBlockState(at);
@@ -264,6 +265,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         progress = 0;
         setChanged();
         return true;
+    }
+
+    /** This pass left something out that a tick had no room for: the next one begins as soon as it is through. */
+    protected final void lookAgainSoon() {
+        passAgain = true;
     }
 
     /** A position worth coming back to first, as soon as this operation is over. */
@@ -334,7 +340,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         for (int z = fromZ; z <= toZ; z++) {
             for (int x = fromX; x <= toX; x++) {
                 BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
-                if (!wanted(state) || at.set(x, y, z).equals(worldPosition) || isRefused(level, at.asLong())) {
+                if (!wanted(state) || at.set(x, y, z).equals(worldPosition) || isRefused(level, at.asLong())
+                        || !LiveChunks.isThereAround(level, at)) {
                     continue;
                 }
                 BlockPos target = target(level, at.immutable(), state);

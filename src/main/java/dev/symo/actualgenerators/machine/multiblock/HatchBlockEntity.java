@@ -262,8 +262,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The side the player who placed the hatch was facing; the side panel is relative to it. */
+    @Override
     public Direction facing() {
-        return facing(getBlockState());
+        return super.facing();
     }
 
     void attach(BlockPos controller) {

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.ClientTag;
+import dev.symo.actualgenerators.network.FromClient;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -17,6 +18,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -248,15 +250,47 @@ public record PadSnapshot(CompoundTag tag) {
 
     /** What the clipboard held, if it was one of these; nothing for anything else, quietly. */
     public static Optional<PadSnapshot> parse(@Nullable String text) {
-        if (text == null || text.isBlank() || text.length() > MAX_TEXT) {
+        // Asked before the game's own reader, which goes a call deeper for every bracket.
+        if (text == null || text.isBlank() || text.length() > MAX_TEXT || !FromClient.isShallow(text)) {
             return Optional.empty();
         }
         try {
             CompoundTag tag = TagParser.parseTag(text.strip());
-            return tag.contains(KEY_LINKS, Tag.TAG_LIST) ? Optional.of(new PadSnapshot(tag)) : Optional.empty();
+            return tag.contains(KEY_LINKS, Tag.TAG_LIST) && FromClient.isShallow(tag)
+                    ? Optional.of(new PadSnapshot(tag)) : Optional.empty();
         } catch (CommandSyntaxException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * The same settings with only what a pad has, every filter entry through the gate an entry sent by itself goes
+     * through ({@link FilterContents.Entry#asSentByAClient}): a pasted text is as much a client's as that.
+     */
+    public PadSnapshot asSentByAClient(HolderLookup.Provider registries) {
+        CompoundTag kept = new CompoundTag();
+        for (String key : List.of(KEY_LABEL, KEY_NETWORK, KEY_KINDS, KEY_LINKS, KEY_UPGRADES)) {
+            Tag value = tag.get(key);
+            if (value != null) {
+                kept.put(key, value.copy());
+            }
+        }
+        RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
+        ListTag filters = new ListTag();
+        for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+            CompoundTag filterTag = (CompoundTag) entry;
+            FilterContents.CODEC.parse(ops, filterTag.get(KEY_FILTER)).result()
+                    .map(contents -> contents.asSentByAClient(registries))
+                    .flatMap(contents -> FilterContents.CODEC.encodeStart(ops, contents).result())
+                    .ifPresent(contents -> {
+                        CompoundTag written = new CompoundTag();
+                        written.putInt(KEY_SLOT, filterTag.getInt(KEY_SLOT));
+                        written.put(KEY_FILTER, contents);
+                        filters.add(written);
+                    });
+        }
+        kept.put(KEY_FILTERS, filters);
+        return new PadSnapshot(kept);
     }
 
     public String label() {

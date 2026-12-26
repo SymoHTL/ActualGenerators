@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.HydrostaticGeneratorBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -31,7 +30,7 @@ public class HydrostaticGeneratorMenu extends MachineMenu<HydrostaticGeneratorBl
 
     /** Client side: values arrive through the container data sync. */
     public HydrostaticGeneratorMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, HydrostaticGeneratorBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -40,13 +39,6 @@ public class HydrostaticGeneratorMenu extends MachineMenu<HydrostaticGeneratorBl
                                      HydrostaticGeneratorBlockEntity machine,
                                      ContainerData data) {
         super(ModMenus.HYDROSTATIC_GENERATOR.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static HydrostaticGeneratorBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof HydrostaticGeneratorBlockEntity generator) {
-            return generator;
-        }
-        throw new IllegalStateException("no hydrostatic generator at " + pos);
     }
 
     @Override

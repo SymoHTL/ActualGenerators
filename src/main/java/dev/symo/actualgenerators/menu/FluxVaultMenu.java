@@ -11,7 +11,6 @@ import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,19 +45,12 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public FluxVaultMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, FluxVaultBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
     private FluxVaultMenu(int containerId, Inventory playerInventory, FluxVaultBlockEntity machine, ContainerData data) {
         super(ModMenus.FLUX_VAULT.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static FluxVaultBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof FluxVaultBlockEntity vault) {
-            return vault;
-        }
-        throw new IllegalStateException("no flux vault at " + pos);
     }
 
     @Override

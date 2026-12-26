@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.network.CreateNetworkPayload;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.network.RenameNetworkPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -104,6 +105,11 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
         matchSearchField();
         // With a list to search, that is what a player opens the window for more often than a new network.
         setInitialFocus(searchField == null ? nameField : searchField);
+    }
+
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        TypedText.keep(this, () -> super.resize(minecraft, width, height));
     }
 
     /** The search box comes and goes with the need for it, and the list is what it leaves. */

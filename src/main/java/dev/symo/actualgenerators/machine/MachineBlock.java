@@ -160,7 +160,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
         }
         BlockPos main = mainPos(state, pos);
         if (level.getBlockEntity(main) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider, buffer -> buffer.writeBlockPos(main));
+            serverPlayer.openMenu(provider);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

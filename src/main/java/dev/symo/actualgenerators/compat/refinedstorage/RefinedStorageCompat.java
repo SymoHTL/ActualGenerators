@@ -128,7 +128,7 @@ public final class RefinedStorageCompat implements SystemStores.Source {
                         fluids.add(new FluidStack(fluid.fluid().builtInRegistryHolder(), 1, fluid.components()));
                     }
                 }
-                return new SystemStores.Listing(items, counts.toLongArray(), fluids, level.getGameTime());
+                return new SystemStores.Listing(items, counts.toLongArray(), fluids, List.of(), level.getGameTime());
             });
         }
 

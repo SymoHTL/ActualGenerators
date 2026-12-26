@@ -3,6 +3,22 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## Everything ready and hard to break (Symo, 2026-12-26)
+
+His words: "Out takes only what an Allow entry names, you mean what is like in the interface slots yes? / Chemicals
+still go through the Interface's own slots why? / 1 other thing what happens when the ME/RS system is full? do the items
+then get put into the return block? / how is performance looking in general? / also we need the icons of the blocks the
+sisdes are targeting in the sides config of the blocks that have side settings / in JEI the recepies are kinda all weird
+aligned", and "find more bugs we need to be very hardened and ready for everything", and "we also need a new icon for the
+progress, maybe just a striped green bar?", and of the three looks: "B".
+
+- [x] The recipe pages stand on one grid (built 2026-12-26, under "In game, not yet seen")
+- [x] The block at every face, as a picture in the side settings (built 2026-12-26, under "In game, not yet seen")
+- [x] The progress bar, green with stripes that point the way (built 2026-12-26, under "In game, not yet seen")
+- [ ] A bug hunt through the whole mod, each find fixed with a test for its kind
+- [x] Chemicals straight into the ME system, with the add-on that lets AE2 store them (built 2026-12-26, under "In game,
+  not yet seen"; its test among the pack's mods waits until no client is open)
+
 ## Pads for many machines (Symo, 2026-12-24)
 
 His words, to the comparison with the newest Logistics Network: "Many machines we need our own fix/way of doing
@@ -909,6 +925,23 @@ re-gating of every recipe and tier (aca999a, `design/re-gating.md`). Open from i
 Everything of 2026-12-24 and 2026-12-25 below needs the same new jar on the server and on every client: a client with an older one
 is turned away when it joins.
 
+- [ ] **Chemicals and the ME system (2026-12-26)**. With Mekanism, AE2 and Applied Mekanistics: a pad on a full chemical tank
+      sends to a pad on an ME Interface, with a chemical cell in a drive. The chemical is in the terminal at once and never in
+      the Interface's slots. Turn it round with a Filter that allows it: it comes out though the Interface stocks nothing.
+      Without a Filter nothing comes out.
+- [ ] **Our windows (2026-12-26)**. Open any window of ours: the world behind it is as dark as behind a chest, no darker.
+      Type half a word into a search or a name and change the size of the game's window: the word is still there. Show a
+      multiblock's hologram, go through a portal: it is not in the other world, and is there when you come back.
+- [ ] **The block at every face (2026-12-26)**. Open the side settings of a machine with a chest, a pipe and another machine
+      round it, then of a hatch: every face shows the block that stands there, small, with the colour of its setting round
+      it. A face with nothing at it keeps its letter. Hover one: the side, the block's name in grey, then the settings.
+      Break the chest with the window open: its picture goes within half a second.
+- [ ] **The progress bar (2026-12-26)**. Look at a machine at work, the Flux Coupler and a recipe page in JEI: a slim bar
+      that fills from the left with green stripes, each pointing to the right. The Flux Coupler's second gap has a plain
+      arrow, since nothing is worked on there.
+- [ ] **The recipe pages (2026-12-26)**. Page through our machines in JEI: the arrow, the energy bar and the FE a tick
+      stand in one place on every page, slots stand in columns right beside the arrow, a tank outside them with its amount
+      under it. The strip at the bottom has the size at the left, then minus and plus, and neither moves as the size changes.
 - [ ] **The network overview (2026-12-25)**. The Linking Tool on an unlinked pad, the eye on a row that has pads and a flat
       out farm or two: the window opens on Live and says "Counting from now", after a second the chart gets a column, and one more
       each second. The little buttons over it pick items, fluids or energy; a click on a channel shows that channel alone,

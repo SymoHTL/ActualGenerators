@@ -221,3 +221,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   actuallyadditions:restonia_crystal on the Empowerer", 2026-12-24). It sets the slot empty
   (`IItemHandlerModifiable`) and asserts that it is. The lines had been committed without a `-Pcompat` run,
   the only one that has them. HAZARD: no gate; CI does not run `-Pcompat`.
+- **`helper.relativePos` is not the way back from `helper.absolutePos`.** Vanilla turns the place by 180 degrees where a
+  structure has no rotation, so a walker that asked for the block at `relativePos(at)` looked at another block and was
+  green for it (2026-12-26). Take the level and the absolute place. HAZARD: no gate.
+- **The world's border is everybody's.** A test that moves it does so and puts it back inside one step
+  (`AsPlayerTests.aBlockOfTwoPartsIsRefusedOverTheWorldsEdge`, in a `finally`), never across a tick. HAZARD: no gate.

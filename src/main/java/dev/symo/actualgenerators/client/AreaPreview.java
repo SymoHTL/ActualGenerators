@@ -15,37 +15,38 @@ import java.util.Set;
  * out ({@link AreaPreviewRenderer}).
  */
 final class AreaPreview {
-    private static final Map<BlockPos, BoundingBox> SHOWN = new HashMap<>();
-    private static final Set<BlockPos> OPEN = new HashSet<>();
+    private static final ByDimension<Map<BlockPos, BoundingBox>> SHOWN = new ByDimension<>(HashMap::new);
+    private static final ByDimension<Set<BlockPos>> OPEN = new ByDimension<>(HashSet::new);
 
     private AreaPreview() {
     }
 
     static boolean isShown(BlockPos machine) {
-        return SHOWN.containsKey(machine);
+        return SHOWN.here().containsKey(machine);
     }
 
     static void show(BlockPos machine, BoundingBox box) {
-        SHOWN.put(machine.immutable(), box);
+        SHOWN.here().put(machine.immutable(), box);
     }
 
     static void hide(BlockPos machine) {
-        SHOWN.remove(machine);
+        SHOWN.here().remove(machine);
     }
 
+    /** The ones in the dimension the player is in. */
     static Map<BlockPos, BoundingBox> all() {
-        return SHOWN;
+        return SHOWN.here();
     }
 
     static boolean isOpen(BlockPos machine) {
-        return OPEN.contains(machine);
+        return OPEN.here().contains(machine);
     }
 
     static void setOpen(BlockPos machine, boolean open) {
         if (open) {
-            OPEN.add(machine.immutable());
+            OPEN.here().add(machine.immutable());
         } else {
-            OPEN.remove(machine);
+            OPEN.here().remove(machine);
         }
     }
 

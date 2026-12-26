@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -99,7 +98,7 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
 
     /** Client side: the hatch is found again from the position in the opening packet. */
     public RedstoneHatchMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, readHatch(playerInventory, buffer.readBlockPos()), new SimpleContainerData(DATA_SIZE));
+        this(containerId, WindowBlock.read(playerInventory, buffer, HatchBlockEntity.class), new SimpleContainerData(DATA_SIZE));
     }
 
     private RedstoneHatchMenu(int containerId, HatchBlockEntity hatch, ContainerData data) {
@@ -107,13 +106,6 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
         this.hatch = hatch;
         this.data = data;
         addDataSlots(data);
-    }
-
-    private static HatchBlockEntity readHatch(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
-            return hatch;
-        }
-        throw new IllegalStateException("no hatch at " + pos);
     }
 
     public HatchSignal mode() {
@@ -150,6 +142,6 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.canInteractWithBlock(hatch.getBlockPos(), 4.0);
+        return !hatch.isRemoved() && player.canInteractWithBlock(hatch.getBlockPos(), 4.0);
     }
 }

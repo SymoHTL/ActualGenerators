@@ -61,3 +61,25 @@ Every figure comes from the methods the machines run on (`previewBounds`, `wante
 `ticksAtHeat`, `MachineTuning`), so a page cannot say something the machine does not do; the
 layout names no class of the viewer (`recipe/RecipePage`, and a sibling for the calculator), so
 the walkers of the gametests read every line and box in both languages.
+
+## 6. One grid (2026-12-26)
+
+Symo: "in JEI the recepies are kinda all weird aligned". Each page used to centre what it had, so the arrow stood in
+five places over 104 pages and an amount stood wherever there was room. Now the arrow, what the recipe needs and the
+energy bar never move; slots stand in columns of at most three on both sides of the arrow, in the middle of its height;
+gauges stand outside the slots with the amount under them.
+
+The agent's calls, his to change:
+
+- Under the arrow the need is short ("5k FE/t"); the whole number is in the energy bar's tooltip.
+- The strip has the size's words at the left, then minus and plus side by side at fixed places, then the batch.
+- The coil a recipe needs stands under the arrow with its heat beside it.
+
+## 7. The progress bar (Symo, 2026-12-26)
+
+"we also need a new icon for the progress, maybe just a striped green bar?" He was shown three looks beside the orange
+block it was: A diagonal stripes, B stripes that point the way, C the arrow with stripes. His pick: **"B"**.
+
+The bar is 24 x 9 in the middle of a 24 x 13 box, its stripes three wide, in the greens 3F9A5E and 74CF8F. Every window
+and every recipe page draws the one bar (`Chrome.progress`); `art/mockups/generate_progress_bar.py` draws the picture. His
+to change: the two greens, and the plain arrow in the Flux Coupler's second gap, where nothing is worked on.

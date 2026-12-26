@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -82,11 +81,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     /** The machine a client's window is about. */
     protected static <M extends AreaMachineBlockEntity> M read(Class<M> type, Inventory playerInventory,
                                                               RegistryFriendlyByteBuf extraData) {
-        BlockPos pos = extraData.readBlockPos();
-        if (type.isInstance(playerInventory.player.level().getBlockEntity(pos))) {
-            return type.cast(playerInventory.player.level().getBlockEntity(pos));
-        }
-        throw new IllegalStateException("no " + type.getSimpleName() + " at " + pos);
+        return WindowBlock.read(playerInventory, extraData, type);
     }
 
     // ------------------------------------------------------------------ the area

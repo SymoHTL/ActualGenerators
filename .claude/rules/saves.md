@@ -55,6 +55,13 @@ paths:
   `checkPayloadsFindTheirWindowThroughModNetwork`,
   `LogicPadTests.aPickerLeftOpenByAGuestTakenOffTheNetworkChangesNothing`,
   `FilterTests.anEntryAClientSendsIsOneTheSaveCanWrite`.
+- **A thing a client names is looked at before anything reads it** (`FromClient`: its size, how deep it nests, and that
+  it comes back from a save as it was); past that it stands on the list without its data, and a Filter that would weigh
+  more than half a MiB takes no more. A new payload or text that brings a stack, a component or NBT goes through it. Gates in
+  `FromClientTests`: `aThingNobodyCouldKeepStandsOnTheListWithoutItsData`, `everyHonestThingComesThroughWhole`,
+  `aFilterTakesEntriesUntilItIsTooHeavy`, `aTextOfBracketsIsNoPad`, `aPadsTextComesBackWholeAndBringsNothingElse`.
+- **A click whose answer looks through a box of blocks or walks a wall of pads asks `Costly.allows`**: eight of them a
+  player a tick, the rest unanswered until the next. Gate: `PadAreaTests.pressesWithoutEndAreLookedAtAFewTimesATick`.
 - **What a block tells clients fits what a client reads of one block, 2 MiB** (`ClientTag.fitted` in every `getUpdateTag`; a pad
   tells no Filters at all): it goes with the chunk, so one block over it throws out whoever comes near, again at each
   login. Gates in `ClientTagTests`: `whateverLiesInABlockAClientCanReadItsChunk` (every block of ours that tells
@@ -81,6 +88,11 @@ paths:
     `ArcPylonTests.itStrikesNobodyItsPlacerMayNotHit`; `-Pcompat` only `FtbChunksClaimTests` (its
     players are exactly `ServerPlayer`: Architectury counts a subclass as a fake player);
   - a refusal told to no neighbour: `WrenchOnMachinesTests.aRefusedTurnIsToldToNoNeighbour`;
+  - a block that is set does nothing before it may stand, and everything it brings is asked about in one event (a bed's
+    head, `rest` of `AsPlayer.place`): `AsPlayerTests.aRefusedBlockHasDoneNothing`,
+    `AsPlayerTests.aBlockOfTwoPartsIsAskedAboutWhole`, `AsPlayerTests.aBlockOfTwoPartsIsRefusedOverTheWorldsEdge`,
+    `BlockShifterTests.aBedItsPlacerMayNotSetWholeStaysInItsSlots`; a placing that runs inside another one leaves its
+    notes alone: `AsPlayerTests.aPlacingInsideAnotherOneLeavesItsNotesAlone`;
   - a block another mod took on the break event is not paid out twice:
     `HatchTierTests.aHatchSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,
     `AnnihilationFurnaceTests.aWallSomebodyElseTookDownMeanwhileIsNotHandedOverAgain`,

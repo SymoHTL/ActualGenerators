@@ -1492,12 +1492,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     @Override
     public void setRemoved() {
         super.setRemoved();
-        CLIENT.remove(this);
         if (level instanceof ServerLevel server) {
             Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(server);
             if (controllers != null) {
                 controllers.remove(worldPosition, this);
             }
+        } else {
+            CLIENT.remove(this);
         }
     }
 
@@ -1602,8 +1603,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     public static void levelUnloaded(LevelAccessor level) {
         if (level instanceof ServerLevel server) {
             LOADED.remove(server);
+        } else {
+            CLIENT.removeIf(controller -> controller.getLevel() == level);
         }
-        CLIENT.removeIf(controller -> controller.getLevel() == level);
     }
 
     /**

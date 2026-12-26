@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -32,7 +31,7 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public PhotovoreMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, PhotovoreBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -41,13 +40,6 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
                           PhotovoreBlockEntity machine,
                           ContainerData data) {
         super(ModMenus.PHOTOVORE.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static PhotovoreBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof PhotovoreBlockEntity photovore) {
-            return photovore;
-        }
-        throw new IllegalStateException("no photovore at " + pos);
     }
 
     @Override

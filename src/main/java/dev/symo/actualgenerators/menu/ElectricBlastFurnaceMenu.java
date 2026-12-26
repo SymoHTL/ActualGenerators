@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -33,7 +32,7 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
 
     /** Client side: values arrive through the container data sync. */
     public ElectricBlastFurnaceMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, ElectricBlastFurnaceBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -42,13 +41,6 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
                                      ElectricBlastFurnaceBlockEntity machine,
                                      ContainerData data) {
         super(ModMenus.ELECTRIC_BLAST_FURNACE.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static ElectricBlastFurnaceBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof ElectricBlastFurnaceBlockEntity furnace) {
-            return furnace;
-        }
-        throw new IllegalStateException("no electric blast furnace at " + pos);
     }
 
     @Override

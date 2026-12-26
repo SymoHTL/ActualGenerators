@@ -38,6 +38,15 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
   `anIdleNetworkPicksUpWhatArrivesLater`; also `BenchStationTests.theShowroomRunsOnItsOwn`.
 - **Nothing about a network is computed twice while nothing changes** (`changed`, `touch`, `wake`); a
   neighbour change only wakes. Gate: `LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap`.
+- **A chunk that is only still in memory is not there** (`LiveChunks.isThere`, `followChunks`): nothing in it ticks and
+  nothing moved there is sure to be saved, though `isLoaded` says yes. Its pads and injectors stop with it and are looked
+  at again when it comes back. Gate: `PadHardeningTests.aChunkThatOnlyStaysInMemoryIsNotWorkedIn`.
+- **What a player can add to the save has an end**: 100 networks with nothing on them a player, 256 labels a network
+  (one nothing wears is forgotten first), and one damaged network costs no other. Gates in `PadHardeningTests`:
+  `nobodyFillsTheSaveWithEmptyNetworks`, `aNetworkForgetsLabelsNothingWears`, `oneDamagedNetworkCostsNoOther`.
+- **A pad is told what changed once, however many pads changed it** (`quietly`, `settle`), and a clock beside a pad that
+  minds no redstone sorts nothing. Gates in `PadHardeningTests`: `aPadThatStaysIsToldOnceWhenManyLeave`,
+  `aClockBesideAPadThatMindsNoneSortsNothingAgain`, `aPadThatComesBackGivingRedstoneIsLookedAt`.
 - **Moving items, fluids and chemicals costs FE, paid by the Energy Injectors; moving energy is free** and
   runs with flat injectors (`energyTollPermille` is defined and unread). Gates:
   `ForeignInventoryTests.anEnergySendCostsTheInjectorNothing`,

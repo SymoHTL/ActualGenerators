@@ -3,8 +3,10 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -238,6 +240,56 @@ public final class SystemStoreCompatTests {
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(tanks.amountOf(Fluids.WATER), 3_000, "the water back in the tank, in mB"))
                 .thenSucceed();
+    }
+
+    /**
+     * A chemical both ways with AE2, whose networks keep them once its add-on for Mekanism is there: out of one tank into
+     * the network's chemical cell, and out of the network into another tank as soon as a filter names it.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void aChemicalGoesIntoAnAe2NetworkAndComesOutByItsName(GameTestHelper helper) {
+        BlockPos abovePad = ABOVE.south();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MekanismChemicalTests.tank(helper, SOURCE, Direction.SOUTH);
+                    anAe2Network(helper, NEAR);
+                    MekanismChemicalTests.tank(helper, ABOVE, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    cell(helper, BESIDE, "appmek:chemical_storage_cell_1k");
+                    MekanismChemicalTests.fill(helper, SOURCE, Direction.NORTH, MekanismChemicalTests.HYDROGEN);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                    LogicPadTests.linkAll(helper, SOURCE_PAD, NEAR_PAD, abovePad);
+                    LogicPadTests.carry(helper, ITEMS, TransferKind.CHEMICAL);
+                    sends(helper, SOURCE_PAD);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
+                    face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, SOURCE, MekanismChemicalTests.HYDROGEN), 0L,
+                        "the hydrogen left in the tank, in mB"))
+                .thenExecute(() -> {
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
+                    face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
+                    sends(helper, NEAR_PAD);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN), 0L,
+                            "what comes out while no filter names anything, in mB");
+                    filter(helper, NEAR_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(MekanismChemicalTests.HYDROGEN));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN),
+                        MekanismChemicalTests.FILL, "the hydrogen in the other tank, in mB"))
+                .thenSucceed();
+    }
+
+    private static void sends(GameTestHelper helper, BlockPos pad) {
+        face(helper, pad).link(ITEMS, TransferKind.CHEMICAL).setRole(false, true);
+        face(helper, pad).link(ITEMS, TransferKind.CHEMICAL).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
     /** Refined Storage's Interface the same, both ways, with items. */

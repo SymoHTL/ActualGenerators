@@ -132,7 +132,9 @@ His wish: a pad on an Interface puts things straight into the system, by the sys
   otherwise empty the whole system into a chest. On a Public network a pad keeps to what the Interface stocks, whatever the
   filter says: anyone may set that filter.
 - Works for Interfaces as a block and as a cable part, for items and fluids. Chemicals are in an ME or RS system only with
-  an add-on (Applied Mekanistics and the like); those go through the Interface's own slots as before. One class a mod under
+  an add-on. His question of 2026-12-26: "Chemicals still go through the Interface's own slots why?" Since then an ME system
+  with Applied Mekanistics takes and gives them straight, by the same rules (in as the system wants, Keep counts all of it,
+  out only by an Allow entry); a Refined Storage system still through the Interface's own tanks. One class a mod under
   `compat/` (`ae2`, `refinedstorage`), named because he named them; only loaded with the mod.
 - Cost: less than today (no nine-slot buffer in between, no summing up of slots).
 

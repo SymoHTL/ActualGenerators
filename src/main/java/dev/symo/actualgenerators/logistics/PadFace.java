@@ -448,8 +448,26 @@ public class PadFace {
         return seen(energyTarget.getCapability());
     }
 
-    /** The chemicals of the block behind this face; null for a block without any, and in a game without a mod that has them. */
+    /** {@link #targetItems} for chemicals; null for a block without any, and in a game without a mod that has them. */
     public @Nullable ChemicalStore targetChemicals() {
+        SystemViews system = systemWithChemicals();
+        return system == null ? blockChemicals() : seen(system.chemicalsIn());
+    }
+
+    /** {@link #sourceItems} for chemicals. */
+    @Nullable ChemicalStore sourceChemicals(int channel) {
+        SystemViews system = systemWithChemicals();
+        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.CHEMICAL));
+        return filter == null || !filter.namesChemicalsForOut() || isEverybodys()
+                ? blockChemicals() : seen(system.chemicalsOut(channel, filter));
+    }
+
+    private @Nullable SystemViews systemWithChemicals() {
+        SystemViews system = Chemicals.present() ? system() : null;
+        return system != null && system.system().keepsChemicals() ? system : null;
+    }
+
+    private @Nullable ChemicalStore blockChemicals() {
         if (!Chemicals.present() || !(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
@@ -944,11 +962,25 @@ public class PadFace {
         return powered;
     }
 
+    /**
+     * Only a link that minds the signal is news to the network, and only on its own channel: a
+     * redstone clock beside a pad would otherwise have the whole network sorted again at every beat.
+     */
     void setPowered(boolean powered) {
-        if (this.powered != powered) {
-            this.powered = powered;
-            // Who may run changed with it.
-            padChanged();
+        if (this.powered == powered) {
+            return;
+        }
+        this.powered = powered;
+        if (networkId == null || !(level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                if (link.mindsRedstone()) {
+                    manager.linkRuns(networkId, link.index(), link.kind());
+                }
+            }
         }
     }
 

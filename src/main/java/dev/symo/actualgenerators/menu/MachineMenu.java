@@ -1,17 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
-import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
-import java.util.ArrayList;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.FluidActionResult;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.FluidStack;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import java.util.List;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -22,6 +12,9 @@ import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -31,8 +24,22 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidActionResult;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The menu every machine shares: upgrade slots, the player's inventory, and the synced values a
@@ -106,6 +113,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     protected final T machine;
     protected final ContainerData data;
+    private final Player player;
     private final ContainerLevelAccess access;
     private int upgradeSlotCount;
     private int tierSlotCount;
@@ -124,6 +132,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         super(type, containerId);
         this.machine = machine;
         this.data = data;
+        this.player = playerInventory.player;
         this.access = ContainerLevelAccess.create(machine.getLevel(), machine.getBlockPos());
 
         addMachineSlots();
@@ -651,6 +660,29 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return false;
     }
 
+    /**
+     * What stands at this face, as the item a player would pick it up by: the picture in the face's
+     * cell, so a face is known by the chest or the pipe it works on and not by a letter alone (Symo,
+     * 2026-12-26: "we need the icons of the blocks the sides are targeting"). Empty for air, a fluid,
+     * whatever has no item, a place that is not loaded and a face that looks into a structure. Read
+     * from the world, which the client has beside a machine it stands at: nothing is sent for it.
+     */
+    public ItemStack neighbour(RelativeSide side) {
+        Level level = machine.getLevel();
+        Direction towards = side.toDirection(machine.facing());
+        BlockPos at = machine.getBlockPos().relative(towards);
+        if (level == null || sideBlocked(side) || !level.isLoaded(at)) {
+            return ItemStack.EMPTY;
+        }
+        BlockState state = level.getBlockState(at);
+        if (state.isAir()) {
+            return ItemStack.EMPTY;
+        }
+        Direction touching = towards.getOpposite();
+        Vec3 where = Vec3.atCenterOf(at).relative(touching, 0.5);
+        return state.getCloneItemStack(new BlockHitResult(where, touching, at, false), level, at, player);
+    }
+
     /** Whether the window draws a fluid tank beside the gauge. */
     public boolean hasTank() {
         return false;
@@ -912,6 +944,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     @Override
     public boolean stillValid(Player player) {
+        if (machine.isRemoved()) {
+            // Another of the same block in its place is not this one: its slots are not these.
+            return false;
+        }
         if (machine instanceof MultiblockControllerBlockEntity controller) {
             // Opened from a hatch at the far end of the box, the controller can be its whole length away.
             return access.evaluate((level, pos) -> level.getBlockState(pos).is(machineBlock())

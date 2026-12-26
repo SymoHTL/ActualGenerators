@@ -5,7 +5,9 @@ import net.minecraft.core.BlockPos;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Which controllers are showing a preview of the structure they want, and at what size. Client
@@ -40,47 +42,53 @@ public final class MultiblockPreview {
         }
     }
 
-    private static final Map<BlockPos, Size> SHOWN = new HashMap<>();
+    private static final ByDimension<Map<BlockPos, Size>> SHOWN = new ByDimension<>(HashMap::new);
     /**
      * The controllers whose resize popover is up. Kept here, beside the hologram it switches
      * on and for as long: a window closed with the popover up left the hologram standing and
      * came back without the popover, so the outline went only after Resize and then Cancel
      * (Symo, 2026-12-18: "the resize menu should remember that it was open").
      */
-    private static final java.util.Set<BlockPos> RESIZING = new java.util.HashSet<>();
+    private static final ByDimension<Set<BlockPos>> RESIZING = new ByDimension<>(HashSet::new);
 
     private MultiblockPreview() {
     }
 
     public static boolean isShown(BlockPos controller) {
-        return SHOWN.containsKey(controller);
+        return SHOWN.here().containsKey(controller);
     }
 
     public static @Nullable Size shown(BlockPos controller) {
-        return SHOWN.get(controller);
+        return SHOWN.here().get(controller);
     }
 
     public static void show(BlockPos controller, Size size) {
-        SHOWN.put(controller.immutable(), size);
+        SHOWN.here().put(controller.immutable(), size);
     }
 
     public static void hide(BlockPos controller) {
-        SHOWN.remove(controller);
+        SHOWN.here().remove(controller);
     }
 
+    /** The ones in the dimension the player is in. */
     static Map<BlockPos, Size> all() {
-        return SHOWN;
+        return SHOWN.here();
+    }
+
+    static void clear() {
+        SHOWN.clear();
+        RESIZING.clear();
     }
 
     static boolean isResizing(BlockPos controller) {
-        return RESIZING.contains(controller);
+        return RESIZING.here().contains(controller);
     }
 
     static void setResizing(BlockPos controller, boolean resizing) {
         if (resizing) {
-            RESIZING.add(controller.immutable());
+            RESIZING.here().add(controller.immutable());
         } else {
-            RESIZING.remove(controller);
+            RESIZING.here().remove(controller);
         }
     }
 }

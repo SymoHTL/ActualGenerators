@@ -18,6 +18,9 @@ Code map: `knowledge/recipe-viewer.md`. His picks: `design/recipe-viewer.md`.
   only draw what it lays (`PageCategory`). It looks like the machine's window: gauges, an energy bar, the arrow
   at the recipe's own time, a strip that steps through the sizes. Every amount is beside its slot, nothing over
   anything. Gate: `RecipePageTests.everyRecipePageSaysEveryAmountAndDrawsNothingOverAnything`.
+- **Every recipe page stands on one grid**: arrow, need and energy bar at one place on every page, slots in columns of
+  at most three right beside the arrow, gauges outside them with the amount centred underneath. Only a pack's recipe
+  too wide for the page moves the arrow. Gate: `RecipePageTests.everyRecipePageStandsOnOneGrid`.
 - **A figure of a multiblock is asked of the machine, never worked out a second time** (`MultiblockPlan`: a
   controller that stands in no world). A new controller gets its branch in `figures` and `choices`, and its row
   in `EnergyBalanceTests` hands the plan in. What a box is made of goes through the world's own crafting recipes

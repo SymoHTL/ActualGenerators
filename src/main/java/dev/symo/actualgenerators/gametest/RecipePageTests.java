@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The recipe viewer's pages, read on a server without the viewer: {@link RecipePage} and
@@ -112,6 +113,115 @@ public final class RecipePageTests {
         }
         helper.assertTrue(pages > 60, "recipe pages of ours to lay out, only " + pages);
         walk.report(helper, pages + " recipe pages");
+    }
+
+    /**
+     * Every page stands on one grid, so a player who leafs through them sees nothing jump: the
+     * arrow, the energy bar and the line under them in one place on every page of ours, and on
+     * every page, a pack's too, the slots in columns of at most three beside the arrow, the
+     * columns and the arrow on one middle line, a gauge outside of the slots, its amount centred
+     * under it, what the recipe needs right under the arrow (Symo, 2026-12-26: "in JEI the
+     * recepies are kinda all weird aligned").
+     *
+     * <p>Seen red on 2026-12-26 with the pages laid as they were.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyRecipePageStandsOnOneGrid(GameTestHelper helper) {
+        Walk walk = new Walk();
+        Map<String, Map<MachineLayout.Box, String>> places = new TreeMap<>();
+        Map<String, RecipePage> pages = pages(helper);
+        pages.forEach((what, page) -> {
+            grid(walk, what, page);
+            if (what.contains(ActualGenerators.MODID + ":")) {
+                places.computeIfAbsent("the arrow", kind -> new LinkedHashMap<>()).putIfAbsent(page.arrow(), what);
+                if (page.energy() != null) {
+                    places.computeIfAbsent("the energy bar", kind -> new LinkedHashMap<>()).putIfAbsent(page.energy(), what);
+                }
+                if (page.tool() != null) {
+                    places.computeIfAbsent("what it needs", kind -> new LinkedHashMap<>()).putIfAbsent(page.tool().icon(), what);
+                }
+            }
+        });
+        places.forEach((kind, found) -> {
+            if (found.size() != 1) {
+                walk.wrong(kind, kind + " stands in " + found.size() + " places: " + found);
+            }
+        });
+        helper.assertTrue(pages.size() > 60 && places.size() == 3, "pages to measure, only " + pages.size() + " with " + places.keySet());
+        walk.report(helper, pages.size() + " recipe pages on the grid");
+    }
+
+    /** One page of every recipe, at the size it opens with, and of everything a machine eats. */
+    private static Map<String, RecipePage> pages(GameTestHelper helper) {
+        Map<String, RecipePage> pages = new LinkedHashMap<>();
+        MultiblockPlan crude = MultiblockPlan.of(ModBlocks.CRUDE_BLAST_FURNACE.get());
+        MultiblockPlan electric = MultiblockPlan.of(ModBlocks.ELECTRIC_BLAST_FURNACE.get());
+        for (RecipeHolder<?> holder : helper.getLevel().getRecipeManager().getRecipes()) {
+            String what = holder.id().toString();
+            if (holder.value() instanceof ChemicalRecipe chemical) {
+                pages.put(what, RecipePage.of(chemical, MultiblockPlan.of(ModBlocks.plant(chemical.kind()))));
+            } else if (holder.value() instanceof BlastSmeltingRecipe blast) {
+                pages.put(what, RecipePage.of(blast, crude, electric));
+            } else if (holder.value() instanceof CrushingRecipe crushing) {
+                pages.put(what, RecipePage.of(crushing));
+            }
+        }
+        List.of(Worth.annihilation(), Worth.photovore(), Worth.combustor(helper.getLevel().registryAccess()), Worth.blastFuel(), Worth.brine())
+                .forEach(worths -> worths.forEach(worth -> pages.put(ActualGenerators.MODID + ": what " + worth.name() + " is worth", worth.page())));
+        return pages;
+    }
+
+    private static void grid(Walk walk, String what, RecipePage page) {
+        MachineLayout.Box arrow = page.arrow();
+        int middle = 2 * arrow.y() + arrow.height();
+        for (boolean output : new boolean[] {false, true}) {
+            // How far each thing on this side is from the arrow, whichever side it is.
+            List<MachineLayout.Box> slots = page.cells().stream().filter(cell -> cell.output() == output && !cell.fluid()).map(RecipePage.Cell::frame).toList();
+            List<Integer> columns = slots.stream().map(slot -> away(arrow, slot, output)).distinct().sorted().toList();
+            for (int index = 0; index < columns.size(); index++) {
+                if (columns.get(index) != 13 + index * 18) {
+                    walk.wrong("columns", what + ": slots stand " + columns + " from the arrow, not at 13 and every 18 from there");
+                }
+            }
+            if (!slots.isEmpty()) {
+                int top = slots.stream().mapToInt(MachineLayout.Box::y).min().orElseThrow();
+                int bottom = slots.stream().mapToInt(slot -> slot.y() + slot.height()).max().orElseThrow();
+                if (Math.abs(top + bottom - middle) > 1) {
+                    walk.wrong("middle", what + ": slots from " + top + " to " + bottom + " are not on the arrow's middle line, " + middle / 2.0);
+                }
+                int rows = (bottom - top) / 18;
+                if (rows > 3 || slots.stream().anyMatch(slot -> (slot.y() - top) % 18 != 0) || columns.size() != (slots.size() + 2) / 3) {
+                    walk.wrong("rows", what + ": " + slots.size() + " slots stand in " + columns.size() + " columns and " + rows + " rows: " + slots);
+                }
+            }
+            int beyond = columns.isEmpty() ? 13 : columns.getLast() + 20;
+            List<RecipePage.Cell> gauges = page.cells().stream().filter(cell -> cell.output() == output && cell.fluid()).toList();
+            for (RecipePage.Cell gauge : gauges) {
+                MachineLayout.Box amount = gauge.label().box();
+                if (Math.abs(2 * amount.x() + amount.width() - 2 * gauge.frame().x() - gauge.frame().width()) > 1) {
+                    walk.wrong("an amount", what + ": " + amount + " is not centred under " + gauge.frame());
+                }
+            }
+            int nearest = gauges.stream().mapToInt(gauge -> away(arrow, gauge.frame(), output)).min().orElse(beyond);
+            if (nearest != beyond) {
+                walk.wrong("a gauge", what + ": the first gauge stands " + nearest + " from the arrow and not " + beyond);
+            }
+        }
+        if (page.tool() != null && page.tool().icon().x() != arrow.x()) {
+            walk.wrong("a need", what + ": " + page.tool().icon() + " is not right under " + arrow);
+        }
+        // The amounts of the fluids and the words of what it needs are read as one line.
+        List<Integer> under = Stream.concat(page.cells().stream().filter(RecipePage.Cell::fluid).map(cell -> cell.label().box()),
+                        page.lines().stream().map(PadWindowText.Line::box).filter(box -> page.tool() != null && box.y() >= page.tool().icon().y()
+                                && box.y() < page.tool().icon().y() + page.tool().icon().height()))
+                .map(MachineLayout.Box::y).distinct().toList();
+        if (under.size() > 1) {
+            walk.wrong("the line under the gauges", what + ": what stands under the gauges starts at " + under);
+        }
+    }
+
+    private static int away(MachineLayout.Box arrow, MachineLayout.Box box, boolean output) {
+        return output ? box.x() - arrow.x() - arrow.width() : arrow.x() - box.x() - box.width();
     }
 
     /**

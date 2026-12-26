@@ -12,8 +12,10 @@ import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -64,20 +66,27 @@ public class GearMenu extends AbstractContainerMenu {
         ItemStack stack = player.getInventory().getItem(slot);
         if (stack.getItem() instanceof Gear) {
             player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new GearMenu(id, inventory, slot),
-                    stack.getHoverName()), buffer -> buffer.writeVarInt(slot));
+                    stack.getHoverName()), buffer -> {
+                buffer.writeVarInt(slot);
+                ByteBufCodecs.registry(Registries.ITEM).encode(buffer, stack.getItem());
+            });
         }
     }
 
     public GearMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, extraData.readVarInt());
+        // Which tool it is comes from the server: the client may have something else in that slot by now.
+        this(containerId, playerInventory, extraData.readVarInt(), ByteBufCodecs.registry(Registries.ITEM).decode(extraData));
     }
 
     public GearMenu(int containerId, Inventory playerInventory, int gearSlot) {
+        this(containerId, playerInventory, gearSlot, playerInventory.getItem(gearSlot).getItem());
+    }
+
+    private GearMenu(int containerId, Inventory playerInventory, int gearSlot, Item tool) {
         super(ModMenus.GEAR.get(), containerId);
         this.playerInventory = playerInventory;
         this.gearSlot = gearSlot;
-        ItemStack stack = playerInventory.getItem(gearSlot);
-        this.kind = stack.getItem() instanceof Gear ? stack.getItem() : null;
+        this.kind = tool instanceof Gear ? tool : null;
         this.contents = new ItemContents(this::gear, GearPower.SLOT_COUNT);
 
         if (kind instanceof Gear gear) {

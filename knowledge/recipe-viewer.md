@@ -52,6 +52,15 @@ was green: the calculator was compared with the running machine for FE only. Fou
 acceptance judge reading the code; gate `MultiblockPlanTests.aRigIsReckonedAtWhatItsBestChunkBringsUp`
 (red: "12 of 12 ores are reckoned wrong").
 
+## The grid
+
+`RecipePage` has one set of places: the arrow in the page's middle column, slots counted outward from it in
+columns of three, gauges beyond the slots. A side is laid outward from the arrow (`side`) and then put in its
+place (`shift`), so how much stands on one side cannot move the other. The first layout centred the whole row
+on the page, and every recipe with another number of things put the arrow somewhere else: five places over 104
+pages, seen by no test because each page alone was right. `everyRecipePageStandsOnOneGrid` compares the pages
+with each other.
+
 ## Traps met
 
 - **A page that cuts a list says so.** The Blocks tab has 28 slots; a pack whose recipes make a

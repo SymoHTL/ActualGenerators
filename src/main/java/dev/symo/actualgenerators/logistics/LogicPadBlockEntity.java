@@ -203,10 +203,12 @@ public class LogicPadBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
-        CLIENT_PADS.remove(this);
+        // The client's list is the client's thread's: a world of one's own runs both in one process.
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::unloaded);
+        } else {
+            CLIENT_PADS.remove(this);
         }
     }
 

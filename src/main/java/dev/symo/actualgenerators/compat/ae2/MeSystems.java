@@ -11,6 +11,7 @@ import appeng.api.parts.IPartHost;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
+import appeng.api.stacks.AEKeyType;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.StorageHelper;
 import appeng.helpers.InterfaceLogicHost;
@@ -18,6 +19,7 @@ import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongList;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -138,15 +140,19 @@ final class MeSystems implements SystemStores.Source {
                 List<ItemStack> items = new ArrayList<>();
                 LongList counts = new LongArrayList();
                 List<FluidStack> fluids = new ArrayList<>();
+                List<ResourceLocation> chemicals = new ArrayList<>();
+                AEKeyType chemical = MeChemicals.kind();
                 for (var each : grid.getStorageService().getCachedInventory()) {
                     if (each.getKey() instanceof AEItemKey item) {
                         items.add(item.toStack());
                         counts.add(each.getLongValue());
                     } else if (each.getKey() instanceof AEFluidKey fluid) {
                         fluids.add(fluid.toStack(1));
+                    } else if (chemical != null && each.getKey().getType() == chemical) {
+                        chemicals.add(each.getKey().getId());
                     }
                 }
-                return new SystemStores.Listing(items, counts.toLongArray(), fluids, way.getBlockEntity().getLevel().getGameTime());
+                return new SystemStores.Listing(items, counts.toLongArray(), fluids, chemicals, way.getBlockEntity().getLevel().getGameTime());
             });
         }
 
@@ -178,6 +184,30 @@ final class MeSystems implements SystemStores.Source {
         @Override
         public long held(FluidStack fluid) {
             return held(AEFluidKey.of(fluid));
+        }
+
+        @Override
+        public boolean keepsChemicals() {
+            return MeChemicals.kind() != null;
+        }
+
+        @Override
+        public long insertChemical(ResourceLocation chemical, long amount, boolean simulate) {
+            return insert(key(chemical), amount, simulate);
+        }
+
+        @Override
+        public long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
+            return extract(key(chemical), amount, simulate);
+        }
+
+        @Override
+        public long heldOfChemical(ResourceLocation chemical) {
+            return held(key(chemical));
+        }
+
+        private @Nullable AEKey key(ResourceLocation chemical) {
+            return MeChemicals.of(chemical, way.getBlockEntity().getLevel().registryAccess());
         }
     }
 }

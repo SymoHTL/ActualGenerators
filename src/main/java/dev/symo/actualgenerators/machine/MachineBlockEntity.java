@@ -2,12 +2,14 @@ package dev.symo.actualgenerators.machine;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.menu.WindowBlock;
 import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -15,6 +17,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -27,7 +31,6 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -527,6 +530,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     public boolean isWorking() {
         return working;
+    }
+
+    /** Whether a player may change its settings at all: a machine on a network of somebody else's is that network's. */
+    public boolean mayBeSetBy(Player player) {
+        return true;
     }
 
     // ------------------------------------------------------------------ ticking
@@ -1095,6 +1103,19 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
         IoMode mode = sideConfig.get(TransferKind.FLUID, facing(getBlockState()), side);
         return mode.isActive() ? new SidedFluidHandler(tank, mode) : null;
+    }
+
+    /**
+     * What every opening of this machine's window tells the client, whoever opens it: a click, another window, or the
+     * game itself for a spectator, who never gets to the block's own click.
+     */
+    public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        WindowBlock.write(buffer, this);
+    }
+
+    /** The way the machine looks; its faces in the side panel are counted from here. */
+    public Direction facing() {
+        return facing(getBlockState());
     }
 
     protected Direction facing(BlockState state) {

@@ -96,7 +96,7 @@ public final class LinkTransfer {
                 yield carried > 0;
             }
             case CHEMICAL -> {
-                ChemicalStore chemicals = sender.targetChemicals();
+                ChemicalStore chemicals = sender.sourceChemicals(channel);
                 if (chemicals == null) {
                     yield false;
                 }
@@ -650,7 +650,7 @@ public final class LinkTransfer {
         long carried = 0;
         for (int tank = 0; tank < source.tanks() && budget > 0; tank++) {
             ResourceLocation chemical = source.chemicalIn(tank);
-            if (chemical == null || heldEarlier(source, tank, chemical)) {
+            if (chemical == null || !(source instanceof SystemChemicals) && heldEarlier(source, tank, chemical)) {
                 continue;
             }
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
@@ -701,7 +701,7 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             ChemicalStore store = receiver.targetChemicals();
-            if (store == null) {
+            if (store == null || SystemChemicals.areOne(source, store)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);

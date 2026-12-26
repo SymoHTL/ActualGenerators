@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -12,7 +11,6 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.SlotItemHandler;
 
 /** Crystals in, crystals out, and a button saying which way the energy is going. */
 public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
@@ -36,7 +34,7 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public CrystalChargerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, CrystalChargerBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -45,13 +43,6 @@ public class CrystalChargerMenu extends MachineMenu<CrystalChargerBlockEntity> {
                                  CrystalChargerBlockEntity machine,
                                  ContainerData data) {
         super(ModMenus.CRYSTAL_CHARGER.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static CrystalChargerBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof CrystalChargerBlockEntity charger) {
-            return charger;
-        }
-        throw new IllegalStateException("no crystal charger at " + pos);
     }
 
     @Override

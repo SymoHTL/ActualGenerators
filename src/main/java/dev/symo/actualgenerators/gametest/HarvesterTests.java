@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -390,6 +391,38 @@ public final class HarvesterTests {
                     helper.assertValueEqual(taken[0], 1, "the rig: how often the crop was taken");
                     helper.assertBlockPresent(Blocks.AIR, crop);
                     helper.assertValueEqual(WorldMachineRigs.count(harvester(helper, MACHINE).outputHandler()), 0, "what it has of it");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A house of logs is nothing but logs on earth, and each of them was followed through all of the
+     * walls, all in one tick, and again on every pass. Now it is a few hundred logs a tick, and once
+     * for a good while.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 1000)
+    public static void aHouseOfLogsIsFollowedALittleATickAndNotAgainForAWhile(GameTestHelper helper) {
+        BlockPos machine = new BlockPos(4, 1, 4);
+        int[] most = new int[1];
+        int[] all = new int[1];
+        int[] late = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos pos : BlockPos.betweenClosed(0, 4, 0, 8, 8, 8)) {
+                        helper.setBlock(pos, pos.getY() == 4 ? Blocks.DIRT : Blocks.OAK_LOG);
+                    }
+                    stand(helper, machine).setArea(new WorkArea(9, 1, 9, 0, 4, 0));
+                })
+                .thenExecuteFor(100, () -> {
+                    int now = harvester(helper, machine).logsFollowed(helper.getLevel());
+                    most[0] = Math.max(most[0], now);
+                    all[0] += now;
+                })
+                .thenExecuteFor(650, () -> late[0] += harvester(helper, machine).logsFollowed(helper.getLevel()))
+                .thenExecute(() -> {
+                    helper.assertTrue(all[0] > 1024, "the rig: the harvester follows the logs, " + all[0] + " of them");
+                    helper.assertTrue(most[0] <= 1024, most[0] + " logs followed in one tick");
+                    helper.assertValueEqual(late[0], 0, "logs followed again within the next 650 ticks");
                 })
                 .thenSucceed();
     }

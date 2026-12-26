@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -48,12 +49,13 @@ public final class SystemStores {
     /**
      * What a system held when it was last listed.
      *
-     * @param items  one of each
-     * @param counts how many of each, in the order of the items
-     * @param fluids one millibucket of each
+     * @param items     one of each
+     * @param counts    how many of each, in the order of the items
+     * @param fluids    one millibucket of each
+     * @param chemicals the id of each
      */
-    public record Listing(List<ItemStack> items, long[] counts, List<FluidStack> fluids, long at) {
-        public static final Listing NOTHING = new Listing(List.of(), new long[0], List.of(), 0);
+    public record Listing(List<ItemStack> items, long[] counts, List<FluidStack> fluids, List<ResourceLocation> chemicals, long at) {
+        public static final Listing NOTHING = new Listing(List.of(), new long[0], List.of(), List.of(), 0);
     }
 
     /** Asks this mod too, from now on. */

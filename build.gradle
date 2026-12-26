@@ -514,8 +514,8 @@ def checkTheClaimIsAskedOneWay = tasks.register('checkTheClaimIsAskedOneWay') {
                 }
             }
         }
-        if (asked != 2) {
-            throw new GradleException("checkTheClaimIsAskedOneWay: AsPlayer asks ${asked} times and not twice (a place, a break); nothing was checked")
+        if (asked != 3) {
+            throw new GradleException("checkTheClaimIsAskedOneWay: AsPlayer asks ${asked} times and not three (a place, a place of several blocks, a break); nothing was checked")
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkTheClaimIsAskedOneWay: a claim asked past machine/AsPlayer:\n  "
@@ -525,6 +525,39 @@ def checkTheClaimIsAskedOneWay = tasks.register('checkTheClaimIsAskedOneWay') {
     }
 }
 tasks.named('check') { dependsOn checkTheClaimIsAskedOneWay }
+
+// The game draws a screen's background itself, first thing in Screen.render. A window that asked for
+// it once more before that drew its whole panel twice a frame and darkened the world behind it twice;
+// four base windows did, and with them nearly every window of the mod (2026-12-26).
+def checkNoWindowDrawsItsBackgroundTwice = tasks.register('checkNoWindowDrawsItsBackgroundTwice') {
+    def sources = fileTree('src/main/java') { include '**/client/**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def screens = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            if (code =~ /\bvoid\s+render\s*\(\s*GuiGraphics\b/) {
+                screens++
+            }
+            code.eachLine { line ->
+                if (line =~ /(?:^|[^.\w]|\bthis\s*\.\s*)renderBackground\s*\(/ && !(line =~ /\bvoid\s+renderBackground\b/)) {
+                    offenders << "${root.relativize(file.toPath())}: ${line.trim()}"
+                }
+            }
+        }
+        if (screens < 5) {
+            throw new GradleException("checkNoWindowDrawsItsBackgroundTwice: only ${screens} windows found that draw; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNoWindowDrawsItsBackgroundTwice: super.render draws the background and these draw it twice:\n  "
+                    + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNoWindowDrawsItsBackgroundTwice: ${screens} windows, each background drawn by the game alone")
+    }
+}
+tasks.named('check') { dependsOn checkNoWindowDrawsItsBackgroundTwice }
 
 // A step of a gametest sequence (thenExecute, thenWaitUntil) catches GameTestAssertException and
 // nothing else: any other exception thrown inside one ends the whole server ("Game test server

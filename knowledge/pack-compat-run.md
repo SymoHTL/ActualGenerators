@@ -23,7 +23,8 @@ fetched by registry id, placed by a player's click and spoken to through the cap
 pad uses.
 
 In the run today, from Modrinth (`compat_mods`): Sophisticated Storage, Functional Storage,
-Industrial Foregoing, AE2, Refined Storage, Mekanism, Create, Powah, Ender IO, Immersive
+Industrial Foregoing, AE2, Refined Storage, Mekanism, Applied Mekanistics (since 2026-12-26, for
+chemicals in an ME system), Create, Powah, Ender IO, Immersive
 Engineering, Modern Industrialization, RFTools Power, Pipez, Logistics Network. From
 CurseForge through cursemaven (`compat_curse_mods`, `curse.maven:<slug>-<project id>:<file
 id>`, since 2026-12-12), the pack's mods that are not on Modrinth and two that are: FTB Chunks

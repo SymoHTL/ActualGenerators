@@ -48,6 +48,10 @@ final class Chrome {
     private static final int SLOT_SPRITE_SIZE = 18;
 
     static final int PANEL = 0xFFC6C6C6;
+    /** The progress bar on the window sheet ({@code art/mockups/generate_progress_bar.py}). */
+    private static final int BAR_U = 176;
+    private static final int BAR_TROUGH_U = 200;
+    private static final int WAY_U = 224;
     private static final int PANEL_LIGHT = 0xFFFFFFFF;
     private static final int PANEL_DARK = 0xFF555555;
     private static final int PANEL_EDGE = 0xFF000000;
@@ -106,6 +110,25 @@ final class Chrome {
         int y = top + fill.y();
         graphics.fill(x - 1, y - 1, x + fill.width() + 1, y + fill.height() + 1, BUTTON_EDGE);
         graphics.fill(x, y, x + fill.width(), y + fill.height(), 0xFF202020);
+    }
+
+    /**
+     * How far a thing in work is: the bar with stripes that point the way, filled from the left. Every window and every
+     * recipe page draws it here.
+     */
+    static void progress(GuiGraphics graphics, int left, int top, MachineLayout.Box box, double fraction) {
+        int x = left + box.x();
+        int y = top + box.y();
+        graphics.blit(SHEET, x, y, BAR_TROUGH_U, 0, box.width(), box.height());
+        int filled = (int) (box.width() * Math.clamp(fraction, 0.0, 1.0));
+        if (filled > 0) {
+            graphics.blit(SHEET, x, y, BAR_U, 0, filled, box.height());
+        }
+    }
+
+    /** Where a thing only moves on and nothing is worked at: the way it goes. */
+    static void way(GuiGraphics graphics, int left, int top, MachineLayout.Box box) {
+        graphics.blit(SHEET, left + box.x(), top + box.y(), WAY_U, 0, box.width(), box.height());
     }
 
     /** A box with an edge and a fill, lit when the mouse is over it. */

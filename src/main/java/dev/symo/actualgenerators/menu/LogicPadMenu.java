@@ -750,7 +750,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
         if (face == null || !mayUse(face, viewer)) {
             return;
         }
-        Optional<PadSnapshot> snapshot = PadSnapshot.parse(text);
+        Optional<PadSnapshot> snapshot = PadSnapshot.parse(text).map(sent -> sent.asSentByAClient(viewer.registryAccess()));
+        if (snapshot.isPresent() && !snapshot.get().fitsOnACard()) {
+            viewer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+            return;
+        }
         if (snapshot.isEmpty()) {
             viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.bad"), true);
             return;
@@ -776,7 +780,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         if (playerInventory.player.level().getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             return padBlock;
         }
-        throw new IllegalStateException("no logic pad at " + pos);
+        return standIn(playerInventory.player.level(), pos, new CompoundTag());
     }
 
     private void addPlayerInventory(Inventory playerInventory) {
@@ -817,8 +821,12 @@ public class LogicPadMenu extends AbstractContainerMenu {
         if (contents.entries().contains(entry) || contents.size() >= FilterContents.MAX_ENTRIES) {
             return;
         }
+        FilterContents after = contents.add(entry);
+        if (!after.fits(viewer.registryAccess())) {
+            return;
+        }
         ItemStack written = slot.getItem().copy();
-        FilterItem.setContents(written, contents.add(entry));
+        FilterItem.setContents(written, after);
         slot.set(written);
     }
 
@@ -1398,7 +1406,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         PadFace face = face();
-        return face != null && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
+        return face != null && !padBlock.isRemoved() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
                 && mayUse(face, player);
     }
 

@@ -12,7 +12,6 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -87,19 +86,12 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public HatchMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readHatch(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, HatchBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
     private HatchMenu(int containerId, Inventory playerInventory, HatchBlockEntity hatch, ContainerData data) {
         super(ModMenus.HATCH.get(), containerId, playerInventory, hatch, data);
-    }
-
-    private static HatchBlockEntity readHatch(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
-            return hatch;
-        }
-        throw new IllegalStateException("no hatch at " + pos);
     }
 
     @Override
@@ -355,8 +347,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
         if (id == BUTTON_CONTROLLER) {
             MultiblockControllerBlockEntity controller = machine.controller();
             if (controller instanceof MenuProvider provider && player instanceof ServerPlayer server) {
-                BlockPos at = controller.getBlockPos();
-                server.openMenu(provider, buffer -> buffer.writeBlockPos(at));
+                server.openMenu(provider);
             }
             return true;
         }

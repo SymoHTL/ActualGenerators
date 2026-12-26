@@ -11,7 +11,6 @@ import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -115,20 +114,13 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     /** Client side: values arrive through the container data sync, the list in payloads. */
     public DepotMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, DepotBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
     private DepotMenu(int containerId, Inventory playerInventory, DepotBlockEntity machine, ContainerData data) {
         super(ModMenus.DEPOT.get(), containerId, playerInventory, machine, data);
         refused = addDataSlot(DataSlot.standalone());
-    }
-
-    private static DepotBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof DepotBlockEntity depot) {
-            return depot;
-        }
-        throw new IllegalStateException("no depot at " + pos);
     }
 
     @Override
