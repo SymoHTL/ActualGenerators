@@ -2,26 +2,47 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
+import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.item.UpgradeItem;
+import dev.symo.actualgenerators.logistics.Chemicals;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.ChunkOres;
+import dev.symo.actualgenerators.recipe.HatchRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModRecipes;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.MachineTank;
 import dev.symo.actualgenerators.world.WorkArea;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -29,8 +50,14 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapedRecipePattern;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ChunkPos;
@@ -40,14 +67,20 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.PitcherCropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * The finds of the bug hunt of 2026-12-26 that belong to no part's own tests: what must hold for
@@ -271,5 +304,237 @@ public final class HardeningTests {
                     chunks.removeRegionTicket(HELD, chunk, 0, chunk);
                 })
                 .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the second hunt, 2026-12-26
+
+    /** A tank that holds more than its size (an upgrade out, a config turned down) keeps it when somebody pours more in. */
+    @GameTest(template = PLATFORM)
+    public static void aTankThatGotSmallerLosesNothing(GameTestHelper helper) {
+        int[] size = {4_000};
+        MachineTank tank = new MachineTank(() -> size[0], () -> {
+        });
+        tank.fill(new FluidStack(Fluids.WATER, 4_000), IFluidHandler.FluidAction.EXECUTE);
+        size[0] = 1_000;
+        BlockPos at = new BlockPos(2, 2, 2);
+        helper.setBlock(at, ModBlocks.FLUID_INPUT_HATCH.get());
+        var hatch = EnergyBalanceTests.at(helper, at, HatchBlockEntity.class).tank();
+        hatch.setFluid(new FluidStack(Fluids.WATER, 3 * hatch.getCapacity()));
+        for (var each : List.of(tank, hatch)) {
+            int held = each.getFluidAmount();
+            helper.assertValueEqual(each.fill(new FluidStack(Fluids.WATER, 100), IFluidHandler.FluidAction.EXECUTE), 0, "water that goes into a tank too full");
+            helper.assertValueEqual(each.getFluidAmount(), held, "water in it after that");
+        }
+        helper.succeed();
+    }
+
+    /** A pack's recipe that costs nothing never ends, and one that gives nothing eats for ever: neither is read. */
+    @GameTest(template = PLATFORM)
+    public static void aRecipeThatCostsOrGivesNothingIsNotRead(GameTestHelper helper) {
+        String crushing = "{'ingredient':{'item':'minecraft:cobblestone'},'count':%s,'result':{'id':'minecraft:gravel'}}";
+        String blast = "{'ingredients':[%s],'results':[%s]}";
+        String iron = "{'item':'minecraft:iron_ingot','count':1}";
+        String gravel = "{'id':'minecraft:gravel'}";
+        List<String> wrong = new ArrayList<>();
+        reads(helper, wrong, ModRecipes.CRUSHING_SERIALIZER.get(), crushing.formatted(2), true);
+        reads(helper, wrong, ModRecipes.CRUSHING_SERIALIZER.get(), crushing.formatted(0), false);
+        reads(helper, wrong, ModRecipes.CRUSHING_SERIALIZER.get(), crushing.formatted(-1), false);
+        reads(helper, wrong, ModRecipes.BLAST_SMELTING_SERIALIZER.get(), blast.formatted(iron, gravel), true);
+        reads(helper, wrong, ModRecipes.BLAST_SMELTING_SERIALIZER.get(), blast.formatted("", gravel), false);
+        reads(helper, wrong, ModRecipes.BLAST_SMELTING_SERIALIZER.get(), blast.formatted(iron, ""), false);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " recipes read that should not be, or not read: " + wrong);
+        helper.succeed();
+    }
+
+    private static void reads(GameTestHelper helper, List<String> wrong, RecipeSerializer<?> serializer, String json, boolean wanted) {
+        var read = serializer.codec().codec().parse(helper.getLevel().registryAccess().createSerializationContext(JsonOps.INSTANCE),
+                JsonParser.parseString(json.replace('\'', '"')));
+        if (read.isSuccess() != wanted) {
+            wrong.add(json + read.error().map(error -> ": " + error.message()).orElse(""));
+        }
+    }
+
+    /** The ores of a chunk are laid out in a list as long as their shares together: shares out of a config stay short, and keep their measure. */
+    @GameTest(template = PLATFORM)
+    public static void oreSharesOfAnySizeFitTheList(GameTestHelper helper) {
+        helper.assertValueEqual(ChunkOres.scaled(List.of(50, 25, 15, 10)), List.of(50, 25, 15, 10), "the shipped shares");
+        helper.assertValueEqual(ChunkOres.scaled(List.of(2_000_000_000, 1_000_000_000, 1)), List.of(1_000, 500, 1), "shares of billions");
+        helper.succeed();
+    }
+
+    /** A pocket as big as a number gets grows full, and not past it to less than nothing. */
+    @GameTest(template = PLATFORM)
+    public static void theLargestPocketGrowsFull(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeatPockets pockets = HeatPockets.get(level);
+        ChunkPos chunk = new ChunkPos(100_010, 100_000);
+        long now = level.getGameTime();
+        pockets.set(chunk, Long.MAX_VALUE - 5, Long.MAX_VALUE, now);
+        helper.assertValueEqual(pockets.remaining(level, chunk, now + 100), Long.MAX_VALUE, "FE in it a hundred ticks later");
+        pockets.set(chunk, 0, 0, now);
+        helper.succeed();
+    }
+
+    /** What a config says of a grade is brought to what a machine runs with: none at all would stand still for good, and less would pay. */
+    @GameTest(template = PLATFORM)
+    public static void noGradeStandsStillOrPays(GameTestHelper helper) {
+        helper.assertValueEqual(List.of(MachineTier.within(0, 0.01, 1_000), MachineTier.within(-3, 1, 1_000), MachineTier.within(Double.NaN, 1, 1_000),
+                MachineTier.within(1.0E12, 1, 1_000), MachineTier.within(12, 1, 1_000)), List.of(0.01, 1.0, 1.0, 1_000.0, 12.0), "what is made of a config's numbers");
+        helper.succeed();
+    }
+
+    /**
+     * A small box against the side of a larger one, a course higher, with the one wall between them: the hatch
+     * in it works for one of them, however often the other looks, and goes on for the box that stands when the
+     * other is taken down.
+     */
+    @GameTest(template = "arena", timeoutTicks = 200)
+    public static void aHatchInASharedWallGoesOnForTheOther(GameTestHelper helper) {
+        BlockPos corner = new BlockPos(2, 2, 0);
+        BlockPos large = MultiblockRigs.controllerPos(corner, 5);
+        BlockPos small = new BlockPos(0, 3, 2);
+        BlockPos shared = small.offset(2, 2, 0);
+        BlockPos[] owner = new BlockPos[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
+                    BlockPos.betweenClosed(small.north(), small.offset(2, 6, 1))
+                            .forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
+                    BlockPos.betweenClosed(small.offset(1, 1, 0), small.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    MultiblockRigs.buildBox(helper, corner, furnace, 5, 7, 5, pos -> true);
+                    helper.setBlock(small, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+                    helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(20, () -> {
+                    for (BlockPos controller : List.of(large, small)) {
+                        helper.assertTrue(EnergyBalanceTests.at(helper, controller, MultiblockControllerBlockEntity.class).isFormed(),
+                                "the rig: both boxes stand");
+                    }
+                    owner[0] = ownerOf(helper, shared, large, small);
+                    EnergyBalanceTests.at(helper, owner[0].equals(large) ? small : large, MultiblockControllerBlockEntity.class).requestRevalidation();
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(ownerOf(helper, shared, large, small), owner[0], "the box the hatch works for once the other has looked at its walls");
+                    var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
+                    helper.setBlock(serves.getBlockPos().equals(helper.absolutePos(large)) ? large : small, Blocks.AIR);
+                })
+                .thenExecuteAfter(20, () -> {
+                    var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
+                    helper.assertTrue(serves != null, "the hatch in the shared wall serves nobody since the other box is gone");
+                    helper.assertTrue(serves.hatchEnergyBonus() > 0, "the box that has the hatch now is lent nothing by it");
+                })
+                .thenSucceed();
+    }
+
+    /** Which of two standing boxes the hatch in their wall works for; that one is lent its buffer, and the other nothing. */
+    private static BlockPos ownerOf(GameTestHelper helper, BlockPos hatch, BlockPos one, BlockPos two) {
+        var serves = EnergyBalanceTests.at(helper, hatch, HatchBlockEntity.class).controller();
+        helper.assertTrue(serves != null, "the rig: the hatch in the wall serves one of them");
+        BlockPos owner = serves.getBlockPos().equals(helper.absolutePos(one)) ? one : two;
+        var other = EnergyBalanceTests.at(helper, owner.equals(one) ? two : one, MultiblockControllerBlockEntity.class);
+        helper.assertTrue(serves.hatchEnergyBonus() > 0, "the box the hatch in the wall works for is lent nothing by it");
+        helper.assertValueEqual(other.hatchEnergyBonus(), 0L, "FE the hatch lends the box it does not work for");
+        return owner;
+    }
+
+    /** A pack's recipe that makes two hatches of one, or takes two for one, does not copy or lose what is in a hatch: it takes empty ones. */
+    @GameTest(template = PLATFORM)
+    public static void whatAHatchCarriesGoesIntoOneHatch(GameTestHelper helper) {
+        ItemStack empty = new ItemStack(ModBlocks.ENERGY_OUTPUT_HATCH.get());
+        ItemStack filled = empty.copy();
+        filled.set(DataComponents.CUSTOM_NAME, Component.literal("carries"));
+        List<String> wrong = new ArrayList<>();
+        for (int takes = 1; takes <= 2; takes++) {
+            for (int makes = 1; makes <= 2; makes++) {
+                NonNullList<Ingredient> hatches = NonNullList.withSize(takes, Ingredient.of(empty));
+                HatchRecipe.Shapeless loose = new HatchRecipe.Shapeless(new ShapelessRecipe("", CraftingBookCategory.MISC, empty.copyWithCount(makes), hatches));
+                HatchRecipe.Shaped shaped = new HatchRecipe.Shaped(new ShapedRecipe("", CraftingBookCategory.MISC,
+                        ShapedRecipePattern.of(Map.of('h', Ingredient.of(empty)), "h".repeat(takes)), empty.copyWithCount(makes)));
+                for (int full = 0; full <= takes; full++) {
+                    List<ItemStack> grid = new ArrayList<>();
+                    for (int slot = 0; slot < takes; slot++) {
+                        grid.add(slot < full ? filled : empty);
+                    }
+                    CraftingInput input = CraftingInput.of(takes, 1, grid);
+                    boolean may = full == 0 || full == 1 && makes == 1;
+                    if (loose.matches(input, helper.getLevel()) != may || shaped.matches(input, helper.getLevel()) != may) {
+                        wrong.add(full + " full of " + takes + " into " + makes);
+                    }
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), "what a hatch carries is copied, is lost or stops a recipe it need not: " + wrong);
+        helper.succeed();
+    }
+
+    /** A mod that knows this one chemical, has it nowhere, and can only say what it is called on a client. */
+    private static Chemicals.Source aModWith(ResourceLocation own) {
+        return (Chemicals.Source) Proxy.newProxyInstance(Chemicals.class.getClassLoader(), new Class<?>[] {Chemicals.Source.class},
+                (self, method, asked) -> switch (method.getName()) {
+                    case "knows" -> own.equals(asked[0]);
+                    case "equals" -> self == asked[0];
+                    case "hashCode" -> 1;
+                    case "isIn" -> false;
+                    case "all", "tags", "members" -> List.of();
+                    case "behind" -> (Supplier<?>) () -> null;
+                    case "name" -> throw new GameTestAssertException("the stand-in for a name only a client has");
+                    default -> null;
+                });
+    }
+
+    /** A pad looks for a name through everything that comes by: one that can not be read on a server is found by its id. */
+    @GameTest(template = PLATFORM)
+    public static void aThingThatCanNotBeNamedIsFoundByItsId(GameTestHelper helper) {
+        ResourceLocation own = ResourceLocation.fromNamespaceAndPath("nameless_mod", "acid");
+        Chemicals.Source nameless = aModWith(own);
+        Chemicals.ask(nameless);
+        boolean byId;
+        boolean byName;
+        try {
+            byName = FilterContents.Entry.ofName(NamePattern.of("sour")).matches(own);
+            byId = FilterContents.Entry.ofName(NamePattern.of("nameless_mod:ac")).matches(own);
+        } catch (GameTestAssertException through) {
+            throw new GameTestAssertException("a mod's name that only a client has stops the send");
+        } finally {
+            Chemicals.works(nameless, () -> {
+                throw new NoSuchFieldError("the stand-in goes again");
+            });
+        }
+        helper.assertTrue(byId && !byName, "found by its id " + byId + ", and by a name it has not " + byName);
+        helper.succeed();
+    }
+
+    /** A mod whose version lacks what our class for it asks for is left out whole, with a line in the log. */
+    @GameTest(template = PLATFORM)
+    public static void aModThatMovedIsLeftOut(GameTestHelper helper) {
+        ResourceLocation own = ResourceLocation.fromNamespaceAndPath("moved_mod", "acid");
+        Chemicals.Source moved = aModWith(own);
+        Chemicals.ask(moved);
+        helper.assertTrue(Chemicals.works(moved, () -> {
+        }) && Chemicals.knows(own), "one with everything in its place is asked");
+        helper.assertTrue(!Chemicals.works(moved, () -> {
+            throw new NoSuchFieldError("the stand-in for a mod that is too old");
+        }), "one that lacks something says so");
+        helper.assertTrue(!Chemicals.knows(own), "and is not asked again");
+
+        BlockPos chest = new BlockPos(2, 2, 2);
+        BlockPos theirs = helper.absolutePos(chest);
+        int[] tried = new int[1];
+        SystemStores.ask((level, pos, side) -> {
+            if (pos.equals(theirs)) {
+                tried[0]++;
+                throw new NoSuchMethodError("the stand-in for a storage system that is too old");
+            }
+            return () -> null;
+        });
+        LogicPadTests.barrel(helper, chest);
+        LogicPadTests.pad(helper, chest.south(), Direction.NORTH);
+        try {
+            LogicPadTests.face(helper, chest.south()).targetItems();
+        } catch (NoSuchMethodError through) {
+            throw new GameTestAssertException("a storage system that is too old throws in the middle of a send");
+        }
+        helper.assertValueEqual(tried[0], 1, "how often it was asked");
+        helper.succeed();
     }
 }

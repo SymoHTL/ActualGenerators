@@ -513,6 +513,32 @@ public final class GearTests {
         helper.succeed();
     }
 
+    /** A client may say it hit any block of the world: one that is out of reach keeps its neighbours. */
+    @GameTest(template = ARENA)
+    public static void aHitFromFarAwayTakesNoNeighbours(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, crystal(LEAD, 0)));
+        player.setGameMode(GameType.CREATIVE);
+        stand(helper, player, new Vec3(4.5, 42, 6.5), WALL);
+        player.gameMode.handleBlockBreakAction(helper.absolutePos(WALL), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                Direction.SOUTH, 320, 0);
+        helper.assertValueEqual(gone(helper, WALL.offset(-2, -1, -1), WALL.offset(2, 1, 0)), 0, "blocks gone of a wall forty blocks away");
+        helper.succeed();
+    }
+
+    /** A drill out of a command that knows more kinds than a client can be sent: it is cut, and nobody is thrown out. */
+    @GameTest(template = ARENA)
+    public static void aDrillThatKnowsTooManyKindsCanBeSent(GameTestHelper helper) {
+        List<Tuning.Kind> kinds = new ArrayList<>();
+        for (int count = 0; count < 100; count++) {
+            kinds.add(new Tuning.Kind(net.minecraft.resources.ResourceLocation.withDefaultNamespace("kind_" + count), 100 - count));
+        }
+        Tuning tuning = new Tuning(kinds);
+        helper.assertValueEqual(tuning.kinds().size(), 64, "kinds it knows of a hundred");
+        Tuning.STREAM_CODEC.encode(new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
+                helper.getLevel().registryAccess()), tuning);
+        helper.succeed();
+    }
+
     /** The cutter as well: the whole tree, nothing on the ground, and crouched the one log. */
     @GameTest(template = ARENA)
     public static void aCutterFellsATreeInCreative(GameTestHelper helper) {

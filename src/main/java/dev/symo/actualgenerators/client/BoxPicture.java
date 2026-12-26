@@ -81,7 +81,7 @@ public final class BoxPicture {
     }
 
     /** Every picture dropped, on the render thread: the next frame that shows one bakes it anew. */
-    static void forgetAll() {
+    public static void forgetAll() {
         PICTURES.values().forEach(Baked::close);
         PICTURES.clear();
     }

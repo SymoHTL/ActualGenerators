@@ -10,6 +10,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -70,8 +71,16 @@ public final class SystemStores {
 
     /** The system behind one face of a block, for a pad to keep; the first mod that has one there answers. */
     static Supplier<@Nullable SystemStore> behind(ServerLevel level, BlockPos pos, Direction side) {
-        List<Supplier<@Nullable SystemStore>> asked = SOURCES.stream()
-                .<Supplier<@Nullable SystemStore>>map(source -> source.behind(level, pos, side)).toList();
+        List<Supplier<@Nullable SystemStore>> asked = new ArrayList<>();
+        for (Source source : SOURCES) {
+            try {
+                asked.add(source.behind(level, pos, side));
+            } catch (LinkageError moved) {
+                SOURCES.remove(source);
+                LOGGER.warn("The storage systems of a mod in this game can not be asked for ({}): its Interfaces are plain blocks to the pads",
+                        source.getClass().getName(), moved);
+            }
+        }
         return () -> {
             for (Supplier<@Nullable SystemStore> each : asked) {
                 SystemStore system = MOVED.contains(each) ? null : asked(each);

@@ -9,6 +9,7 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -40,13 +41,24 @@ public record SetFilterPayload(int containerId, int index, FilterContents.Entry 
     /** Applied on the server, and only to the filter or pad window the player actually has open. */
     public static void handle(SetFilterPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            FilterMenu filter = ModNetwork.openWindow(context.player(), payload.containerId(), FilterMenu.class);
-            LogicPadMenu pad = ModNetwork.openWindow(context.player(), payload.containerId(), LogicPadMenu.class);
-            if (filter != null) {
-                filter.setEntry(payload.index(), payload.entry());
-            } else if (pad != null) {
-                pad.addToOpenFilter(payload.entry());
+            if (context.player() instanceof ServerPlayer player) {
+                apply(payload, player);
             }
         });
+    }
+
+    /** The Filter's own window writes an entry on the client's copy before it is sent; the pad's waits for the server. */
+    public static void apply(SetFilterPayload payload, ServerPlayer player) {
+        FilterMenu filter = ModNetwork.openWindow(player, payload.containerId(), FilterMenu.class);
+        LogicPadMenu pad = ModNetwork.openWindow(player, payload.containerId(), LogicPadMenu.class);
+        // The whole Filter is measured for one entry.
+        boolean looked = Costly.allows(player);
+        if (filter != null) {
+            if (!looked || !filter.setEntry(payload.index(), payload.entry())) {
+                filter.refused();
+            }
+        } else if (pad != null && looked) {
+            pad.addToOpenFilter(payload.entry());
+        }
     }
 }

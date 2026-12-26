@@ -1115,6 +1115,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.hint", "Click: apply the setup on the clipboard to this pad");
         add("gui.actualgenerators.link.export.done", "Pad setup copied to the clipboard");
+        add("gui.actualgenerators.link.labels_full", "The filters under your labels are too big: this pad no longer wears its label");
         add("gui.actualgenerators.link.too_big", "This pad's filters are too big to copy");
         add("gui.actualgenerators.link.import.bad", "The clipboard does not hold a pad setup");
         add("gui.actualgenerators.link.import.done", "Pad setup applied");

@@ -41,8 +41,27 @@ public final class MekanismCompat implements Chemicals.Source {
     }
 
     public static void init(IEventBus modEventBus) {
-        Chemicals.ask(new MekanismCompat());
-        modEventBus.addListener(MekanismCompat::registerCapabilities);
+        MekanismCompat mekanism = new MekanismCompat();
+        Chemicals.ask(mekanism);
+        modEventBus.addListener((RegisterCapabilitiesEvent event) -> {
+            if (Chemicals.works(mekanism, mekanism::everything)) {
+                registerCapabilities(event);
+            }
+        });
+    }
+
+    /** Every call into Mekanism the pads end up at, once: its chemicals changed their shape within 1.21.1 (10.7.11). */
+    private void everything() {
+        ResourceLocation any = all().getFirst();
+        ChemicalStack stack = stackOf(any, 1);
+        idOf(stack.copyWithAmount(2));
+        name(any);
+        picture(any);
+        tags(any);
+        isIn(any, any);
+        members(any);
+        inside(ItemStack.EMPTY);
+        ofIngredient(stack);
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {

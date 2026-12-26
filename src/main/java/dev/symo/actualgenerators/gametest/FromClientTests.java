@@ -8,9 +8,11 @@ import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.network.FromClient;
+import dev.symo.actualgenerators.network.SetFilterPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -24,6 +26,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerSynchronizer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -149,6 +153,52 @@ public final class FromClientTests {
         menu.setEntry(0, FilterContents.Entry.EMPTY);
         helper.assertValueEqual(FilterItem.contents(player.getMainHandItem()).size(), kept.size() - 1, "entries after one is taken off");
         helper.succeed();
+    }
+
+    /**
+     * The Filter's window writes an entry on the client's copy as it is sent. One the server turned down was
+     * shown there until the window closed: the client is told what stands, once, however many there were.
+     */
+    @GameTest(template = PLATFORM)
+    public static void anEntryTurnedDownIsNotShownAsKept(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.FILTER.toStack());
+        FilterMenu menu = new FilterMenu(1, player.getInventory(), 0);
+        player.containerMenu = menu;
+        List<Integer> told = new ArrayList<>();
+        menu.setSynchronizer(new ContainerSynchronizer() {
+            @Override
+            public void sendInitialData(AbstractContainerMenu window, NonNullList<ItemStack> items, ItemStack carried, int[] data) {
+                told.addAll(items.stream().filter(item -> item.is(ModItems.FILTER)).map(item -> FilterItem.contents(item).size()).toList());
+            }
+
+            @Override
+            public void sendSlotChange(AbstractContainerMenu window, int slot, ItemStack stack) {
+            }
+
+            @Override
+            public void sendCarriedChange(AbstractContainerMenu window, ItemStack stack) {
+            }
+
+            @Override
+            public void sendDataChange(AbstractContainerMenu window, int slot, int value) {
+            }
+        });
+        told.clear();
+        int sent = 20;
+        for (int index = 1; index <= sent; index++) {
+            SetFilterPayload.apply(new SetFilterPayload(1, -1, FilterContents.Entry.ofItem(new ItemStack(BuiltInRegistries.ITEM.byId(index)))), player);
+            menu.broadcastChanges();
+        }
+        int stands = FilterItem.contents(player.getMainHandItem()).size();
+        helper.assertTrue(stands > 0 && stands < sent, "the rig: " + stands + " of " + sent + " entries of one tick are taken");
+        helper.runAfterDelay(1, () -> {
+            menu.broadcastChanges();
+            menu.broadcastChanges();
+            player.containerMenu = player.inventoryMenu;
+            helper.assertValueEqual(told, List.of(stands), "how many entries the client is told of, each time it is told");
+            helper.succeed();
+        });
     }
 
     /** A text of nothing but brackets is no pad, and says so without taking the server along. */

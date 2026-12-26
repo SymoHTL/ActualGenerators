@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -8,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -19,6 +21,7 @@ import java.util.function.Supplier;
  * name another mod's class. With nobody registered there are no chemicals and no tab for them.
  */
 public final class Chemicals {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static final List<Source> SOURCES = new CopyOnWriteArrayList<>();
 
     private Chemicals() {
@@ -68,6 +71,25 @@ public final class Chemicals {
     /** Asks this mod too, from now on. */
     public static void ask(Source source) {
         SOURCES.add(source);
+    }
+
+    /**
+     * Tries a mod out before there is a world, once: a version that lacks what our class for it asks
+     * for is left out whole, with a line in the log, and is not found out in the middle of a tick.
+     *
+     * @param everything runs every call the class makes into that mod
+     * @return whether it is still asked
+     */
+    public static boolean works(Source source, Runnable everything) {
+        try {
+            everything.run();
+            return true;
+        } catch (LinkageError moved) {
+            SOURCES.remove(source);
+            LOGGER.warn("The chemicals of a mod in this game can not be asked for ({}): the pads move none, and the mod may be too old",
+                    source.getClass().getName(), moved);
+            return false;
+        }
     }
 
     /** Whether any mod in the game has chemicals: without one the pads have no tab for them. */

@@ -1,7 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.authlib.GameProfileRepository;
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
 import dev.symo.actualgenerators.gametest.ForeignInventories.DeepSlots;
@@ -11,8 +9,8 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -23,6 +21,8 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.authlib.GameProfileRepository;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -78,6 +78,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -3197,6 +3198,15 @@ public final class CompatTests {
                 break;
             }
         }
+        BlockPos lent = null;
+        if (towards == null) {
+            // Everything round it is air or opens a window: a stone is lent for the click.
+            towards = Arrays.stream(Direction.values()).filter(side -> helper.getBlockState(pos.relative(side)).isAir()).findFirst().orElse(null);
+            lent = towards == null ? null : pos.relative(towards);
+        }
+        if (lent != null) {
+            helper.setBlock(lent, Blocks.STONE);
+        }
         if (towards == null) {
             throw new GameTestAssertException("the rig: no plain block beside " + pos + " to place " + id + " against");
         }
@@ -3217,6 +3227,9 @@ public final class CompatTests {
             level.capturedBlockSnapshots.clear();
             LOGGER.error("[compat] {} threw when a player placed it", id, thrown);
             throw new GameTestAssertException(id + " threw when a player placed it: " + thrown);
+        }
+        if (lent != null) {
+            helper.setBlock(lent, Blocks.AIR);
         }
         if (!helper.getBlockState(pos).is(block)) {
             throw new GameTestAssertException(id + " was not placed at " + pos + ", there is " + helper.getBlockState(pos));

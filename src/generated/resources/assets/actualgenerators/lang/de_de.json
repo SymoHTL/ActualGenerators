@@ -552,6 +552,7 @@
   "gui.actualgenerators.link.label.none.short": "Noch keine Labels",
   "gui.actualgenerators.link.label.pull": "Vom Label nehmen",
   "gui.actualgenerators.link.label.push": "Meine aufs Label",
+  "gui.actualgenerators.link.labels_full": "Die Filter unter deinen Labels sind zu groß: Dieses Pad trägt sein Label nicht mehr",
   "gui.actualgenerators.link.network.afar.hint": "Links: zurück zur Übersicht · Rechts: verlassen",
   "gui.actualgenerators.link.network.hint": "Links: Netzwerk wählen · Rechts: verlassen",
   "gui.actualgenerators.link.no_access": "Nicht deins: der Besitzer hat dich nicht eingeladen",

@@ -8,7 +8,11 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Optional;
 
 /**
  * A block that is there to keep things, and takes them along on its item: a Crate, a Flux Rack, a
@@ -28,12 +32,13 @@ public interface KeepsContents {
 
     /** For {@code playerWillDestroy}: a creative player breaks it and its loot table is not asked. */
     static void dropInCreative(Level level, BlockPos pos, BlockState state, Player player) {
-        if (level.isClientSide || !player.isCreative()) {
-            return;
+        if (!level.isClientSide && player.isCreative()) {
+            inCreative(state, level.getBlockEntity(pos)).ifPresent(item -> Block.popResource(level, pos, item));
         }
-        ItemStack item = MultiblockControllerBlockEntity.asItem(state, level.getBlockEntity(pos));
-        if (holds(item)) {
-            Block.popResource(level, pos, item);
-        }
+    }
+
+    /** What a creative player who takes a block down gets for it: nothing, or the one that holds something. */
+    static Optional<ItemStack> inCreative(BlockState state, @Nullable BlockEntity machine) {
+        return Optional.of(MultiblockControllerBlockEntity.asItem(state, machine)).filter(KeepsContents::holds);
     }
 }
