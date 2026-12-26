@@ -11,7 +11,7 @@ LIVING: when the code it describes changes, this file changes in the same commit
 and the numbers they were picked on are `design/electric-blast-furnace.md` (section 8 is what
 he said and what was built); the rules stand in `.claude/rules/multiblocks.md` beside their gates.
 
-## The shape (`processing/ElectricBlastFurnaceBlockEntity`)
+## The shape (`processing/ElectricBlastFurnaceBlockEntity`, the lot in `processing/LotMachineBlockEntity`)
 
 - One slider with three stops, the Tesla Array's way: `sliders()` is WIDTH alone, its values
   are stops (1 to 3), and `bounds(stop, _, _)` is the box `side(stop)` = 2N+1 square and

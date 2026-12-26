@@ -22,7 +22,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
@@ -275,17 +274,16 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (tank != null && !tank.isEmpty()) {
-            components.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(tank.getFluid())));
+        if (tank != null) {
+            tank.putOnItem(components);
         }
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        List<SimpleFluidContent> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
-        if (tank != null && !held.isEmpty()) {
-            tank.setFluid(held.getFirst().copy());
+        if (tank != null) {
+            tank.takeOffItem(input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of()));
         }
     }
 

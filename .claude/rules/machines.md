@@ -161,6 +161,19 @@ until it has them.
   placing the item fills the block again. Gate:
   `MachineFrameworkTests.everyBlockOfOursThatHoldsAFluidGivesItBack`.
 
+## Machines with a job
+
+The seven questions a machine with a job is read against, and what each had wrong: `knowledge/state-machines.md`.
+
+- **Two fields that mean something only together are saved each on its own**, and the reader sorts out a half. Gate:
+  `SavedFieldTests`.
+- **A saved job names the place it was begun at.** Gate:
+  `BlockShifterTests.aMachineCarriedElsewhereLeavesItsOldPlaceAlone`.
+- **What a machine was refused goes through `LeftAlone` or `RefusedPlaces`**, never into a list of its own: each is over a
+  minute after it was said. Gate: `HardeningTests.aChunkThatRefusedIsAskedAgainWhileAnotherGoesOnRefusing`.
+- **What works off an event asks `mayRun()`**, as the tick does. Gate:
+  `ImpactDynamoTests.aDynamoHeldByRedstoneCatchesNothing`.
+
 ## Each machine
 
 - **A world-paid generator is paid once per source**: siphons on one spawner share it (gate
@@ -179,7 +192,9 @@ until it has them.
 - Crystal Charger: one crystal at a time while its rate is under a crystal a tick, then as many as the rate
   fills, up to `crystalsAtOnce`; a batch is one charge and one kind of crystal; Energy upgrades only. Gate:
   `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`.
-- Surge Bank pulls and pushes from the first tick; its one-way faces keep two banks from trading energy.
+- Surge Bank pulls and pushes from the first tick; its one-way faces keep two banks from trading energy. Banks that touch
+  leak like one: levelling is no use, and use of one is use of the row. Gates:
+  `SurgeBankTests.banksSideBySideLeakLikeOneAlone`, `aRowOfBanksInUseLosesNothing`.
 - **A tank of a machine or hatch is a `MachineTank`**: one that holds more than its size (an upgrade out, a config
   turned down) takes nothing and loses nothing. Gate: `HardeningTests.aTankThatGotSmallerLosesNothing`.
 - **What a config says of a grade goes through `MachineTier.within`**: none at all would stand still for good, a

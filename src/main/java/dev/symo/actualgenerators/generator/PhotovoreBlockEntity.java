@@ -1,16 +1,17 @@
 package dev.symo.actualgenerators.generator;
 
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.NotSaved;
-import com.mojang.authlib.GameProfile;
-import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LeftAlone;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModTags;
+import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -19,7 +20,6 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -67,6 +67,8 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     private int progress;
     @NotSaved("a load scans at once")
     private long nextScanTick;
+    @NotSaved("a claim is asked again after a load")
+    private final LeftAlone refused = new LeftAlone();
     /** Whether the last sweep found anything, which is what decides if the next one may be immediate. */
     @NotSaved("says only whether the next scan may come at once, and a load scans at once")
     private boolean foundLast;
@@ -145,7 +147,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         findFoodIfDue(level, pos);
         if (food.isEmpty()) {
             progress = 0;
-            return stop(Halt.NO_LIGHT);
+            return stop(whyNoLight());
         }
 
         // A share of the graze at the speed it runs now (MachineBlockEntity.WHOLE_OPERATION).
@@ -155,18 +157,23 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             return true;
         }
 
-        progress = 0;
+        int refusedBefore = refused.size();
         int earned = eat(level);
         if (earned <= 0) {
-            // Everything it remembered had been taken or was refused; look again after the
-            // interval, since a sweep now would only find the refused ones again.
-            food.clear();
-            foundLast = false;
-            return stop(Halt.NO_LIGHT);
+            // Refused every one it remembered: it goes on to the ones behind them, with the graze it has
+            // done. Taken by somebody else: an empty larder like any other, and a look at the interval.
+            foundLast = refused.size() > refusedBefore;
+            progress = foundLast ? WHOLE_OPERATION : 0;
+            return stop(whyNoLight());
         }
+        progress = 0;
         make(earned);
         setChanged();
         return true;
+    }
+
+    private Halt whyNoLight() {
+        return refused.isEmpty() ? Halt.NO_LIGHT : Halt.CLAIMED;
     }
 
     /**
@@ -206,7 +213,11 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     private boolean mayEat(ServerLevel level, BlockPos target, BlockState state) {
         FakePlayer standIn = placer == null ? FakePlayerFactory.getMinecraft(level)
                 : FakePlayerFactory.get(level, new GameProfile(placer, STAND_IN_NAME));
-        return AsPlayer.breaking(level, standIn, GameType.SURVIVAL, target, state) == AsPlayer.Break.MINE;
+        AsPlayer.Break answer = AsPlayer.breaking(level, standIn, GameType.SURVIVAL, target, state);
+        if (answer == AsPlayer.Break.REFUSED) {
+            refused.add(level.getGameTime(), target.asLong());
+        }
+        return answer == AsPlayer.Break.MINE;
     }
 
     /** Called when a player places it; its meals are asked for in their name from then on. */
@@ -267,7 +278,8 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     /** Sweeps the cube around the machine and remembers the nearest light, closest first. */
-    private void scan(BlockGetter level, BlockPos origin) {
+    private void scan(ServerLevel level, BlockPos origin) {
+        refused.forgetOld(level.getGameTime());
         int radius = radius();
         List<BlockPos> found = new ArrayList<>();
 
@@ -276,7 +288,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
             if (candidate.equals(origin)) {
                 continue;
             }
-            if (isFood(level.getBlockState(candidate))) {
+            if (isFood(level.getBlockState(candidate)) && !refused.has(level.getGameTime(), candidate.asLong())) {
                 found.add(candidate.immutable());
             }
         }

@@ -5,6 +5,8 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LeftAlone;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -13,7 +15,6 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModTags;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -29,7 +30,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -62,6 +62,8 @@ import java.util.List;
 public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private static final List<String> MODES = List.of("harvest");
     private static final String KEY_SAPLING = "Sapling";
+    private static final String KEY_FELLING = "Felling";
+    private static final String KEY_FOOT = "Foot";
     /**
      * Past so many logs followed in a tick the next foot waits for the next one. A house of logs is
      * nothing but feet, and following each of them through the walls was most of a second in one tick.
@@ -72,13 +74,14 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     /** What the tree being felled grows from, kept because its leaves are gone before its last log is. */
     private @Nullable ResourceLocation sapling;
-    /** What is left of the tree, from the top; empty between two trees. */
-    @NotSaved("found again from the foot of the tree, which goes last")
+    /**
+     * What is left of the tree being felled, from the top; empty between two trees. Kept until the
+     * last of it is down: with its leaves gone the foot is a log on the ground, and nobody's tree.
+     */
     private final Deque<BlockPos> felling = new ArrayDeque<>();
-    @NotSaved("found again from the foot of the tree, which goes last")
     private @Nullable BlockPos fellingFrom;
     @NotSaved("a log on the ground is looked at again after a load")
-    private final Long2LongOpenHashMap noTreeUntil = new Long2LongOpenHashMap();
+    private final LeftAlone noTree = new LeftAlone();
     @NotSaved("this tick's share of logs followed")
     private int logsFollowed;
     @NotSaved("this tick's share of logs followed")
@@ -187,8 +190,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     /** The foot that stands for the tree this log is the foot of, or null when it is none, or a beam of a house. */
     private @Nullable BlockPos treeOf(ServerLevel level, BlockPos pos, BlockState state) {
-        long now = level.getGameTime();
-        if (!TreeFeller.isFoot(level, pos, state) || noTreeUntil.get(pos.asLong()) > now) {
+        if (felling.contains(pos)) {
+            return fellingFrom;
+        }
+        if (!TreeFeller.isFoot(level, pos, state) || noTree.has(level.getGameTime(), pos.asLong())) {
             return null;
         }
         if (logsFollowed(level) >= LOGS_A_TICK) {
@@ -200,16 +205,15 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (tree.isGrown()) {
             return tree.feet().getFirst();
         }
-        long until = now + ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200);
-        if (noTreeUntil.size() > MOST_FEET) {
-            noTreeUntil.values().removeIf((long over) -> over <= now);
+        if (noTree.size() > MOST_FEET) {
+            noTree.forgetOld(level.getGameTime());
         }
-        noTreeUntil.put(pos.asLong(), until);
+        noTree.add(level.getGameTime(), pos.asLong());
         // Wood that was followed to its end is no tree from any of its feet, and is not followed from each.
         boolean whole = tree.touching().size() < mostLogs();
         for (BlockPos log : whole ? tree.touching() : tree.feet()) {
             if (TreeFeller.isFoot(level, log, level.getBlockState(log))) {
-                noTreeUntil.put(log.asLong(), until);
+                noTree.add(level.getGameTime(), log.asLong());
             }
         }
         return null;
@@ -238,11 +242,22 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return Halt.NOTHING_RIPE;
     }
 
+    /** The tree it is at comes down whole, whatever its area is now: half of one would never go. */
     @Override
     protected void startOver() {
         super.startOver();
-        noTreeUntil.clear();
-        stopFelling();
+        noTree.clear();
+        if (fellingFrom != null) {
+            again(fellingFrom);
+        }
+    }
+
+    /** Somebody else took the foot of the tree it was at. */
+    @Override
+    protected void passBegins(ServerLevel level) {
+        if (fellingFrom != null && LiveChunks.isThere(level, fellingFrom) && !level.getBlockState(fellingFrom).is(BlockTags.LOGS)) {
+            stopFelling();
+        }
     }
 
     // ------------------------------------------------------------------ the work
@@ -250,6 +265,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected Outcome work(ServerLevel level, BlockPos pos, BlockState state) {
         if (!wanted(state)) {
+            if (pos.equals(fellingFrom)) {
+                stopFelling();
+            }
             return Outcome.GONE;
         }
         Block block = state.getBlock();
@@ -321,15 +339,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (!outputs.takesAll(harvest)) {
             return Outcome.NO_ROOM;
         }
-        switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
-            case REFUSED -> {
-                return Outcome.REFUSED;
-            }
-            case GONE -> {
-                return Outcome.GONE;
-            }
-            case MINE -> {
-            }
+        Outcome whyNot = whyNotTake(level, placer, pos, state);
+        if (whyNot != null) {
+            return whyNot;
         }
         outputs.putAll(harvest);
         level.setBlock(pos, after, Block.UPDATE_ALL);
@@ -356,14 +368,15 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     /** As many blocks of the tree as the tick has left, and the saplings with the last of them. */
     private Outcome fell(ServerLevel level, BlockPos foot) {
         if (!foot.equals(fellingFrom)) {
-            TreeFeller.Tree tree = TreeFeller.treeAt(level, foot, mostLogs());
             stopFelling();
+            TreeFeller.Tree tree = TreeFeller.treeAt(level, foot, mostLogs());
+            if (!tree.isGrown()) {
+                return Outcome.GONE;
+            }
             felling.addAll(tree.inOrder());
             fellingFrom = foot;
             Block grows = TreeFeller.saplingOf(tree.leaf());
-            if (grows != null) {
-                sapling = BuiltInRegistries.BLOCK.getKey(grows);
-            }
+            sapling = grows == null ? null : BuiltInRegistries.BLOCK.getKey(grows);
         }
         if (blocksLeftAt != level.getGameTime()) {
             blocksLeftAt = level.getGameTime();
@@ -374,6 +387,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
                 return Outcome.MORE;
             }
             BlockPos at = felling.getFirst();
+            if (!LiveChunks.isThereAround(level, at)) {
+                // Its chunk went meanwhile. The rest when it is back, if no other tree was begun by then.
+                return Outcome.GONE;
+            }
             BlockState state = level.getBlockState(at);
             if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) {
                 boolean isFoot = TreeFeller.isFoot(level, at, state);
@@ -383,23 +400,22 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
                 }
                 if (cut == Outcome.REFUSED) {
                     stopFelling();
-                    sapling = null;
                     return cut;
                 }
-                if (isFoot) {
+                if (isFoot && cut == Outcome.DONE) {
                     replant(level, at);
                 }
             }
             felling.removeFirst();
         }
         stopFelling();
-        sapling = null;
         return Outcome.DONE;
     }
 
     private void stopFelling() {
         felling.clear();
         fellingFrom = null;
+        sapling = null;
     }
 
     /**
@@ -446,11 +462,25 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (sapling != null) {
             tag.putString(KEY_SAPLING, sapling.toString());
         }
+        if (fellingFrom != null) {
+            tag.putLong(KEY_FOOT, fellingFrom.asLong());
+        }
+        if (!felling.isEmpty()) {
+            tag.putLongArray(KEY_FELLING, felling.stream().mapToLong(BlockPos::asLong).toArray());
+        }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        stopFelling();
+        if (wasElsewhere(tag)) {
+            return;
+        }
+        fellingFrom = tag.contains(KEY_FOOT) ? BlockPos.of(tag.getLong(KEY_FOOT)) : null;
+        for (long at : tag.getLongArray(KEY_FELLING)) {
+            felling.add(BlockPos.of(at));
+        }
         sapling = tag.contains(KEY_SAPLING) ? ResourceLocation.tryParse(tag.getString(KEY_SAPLING)) : null;
     }
 }

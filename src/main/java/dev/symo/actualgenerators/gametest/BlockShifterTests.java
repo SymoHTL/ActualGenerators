@@ -637,4 +637,49 @@ public final class BlockShifterTests {
         }
         steps.thenSucceed();
     }
+
+    /** A mode or an area set anew ends the operation under way, and with it what it was learning. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void whatItWasLearningEndsWithTheOperation(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    stand(helper, "break", 1);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(shifter(helper).isLearning(), "the rig: it learns a kind"))
+                .thenExecute(() -> {
+                    WorldMachineRigs.setMode(shifter(helper), "place");
+                    helper.assertTrue(!shifter(helper).isLearning(), "in another mode it still says that it learns a kind");
+                })
+                .thenSucceed();
+    }
+
+    /** One that another mod picks up with all that is in it and sets down elsewhere went on at the place it had come from. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aMachineCarriedElsewhereLeavesItsOldPlaceAlone(GameTestHelper helper) {
+        BlockPos elsewhere = new BlockPos(8, 2, 8);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    stand(helper, "break", 1);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(shifter(helper).batch() > 0, "the rig: it is at work"))
+                .thenExecute(() -> {
+                    var level = helper.getLevel();
+                    var saved = shifter(helper).saveWithFullMetadata(level.registryAccess());
+                    BlockState state = helper.getBlockState(MACHINE);
+                    level.removeBlockEntity(helper.absolutePos(MACHINE));
+                    helper.setBlock(MACHINE, Blocks.AIR);
+                    helper.setBlock(elsewhere, state);
+                    level.setBlockEntity(net.minecraft.world.level.block.entity.BlockEntity.loadStatic(
+                            helper.absolutePos(elsewhere), state, saved, level.registryAccess()));
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertTrue(EnergyBalanceTests.at(helper, elsewhere, BlockShifterBlockEntity.class).energyStorage().stored() > 0,
+                            "the rig: it has power where it stands now");
+                    helper.assertBlockPresent(Blocks.STONE, SPOT);
+                })
+                .thenSucceed();
+    }
 }

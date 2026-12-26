@@ -44,9 +44,7 @@ import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
@@ -98,7 +96,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** The slots of an item hatch, as many as its grade says; none on any other kind. */
     private final MachineItemHandler items;
     /** The tank of a fluid hatch, as big as its grade says; nothing fits in any other kind's. */
-    private final FluidTank tank;
+    private final MachineTank tank;
     private final IEnergyStorage[] energyProxies = new IEnergyStorage[NO_SIDE + 1];
     /** The one Filter: what this hatch passes; everything while there is none. */
     private final ItemStackHandler filter = new ItemStackHandler(1) {
@@ -199,7 +197,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The tank of a fluid hatch; one that holds nothing on any other. */
-    public FluidTank tank() {
+    public MachineTank tank() {
         return tank;
     }
 
@@ -761,18 +759,15 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (!tank.isEmpty()) {
-            components.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(tank.getFluid())));
-        }
+        tank.putOnItem(components);
     }
 
     /** A hatch placed from an item that carries a tank holds it again, past its capacity if the config shrank. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        List<SimpleFluidContent> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
-        if (!held.isEmpty() && kind() == HatchKind.FLUID) {
-            tank.setFluid(held.get(0).copy());
+        if (kind() == HatchKind.FLUID) {
+            tank.takeOffItem(input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of()));
         }
     }
 

@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -789,5 +790,22 @@ public final class ArcPylonTests {
     private static void use(GameTestHelper helper, ServerPlayer player, ItemStack held, boolean crouching) {
         player.setItemInHand(InteractionHand.MAIN_HAND, held);
         LogicPadTests.rightClick(helper, player, BALL, crouching);
+    }
+
+    /** A tank that holds more than its size, an upgrade out of it, made hundreds of points out of every mob. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aTankOverItsSizeMakesNoExperience(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helmeted(helper, FOOT.offset(2, 0, 0));
+                    var tank = stand(helper, "hostile").tank();
+                    tank.setFluid(experience(2 * tank.getCapacity()));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 0, "the rig: the creepers left alive"))
+                .thenExecute(() -> {
+                    int points = helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).stream().mapToInt(ExperienceOrb::getValue).sum();
+                    helper.assertTrue(points > 0 && points <= 5, "a creeper is worth 5 points, and " + points + " lie on the ground");
+                })
+                .thenSucceed();
     }
 }

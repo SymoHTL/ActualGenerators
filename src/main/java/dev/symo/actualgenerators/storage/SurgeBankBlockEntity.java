@@ -44,11 +44,12 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     /** A second of game time: the bank leaks once a second, and its window shows the leak per tick. */
     private static final int SECOND = 20;
 
-    /** The charge as it was last looked at, so the bank can tell movement from its own leak. */
+    /** When FE last went into the pool this bank is in, or out of it; what the banks hand one another is no use. */
     @NotSaved("-1 on a load starts the idle clock again: a bank counts idle time while loaded, and an unloaded one does not leak")
-    private long seenEnergy = -1;
+    private long usedAt = -1;
+    /** Over how many banks it heard of that: each of them says it once an idle interval, and is that much late. */
     @NotSaved("the idle clock, started again by a load")
-    private long idleSinceTick;
+    private int heardOver;
     @NotSaved("the idle clock, started again by a load")
     private long nextLeakTick;
 
@@ -59,6 +60,8 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     private long countedEnergy;
     @NotSaved("true only while the bank takes its own leak out of the buffer")
     private boolean ownLeak;
+    @NotSaved("true only while two banks share out what they hold")
+    private boolean sharing;
 
     public SurgeBankBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SURGE_BANK.get(),
@@ -124,6 +127,10 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         // A load sets the charge before the block has a level: that is no FE passing.
         if (level != null && !level.isClientSide && !ownLeak) {
             passed.add(level.getGameTime(), moved);
+            if (!sharing) {
+                usedAt = level.getGameTime();
+                heardOver = 0;
+            }
         }
     }
 
@@ -164,7 +171,17 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
             if (level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour
                     && neighbour.sideConfig.get(TransferKind.ENERGY, neighbour.facing(neighbour.getBlockState()), side.getOpposite()).isActive()) {
                 share(neighbour);
+                hearFrom(neighbour);
+                neighbour.hearFrom(this);
             }
+        }
+    }
+
+    /** Use of one of them is use of all: the later one counts for both, heard over as few banks as there are between. */
+    private void hearFrom(SurgeBankBlockEntity other) {
+        if (other.usedAt > usedAt || other.usedAt == usedAt && other.heardOver + 1 < heardOver) {
+            usedAt = other.usedAt;
+            heardOver = other.heardOver + 1;
         }
     }
 
@@ -182,10 +199,17 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
 
         // Unthrottled on purpose: banks in contact are one pool, and the transfer rate governs
         // what the outside world may pull through a face, not how charge moves inside the pool.
-        long moved = energy.consume(gap / 2);
-        long refused = moved - neighbour.energyStorage().generate(moved);
-        if (refused > 0) {
-            energy.generate(refused);
+        sharing = true;
+        neighbour.sharing = true;
+        try {
+            long moved = energy.consume(gap / 2);
+            long refused = moved - neighbour.energyStorage().generate(moved);
+            if (refused > 0) {
+                energy.generate(refused);
+            }
+        } finally {
+            sharing = false;
+            neighbour.sharing = false;
         }
     }
 
@@ -222,21 +246,18 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
 
     /** Whether it is actually bleeding right now, rather than merely capable of it. */
     public boolean isLeaking() {
-        return level != null
-                && leakPerSecond() > 0
-                && energy.stored() == seenEnergy
-                && level.getGameTime() - idleSinceTick >= leakIdleTicks();
+        return level != null && leakPerSecond() > 0 && isQuiet(level.getGameTime());
+    }
+
+    private boolean isQuiet(long now) {
+        return usedAt >= 0 && now - usedAt >= leakIdleTicks() + heardOver * (idleTicks() + 1L);
     }
 
     private void leakIfIdle(long now) {
-        long stored = energy.stored();
-        if (stored != seenEnergy) {
-            // Something moved. A bank in use does not leak; the clock starts when it goes quiet.
-            seenEnergy = stored;
-            idleSinceTick = now;
-            return;
+        if (usedAt < 0) {
+            usedAt = now;
         }
-        if (leakPerSecond() <= 0 || now - idleSinceTick < leakIdleTicks() || now < nextLeakTick) {
+        if (leakPerSecond() <= 0 || !isQuiet(now) || now < nextLeakTick) {
             return;
         }
 
@@ -247,8 +268,6 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         } finally {
             ownLeak = false;
         }
-        // Its own leak is not movement, or the bank would keep resetting its own idle clock.
-        seenEnergy = energy.stored();
         setChanged();
     }
 

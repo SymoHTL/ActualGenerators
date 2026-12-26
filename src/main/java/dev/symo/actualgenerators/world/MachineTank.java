@@ -1,8 +1,12 @@
 package dev.symo.actualgenerators.world;
 
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import net.minecraft.core.component.DataComponentMap;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 
+import java.util.List;
 import java.util.function.IntSupplier;
 
 /** The tank of a one-block machine or a hatch, whose size follows its upgrades, its grade and the config as they are now. */
@@ -34,8 +38,26 @@ public class MachineTank extends FluidTank {
 
     /** How much more of a fluid goes in: nothing while another one is in it. */
     public int roomFor(FluidStack resource) {
-        return !isEmpty() && !FluidStack.isSameFluidSameComponents(getFluid(), resource) ? 0
-                : Math.max(0, getCapacity() - getFluidAmount());
+        return !isEmpty() && !FluidStack.isSameFluidSameComponents(getFluid(), resource) ? 0 : room();
+    }
+
+    /** How much more of what is in it goes in: nothing, and never less, when it holds more than its size. */
+    public int room() {
+        return Math.max(0, getCapacity() - getFluidAmount());
+    }
+
+    /** What is in it, onto the item of the block it belongs to. */
+    public void putOnItem(DataComponentMap.Builder item) {
+        if (!isEmpty()) {
+            item.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(getFluid())));
+        }
+    }
+
+    /** What the item carried, past its size if that shrank meanwhile. */
+    public void takeOffItem(List<SimpleFluidContent> held) {
+        if (!held.isEmpty()) {
+            setFluid(held.getFirst().copy());
+        }
     }
 
     @Override

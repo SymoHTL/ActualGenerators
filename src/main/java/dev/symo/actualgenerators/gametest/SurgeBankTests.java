@@ -284,4 +284,50 @@ public final class SurgeBankTests {
         }
         throw new GameTestAssertException("no surge bank at " + pos);
     }
+
+    /** Two side by side share what one of them lost, and that share started both their clocks again: they hardly leaked. */
+    @GameTest(template = PLATFORM, timeoutTicks = 800)
+    public static void banksSideBySideLeakLikeOneAlone(GameTestHelper helper) {
+        BlockPos alone = new BlockPos(0, 1, 0);
+        int charge = 1_000_000;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos at : List.of(BANK, NEIGHBOUR, alone)) {
+                        helper.setBlock(at, ModBlocks.SURGE_BANK.get());
+                        bankAt(helper, at).energyStorage().setEnergy(charge);
+                    }
+                })
+                .thenIdle(600)
+                .thenExecute(() -> {
+                    long one = charge - bankAt(helper, alone).energyStorage().stored();
+                    long two = 2L * charge - bank(helper).energyStorage().stored() - neighbour(helper).energyStorage().stored();
+                    helper.assertTrue(one > 0, "the rig: a bank alone leaks");
+                    helper.assertTrue(two >= one * 3 / 2, "in the same time two side by side lost " + two + " FE and one alone " + one);
+                })
+                .thenSucceed();
+    }
+
+    /** What goes into one of them is use of all of them, the far end of the row included. */
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
+    public static void aRowOfBanksInUseLosesNothing(GameTestHelper helper) {
+        int banks = 5;
+        long[] all = new long[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (int x = 0; x < banks; x++) {
+                        helper.setBlock(new BlockPos(x, 1, 2), ModBlocks.SURGE_BANK.get());
+                        bankAt(helper, new BlockPos(x, 1, 2)).energyStorage().setEnergy(1_000_000);
+                    }
+                    all[0] = banks * 1_000_000L;
+                })
+                .thenExecuteFor(800, () -> all[0] += bankAt(helper, new BlockPos(0, 1, 2)).energyStorage().generate(1))
+                .thenExecute(() -> {
+                    long now = 0;
+                    for (int x = 0; x < banks; x++) {
+                        now += bankAt(helper, new BlockPos(x, 1, 2)).energyStorage().stored();
+                    }
+                    helper.assertValueEqual(now, all[0], "the FE in a row of banks that one FE a tick goes into");
+                })
+                .thenSucceed();
+    }
 }

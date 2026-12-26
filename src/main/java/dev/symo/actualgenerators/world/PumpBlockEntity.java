@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -24,7 +25,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -90,6 +90,11 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private long poolCorner;
     @NotSaved("counted again after a load")
     private @Nullable BlockPos endlessPool;
+    /** When the endless pool is counted once more, beside the pumping: somebody may have taken most of it. */
+    @NotSaved("counted again after a load")
+    private long countAgainAt;
+    @NotSaved("counted again after a load")
+    private boolean countingAgain;
 
     @NotSaved("for the reason a pass gives when it is through")
     private boolean sawSource;
@@ -175,7 +180,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     protected @Nullable BlockPos target(ServerLevel level, BlockPos pos, BlockState state) {
         sawSource = true;
         if (tank.roomFor(bucketOf(state.getFluidState())) < FluidType.BUCKET_VOLUME) {
-            sawAnotherFluid = true;
+            sawAnotherFluid |= tank.room() >= FluidType.BUCKET_VOLUME;
             return null;
         }
         if (mode() == DRAIN || pos.equals(endlessPool) || comesBack(level, pos, state.getFluidState())) {
@@ -196,7 +201,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         BoundingBox box = box();
         for (Direction side : CORNER) {
             BlockPos at = pos.relative(side);
-            if (box.isInside(at) && level.isLoaded(at) && isSameSource(level.getFluidState(at), source)) {
+            if (box.isInside(at) && LiveChunks.isThere(level, at) && isSameSource(level.getFluidState(at), source)) {
                 return false;
             }
         }
@@ -223,7 +228,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         int beside = 0;
         for (Direction side : Direction.Plane.HORIZONTAL) {
             BlockPos at = pos.relative(side);
-            BlockState there = level.isLoaded(at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
+            BlockState there = LiveChunks.isThere(level, at) ? level.getBlockState(at) : Blocks.AIR.defaultBlockState();
             if (isSameSource(there.getFluidState(), source)) {
                 if (!EventHooks.canCreateFluidSource(level, at, there)) {
                     // Lava, mostly: asked once a pass and not once a source.
@@ -244,7 +249,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     protected Halt whyNotStart() {
-        return tank.getCapacity() - tank.getFluidAmount() < FluidType.BUCKET_VOLUME ? Halt.NO_ROOM : Halt.NONE;
+        return tank.room() < FluidType.BUCKET_VOLUME ? Halt.NO_ROOM : Halt.NONE;
     }
 
     @Override
@@ -256,7 +261,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     }
 
     private int bucketsAtOnce() {
-        return Math.min(maxBatch(), (tank.getCapacity() - tank.getFluidAmount()) / FluidType.BUCKET_VOLUME);
+        return Math.min(maxBatch(), tank.room() / FluidType.BUCKET_VOLUME);
     }
 
     /** One well is enough for any number of buckets; a pool being drained gives one a source. */
@@ -288,7 +293,11 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             return Outcome.GONE;
         }
         FluidStack bucket = bucketOf(state.getFluidState());
+        if (tank.roomFor(bucket) < FluidType.BUCKET_VOLUME) {
+            return FluidStack.isSameFluidSameComponents(tank.getFluid(), bucket) ? Outcome.NO_ROOM : Outcome.GONE;
+        }
         if (mode() == PUMP) {
+            countAgain(level, pos);
             if (target(level, pos, state) == null) {
                 return Outcome.GONE;
             }
@@ -296,19 +305,10 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             again(pos);
             return Outcome.DONE;
         }
-        if (tank.roomFor(bucket) < FluidType.BUCKET_VOLUME) {
-            return FluidStack.isSameFluidSameComponents(tank.getFluid(), bucket) ? Outcome.NO_ROOM : Outcome.GONE;
-        }
         FakePlayer placer = standIn(level);
-        switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
-            case REFUSED -> {
-                return Outcome.REFUSED;
-            }
-            case GONE -> {
-                return Outcome.GONE;
-            }
-            case MINE -> {
-            }
+        Outcome whyNot = whyNotTake(level, placer, pos, state);
+        if (whyNot != null) {
+            return whyNot;
         }
         if (!take(level, placer, pos, state)) {
             return Outcome.GONE;
@@ -364,6 +364,24 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         counted.clear();
         edge.clear();
         poolSize = 0;
+        countingAgain = false;
+    }
+
+    /** A slice of the endless pool with every bucket out of it, once it is time: when it has too few left it is none any more. */
+    private void countAgain(ServerLevel level, BlockPos pos) {
+        if (!pos.equals(endlessPool) || level.getGameTime() < countAgainAt) {
+            return;
+        }
+        if (!countingAgain) {
+            forgetTheCount();
+            countingAgain = true;
+            uncounted.enqueue(pos.asLong());
+        }
+        if (!countThePools(level, ServerConfig.valueOr(ServerConfig.AREA_POSITIONS_PER_TICK, 1024))) {
+            forgetTheCount();
+            endlessPool = null;
+            lookAgain();
+        }
     }
 
     @Override
@@ -398,19 +416,20 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
                 continue;
             }
             BlockPos at = BlockPos.of(edge.dequeueLong());
-            FluidState source = level.isLoaded(at) ? level.getFluidState(at) : Fluids.EMPTY.defaultFluidState();
+            FluidState source = LiveChunks.isThere(level, at) ? level.getFluidState(at) : Fluids.EMPTY.defaultFluidState();
             if (!source.isSource()) {
                 continue;
             }
             if (++poolSize >= sourcesNeeded()) {
                 endlessPool = BlockPos.of(poolCorner);
+                countAgainAt = level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
                 again(endlessPool);
                 forgetTheCount();
                 return true;
             }
             for (Direction side : Direction.values()) {
                 beside.setWithOffset(at, side);
-                if (!counted.contains(beside.asLong()) && level.isLoaded(beside)
+                if (!counted.contains(beside.asLong()) && LiveChunks.isThere(level, beside)
                         && isSameSource(level.getFluidState(beside), source)) {
                     counted.add(beside.asLong());
                     edge.enqueue(beside.asLong());
@@ -428,7 +447,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             BlockPos at = new BlockPos(around.minX() + told % around.getXSpan(),
                     around.minY() + told / (around.getXSpan() * around.getZSpan()),
                     around.minZ() + told / around.getXSpan() % around.getZSpan());
-            FluidState there = level.isLoaded(at) ? level.getFluidState(at) : Fluids.EMPTY.defaultFluidState();
+            FluidState there = LiveChunks.isThere(level, at) ? level.getFluidState(at) : Fluids.EMPTY.defaultFluidState();
             if (!there.isEmpty() && !there.isSource()) {
                 level.scheduleTick(at, there.getType(), 1);
             }

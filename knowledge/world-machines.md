@@ -36,8 +36,9 @@ section whose palette holds nothing of use counted as sixteen. It stops when it 
 batch is the job: its positions are fixed, its time runs as a share (`WHOLE_OPERATION`), and when it
 is up each position answers `DONE`, `GONE`, `REFUSED`, `NO_ROOM` or `MORE` (a large tree is spread
 over ticks, 64 blocks each). `NO_ROOM` waits asleep for a free slot. A refused position is asked
-again after a minute; three refusals in one chunk and the machine takes the rest of that chunk for
-refused as well.
+again after a minute; three refusals that still stand in one chunk and the machine takes the rest of
+that chunk for refused as well (`RefusedPlaces`). A saved job names the place it was begun at: a
+machine that comes back elsewhere drops it.
 
 After a pass that found nothing the machine sleeps. It looks again when `AreaWatch` tells it, or
 after 600 ticks for what the game tells nobody.
@@ -52,7 +53,8 @@ block that changes inside the box costs 60 ns, one elsewhere in a watched chunk 
 rule of `FlowingFluid.getNewLiquid`, asked before instead of after): a fluid that makes sources, two
 sources beside it, and something solid or another source under it, which is what a 2x2 or the middle
 of three in a row has. Everything else counts only when its pool has more
-than `endlessPoolSources` (10,000) sources. "Drain" goes from the top layer down and from the outside in,
+than `endlessPoolSources` (10,000) sources, and is counted again every `lookAgainTicks`, a slice an
+operation, for a pool can be drained. "Drain" goes from the top layer down and from the outside in,
 so that a pool does not run into its own hole, and when the last source is gone the edges are told
 so that the flowing rest dries.
 
@@ -68,7 +70,9 @@ Ripe is what `CropBlock` says; the tag `harvested_at_full_age` names plants with
 seed comes out of the drops; a plant whose drops hold none goes without one. A tree is logs with
 their own leaves over them that stand on earth: a house of logs has none, a mangrove stands on roots
 and a huge fungus on nylium, and those three are left alone. The sapling goes where the lowest log
-was, four for a trunk of 2x2, whether the leaves dropped one or not. How a tree is told from the house
+was, four for a trunk of 2x2, whether the leaves dropped one or not, and only by the machine that made
+the last cut. A tree begun is cut to its end, over a load and over an area set anew; one whose wood
+reaches the edge of what is loaded waits whole. How a tree is told from the house
 beside it is in [The tools and the Arc Suit](tools-and-suit.md).
 
 ## The Arc Pylon

@@ -2,7 +2,9 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -297,5 +299,50 @@ public final class ImpactDynamoTests {
             return dynamo;
         }
         throw new GameTestAssertException("no impact dynamo at " + DYNAMO);
+    }
+
+    // ------------------------------------------------------------------ why it turns one down (2026-12-26)
+
+    /** With a block lying on it that it had no room for, or a full buffer, it said that nothing had hit it. */
+    @GameTest(template = TOWER, timeoutTicks = 300)
+    public static void aDynamoThatTurnsABlockDownSaysWhy(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(DYNAMO, ModBlocks.IMPACT_DYNAMO.get());
+                    EnergyBalanceTests.fill(dynamo(helper).outputHandler(), Items.COBBLESTONE);
+                    helper.setBlock(DROP_FROM, Blocks.SAND);
+                })
+                .thenIdle(70)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.SAND, LANDING);
+                    WorldMachineRigs.assertHalt(helper, dynamo(helper), Halt.NO_ROOM, "with a block on it that its slots have no room for");
+                    EnergyBalanceTests.empty(dynamo(helper).outputHandler());
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, dynamo(helper), Halt.NO_IMPACT, "once there is room again");
+                    WorldMachineRigs.power(dynamo(helper));
+                })
+                .thenIdle(30)
+                .thenExecute(() -> WorldMachineRigs.assertHalt(helper, dynamo(helper), Halt.BUFFER_FULL, "with a full buffer"))
+                .thenSucceed();
+    }
+
+    /** One that waits for a signal said so and went on catching. */
+    @GameTest(template = TOWER, timeoutTicks = 200)
+    public static void aDynamoHeldByRedstoneCatchesNothing(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(DYNAMO, ModBlocks.IMPACT_DYNAMO.get());
+                    dynamo(helper).setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                    helper.setBlock(DROP_FROM, Blocks.SAND);
+                })
+                .thenIdle(70)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(dynamo(helper).energyStorage().getEnergyStored(), 0, "the FE it made without its signal");
+                    helper.assertBlockPresent(Blocks.SAND, LANDING);
+                    WorldMachineRigs.assertHalt(helper, dynamo(helper), Halt.REDSTONE, "without its signal");
+                })
+                .thenSucceed();
     }
 }

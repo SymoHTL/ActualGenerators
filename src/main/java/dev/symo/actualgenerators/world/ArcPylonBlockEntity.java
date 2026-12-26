@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LeftAlone;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
@@ -13,7 +14,6 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import com.mojang.authlib.GameProfile;
-import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -120,7 +120,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     @NotSaved("a second at most; nought until the first tick after a load")
     private long nextLook;
     @NotSaved("a claim is asked again after a load")
-    private final Int2LongOpenHashMap refusedUntil = new Int2LongOpenHashMap();
+    private final LeftAlone refused = new LeftAlone();
     @NotSaved("a few ticks at most")
     private long nextFlash;
 
@@ -170,7 +170,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     protected void startOver() {
         arcs = 0;
         progress = 0;
-        refusedUntil.clear();
+        refused.clear();
     }
 
     @Override
@@ -250,7 +250,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         if (mode() == PLAYERS && !level.getServer().isPvpAllowed()) {
             return Halt.PVP_OFF;
         }
-        return refusedUntil.isEmpty() ? Halt.NO_TARGET : Halt.CLAIMED;
+        return refused.isEmpty() ? Halt.NO_TARGET : Halt.CLAIMED;
     }
 
     private Vec3 ball() {
@@ -259,14 +259,13 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     /** Whom it may strike now, the nearest first. */
     private List<LivingEntity> prey(ServerLevel level, DamageSource arc) {
-        long now = level.getGameTime();
-        refusedUntil.int2LongEntrySet().removeIf(refused -> refused.getLongValue() <= now);
+        refused.forgetOld(level.getGameTime());
         // With full slots it spares the mobs and no player: what a player leaves is not for its slots.
         Class<? extends LivingEntity> kind = mode() == PLAYERS || stuffed ? Player.class
                 : mode() == EVERYTHING ? LivingEntity.class : Mob.class;
         boolean pvp = level.getServer().isPvpAllowed();
         List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, AABB.of(box()),
-                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && !mob.isInvulnerableTo(arc) && !refusedUntil.containsKey(mob.getId()));
+                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && !mob.isInvulnerableTo(arc) && !refused.has(level.getGameTime(), mob.getId()));
         Vec3 ball = ball();
         mobs.sort(Comparator.comparingDouble(mob -> mob.distanceToSqr(ball)));
         return mobs;
@@ -339,8 +338,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
                 damage *= kept;
                 struck++;
             } else {
-                refusedUntil.put(next.getId(),
-                        level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200));
+                refused.add(level.getGameTime(), next.getId());
                 mobs.remove(next);
             }
             if (!next.isAlive()) {
@@ -443,7 +441,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     /** Points of experience into the tank, as many as it has room for; how many went. */
     private int store(int points) {
         int unit = experienceUnit();
-        int fits = Math.min(Math.max(0, points), (tank.getCapacity() - tank.getFluidAmount()) / unit);
+        int fits = Math.min(Math.max(0, points), tank.room() / unit);
         if (fits > 0) {
             tank.fill(new FluidStack(ModFluids.LIQUID_EXPERIENCE.source().get(), fits * unit), IFluidHandler.FluidAction.EXECUTE);
         }

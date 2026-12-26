@@ -549,7 +549,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
             powered = readPower();
         }
 
-        boolean allowed = redstoneMode.canRun(powered);
+        boolean allowed = mayRun();
         boolean didWork = false;
         long workedEnergy = 0;
         if (!allowed) {
@@ -1268,6 +1268,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
      */
     public boolean readPower() {
         return level != null && level.hasNeighborSignal(worldPosition);
+    }
+
+    /** Whether its redstone mode lets it work now; asked by itself for what happens to a machine between two ticks of it. */
+    protected final boolean mayRun() {
+        return redstoneMode.canRun(powerUnread ? readPower() : powered);
     }
 
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */

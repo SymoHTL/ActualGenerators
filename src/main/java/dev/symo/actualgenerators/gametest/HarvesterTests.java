@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
@@ -423,6 +424,108 @@ public final class HarvesterTests {
                     helper.assertTrue(all[0] > 1024, "the rig: the harvester follows the logs, " + all[0] + " of them");
                     helper.assertTrue(most[0] <= 1024, most[0] + " logs followed in one tick");
                     helper.assertValueEqual(late[0], 0, "logs followed again within the next 650 ticks");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ a tree half felled (2026-12-26)
+
+    /** Its logs and leaves go first and the trunk's foot last: what a load cut short left the foot standing, for good, and no sapling. */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aTreeBegunIsFinishedAfterALoad(GameTestHelper helper) {
+        halfFelled(helper, () -> Saves.reload(helper, BESIDE_THE_TREE));
+    }
+
+    /** The same when somebody sets its area meanwhile. */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aTreeBegunIsFinishedWhenItsAreaIsSet(GameTestHelper helper) {
+        halfFelled(helper, () -> harvester(helper, BESIDE_THE_TREE).setArea(new WorkArea(5, 3, 5, 0, 0, 0)));
+    }
+
+    private static final BlockPos BESIDE_THE_TREE = new BlockPos(12, 2, 11);
+
+    private static void halfFelled(GameTestHelper helper, Runnable meanwhile) {
+        BlockPos foot = new BlockPos(10, 2, 9);
+        List<BlockPos> feet = List.of(foot, foot.east(), foot.south(), foot.south().east());
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerLevel level = helper.getLevel();
+                    feet.forEach(at -> plant(helper, at, Blocks.DIRT, Blocks.DARK_OAK_SAPLING.defaultBlockState()));
+                    helper.assertTrue(TreeGrower.DARK_OAK.growTree(level, level.getChunkSource().getGenerator(), helper.absolutePos(foot),
+                            Blocks.DARK_OAK_SAPLING.defaultBlockState(), RandomSource.create(3)), "the rig: the tree grows");
+                    stand(helper, BESIDE_THE_TREE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(standing(helper, true) == 4 && standing(helper, false) > 0,
+                        "the rig: " + standing(helper, true) + " logs and " + standing(helper, false) + " leaves stand, and it is never in the middle of it"))
+                .thenExecute(() -> {
+                    meanwhile.run();
+                    WorldMachineRigs.power(harvester(helper, BESIDE_THE_TREE));
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertTrue(standing(helper, true) + standing(helper, false) == 0,
+                            "of the tree stand " + standing(helper, true) + " logs and " + standing(helper, false) + " leaves");
+                    feet.forEach(at -> helper.assertBlockPresent(Blocks.DARK_OAK_SAPLING, at));
+                })
+                .thenSucceed();
+    }
+
+    /** Three logs high, with five leaves at its top. */
+    private static void smallTree(GameTestHelper helper, BlockPos foot, Block log, Block leaves) {
+        plant(helper, foot, Blocks.DIRT, log.defaultBlockState());
+        helper.setBlock(foot.above(), log);
+        BlockPos top = foot.above(2);
+        helper.setBlock(top, log);
+        BlockState leaf = leaves.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1).setValue(LeavesBlock.PERSISTENT, false);
+        for (Direction side : Direction.values()) {
+            if (side != Direction.DOWN) {
+                helper.setBlock(top.relative(side), leaf);
+            }
+        }
+    }
+
+    /** What the tree before it grew from is not what this one grows from: a mangrove's leaves do not say. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aTreeThatDoesNotSayWhatItGrowsFromGetsNoOthersSapling(GameTestHelper helper) {
+        BlockPos foot = MACHINE.offset(2, 0, 0);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    HarvesterBlockEntity harvester = stand(helper, MACHINE);
+                    CompoundTag saved = harvester.saveWithFullMetadata(helper.getLevel().registryAccess());
+                    saved.putString("Sapling", "minecraft:oak_sapling");
+                    harvester.loadWithComponents(saved, helper.getLevel().registryAccess());
+                    smallTree(helper, foot, Blocks.MANGROVE_LOG, Blocks.MANGROVE_LEAVES);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_LOG), 3, "the rig: the logs it got");
+                    helper.assertBlockPresent(Blocks.AIR, foot);
+                })
+                .thenSucceed();
+    }
+
+    /** A trunk another mod took while the claim was asked is not the harvester's, and neither is the place it stood in. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aTrunkSomebodyElseTookMeanwhileLeavesNoSapling(GameTestHelper helper) {
+        BlockPos foot = MACHINE.offset(2, 0, 0);
+        int[] taken = new int[1];
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    smallTree(helper, foot, Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "harvester-trunk");
+                    WorldMachineRigs.placedBy(helper, placer, ModBlocks.HARVESTER.get(), FLOOR, HarvesterBlockEntity.class);
+                    over.add(WorldMachineRigs.onBreak(helper, placer, foot, event -> {
+                        taken[0]++;
+                        helper.setBlock(foot, Blocks.AIR);
+                    }));
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertValueEqual(taken[0], 1, "the rig: how often the trunk was taken");
+                    helper.assertValueEqual(held(helper, Items.OAK_LOG), 2, "the rig: the logs it got");
+                    helper.assertBlockPresent(Blocks.AIR, foot);
                 })
                 .thenSucceed();
     }
