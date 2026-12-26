@@ -234,6 +234,7 @@ key PadFace Placer
 key PadFace Powered
 key PadFace Served
 key PadFace SignalOut
+key PadFace SignalOwed
 key PadFace Upgrades
 key PadSnapshot Channels
 key PadSnapshot Filter

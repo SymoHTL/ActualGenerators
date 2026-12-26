@@ -2,9 +2,12 @@ package dev.symo.actualgenerators.machine;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -18,6 +21,16 @@ public final class LiveChunks {
 
     public static boolean isThere(ServerLevel level, int x, int z) {
         return level.getChunkSource().getChunkNow(x, z) != null;
+    }
+
+    /**
+     * Whether a chunk is there with the ones around it, as the game asks before it ticks a block entity. The last
+     * chunks of what is loaded are there alone, and a change to any container in one can read past the edge: it is
+     * told to the comparators beside it, two blocks on through a solid one. For what works in places it does not tick in.
+     */
+    public static boolean isInside(ServerLevel level, int x, int z) {
+        LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+        return chunk != null && chunk.getFullStatus().isOrAfter(FullChunkStatus.BLOCK_TICKING);
     }
 
     public static boolean isThere(ServerLevel level, BlockPos pos) {
@@ -56,6 +69,22 @@ public final class LiveChunks {
     /** The same of a box: every chunk it reaches into. */
     public static boolean isThereBetween(ServerLevel level, BlockPos min, BlockPos max) {
         return areThere(level, min.getX(), min.getZ(), max.getX(), max.getZ());
+    }
+
+    /**
+     * Tells the blocks around a place that its redstone changed, as a lever does, unless what they look at then is
+     * not all there: the block next to it, what powers that one, and what powers it through a block between. Read
+     * past the edge of what is loaded, each of them loaded the chunk beyond on the spot. Then nobody is told, and
+     * whoever asked says it again on a block tick: the game runs one only where the chunks around are there.
+     *
+     * @return whether they were told
+     */
+    public static boolean tellAround(ServerLevel level, BlockPos pos, Block block) {
+        if (!isThereBetween(level, pos.offset(-3, 0, -3), pos.offset(3, 0, 3))) {
+            return false;
+        }
+        level.updateNeighborsAt(pos, block);
+        return true;
     }
 
     private static boolean areThere(ServerLevel level, int minX, int minZ, int maxX, int maxZ) {

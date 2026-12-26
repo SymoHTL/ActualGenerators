@@ -476,6 +476,9 @@ public class LinkNetworkManager extends SavedData {
         if (face == null) {
             return NetworkOverview.Pad.away(ref);
         }
+        if (!network.id.equals(face.networkId())) {
+            return null;
+        }
         List<NetworkOverview.Link> links = new ArrayList<>();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.listed()) {
@@ -1743,11 +1746,6 @@ public class LinkNetworkManager extends SavedData {
         }
         boolean signalling = false;
         for (PadFace face : pads) {
-            if (!face.hostIsThere()) {
-                // The block it lights is in a chunk that is away, and would not hear of it: told when it is back.
-                signalling |= face.signalOut() > 0;
-                continue;
-            }
             int emit = 0;
             if (any && face.inReach()) {
                 for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
@@ -1780,9 +1778,12 @@ public class LinkNetworkManager extends SavedData {
         }
     }
 
-    /** What a pad moved into a chunk that is only in memory would not be written down with what it moved here. */
+    /**
+     * What a pad moved into a chunk that is only in memory would not be written down with what it moved here, and
+     * what it moved in the last chunks of what is loaded would load the next.
+     */
     private static boolean isThere(ServerLevel level, int x, int z) {
-        return LiveChunks.isThere(level, x, z);
+        return LiveChunks.isInside(level, x, z);
     }
 
     private static boolean isThere(ServerLevel level, BlockPos pos) {
@@ -1802,6 +1803,8 @@ public class LinkNetworkManager extends SavedData {
         }
         int now = server.getTickCount();
         if (network.chunks == null) {
+            // A list made before the first pass (somebody looked at the overview) wrote down nowhere which chunks it lacks.
+            network.changed();
             network.chunks = chunksOf(network);
             network.chunksStale = false;
         } else if (network.chunksStale || network.chunksSeenAt != now) {
