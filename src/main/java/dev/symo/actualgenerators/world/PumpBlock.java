@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.world;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -10,8 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Draws the liquid out of the area under it. */
 public class PumpBlock extends AreaMachineBlock {
-    public static final MapCodec<PumpBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, PumpBlock::new));
+    public static final MapCodec<PumpBlock> CODEC = simpleCodec(PumpBlock::new);
 
     public PumpBlock(Properties properties) {
         super(properties);

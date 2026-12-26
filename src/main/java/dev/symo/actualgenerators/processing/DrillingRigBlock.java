@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import net.minecraft.core.BlockPos;
@@ -11,8 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The controller of a Drilling Rig, in the front of its floor: opens the window. Hatches are the doors. */
 public class DrillingRigBlock extends MultiblockControllerBlock {
-    public static final MapCodec<DrillingRigBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, DrillingRigBlock::new));
+    public static final MapCodec<DrillingRigBlock> CODEC = simpleCodec(DrillingRigBlock::new);
 
     public DrillingRigBlock(Properties properties) {
         super(properties);

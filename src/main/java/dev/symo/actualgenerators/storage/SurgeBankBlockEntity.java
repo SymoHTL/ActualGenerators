@@ -14,7 +14,6 @@ import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -80,8 +79,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
      * game handing the same energy back and forth; the one-way faces are what stop that.
      */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
+        SideConfig config = SideConfig.power(IoMode.INPUT);
         config.set(TransferKind.ENERGY, RelativeSide.FRONT, IoMode.OUTPUT);
         config.setAuto(TransferKind.ENERGY, false, true);
         config.setAuto(TransferKind.ENERGY, true, true);
@@ -255,11 +253,6 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.surge_bank");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {

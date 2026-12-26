@@ -426,11 +426,6 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     // ------------------------------------------------------------------ menu
 
     @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.geothermal_tap");
-    }
-
-    @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new GeothermalTapMenu(containerId, playerInventory, this);
     }

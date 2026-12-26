@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import net.minecraft.core.BlockPos;
@@ -11,8 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The controller of a Growth Chamber, in the floor of its front: opens the window. Hatches are the doors. */
 public class GrowthChamberBlock extends MultiblockControllerBlock {
-    public static final MapCodec<GrowthChamberBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, GrowthChamberBlock::new));
+    public static final MapCodec<GrowthChamberBlock> CODEC = simpleCodec(GrowthChamberBlock::new);
 
     public GrowthChamberBlock(Properties properties) {
         super(properties);

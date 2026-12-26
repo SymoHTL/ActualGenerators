@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import net.minecraft.core.BlockPos;
@@ -11,8 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The controller of a Depot: what is in it is in its Crates, and this block only counts them. */
 public class DepotBlock extends MultiblockControllerBlock {
-    public static final MapCodec<DepotBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, DepotBlock::new));
+    public static final MapCodec<DepotBlock> CODEC = simpleCodec(DepotBlock::new);
 
     public DepotBlock(Properties properties) {
         super(properties);

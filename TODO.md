@@ -3,6 +3,15 @@
 Open work, roughly in the order it should happen. Anything with a look, a gesture or a balance
 number gets a design note and a go before it is built (CLAUDE.md, "Design before build").
 
+## The state machines, and code that is written twice (Symo, 2026-12-26)
+
+His words: "yes merge both when green, then review all state machines, maybe move repeated code into helper methods and all
+that".
+
+- [ ] Every state machine read against one list of questions (what leads out of a state, what wakes it, what stays set, what
+  is saved half-way), each find fixed with a test for its kind
+- [ ] Code that stands in two or more places and means the same thing moved into one helper
+
 ## Everything ready and hard to break (Symo, 2026-12-26)
 
 His words: "Out takes only what an Allow entry names, you mean what is like in the interface slots yes? / Chemicals

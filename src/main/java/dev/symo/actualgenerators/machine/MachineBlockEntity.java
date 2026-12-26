@@ -10,6 +10,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -705,6 +707,27 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return true;
     }
 
+    /** Something went into a slot or a tank or came out of one: there may be work or room now. */
+    protected void contentsChanged() {
+        wake();
+        setChanged();
+    }
+
+    /** Slots that take a stack each of what {@code takes} says, and tell the machine of every change. */
+    protected final ItemStackHandler slots(int count, Predicate<ItemStack> takes) {
+        return new ItemStackHandler(count) {
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return stack.isEmpty() || takes.test(stack);
+            }
+
+            @Override
+            protected void onContentsChanged(int slot) {
+                contentsChanged();
+            }
+        };
+    }
+
     /** Makes the next tick run an automatic transfer pass instead of waiting for the interval. */
     public void requestAutoIo() {
         autoIoCooldown = 0;
@@ -1259,7 +1282,21 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
+    // ------------------------------------------------------------------ its name
+
+    /** A machine's window is called what its block is called. */
+    public Component getDisplayName() {
+        return getBlockState().getBlock().getName();
+    }
+
     // ------------------------------------------------------------------ persistence
+
+    /** Reads slots back, where the save has them: a machine from before it had them keeps empty ones. */
+    protected static void loadSlots(CompoundTag tag, String key, ItemStackHandler slots, HolderLookup.Provider registries) {
+        if (tag.contains(key)) {
+            slots.deserializeNBT(registries, tag.getCompound(key));
+        }
+    }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
@@ -1278,12 +1315,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_UPGRADES)) {
-            upgrades.deserializeNBT(registries, tag.getCompound(KEY_UPGRADES));
-        }
-        if (tag.contains(KEY_TIER)) {
-            tierSlot.deserializeNBT(registries, tag.getCompound(KEY_TIER));
-        }
+        loadSlots(tag, KEY_UPGRADES, upgrades, registries);
+        loadSlots(tag, KEY_TIER, tierSlot, registries);
         if (tag.contains(KEY_SIDES)) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
         }
@@ -1334,9 +1367,14 @@ public abstract class MachineBlockEntity extends BlockEntity {
 
     /** Drops the upgrade slots and the tier when the machine is broken. */
     public void dropContents(Level level, BlockPos pos) {
-        spill(level, pos, tierSlot.getStackInSlot(0));
-        for (int slot = 0; slot < upgrades.getSlots(); slot++) {
-            spill(level, pos, upgrades.getStackInSlot(slot));
+        spillAll(level, pos, tierSlot);
+        spillAll(level, pos, upgrades);
+    }
+
+    /** Drops whatever lies in these slots. */
+    protected static void spillAll(Level level, BlockPos pos, IItemHandler slots) {
+        for (int slot = 0; slot < slots.getSlots(); slot++) {
+            spill(level, pos, slots.getStackInSlot(slot));
         }
     }
 

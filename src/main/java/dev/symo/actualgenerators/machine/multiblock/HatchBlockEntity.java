@@ -29,7 +29,6 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -523,7 +522,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The slots or the tank changed: the controller behind us may have work now. */
-    private void contentsChanged() {
+    @Override
+    protected void contentsChanged() {
         setChanged();
         handOver();
         MultiblockControllerBlockEntity controller = controller();
@@ -736,11 +736,6 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     // ------------------------------------------------------------------ menu
 
-    @Override
-    public Component getDisplayName() {
-        return getBlockState().getBlock().getName();
-    }
-
     /** A redstone hatch's own window; every other kind the machine window with its slots, tank or bar. */
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
@@ -753,10 +748,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
-        for (int slot = 0; slot < items.getSlots(); slot++) {
-            spill(level, pos, items.getStackInSlot(slot));
-        }
-        spill(level, pos, filter.getStackInSlot(0));
+        spillAll(level, pos, items);
+        spillAll(level, pos, filter);
     }
 
     /**

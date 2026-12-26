@@ -655,11 +655,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     // ------------------------------------------------------------------ menu
 
     @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.tesla_array");
-    }
-
-    @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new TeslaArrayMenu(containerId, playerInventory, this);
     }

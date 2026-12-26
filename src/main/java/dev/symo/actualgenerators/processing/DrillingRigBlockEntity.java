@@ -18,7 +18,6 @@ import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -267,11 +266,6 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         depth = tag.getInt(KEY_DEPTH);
         bore = tag.getInt(KEY_BORE);
         turn = tag.getInt(KEY_TURN);
-    }
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.drilling_rig");
     }
 
     @Override

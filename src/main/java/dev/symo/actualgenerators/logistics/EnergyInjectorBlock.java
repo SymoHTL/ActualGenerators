@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,8 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class EnergyInjectorBlock extends MachineBlock {
-    public static final MapCodec<EnergyInjectorBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, EnergyInjectorBlock::new));
+    public static final MapCodec<EnergyInjectorBlock> CODEC = simpleCodec(EnergyInjectorBlock::new);
 
     public EnergyInjectorBlock(Properties properties) {
         super(properties);

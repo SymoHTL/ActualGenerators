@@ -197,11 +197,6 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         return false;
     }
 
-    @Override
-    public Component getDisplayName() {
-        return getBlockState().getBlock().getName();
-    }
-
     /** Every spot inside the walls of what stands; none while nothing does. */
     protected final Iterable<BlockPos> inside() {
         Structure box = structure();

@@ -1,15 +1,14 @@
 package dev.symo.actualgenerators.processing;
 
-import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
+import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
-import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
@@ -24,10 +23,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,9 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,7 +55,7 @@ import java.util.Set;
  * copies them — so the second crusher on a base can be born knowing what the first one learned,
  * and a player who has done the work never does it twice.
  */
-public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements MenuProvider {
+public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity implements MenuProvider {
     private static final String KEY_INPUT = "Input";
     private static final String KEY_OUTPUT = "Output";
     private static final String KEY_PROGRESS = "Progress";
@@ -72,10 +67,10 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     public static final float HIGHEST_PITCH = 1.41F;
 
     /** Both slots grow with the batch; see {@link MachineItemHandler} for why a slot is not a stack. */
-    private final MachineItemHandler inputs = new MachineItemHandler(1, this::inputSlotLimit, this::slotChanged);
+    private final MachineItemHandler inputs = new MachineItemHandler(1, this::inputSlotLimit, this::contentsChanged);
 
     /** Plain handler so the machine can fill it; the sided view is what blocks outside insertion. */
-    private final MachineItemHandler outputs = new MachineItemHandler(1, this::outputSlotLimit, this::slotChanged);
+    private final MachineItemHandler outputs = new MachineItemHandler(1, this::outputSlotLimit, this::contentsChanged);
 
     /** The most any loaded crushing recipe takes and gives per batch item, so the slots fit the worst case. */
     private @Nullable RecipeManager sizedFor;
@@ -116,11 +111,7 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     /** Material in from the top, dust out of the bottom, power in from every other face. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
-        return config;
+        return SideConfig.powerAndItems(IoMode.INPUT);
     }
 
     // ------------------------------------------------------------------ balance
@@ -164,11 +155,6 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     @Override
     public boolean acceptsTier() {
         return true;
-    }
-
-    private void slotChanged() {
-        wake();
-        setChanged();
     }
 
     @Override
@@ -259,11 +245,9 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
         inputs.extractItem(0, recipe.inputCount() * batch, false);
         lot = 0;
         ItemStack leftover = outputs.insertItem(0, recipe.result().copyWithCount(count), false);
-        if (!leftover.isEmpty()) {
-            // The batch was sized to fit; if a recipe or an upgrade ever makes that untrue, the
-            // items go on the floor rather than quietly nowhere.
-            Containers.dropItemStack(level, getBlockPos().getX(), getBlockPos().getY(), getBlockPos().getZ(), leftover);
-        }
+        // The batch was sized to fit; if a recipe or an upgrade ever makes that untrue, the items go
+        // on the floor rather than quietly nowhere.
+        spill(level, getBlockPos(), leftover);
         if (!known) {
             tuned.add(holder.id());
         }
@@ -380,43 +364,17 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
 
     // ------------------------------------------------------------------ inventory access
 
-    public IItemHandler inputHandler() {
-        return inputs;
-    }
-
-    public IItemHandler outputHandler() {
-        return outputs;
-    }
-
     @Override
-    protected @Nullable IItemHandler autoInputHandler() {
+    public ItemStackHandler inputHandler() {
         return inputs;
     }
 
     @Override
-    protected @Nullable IItemHandler autoOutputHandler() {
+    public ItemStackHandler outputHandler() {
         return outputs;
-    }
-
-    @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        dropAll(level, pos, inputs);
-        dropAll(level, pos, outputs);
-    }
-
-    private static void dropAll(Level level, BlockPos pos, ItemStackHandler handler) {
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            spill(level, pos, handler.getStackInSlot(slot));
-        }
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.resonance_crusher");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
@@ -470,12 +428,8 @@ public class ResonanceCrusherBlockEntity extends MachineBlockEntity implements M
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_INPUT)) {
-            inputs.deserializeNBT(registries, tag.getCompound(KEY_INPUT));
-        }
-        if (tag.contains(KEY_OUTPUT)) {
-            outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
-        }
+        loadSlots(tag, KEY_INPUT, inputs, registries);
+        loadSlots(tag, KEY_OUTPUT, outputs, registries);
         progress = tag.getInt(KEY_PROGRESS);
         lot = tag.getInt(KEY_LOT);
         workingOn = tag.contains(KEY_WORKING_ON) ? ResourceLocation.tryParse(tag.getString(KEY_WORKING_ON)) : null;

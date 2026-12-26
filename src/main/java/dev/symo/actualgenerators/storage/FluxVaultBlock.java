@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.entity.player.Player;
@@ -15,8 +14,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The controller of a Flux Vault: the charge of every Flux Rack inside is this block's. */
 public class FluxVaultBlock extends MultiblockControllerBlock implements KeepsContents {
-    public static final MapCodec<FluxVaultBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, FluxVaultBlock::new));
+    public static final MapCodec<FluxVaultBlock> CODEC = simpleCodec(FluxVaultBlock::new);
 
     public FluxVaultBlock(Properties properties) {
         super(properties);

@@ -62,6 +62,19 @@ public final class SideConfig {
         return config;
     }
 
+    /** Power the given way on every face and nothing else: a generator that gives, a machine that takes. */
+    public static SideConfig power(IoMode mode) {
+        return of(IoMode.DISABLED, IoMode.DISABLED, mode);
+    }
+
+    /** The same, with items in from the top and out of the bottom, as a hopper over it and one under it want. */
+    public static SideConfig powerAndItems(IoMode mode) {
+        SideConfig config = power(mode);
+        config.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.INPUT);
+        config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
+        return config;
+    }
+
     private static int index(TransferKind kind, RelativeSide side) {
         return kind.ordinal() * SIDES + side.ordinal();
     }

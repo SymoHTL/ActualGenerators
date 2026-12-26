@@ -3,8 +3,8 @@ package dev.symo.actualgenerators.storage;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -15,9 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -25,9 +23,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The bulk charger and discharger for flux crystals, every kind of them: a crystal is filled to
@@ -54,7 +50,7 @@ import org.jetbrains.annotations.Nullable;
  * and the rate of that transfer is exactly the machine's FE throughput. Speed and overclock have
  * nothing to act on, and a stack upgrade would only make the output land in lumps.
  */
-public class CrystalChargerBlockEntity extends MachineBlockEntity implements MenuProvider {
+public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implements MenuProvider {
     private static final String KEY_INPUT = "Input";
     private static final String KEY_OUTPUT = "Output";
     private static final String KEY_PROCESSING = "Processing";
@@ -63,26 +59,9 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     private static final String KEY_STARTED = "Started";
     private static final String KEY_DISCHARGING = "Discharging";
 
-    private final ItemStackHandler inputs = new ItemStackHandler(1) {
-        @Override
-        public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.isEmpty() || stack.getItem() instanceof FluxCrystalItem;
-        }
+    private final ItemStackHandler inputs = slots(1, stack -> stack.getItem() instanceof FluxCrystalItem);
 
-        @Override
-        protected void onContentsChanged(int slot) {
-            wake();
-            setChanged();
-        }
-    };
-
-    private final ItemStackHandler outputs = new ItemStackHandler(1) {
-        @Override
-        protected void onContentsChanged(int slot) {
-            wake();
-            setChanged();
-        }
-    };
+    private final ItemStackHandler outputs = slots(1, stack -> true);
 
     /**
      * The crystals taken out of the input slot together, their one charge written in as the work
@@ -116,11 +95,8 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
      * one, and the player moves it.
      */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
+        SideConfig config = SideConfig.powerAndItems(IoMode.INPUT);
         config.set(TransferKind.ENERGY, RelativeSide.FRONT, IoMode.OUTPUT);
-        config.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
         return config;
     }
 
@@ -281,8 +257,7 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
         if (!processing.isEmpty()) {
             processing = inputs.insertItem(0, processing, false);
             if (!processing.isEmpty() && level != null) {
-                Containers.dropItemStack(level, worldPosition.getX(), worldPosition.getY(), worldPosition.getZ(),
-                        processing);
+                spill(level, worldPosition, processing);
                 processing = ItemStack.EMPTY;
             }
             started = 0;
@@ -307,44 +282,23 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
 
     // ------------------------------------------------------------------ inventory access
 
-    public IItemHandler inputHandler() {
-        return inputs;
-    }
-
-    public IItemHandler outputHandler() {
-        return outputs;
-    }
-
     @Override
-    protected @Nullable IItemHandler autoInputHandler() {
+    public ItemStackHandler inputHandler() {
         return inputs;
     }
 
     @Override
-    protected @Nullable IItemHandler autoOutputHandler() {
+    public ItemStackHandler outputHandler() {
         return outputs;
     }
 
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
-        dropAll(level, pos, inputs);
-        dropAll(level, pos, outputs);
         spill(level, pos, processing);
     }
 
-    private static void dropAll(Level level, BlockPos pos, ItemStackHandler handler) {
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            spill(level, pos, handler.getStackInSlot(slot));
-        }
-    }
-
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.crystal_charger");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
@@ -368,12 +322,8 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_INPUT)) {
-            inputs.deserializeNBT(registries, tag.getCompound(KEY_INPUT));
-        }
-        if (tag.contains(KEY_OUTPUT)) {
-            outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
-        }
+        loadSlots(tag, KEY_INPUT, inputs, registries);
+        loadSlots(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
         moved = tag.getLong(KEY_MOVED);
         needed = tag.getLong(KEY_NEEDED);

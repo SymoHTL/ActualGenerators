@@ -13,7 +13,6 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -78,8 +77,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
 
     /** Salvage out of the bottom, power out of every face. Nothing is ever piped in. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.OUTPUT);
+        SideConfig config = SideConfig.power(IoMode.OUTPUT);
         config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
         return config;
     }
@@ -220,20 +218,10 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
-        for (int slot = 0; slot < outputs.getSlots(); slot++) {
-            ItemStack stack = outputs.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                spill(level, pos, stack);
-            }
-        }
+        spillAll(level, pos, outputs);
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.impact_dynamo");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {

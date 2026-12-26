@@ -14,7 +14,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.level.Level;
@@ -205,12 +204,6 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     // ------------------------------------------------------------------ what it holds
 
-    /** Something went in or out: it may have work or room now. */
-    protected void contentsChanged() {
-        wake();
-        setChanged();
-    }
-
     public IItemHandler outputHandler() {
         return outputs;
     }
@@ -233,12 +226,6 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
         spillAll(level, pos, outputs);
-    }
-
-    protected static void spillAll(Level level, BlockPos pos, IItemHandler slots) {
-        for (int slot = 0; slot < slots.getSlots(); slot++) {
-            spill(level, pos, slots.getStackInSlot(slot));
-        }
     }
 
     // ------------------------------------------------------------------ the card
@@ -341,10 +328,5 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
             tank.readFromNBT(registries, tag.getCompound(KEY_TANK));
         }
         box = null;
-    }
-
-    @Override
-    public Component getDisplayName() {
-        return getBlockState().getBlock().getName();
     }
 }

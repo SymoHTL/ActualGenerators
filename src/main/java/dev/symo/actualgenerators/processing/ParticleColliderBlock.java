@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.processing;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import net.minecraft.core.BlockPos;
@@ -11,8 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The controller of a Particle Collider, in the front of the box its beams meet in: opens the window. Hatches are the doors. */
 public class ParticleColliderBlock extends MultiblockControllerBlock {
-    public static final MapCodec<ParticleColliderBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, ParticleColliderBlock::new));
+    public static final MapCodec<ParticleColliderBlock> CODEC = simpleCodec(ParticleColliderBlock::new);
 
     public ParticleColliderBlock(Properties properties) {
         super(properties);
