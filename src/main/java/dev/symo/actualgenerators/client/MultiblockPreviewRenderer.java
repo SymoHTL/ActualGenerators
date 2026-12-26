@@ -478,7 +478,7 @@ public final class MultiblockPreviewRenderer {
         private @Nullable Object standingKey;
         private Near nearShell = new Near(List.of());
         private boolean started;
-        private boolean startedFormed;
+        private @Nullable MultiblockControllerBlockEntity.Structure startedWith;
         private boolean seenUnformed;
         /** What the last bake was of; a change here is the only thing that pays for another. */
         private long baked;
@@ -491,19 +491,20 @@ public final class MultiblockPreviewRenderer {
 
         /**
          * A picture switched on before the box stood is done when it stands; one switched on over
-         * a standing box (the resize popover's) is done once the box has come apart and stood
-         * again, and stays up while the rebuild runs.
+         * a standing box (the resize popover's) is done once another box stands, or the same one again
+         * after it had come apart, and stays up while the rebuild runs.
          */
         private boolean done(MultiblockControllerBlockEntity controller) {
-            boolean formed = controller.isFormed();
+            MultiblockControllerBlockEntity.Structure box = controller.structure();
             if (!started) {
                 started = true;
-                startedFormed = formed;
+                startedWith = box;
             }
-            if (!formed) {
+            if (box == null) {
                 seenUnformed = true;
+                return false;
             }
-            return formed && (!startedFormed || seenUnformed);
+            return startedWith == null || seenUnformed || !box.spansTheSameAs(startedWith);
         }
 
         /** Whether a block is the standing structure's own: shown amber as coming down, never red as in the way. */

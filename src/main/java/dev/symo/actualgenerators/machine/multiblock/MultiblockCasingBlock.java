@@ -62,16 +62,4 @@ public class MultiblockCasingBlock extends Block {
             MultiblockControllerBlockEntity.shellChanged(level, pos);
         }
     }
-
-    /** The interior is only ever seen from the shell round it. */
-    @Override
-    protected void neighborChanged(BlockState state,
-                                   Level level,
-                                   BlockPos pos,
-                                   Block neighbourBlock,
-                                   BlockPos neighbourPos,
-                                   boolean movedByPiston) {
-        super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
-        MultiblockControllerBlockEntity.besideShellChanged(level, neighbourPos);
-    }
 }

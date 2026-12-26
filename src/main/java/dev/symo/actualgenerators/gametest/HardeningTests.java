@@ -10,7 +10,6 @@ import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.SystemStores;
-import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
@@ -45,9 +44,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -80,7 +77,6 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -94,8 +90,6 @@ import java.util.function.Supplier;
 public final class HardeningTests {
     private static final String EMPTY = "empty";
     private static final String PLATFORM = "platform";
-    private static final TicketType<ChunkPos> HELD =
-            TicketType.create("actualgenerators_gametest_edge", Comparator.comparingLong(ChunkPos::toLong));
 
     private HardeningTests() {
     }
@@ -276,18 +270,17 @@ public final class HardeningTests {
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void aMachineAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerChunkCache chunks = level.getChunkSource();
-        ChunkPos chunk = new ChunkPos(-71_000, -71_000);
-        BlockPos machine = chunk.getBlockAt(14, 100, 8);
+        HeldChunks chunk = new HeldChunks(helper, -71_100, -71_000);
+        BlockPos machine = chunk.at(14, 100, 8);
         int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         // The chunk itself and none beside it.
-        chunks.addRegionTicket(HELD, chunk, 0, chunk);
+        chunk.hold(HeldChunks.ALONE);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(LiveChunks.isThere(level, chunk.x, chunk.z), "the chunk is there"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
-                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the rig: the chunk next to it is not");
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
                     for (int x = 13; x <= 15; x++) {
-                        level.setBlock(chunk.getBlockAt(x, 102, 8), Blocks.STONE.defaultBlockState(), unheard);
+                        level.setBlock(chunk.at(x, 102, 8), Blocks.STONE.defaultBlockState(), unheard);
                     }
                     level.setBlock(machine, ModBlocks.BLOCK_SHIFTER.get().defaultBlockState(), unheard);
                     if (!(level.getBlockEntity(machine) instanceof BlockShifterBlockEntity shifter)) {
@@ -299,12 +292,12 @@ public final class HardeningTests {
                         WorldMachineRigs.power(shifter);
                         shifter.serverTick(level, machine, shifter.getBlockState());
                     }
-                    helper.assertTrue(level.getBlockState(chunk.getBlockAt(13, 102, 8)).isAir()
-                            && level.getBlockState(chunk.getBlockAt(14, 102, 8)).isAir(), "the rig: it takes the stone inside the chunk");
-                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the machine loaded the chunk next to its own");
-                    helper.assertTrue(level.getBlockState(chunk.getBlockAt(15, 102, 8)).is(Blocks.STONE), "the stone at the edge stays");
+                    helper.assertTrue(level.getBlockState(chunk.at(13, 102, 8)).isAir()
+                            && level.getBlockState(chunk.at(14, 102, 8)).isAir(), "the rig: it takes the stone inside the chunk");
+                    helper.assertTrue(!chunk.isNextThere(), "the machine loaded the chunk next to its own");
+                    helper.assertTrue(level.getBlockState(chunk.at(15, 102, 8)).is(Blocks.STONE), "the stone at the edge stays");
                     level.setBlock(machine, Blocks.AIR.defaultBlockState(), unheard);
-                    chunks.removeRegionTicket(HELD, chunk, 0, chunk);
+                    chunk.letGo();
                 })
                 .thenSucceed();
     }
@@ -550,18 +543,17 @@ public final class HardeningTests {
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void aTreeAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerChunkCache chunks = level.getChunkSource();
-        ChunkPos chunk = new ChunkPos(-71_000, -71_100);
-        BlockPos machine = chunk.getBlockAt(12, 100, 8);
-        BlockPos first = chunk.getBlockAt(14, 100, 6);
-        BlockPos second = chunk.getBlockAt(14, 100, 10);
+        HeldChunks chunk = new HeldChunks(helper, -71_100, -71_100);
+        BlockPos machine = chunk.at(12, 100, 8);
+        BlockPos first = chunk.at(14, 100, 6);
+        BlockPos second = chunk.at(14, 100, 10);
         int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
-        chunks.addRegionTicket(HELD, chunk, 0, chunk);
+        chunk.hold(HeldChunks.ALONE);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(LiveChunks.isThere(level, chunk.x, chunk.z), "the chunk is there"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
-                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the rig: the chunk next to it is not");
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
                     for (BlockPos foot : List.of(first, second)) {
                         level.setBlock(foot.below(), Blocks.DIRT.defaultBlockState(), unheard);
                         for (int up = 0; up < 3; up++) {
@@ -584,11 +576,11 @@ public final class HardeningTests {
                         harvester.serverTick(level, machine, harvester.getBlockState());
                     }
                     helper.assertTrue(level.getBlockState(first).is(Blocks.OAK_SAPLING), "the rig: it fells the tree inside the chunk");
-                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the harvester loaded the chunk next to its own");
+                    helper.assertTrue(!chunk.isNextThere(), "the harvester loaded the chunk next to its own");
                     helper.assertTrue(level.getBlockState(second).is(Blocks.OAK_LOG) && level.getBlockState(branch).is(Blocks.OAK_LOG),
                             "a tree whose wood is at the edge waits whole");
                     level.setBlock(machine, Blocks.AIR.defaultBlockState(), unheard);
-                    chunks.removeRegionTicket(HELD, chunk, 0, chunk);
+                    chunk.letGo();
                 })
                 .thenSucceed();
     }
@@ -609,5 +601,55 @@ public final class HardeningTests {
         helper.assertTrue(refused.has(lasts, other.asLong()), "a refusal half as old as it lasts was forgotten");
         helper.assertFalse(refused.has(lasts, beside.asLong()), "a chunk whose refusals are over is still left alone");
         helper.succeed();
+    }
+
+    /**
+     * Every controller with shell all round it up to the edge of what is loaded: the look for its box went on into
+     * the next chunk block by block, and the server read, or made, that chunk on the spot.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aBoxAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -71_200, -71_100);
+        BlockPos at = chunk.at(13, 100, 8);
+        int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        chunk.hold(HeldChunks.ALONE);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
+                    List<String> loading = new ArrayList<>();
+                    int looked = 0;
+                    for (Block block : BuiltInRegistries.BLOCK) {
+                        if (!(block instanceof MultiblockControllerBlock)) {
+                            continue;
+                        }
+                        BlockState state = block.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH);
+                        level.setBlock(at, state, unheard);
+                        if (!(level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller)) {
+                            throw new GameTestAssertException("the rig: no controller of " + block);
+                        }
+                        Block under = block == ModBlocks.GEOTHERMAL_TAP.get() ? ModBlocks.GEOTHERMAL_CASING.get() : controller.shellCasing();
+                        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-6, -1, -6), at.offset(2, 6, 6))) {
+                            if (!pos.equals(at)) {
+                                level.setBlock(pos, (pos.getY() < at.getY() ? under : controller.shellCasing()).defaultBlockState(), unheard);
+                            }
+                        }
+                        looked++;
+                        controller.requestRevalidation();
+                        controller.serverTick(level, at, state);
+                        if (chunk.isNextThere()) {
+                            loading.add(BuiltInRegistries.BLOCK.getKey(block).getPath());
+                            break;
+                        }
+                    }
+                    helper.assertTrue(looked > 0, "the rig: there are controllers to look at");
+                    for (BlockPos pos : BlockPos.betweenClosed(at.offset(-6, -1, -6), at.offset(2, 6, 6))) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), unheard);
+                    }
+                    chunk.letGo();
+                    helper.assertTrue(loading.isEmpty(), "looking for its box, this one loaded the chunk next to its own: " + loading);
+                })
+                .thenSucceed();
     }
 }

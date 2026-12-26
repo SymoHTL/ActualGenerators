@@ -34,19 +34,8 @@ final class HatchDoors {
             StoreItems store = takesIn() ? store() : null;
             boolean moved = false;
             for (int slot = 0; store != null && slot < theirs.getSlots(); slot++) {
-                for (int ask = 0; ask < Movers.ASKS_PER_SLOT; ask++) {
-                    ItemStack offered = theirs.extractItem(slot, Integer.MAX_VALUE, true);
-                    int room = offered.isEmpty() || !hatch.lets(offered) ? 0 : store.insert(offered, offered.getCount(), true);
-                    ItemStack taken = room <= 0 ? ItemStack.EMPTY : theirs.extractItem(slot, room, false);
-                    if (taken.isEmpty()) {
-                        break;
-                    }
-                    store.insert(taken, taken.getCount(), false);
-                    moved = true;
-                    if (room < offered.getCount()) {
-                        break;
-                    }
-                }
+                moved |= Movers.pullSlot(theirs, slot, Long.MAX_VALUE, (stack, simulate) -> !hatch.lets(stack) ? stack
+                        : stack.copyWithCount(stack.getCount() - store.insert(stack, stack.getCount(), simulate))) > 0;
             }
             return moved;
         }

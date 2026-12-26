@@ -28,22 +28,18 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -61,8 +57,6 @@ public final class PadHardeningTests {
     private static final String PLATFORM = "platform";
     private static final String ARENA = "arena";
     private static final int ITEMS = 0;
-    private static final TicketType<ChunkPos> HELD =
-            TicketType.create("actualgenerators_gametest", Comparator.comparingLong(ChunkPos::toLong));
 
     private PadHardeningTests() {
     }
@@ -76,22 +70,21 @@ public final class PadHardeningTests {
     @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void aChunkThatComesBackAsAPadIsLaidIsHeardOf(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerChunkCache chunks = level.getChunkSource();
         ServerPlayer owner = testPlayer(helper);
         LinkNetworkManager manager = manager(helper);
-        ChunkPos chunk = new ChunkPos(-71_000, -71_000);
+        HeldChunks chunk = new HeldChunks(helper, -71_000, -71_000);
         BlockPos at = new BlockPos(1, 2, 1);
         barrel(helper, at);
         LogicPadTests.pad(helper, at.south(), Direction.NORTH);
         PadFace near = face(helper, at.south());
         PadFace[] far = new PadFace[1];
         UUID[] network = new UUID[1];
-        chunks.addRegionTicket(HELD, chunk, 2, chunk);
+        chunk.hold(HeldChunks.TICKED);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(isThere(level, chunk), "the chunk is there"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
                     network[0] = manager.create("Far away", level.dimension(), owner);
-                    BlockPos source = chunk.getBlockAt(4, 100, 4);
+                    BlockPos source = chunk.at(4, 100, 4);
                     far(level, source);
                     far[0] = farPad(level, source);
                     manager.join(far[0], network[0]);
@@ -100,12 +93,11 @@ public final class PadHardeningTests {
                     far[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     manager.relabel(far[0], "both", true, owner);
                     manager.passNow(network[0], level.getGameTime());
-                    chunks.addRegionTicket(HELD, chunk, -2, chunk);
-                    chunks.removeRegionTicket(HELD, chunk, 2, chunk);
+                    chunk.hold(HeldChunks.ONLY_IN_MEMORY);
                 })
                 .thenWaitUntil(() -> {
                     manager.passNow(network[0], level.getGameTime());
-                    helper.assertTrue(!isThere(level, chunk), "the chunk is only in memory");
+                    helper.assertTrue(!chunk.isThere(), "the chunk is only in memory");
                 })
                 .thenIdle(5)
                 .thenExecute(() -> {
@@ -116,14 +108,13 @@ public final class PadHardeningTests {
                     manager.publish(near, owner);
                     manager.leave(near);
                     helper.assertValueEqual(far[0].link(ITEMS, TransferKind.ITEM).priority(), 0, "the rig: the priority of the pad that is away");
-                    chunks.addRegionTicket(HELD, chunk, 2, chunk);
-                    chunks.removeRegionTicket(HELD, chunk, -2, chunk);
+                    chunk.hold(HeldChunks.TICKED);
                 })
                 .thenWaitUntil(() -> {
                     manager.join(near, network[0]);
                     manager.passNow(network[0], level.getGameTime());
                     manager.leave(near);
-                    helper.assertTrue(isThere(level, chunk), "the chunk is back");
+                    helper.assertTrue(chunk.isThere(), "the chunk is back");
                 })
                 .thenExecuteFor(5, () -> {
                     manager.join(near, network[0]);
@@ -133,7 +124,7 @@ public final class PadHardeningTests {
                 .thenExecute(() -> {
                     int priority = far[0].link(ITEMS, TransferKind.ITEM).priority();
                     manager.delete(network[0], owner);
-                    chunks.removeRegionTicket(HELD, chunk, 2, chunk);
+                    chunk.letGo();
                     helper.assertValueEqual(priority, 7, "the priority of the pad after it is back, as its label says");
                 })
                 .thenSucceed();
@@ -147,19 +138,18 @@ public final class PadHardeningTests {
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void aChunkThatOnlyStaysInMemoryIsNotWorkedIn(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerChunkCache chunks = level.getChunkSource();
         ServerPlayer owner = testPlayer(helper);
         LinkNetworkManager manager = manager(helper);
-        ChunkPos chunk = new ChunkPos(-70_000, -70_000);
-        BlockPos source = chunk.getBlockAt(4, 100, 4);
-        BlockPos target = chunk.getBlockAt(10, 100, 4);
+        HeldChunks chunk = new HeldChunks(helper, -70_000, -70_000);
+        BlockPos source = chunk.at(4, 100, 4);
+        BlockPos target = chunk.at(10, 100, 4);
         Container[] barrels = new Container[2];
         PadFace[] pads = new PadFace[2];
         UUID[] network = new UUID[1];
         int[] before = new int[1];
-        chunks.addRegionTicket(HELD, chunk, 2, chunk);
+        chunk.hold(HeldChunks.TICKED);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(isThere(level, chunk), "the chunk is there"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
                     network[0] = manager.create("Far away", level.dimension(), owner);
                     barrels[0] = far(level, source);
@@ -172,7 +162,7 @@ public final class PadHardeningTests {
                     pads[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     pads[1].link(ITEMS, TransferKind.ITEM).setRole(true, false);
-                    BlockPos at = chunk.getBlockAt(7, 100, 8);
+                    BlockPos at = chunk.at(7, 100, 8);
                     level.setBlock(at, ModBlocks.ENERGY_INJECTOR.get().defaultBlockState(), Block.UPDATE_ALL);
                     if (!(level.getBlockEntity(at) instanceof EnergyInjectorBlockEntity injector)) {
                         throw new GameTestAssertException("the rig: no injector far away");
@@ -184,10 +174,9 @@ public final class PadHardeningTests {
                 })
                 .thenWaitUntil(() -> helper.assertTrue(iron(barrels[1]) > 0, "the network works while the chunk is there"))
                 .thenExecute(() -> {
-                    chunks.addRegionTicket(HELD, chunk, -2, chunk);
-                    chunks.removeRegionTicket(HELD, chunk, 2, chunk);
+                    chunk.hold(HeldChunks.ONLY_IN_MEMORY);
                 })
-                .thenWaitUntil(() -> helper.assertTrue(!isThere(level, chunk), "the chunk is only in memory"))
+                .thenWaitUntil(() -> helper.assertTrue(!chunk.isThere(), "the chunk is only in memory"))
                 .thenExecute(() -> {
                     before[0] = iron(barrels[1]);
                     helper.assertTrue(before[0] < 128, "the rig: something is left to send, " + before[0] + " went");
@@ -196,21 +185,16 @@ public final class PadHardeningTests {
                 .thenIdle(60)
                 .thenExecute(() -> {
                     helper.assertValueEqual(iron(barrels[1]), before[0], "iron in the far barrel after 60 ticks with nobody near");
-                    chunks.addRegionTicket(HELD, chunk, 2, chunk);
-                    chunks.removeRegionTicket(HELD, chunk, -2, chunk);
+                    chunk.hold(HeldChunks.TICKED);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(iron(barrels[1]) > before[0], "the network goes on when the chunk is back"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(pads[0].networkName(), "Still far away", "the name the pad says after it is back");
                     helper.assertValueEqual(iron(barrels[0]) + iron(barrels[1]), 128, "iron in both barrels");
                     manager.delete(network[0], owner);
-                    chunks.removeRegionTicket(HELD, chunk, 2, chunk);
+                    chunk.letGo();
                 })
                 .thenSucceed();
-    }
-
-    private static boolean isThere(ServerLevel level, ChunkPos chunk) {
-        return level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null;
     }
 
     private static Container far(ServerLevel level, BlockPos at) {
