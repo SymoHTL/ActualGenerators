@@ -45,7 +45,8 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   smallest whatever the config says.
 - **"The multiblock" means every block of it, controller included.**
 - **The controller sits in the lowest course, in the middle of the front** of whatever stands there (Symo,
-  2026-12-23), a plate's and a ring's too. Gate:
+  2026-12-23), a ring's too. The one exception is the Geothermal Fissure Tap, in the middle of its cap's
+  front side: in the plate's edge it is in its own way when the plate is resized (Symo, 2026-12-24). Gate:
   `MultiblockPlanTests.everyControllerIsInTheMiddleOfTheFrontOfTheLowestCourse` (walks `MultiblockPlan.all`).
 - **Never polled.** `revalidate` is a flag set by `shellChanged`, `besideShellChanged` and a chunk load. A
   look walks the SHAPE, not the box. Gate:

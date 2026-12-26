@@ -250,7 +250,17 @@ or an orb it did not bring about itself.
 
 Symo, the same day: "why does the arc pylon attrakt mobs?" Nobody had asked for that: the arc was the
 placer's stand-in's, who stands at the ball, so whatever an arc did not kill came for it and called its
-kind. An arc has no attacker now; the kill still counts as the placer's for drops and experience.
+kind. An arc has no attacker now; the kill still counted as the placer's for drops and experience.
+Symo on that, 2026-12-24: "wdym yours? they should count as player kills but not the players kills, it
+also needs targeting modes for everything, and just players". A kill is a player's and nobody's now.
+His picks for the two new modes, through the question tool the same day: whom it never hits, "Nobody,
+me too" (every player in the area, the one who placed it as well; PvP off still means no players);
+whether "Everything" spares pets, name-tagged mobs and babies, "No, really everything"; what a killed
+player leaves, "On the ground (Recommended)".
+My calls in it, his to change: players in creative are spared; a claim that forbids the placer to hurt a
+player there is obeyed; an armour stand is no target; the line "PvP is off" when that leaves the mode
+"Players only" nobody; the death message, the game's own for lightning with the block's name in it ("... was struck by lightning while
+fighting Arc Pylon"); a player who has just joined or come back is left alone for the three seconds in which nothing hurts them; the two buttons' pictures (a skull, a head) and words.
 And: "why does the block place/breaker thingy stack items to 72?" A machine's slot holds eight
 batches (`slotOperations`), never less than a stack; with Stack Upgrades for nine blocks a batch that is
 72. It is every machine's rule since the Resonance Crusher, so that a batch is never cut short by a slot.
@@ -266,7 +276,9 @@ What differs from the sheet, all of it his to change:
 - The first box, while nobody has set one: the block in front of a Block Shifter, 5×5×5 under a Pump,
   5×3×5 round a Harvester, 5×5×5 round an Arc Pylon. The offset goes as far as the edge does.
 - An arc passes walls. A young animal is spared as well. A pylon with a full tank goes on and leaves
-  the experience lying as orbs; with full slots it strikes nobody.
+  the experience lying as orbs; with full slots it strikes no mob, and players where its button says so. Its
+  window says "Output is full" whenever it spares mobs for that ("we need like a text in the UI that it
+  complaints about a full inventory", 2026-12-24), so never on "Players only".
   A charged arc with nobody left to strike waits for the next one. At most eight arcs are drawn, five
   times a second at most.
 - A Block Shifter leaves alone what holds something (a chest, a machine) and, in Swap, doors and

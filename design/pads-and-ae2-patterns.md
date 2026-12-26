@@ -180,21 +180,49 @@ works".
 The cause, read off his world: the core and eighteen injectors were nineteen machines to "whole
 pattern, 1 machine", and none of them takes a recipe whole. A hopper pushes one item at a time.
 
-As built, the agent's calls, his to change:
+The first answer (2026-12-23) knew that mod's core by name and wanted a Keep on every pad of any other
+altar. Symo, 2026-12-24: "3 ok but how did you actually fix it? i wont support code that only works for 1
+specific fucking mod, we cant test them all, the passthroug hhas to somehow figure it out if it should
+send a whole pattern to a whole machine or if the setup is some random in world autocrafting stuff where
+there are many individual machines, it has to work for everything not just this one thing i tested with".
+And on the classes for five mods' multiblocks: "Keep it as an extra", then "multiblocks we sadly have todo for
+each mod since they are smth very different per mod".
 
-- Draconic Evolution's fusion core and its injectors are one machine, known by name. One item an
-  injector, the pattern's first item on the core, and nothing goes in while anything lies in it, the
-  made item included: one craft at a time.
-- Any other mod's altar is told by the player: a **Keep on every pad** of it. When no block takes the
-  pattern whole and all of them are empty, they take it together, the first item to the pad of the
-  highest priority. His setup already looked like that. Without a Keep nothing changed: blocks nobody
-  knows are machines of their own.
-- One channel for each such altar: two on one channel are one to a pattern.
-- A part too big for one hatch of a multiblock is shared over its hatches.
+As built since then, no mod named:
 
-Seen red on the code before it, each with its own message (`PatternAltarTests`): "the pattern goes into
-the empty altar: 0 air on the core", "nothing of it lies in the other altar", "the structure takes what
-one door of it does not"; and by mutation for the Keep, for a busy neighbour and for a known altar that
-is busy. Among the pack's mods `DraconicEvolutionTests` lays a Draconium Chest's eleven items over a core
-and ten injectors and lets the mod craft it. Cost: nothing on a tick; on a refused push one look at the
-receivers' slots and at most one more plan. Untested in a game.
+- A machine that could hold every ingredient gets the pattern whole, or the pattern waits for it. A pattern of
+  one single item or fluid is the exception, see the last of my calls below.
+- Where not one block on a channel could, they are one setup and take it together.
+
+His answers to the report, 2026-12-24: "Altars well no that still depends on the keep setting, if there is for
+example an altar that needs 9 chests and the users doesnt specify keep 1 it will get multiple items, thats
+user error", and to "one craft at a time" and "each altar needs its own channel": "no, the user will have to
+uses AE2's wait until primary output returned or smth, our pads dont decide that", and to "Keep 1 is only
+needed for several of one item": "no". So:
+
+- How much a block gets is its pad's Keep, and without one as much as fits. The pads lay no "one item a block"
+  of their own.
+- The pads hold no craft back. AE2's Lock Crafting and its blocking mode do, both through the pads.
+- No rule of ours about channels: what is on one channel is one pool, as for everything else a pad sends, so
+  two altars behind one provider are told apart by a channel each.
+
+My calls in it, his to change:
+
+- The first item of the pattern goes to the pad of the highest priority, the rest to the blocks nearest to
+  that one.
+- A core alone on its channel, above everything else in priority, is one with the blocks on the other channels
+  of the same door.
+- A pattern of one single thing, which any block could hold: with a Keep below its amount it is spread, without
+  one it goes to one block. That counts for other mods' machines of one block too, since no block says whether it is a pedestal: eight of
+  an item for two machines with Keep 4 lie four and four, and a recipe that needs all eight is stuck. The guide
+  says so.
+- Machines that each take only a part of a pattern and share a channel look like a setup and get the parts spread
+  over them. Nothing in a block tells the two apart; a channel for each machine does.
+- A block that holds something and could take the whole pattern once empty is waited for, on whatever channel. Any
+  other, one with a mould in it, keeps nobody waiting.
+- The hatches of a multiblock whose mod has a class here are no blocks of a setup while it does not stand; a hatch
+  that holds the whole pattern alone still takes it. The hatches of any other mod's multiblock fall under the rule above.
+
+How each was seen red is in `knowledge/logic-pads.md` and in the commit. Among the pack's mods
+`DraconicEvolutionTests` lays a Draconium Chest's eleven items over a core and ten injectors and lets the mod craft
+it, and `EmpowererTests` does it with Actually Additions' Empowerer, a mod nothing here names. Untested in a game.

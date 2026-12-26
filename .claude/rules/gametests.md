@@ -13,7 +13,8 @@ Traps and rigs: `knowledge/gametest-traps.md`. Machine, energy and logistics log
   `LogicPadTests.testPlayer`, menu buttons by pressing them, never `ItemStack.useOn` or a block method. Build the rig the
   way a player builds it.
 - **All tests share ONE server**: find your own network by id, never assert a global count (a chunk's heat pocket is
-  one), never SET a config value.
+  one), never SET a config value. A rig that has to switch something of the whole server (PvP) runs in a `batch` of its
+  own and puts it back. HAZARD: no gate.
 - **A rig or walker throws a `GameTestAssertException` and nothing else**: any other exception inside a sequence ends the
   whole server with every later result. Gate: `checkRigsFailTheirOwnTest`.
 - **A test green on its first run gets a mutation**, and a red counts only with the message that mutation should give.

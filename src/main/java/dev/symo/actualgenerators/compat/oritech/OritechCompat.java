@@ -22,6 +22,11 @@ public final class OritechCompat extends StructurePorts {
     }
 
     @Override
+    protected boolean port(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof MachineCoreEntity;
+    }
+
+    @Override
     protected @Nullable BlockPos structure(Level level, BlockPos port) {
         return level.getBlockEntity(port) instanceof MachineCoreEntity core && core.isEnabled() ? core.getControllerPos() : null;
     }

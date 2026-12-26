@@ -7,8 +7,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What another mod knows about its machines and a block's capabilities do not say, asked by
  * {@link WholePush} while it looks for the one machine a pattern goes into. A mod's own class
- * under {@code compat/} answers it ({@link WholePush#ask}); without one every block is a machine
- * of its own and every empty tank takes what it calls valid.
+ * under {@code compat/} answers it ({@link WholePush#ask}). For multiblocks only, whose hatches every
+ * mod does its own way (Symo, 2026-12-24: "multiblocks we sadly have todo for each mod since they are
+ * smth very different per mod"); a core with pedestals round it needs none. Without one the hatches
+ * of a channel are one setup a pattern is spread over, and every empty tank takes what it calls valid.
  */
 public interface ForeignMachines {
     /**
@@ -17,6 +19,12 @@ public interface ForeignMachines {
      * standing structure of that mod.
      */
     @Nullable BlockPos structureOf(Level level, BlockPos port);
+
+    /**
+     * Whether the block is a port of that mod's multiblocks, its structure standing or not. While
+     * it does not, a wall missing or a chunk not loaded, the port is no block of a setup.
+     */
+    boolean isPort(Level level, BlockPos pos);
 
     /**
      * Whether a pipe may fill this tank of the block, as the block's fluid handler numbers its
@@ -31,14 +39,5 @@ public interface ForeignMachines {
      */
     default BlockPos storeAt(Level level, BlockPos port) {
         return port;
-    }
-
-    /**
-     * Whether this structure works one recipe at a time out of all its ports together, one item
-     * in each: a crafting altar. Such a machine takes a pattern only while it is empty, and no
-     * more than one item goes into a port that is not the block that stands for the structure.
-     */
-    default boolean isAltar(Level level, BlockPos structure) {
-        return false;
     }
 }

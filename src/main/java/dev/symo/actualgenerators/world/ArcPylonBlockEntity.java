@@ -10,14 +10,20 @@ import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
+import com.mojang.authlib.GameProfile;
 import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -35,6 +41,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -44,22 +51,28 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Throws arcs at the mobs in its area. An arc strikes the nearest one and jumps on from mob to
  * mob, weaker with every jump. Nobody it strikes knows whom to blame, so none comes for it or for
- * its placer. What dies drops as if the placer had killed it; the
+ * its placer. What dies drops all that a player's kill does, and the kill is no player's (Symo,
+ * 2026-12-24: "they should count as player kills but not the players kills"): no advancement and no
+ * statistic of its placer moves. The
  * drops go into its slots and the experience into its tank, as a liquid that a click drinks. What
  * lies in its area otherwise is not its own and stays there (Symo, 2026-12-23: "why tf does the
  * harvester collect dropped items?"); only what one of its dead dropped while its slots were full
  * is taken up once they have room.
  *
- * <p>Hostile mobs only until its button says all of them, and even then never a player, an animal
- * somebody owns, a mob with a name tag or a young animal.
+ * <p>Hostile mobs only until its button says otherwise: all mobs but young, owned and named ones;
+ * everything, which is every mob and every player; or players only. A player it strikes may be the
+ * one who placed it ("Nobody, me too"), but none in creative, and none at all while the server has
+ * PvP off. What a player leaves lies on the ground, the experience too, as after any other death.
  *
  * <p>Cost: one entity query of its area a second while there is nothing to strike, one or two an
  * arc while there is; no block is ever looked at.
@@ -68,7 +81,14 @@ import java.util.List;
 public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     public static final int HOSTILE = 0;
     public static final int ALL = 1;
-    private static final List<String> MODES = List.of("hostile", "all");
+    public static final int EVERYTHING = 2;
+    public static final int PLAYERS = 3;
+    /** Saved by name: a new one goes last. */
+    private static final List<String> MODES = List.of("hostile", "all", "everything", "players");
+    private static final String NAME = "[Arc Pylon]";
+    /** Whose kills they are: a player who is nobody's account, for what only a player's kill drops. */
+    private static final GameProfile NOBODY = new GameProfile(
+            UUID.nameUUIDFromBytes("actualgenerators:arc_pylon".getBytes(StandardCharsets.UTF_8)), NAME);
 
     private static final String KEY_ARCS = "Arcs";
     private static final String KEY_PROGRESS = "Progress";
@@ -155,7 +175,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     @Override
     protected String standInName() {
-        return "[Arc Pylon]";
+        return NAME;
     }
 
     // ------------------------------------------------------------------ a tick
@@ -169,18 +189,18 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             leftSome = takeUpItsOwn(level);
             stuffed = leftSome;
         }
-        if (stuffed) {
+        if (stuffed && !strikesPlayers()) {
             return stop(Halt.NO_ROOM);
         }
         FakePlayer placer = standIn(level);
         placer.setPos(ball().subtract(0, placer.getEyeHeight(), 0));
         // Lightning out of nowhere: with the stand-in named as whoever threw it, all it did not kill came for the ball.
         DamageSource arc = level.damageSources().lightningBolt();
-        List<Mob> mobs = null;
+        List<LivingEntity> mobs = null;
         if (arcs == 0) {
-            mobs = mobs(level, arc);
+            mobs = prey(level, arc);
             if (mobs.isEmpty()) {
-                return stop(whyNobody());
+                return stop(whyNobody(level));
             }
             arcs = Math.min(maxBatch(), mobs.size());
             progress = 0;
@@ -199,11 +219,11 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             }
         }
         if (mobs == null) {
-            mobs = mobs(level, arc);
+            mobs = prey(level, arc);
         }
         if (mobs.isEmpty()) {
             // Charged, and nobody left to strike: it holds the charge for the next one.
-            return paid || stop(whyNobody());
+            return paid || stop(whyNobody(level));
         }
         strike(level, mobs, placer, arc);
         arcs = 0;
@@ -212,7 +232,24 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return true;
     }
 
-    private Halt whyNobody() {
+    /** On "Everything" it goes on at the players with full slots, and says all the same that they are full. */
+    @Override
+    public Halt halt() {
+        Halt why = super.halt();
+        return why == Halt.NONE && stuffed && mode() != PLAYERS ? Halt.NO_ROOM : why;
+    }
+
+    private boolean strikesPlayers() {
+        return mode() == PLAYERS || mode() == EVERYTHING;
+    }
+
+    private Halt whyNobody(ServerLevel level) {
+        if (stuffed && mode() == EVERYTHING) {
+            return Halt.NO_ROOM;
+        }
+        if (mode() == PLAYERS && !level.getServer().isPvpAllowed()) {
+            return Halt.PVP_OFF;
+        }
         return refusedUntil.isEmpty() ? Halt.NO_TARGET : Halt.CLAIMED;
     }
 
@@ -221,18 +258,29 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     }
 
     /** Whom it may strike now, the nearest first. */
-    private List<Mob> mobs(ServerLevel level, DamageSource arc) {
+    private List<LivingEntity> prey(ServerLevel level, DamageSource arc) {
         long now = level.getGameTime();
         refusedUntil.int2LongEntrySet().removeIf(refused -> refused.getLongValue() <= now);
-        List<Mob> mobs = level.getEntitiesOfClass(Mob.class, AABB.of(box()),
-                mob -> isPrey(mob) && !mob.isInvulnerableTo(arc) && !refusedUntil.containsKey(mob.getId()));
+        // With full slots it spares the mobs and no player: what a player leaves is not for its slots.
+        Class<? extends LivingEntity> kind = mode() == PLAYERS || stuffed ? Player.class
+                : mode() == EVERYTHING ? LivingEntity.class : Mob.class;
+        boolean pvp = level.getServer().isPvpAllowed();
+        List<LivingEntity> mobs = level.getEntitiesOfClass(LivingEntity.class, AABB.of(box()),
+                mob -> kind.isInstance(mob) && isPrey(mob, pvp) && !mob.isInvulnerableTo(arc) && !refusedUntil.containsKey(mob.getId()));
         Vec3 ball = ball();
         mobs.sort(Comparator.comparingDouble(mob -> mob.distanceToSqr(ball)));
         return mobs;
     }
 
-    private boolean isPrey(Mob mob) {
-        return isNobodys(mob) && (mob instanceof Enemy || mode() == ALL && !mob.isBaby());
+    /** An armour stand is alive to the game, and neither a mob nor a player. */
+    public boolean isPrey(LivingEntity one, boolean pvp) {
+        if (one instanceof Player) {
+            // For three seconds after they come into the world nothing hurts them. That is no claim's refusal.
+            return pvp && one.isAlive() && EntitySelector.NO_CREATIVE_OR_SPECTATOR.test(one)
+                    && !(one instanceof ServerPlayer player && player.spawnInvulnerableTime > 0);
+        }
+        return one instanceof Mob mob && (mode() == EVERYTHING ? mob.isAlive()
+                : isNobodys(mob) && (mob instanceof Enemy || mode() == ALL && !mob.isBaby()));
     }
 
     /** It lives, and has neither a name nor an owner. */
@@ -247,9 +295,9 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     // ------------------------------------------------------------------ the arcs
 
-    private void strike(ServerLevel level, List<Mob> mobs, FakePlayer placer, DamageSource arc) {
+    private void strike(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
         List<List<Vector3f>> shown = new ArrayList<>();
-        List<Mob> left = new ArrayList<>(mobs);
+        List<LivingEntity> left = new ArrayList<>(mobs);
         striking = this;
         try {
             for (int thrown = 0; thrown < arcs && !left.isEmpty(); thrown++) {
@@ -273,26 +321,20 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     /**
      * One arc, from the ball to a mob no earlier arc began with and on to the nearest one it has
-     * not struck yet; where it went, for the picture. The claim is asked for every mob, as its
+     * not struck yet; where it went, for the picture. The claim is asked for each of them, as its
      * placer hitting it.
      */
-    private List<Vector3f> throwOne(ServerLevel level, List<Mob> mobs, int first, FakePlayer placer, DamageSource arc) {
+    private List<Vector3f> throwOne(ServerLevel level, List<LivingEntity> mobs, int first, FakePlayer placer, DamageSource arc) {
         List<Vector3f> path = new ArrayList<>();
         path.add(ball().toVector3f());
-        List<Mob> open = new ArrayList<>(mobs);
-        Mob next = open.get(first % open.size());
+        List<LivingEntity> open = new ArrayList<>(mobs);
+        LivingEntity next = open.get(first % open.size());
         float damage = ServerConfig.valueOr(ServerConfig.PYLON_DAMAGE, 10);
         float kept = ServerConfig.valueOr(ServerConfig.PYLON_KEPT_PER_JUMP, 800) / 1000.0F;
         for (int struck = 0; next != null && struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8); ) {
             open.remove(next);
             Vec3 at = next.getBoundingBox().getCenter();
-            if (CommonHooks.onPlayerAttackTarget(placer, next)) {
-                // Two arcs in one tick both count.
-                next.invulnerableTime = 0;
-                // Its placer's kill for what it drops, as a hit by a player leaves it.
-                next.lastHurtByPlayer = placer;
-                next.lastHurtByPlayerTime = PLAYERS_KILL_TICKS;
-                next.hurt(arc, damage);
+            if (CommonHooks.onPlayerAttackTarget(placer, next) && hits(level, next, arc, damage)) {
                 path.add(at.toVector3f());
                 damage *= kept;
                 struck++;
@@ -309,10 +351,49 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return path;
     }
 
-    private static @Nullable Mob nearest(List<Mob> open, Vec3 at) {
-        Mob nearest = null;
+    /**
+     * A player's kill for what it drops, and nobody's: the stand-in has its placer's id, and with
+     * it the advancements of the placer who is online.
+     *
+     * @return false where a player may not be hit by one here
+     */
+    private boolean hits(ServerLevel level, LivingEntity next, DamageSource arc, float damage) {
+        FakePlayer nobody = FakePlayerFactory.get(level, NOBODY);
+        // Two arcs in one tick both count.
+        next.invulnerableTime = 0;
+        if (next instanceof Player) {
+            // A claim without PvP looks at the damage of one player by another, and at where both of them stand.
+            nobody.setPos(ball());
+            LivingEntity before = next.getLastHurtByMob();
+            boolean hit = next.hurt(new ArcOfNobody(arc, nobody), damage);
+            // Their wolves have nobody to go for here.
+            next.setLastHurtByMob(before);
+            return hit;
+        }
+        next.lastHurtByPlayer = nobody;
+        next.lastHurtByPlayerTime = PLAYERS_KILL_TICKS;
+        next.hurt(arc, damage);
+        return true;
+    }
+
+    /** An arc as a player's, thrown from nowhere: no shield is turned to it. */
+    private static final class ArcOfNobody extends DamageSource {
+        private ArcOfNobody(DamageSource arc, FakePlayer nobody) {
+            super(arc.typeHolder(), null, nobody);
+        }
+
+        /** As the game words it for one struck by lightning in a fight: with a name, which its text for a player's lightning lacks. */
+        @Override
+        public Component getLocalizedDeathMessage(LivingEntity dead) {
+            return Component.translatable("death.attack." + getMsgId() + ".player", dead.getDisplayName(),
+                    ModBlocks.ARC_PYLON.get().getName());
+        }
+    }
+
+    private static @Nullable LivingEntity nearest(List<LivingEntity> open, Vec3 at) {
+        LivingEntity nearest = null;
         double best = Double.MAX_VALUE;
-        for (Mob mob : open) {
+        for (LivingEntity mob : open) {
             double far = mob.isAlive() ? mob.distanceToSqr(at) : Double.MAX_VALUE;
             if (far < best) {
                 best = far;
@@ -324,10 +405,15 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     // ------------------------------------------------------------------ what the dead leave
 
+    /** Whether this one dies of a pylon's arc and what it leaves is the pylon's: a player's things stay with the player. */
+    private static boolean isItsCatch(LivingEntity dead) {
+        return striking != null && dead.level() == striking.level && !(dead instanceof Player);
+    }
+
     /** Last of all: whatever another mod adds to the drops or takes off them has happened. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onDrops(LivingDropsEvent event) {
-        if (striking != null && event.getEntity().level() == striking.level) {
+        if (isItsCatch(event.getEntity())) {
             striking.take(event.getDrops().iterator());
         }
     }
@@ -349,7 +435,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onExperience(LivingExperienceDropEvent event) {
-        if (striking != null && event.getEntity().level() == striking.level) {
+        if (isItsCatch(event.getEntity())) {
             event.setDroppedExperience(event.getDroppedExperience() - striking.store(event.getDroppedExperience()));
         }
     }

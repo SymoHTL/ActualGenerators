@@ -178,6 +178,7 @@ public final class CompatTests {
             event.register(MekanismChemicalTests.class);
             event.register(ForeignStructureTests.class);
             event.register(DraconicEvolutionTests.class);
+            event.register(EmpowererTests.class);
             event.register(WrenchTests.class);
         }
     }

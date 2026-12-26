@@ -24,8 +24,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   supplier is safe; `ModFluids.register` runs first in the mod ctor. **The tap is a multiblock
   controller** (Symo: "the geothermal thingy should be a multiblock", then "like a flat
   multiblock, like 5x5 then 3x3 ontop"; `GeothermalTapBlock extends MultiblockControllerBlock`,
-  plate 5..`GEOTHERMAL_MAX_SIZE` on a side, odd, height 2, the controller in the middle of the plate's
-  front edge since 2026-12-23, in the cap's side before): a passive generator (warm-up ramp,
+  plate 5..`GEOTHERMAL_MAX_SIZE` on a side, odd, height 2, the controller in the middle of a
+  side of the cap, the one controller that is not in the lowest course): a passive generator (warm-up ramp,
   no upgrades, no tier) rated `ratingAtFullDepth(plates())` x `depthFactor(y,
   minBuildHeight)`, where the rating at full depth is `energyPerTickAt15x15` (67,500) x
   (plates / 225) squared (Symo, 2026-12-15: "way to strong for early game, it needs to scale

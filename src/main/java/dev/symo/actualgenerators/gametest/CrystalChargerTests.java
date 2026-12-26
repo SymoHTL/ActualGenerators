@@ -2,8 +2,6 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
-import dev.symo.actualgenerators.machine.EvenPace;
-import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -12,9 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -273,58 +269,6 @@ public final class CrystalChargerTests {
                             "and what has come out is full");
                 })
                 .thenSucceed();
-    }
-
-    /**
-     * Symo, 2026-12-23: "the crystal charger swaps between -90k to idle every other tick with a max
-     * crystal inside". Given its FE every second, fifth and tenth tick, as a pad brings it, it works
-     * every tick and draws the same on each, with a crystal that lasts and with small ones that come
-     * out all the while; and what it draws is all it is given.
-     */
-    @GameTest(template = PLATFORM, timeoutTicks = 1600)
-    public static void fedInJumpsItWorksEvenly(GameTestHelper helper) {
-        inJumps(helper, false, 45_000, -45_000);
-    }
-
-    /** The other way round: emptied in jumps it fills its buffer evenly. */
-    @GameTest(template = PLATFORM, timeoutTicks = 1600)
-    public static void emptiedInJumpsItWorksEvenly(GameTestHelper helper) {
-        inJumps(helper, true, -45_000, 45_000);
-    }
-
-    /** @param aTick what goes into its buffer on the average tick, nothing but one jump every so many */
-    private static void inJumps(GameTestHelper helper, boolean discharging, int aTick, int shown) {
-        GameTestSequence steps = helper.startSequence();
-        for (FluxCrystalItem kind : new FluxCrystalItem[]{ModItems.LEAD_FLUX_CRYSTAL.get(), ModItems.LITHIUM_FLUX_CRYSTAL.get()}) {
-            for (int every : new int[]{2, 5, 10}) {
-                String what = kind.getDefaultInstance().getHoverName().getString() + ", a jump every " + every + " ticks";
-                long[] began = new long[1];
-                steps.thenExecute(() -> {
-                    helper.setBlock(MACHINE, Blocks.AIR);
-                    helper.setBlock(MACHINE, ModBlocks.CRYSTAL_CHARGER.get());
-                    CrystalChargerBlockEntity machine = machine(helper);
-                    if (discharging) {
-                        machine.toggleMode();
-                        machine.energyStorage().setEnergy(machine.energyStorage().capacity());
-                    }
-                    machine.inputHandler().insertItem(0, FluxCrystalItem.withEnergy(kind.getDefaultInstance(), 16,
-                            discharging ? kind.capacity() : 0), false);
-                    began[0] = helper.getLevel().getGameTime();
-                }).thenExecuteFor(200, () -> {
-                    CrystalChargerBlockEntity machine = machine(helper);
-                    long gone = helper.getLevel().getGameTime() - began[0];
-                    // Two periods and the first jump of a third: the pace is what comes in from there on.
-                    if (gone > 2 * EvenPace.PERIOD + every) {
-                        helper.assertValueEqual(machine.displayedEnergyRate(), shown, "FE/t " + gone + " ticks in, " + what);
-                        helper.assertValueEqual(machine.halt(), Halt.NONE, "why it stands still " + gone + " ticks in, " + what);
-                    }
-                    if (gone % every == 0) {
-                        machine.energyStorage().setEnergy(machine.energyStorage().stored() + (long) aTick * every);
-                    }
-                });
-            }
-        }
-        steps.thenSucceed();
     }
 
     private static long chargeIn(ItemStack crystals) {

@@ -27,8 +27,9 @@ then 3x3 ontop, the controller has to be in the top 3x3 on a face, and below the
 instead of machine casing there is like ssome other special casing for the geothermal thingy,
 we also need better previews in the guideme". Built: the tap as a plate of **Geothermal Casing**
 (odd, 5 to config max 15 on a side) with a 3x3 Machine Casing cap centred on top and the tap in
-the middle of a cap side (in the plate's front edge since 2026-12-23: "every multiblock heart/brain
-block needs to be on the bottommost middle"); the framework grew shape hooks (`requirementAt`, `locate`, `bounds`,
+the middle of a cap side (the one exception to "every multiblock heart/brain block needs to be on the
+bottommost middle" of 2026-12-23: "it would otherwisse always be in its own way when resizing",
+2026-12-24); the framework grew shape hooks (`requirementAt`, `locate`, `bounds`,
 `specialCasing`, `sizeStep`, `previewLabel`) so the finder, hologram, guide scenes and rigs
 share one answer; the guide got GuideME `<GameScene>` scenes from datagen'd SNBT
 (`ModGuideStructureProvider`). Run once in the client 2026-09-06: the preview crashed it (lines

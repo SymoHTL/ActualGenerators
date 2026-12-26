@@ -159,8 +159,8 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 - With AE2, the pads on a pattern provider's faces take a whole pattern, items and fluids, for
   one machine or refuse it; one with a chemical in it is refused. The hatches or ports of a standing
   multiblock of Modern Industrialization, Immersive Engineering, Oritech, NuclearCraft or Advanced
-  Rocketry are one machine. So are Draconic Evolution's fusion core and its injectors, and any other
-  altar whose pads all have a Keep.
+  Rocketry are one machine. Over single blocks of any mod, none of which could hold every ingredient,
+  the pattern is spread, an altar with its pedestals for one ([Logic Pads](logic-pads.md)).
 - Whatever the mod breaks or places for a player (a controller's Build and Resize, a hatch
   swapped into a wall, the Photovore's grazing, a World Machine's work) fires the break and place events as that
   player, and the Config Card's flood the right-click event for every pad it reaches, so a

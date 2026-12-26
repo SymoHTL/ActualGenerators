@@ -76,9 +76,32 @@ beside it is in [The tools and the Arc Suit](tools-and-suit.md).
 Two blocks tall since Symo's "maybe we make the arc pylon 2 high?" (2026-12-23). The foot has the
 block entity; `MachineBlock.mainPosOf(state, pos)` leads every click, wrench, card and break there, and
 the Jade plugin leads the tooltip there (client only, nothing tests it). What dies while a pylon
-strikes dies of it (`striking`; the arc names no attacker, the kill is the placer's through
-`lastHurtByPlayer`, for a named one is what every survivor goes for): the drops go into its slots, the experience into its tank at 20 mB a
-point as Liquid Experience (`c:experience`), and a click on the tank with an empty hand drinks it.
+strikes dies of it (`striking`; the arc names no attacker, for a named one is what every survivor
+goes for): the drops go into its slots, the experience into its tank at 20 mB a point as Liquid
+Experience (`c:experience`), and a click on the tank with an empty hand drinks it.
+
+The kill is a player's, so blazes drop their rods, and no player's: `lastHurtByPlayer` is a stand-in of
+its own (`NOBODY`). Until 2026-12-24 it was the placer's stand-in, which has the placer's
+id, and the game keeps advancements and statistics by id: a placer who was online got "Monster Hunter"
+for every mob. Claims are still asked as the placer.
+
+A claim guards a player in two places. `AttackEntityEvent`, the placer's blow, is one. FTB Chunks lets that
+one pass and judges the damage: `FTBChunks.onLivingHurt` looks whether the damage names a player, and at the
+chunks both of them stand in (`pvp_mode`, default always). An arc that names nobody went through every claim
+without PvP. So at a player, and only there, the arc names `NOBODY`, standing at the ball
+(`ArcOfNobody`): no mob is struck by it, so none has anybody to go for, and who had hurt the player before is
+put back, for their wolves. Damage that is refused counts as a claim's no: that player is left alone for
+`AREA_REFUSED_TICKS`. The death message is the game's own, "was struck by lightning while fighting Arc
+Pylon", with the block's name in it, so each player reads it in their language. A player who has just joined or
+come back is no prey for three seconds (`isPrey`, `spawnInvulnerableTime`): the game refuses all damage then, and
+the pylon took that for a claim's no and left them alone for a minute.
+
+Four modes since 2026-12-24 (`design/world-storage-tools.md`, section 8): hostile, all, everything,
+players. A struck player's items and experience lie where they died, so the pylon does not look at its
+slots for a player: with full slots "Everything" goes on at players and spares the mobs, and the
+window and Jade say "Output is full" though it is at work (`halt()` overridden; everywhere else a reason is said
+only by a machine that stands still). PvP off means no player in any mode, with a line of its own when that
+leaves it nobody (`Halt.PVP_OFF`).
 
 `whatTheDeadLeaveIsInItsSlotsAndItsTank` was red once in a run (r284, "Expected the helmets it got to
 be 1, but was 0") and green in every one since. The likely cause, not confirmed: the creeper stood at

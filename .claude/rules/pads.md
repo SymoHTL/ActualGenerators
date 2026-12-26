@@ -170,21 +170,37 @@ sends; Keep holds N in the target.
   planned into one block behind their receivers (a hatch counts as its controller) before anything moves,
   and AE2's blocking counts per machine. Gates: `PatternPushTests`; `-Pcompat` only
   `CompatTests.anAe2JobOfFourAlloysGoesOnePatternEachToFourInfusersWithTwoPadsEach`.
-- **An altar is one machine made of single blocks, and a player says so with a Keep on every pad of it**
-  (`Machine.mayBePartOfOne`): when no block takes the pattern whole and all of them are empty, they take it
-  together, the first item to the highest priority. Without a Keep a block is a machine of its own. Gates:
-  `PatternAltarTests`. HAZARD: two such altars on one channel are planned as one (one channel each).
+- **Many single blocks take a pattern together when none of them is a machine for it** (`pushIntoASetup`), for
+  every mod and with no mod named: a block that could hold some of every part, empty, busy or too small
+  (`takesSomeOfEverything`, `mayTakeSomeOfEverythingOnceEmpty`), is a machine and the pattern waits for it; where a
+  channel has none, its blocks are one setup (a core and its pedestals). The first item is seated first, on the highest
+  priority, the rest nearest to that block. Never code for one mod's altar (Symo, 2026-12-24: "it has to work for
+  everything not just this one thing i tested with"). Gates: `PatternAltarTests`; `-Pcompat` only `DraconicEvolutionTests`,
+  `EmpowererTests`.
+- **How much a block of a setup gets is its pad's Keep, and when the next craft goes in is AE2's to say** (Symo,
+  2026-12-24: "that still depends on the keep setting", "our pads dont decide that"): no rule of ours about one item a
+  block, an empty altar or a craft at a time; for a pattern of one single thing a Keep below its amount says "spread it"
+  (`keepsLessThan`), over other mods' machines of one block too; blocking counts for the setup as for a machine. Gates:
+  `PatternAltarTests.howMuchLiesOnABlockIsItsPadsKeep`, `PatternAltarTests.aPatternOfOneItemIsSpreadWhereThePadsKeepLessThanItBrings`,
+  `PatternAltarTests.howMuchRunsIntoABasinIsItsPadsKeep`, `PatternAltarTests.theNextCraftIsHeldBackByThePusherAndNotByThePads`;
+  `-Pcompat` only `EmpowererTests` (AE2's Lock Crafting).
+- HAZARD, what a block cannot say: two setups on one channel are planned as one (one channel each); a machine whose
+  slots call an ingredient invalid while it is at work looks like a block of a setup meanwhile; machines that each take
+  only a part of a pattern and share a channel get it spread over them (a channel each is the way out, gate
+  `PatternAltarTests.machinesWithAChannelEachAreNeverOneAltar`); a lone block of the highest priority on a channel of
+  its own is taken for the core of two or more blocks that have none among them.
 - **A part too big for one door of a structure is shared over its doors** (`Plan.shareOut`). Gate:
   `PatternAltarTests.aPartIsSharedOutOverTheDoorsOfOneMachine`.
 - **The ports of one standing multiblock of a mod we know are one machine, and two fluids need a tank each**
   (`ForeignMachines`, a `StructurePorts` per mod: Modern Industrialization, Immersive Engineering, Oritech,
-  NuclearCraft, Advanced Rocketry; Draconic Evolution's fusion core and injectors as an altar known without
-  a Keep). Each mod is asked which structure a port is of; never a guess by
-  distance. Gates in `PatternPushTests`: `aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
+  NuclearCraft, Advanced Rocketry). Multiblocks are done by a class per mod (Symo, 2026-12-24: "multiblocks we sadly
+  have todo for each mod"): each is asked which structure a port is of, never a guess by distance, and a port whose
+  structure does not stand is no block of a setup (`isPort`). Gates in `PatternPushTests`: `aPatternOfAnItemAndAFluidGoesIntoOnePlantThroughItsTwoHatches`,
   `thePortsOfAnotherModsStructureAreOneMachineToAPattern`,
   `twoFluidsOfAPatternAreNotBothPlannedIntoTheOneFreeTank`, `aModThatMovedWhatWeAskIsNotAskedAgain`;
-  `-Pcompat` only `ModernIndustrializationTests`, `ForeignStructureTests`, `DraconicEvolutionTests`.
-  HAZARD: a multiblock of any other mod is a machine a port; the fix is a class under `compat/`.
+  `PatternAltarTests.machinesOfOursAreNeverTheBlocksOfAnAltar`; `-Pcompat` only `ModernIndustrializationTests`,
+  `ForeignStructureTests`. HAZARD: the ports of any other mod's multiblock on one channel are one setup, two of them on
+  one channel are one; the fix is a class under `compat/`.
 - **Two pads on two sides of one block are two ways into ONE store** (`slotsBehind`, `tanksBehind`,
   `ForeignMachines.storeAt`): the plan is kept by the block, not by the handler a side hands out. Gates:
   `PatternPushTests.twoPadsOnOneBlockAreTwoWaysIntoOneStore`; `-Pcompat` only
@@ -213,5 +229,5 @@ sends; Keep holds N in the target.
 
 HAZARD: the tests among the pack's real mods run only with `-Pcompat`, by hand; CI does not run them:
 `CompatTests`, `FtbChunksClaimTests`, `MekanismChemicalTests`, `ForeignStructureTests`,
-`ModernIndustrializationTests`, `BuildersToolTests`, `WrenchTests`. A CI job with `-Pcompat` would be the
+`ModernIndustrializationTests`, `DraconicEvolutionTests`, `EmpowererTests`, `BuildersToolTests`, `WrenchTests`. A CI job with `-Pcompat` would be the
 gate.

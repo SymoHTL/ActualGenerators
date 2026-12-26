@@ -29,7 +29,7 @@ import java.util.function.Predicate;
  *
  * <p>A box: the controller in the bottom row of the front wall (north, facing north out of it),
  * the wall centred on it. A tap: a plate of Geothermal Casing with the 3×3 cap centred on top,
- * the controller in the middle of the plate's north edge, facing north.
+ * the controller in the middle of the cap's north side, facing north.
  */
 public final class MultiblockRigs {
 
@@ -291,9 +291,9 @@ public final class MultiblockRigs {
         return corner.offset(width / 2, 1, depth / 2);
     }
 
-    /** The tap's place: the middle of the plate's north edge. */
-    static BlockPos tapPos(BlockPos corner, int width) {
-        return corner.offset(width / 2, 0, 0);
+    /** The tap's place: the middle of the cap's north side. */
+    static BlockPos tapPos(BlockPos corner, int width, int depth) {
+        return capCentre(corner, width, depth).north();
     }
 
     /**
@@ -339,14 +339,23 @@ public final class MultiblockRigs {
 
     /**
      * A plate of Geothermal Casing from {@code corner}, {@code width} by {@code depth} and both
-     * odd, with the tap in the middle of its north edge and the 3×3 cap of Machine Casing centred
-     * on top; every position the predicate allows is filled.
+     * odd, with the 3×3 cap of Machine Casing centred on top and the tap in the cap's north
+     * side; every position the predicate allows is filled.
      */
     static void buildTap(GameTestHelper helper, BlockPos corner, int width, int depth, Predicate<BlockPos> place) {
-        BlockPos tap = tapPos(corner, width);
         for (int x = 0; x < width; x++) {
             for (int z = 0; z < depth; z++) {
                 BlockPos pos = corner.offset(x, 0, z);
+                if (place.test(pos)) {
+                    helper.setBlock(pos, ModBlocks.GEOTHERMAL_CASING.get());
+                }
+            }
+        }
+        BlockPos centre = capCentre(corner, width, depth);
+        BlockPos tap = tapPos(corner, width, depth);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                BlockPos pos = centre.offset(dx, 0, dz);
                 if (!place.test(pos)) {
                     continue;
                 }
@@ -354,15 +363,6 @@ public final class MultiblockRigs {
                     helper.setBlock(pos, ModBlocks.GEOTHERMAL_TAP.get().defaultBlockState()
                             .setValue(MultiblockControllerBlock.FACING, Direction.NORTH));
                 } else {
-                    helper.setBlock(pos, ModBlocks.GEOTHERMAL_CASING.get());
-                }
-            }
-        }
-        BlockPos centre = capCentre(corner, width, depth);
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                BlockPos pos = centre.offset(dx, 0, dz);
-                if (place.test(pos)) {
                     helper.setBlock(pos, ModBlocks.MACHINE_CASING.get());
                 }
             }

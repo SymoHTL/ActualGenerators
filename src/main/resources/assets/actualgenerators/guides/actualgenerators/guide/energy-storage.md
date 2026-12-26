@@ -68,8 +68,7 @@ any other.
 Charges crystals from its buffer, or discharges them into it; the mode button flips it round. It
 works on one crystal at a time while its rate is under a crystal a tick, and on as many as its rate
 fills in a tick past that, up to ten with a full slot of energy upgrades. Each batch comes out as it
-finishes, so a stack trickles out rather than landing in a lump. Fed in jumps it works at the even
-pace its power arrives, and at its full rate while its buffer is over three quarters full. A partly charged crystal goes in and comes out normalised. The crystal leaves the
+finishes, so a stack trickles out rather than landing in a lump. A partly charged crystal goes in and comes out normalised. The crystal leaves the
 input slot before an FE moves and its charge is written back exactly, so breaking the block mid-charge
 can neither mint energy nor lose it.
 

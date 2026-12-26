@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
-import dev.symo.actualgenerators.machine.EvenPace;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -51,9 +50,6 @@ import org.jetbrains.annotations.Nullable;
  * {@link SurgeBankBlockEntity}: a bank is enormous and leaks, a crystal is dense and does not.
  * The trade is throughput — a crystal moves at the speed of an item, not a wire.
  *
- * <p>Fed less than its rate it takes what it gets evenly, whatever jumps it comes in
- * ({@link EvenPace}): a tick that finishes a crystal goes on with the next one.
- *
  * <p>So it takes energy upgrades only. There is no conversion here to run faster, only a transfer,
  * and the rate of that transfer is exactly the machine's FE throughput. Speed and overclock have
  * nothing to act on, and a stack upgrade would only make the output land in lumps.
@@ -101,8 +97,6 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
     private long started;
 
     private boolean discharging;
-
-    private final EvenPace evenPace = new EvenPace();
 
     public CrystalChargerBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRYSTAL_CHARGER.get(),
@@ -183,48 +177,32 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
             return false;
         }
 
-        long pace = evenPace.next(level.getGameTime(), discharging ? energy.room() : energy.stored(), energy.capacity(), ratePerTick());
-        boolean underWay = moved > 0;
-        long step = work(pace);
+        int count = processing.getCount();
+        long step = Math.min(ratePerTick(), needed - moved);
+        step = discharging ? Math.min(step, energy.room()) : Math.min(step, energy.stored());
+        // Whole FE for every crystal of the lot, so each one's charge is exactly started +- moved / count.
+        step -= step % count;
         if (step <= 0) {
-            evenPace.startOver();
             if (!discharging) {
                 // It takes whatever the buffer holds, an FE for each crystal, so that is its next step.
-                energy.wakeOnceItHolds(processing.getCount());
+                energy.wakeOnceItHolds(count);
             }
             return stop(discharging ? Halt.BUFFER_FULL : Halt.NO_POWER);
         }
-        // The rest of a tick that finished a crystal goes into the next one, or the figure would dip
-        // with every crystal that comes out. A lot begun this tick was all it takes in a tick.
-        if (underWay && processing.isEmpty() && pace > step && commit()) {
-            work(pace - step);
-        }
-        return true;
-    }
 
-    /** Moves up to so many FE between the buffer and the lot in hand, and hands the lot over once it is done; how many went. */
-    private long work(long most) {
-        int count = processing.getCount();
-        // Whole FE for every crystal of the lot, so each one's charge is exactly started +- moved / count.
-        long step = Math.min(Math.min(Math.ceilDiv(most, (long) count) * count, ratePerTick()), needed - moved);
-        step = Math.min(step, discharging ? energy.room() : energy.stored());
-        step -= step % count;
-        if (step <= 0) {
-            return 0;
-        }
         if (discharging) {
             make(step);
         } else {
             spend(step);
         }
-        evenPace.moved(step);
         moved += step;
         FluxCrystalItem.setEnergy(processing, discharging ? started - moved / count : started + moved / count);
         setChanged();
+
         if (moved >= needed) {
             deliver();
         }
-        return step;
+        return true;
     }
 
     /**
@@ -300,7 +278,6 @@ public class CrystalChargerBlockEntity extends MachineBlockEntity implements Men
      */
     public void toggleMode() {
         discharging = !discharging;
-        evenPace.startOver();
         if (!processing.isEmpty()) {
             processing = inputs.insertItem(0, processing, false);
             if (!processing.isEmpty() && level != null) {

@@ -193,17 +193,14 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   controller), so its bar shows the real figures; other mods reading the capability see the
   right fraction of an int.
 
-## The Crystal Charger works evenly (2026-12-23)
+## The Crystal Charger's FE/t jumps when its power comes in jumps, and that is right (2026-12-24)
 
-Symo: "the crystal charger swaps between -90k to idle every other tick with a max crystal inside". It
-was fed by a pad every second tick, spent all of it on one tick and starved on the next, so the
-window's figure (one tick's, his rule below) told the truth about a machine that worked in jumps.
-Averaging the figure is retired by his word; the machine was changed instead. `machine/EvenPace`
-lays down a pace every `PERIOD` (40) ticks: a fortieth of what came in over the last forty, plus a
-share of what lies in the buffer past a reserve of as much again. Over three quarters full it runs at
-its full rate, so a rich supply loses nothing. About two seconds of a thin supply stay in the buffer. Discharging is the
-same the other way round: the room that was made is what it paces itself by. Gates
-`CrystalChargerTests.fedInJumpsItWorksEvenly`, `.emptiedInJumpsItWorksEvenly`, red on the old code.
+Symo, 2026-12-23: "the crystal charger swaps between -90k to idle every other tick with a max crystal
+inside". A pad fed it every second tick; it spent all of it on one tick and had nothing on the next, and
+the window showed both. A day later a pace of its own (`machine/EvenPace`, a mean over two seconds) made it
+work evenly. His word on that, 2026-12-24: "thats not a fix, and actually it doesnt need a fix, if it only
+gets energy every other tick that isnt my problem, it is displaying correctly". It is out again. **A machine
+works as its power comes, and a figure that jumps with it is a true one.**
 
 ## The FE/t a window shows is measured (2026-12-19)
 
