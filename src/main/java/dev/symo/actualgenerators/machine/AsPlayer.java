@@ -142,6 +142,8 @@ public final class AsPlayer {
                     // The same block entity stood through it all: a restore would load it again.
                     level.setBlock(pos, before.getState(), QUIET);
                 } else {
+                    // What its item brought along (a chest with things in it) is in the item still, and is not to lie about.
+                    level.removeBlockEntity(before.getPos());
                     before.restore(QUIET);
                 }
             }

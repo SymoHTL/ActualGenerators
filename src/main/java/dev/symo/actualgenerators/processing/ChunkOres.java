@@ -35,9 +35,19 @@ public final class ChunkOres {
         return SHARES;
     }
 
-    /** The shares the server's config gives the ores of a chunk now. */
+    /** The largest share there is: the ores of a chunk are laid out in a list as long as all of them together. */
+    private static final int LARGEST_SHARE = 1_000;
+
+    /** The shares the server's config gives the ores of a chunk now, each at least one. */
     static List<Integer> shares() {
-        return ServerConfig.listOr(ServerConfig.RIG_ORE_SHARES, SHARES);
+        return scaled(ServerConfig.listOr(ServerConfig.RIG_ORE_SHARES, SHARES));
+    }
+
+    /** The same shares against each other, brought down together until none is over {@link #LARGEST_SHARE}. */
+    public static List<Integer> scaled(List<Integer> shares) {
+        int most = shares.stream().mapToInt(Integer::intValue).max().orElse(0);
+        return shares.stream().map(share -> most <= LARGEST_SHARE ? Math.max(1, share)
+                : Math.max(1, (int) ((long) share * LARGEST_SHARE / most))).toList();
     }
 
     /** The ores under a chunk, the most plentiful first; none in a dimension no drilling recipe names. */
@@ -62,7 +72,7 @@ public final class ChunkOres {
             if (there.isEmpty()) {
                 break;
             }
-            ores.add(new Ore(there.remove(pick(there, random)), Math.max(1, share)));
+            ores.add(new Ore(there.remove(pick(there, random)), share));
         }
         return ores;
     }
@@ -92,7 +102,7 @@ public final class ChunkOres {
             int most = 0;
             int whole = 0;
             for (int index = 0; index < Math.min(shares.size(), there); index++) {
-                int share = Math.max(1, shares.get(index));
+                int share = shares.get(index);
                 most = Math.max(most, share);
                 whole += share;
             }

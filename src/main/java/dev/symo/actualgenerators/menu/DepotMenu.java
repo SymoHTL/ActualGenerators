@@ -6,8 +6,8 @@ import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.network.DepotListPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
@@ -151,7 +151,7 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     public void broadcastChanges() {
         ItemStack carried = getCarried();
         Refusal why = carried.isEmpty() || !formed() || machine.stock().insert(carried, 1, true) > 0 ? Refusal.NONE
-                : carried.has(ModDataComponents.CRATE.get()) ? Refusal.FILLED_CRATE : Refusal.NO_ROOM;
+                : CrateContents.isInside(carried) ? Refusal.FILLED_CRATE : Refusal.NO_ROOM;
         refused.set(why.ordinal());
         super.broadcastChanges();
     }

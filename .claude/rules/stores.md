@@ -65,3 +65,9 @@ every hatch has to do is in `.claude/rules/multiblocks.md`.
   at the largest numbers a config allows.
 - **A test's store stands a tick after it is laid** (`knowledge/gametest-traps.md`): what it starts with goes into its
   hatches, racks or Crates first, and `StoreRigs.Store.at()` is asked later.
+- **A Crate takes no full Crate, however it is wrapped** (`CrateContents.isInside`), and its item names what it holds
+  once: a Crate in a Crate doubled the data every time. Gates: `StoreTests.aFullCrateGoesIntoNoCrate`,
+  `aCratesItemNamesWhatItHoldsOnce`.
+- **In creative too the Wrench hands over a store with what is in it** (`KeepsContents.inCreative`, the same as
+  breaking it). Gate: `StoreTests.aFullStoreBrokenInCreativeIsNotLost`.
+- **Fluid of one kind is added up with a limit** (`LayeredTank.set`). Gate: `StoreTests.aTankNeverHoldsLessThanNothing`.

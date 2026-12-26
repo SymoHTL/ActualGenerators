@@ -202,6 +202,8 @@ public class FilterMenu extends AbstractContainerMenu {
 
     private final Inventory playerInventory;
     private final int hostSlot;
+    /** The tick an entry was last turned down in that the client still shows; -1 when there is none. */
+    private int refusedIn = -1;
 
     public FilterMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, extraData.readVarInt());
@@ -306,15 +308,32 @@ public class FilterMenu extends AbstractContainerMenu {
     }
 
     /** Writes one entry onto the filter: in place for an index on the list, at the end for any other. */
-    public void setEntry(int index, FilterContents.Entry sent) {
+    public boolean setEntry(int index, FilterContents.Entry sent) {
         ItemStack filter = filter();
         FilterContents.Entry entry = sent.asSentByAClient(playerInventory.player.registryAccess());
         if (filter.isEmpty() || (entry.isEmpty() && !sent.isEmpty())) {
-            return;
+            return false;
         }
         FilterContents after = contents().set(index, entry);
-        if (entry.isEmpty() || after.fits(playerInventory.player.registryAccess())) {
-            FilterItem.setContents(filter, after);
+        if (!entry.isEmpty() && !after.fits(playerInventory.player.registryAccess())) {
+            return false;
+        }
+        FilterItem.setContents(filter, after);
+        return true;
+    }
+
+    /** An entry was turned down that the client has written on its own Filter: it is told what stands there. */
+    public void refused() {
+        refusedIn = playerInventory.player.getServer() == null ? -1 : playerInventory.player.getServer().getTickCount();
+    }
+
+    /** Once a tick at most, however many were turned down: the whole window is sent again. */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        if (refusedIn >= 0 && playerInventory.player.getServer() != null && playerInventory.player.getServer().getTickCount() != refusedIn) {
+            refusedIn = -1;
+            sendAllDataToRemote();
         }
     }
 

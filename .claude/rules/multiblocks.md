@@ -102,8 +102,9 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
 - Grades: an energy grade LENDS the buffer, an item or fluid grade HOLDS. A buffer is never clamped when its
   capacity shrinks. An output hatch's slots only give by hand. A hatch's tank calls `setCapacity` before
   `fill`.
-- **A hatch crafted into another keeps what it carries** (`HatchRecipe`). Gate:
-  `CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries`.
+- **A hatch crafted into another keeps what it carries** (`HatchRecipe`), and a recipe that makes two of it or takes two
+  loaded ones takes neither. Gates: `CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries`,
+  `HardeningTests.whatAHatchCarriesGoesIntoOneHatch`.
 - **Every item and fluid hatch has one slot for the pads' Filter**: an input hatch reads its receiving side, an output
   hatch its sending side, for pipes and hands as for its own pull and push (`HatchBlockEntity.lets`). It is the LAST
   machine slot of the window. What it keeps out is not on offer when the hatch chooses a recipe to pull for, and a
@@ -207,3 +208,9 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `level.getLevelData()`. The seeding cooldown rides on the controller's item (`NEXT_SEED`). Gates in
   `TeslaArrayTests`: `everyRodStandsOnTheDeckAndTheShapeIsItsOwnMirrorImage`,
   `aControllerBrokenAndPlacedBackSeedsNoSooner`, and `EnergyBalanceTests.teslaArrayStormRate`.
+- **A hatch in a wall two boxes share works for one of them**, and goes on doing so while that one stands
+  (`worksForAnother`): the other counts, serves and reads it nowhere (`ownHatch`). A box taken down has the boxes that
+  share its walls look again (`neighboursLookAgain`). Gate:
+  `HardeningTests.aHatchInASharedWallGoesOnForTheOther`.
+- **Ore shares out of the config are scaled to at most 1,000** (`ChunkOres.scaled`), for they are laid out in a list.
+  Gate: `HardeningTests.oreSharesOfAnySizeFitTheList`.

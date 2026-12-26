@@ -218,7 +218,8 @@ public final class LayeredTank implements IFluidHandler {
         for (FluidStack fluid : held) {
             int found = fluid.isEmpty() ? -1 : find(fluid);
             if (found >= 0) {
-                fluids.get(found).grow(fluid.getAmount());
+                FluidStack same = fluids.get(found);
+                same.setAmount((int) Math.min(Integer.MAX_VALUE, (long) same.getAmount() + fluid.getAmount()));
             } else if (!fluid.isEmpty()) {
                 add(fluid.copy());
             }

@@ -490,8 +490,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         for (BlockPos pos : structure.hatches()) {
-            // A hatch in a chunk that is not loaded is passed over: getBlockEntity would load it.
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            HatchBlockEntity hatch = ownHatch(level, pos);
+            if (hatch != null) {
                 hatch.autoTransfer(level, this, ticks);
                 if (hatch.servedEveryTick()) {
                     everyTickHatches.add(pos);
@@ -514,8 +514,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         Iterator<BlockPos> hatches = everyTickHatches.iterator();
         while (hatches.hasNext()) {
-            BlockPos pos = hatches.next();
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            HatchBlockEntity hatch = ownHatch(level, hatches.next());
+            if (hatch != null) {
                 hatch.everyTick(level, this);
                 if (hatch.servedEveryTick()) {
                     continue;
@@ -583,8 +583,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (structure != null) {
             for (BlockPos pos : structure.redstoneHatches()) {
-                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch
-                        && hatch.mode() == HatchSignal.CONTROL
+                HatchBlockEntity hatch = ownHatch(level, pos);
+                if (hatch != null && hatch.mode() == HatchSignal.CONTROL
                         && signalAround(level, pos) > 0) {
                     return true;
                 }
@@ -633,7 +633,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         for (BlockPos pos : structure.redstoneHatches()) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            HatchBlockEntity hatch = ownHatch(level, pos);
+            if (hatch != null) {
                 hatch.emit(report(hatch.mode()));
             }
         }
@@ -1894,7 +1895,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private void attach(Level level, Structure found) {
         clearHatches();
         for (BlockPos pos : found.hatches()) {
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch && !worksForAnother(hatch)) {
                 hatch.attach(worldPosition);
                 sortHatch(hatch);
             }
@@ -1907,6 +1908,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
     }
 
+    /** Whether a hatch in a wall two boxes share works for the other one: it goes on doing so while that one stands. */
+    private boolean worksForAnother(HatchBlockEntity hatch) {
+        MultiblockControllerBlockEntity other = hatch.controller();
+        return other != null && other != this && other.structure != null && other.structure.hatches().contains(hatch.getBlockPos());
+    }
+
+    /**
+     * The hatch at a place of the box, if it works for this box and not for the one behind the same wall.
+     * One in a chunk that is not loaded is passed over: getBlockEntity would load it.
+     */
+    private @Nullable HatchBlockEntity ownHatch(Level level, BlockPos pos) {
+        return level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch && hatch.worksFor(worldPosition) ? hatch : null;
+    }
+
     private void detach(Level level, Structure old) {
         for (BlockPos pos : old.hatches()) {
             if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
@@ -1916,6 +1931,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         markShell(level, old, false);
         clearHatches();
         sumHatchBonuses(level, null);
+        neighboursLookAgain(level, old);
+    }
+
+    /** A box in the same wall takes the hatches and the blocks of it that this one has just let go of. */
+    private void neighboursLookAgain(Level level, Structure old) {
+        Map<BlockPos, MultiblockControllerBlockEntity> controllers = level instanceof ServerLevel server ? LOADED.get(server) : null;
+        if (controllers == null) {
+            return;
+        }
+        for (MultiblockControllerBlockEntity controller : controllers.values()) {
+            if (controller != this && controller.structure != null && controller.structure.touches(old)) {
+                controller.requestRevalidation();
+            }
+        }
     }
 
     /** Puts an item or fluid hatch on the list its kind and direction belong to; the views read those lists. */
@@ -2009,9 +2038,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         long energyLent = 0;
         if (box != null) {
             for (BlockPos pos : box.hatches()) {
-                if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
-                    energyLent += hatch.energyBonus();
-                }
+                HatchBlockEntity hatch = ownHatch(level, pos);
+                energyLent += hatch == null ? 0 : hatch.energyBonus();
             }
         }
         boolean changed = energyLent != hatchEnergyBonus;
@@ -2138,6 +2166,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return pos.getX() >= min.getX() && pos.getX() <= max.getX()
                     && pos.getY() >= min.getY() && pos.getY() <= max.getY()
                     && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ();
+        }
+
+        /** Whether the two have a block in common. */
+        boolean touches(Structure other) {
+            return min.getX() <= other.max.getX() && max.getX() >= other.min.getX()
+                    && min.getY() <= other.max.getY() && max.getY() >= other.min.getY()
+                    && min.getZ() <= other.max.getZ() && max.getZ() >= other.min.getZ();
         }
 
         /** Strictly inside: what the box is built round, not the shell. */

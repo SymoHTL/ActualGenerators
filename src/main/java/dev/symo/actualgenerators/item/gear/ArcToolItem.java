@@ -61,6 +61,10 @@ public abstract class ArcToolItem extends Item implements Gear {
                 || event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
+        // The event comes before the game asks how far away the block is.
+        if (!player.serverLevel().isLoaded(event.getPos()) || !player.canInteractWithBlock(event.getPos(), 1.0)) {
+            return;
+        }
         ItemStack stack = player.getMainHandItem();
         if (!(stack.getItem() instanceof ArcToolItem tool) || tool instanceof ArcCasterItem) {
             return;

@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -10,6 +12,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -17,12 +20,14 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -63,6 +68,76 @@ public final class PadHardeningTests {
     }
 
     // ------------------------------------------------------------------ chunks
+
+    /**
+     * A chunk that comes back in the same tick another pad of the network is laid or taken away is heard of like any
+     * other: its pads take what their label was given meanwhile. The near pad comes and goes every tick here.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
+    public static void aChunkThatComesBackAsAPadIsLaidIsHeardOf(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerChunkCache chunks = level.getChunkSource();
+        ServerPlayer owner = testPlayer(helper);
+        LinkNetworkManager manager = manager(helper);
+        ChunkPos chunk = new ChunkPos(-71_000, -71_000);
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        LogicPadTests.pad(helper, at.south(), Direction.NORTH);
+        PadFace near = face(helper, at.south());
+        PadFace[] far = new PadFace[1];
+        UUID[] network = new UUID[1];
+        chunks.addRegionTicket(HELD, chunk, 2, chunk);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(isThere(level, chunk), "the chunk is there"))
+                .thenExecute(() -> {
+                    network[0] = manager.create("Far away", level.dimension(), owner);
+                    BlockPos source = chunk.getBlockAt(4, 100, 4);
+                    far(level, source);
+                    far[0] = farPad(level, source);
+                    manager.join(far[0], network[0]);
+                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
+                    far[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                    far[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    manager.relabel(far[0], "both", true, owner);
+                    manager.passNow(network[0], level.getGameTime());
+                    chunks.addRegionTicket(HELD, chunk, -2, chunk);
+                    chunks.removeRegionTicket(HELD, chunk, 2, chunk);
+                })
+                .thenWaitUntil(() -> {
+                    manager.passNow(network[0], level.getGameTime());
+                    helper.assertTrue(!isThere(level, chunk), "the chunk is only in memory");
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    manager.passNow(network[0], level.getGameTime());
+                    manager.join(near, network[0]);
+                    manager.relabel(near, "both", false, owner);
+                    near.link(ITEMS, TransferKind.ITEM).setPriority(7);
+                    manager.publish(near, owner);
+                    manager.leave(near);
+                    helper.assertValueEqual(far[0].link(ITEMS, TransferKind.ITEM).priority(), 0, "the rig: the priority of the pad that is away");
+                    chunks.addRegionTicket(HELD, chunk, 2, chunk);
+                    chunks.removeRegionTicket(HELD, chunk, -2, chunk);
+                })
+                .thenWaitUntil(() -> {
+                    manager.join(near, network[0]);
+                    manager.passNow(network[0], level.getGameTime());
+                    manager.leave(near);
+                    helper.assertTrue(isThere(level, chunk), "the chunk is back");
+                })
+                .thenExecuteFor(5, () -> {
+                    manager.join(near, network[0]);
+                    manager.passNow(network[0], level.getGameTime());
+                    manager.leave(near);
+                })
+                .thenExecute(() -> {
+                    int priority = far[0].link(ITEMS, TransferKind.ITEM).priority();
+                    manager.delete(network[0], owner);
+                    chunks.removeRegionTicket(HELD, chunk, 2, chunk);
+                    helper.assertValueEqual(priority, 7, "the priority of the pad after it is back, as its label says");
+                })
+                .thenSucceed();
+    }
 
     /**
      * A chunk nobody is near any more stays in memory for a while and is neither saved with the others
@@ -232,6 +307,194 @@ public final class PadHardeningTests {
         helper.assertValueEqual(labels.size(), LinkNetworkManager.MOST_LABELS, "labels the network remembers");
         helper.assertTrue(labels.contains("kept"), "the label a pad wears is still one of them");
         helper.assertTrue(labels.contains("label " + (LinkNetworkManager.MOST_LABELS + 49)), "and so is the newest");
+        helper.succeed();
+    }
+
+    /**
+     * What the labels of one player weigh together is bounded, on all their networks: one pad pasted onto
+     * over and over is free, and every label of it is saved. Unworn ones make room first; where there is none
+     * the label is not kept and the player hears it.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPlayersLabelsWeighNoMoreThanASaveCarries(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper, "ag-heavy");
+        LinkNetworkManager manager = manager(helper);
+        FilterContents heavy = FilterContents.EMPTY;
+        for (int count = 0; count < 60; count++) {
+            ItemStack named = new ItemStack(Items.PAPER);
+            named.set(DataComponents.CUSTOM_NAME, Component.literal(count + "n".repeat(4_000)));
+            heavy = heavy.add(FilterContents.Entry.ofItem(named));
+        }
+        List<PadFace> pads = new ArrayList<>();
+        List<UUID> networks = new ArrayList<>();
+        for (int x : new int[] {1, 3}) {
+            BlockPos at = new BlockPos(x, 2, 1);
+            barrel(helper, at);
+            LogicPadTests.pad(helper, at.south(), Direction.NORTH);
+            PadFace pad = face(helper, at.south());
+            networks.add(manager.create("Heavy " + x, helper.getLevel().dimension(), player));
+            manager.join(pad, networks.getLast(), player);
+            pads.add(pad);
+        }
+        for (String light : List.of("spare", "last")) {
+            pads.getLast().setLabel(light);
+            manager.publish(pads.getLast(), player);
+        }
+        fillWith(heavy, pads.getFirst());
+        for (int count = 0; count < 20; count++) {
+            pads.getFirst().setLabel("label " + count);
+            manager.publish(pads.getFirst(), player);
+        }
+        fillWith(heavy, pads.getLast());
+        manager.publish(pads.getLast(), player);
+        String worn = pads.getLast().label();
+        FilterContents still = FilterItem.contents(pads.getLast().filterHandler().getStackInSlot(0));
+        List<String> first = manager.labels(networks.getFirst());
+        List<String> second = manager.labels(networks.getLast());
+        List<String> heard = LogicPadTests.heard(player);
+        long weight = 0;
+        long light = 0;
+        for (Tag each : manager.save(new CompoundTag(), helper.getLevel().registryAccess()).getList("Networks", Tag.TAG_COMPOUND)) {
+            UUID id = ((CompoundTag) each).getUUID("Id");
+            int labels = ((CompoundTag) each).getCompound("Labels").sizeInBytes();
+            weight += networks.contains(id) ? labels : 0;
+            light += networks.getLast().equals(id) ? labels : 0;
+        }
+        for (int index = 0; index < 2; index++) {
+            pads.get(index).filterHandler().setStackInSlot(0, ItemStack.EMPTY);
+            manager.leave(pads.get(index));
+            manager.delete(networks.get(index), player);
+        }
+        helper.assertTrue(weight > LinkNetworkManager.MOST_LABELLED / 2 && weight < LinkNetworkManager.MOST_LABELLED * 1.01,
+                "the labels of one player weigh " + weight + " of " + LinkNetworkManager.MOST_LABELLED + " in the save");
+        helper.assertTrue(first.contains("label 19") && !first.contains("label 0"), "the newest is one of them and the oldest is not: " + first);
+        helper.assertValueEqual(second, List.of("last", "spare"), "the labels of the network whose pad got too heavy for its own");
+        helper.assertTrue(light < 100_000, "the label took " + light + " bytes there is no room for");
+        helper.assertTrue(heard.contains("gui.actualgenerators.link.labels_full"), "nobody was told that the label has no room, they heard " + heard);
+        helper.assertTrue(worn.isEmpty() && still.size() == heavy.size(),
+                "the pad wears '" + worn + "' and has " + still.size() + " entries: its label would put the old settings back");
+        helper.succeed();
+    }
+
+    private static void fillWith(FilterContents list, PadFace pad) {
+        for (int slot = 0; slot < 3; slot++) {
+            ItemStack filter = ModItems.FILTER.toStack();
+            FilterItem.setContents(filter, list);
+            pad.filterHandler().setStackInSlot(slot, filter);
+        }
+    }
+
+    /** One click on a labelled pad reads the label's Filters once, however many pads wear it: all of them hold the same one. */
+    @GameTest(template = PLATFORM)
+    public static void aLabelsFilterIsReadOnceForAllItsPads(GameTestHelper helper) {
+        List<PadFace> pads = labelled(helper);
+        ItemStack filter = ModItems.FILTER.toStack();
+        FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(new ItemStack(Items.PAPER))));
+        pads.getFirst().filterHandler().setStackInSlot(0, filter);
+        manager(helper).publish(pads.getFirst(), null);
+        FilterContents one = FilterItem.contents(pads.get(1).filterHandler().getStackInSlot(0));
+        FilterContents other = FilterItem.contents(pads.get(2).filterHandler().getStackInSlot(0));
+        helper.assertTrue(!one.isBlank() && !other.isBlank(), "the rig: the label's Filter went out to both");
+        helper.assertTrue(one == other, "the label's Filter was read anew for every pad wearing it");
+        helper.succeed();
+    }
+
+    /** Twenty clicks in one tick go out to the label's pads in the next, and not twenty times over: the game tells a window of changes after every click. */
+    @GameTest(template = PLATFORM)
+    public static void aStormOfClicksGoesOutOnce(GameTestHelper helper) {
+        List<PadFace> pads = labelled(helper);
+        ServerPlayer player = testPlayer(helper, "ag-storm");
+        LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(0, 2, 2)));
+        LogicPadMenu window = new LogicPadMenu(1, player.getInventory(), block, Direction.NORTH);
+        player.containerMenu = window;
+        int[] own = new int[1];
+        // A pad just laid takes its label's settings once more in its first tick.
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    for (int click = 0; click < 20; click++) {
+                        window.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_PRIORITY, 0, true));
+                        window.broadcastChanges();
+                    }
+                    own[0] = pads.getFirst().link(0, TransferKind.ITEM).priority();
+                    int before = pads.getLast().link(0, TransferKind.ITEM).priority();
+                    helper.assertTrue(own[0] > 0 && before < own[0], "every one of twenty clicks went out at once: " + before + " of " + own[0]);
+                })
+                .thenExecuteAfter(1, () -> {
+                    window.broadcastChanges();
+                    int after = pads.getLast().link(0, TransferKind.ITEM).priority();
+                    player.containerMenu = player.inventoryMenu;
+                    helper.assertValueEqual(after, own[0], "the priority of the other pad a tick later");
+                })
+                .thenSucceed();
+    }
+
+    /** Three pads of one label, each with a blank Filter in the first slot; the first one stands at (0, 2, 2). */
+    private static List<PadFace> labelled(GameTestHelper helper) {
+        List<BlockPos> at = List.of(new BlockPos(0, 2, 2), new BlockPos(2, 2, 2), new BlockPos(4, 2, 2));
+        at.forEach(pos -> barrel(helper, pos.north()));
+        linkAll(helper, at.toArray(BlockPos[]::new));
+        List<PadFace> pads = new ArrayList<>();
+        for (BlockPos pos : at) {
+            PadFace pad = face(helper, pos);
+            pad.filterHandler().setStackInSlot(0, ModItems.FILTER.toStack());
+            pad.setLabel("storm");
+            pads.add(pad);
+        }
+        manager(helper).publish(pads.getFirst(), null);
+        return pads;
+    }
+
+    /**
+     * Data loaded into a standing block of pads makes each of them anew: the window that was open on one
+     * closes, for its slots are the old pad's and would give what is in them a second time.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aWindowClosesOverAPadThatWasMadeAnew(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        linkAll(helper, at.south());
+        ServerPlayer player = testPlayer(helper, "ag-anew");
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(at.south(2))));
+        LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(at.south()));
+        LogicPadMenu window = new LogicPadMenu(1, player.getInventory(), block, Direction.NORTH);
+        helper.assertTrue(window.stillValid(player), "the rig: a window that stays open");
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        block.loadWithComponents(block.saveWithoutMetadata(registries), registries);
+        helper.assertTrue(face(helper, at.south()) != null && !window.stillValid(player), "the window of the pad there was stays open over the new one");
+        helper.succeed();
+    }
+
+    /**
+     * A mod is taken out of the pack and its dimension with it: what stood there is off the network, or the
+     * network says for ever that it has a pad nobody can reach, and can not be deleted.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aNetworkForgetsADimensionThatIsGone(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        linkAll(helper, at.south());
+        PadFace here = face(helper, at.south());
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag saved = manager(helper).save(new CompoundTag(), registries);
+        CompoundTag network = null;
+        for (Tag each : saved.getList("Networks", Tag.TAG_COMPOUND)) {
+            network = ((CompoundTag) each).getUUID("Id").equals(here.networkId()) ? (CompoundTag) each : network;
+        }
+        CompoundTag away = network.getList("Pads", Tag.TAG_COMPOUND).getCompound(0).copy();
+        away.putString("Dim", "a_mod_that_left:its_world");
+        network.getList("Pads", Tag.TAG_COMPOUND).add(away);
+        CompoundTag injector = away.copy();
+        injector.putInt("Range", 4);
+        injector.putBoolean("Unbound", true);
+        network.getList("Injectors", Tag.TAG_COMPOUND).add(injector);
+        LinkNetworkManager back = LinkNetworkManager.load(saved, registries);
+        helper.assertTrue(back.padCount(here.networkId()) == 2 && back.injectorCount(here.networkId()) == 2 && back.reach(here.networkId()).unbound(),
+                "the rig: a pad and an injector here, and as many in a dimension that is gone");
+        back.forgetVanished(helper.getLevel().getServer());
+        helper.assertValueEqual(back.padCount(here.networkId()), 1, "pads the network says it has");
+        helper.assertValueEqual(back.injectorCount(here.networkId()), 1, "injectors the network says it has");
+        helper.assertTrue(!back.reach(here.networkId()).unbound(), "the card in the injector that is gone lends nothing any more");
         helper.succeed();
     }
 

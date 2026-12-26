@@ -82,3 +82,7 @@ are in `.claude/rules/machines.md`; anything one sets or takes asks the claim (`
   `ArcPylonTests.onePlacesBothHalvesOrNone`. HAZARD: Jade's half of it (`atItsMainBlock`) runs only in a client.
 - **A test of drops keeps the mob a block from the pylon**: what falls flies off with a random push, and at the edge
   of the area it can land outside it.
+- **A block laid by a machine has no player** (`LaidByAMachine`): vanilla's Pointed Dripstone asks for one and stopped
+  the server. Gate: `BlockShifterTests.everyBlockCanBeLaidByAMachine`, over every block in the game.
+- **What a claim refuses is taken away without its contents falling** (`AsPlayer.undo` removes the block entity
+  first): the item still has them. Gate: `BlockShifterTests.aFullChestItsPlacerMayNotSetSpillsNothing`.

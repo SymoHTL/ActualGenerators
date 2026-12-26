@@ -484,6 +484,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.distribution.round_robin", "Reihum");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.done", "Pad-Setup in die Zwischenablage kopiert");
+        add("gui.actualgenerators.link.labels_full", "Die Filter unter deinen Labels sind zu groß: Dieses Pad trägt sein Label nicht mehr");
         add("gui.actualgenerators.link.too_big", "Die Filter dieses Pads sind zu groß zum Kopieren");
         add("gui.actualgenerators.link.export.hint", "Klick: das Setup dieses Pads als Text in die Zwischenablage");
         add("gui.actualgenerators.link.extract", "Sendet: %s");

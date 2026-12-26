@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.compat.jei;
 
+import dev.symo.actualgenerators.client.BoxPicture;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.recipe.Calculator;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.block.Block;
@@ -18,6 +20,8 @@ final class Calculators {
     private List<Calculator> all = List.of();
 
     void read(RecipeManager recipes, HolderLookup.Provider registries) {
+        // The pictures belong to the calculators there were: nobody would ever close them.
+        Minecraft.getInstance().execute(BoxPicture::forgetAll);
         all = Calculator.all(recipes, registries);
     }
 

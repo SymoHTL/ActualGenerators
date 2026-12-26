@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.AfarPadPayload;
 import dev.symo.actualgenerators.network.ChannelNamesPayload;
 import dev.symo.actualgenerators.network.ClipboardPayload;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
@@ -453,6 +454,12 @@ public class LogicPadMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private final Player viewer;
+    /** The pad there was when the window opened: its Filters and upgrades are what the slots hold. */
+    private final @Nullable PadFace opened;
+    /** The label's other pads have not been told of the last change yet. */
+    private boolean owed;
+    /** The tick that was in; they go out in a later one. */
+    private int owedSince;
 
     private int channel;
     private TransferKind tab = TransferKind.ITEM;
@@ -532,6 +539,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         // Where the player left it, while the server has not been restarted; else the link a
         // player most likely came for: the first one this pad does anything on.
         PadFace face = face();
+        this.opened = face;
         if (face != null && face.lastChannel() >= 0 && face.lastKind() != null && tabs().contains(face.lastKind())) {
             channel = face.lastChannel();
             tab = face.lastKind();
@@ -589,10 +597,32 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return afar != null;
     }
 
+    /** A pad with settings nobody was told of yet hands them on. */
+    private void publishOwed() {
+        if (owed) {
+            owed = false;
+            publish();
+        }
+    }
+
+    private int now() {
+        return viewer.getServer() == null ? 0 : viewer.getServer().getTickCount();
+    }
+
+    @Override
+    public void removed(Player player) {
+        publishOwed();
+        super.removed(player);
+    }
+
     /** From afar the pad's own block updates may never reach the client, so the window is told itself. */
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
+        // The game comes by here after every click too, not only once a tick.
+        if (owedSince != now()) {
+            publishOwed();
+        }
         if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs()) {
             toldSyncs = padBlock.syncs();
             PacketDistributor.sendToPlayer(player, new AfarPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
@@ -747,7 +777,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings, or not the player's to use. */
     public void importText(String text) {
         PadFace face = face();
-        if (face == null || !mayUse(face, viewer)) {
+        if (face == null || !mayUse(face, viewer) || viewer instanceof ServerPlayer player && !Costly.allows(player)) {
             return;
         }
         Optional<PadSnapshot> snapshot = PadSnapshot.parse(text).map(sent -> sent.asSentByAClient(viewer.registryAccess()));
@@ -767,10 +797,24 @@ public class LogicPadMenu extends AbstractContainerMenu {
         afterChange();
     }
 
-    /** A setting was changed by hand: a labelled pad's settings go out to every pad wearing the label. */
+    /**
+     * A setting was changed by hand: a labelled pad's settings go out to every pad wearing the label.
+     * That reads and writes every one of them, so past what a hand does in a tick they go out
+     * together at the end of it ({@link Costly}).
+     */
     private void afterChange() {
         PadFace face = face();
-        if (face == null || viewer.level().isClientSide || face.label().isEmpty()) {
+        if (face != null && !face.label().isEmpty() && viewer instanceof ServerPlayer player && !Costly.allows(player)) {
+            owed = true;
+            owedSince = now();
+            return;
+        }
+        publish();
+    }
+
+    private void publish() {
+        PadFace face = face();
+        if (face == null || !isTheOneOpened(face) || viewer.level().isClientSide || face.label().isEmpty()) {
             return;
         }
         manager(face).ifPresent(manager -> manager.publish(face, viewer));
@@ -1191,7 +1235,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return true;
         }
         if (id == BUTTON_EXPORT) {
-            if (player instanceof ServerPlayer serverPlayer) {
+            if (player instanceof ServerPlayer serverPlayer && Costly.allows(serverPlayer)) {
                 String text = PadSnapshot.of(face).toText();
                 if (text.length() > PadSnapshot.LONGEST_TEXT) {
                     serverPlayer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
@@ -1406,8 +1450,17 @@ public class LogicPadMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         PadFace face = face();
-        return face != null && !padBlock.isRemoved() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
+        return face != null && isTheOneOpened(face) && !padBlock.isRemoved() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
                 && mayUse(face, player);
+    }
+
+    /**
+     * Data loaded into a standing block of pads (a claim that refused one more on it, a command) makes
+     * every pad of it anew, with copies of what is in them. The slots of this window are the old pad's:
+     * what is taken out of them would be there twice, and what is put in is gone.
+     */
+    private boolean isTheOneOpened(PadFace face) {
+        return viewer.level().isClientSide || face == opened;
     }
 
     /**

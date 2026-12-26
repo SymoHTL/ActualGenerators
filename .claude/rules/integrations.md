@@ -31,3 +31,9 @@ paths:
 - **A `check...` task** is registered in `build.gradle`, hung on `check`, and says what it read when green. CI
   (`.github/workflows/build.yml`) runs the build, the gametests with and without the dev mods, `runData` and the frozen
   lists.
+- **A mod whose version lacks what our class for it asks for is left out with a line in the log**: `Chemicals.works`
+  runs a probe with every call at the start, `SystemStores.behind` drops a source that throws a `LinkageError`. Gate:
+  `HardeningTests.aModThatMovedIsLeftOut`.
+- **A fluid may have no still texture** (`StratumTankRenderer.lay` shows the missing one), and pictures on the
+  graphics card are thrown away on the render thread, not where JEI reads recipes (`Calculators.read`). HAZARD: no gametest loads
+  client code.

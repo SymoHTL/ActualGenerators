@@ -29,8 +29,8 @@ import java.util.function.Predicate;
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class FilterLookup {
-    /** More kinds than most packs have; past it the answers are thrown away and worked out again. */
-    private static final int KINDS_KEPT = 8192;
+    /** More kinds than a pack has (FTB Evolution 2: 13,000 items); past it the answers are thrown away and worked out again. */
+    private static final int KINDS_KEPT = 1 << 16;
     /** Counts how often the game's tags were read anew: an answer from before may be wrong. */
     private static volatile int tagsRead;
 

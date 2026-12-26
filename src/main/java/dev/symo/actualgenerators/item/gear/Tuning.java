@@ -21,7 +21,7 @@ import java.util.List;
  * tuned, so nothing on the item changes any more once it is.
  */
 public record Tuning(List<Kind> kinds) {
-    /** As many as the config may ask for; what a client is sent is never longer. */
+    /** As many as the config may ask for; a longer list, out of a command, is cut: no client can be sent one. */
     private static final int MOST_KINDS = 64;
     public static final Tuning NONE = new Tuning(List.of());
 
@@ -39,7 +39,7 @@ public record Tuning(List<Kind> kinds) {
             Kind.STREAM_CODEC.apply(ByteBufCodecs.list(MOST_KINDS)).map(Tuning::new, Tuning::kinds);
 
     public Tuning {
-        kinds = List.copyOf(kinds);
+        kinds = List.copyOf(kinds.size() > MOST_KINDS ? kinds.subList(0, MOST_KINDS) : kinds);
     }
 
     public int cut(BlockState state) {

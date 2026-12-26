@@ -41,3 +41,40 @@ Tesla Array's payout, claims asked past `AsPlayer`: read through, nothing found.
 Client sets are only touched off the server's level (`LogicPadBlockEntity`, `EnergyInjectorBlockEntity`,
 `MultiblockControllerBlockEntity`), holograms by dimension (`client/ByDimension`), and what is typed over a resize
 (`client/TypedText`): no gametest loads client code. HAZARD.
+## The second round
+
+Four more readers on what the first round had left: storage and gear, multiblocks and generators, data from packs
+and other mods, and the changes of the day itself. Twenty finds and three leads of the first round, all fixed.
+
+- **The day's own work was the worst part of it.** The claim question of the first round spilled a copy of a chest's
+  contents when it was refused (`restore` runs over a standing block entity, whose removal drops what is in it), and the
+  bound on labels counted them and did not weigh them. A fix is new code: it is hunted through like the rest.
+- **A machine is no player.** Every placing context of vanilla hands blocks a player who may be null;
+  `PointedDripstoneBlock` does not look. One test lays every block of the game, and found it.
+- **What stands twice on an item grows by powers.** A Crate's item named what it holds twice, so four in one another
+  weighed sixteen times the thing. Bounds on nesting have to look through the wrapping (boxes, bundles).
+- **Vanilla's event before vanilla's check.** `handleBlockBreakAction` fires `LeftClickBlock` before it looks at the
+  reach: every listener that acts on it does that check itself.
+- **`FluidTank.fill` lowers a tank that is too full** to its capacity and says it took a negative amount.
+- **An open window holds objects, not places.** Data loaded into a block entity makes its parts anew; a menu whose
+  slots are the old parts' hands them out a second time.
+- **A config, a datapack and a save are read by people too**: zero, below zero, not a number and two billion each have a
+  test where a number of theirs is multiplied, laid out in a list or added up.
+
+## The third look
+
+One reader over the second round's own diff, and the first run of the newest tests among the pack's mods. Five finds.
+
+- **`broadcastChanges` is no once-a-tick place.** The game calls it after every click a window takes, so what was put off
+  "to the end of the tick" went out at once. It asks for the tick now.
+- **A bound that forgets first and refuses afterwards loses both**: the old settings of a label, the labels that were
+  thrown out for it, and what was refused. The room is worked out before anything changes.
+- **A refusal the client does not hear of is a lie on its screen**: the Filter's window shows an entry as it is sent.
+- **Two owners of one thing are both told, or neither**: a hatch in a shared wall lent its buffer to both boxes and
+  served one.
+- **A cache sized by guess**: 8,192 kinds "more than most packs have", and FTB Evolution 2 has 13,000 items. Past the end
+  it throws everything away, so a Filter over a large system was read anew every time.
+
+Two older leads went with it: a chunk that came back in the very tick another pad of its network was laid was written
+down as there and heard nothing of what the network was told meanwhile (`LinkNetworkManager.followChunks`), and a pack's
+recipe that makes two hatches of one handed out what was in it twice (`HatchRecipe.carriesOnce`).

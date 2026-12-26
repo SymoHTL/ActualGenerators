@@ -180,3 +180,11 @@ until it has them.
   fills, up to `crystalsAtOnce`; a batch is one charge and one kind of crystal; Energy upgrades only. Gate:
   `CrystalChargerTests.aFittedChargerFillsTenCrystalsATick`.
 - Surge Bank pulls and pushes from the first tick; its one-way faces keep two banks from trading energy.
+- **A tank of a machine or hatch is a `MachineTank`**: one that holds more than its size (an upgrade out, a config
+  turned down) takes nothing and loses nothing. Gate: `HardeningTests.aTankThatGotSmallerLosesNothing`.
+- **What a config says of a grade goes through `MachineTier.within`**: none at all would stand still for good, a
+  negative one would pay. Gate: `HardeningTests.noGradeStandsStillOrPays`.
+- **A Surge Bank's face that is shut is shut from both sides.** Gates:
+  `SurgeBankTests.aBankWithItsFacesShutKeepsItsChargeToItself`, `aBankWithItsFacesShutIsNotFilledFromBeside`.
+- **Sums of FE a config or save names are asked for room before they are added** (`HeatPockets.regrow`). Gate:
+  `HardeningTests.theLargestPocketGrowsFull`.

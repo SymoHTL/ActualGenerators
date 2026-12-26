@@ -1,9 +1,10 @@
 package dev.symo.actualgenerators.recipe;
 
+import dev.symo.actualgenerators.registry.ModRecipes;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.symo.actualgenerators.registry.ModRecipes;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -94,7 +95,7 @@ public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
     }
 
     public static class Serializer implements RecipeSerializer<BlastSmeltingRecipe> {
-        private static final MapCodec<BlastSmeltingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+        private static final MapCodec<BlastSmeltingRecipe> CODEC = RecordCodecBuilder.<BlastSmeltingRecipe>mapCodec(instance -> instance.group(
                 SizedIngredient.FLAT_CODEC.listOf().fieldOf("ingredients").forGetter(BlastSmeltingRecipe::ingredients),
                 SizedFluidIngredient.FLAT_CODEC.listOf().optionalFieldOf("fluid_ingredients", List.of())
                         .forGetter(BlastSmeltingRecipe::fluidIngredients),
@@ -102,7 +103,16 @@ public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
                 FluidStack.CODEC.listOf().optionalFieldOf("fluid_results", List.of()).forGetter(BlastSmeltingRecipe::fluidResults),
                 Codec.INT.optionalFieldOf("ticks", DEFAULT_TICKS).forGetter(BlastSmeltingRecipe::ticks),
                 Codec.INT.optionalFieldOf("heat", 1).forGetter(BlastSmeltingRecipe::heat)
-        ).apply(instance, BlastSmeltingRecipe::new));
+        ).apply(instance, BlastSmeltingRecipe::new)).validate(Serializer::whole);
+
+        /** One that takes nothing never ends, and one that gives nothing eats what lies in the hatches. */
+        private static DataResult<BlastSmeltingRecipe> whole(BlastSmeltingRecipe recipe) {
+            if (recipe.ingredients().isEmpty() && recipe.fluidIngredients().isEmpty()) {
+                return DataResult.error(() -> "a blast smelting recipe with no ingredients");
+            }
+            return recipe.results().isEmpty() && recipe.fluidResults().isEmpty()
+                    ? DataResult.error(() -> "a blast smelting recipe with no results") : DataResult.success(recipe);
+        }
 
         private static final StreamCodec<RegistryFriendlyByteBuf, BlastSmeltingRecipe> STREAM_CODEC =
                 StreamCodec.composite(

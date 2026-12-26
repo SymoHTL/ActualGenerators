@@ -66,9 +66,14 @@ public enum MachineTier {
         return Component.translatable("gui.actualgenerators.tier." + name().toLowerCase(Locale.ROOT));
     }
 
+    private static final double SLOWEST = 0.01;
+    private static final double FASTEST = 1_000;
+    private static final int LARGEST_BATCH = 1_000;
+
     /** How much faster a machine of this grade works, at the same energy per operation. */
     public double speedMultiplier() {
-        return ServerConfig.tierValue(ServerConfig.MACHINE_TIER_SPEED_MULTIPLIER, ordinal(), SPEED);
+        double set = ServerConfig.tierValue(ServerConfig.MACHINE_TIER_SPEED_MULTIPLIER, ordinal(), SPEED);
+        return within(set, SLOWEST, FASTEST);
     }
 
     /**
@@ -78,7 +83,12 @@ public enum MachineTier {
      * so a big machine costs the server exactly what a small one does.
      */
     public int batchMultiplier() {
-        return ServerConfig.tierValue(ServerConfig.MACHINE_TIER_BATCH_MULTIPLIER, ordinal(), BATCH);
+        return (int) within(ServerConfig.tierValue(ServerConfig.MACHINE_TIER_BATCH_MULTIPLIER, ordinal(), BATCH), 1, LARGEST_BATCH);
+    }
+
+    /** A number out of the config, brought to what a machine still runs with: at none it stands still for good, and below none it pays. */
+    public static double within(double set, double least, double most) {
+        return set >= least ? Math.min(set, most) : least;
     }
 
     /**

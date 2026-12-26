@@ -32,3 +32,5 @@ paths:
   feature added in code. An ore drops its raw lump to the pickaxe its tag names. Wolframite and bauxite stop at the raw
   lump until the Electric Blast Furnace. Drilling recipes are left out of the bill. Gate: `OreTests`. `design/ores.md`,
   `knowledge/ores.md`.
+- **A recipe of ours that costs or gives nothing is refused when it is read**, with a line in the log: a pack can write
+  one, and it would run for ever. Gate: `HardeningTests.aRecipeThatCostsOrGivesNothingIsNotRead`.

@@ -184,6 +184,7 @@ public final class SystemStoreCompatTests {
                 .thenExecute(() -> {
                     anAe2Network(helper, NEAR);
                     helper.setBlock(NEAR, Blocks.AIR);
+                    helper.setBlock(NEAR.below(), Blocks.STONE);
                     ServerPlayer player = CompatTests.aPlayerWhoCanBeToldThings(helper);
                     CompatTests.click(helper, player, new ItemStack(item("ae2:fluix_glass_cable")), NEAR.below(), Direction.UP, true);
                     CompatTests.assertStands(helper, NEAR, CompatTests.block("ae2:cable_bus"));

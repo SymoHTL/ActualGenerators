@@ -15,7 +15,8 @@ progress, maybe just a striped green bar?", and of the three looks: "B".
 - [x] The recipe pages stand on one grid (built 2026-12-26, under "In game, not yet seen")
 - [x] The block at every face, as a picture in the side settings (built 2026-12-26, under "In game, not yet seen")
 - [x] The progress bar, green with stripes that point the way (built 2026-12-26, under "In game, not yet seen")
-- [ ] A bug hunt through the whole mod, each find fixed with a test for its kind
+- [x] A bug hunt through the whole mod, each find fixed with a test for its kind (three rounds, 2026-12-26,
+  `knowledge/hardening-2026-12-26.md`)
 - [x] Chemicals straight into the ME system, with the add-on that lets AE2 store them (built 2026-12-26, under "In game,
   not yet seen"; its test among the pack's mods waits until no client is open)
 

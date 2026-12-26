@@ -142,3 +142,13 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
   `LogicPadTests.settingsOffANetworkThePlayerMayNotUseGoOnNowhere`,
   `LogicPadTests.aCardInTheOffHandSetsUpAPadAsItIsPlaced`. An upgrade used crouched on a pad asks `admits`
   and changes that pad alone. Gate: `PadWindowTests.anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther`.
+- **The labels of one player weigh at most `LinkNetworkManager.MOST_LABELLED` together**, over all their networks:
+  labels nobody wears make room, the oldest first. Settings there is no room for change no label and forget none: the
+  pad keeps them, leaves its label and the player hears it (`leaveLabel`). Gate:
+  `PadHardeningTests.aPlayersLabelsWeighNoMoreThanASaveCarries`.
+- **A label going out is read once** and handed to every pad (`PadSnapshot.applyAsLabel` with the parts), and a window
+  hands on at most eight changes a tick, the rest together in the next (`Costly`, `publishOwed`): the game calls
+  `broadcastChanges` after every click, so "once a tick" there asks for the tick. Gates:
+  `PadHardeningTests.aLabelsFilterIsReadOnceForAllItsPads`, `aStormOfClicksGoesOutOnce`.
+- **Pads and injectors in a dimension the world no longer has are off their network** when the server starts; they
+  join again if it comes back. Gate: `PadHardeningTests.aNetworkForgetsADimensionThatIsGone`.

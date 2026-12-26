@@ -112,6 +112,9 @@ public class LinkNetworkManager extends SavedData {
 
     /** How many labels a network remembers before it forgets one that nothing wears ({@link #keepLabel}). */
     public static final int MOST_LABELS = 256;
+    /** What the labels on all of one player's networks may weigh together: a few hundred with the largest Filters there are. */
+    public static final int MOST_LABELLED = 16 << 20;
+    private static final String LABELS_FULL_MESSAGE = "gui.actualgenerators.link.labels_full";
     /** How many networks with nothing on them one player may have. */
     public static final int MOST_EMPTY_NETWORKS = 100;
 
@@ -207,7 +210,9 @@ public class LinkNetworkManager extends SavedData {
         /** The best of {@link #fittings}: the reach of every pad on the network. */
         private LinkReach reach = LinkReach.NONE;
         /** The settings every label stands for, by label: what a pad wearing one takes when it joins or loads. */
-        private final Map<String, CompoundTag> labels = new HashMap<>();
+        private final Map<String, CompoundTag> labels = new LinkedHashMap<>();
+        /** What {@link #labels} weigh together, as the game measures a tag. Never saved: worked out as they are read. */
+        private long labelled;
         /**
          * The pads wearing a label that still lack one of its filters, by label, each with the
          * filter slots it lacks ({@link PadSnapshot#lackedBy}): nobody had a blank Filter for
@@ -219,6 +224,8 @@ public class LinkNetworkManager extends SavedData {
         private @Nullable List<EnergyInjectorBlockEntity> loadedInjectors;
         /** The chunks it has something in, and which of them were there; made with the lists above, see {@link #followChunks}. */
         private @Nullable List<ChunkSeen> chunks;
+        /** Whether pads or injectors came or went since {@link #chunks} was made. */
+        private boolean chunksStale;
         private int chunksSeenAt;
         private final ChannelSettings[] channels = new ChannelSettings[PadFace.CHANNELS];
         private long nextPassAt;
@@ -242,11 +249,25 @@ public class LinkNetworkManager extends SavedData {
             return new List[PadFace.CHANNELS * TransferKind.all().length];
         }
 
+        void putLabel(String label, CompoundTag settings) {
+            dropLabel(label);
+            labels.put(label, settings);
+            labelled += settings.sizeInBytes();
+        }
+
+        /** @return what it weighed */
+        int dropLabel(String label) {
+            CompoundTag stood = labels.remove(label);
+            int weighed = stood == null ? 0 : stood.sizeInBytes();
+            labelled -= weighed;
+            return weighed;
+        }
+
         /** A pad came or went: the loaded list is stale, and everything sorted from it. */
         void changed() {
             loaded = null;
             loadedInjectors = null;
-            chunks = null;
+            chunksStale = true;
             touch();
         }
 
@@ -897,6 +918,35 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * What stood in a dimension this world no longer has is off its networks: nothing there will ever load
+     * and say so, and a network that counts it can not be deleted. Where the dimension comes back, its pads
+     * do too ({@link #refresh(PadFace)}).
+     */
+    public void forgetVanished(MinecraftServer server) {
+        for (Network network : networks.values()) {
+            boolean gone = network.pads.removeIf(pad -> {
+                boolean vanished = server.getLevel(pad.at().dimension()) == null;
+                if (vanished) {
+                    forgetLacking(network, pad);
+                }
+                return vanished;
+            });
+            for (GlobalPos at : List.copyOf(network.injectors)) {
+                if (server.getLevel(at.dimension()) == null) {
+                    network.injectors.remove(at);
+                    fit(network, at, null);
+                    gone = true;
+                }
+            }
+            if (gone) {
+                network.changed();
+                recenter(network);
+                setDirty();
+            }
+        }
+    }
+
+    /**
      * A pad that has just been loaded catches up on what its network is called and where its
      * centre is now, in case both moved while its chunk was away.
      */
@@ -1201,23 +1251,60 @@ public class LinkNetworkManager extends SavedData {
     /**
      * Writes a label's settings down. A network that has {@link #MOST_LABELS} of them forgets one no
      * loaded pad wears for a new one; a pad in a chunk that is away brings its label back with it.
+     * The same for the {@link #MOST_LABELLED} all the labels of one player may weigh. Where that is
+     * full of labels that are worn, nothing changes: this one stands for what it stood for, and no
+     * other was forgotten for it.
+     *
+     * @return whether the label stands for these settings now
      */
-    private void keepLabel(Network network, String label, CompoundTag settings) {
-        if (network.labels.size() >= MOST_LABELS && !network.labels.containsKey(label)) {
+    private boolean keepLabel(Network network, String label, CompoundTag settings) {
+        CompoundTag stood = network.labels.get(label);
+        int weighed = stood == null ? 0 : stood.sizeInBytes();
+        long room = MOST_LABELLED + weighed - settings.sizeInBytes();
+        for (Network each : networks.values()) {
+            room -= Objects.equals(each.owner, network.owner) ? each.labelled : 0;
+        }
+        int tooMany = network.labels.size() + (stood == null ? 1 : 0) - MOST_LABELS;
+        List<String> forgotten = new ArrayList<>();
+        if (tooMany > 0 || room < 0) {
             Set<String> worn = new HashSet<>();
+            worn.add(label);
             for (PadFace face : loadedPads(network)) {
                 worn.add(face.label());
             }
-            for (String each : network.labels.keySet()) {
-                if (!worn.contains(each)) {
-                    network.labels.remove(each);
-                    network.lacking.remove(each);
+            for (Map.Entry<String, CompoundTag> each : network.labels.entrySet()) {
+                if (forgotten.size() >= tooMany && room >= 0) {
                     break;
+                }
+                if (!worn.contains(each.getKey())) {
+                    room += each.getValue().sizeInBytes();
+                    forgotten.add(each.getKey());
                 }
             }
         }
-        network.labels.put(label, settings);
+        if (room < 0 && settings.sizeInBytes() > weighed) {
+            return false;
+        }
+        for (String each : forgotten) {
+            network.dropLabel(each);
+            network.lacking.remove(each);
+        }
+        network.putLabel(label, settings);
         setDirty();
+        return true;
+    }
+
+    /**
+     * There is no room for what a pad's label would stand for now: the pad keeps its settings and
+     * goes on without the label. Left on, the label would put its old settings back onto the pad
+     * the next time its chunk loads.
+     */
+    private static void leaveLabel(Network network, PadFace face, @Nullable Player source) {
+        forgetLacking(network, face.ref());
+        face.setLabel("");
+        if (source != null) {
+            source.displayClientMessage(Component.translatable(LABELS_FULL_MESSAGE).withStyle(ChatFormatting.RED), true);
+        }
     }
 
     /** A label as stored: trimmed, no formatting codes, at most {@link #MAX_LABEL_LENGTH} characters. */
@@ -1249,7 +1336,7 @@ public class LinkNetworkManager extends SavedData {
      * and such a pad changed by hand takes no filter off the label: its empty slot is the
      * player's empty inventory, not a choice (Symo's pick of 2026-12-20, "Remember + count").
      * Until then one hand on a pad that lacked the filter blanked it on every pad wearing the
-     * label.
+     * label. Settings the label has no room for go nowhere ({@link #leaveLabel}).
      */
     public PadSnapshot.Applied publish(PadFace face, @Nullable Player source) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
@@ -1270,12 +1357,17 @@ public class LinkNetworkManager extends SavedData {
         } else {
             snapshot = PadSnapshot.labelOf(face);
         }
-        keepLabel(network, label, snapshot.tag());
+        if (!keepLabel(network, label, snapshot.tag())) {
+            leaveLabel(network, face, source);
+            return PadSnapshot.Applied.NONE;
+        }
         noteLacking(network, label, face, snapshot);
         PadSnapshot.Applied applied = PadSnapshot.Applied.NONE;
+        // Read once: every pad wearing it is handed the same Filters.
+        PadSnapshot.Parts parts = face.level() == null ? null : snapshot.parts(face.level().registryAccess());
         for (PadFace peer : new ArrayList<>(loadedPads(network))) {
             if (peer != face && label.equals(peer.label())) {
-                applied = applied.plus(snapshot.applyAsLabel(peer, source));
+                applied = applied.plus(snapshot.applyAsLabel(peer, source, parts));
                 noteLacking(network, label, peer, snapshot);
             }
         }
@@ -1362,7 +1454,7 @@ public class LinkNetworkManager extends SavedData {
      *
      * @param joined whether the paste brought the pad onto this network
      */
-    void pasted(PadFace face, PadSnapshot pasted, boolean joined) {
+    void pasted(PadFace face, PadSnapshot pasted, boolean joined, @Nullable Player source) {
         Network network = face.networkId() == null ? null : networks.get(face.networkId());
         if (network == null) {
             return;
@@ -1375,8 +1467,11 @@ public class LinkNetworkManager extends SavedData {
         CompoundTag stored = network.labels.get(label);
         if (stored == null) {
             PadSnapshot fresh = PadSnapshot.labelOf(face, pasted, pasted.lackedBy(face));
-            keepLabel(network, label, fresh.tag());
-            noteLacking(network, label, face, fresh);
+            if (keepLabel(network, label, fresh.tag())) {
+                noteLacking(network, label, face, fresh);
+            } else {
+                leaveLabel(network, face, source);
+            }
         } else if (joined) {
             adoptLabel(network, face);
         } else {
@@ -1399,6 +1494,7 @@ public class LinkNetworkManager extends SavedData {
         }
         CompoundTag stored = network.labels.get(label);
         if (stored == null) {
+            // No room: it wears a label nobody remembers, and has what it has.
             keepLabel(network, label, PadSnapshot.labelOf(face).tag());
         } else {
             PadSnapshot labelled = new PadSnapshot(stored);
@@ -1673,7 +1769,10 @@ public class LinkNetworkManager extends SavedData {
         int now = server.getTickCount();
         if (network.chunks == null) {
             network.chunks = chunksOf(network);
-        } else if (network.chunksSeenAt != now) {
+            network.chunksStale = false;
+        } else if (network.chunksStale || network.chunksSeenAt != now) {
+            // The old list is looked through first even when it is stale: a chunk that came back in the
+            // tick a pad was laid was written down as there, and what was in it heard nothing.
             List<ChunkSeen> moved = network.chunks.stream().filter(ChunkSeen::moved).toList();
             if (!moved.isEmpty()) {
                 network.changed();
@@ -1688,7 +1787,10 @@ public class LinkNetworkManager extends SavedData {
                     loadedInjectors(network).stream().filter(injector -> back.contains(chunkOf(injector.globalPos()))).toList()
                             .forEach(this::refreshInjector);
                 }
+            }
+            if (network.chunksStale || !moved.isEmpty()) {
                 network.chunks = chunksOf(network);
+                network.chunksStale = false;
             }
         }
         network.chunksSeenAt = now;
@@ -1933,7 +2035,7 @@ public class LinkNetworkManager extends SavedData {
             for (String label : labels.getAllKeys()) {
                 // No label is not a label: nothing is ever stored under the empty string.
                 if (!label.isEmpty()) {
-                    network.labels.put(label, labels.getCompound(label));
+                    network.putLabel(label, labels.getCompound(label));
                 }
             }
             ResourceLocation home = ResourceLocation.tryParse(networkTag.getString(KEY_HOME));

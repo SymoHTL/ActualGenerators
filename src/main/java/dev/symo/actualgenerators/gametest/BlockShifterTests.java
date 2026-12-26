@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.world.LaidByAMachine;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -454,6 +456,33 @@ public final class BlockShifterTests {
                     helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).inputHandler()), 4, "the bricks in its slots");
                     helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler()), 0, "what it took");
                     WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.CLAIMED, "in front of a block that is claimed");
+                })
+                .thenSucceed();
+    }
+
+    /** What its item brings along stays in the item where the claim says no: the diamond does not lie about too. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aFullChestItsPlacerMayNotSetSpillsNothing(GameTestHelper helper) {
+        List<Runnable> over = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    ServerPlayer placer = LogicPadTests.testPlayer(helper, "shifter-chest");
+                    set(WorldMachineRigs.placedBy(helper, placer, ModBlocks.BLOCK_SHIFTER.get(), FLOOR, BlockShifterBlockEntity.class),
+                            "place", 1, Blocks.CHEST);
+                    ItemStack chest = new ItemStack(Items.CHEST);
+                    chest.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND))));
+                    shifter(helper).inputHandler().insertItem(0, chest, false);
+                    over.add(WorldMachineRigs.onPlace(helper, placer, SPOT, event -> event.setCanceled(true)));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    over.forEach(Runnable::run);
+                    helper.assertBlockPresent(Blocks.AIR, SPOT);
+                    helper.assertValueEqual(helper.getEntities(net.minecraft.world.entity.EntityType.ITEM, SPOT, 6).stream()
+                            .map(item -> item.getItem().toString()).toList(), List.of(), "what lies about");
+                    ItemStack chest = shifter(helper).inputHandler().getStackInSlot(0);
+                    helper.assertValueEqual(chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyOne().getItem(),
+                            Items.DIAMOND, "what the chest in its slot holds");
                 })
                 .thenSucceed();
     }

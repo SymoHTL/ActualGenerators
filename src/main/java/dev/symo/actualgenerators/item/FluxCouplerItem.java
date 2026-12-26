@@ -272,6 +272,10 @@ public class FluxCouplerItem extends Item {
             if (stack.isEmpty() || stack == coupler || stack.getItem() instanceof FluxCrystalItem) {
                 continue;
             }
+            // A stack of batteries tells what one of them takes, and charges every one for that.
+            if (stack.getCount() != 1) {
+                continue;
+            }
             // Nor another working coupler: two of them would spend the rest of the game handing
             // the same charge back and forth. A switched-off one is just a battery, so it counts.
             if (stack.getItem() instanceof FluxCouplerItem && isActive(stack)) {

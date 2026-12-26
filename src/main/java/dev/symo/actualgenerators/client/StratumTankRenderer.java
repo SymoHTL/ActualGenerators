@@ -15,10 +15,12 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.phys.AABB;
@@ -154,8 +156,10 @@ public final class StratumTankRenderer {
         for (int layer = 0; layer < heights.length; layer++) {
             FluidStack fluid = fluids.get(layer);
             IClientFluidTypeExtensions look = IClientFluidTypeExtensions.of(fluid.getFluid());
+            // Another mod's fluid may have no picture of its own; the atlas crashes on null.
+            ResourceLocation still = look.getStillTexture(fluid);
             TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
-                    .apply(look.getStillTexture(fluid));
+                    .apply(still == null ? MissingTextureAtlasSprite.getLocation() : still);
             int color = look.getTintColor(fluid);
             int glow = fluid.getFluidType().getLightLevel(fluid);
             float top = bottom + heights[layer];

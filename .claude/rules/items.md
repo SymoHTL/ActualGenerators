@@ -74,3 +74,9 @@ paths:
 - **An arc of the Caster jumps only to what the Arc Pylon calls a monster** (`ArcPylonBlockEntity.isMonster`), and every
   target is asked for as a sword's is. Gates: `GearTests.anArcJumpsFromMonsterToMonster`,
   `GearTests.aClaimIsAskedForEveryoneAnArcHits`. `knowledge/tools-and-suit.md`.
+- **A tool that breaks more than the block hit asks whether the hit is in reach**: the game's own event comes before
+  its reach check. Gate: `GearTests.aHitFromFarAwayTakesNoNeighbours`.
+- **A list on an item is cut where it is made**, not only where it grows (`Tuning.MOST_KINDS`), or the item throws out
+  whoever is sent it. Gate: `GearTests.aDrillThatKnowsTooManyKindsCanBeSent`.
+- **The Flux Coupler charges single items only**: what one of a stack is given, all of it has. Gate:
+  `FluxCouplerTests.aStackOfBatteriesIsNoGear`.

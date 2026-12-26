@@ -334,12 +334,12 @@ public record PadSnapshot(CompoundTag tag) {
      *                    source may use it
      */
     public Applied applyTo(PadFace face, @Nullable Player source, boolean withNetwork) {
-        return apply(face, source == null ? null : PadSupply.of(source), withNetwork, true);
+        return apply(face, source == null ? null : PadSupply.of(source), withNetwork, true, null);
     }
 
     /** The same, paid from more than what the player carries: a run over many machines ({@link PadRun}). */
     Applied applyTo(PadFace face, PadSupply supply, boolean withNetwork) {
-        return apply(face, supply, withNetwork, true);
+        return apply(face, supply, withNetwork, true, null);
     }
 
     /**
@@ -347,7 +347,12 @@ public record PadSnapshot(CompoundTag tag) {
      * and never an upgrade, whatever this snapshot says of them; the pad stays on its network.
      */
     public Applied applyAsLabel(PadFace face, @Nullable Player source) {
-        return apply(face, source == null ? null : PadSupply.of(source), false, false);
+        return applyAsLabel(face, source, null);
+    }
+
+    /** @param read this snapshot's {@link #parts}, where it goes onto many pads; null to read them here */
+    Applied applyAsLabel(PadFace face, @Nullable Player source, @Nullable Parts read) {
+        return apply(face, source == null ? null : PadSupply.of(source), false, false, read);
     }
 
     /**
@@ -355,7 +360,7 @@ public record PadSnapshot(CompoundTag tag) {
      *               handing its settings to a pad wearing it: a paste carries the upgrades, and
      *               the label it brings is the network's news ({@link LinkNetworkManager#pasted})
      */
-    private Applied apply(PadFace face, @Nullable PadSupply supply, boolean withNetwork, boolean pasted) {
+    private Applied apply(PadFace face, @Nullable PadSupply supply, boolean withNetwork, boolean pasted, @Nullable Parts read) {
         Level level = face.level();
         if (level == null) {
             return Applied.NONE;
@@ -392,7 +397,7 @@ public record PadSnapshot(CompoundTag tag) {
             }
         }
 
-        Parts parts = parts(registries);
+        Parts parts = read == null ? parts(registries) : read;
         int missingFilters = applyFilters(face, supply, parts.filters());
         int missingUpgrades = pasted ? applyUpgrades(face, supply, parts.upgrades()) : 0;
         if (pasted && level instanceof ServerLevel serverLevel) {
@@ -406,7 +411,7 @@ public record PadSnapshot(CompoundTag tag) {
                 manager.join(face, wanted, source);
             }
             face.setLabel(label());
-            manager.pasted(face, this, joins && wanted.equals(face.networkId()));
+            manager.pasted(face, this, joins && wanted.equals(face.networkId()), source);
         } else {
             face.setLabel(label());
         }

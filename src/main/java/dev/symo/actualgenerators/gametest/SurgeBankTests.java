@@ -195,6 +195,16 @@ public final class SurgeBankTests {
     /** Shutting a bank's faces takes it out of the pool, which is how a wall gets split up. */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
     public static void aBankWithItsFacesShutKeepsItsChargeToItself(GameTestHelper helper) {
+        apart(helper, BANK);
+    }
+
+    /** The empty one shut and the full one open: the same, for a shut face lets nothing in either. */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aBankWithItsFacesShutIsNotFilledFromBeside(GameTestHelper helper) {
+        apart(helper, NEIGHBOUR);
+    }
+
+    private static void apart(GameTestHelper helper, BlockPos shut) {
         int charge = 1_000_000;
         helper.startSequence()
                 .thenExecute(() -> {
@@ -202,7 +212,7 @@ public final class SurgeBankTests {
                     helper.setBlock(NEIGHBOUR, ModBlocks.SURGE_BANK.get());
                     SurgeBankBlockEntity bank = bank(helper);
                     for (RelativeSide side : RelativeSide.all()) {
-                        bank.sideConfig().set(TransferKind.ENERGY, side, IoMode.DISABLED);
+                        (shut.equals(BANK) ? bank : neighbour(helper)).sideConfig().set(TransferKind.ENERGY, side, IoMode.DISABLED);
                     }
                     bank.energyStorage().setEnergy(charge);
                 })

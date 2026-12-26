@@ -263,7 +263,7 @@ public class ConfigCardItem extends Item {
         int walked = 0;
         while (!queue.isEmpty() && walked++ < FLOOD_LIMIT) {
             BlockPos at = queue.poll();
-            if (!(level.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock)) {
+            if (!level.isLoaded(at) || !(level.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock)) {
                 continue;
             }
             PadFace pad = padBlock.face(face);

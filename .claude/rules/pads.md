@@ -186,3 +186,8 @@ HAZARD: the tests among the pack's real mods run only with `-Pcompat`, by hand; 
 `CompatTests`, `FtbChunksClaimTests`, `MekanismChemicalTests`, `ForeignStructureTests`,
 `ModernIndustrializationTests`, `DraconicEvolutionTests`, `EmpowererTests`, `SystemStoreCompatTests`, `BuildersToolTests`, `WrenchTests`. A CI job with `-Pcompat` would be the
 gate.
+- **A pad's window belongs to the pad object it was opened on**: data loaded into the block makes new pads, and the
+  old one's slots would give their upgrades twice. Gate:
+  `PadHardeningTests.aWindowClosesOverAPadThatWasMadeAnew`.
+- **A name of another mod's thing is asked for in a `try`** (`ThingNames.read`): one only a client can say is no name,
+  not the end of the send. Gate: `HardeningTests.aThingThatCanNotBeNamedIsFoundByItsId`.

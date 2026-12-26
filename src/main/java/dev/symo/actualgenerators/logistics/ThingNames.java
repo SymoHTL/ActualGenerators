@@ -65,7 +65,7 @@ final class ThingNames {
 
     String name() {
         if (nameRead == null) {
-            nameRead = called.get().getString().toLowerCase(Locale.ROOT);
+            nameRead = read(called);
         }
         return nameRead;
     }
@@ -86,7 +86,7 @@ final class ThingNames {
         List<String> lines = new ArrayList<>();
         PotionContents potion = stack.get(DataComponents.POTION_CONTENTS);
         if (potion != null) {
-            potion.getAllEffects().forEach(effect -> add(lines, effect.getEffect().value().getDisplayName()));
+            potion.getAllEffects().forEach(effect -> lines.add(read(() -> effect.getEffect().value().getDisplayName())));
         }
         for (TypedDataComponent<?> component : stack.getComponents()) {
             if (component.value() instanceof TooltipProvider tooltip) {
@@ -99,6 +99,15 @@ final class ThingNames {
             }
         }
         return lines;
+    }
+
+    private static String read(Supplier<Component> called) {
+        try {
+            return called.get().getString().toLowerCase(Locale.ROOT);
+        } catch (RuntimeException | LinkageError notOnAServer) {
+            // Another mod's item that can only be named on a client: no name pattern finds it by its name.
+            return "";
+        }
     }
 
     private static void add(List<String> lines, Component line) {

@@ -1,29 +1,27 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.NotSaved;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
-import net.minecraft.core.SectionPos;
-import java.util.List;
-import java.util.ArrayList;
-import java.util.stream.Stream;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
+import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModSounds;
+import com.google.common.math.LongMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +36,10 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Taps the heat pockets under its plate of Geothermal Casing, laid on the ground.
@@ -298,8 +300,8 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         long remaining = 0;
         long capacity = 0;
         for (ChunkPos chunk : chunks) {
-            remaining += pockets.remaining(level, chunk, now);
-            capacity += pockets.capacity(level, chunk);
+            remaining = LongMath.saturatedAdd(remaining, pockets.remaining(level, chunk, now));
+            capacity = LongMath.saturatedAdd(capacity, pockets.capacity(level, chunk));
         }
         pocketRemaining = remaining;
         pocketCapacity = capacity;

@@ -108,3 +108,5 @@ it is, and `stillValid` asks the very block it was opened on (`isRemoved`). Gate
   `PadWindowTests.theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress`.
 - The Guide tab is there only with GuideME (`GuideCompat`). Gate:
   `PadWindowTests.theGuideTabOpensAPageTheGuideHas`.
+- **What a window writes on the client before the server has answered is taken back when the server turns it down**
+  (`FilterMenu.refused`: the window is sent again, once a tick). Gate: `FromClientTests.anEntryTurnedDownIsNotShownAsKept`.

@@ -552,6 +552,7 @@
   "gui.actualgenerators.link.label.none.short": "No labels yet",
   "gui.actualgenerators.link.label.pull": "Take its settings",
   "gui.actualgenerators.link.label.push": "Push mine to it",
+  "gui.actualgenerators.link.labels_full": "The filters under your labels are too big: this pad no longer wears its label",
   "gui.actualgenerators.link.network.afar.hint": "Left: back to the overview · Right: leave it",
   "gui.actualgenerators.link.network.hint": "Left: pick a network · Right: leave it",
   "gui.actualgenerators.link.no_access": "Not yours: the owner has not invited you",

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -49,6 +50,8 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BundleContents;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
@@ -384,11 +387,57 @@ public class StoreTests {
         helper.assertTrue(full.has(ModDataComponents.CRATE.get()), "the thousand cobblestone left in the Crate: " + full);
         CrateBlockEntity other = StoreRigs.crate(helper, SPOT, ItemStack.EMPTY, 0);
         helper.assertValueEqual(other.insert(full, 1, false), 0, "full Crates another Crate takes");
+        ItemStack box = new ItemStack(Items.SHULKER_BOX);
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIRT), full)));
+        ItemStack bundle = new ItemStack(Items.BUNDLE);
+        bundle.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(box)));
+        helper.assertValueEqual(other.insert(box, 1, true), 0, "shulker boxes with a full Crate in them another Crate takes");
+        helper.assertValueEqual(other.insert(bundle, 1, true), 0, "bundles with such a box in them it takes");
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIRT))));
+        helper.assertValueEqual(other.insert(box, 1, true), 1, "shulker boxes of dirt it takes");
         player.setItemInHand(InteractionHand.MAIN_HAND, full);
         LogicPadTests.rightClick(helper, player, SPOT, false);
         helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the full Crate is still in the hand");
         helper.assertValueEqual(LogicPadTests.heard(player).getLast(), "message.actualgenerators.crate.no_filled_ones", "and the player is told why");
         helper.assertValueEqual(other.insert(ModBlocks.CRATE.toStack(), 1, false), 1, "empty ones it does");
+        helper.succeed();
+    }
+
+    /**
+     * What a Crate's item holds stands on it once: as the form it is counted in and the form it is shown
+     * in it would be there twice, and four times on a Crate in a box in a Crate.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aCratesItemNamesWhatItHoldsOnce(GameTestHelper helper) {
+        String name = "n".repeat(500);
+        ItemStack paper = new ItemStack(Items.PAPER);
+        paper.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        var registries = helper.getLevel().registryAccess();
+        var ops = registries.createSerializationContext(net.minecraft.nbt.NbtOps.INSTANCE);
+        for (CrateContents held : List.of(new CrateContents(paper, 5, paper.copy(), 1),
+                new CrateContents(new ItemStack(Items.IRON_NUGGET), 90, new ItemStack(Items.IRON_INGOT), 9))) {
+            var saved = CrateContents.CODEC.encodeStart(ops, held).getOrThrow();
+            RegistryFriendlyByteBuf sent = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+            CrateContents.STREAM_CODEC.encode(sent, held);
+            helper.assertTrue(saved.toString().split(name, -1).length <= 2 && sent.readableBytes() < 2 * name.length(),
+                    "what is in a Crate is written once, but the save says " + (saved.toString().split(name, -1).length - 1)
+                            + " times and a client is sent " + sent.readableBytes() + " bytes");
+            for (CrateContents read : List.of(CrateContents.CODEC.parse(ops, saved).getOrThrow(), CrateContents.STREAM_CODEC.decode(sent))) {
+                helper.assertTrue(read.equals(held) && ItemStack.isSameItemSameComponents(read.shown(), held.shown())
+                        && read.each() == held.each(), "and reads as it was: " + read + " of " + held);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** One fluid named twice on an item, more of it than a number holds: the tank has as much as it can say. */
+    @GameTest(template = PLATFORM)
+    public static void aTankNeverHoldsLessThanNothing(GameTestHelper helper) {
+        LayeredTank tank = new LayeredTank(() -> 1_000, () -> 4, () -> {
+        });
+        tank.set(List.of(new FluidStack(Fluids.WATER, 2_000_000_000), new FluidStack(Fluids.WATER, 2_000_000_000)));
+        helper.assertValueEqual(tank.fluids().getFirst().getAmount(), Integer.MAX_VALUE, "water in it");
+        tank.save(helper.getLevel().registryAccess());
         helper.succeed();
     }
 
@@ -723,12 +772,17 @@ public class StoreTests {
         player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
         List<String> wrong = new ArrayList<>();
         int kinds = 0;
+        int wrenched = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             if (!(entry.get() instanceof KeepsContents keeper)) {
                 continue;
             }
             kinds++;
-            for (boolean full : new boolean[] {false, true}) {
+            // Two ways to take one down: by breaking it, and with the wrench, which picks up machines.
+            for (int way = 0; way < (keeper instanceof MachineBlock ? 4 : 2); way++) {
+                boolean full = way % 2 == 1;
+                boolean wrench = way >= 2;
+                wrenched += wrench && full ? 1 : 0;
                 helper.setBlock(SPOT, entry.get());
                 if (full) {
                     switch (helper.getBlockEntity(SPOT)) {
@@ -750,19 +804,29 @@ public class StoreTests {
                     }
                 }
                 player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-                player.gameMode.destroyBlock(helper.absolutePos(SPOT));
+                if (wrench) {
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+                    LogicPadTests.rightClick(helper, player, SPOT, true);
+                    player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                } else {
+                    player.gameMode.destroyBlock(helper.absolutePos(SPOT));
+                }
                 helper.assertBlockPresent(Blocks.AIR, SPOT);
                 List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(SPOT)).inflate(1.5));
-                boolean kept = dropped.size() == 1 && KeepsContents.holds(dropped.getFirst().getItem());
-                if (full ? !kept : !dropped.isEmpty()) {
-                    wrong.add(entry.getId().getPath() + (full ? " with something in it" : " with nothing in it") + " left "
-                            + dropped.stream().map(item -> item.getItem().toString()).toList());
+                List<ItemStack> got = new ArrayList<>(dropped.stream().map(ItemEntity::getItem).toList());
+                player.getInventory().items.stream().filter(stack -> !stack.isEmpty()).forEach(got::add);
+                boolean kept = got.size() == 1 && KeepsContents.holds(got.getFirst());
+                if (full ? !kept : !got.isEmpty()) {
+                    wrong.add(entry.getId().getPath() + (full ? " with something in it" : " with nothing in it")
+                            + (wrench ? " under the wrench" : "") + " left " + got);
                 }
                 dropped.forEach(ItemEntity::discard);
+                player.getInventory().clearContent();
             }
         }
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
         helper.assertValueEqual(kinds, 4, "blocks of the mod that keep things on their item");
+        helper.assertValueEqual(wrenched, 2, "of those the wrench picks up");
         helper.succeed();
     }
 

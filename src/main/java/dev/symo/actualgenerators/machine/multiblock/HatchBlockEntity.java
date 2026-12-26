@@ -21,6 +21,7 @@ import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.world.MachineTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -145,27 +146,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
                 return lets(stack);
             }
         };
-        // The capacity is read fresh on every fill: FluidTank.fill reads the field, never getCapacity().
-        tank = new FluidTank(1) {
-            @Override
-            public int getCapacity() {
-                return tankCapacity();
-            }
-
+        tank = new MachineTank(this::tankCapacity, this::contentsChanged) {
             @Override
             public boolean isFluidValid(FluidStack stack) {
                 return lets(stack);
-            }
-
-            @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                setCapacity(tankCapacity());
-                return super.fill(resource, action);
-            }
-
-            @Override
-            protected void onContentsChanged() {
-                contentsChanged();
             }
         };
     }
@@ -274,6 +258,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         // The faces looking into the box are blocked now, and open again when it comes apart.
         invalidateCapabilities();
+    }
+
+    boolean worksFor(BlockPos controller) {
+        return controller.equals(controllerPos);
     }
 
     void detach(BlockPos controller) {

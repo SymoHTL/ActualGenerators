@@ -162,7 +162,9 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
             if (!sideConfig.get(TransferKind.ENERGY, facing, side).isActive()) {
                 continue;
             }
-            if (level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour) {
+            // Both faces: a bank whose own is shut is out of the pool, whoever is the fuller.
+            if (level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour
+                    && neighbour.sideConfig.get(TransferKind.ENERGY, neighbour.facing(neighbour.getBlockState()), side.getOpposite()).isActive()) {
                 share(neighbour);
             }
         }

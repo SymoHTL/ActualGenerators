@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
@@ -304,6 +305,19 @@ public final class FluxCouplerTests {
             }
         }
         return found;
+    }
+
+    /** What one battery of a stack is given, every one of it has: a stack is left alone. */
+    @GameTest(template = EMPTY)
+    public static void aStackOfBatteriesIsNoGear(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        for (int count : new int[] {1, 16}) {
+            ItemStack cells = ForeignInventories.Cell.of(0, count);
+            player.getInventory().setItem(3, cells);
+            helper.assertValueEqual(FluxCouplerItem.chargeableGear(player, ItemStack.EMPTY).contains(cells), count == 1,
+                    "whether " + count + " batteries in one slot are charged");
+        }
+        helper.succeed();
     }
 
     /**
