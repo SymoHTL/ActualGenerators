@@ -291,6 +291,10 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     }
 
     private boolean floorStands(ServerLevel level, int size) {
+        BlockPos[] box = bounds(size, 0, 0);
+        if (!isThere(level, box[0], box[1])) {
+            return false;
+        }
         TeslaShape.Layout layout = TeslaShape.layout(size);
         Direction facing = facing(getBlockState());
         BlockPos centre = floorCentre(layout);
@@ -299,9 +303,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             cursor.set(centre).move(TeslaShape.rotate(TeslaShape.keyX(cell), TeslaShape.keyZ(cell), facing));
             if (cursor.equals(worldPosition)) {
                 continue;
-            }
-            if (!level.isLoaded(cursor)) {
-                return false;
             }
             BlockState state = level.getBlockState(cursor);
             if (!state.is(ModBlocks.POLYMER_DECKING.get()) && !(state.getBlock() instanceof HatchBlock)) {

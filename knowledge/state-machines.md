@@ -41,6 +41,28 @@ a block entity with a job that lasts longer than a tick: what it is doing, why i
 | All four of the world | a chunk with three refusals was left alone as long as any new one came | each chunk is counted from the refusals that still stand |
 | Surge Bank | two banks side by side level out all the time, and each took that for use: neither ever leaked | use is told on from bank to bank, levelling is no use |
 
+## The multiblocks
+
+A box, its hatches and its lot are three states that end each other: a box that no longer stands lets its hatches go, and a
+lot goes on when a box stands again.
+
+| Where | What was wrong | Now |
+|---|---|---|
+| Looking for the box | only casings, hatches and a neighbour turned to air told the controller: an array whose copper core was laid last, or a furnace whose middle was dug out from afar, never stood | the controller remembers the one place that kept it from standing and is told of a change there |
+| Build | a press with nothing left to lay did nothing | it looks again |
+| A half taken down | the box half down went on being remembered after its last wall was dug out by hand: the controller could not be turned for good | asked of the blocks, not of the memory |
+| Loading | a CONTROL hatch in a chunk that came later was not read until its signal changed | read at every look |
+| Loading | a place in a chunk that is only in memory was read, filled and emptied; what went there could be lost or doubled | left alone, and the look made up for once the chunk is back |
+| Loading | a box at the edge of what is loaded was looked for in the chunk next door, which the server read or made on the spot | the count ends at the edge |
+| A controller moved by another mod | it stood at once, for the box at its old place | a box that does not hold the controller is dropped |
+| A lot | begun in a large box and finished in a small one it cost more a tick than the buffer holds: it stood still for good | the buffer is as large as the lot needs until that ends |
+| A lot | two results were promised the same empty slot; the second had no room when the lot was done | room is counted for all results together (`HatchItemView.roomFor`) |
+| Hatch, Crate | what a store gave beyond what was asked and found no room was gone | it goes back where it came from (`Movers.pullSlot`) |
+| Hologram | one of a resize that only adds went on being drawn after it was built | gone when another box stands. HAZARD: client only, no gate |
+
+What a hatch view counts is walked hatch by hatch, not slot by slot from the first (`HatchItemView.handlers`): with h hatches
+of s slots that is h x s steps a count where it was up to h x h x s.
+
 ## What they share
 
 - `MachineBlockEntity`: `mayRun()` (redstone), `slots(count, takes)`, `loadSlots`, `spillAll`, `contentsChanged()`.
@@ -49,6 +71,11 @@ a block entity with a job that lasts longer than a tick: what it is doing, why i
 - `SearchingMachineBlockEntity.whyNotTake`: may this block be taken, asked in one order by all four.
 - `processing/ItemLot` and `processing/LotMachineBlockEntity`: a multiblock that takes a lot whole, works it and owes its
   products.
+- `machine/LiveChunks`: `isThere`, `entityAt`, `isThereBetween`: is this place in a chunk that is really there.
+- `machine/AreaWatch.Watch`: one box of the world a machine is told about; the searching machines and the controllers use it.
+- `machine/Largest.thatFits`: the largest number that still fits, by halving.
+- `machine/Movers.pullSlot`: takes from a foreign slot what goes in, and puts back what did not.
+- `MultiblockControllerBlockEntity.run`: how far a row of one kind goes on, for every shape's `locate`.
 
 Looked at and left: a Spawner Siphon held by redstone keeps its share of the spawner. Giving the share up would let a
 redstone clock have one spawner pay two siphons in full.

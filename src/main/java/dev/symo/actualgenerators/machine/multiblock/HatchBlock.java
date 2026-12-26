@@ -207,7 +207,6 @@ public class HatchBlock extends BaseEntityBlock {
                                    BlockPos neighbourPos,
                                    boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
-        MultiblockControllerBlockEntity.besideShellChanged(level, neighbourPos);
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch)) {
             return;
         }

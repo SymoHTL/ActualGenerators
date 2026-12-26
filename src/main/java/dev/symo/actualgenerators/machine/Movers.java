@@ -61,29 +61,38 @@ public final class Movers {
     public static boolean pullItems(IItemHandler into, IItemHandler from) {
         boolean moved = false;
         for (int slot = 0; slot < from.getSlots(); slot++) {
-            for (int ask = 0; ask < ASKS_PER_SLOT; ask++) {
-                ItemStack extractable = from.extractItem(slot, Integer.MAX_VALUE, true);
-                if (extractable.isEmpty()) {
-                    break;
-                }
-                ItemStack leftover = ItemHandlerHelper.insertItem(into, extractable, true);
-                int movable = extractable.getCount() - leftover.getCount();
-                if (movable <= 0) {
-                    break;
-                }
-                ItemStack taken = from.extractItem(slot, movable, false);
-                if (taken.isEmpty()) {
-                    break;
-                }
-                // What did not go in after all goes back where it was.
-                ItemStack rest = ItemHandlerHelper.insertItem(into, taken, false);
-                if (!rest.isEmpty()) {
-                    ItemHandlerHelper.insertItem(from, rest, false);
-                }
-                moved |= rest.getCount() < taken.getCount();
-                if (!leftover.isEmpty() || !rest.isEmpty() || taken.getCount() < movable) {
-                    break;
-                }
+            moved |= pullSlot(from, slot, Long.MAX_VALUE, (stack, simulate) -> ItemHandlerHelper.insertItem(into, stack, simulate)) > 0;
+        }
+        return moved;
+    }
+
+    /** Where what a slot gives is laid: what did not go in comes back. */
+    public interface Into {
+        ItemStack lay(ItemStack stack, boolean simulate);
+    }
+
+    /**
+     * Up to {@code want} items out of one slot of another inventory, the room for them asked first and the
+     * slot asked again while all it gave went in ({@link #ASKS_PER_SLOT}). Another mod's slot may
+     * give more than it was asked for: what did not go in after all goes back. How many it moved.
+     */
+    public static long pullSlot(IItemHandler from, int slot, long want, Into into) {
+        long moved = 0;
+        for (int ask = 0; ask < ASKS_PER_SLOT && moved < want; ask++) {
+            ItemStack offered = from.extractItem(slot, offerable(want - moved), true);
+            int room = offered.isEmpty() ? 0 : offered.getCount() - into.lay(offered, true).getCount();
+            ItemStack taken = room <= 0 ? ItemStack.EMPTY : from.extractItem(slot, room, false);
+            if (taken.isEmpty()) {
+                break;
+            }
+            int got = taken.getCount();
+            ItemStack rest = into.lay(taken, false);
+            if (!rest.isEmpty()) {
+                ItemHandlerHelper.insertItem(from, rest, false);
+            }
+            moved += got - rest.getCount();
+            if (room < offered.getCount() || got < room || !rest.isEmpty()) {
+                break;
             }
         }
         return moved;

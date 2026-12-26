@@ -48,9 +48,14 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   2026-12-23), a ring's too. The one exception is the Geothermal Fissure Tap, in the middle of its cap's
   front side: in the plate's edge it is in its own way when the plate is resized (Symo, 2026-12-24). Gate:
   `MultiblockPlanTests.everyControllerIsInTheMiddleOfTheFrontOfTheLowestCourse` (walks `MultiblockPlan.all`).
-- **Never polled.** `revalidate` is a flag set by `shellChanged`, `besideShellChanged` and a chunk load. A
-  look walks the SHAPE, not the box. Gate:
-  `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`.
+- **Never polled.** A look is owed after `shellChanged`, a chunk load, and a change `AreaWatch` tells of: anywhere in a
+  standing box, or at the one place that kept a box from standing (`Lack`). It walks the SHAPE, not the box. Gates:
+  `TeslaArrayTests.aLookAtAStandingArrayWalksItsShapeNotItsBox`, `MultiblockStateTests.anArrayWhoseCoreIsLaidLastStands`,
+  `aBoxStandsOnceItsMiddleIsDugOut`.
+- **A place whose chunk is not there is left alone, never read as empty and never loaded** (`LiveChunks`, `isThere`): a
+  `locate` counts through `run`, a hatch or Crate is reached through `LiveChunks.entityAt`, and a look that met such a
+  chunk is made up for (`lookOwed`). Gates: `HardeningTests.aBoxAtTheEdgeOfWhatIsLoadedLoadsNothing`,
+  `MultiblockStateTests.aLookPutOffForAChunkIsMadeUpForOnceItIsBack`, `aHatchThatOnlyStaysInMemoryGivesAndTakesNothing`.
 - **What stands goes on standing while it is whole, and grows with what is laid beside it** (`watches`,
   `validate`, `standsBetween`). Gates: `MultiblockPlanTests.theShoppingListIsWhatBuildTakes`,
   `GeothermalTapTests.aStandingTapGrowsWithAPlateWidenedByHand`.
@@ -210,7 +215,7 @@ per machine (named below). `.claude/rules/machines.md` applies to controllers to
   `aControllerBrokenAndPlacedBackSeedsNoSooner`, and `EnergyBalanceTests.teslaArrayStormRate`.
 - **A hatch in a wall two boxes share works for one of them**, and goes on doing so while that one stands
   (`worksForAnother`): the other counts, serves and reads it nowhere (`ownHatch`). A box taken down has the boxes that
-  share its walls look again (`neighboursLookAgain`). Gate:
+  share its walls look again (`lookAgain`). Gate:
   `HardeningTests.aHatchInASharedWallGoesOnForTheOther`.
 - **Ore shares out of the config are scaled to at most 1,000** (`ChunkOres.scaled`), for they are laid out in a list.
   Gate: `HardeningTests.oreSharesOfAnySizeFitTheList`.

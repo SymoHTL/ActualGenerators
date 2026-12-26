@@ -2,15 +2,18 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchFluidView;
-import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
+import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -30,8 +33,6 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
-import dev.symo.actualgenerators.registry.ModDataComponents;
-import dev.symo.actualgenerators.registry.ModSounds;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import org.jetbrains.annotations.Nullable;
@@ -312,7 +313,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         Halt why = null;
         for (RecipeHolder<ChemicalRecipe> holder : matches) {
             ChemicalRecipe recipe = holder.value();
-            int batch = ItemLot.roomFor(outputItems(), recipe.results(),
+            int batch = outputItems().roomFor(recipe.results(),
                     Math.min(maxBatch(), input.coverage(recipe.ingredients(), recipe.fluidIngredients())));
             batch = Math.min(batch, fluidRoom(outputTanks(), recipe.fluidResults(), batch));
             if (batch <= 0) {
@@ -379,20 +380,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
      * result is placed together, so two results never count the same empty tank twice.
      */
     public static int fluidRoom(IFluidHandler tanks, List<FluidStack> perOperation, int upTo) {
-        if (perOperation.isEmpty() || upTo <= 0) {
-            return upTo;
-        }
-        int low = 0;
-        int high = upTo;
-        while (low < high) {
-            int mid = low + (high - low + 1) / 2;
-            if (fits(tanks, perOperation, mid)) {
-                low = mid;
-            } else {
-                high = mid - 1;
-            }
-        }
-        return low;
+        return perOperation.isEmpty() ? upTo : Largest.thatFits(upTo, times -> fits(tanks, perOperation, times));
     }
 
     private static boolean fits(IFluidHandler tanks, List<FluidStack> perOperation, int times) {
@@ -574,13 +562,14 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        // Before the chassis loads: it sizes the buffer, and a lot of a larger box needs a larger one.
+        lot = tag.getInt(KEY_LOT);
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
         readFluids(tag.getList(KEY_PENDING_FLUIDS, Tag.TAG_COMPOUND), registries, pendingFluids);
         readFluids(tag.getList(KEY_CHARGE_FLUIDS, Tag.TAG_COMPOUND), registries, chargeFluids);
         readFluids(tag.getList(KEY_CARRIED, Tag.TAG_COMPOUND), registries, carried);
         progress = tag.getInt(KEY_PROGRESS);
-        lot = tag.getInt(KEY_LOT);
         lotTicks = tag.getInt(KEY_LOT_TICKS);
         // A lot saved before there was a rate ran at its recipe's.
         rateUp = Math.max(1, tag.getInt(KEY_RATE_UP));

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
@@ -14,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -28,7 +30,7 @@ import java.util.function.Consumer;
  * them whatever happens to the walls; the controller counts them and holds nothing.
  */
 public class DepotBlockEntity extends StoreBlockEntity {
-    private final DepotStock stock = new DepotStock(this::eachCrate, this::getLevel, this::stockChanged);
+    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksThere, this::getLevel, this::stockChanged);
     /** Goes up with every change: what a window compares to know that its list is old. */
     @dev.symo.actualgenerators.machine.NotSaved("a counter for open windows: starts again with the world")
     private int changes;
@@ -72,10 +74,27 @@ public class DepotBlockEntity extends StoreBlockEntity {
             return;
         }
         for (BlockPos pos : inside()) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof CrateBlockEntity crate) {
+            CrateBlockEntity crate = LiveChunks.entityAt(level, pos, CrateBlockEntity.class);
+            if (crate != null) {
                 to.accept(crate);
             }
         }
+    }
+
+    /** Which of the box's chunks are there, one bit each. One that only stays in memory goes and comes back without a word. */
+    private long chunksThere() {
+        Structure box = structure();
+        if (box == null || !(level instanceof ServerLevel server)) {
+            return 0;
+        }
+        long there = 0;
+        ChunkPos last = new ChunkPos(box.max());
+        for (int x = new ChunkPos(box.min()).x; x <= last.x; x++) {
+            for (int z = new ChunkPos(box.min()).z; z <= last.z; z++) {
+                there = there << 1 | (LiveChunks.isThere(server, x, z) ? 1 : 0);
+            }
+        }
+        return there;
     }
 
     @Override

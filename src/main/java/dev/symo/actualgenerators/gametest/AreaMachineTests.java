@@ -8,7 +8,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.AreaMachineBlock;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
-import dev.symo.actualgenerators.world.AreaWatch;
+import dev.symo.actualgenerators.machine.AreaWatch;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
 import dev.symo.actualgenerators.world.SearchingMachineBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;

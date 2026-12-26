@@ -620,4 +620,30 @@ public final class BuildInterruptionTests {
             throw new GameTestAssertException("the rig: the controller's window does not answer button " + button);
         }
     }
+
+    /** Dug out by hand instead of by the next press, the old walls went on holding the controller to its front. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aControllerWhoseOldWallsWereDugOutByHandIsTurned(GameTestHelper helper) {
+        ServerPlayer player = builder(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
+        helper.startSequence()
+                .thenExecute(() -> layOut(helper, Job.COMING_DOWN, player))
+                .thenExecuteAfter(5, () -> begin(helper, Job.COMING_DOWN, player))
+                .thenExecuteAfter(Job.COMING_DOWN.ticksIn, () -> {
+                    pressTheTab(helper, player);
+                    helper.assertTrue(!AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isBuilding() && standing(helper) > 0,
+                            "the rig: half of the old walls are up");
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER.offset(-1, 0, 0), CORNER.offset(3, AnnihilationFurnaceTests.HEIGHT - 1, 4))) {
+                        if (!pos.equals(CONTROLLER)) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                    }
+                })
+                .thenExecuteAfter(3, () -> {
+                    LogicPadTests.rightClick(helper, player, CONTROLLER, false);
+                    helper.assertValueEqual(helper.getBlockState(CONTROLLER).getValue(MultiblockControllerBlock.FACING), Direction.EAST,
+                            "the front after a click of the wrench, with none of the old walls left");
+                })
+                .thenSucceed();
+    }
 }

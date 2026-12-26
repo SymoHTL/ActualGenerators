@@ -269,7 +269,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
                 }
                 continue;
             }
-            int batch = ItemLot.roomFor(outputItems(), recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
+            int batch = outputItems().roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 // A recipe it could run, had it room, says more than one it is too cold for.
                 if (why == null || why == Halt.TOO_COLD) {
@@ -334,11 +334,12 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        // Before the chassis loads: it sizes the buffer, and a lot of a larger box needs a larger one.
+        lot = tag.getInt(KEY_LOT);
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
         lotHeat = tag.getInt(KEY_LOT_HEAT);
         progress = tag.getInt(KEY_PROGRESS);
-        lot = tag.getInt(KEY_LOT);
         lotTicks = tag.getInt(KEY_LOT_TICKS);
         heat = tag.getInt(KEY_HEAT);
     }

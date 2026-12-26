@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.Movers;
 import net.minecraft.server.level.ServerLevel;
@@ -313,23 +314,7 @@ public final class HatchIntake {
             for (int slot = 0; slot < hatch.getSlots(); slot++) {
                 room += hatch.getSlotLimit(slot);
             }
-            most = Math.min(most, room / perRecipe);
-            long times = most;
-            if (!fits(times)) {
-                // Fitting is monotone (a bigger multiple places everything a smaller one did and
-                // more), so the largest that fits is found by halving.
-                long can = 0;
-                long cannot = most;
-                while (cannot - can > 1) {
-                    long middle = (can + cannot) >>> 1;
-                    if (fits(middle)) {
-                        can = middle;
-                    } else {
-                        cannot = middle;
-                    }
-                }
-                times = can;
-            }
+            int times = Largest.thatFits((int) Math.min(Integer.MAX_VALUE, Math.min(most, room / perRecipe)), this::fits);
             if (times <= 0) {
                 return false;
             }
@@ -366,7 +351,7 @@ public final class HatchIntake {
          * model of the hatch the way {@link #place} lays them, the slots holding the item first,
          * then empty ones, {@link #keep} of them left over.
          */
-        private boolean fits(long times) {
+        private boolean fits(int times) {
             int slots = hatch.getSlots();
             ItemStack[] kind = new ItemStack[slots];
             long[] amount = new long[slots];
@@ -462,29 +447,8 @@ public final class HatchIntake {
      * out of {@code budget}. What it moved.
      */
     private static long move(MachineItemHandler hatch, IItemHandler store, int slot, long want, int[] budget) {
-        long moved = 0;
-        for (int ask = 0; ask < Movers.ASKS_PER_SLOT && moved < want; ask++) {
-            ItemStack offered = store.extractItem(slot, Movers.offerable(want - moved), true);
-            if (offered.isEmpty()) {
-                break;
-            }
-            ItemStack left = place(hatch, offered, budget[0], true, null);
-            int movable = offered.getCount() - left.getCount();
-            if (movable <= 0) {
-                break;
-            }
-            ItemStack taken = store.extractItem(slot, movable, false);
-            if (taken.isEmpty()) {
-                break;
-            }
-            int got = taken.getCount();
-            place(hatch, taken, budget[0], false, budget);
-            moved += got;
-            if (!left.isEmpty() || got < movable) {
-                break;
-            }
-        }
-        return moved;
+        return Movers.pullSlot(store, slot, want,
+                (stack, simulate) -> place(hatch, stack, budget[0], simulate, simulate ? null : budget));
     }
 
     /**

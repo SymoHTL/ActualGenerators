@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.AreaWatch;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
@@ -44,7 +45,7 @@ import java.util.function.LongSupplier;
  * up and paid for, and what turned out to be gone by then is left out. One that finds no room for
  * what it yields waits asleep and goes on with the next free slot.
  */
-public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity {
+public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity implements AreaWatch.Watcher {
     private static final String KEY_JOB = "Job";
     private static final String KEY_BATCH = "Batch";
     private static final String KEY_PROGRESS = "Progress";
@@ -92,7 +93,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     @NotSaved("a claim is asked again after a load")
     private final RefusedPlaces refused = new RefusedPlaces();
     @NotSaved("told to AreaWatch again on the first tick after a load")
-    private @Nullable BoundingBox watched;
+    private final AreaWatch.Watch watch = new AreaWatch.Watch(this);
 
     protected SearchingMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacity,
                                           IntSupplier transferRate, SideConfig sides, int outputSlots, boolean hasTank) {
@@ -361,13 +362,10 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return A_SECTION + (toX - fromX + 1) * (toZ - fromZ + 1);
     }
 
-    /**
-     * Something at a position of this chunk is another block now, or about to be (no state: a
-     * plant somebody just gave bone meal). Noted and no more: this is the game in the middle of
-     * setting a block, and whether there is work is asked on the machine's own tick.
-     */
-    final void noticed(BlockPos pos, @Nullable BlockState state) {
-        if (watched == null || !watched.isInside(pos) || pos.equals(worldPosition) || state != null && !wanted(state)) {
+    /** Whether there is work at the place is asked on the machine's own tick. */
+    @Override
+    public final void noticed(BlockPos pos, @Nullable BlockState state) {
+        if (!watch.covers(pos) || pos.equals(worldPosition) || state != null && !wanted(state)) {
             return;
         }
         if (found.size() >= MOST_NOTED) {
@@ -381,31 +379,17 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     }
 
     private void watch(ServerLevel level) {
-        BoundingBox now = box();
-        if (now.equals(watched)) {
-            return;
-        }
-        boolean another = watched != null;
-        unwatch();
-        AreaWatch.add(this, level, now);
-        watched = now;
-        if (another) {
+        boolean first = !watch.isOn();
+        if (watch.over(level, box()) && !first) {
             startOver();
         }
-    }
-
-    private void unwatch() {
-        if (watched != null && level != null) {
-            AreaWatch.remove(this, level, watched);
-        }
-        watched = null;
     }
 
     /** Fires for a chunk that unloads as well, and the first tick after it loads watches again. */
     @Override
     public void setRemoved() {
         super.setRemoved();
-        unwatch();
+        watch.stop();
     }
 
     @Override

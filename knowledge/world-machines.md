@@ -21,7 +21,7 @@ rules stand in `.claude/rules/world-machines.md` beside their gates. Package `wo
   machine's `firstArea(front)`.
 - `SearchingMachineBlockEntity`: the three that look for blocks. `ArcPylonBlockEntity` looks for
   mobs and is an `AreaMachineBlockEntity` alone.
-- `AreaWatch`: who watches which chunk. The game tells it of a change through `NeighborNotifyEvent`
+- `machine/AreaWatch`: who watches which chunk (the multiblock controllers use it too). The game tells it of a change through `NeighborNotifyEvent`
   and `CropGrowEvent.Post`, and of bone meal; a change inside a machine's box is one look at one
   position (`noticed`). A change is not looked at in the tick it is told, only noted.
 - `TreeFeller`: a tree from its lowest log up. `ArcPylonBlock`: foot and ball.

@@ -207,11 +207,11 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   reporting hatch beside the controller (or beside a CONTROL hatch) would latch it, the redstone
   lamp lesson again. `MultiblockControllerBlock.neighborChanged` reads `readPower()`, not the
   chassis' own. **"Loaded enough to look" is the STRUCTURE's box, not a square of `reach()`**
-  (`areaLoaded(level, min, max)`, its four horizontal corners; checked on the box `locate` found
+  (`isThere(level, min, max)`, every chunk it reaches into; checked on the box `locate` found
   and, for a standing structure, on its own): the array's reach is thirty-seven, and asking
   whether chunks two over were loaded before looking at a nine-block hexagon under its feet made
   every array gametest flaky. A `locate` that walks far (`TeslaArrayBlockEntity.floorStands`)
-  guards its reads with `level.isLoaded` rather than dragging chunks in. **The hologram is worked out when it
+  guards its reads the same way rather than dragging chunks in. **The hologram is worked out when it
   changes, never per frame** (`MultiblockPreviewRenderer.Picture`; Symo, 2026-09-08: "i have 30
   fps when the preview for max size is rendered ... yes you could jusst turn of the preview but i
   want it performant so you will have to make it performant"). The biggest array is eight thousand
@@ -253,10 +253,10 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `aLookAtAStandingArrayWalksItsShapeNotItsBox` logs the look and the walk behind `[perf]`.
   **Never polled**: `revalidate` is a flag checked in `serverTick`; set by
   `onLoad`, `shellChanged` (casing/hatch/controller placed or broken within reach, via the
-  static per-level `LOADED` map, cleared on `LevelEvent.Unload`), `besideShellChanged`
-  (unformed: a shell block's neighbour turned to air; formed: anything INSIDE the box changed,
-  `Structure.isInside`, which is how a poured floor is re-read; a redstone clock on a casing
-  matches neither and costs nothing) and `ChunkEvent.Load` for a chunk the box reaches into
+  static per-level `LOADED` map, cleared on `LevelEvent.Unload`), by `AreaWatch` (standing:
+  anything in the box changed, which is how a poured floor is re-read; not standing: a change at the
+  one place that kept it from standing, `Lack`; a redstone clock beside a casing is neither and
+  costs nothing) and by `ChunkEvent.Load` for a chunk the box reaches into
   (`MultiblockEvents`). `validate` keeps its state while a chunk in reach is unloaded.
   **`FORMED` is on every shell block** (`MultiblockCasingBlock.FORMED`, the same property on
   hatches and the controller; `markShell` on attach and detach with
@@ -313,7 +313,7 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   `AnnihilationFurnaceTests.aContainerThatMovesNoWholeBucketLeavesAFurnacesFloorAsItWas` and,
   `-Pcompat` only, `MekanismChemicalTests.aGaugeDropperLeavesTheLavaOnAFurnacesFloor`). Until
   2026-12-23 nobody asked: a stranger's bucket took the floor out of a claim that lets everyone
-  use its blocks. The neighbours are told, so the casing's `besideShellChanged` re-reads the heat.
+  use its blocks. The change is told, so the controller re-reads the heat (`AreaWatch`).
   Corium placed on the floor
   stays; it does not cool. Rigs: 3x7x3 is batch 5 over one floor block, 5x7x5 is 45 over nine.
 - **The preview is ghost blocks** (`MultiblockPreviewRenderer.ghost`: the block's own baked model

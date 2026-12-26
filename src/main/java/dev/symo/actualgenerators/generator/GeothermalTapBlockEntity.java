@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -168,9 +169,9 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     protected Stream<BlockPos[]> locate(ServerLevel level) {
         Direction facing = facing(getBlockState());
         Direction right = facing.getClockWise();
-        Block plate = ModBlocks.GEOTHERMAL_CASING.get();
+        Predicate<BlockState> plate = state -> state.is(ModBlocks.GEOTHERMAL_CASING.get());
         BlockPos plateCentre = worldPosition.relative(facing.getOpposite()).below();
-        if (!level.getBlockState(plateCentre).is(plate)) {
+        if (run(level, plateCentre.above(), Direction.DOWN, plate, 1) == 0) {
             return Stream.empty();
         }
         int halfWidth = maxSize(Extent.WIDTH) / 2;
@@ -186,16 +187,6 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         BlockPos near = plateCentre.relative(right.getOpposite(), leftward).relative(facing, forward);
         BlockPos far = plateCentre.relative(right, rightward).relative(facing.getOpposite(), backward).above();
         return Stream.<BlockPos[]>of(corners(near, far));
-    }
-
-    /** How many of {@code block} run on from {@code from} in {@code direction}, up to {@code max}. */
-    private static int run(ServerLevel level, BlockPos from, Direction direction, Block block, int max) {
-        for (int step = 1; step <= max; step++) {
-            if (!level.getBlockState(from.relative(direction, step)).is(block)) {
-                return step - 1;
-            }
-        }
-        return max;
     }
 
     @Override

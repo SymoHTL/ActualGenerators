@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
@@ -272,11 +273,17 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     /** The formed controller this hatch is part of, or null while there is none to be found. */
     public @Nullable MultiblockControllerBlockEntity controller() {
-        if (controllerPos == null || level == null || !level.isLoaded(controllerPos)) {
-            return null;
-        }
-        return level.getBlockEntity(controllerPos) instanceof MultiblockControllerBlockEntity controller
-                && controller.isFormed() ? controller : null;
+        MultiblockControllerBlockEntity controller = controllerPos == null || level == null ? null
+                : LiveChunks.entityAt(level, controllerPos, MultiblockControllerBlockEntity.class);
+        return controller != null && controller.isFormed() ? controller : null;
+    }
+
+    /**
+     * Whether anything may be put into it or taken out of it: it stands, and its chunk is there. What changes
+     * in a chunk that only stays in memory is not saved with it.
+     */
+    boolean isThere() {
+        return !isRemoved() && level != null && LiveChunks.isThere(level, worldPosition);
     }
 
     // ------------------------------------------------------------------ the chassis
@@ -539,29 +546,30 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      * redstone mode, they have the same autoinput/autooutput config like the machines").
      */
     void autoTransfer(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks) {
-        TransferKind kind = transferKind();
         handOver();
-        if (kind == null || !auto()) {
-            return;
-        }
+        throughOpenFaces(level, controller, ticks, false);
+    }
+
+    /** Every face that is open the way the hatch goes, or of those only the ones served every tick; any other leaves that set. */
+    private void throughOpenFaces(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks, boolean onlyServed) {
+        TransferKind kind = transferKind();
         MultiblockControllerBlockEntity.Structure box = controller.structure();
-        if (box == null) {
+        if (kind == null || !auto() || box == null) {
+            perTick.clear();
             return;
         }
         Direction facing = facing();
         boolean inward = direction() == HatchDirection.INPUT;
         for (Direction side : Direction.values()) {
-            if (inStructure(controller, box, worldPosition.relative(side))) {
+            if (onlyServed && !perTick.has(side, !inward)) {
                 continue;
             }
             IoMode mode = sideConfig.get(kind, facing, side);
-            boolean pullHere = inward && mode.canInput();
-            boolean pushHere = !inward && mode.canOutput();
-            if (!pullHere && !pushHere) {
+            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.canInput() : mode.canOutput())) {
                 perTick.drop(side, !inward);
-                continue;
+            } else {
+                through(level, controller, kind, side, inward, ticks);
             }
-            through(level, controller, kind, side, inward, ticks);
         }
     }
 
@@ -659,31 +667,17 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      * faces alone. A face that is shut, looks into the structure or moved nothing leaves the set.
      */
     void everyTick(ServerLevel level, MultiblockControllerBlockEntity controller) {
-        TransferKind kind = transferKind();
-        MultiblockControllerBlockEntity.Structure box = controller.structure();
-        if (kind == null || kind == TransferKind.REDSTONE || !auto() || box == null) {
-            perTick.clear();
-            return;
-        }
-        Direction facing = facing();
-        boolean inward = direction() == HatchDirection.INPUT;
-        for (Direction side : Direction.values()) {
-            if (!perTick.has(side, !inward)) {
-                continue;
-            }
-            IoMode mode = sideConfig.get(kind, facing, side);
-            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.canInput() : mode.canOutput())) {
-                perTick.drop(side, !inward);
-                continue;
-            }
-            through(level, controller, kind, side, inward, 1);
-        }
+        throughOpenFaces(level, controller, 1, true);
     }
 
     private <T> @Nullable T beside(BlockCapability<T, @Nullable Direction> capability,
                                    BlockCapabilityCache<T, @Nullable Direction>[] caches,
                                    ServerLevel level,
                                    Direction side) {
+        if (!LiveChunks.isThere(level, worldPosition.relative(side))) {
+            // The cache goes on answering for a block whose chunk only stays in memory.
+            return null;
+        }
         BlockCapabilityCache<T, @Nullable Direction> cache = caches[side.ordinal()];
         if (cache == null) {
             cache = BlockCapabilityCache.create(capability, level, worldPosition.relative(side), side.getOpposite());

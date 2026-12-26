@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 /**
  * Every Crate of a Depot as one inventory: what its hatches, its front and its window work on.
@@ -57,6 +58,7 @@ public final class DepotStock implements StoreItems {
     }
 
     private final Consumer<Consumer<CrateBlockEntity>> inside;
+    private final LongSupplier chunksThere;
     private final java.util.function.Supplier<@Nullable Level> level;
     private final Runnable onChanged;
 
@@ -69,10 +71,16 @@ public final class DepotStock implements StoreItems {
     /** Game time a kind ran out at, -1 for none: its slots go with the next tick. */
     @NotSaved("a note for the next tick: the first look after a load lists only what there is")
     private long ranOutAt = -1;
+    /** Which of the Depot's chunks were there when the Crates were counted, and when that was last asked. */
+    @NotSaved("counted again by the first look at the inside")
+    private long countedOver;
+    @NotSaved("counted again by the first look at the inside")
+    private long askedAt = -1;
 
-    /** {@code inside} hands every Crate that stands in the Depot and is loaded to whoever asks. */
-    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, java.util.function.Supplier<@Nullable Level> level, Runnable onChanged) {
+    /** {@code inside} hands every Crate that stands in the Depot, in a chunk that is there, to whoever asks. */
+    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksThere, java.util.function.Supplier<@Nullable Level> level, Runnable onChanged) {
         this.inside = inside;
+        this.chunksThere = chunksThere;
         this.level = level;
         this.onChanged = onChanged;
     }
@@ -88,6 +96,14 @@ public final class DepotStock implements StoreItems {
     private boolean look() {
         if (!(level.get() instanceof ServerLevel server)) {
             return false;
+        }
+        if (askedAt != server.getGameTime()) {
+            askedAt = server.getGameTime();
+            long there = chunksThere.getAsLong();
+            if (there != countedOver) {
+                countedOver = there;
+                forget();
+            }
         }
         if (recipes == null || !ItemFamily.isCurrent(server, recipes)) {
             recipes = server.getRecipeManager();

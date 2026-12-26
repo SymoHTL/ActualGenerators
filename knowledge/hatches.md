@@ -164,4 +164,4 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
 
 A hatch in a wall two boxes share serves one of them at a time, the one that had it first. The other passes it over,
 in its buffer as well, and has it once the first is taken down (`MultiblockControllerBlockEntity.worksForAnother`,
-`neighboursLookAgain`, 2026-12-26).
+`lookAgain`, 2026-12-26).

@@ -7,7 +7,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,15 +25,6 @@ final class ItemLot {
     /** What the lot will put into the output hatches when it ends; empty between lots. */
     private final List<ItemStack> pending = new ArrayList<>();
 
-    /** How many operations' results the output hatches have room for, {@code upTo} at most. */
-    static int roomFor(HatchItemView outputs, List<ItemStack> results, int upTo) {
-        int room = upTo;
-        for (ItemStack result : results) {
-            room = Math.min(room, outputs.roomFor(result) / Math.max(1, result.getCount()));
-        }
-        return room;
-    }
-
     /** Takes what this many operations need out of the input hatches, and owes what they make. */
     void start(HatchItemView inputs, List<SizedIngredient> ingredients, List<ItemStack> results, int operations) {
         for (SizedIngredient ingredient : ingredients) {
@@ -52,7 +42,7 @@ final class ItemLot {
 
     /** Puts what it owes into the output hatches; room was there when the lot started, and what does not fit now stays owed. */
     void deliver(HatchItemView outputs) {
-        pending.replaceAll(stack -> ItemHandlerHelper.insertItem(outputs, stack, false));
+        pending.replaceAll(outputs::lay);
         pending.removeIf(ItemStack::isEmpty);
     }
 

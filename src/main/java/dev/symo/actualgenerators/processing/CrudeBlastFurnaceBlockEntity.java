@@ -262,7 +262,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 }
                 continue;
             }
-            int batch = ItemLot.roomFor(outputItems(), recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
+            int batch = outputItems().roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 if (why == null || why == Halt.TOO_COLD) {
                     why = whyNoRoom(recipe.results(), List.of());

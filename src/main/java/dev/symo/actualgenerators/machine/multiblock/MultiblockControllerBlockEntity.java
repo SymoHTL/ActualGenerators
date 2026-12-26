@@ -3,9 +3,11 @@ package dev.symo.actualgenerators.machine.multiblock;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.AreaWatch;
 import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -36,6 +38,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -54,8 +57,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -70,13 +76,16 @@ import java.util.stream.Stream;
  * tiers do for the single-block machines.
  *
  * <p>The structure is never polled. It is checked when the controller loads, when a casing,
- * hatch or controller is placed or broken within its reach, when something changes inside a
- * standing box, and when a chunk its box reaches into loads; each of those sets a flag that the
- * next tick spends on one walk over the box, and a shell that nobody touches costs nothing at
- * all. The controller's own faces move nothing: items, energy and redstone go through the
- * hatches, and the shell blocks wear the {@code formed} state while the box stands.
+ * hatch or controller is placed or broken within its reach, when something changes in a
+ * standing box or at the place that kept one from standing ({@link AreaWatch}), and when a chunk
+ * its box reaches into loads; each of those sets a flag that the next tick spends on one walk
+ * over the box, and a shell that nobody touches costs nothing at all. A look that found a chunk
+ * of the box not there is made up for: every {@link #TICKS_PER_LOOK_OWED} ticks until it is.
+ *
+ * <p>The controller's own faces move nothing: items, energy and redstone go through the hatches,
+ * and the shell blocks wear the {@code formed} state while the box stands.
  */
-public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity {
+public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity implements AreaWatch.Watcher {
     private static final String KEY_STRUCTURE = "Structure";
     private static final String KEY_PREVIEW = "Preview";
     private static final String KEY_HALF_DOWN = "HalfDown";
@@ -156,6 +165,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final List<BlockPos> everyTickHatches = new ArrayList<>();
     @NotSaved("set by onLoad: a load always looks at the structure again")
     private boolean revalidate;
+    /** The last look ran into a chunk that was not there, and one that only stayed in memory comes back without a word. */
+    @NotSaved("found out again by the look every load starts")
+    private boolean lookOwed;
+    private static final int TICKS_PER_LOOK_OWED = 20;
+    /** A place that kept a box from standing: the next block there may be the one it waits for. */
+    private record Lack(BlockPos min, BlockPos max, BlockPos pos) {
+    }
+
+    /** One for every box the last look tried. */
+    @NotSaved("found again by the look every load starts")
+    private final List<Lack> lacking = new ArrayList<>();
+    @NotSaved("told what to watch by the look every load starts")
+    private final AreaWatch.Watch watch = new AreaWatch.Watch(this);
     /** Never saved: a build that is interrupted is pressed again, and the walk is cheap enough once. */
     private @Nullable Build building;
     /**
@@ -274,10 +296,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** What stands is what the preview shows next: after it comes apart, the steppers read the size it had. */
     protected void rememberSize(Structure found) {
+        for (Extent extent : Extent.values()) {
+            preview[extent.ordinal()] = sizeOf(found, extent);
+        }
+    }
+
+    /** How many blocks a box is along an extent, seen from this controller's front. */
+    private int sizeOf(Structure box, Extent extent) {
         boolean acrossX = facing(getBlockState()).getAxis() == Direction.Axis.X;
-        preview[Extent.WIDTH.ordinal()] = acrossX ? found.sizeZ() : found.sizeX();
-        preview[Extent.HEIGHT.ordinal()] = found.sizeY();
-        preview[Extent.DEPTH.ordinal()] = acrossX ? found.sizeX() : found.sizeZ();
+        return switch (extent) {
+            case WIDTH -> acrossX ? box.sizeZ() : box.sizeX();
+            case HEIGHT -> box.sizeY();
+            case DEPTH -> acrossX ? box.sizeX() : box.sizeZ();
+        };
     }
 
     /** The longest edge of any extent: how far a change can be from the controller and still matter. */
@@ -593,15 +624,24 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return false;
     }
 
-    /** The strongest signal reaching a block from any neighbour that is not a hatch. */
+    /**
+     * The strongest signal reaching a block from any neighbour that is not a hatch. One whose chunk is not
+     * there gives none, and one at the edge of that only what it gives off itself: asking what
+     * passes through it would load the chunk behind it.
+     */
     static int signalAround(Level level, BlockPos pos) {
         int best = 0;
         for (Direction direction : Direction.values()) {
             BlockPos neighbour = pos.relative(direction);
-            if (level.getBlockState(neighbour).getBlock() instanceof HatchBlock) {
+            if (!LiveChunks.isThere(level, neighbour)) {
                 continue;
             }
-            best = Math.max(best, level.getSignal(neighbour, direction));
+            BlockState there = level.getBlockState(neighbour);
+            if (there.getBlock() instanceof HatchBlock) {
+                continue;
+            }
+            best = Math.max(best, level instanceof ServerLevel server && !LiveChunks.isThereAround(server, neighbour)
+                    ? there.getSignal(level, neighbour, direction) : level.getSignal(neighbour, direction));
         }
         return best;
     }
@@ -648,6 +688,45 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         wake();
     }
 
+    /** Whether it looks on its next tick; for a test that a change was heard, whatever else is laid nearby. */
+    public boolean looksNext() {
+        return revalidate;
+    }
+
+    /**
+     * A block of the standing box is another one now, or the place that kept one from standing holds
+     * what belongs there. Shell blocks say so themselves ({@link #shellChanged}); a hatch that
+     * gives off another signal is one of them, and costs no look.
+     */
+    @Override
+    public final void noticed(BlockPos pos, @Nullable BlockState state) {
+        if (revalidate || state == null || isShell(state)) {
+            return;
+        }
+        if (structure != null && structure.contains(pos) && !pos.equals(worldPosition)
+                && requirementAt(structure.min(), structure.max(), pos) != Requirement.FREE) {
+            requestRevalidation();
+            return;
+        }
+        for (Lack lack : lacking) {
+            if (lack.pos().equals(pos) && takes(lack.min(), lack.max(), pos, requirementAt(lack.min(), lack.max(), pos), state)) {
+                requestRevalidation();
+                return;
+            }
+        }
+    }
+
+    /** The box that stands and the places that kept another from standing, or nothing. */
+    private void watchWhatMatters(ServerLevel level) {
+        List<BlockPos> places = new ArrayList<>();
+        if (structure != null) {
+            places.add(structure.min());
+            places.add(structure.max());
+        }
+        lacking.forEach(lack -> places.add(lack.pos()));
+        watch.over(level, BoundingBox.encapsulatingPositions(places).orElse(null));
+    }
+
     /**
      * The box is measured from the controller's front, so a controller of a box that stands, is
      * being built or was left half taken down keeps the front it has; any other is turned, and
@@ -658,23 +737,40 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (building != null) {
             return "message.actualgenerators.wrench.building";
         }
-        if (halfDown != null) {
+        if (halfDown != null && somethingIsLeftOf(halfDown)) {
             return "message.actualgenerators.wrench.half_down";
         }
         return structure != null ? "message.actualgenerators.wrench.standing" : null;
     }
 
+    /** Whether a block of a box is still where it was; one whose chunk is not there counts as still there. */
+    private boolean somethingIsLeftOf(Structure box) {
+        if (level == null || level instanceof ServerLevel server && !LiveChunks.isThereBetween(server, box.min(), box.max())) {
+            return true;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (long packed : shapeOf(box.min(), box.max()).positions()) {
+            if (partOf(box, pos.set(packed), level.getBlockState(pos))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public void turned() {
         super.turned();
+        // Turned, so nothing is left of it ({@link #whyNoTurn}).
+        halfDown = null;
         requestRevalidation();
     }
 
     @Override
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
-        if (revalidate) {
+        if (revalidate || lookOwed && level.getGameTime() % TICKS_PER_LOOK_OWED == 0) {
             revalidate = false;
             validate(level);
+            watchWhatMatters(level);
             state = getBlockState();
         }
         if (building != null) {
@@ -705,21 +801,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * first ({@link #halfDown}), for whoever presses.
      */
     public void startBuild(ServerPlayer player) {
-        if (!(level instanceof ServerLevel server)) {
-            return;
-        }
-        if (building != null) {
-            // Pressed again while it works: stop. A running build has no other way out.
-            building = null;
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.stopped"), true);
-            setChanged();
+        if (!(level instanceof ServerLevel server) || stoppedByThisPress(player)) {
             return;
         }
         if (isFormed()) {
             // A standing structure is never built over; the Resize tab asks first.
-            player.displayClientMessage(Component.translatable(rebuildWanted()
-                    ? "message.actualgenerators.build.standing"
-                    : "message.actualgenerators.build.nothing"), true);
+            tell(player, rebuildWanted() ? "message.actualgenerators.build.standing" : "message.actualgenerators.build.nothing");
             return;
         }
         if (refusedOutsideTheWorld(server, player) || !mayWalk(server, Walk.BUILD, player)) {
@@ -732,25 +819,52 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
         building = plan.wanted().isEmpty() && down.isEmpty() ? null
                 : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1]);
+        countAnew(plan);
+        // A press always answers, or a player who pressed it is left guessing.
+        if (building != null && !down.isEmpty()) {
+            tellTheResize(player, down, plan);
+        } else if (building != null) {
+            tell(player, Counted.key("message.actualgenerators.build.started", plan.wanted().size()),
+                    Numbers.sent(plan.wanted().size()));
+        } else if (plan.inTheWay() > 0) {
+            tellWhatIsInTheWay(player, plan);
+        } else {
+            tell(player, "message.actualgenerators.build.nothing");
+            // Every block is there and nothing stands: one was laid without a word to anybody.
+            requestRevalidation();
+        }
+        setChanged();
+    }
+
+    /** The line over the hotbar: how a press, or a build on its way, answers. */
+    private static void tell(ServerPlayer player, String key, Object... args) {
+        player.displayClientMessage(Component.translatable(key, args), true);
+    }
+
+    private static void tellTheResize(ServerPlayer player, List<BlockPos> down, Plan up) {
+        tell(player, "message.actualgenerators.build.rebuild", Numbers.sent(down.size()), Numbers.sent(up.wanted().size()));
+    }
+
+    private static void tellWhatIsInTheWay(ServerPlayer player, Plan plan) {
+        tell(player, Counted.key("message.actualgenerators.build.inTheWay", plan.inTheWay()), Numbers.sent(plan.inTheWay()));
+    }
+
+    /** Pressed again while it works: that stops it. A running build has no other way out. */
+    private boolean stoppedByThisPress(ServerPlayer player) {
+        if (building == null) {
+            return false;
+        }
+        building = null;
+        tell(player, "message.actualgenerators.build.stopped");
+        setChanged();
+        return true;
+    }
+
+    /** What the build that starts now will answer with, from nothing. */
+    private void countAnew(Plan plan) {
         blockedByBuild = plan.inTheWay();
         refusedByBuild = 0;
         refusedChunks.clear();
-        // A press always answers, or a player who pressed it is left guessing.
-        if (building != null && !down.isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.rebuild",
-                    Numbers.sent(down.size()), Numbers.sent(plan.wanted().size())), true);
-        } else if (building != null) {
-            player.displayClientMessage(Component.translatable(
-                    Counted.key("message.actualgenerators.build.started", plan.wanted().size()),
-                    Numbers.sent(plan.wanted().size())), true);
-        } else if (plan.inTheWay() > 0) {
-            player.displayClientMessage(Component.translatable(
-                    Counted.key("message.actualgenerators.build.inTheWay", plan.inTheWay()),
-                    Numbers.sent(plan.inTheWay())), true);
-        } else {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.nothing"), true);
-        }
-        setChanged();
     }
 
     /**
@@ -762,7 +876,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (!server.isOutsideBuildHeight(corners[0]) && !server.isOutsideBuildHeight(corners[1])) {
             return false;
         }
-        player.displayClientMessage(Component.translatable("message.actualgenerators.build.outside"), true);
+        tell(player, "message.actualgenerators.build.outside");
         return true;
     }
 
@@ -788,7 +902,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 if (requirementAt(min, max, pos) != Requirement.INTERIOR) {
                     continue;
                 }
-                if (!cleared && !interiorAccepts(pos, there, pos.getY() == min.getY() + 1)) {
+                if (!cleared && !takes(min, max, pos, Requirement.INTERIOR, there)) {
                     inTheWay++;
                 } else if (fills && (cleared || there.isAir())) {
                     inside.add(pos.immutable());
@@ -824,13 +938,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * of any non multiblock blocks".
      */
     public void startRebuild(ServerPlayer player) {
-        if (!(level instanceof ServerLevel server)) {
-            return;
-        }
-        if (building != null) {
-            building = null;
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.stopped"), true);
-            setChanged();
+        if (!(level instanceof ServerLevel server) || stoppedByThisPress(player)) {
             return;
         }
         if (structure == null) {
@@ -847,26 +955,21 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         remember(plan);
-        blockedByBuild = plan.up().inTheWay();
-        refusedByBuild = 0;
-        refusedChunks.clear();
+        countAnew(plan.up());
         if (plan.up().inTheWay() > 0) {
             // Nothing comes down while something foreign stands where the new box goes: a
             // structure taken apart round a block it cannot form round is a structure lost.
-            player.displayClientMessage(Component.translatable(
-                    Counted.key("message.actualgenerators.build.inTheWay", plan.up().inTheWay()),
-                    Numbers.sent(plan.up().inTheWay())), true);
+            tellWhatIsInTheWay(player, plan.up());
             setChanged();
             return;
         }
         if (plan.down().isEmpty() && plan.up().wanted().isEmpty()) {
-            player.displayClientMessage(Component.translatable("message.actualgenerators.build.nothing"), true);
+            tell(player, "message.actualgenerators.build.nothing");
             setChanged();
             return;
         }
         building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.up().inside(), plan.min(), plan.max());
-        player.displayClientMessage(Component.translatable("message.actualgenerators.build.rebuild",
-                Numbers.sent(plan.down().size()), Numbers.sent(plan.up().wanted().size())), true);
+        tellTheResize(player, plan.down(), plan.up());
         setChanged();
     }
 
@@ -925,8 +1028,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // A build that came first may have started since: a press that asked for one would stop it now.
         if (away || building != null && press.walk() != Walk.PLAN) {
             if (press.walk() != Walk.PLAN) {
-                player.displayClientMessage(Component.translatable(away ? "message.actualgenerators.build.outOfReach"
-                        : "message.actualgenerators.build.already"), true);
+                tell(player, away ? "message.actualgenerators.build.outOfReach" : "message.actualgenerators.build.already");
             }
             return;
         }
@@ -948,7 +1050,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * part-way: what stands, or what is left of the box a resize began taking down.
      */
     private @Nullable Rebuild rebuildPlan(ServerLevel server, ServerPlayer player) {
-        Structure old = structure != null ? structure : halfDown;
+        Structure old = oldBox();
         if (old == null) {
             return null;
         }
@@ -956,12 +1058,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         BlockPos min = corners[0];
         BlockPos max = corners[1];
         List<BlockPos> down = new ArrayList<>();
-        for (BlockPos pos : BlockPos.betweenClosed(old.min(), old.max())) {
-            BlockState there = server.getBlockState(pos);
-            if (partOf(old, pos, there) && !keepsInRebuild(min, max, pos, there)) {
-                down.add(pos.immutable());
-            }
-        }
+        eachComingDown(server, old, min, max, (pos, there) -> down.add(pos));
         if (structure == null && down.isEmpty()) {
             // Nothing of the old box is left that the new one does not keep: an ordinary build.
             halfDown = null;
@@ -970,6 +1067,22 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // Worked from its end too: the top course comes down first.
         down.sort(java.util.Comparator.comparingInt(BlockPos::getY));
         return new Rebuild(old, down, plan(server, player, min, max, new HashSet<>(down)), min, max);
+    }
+
+    /** What stands, or what is left of the box a resize began taking down; null for neither. */
+    private @Nullable Structure oldBox() {
+        return structure != null ? structure : halfDown;
+    }
+
+    /** Every block the old box is built of that a box from {@code min} to {@code max} does not keep where it is. */
+    private void eachComingDown(Level level, Structure old, BlockPos min, BlockPos max, BiConsumer<BlockPos, BlockState> to) {
+        for (long packed : shapeOf(old.min(), old.max()).positions()) {
+            BlockPos pos = BlockPos.of(packed);
+            BlockState there = level.getBlockState(pos);
+            if (partOf(old, pos, there) && !keepsInRebuild(min, max, pos, there)) {
+                to.accept(pos, there);
+            }
+        }
     }
 
     /**
@@ -1001,17 +1114,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return List.of();
         }
         BlockPos[] corners = bounds(width, height, depth);
-        Structure old = structure != null ? structure : halfDown;
+        Structure old = oldBox();
         Set<BlockPos> clearing = new HashSet<>();
         Map<Block, Integer> back = new HashMap<>();
         if (old != null) {
-            for (BlockPos pos : BlockPos.betweenClosed(old.min(), old.max())) {
-                BlockState there = level.getBlockState(pos);
-                if (partOf(old, pos, there) && !keepsInRebuild(corners[0], corners[1], pos, there)) {
-                    clearing.add(pos.immutable());
-                    back.merge(there.getBlock(), 1, Integer::sum);
-                }
-            }
+            eachComingDown(level, old, corners[0], corners[1], (pos, there) -> {
+                clearing.add(pos);
+                back.merge(there.getBlock(), 1, Integer::sum);
+            });
         }
         Map<Block, Integer> lay = new java.util.LinkedHashMap<>();
         Map<Block, Block> instead = new HashMap<>();
@@ -1075,17 +1185,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return null;
         }
         BlockPos[] corners = bounds(width, height, depth);
-        Structure old = structure != null ? structure : halfDown;
+        Structure old = oldBox();
         Set<BlockPos> clearing = new HashSet<>();
-        int back = 0;
+        List<BlockPos> back = new ArrayList<>();
         if (old != null) {
-            for (BlockPos pos : BlockPos.betweenClosed(old.min(), old.max())) {
-                BlockState there = level.getBlockState(pos);
-                if (partOf(old, pos, there) && !keepsInRebuild(corners[0], corners[1], pos, there)) {
-                    clearing.add(pos.immutable());
-                    back += interiorPart(there) ? 1 : 0;
+            eachComingDown(level, old, corners[0], corners[1], (pos, there) -> {
+                clearing.add(pos);
+                if (interiorPart(there)) {
+                    back.add(pos);
                 }
-            }
+            });
         }
         int room = 0;
         for (BlockPos pos : BlockPos.betweenClosed(corners[0], corners[1])) {
@@ -1094,7 +1203,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 room++;
             }
         }
-        return new Filling(interiorBlocks(), room, back);
+        return new Filling(interiorBlocks(), room, back.size());
     }
 
     /** Whether a block is one of {@link #interiorBlocks}. */
@@ -1109,7 +1218,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** Whether a block stays where it is in a box from {@code min} to {@code max}: wanted there, and right. */
     public boolean keepsInRebuild(BlockPos min, BlockPos max, BlockPos pos, BlockState state) {
-        if (!within(min, max, pos)) {
+        if (!within(min, max, 0, pos)) {
             return false;
         }
         return wantedAt(min, max, pos) != null ? alreadyRight(min, max, pos, state)
@@ -1131,24 +1240,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return planBlocked;
     }
 
-    private static boolean within(BlockPos min, BlockPos max, BlockPos pos) {
-        return pos.getX() >= min.getX() && pos.getX() <= max.getX()
-                && pos.getY() >= min.getY() && pos.getY() <= max.getY()
-                && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ();
+    /** Whether a position is in a box, or no more than so many blocks beside it. */
+    private static boolean within(BlockPos min, BlockPos max, int beside, BlockPos pos) {
+        return pos.getX() >= min.getX() - beside && pos.getX() <= max.getX() + beside
+                && pos.getY() >= min.getY() - beside && pos.getY() <= max.getY() + beside
+                && pos.getZ() >= min.getZ() - beside && pos.getZ() <= max.getZ() + beside;
     }
 
     /** The size the standing structure has, per extent, in the sliders' units; zero while nothing stands. */
     public int standingSize(Extent extent) {
-        Structure box = structure;
-        if (box == null) {
-            return 0;
-        }
-        boolean acrossX = facing(getBlockState()).getAxis() == Direction.Axis.X;
-        return switch (extent) {
-            case WIDTH -> acrossX ? box.sizeZ() : box.sizeX();
-            case HEIGHT -> box.sizeY();
-            case DEPTH -> acrossX ? box.sizeX() : box.sizeZ();
-        };
+        return structure == null ? 0 : sizeOf(structure, extent);
     }
 
     /** Whether the sliders are set to something other than what stands: what the Resize tab offers to do. */
@@ -1223,7 +1324,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             building = null;
             if (!player.hasDisconnected()) {
                 // A stop says why, or the player comes back to half a box and no word.
-                player.displayClientMessage(Component.translatable(lost), true);
+                tell(player, lost);
             }
             setChanged();
             return;
@@ -1239,10 +1340,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 continue;
             }
             if (!takeDownFor(level, player, pos, there)) {
-                if (refusedByBuild == 1) {
-                    player.displayClientMessage(
-                            Component.translatable("message.actualgenerators.build.refused"), true);
-                }
                 continue;
             }
             // From the first block down the old box is remembered until a structure stands again.
@@ -1274,18 +1371,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             List<Block> takes = layable(build.min(), build.max(), pos);
             wanted = takes.stream().filter(block -> has(player, block)).findFirst().orElse(null);
             if (wanted == null) {
-                player.displayClientMessage(Component.translatable("message.actualgenerators.build.missing",
-                        eitherOf(takes)), true);
+                tell(player, "message.actualgenerators.build.missing", eitherOf(takes));
                 building = null;
                 setChanged();
                 return;
             }
             build.left().remove(build.left().size() - 1);
             if (!placeFor(level, player, pos, new ItemStack(wanted), wanted)) {
-                if (refusedByBuild == 1) {
-                    player.displayClientMessage(
-                            Component.translatable("message.actualgenerators.build.refused"), true);
-                }
                 continue;
             }
             take(player, wanted);
@@ -1340,14 +1432,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * alone, so a structure clipping a neighbour's claim does not try a thousand times.
      */
     private boolean placeFor(ServerLevel level, ServerPlayer player, BlockPos pos, ItemStack stack, Block wanted) {
-        long chunk = ChunkPos.asLong(pos);
-        if (refusedChunks.contains(chunk)) {
-            refusedByBuild++;
-            return false;
-        }
-        if (!player.mayUseItemAt(pos, Direction.UP, stack)
+        if (refusedChunks.contains(ChunkPos.asLong(pos)) || !player.mayUseItemAt(pos, Direction.UP, stack)
                 || !AsPlayer.place(level, player, pos, wanted.defaultBlockState())) {
-            refused(chunk);
+            refused(player, pos);
             return false;
         }
         BlockEntity laid = level.getBlockEntity(pos);
@@ -1378,9 +1465,13 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 : Component.translatable("gui.actualgenerators.multiblock.either", blocks.get(0).getName(), blocks.get(1).getName());
     }
 
-    private void refused(long chunk) {
-        refusedChunks.add(chunk);
+    /** Counts a spot the protection refused, says so the first time, and leaves the whole chunk alone from here on. */
+    private void refused(ServerPlayer player, BlockPos pos) {
+        refusedChunks.add(ChunkPos.asLong(pos));
         refusedByBuild++;
+        if (refusedByBuild == 1) {
+            tell(player, "message.actualgenerators.build.refused");
+        }
     }
 
     /**
@@ -1390,14 +1481,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * another mod took down while it was asked is down, and that mod has handed it over.
      */
     private boolean takeDownFor(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState there) {
-        long chunk = ChunkPos.asLong(pos);
-        if (refusedChunks.contains(chunk)) {
-            refusedByBuild++;
-            return false;
-        }
-        AsPlayer.Break asked = AsPlayer.breaking(level, player, pos, there);
+        AsPlayer.Break asked = refusedChunks.contains(ChunkPos.asLong(pos)) ? AsPlayer.Break.REFUSED
+                : AsPlayer.breaking(level, player, pos, there);
         if (asked == AsPlayer.Break.REFUSED) {
-            refused(chunk);
+            refused(player, pos);
             return false;
         }
         if (asked == AsPlayer.Break.GONE) {
@@ -1493,6 +1580,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     @Override
     public void setRemoved() {
         super.setRemoved();
+        watch.stop();
         if (level instanceof ServerLevel server) {
             Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(server);
             if (controllers != null) {
@@ -1514,16 +1602,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** A casing, hatch or controller was placed or broken: wake whichever controllers it could be part of. */
     public static void shellChanged(Level level, BlockPos pos) {
-        if (!(level instanceof ServerLevel server)) {
-            return;
-        }
-        Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(server);
-        if (controllers == null) {
-            return;
-        }
-        for (MultiblockControllerBlockEntity controller : controllers.values()) {
-            if (controller.watches(pos)) {
-                controller.requestRevalidation();
+        lookAgain(level, controller -> controller.watches(pos));
+    }
+
+    /** Every loaded controller of a level that something matters to looks on its next tick. */
+    private static void lookAgain(Level level, Predicate<MultiblockControllerBlockEntity> matters) {
+        if (level instanceof ServerLevel server) {
+            for (MultiblockControllerBlockEntity controller : loadedControllers(server)) {
+                if (matters.test(controller)) {
+                    controller.requestRevalidation();
+                }
             }
         }
     }
@@ -1534,28 +1622,23 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * this way. Put there it would bring the structure down.
      */
     public static @Nullable MultiblockControllerBlockEntity whoTakesNoHatchAt(ServerLevel level, BlockPos pos, HatchBlock hatch) {
-        for (MultiblockControllerBlockEntity controller : loadedControllers(level)) {
-            Structure box = controller.structure;
-            if (box != null && within(box.min(), box.max(), pos)) {
-                Requirement need = controller.requirementAt(box.min(), box.max(), pos);
-                if (need == Requirement.SPECIAL || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))
-                        || need == Requirement.SHELL && !controller.acceptsHatch(hatch.kind(), hatch.direction())) {
-                    return controller;
-                }
-            }
-        }
-        return null;
+        return standingAt(level, pos, (controller, need) -> need == Requirement.SPECIAL
+                || need == Requirement.INTERIOR && controller.interiorPart(level.getBlockState(pos))
+                || need == Requirement.SHELL && !controller.acceptsHatch(hatch.kind(), hatch.direction()));
     }
 
     /** The standing controller this spot belongs to, or null. */
     public static @Nullable MultiblockControllerBlockEntity standingAround(Level level, BlockPos pos) {
-        if (level instanceof ServerLevel server) {
-            for (MultiblockControllerBlockEntity controller : loadedControllers(server)) {
-                Structure box = controller.structure;
-                if (box != null && within(box.min(), box.max(), pos)
-                        && controller.requirementAt(box.min(), box.max(), pos) != Requirement.FREE) {
-                    return controller;
-                }
+        return level instanceof ServerLevel server ? standingAt(server, pos, (controller, need) -> need != Requirement.FREE) : null;
+    }
+
+    /** The first controller whose standing box has this spot and wants something of it there that passes the test, or null. */
+    private static @Nullable MultiblockControllerBlockEntity standingAt(ServerLevel level, BlockPos pos,
+                                                                        BiPredicate<MultiblockControllerBlockEntity, Requirement> test) {
+        for (MultiblockControllerBlockEntity controller : loadedControllers(level)) {
+            Structure box = controller.structure;
+            if (box != null && box.contains(pos) && test.test(controller, controller.requirementAt(box.min(), box.max(), pos))) {
+                return controller;
             }
         }
         return null;
@@ -1563,42 +1646,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** A chunk came back: any controller whose box reaches into it may have missed a change there. */
     public static void chunkLoaded(ServerLevel level, ChunkPos chunk) {
-        Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(level);
-        if (controllers == null) {
-            return;
-        }
-        for (MultiblockControllerBlockEntity controller : controllers.values()) {
-            if (controller.touches(chunk)) {
-                controller.requestRevalidation();
-            }
-        }
-    }
-
-    /**
-     * A block beside a shell block changed. Air appearing matters to a box waiting to form — the
-     * torch a player left inside and has just picked up — and anything at all changing inside a
-     * standing box matters to it, unless the shape has nothing there (the court of the
-     * collider's ring): a fluid poured on the floor is what a furnace runs on. Nothing
-     * else does, so a redstone clock against a casing costs nothing.
-     */
-    public static void besideShellChanged(Level level, BlockPos changed) {
-        if (!(level instanceof ServerLevel server)) {
-            return;
-        }
-        Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(server);
-        if (controllers == null) {
-            return;
-        }
-        boolean air = level.getBlockState(changed).isAir();
-        for (MultiblockControllerBlockEntity controller : controllers.values()) {
-            boolean matters = controller.structure == null
-                    ? air && controller.watches(changed)
-                    : controller.structure.isInside(changed) && controller.requirementAt(
-                            controller.structure.min(), controller.structure.max(), changed) != Requirement.FREE;
-            if (matters) {
-                controller.requestRevalidation();
-            }
-        }
+        lookAgain(level, controller -> controller.touches(chunk));
     }
 
     public static void levelUnloaded(LevelAccessor level) {
@@ -1614,34 +1662,26 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * stands. Unformed: anything a box of the largest size could reach.
      */
     private boolean watches(BlockPos pos) {
-        if (structure != null) {
-            BlockPos min = structure.min();
-            BlockPos max = structure.max();
-            return pos.getX() >= min.getX() - 1 && pos.getX() <= max.getX() + 1
-                    && pos.getY() >= min.getY() - 1 && pos.getY() <= max.getY() + 1
-                    && pos.getZ() >= min.getZ() - 1 && pos.getZ() <= max.getZ() + 1;
-        }
-        int reach = reach();
-        return Math.abs(pos.getX() - worldPosition.getX()) <= reach
-                && Math.abs(pos.getY() - worldPosition.getY()) <= reach
-                && Math.abs(pos.getZ() - worldPosition.getZ()) <= reach;
+        return structure != null ? within(structure.min(), structure.max(), 1, pos)
+                : within(worldPosition, worldPosition, reach(), pos);
     }
 
+    /** The same of a chunk. Right beside a standing box lies what powers its control hatches. */
     private boolean touches(ChunkPos chunk) {
-        int reach = reach();
-        int minX = structure != null ? structure.min().getX() : worldPosition.getX() - reach;
-        int maxX = structure != null ? structure.max().getX() : worldPosition.getX() + reach;
-        int minZ = structure != null ? structure.min().getZ() : worldPosition.getZ() - reach;
-        int maxZ = structure != null ? structure.max().getZ() : worldPosition.getZ() + reach;
-        return chunk.getMinBlockX() <= maxX && chunk.getMaxBlockX() >= minX
-                && chunk.getMinBlockZ() <= maxZ && chunk.getMaxBlockZ() >= minZ;
+        BlockPos min = structure != null ? structure.min() : worldPosition;
+        BlockPos max = structure != null ? structure.max() : worldPosition;
+        int beside = structure != null ? 1 : reach();
+        return chunk.getMinBlockX() <= max.getX() + beside && chunk.getMaxBlockX() >= min.getX() - beside
+                && chunk.getMinBlockZ() <= max.getZ() + beside && chunk.getMaxBlockZ() >= min.getZ() - beside;
     }
 
     // ------------------------------------------------------------------ the walk
 
     private void validate(ServerLevel level) {
-        if (structure != null && !areaLoaded(level, structure.min(), structure.max())) {
-            // Nothing in an unloaded chunk changes; the chunk load event brings us back here.
+        lookOwed = false;
+        lacking.clear();
+        if (structure != null && !isThere(level, structure.min(), structure.max())) {
+            // Nothing in a chunk that is not there changes; the look is made up for once it is.
             return;
         }
         Structure found = find(level);
@@ -1650,6 +1690,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             found = standsBetween(level, structure.min(), structure.max());
         }
         if (found != null) {
+            lookOwed = false;
             halfDown = null;
             BlockPos min = found.min();
             BlockPos max = found.max();
@@ -1659,6 +1700,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (found != null) {
                 attach(level, found);
             }
+            // The look may be for what came back with a chunk: the signal at a hatch, or a controller that another
+            // mod carried here in the look it had.
+            setPowered(readPower());
+            showFormed(level, found != null);
             onStructureValidated(level);
             return;
         }
@@ -1673,14 +1718,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         // The buffer and the hatch rate follow the interior, the way they follow the batch.
         applyUpgrades();
         setPowered(readPower());
-        BlockState state = getBlockState();
-        if (state.hasProperty(MultiblockControllerBlock.FORMED)
-                && state.getValue(MultiblockControllerBlock.FORMED) != (found != null)) {
-            level.setBlock(worldPosition, state.setValue(MultiblockControllerBlock.FORMED, found != null), Block.UPDATE_ALL);
-            if (found != null) {
-                // Only here: a controller loaded with its chunk stands already and forms nothing.
-                level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
-            }
+        if (showFormed(level, found != null) && found != null) {
+            // Only here: a controller loaded with its chunk stands already and forms nothing.
+            level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
         }
         wake();
         setChanged();
@@ -1689,16 +1729,21 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         onStructureValidated(level);
     }
 
-    /** Every chunk a box of the largest size round the controller could reach into. */
-    /**
-     * Whether a box is loaded enough to be walked: its four horizontal corners, which is where a
-     * structure straddling a border runs out. The vertical never leaves a chunk.
-     */
-    private static boolean areaLoaded(ServerLevel level, BlockPos min, BlockPos max) {
-        return level.isLoaded(min)
-                && level.isLoaded(max)
-                && level.isLoaded(new BlockPos(min.getX(), min.getY(), max.getZ()))
-                && level.isLoaded(new BlockPos(max.getX(), min.getY(), min.getZ()));
+    /** Sets the controller's own look; whether it had the other one. */
+    private boolean showFormed(ServerLevel level, boolean formed) {
+        BlockState state = getBlockState();
+        if (!state.hasProperty(MultiblockControllerBlock.FORMED) || state.getValue(MultiblockControllerBlock.FORMED) == formed) {
+            return false;
+        }
+        level.setBlock(worldPosition, state.setValue(MultiblockControllerBlock.FORMED, formed), Block.UPDATE_ALL);
+        return true;
+    }
+
+    /** Whether a box can be walked: every chunk of it is there. Where one is not, the look is owed. */
+    protected final boolean isThere(ServerLevel level, BlockPos min, BlockPos max) {
+        boolean there = LiveChunks.isThereBetween(level, min, max);
+        lookOwed |= !there;
+        return there;
     }
 
     /**
@@ -1713,18 +1758,18 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** Whether a box is a size this controller still takes: the config may have got smaller since it was built. */
     private boolean allowed(Structure box) {
-        boolean acrossX = facing(getBlockState()).getAxis() == Direction.Axis.X;
-        int width = acrossX ? box.sizeZ() : box.sizeX();
-        int depth = acrossX ? box.sizeX() : box.sizeZ();
-        return width >= minSize(Extent.WIDTH) && width <= maxSize(Extent.WIDTH)
-                && box.sizeY() >= minSize(Extent.HEIGHT) && box.sizeY() <= maxSize(Extent.HEIGHT)
-                && depth >= minSize(Extent.DEPTH) && depth <= maxSize(Extent.DEPTH);
+        for (Extent extent : Extent.values()) {
+            int size = sizeOf(box, extent);
+            if (size < minSize(extent) || size > maxSize(extent)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The structure between two corners, or null where a position is not what the shape wants there. */
     private @Nullable Structure standsBetween(ServerLevel level, BlockPos min, BlockPos max) {
-        if (!areaLoaded(level, min, max)) {
-            // Half of it is in a chunk nobody has loaded; the chunk load event brings us back.
+        if (!isThere(level, min, max)) {
             return null;
         }
         List<BlockPos> hatches = new ArrayList<>();
@@ -1735,39 +1780,29 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         for (int i = 0; i < shape.size(); i++) {
             pos.set(shape.positions()[i]);
             BlockState state = level.getBlockState(pos);
-            switch (needs[shape.needs()[i]]) {
-                case FREE -> {
-                }
-                case INTERIOR -> {
-                    if (!interiorAccepts(pos, state, pos.getY() == min.getY() + 1)) {
-                        return null;
-                    }
-                }
-                case SPECIAL -> {
-                    if (!specialAccepts(min, max, pos, state)) {
-                        return null;
-                    }
-                }
-                case SHELL -> {
-                    if (state.is(shellCasing())) {
-                        continue;
-                    }
-                    if (state.getBlock() instanceof HatchBlock hatch) {
-                        if (!acceptsHatch(hatch.kind(), hatch.direction())) {
-                            return null;
-                        }
-                        hatches.add(pos.immutable());
-                        if (hatch.kind() == HatchKind.REDSTONE) {
-                            redstone.add(pos.immutable());
-                        }
-                        continue;
-                    }
-                    // Anything else in the wall, a second controller included, and this is not a structure.
-                    return null;
+            Requirement need = needs[shape.needs()[i]];
+            if (!takes(min, max, pos, need, state)) {
+                lacking.add(new Lack(min, max, pos.immutable()));
+                return null;
+            }
+            if (need == Requirement.SHELL && state.getBlock() instanceof HatchBlock hatch) {
+                hatches.add(pos.immutable());
+                if (hatch.kind() == HatchKind.REDSTONE) {
+                    redstone.add(pos.immutable());
                 }
             }
         }
         return new Structure(min, max, List.copyOf(hatches), List.copyOf(redstone));
+    }
+
+    /** Whether a box stands with this block at a place that needs that: a second controller in the wall is none. */
+    private boolean takes(BlockPos min, BlockPos max, BlockPos pos, Requirement need, BlockState state) {
+        return switch (need) {
+            case FREE -> true;
+            case INTERIOR -> interiorAccepts(pos, state, pos.getY() == min.getY() + 1);
+            case SPECIAL -> specialAccepts(min, max, pos, state);
+            case SHELL -> isWall(state);
+        };
     }
 
     /**
@@ -1850,14 +1885,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         Direction back = facing.getOpposite();
         Direction right = facing.getClockWise();
 
-        int left = extent(level, worldPosition, right.getOpposite(), maxWidth);
-        int rightward = extent(level, worldPosition, right, maxWidth);
-        int down = extent(level, worldPosition, Direction.DOWN, maxHeight);
-        int up = extent(level, worldPosition, Direction.UP, maxHeight);
+        int left = run(level, worldPosition, right.getOpposite(), this::isShell, maxWidth);
+        int rightward = run(level, worldPosition, right, this::isShell, maxWidth);
+        int down = run(level, worldPosition, Direction.DOWN, this::isShell, maxHeight);
+        int up = run(level, worldPosition, Direction.UP, this::isShell, maxHeight);
         BlockPos corner = worldPosition.relative(right.getOpposite(), left).below(down);
         int width = left + rightward + 1;
         int height = down + up + 1;
-        int depth = extent(level, corner, back, maxDepth) + 1;
+        int depth = run(level, corner, back, this::isShell, maxDepth) + 1;
         if (width < minSize(Extent.WIDTH) || width > maxWidth
                 || height < minSize(Extent.HEIGHT) || height > maxHeight
                 || depth < minSize(Extent.DEPTH) || depth > maxDepth) {
@@ -1867,10 +1902,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return Stream.<BlockPos[]>of(corners(corner, far));
     }
 
-    /** How many shell blocks run on from {@code from} in {@code direction}, up to {@code max}. */
-    private int extent(ServerLevel level, BlockPos from, Direction direction, int max) {
+    /**
+     * How many blocks of a kind run on from {@code from} in {@code direction}, up to {@code max}: as far
+     * as there are chunks, and the look is owed where one is missing.
+     */
+    protected final int run(ServerLevel level, BlockPos from, Direction direction, Predicate<BlockState> kind, int max) {
         for (int step = 1; step <= max; step++) {
-            if (!isShell(level.getBlockState(from.relative(direction, step)))) {
+            BlockPos pos = from.relative(direction, step);
+            if (!isThere(level, pos, pos) || !kind.test(level.getBlockState(pos))) {
                 return step - 1;
             }
         }
@@ -1887,9 +1926,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** Casing, a hatch or a controller: what a wall is made of. */
     public boolean isShell(BlockState state) {
-        return state.is(shellCasing())
-                || (state.getBlock() instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction()))
-                || state.getBlock() instanceof MultiblockControllerBlock;
+        return isWall(state) || state.getBlock() instanceof MultiblockControllerBlock;
+    }
+
+    private boolean isWall(BlockState state) {
+        return state.is(shellCasing()) || state.getBlock() instanceof HatchBlock hatch && acceptsHatch(hatch.kind(), hatch.direction());
     }
 
     private void attach(Level level, Structure found) {
@@ -1916,35 +1957,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /**
      * The hatch at a place of the box, if it works for this box and not for the one behind the same wall.
-     * One in a chunk that is not loaded is passed over: getBlockEntity would load it.
+     * One whose chunk is not there is passed over.
      */
     private @Nullable HatchBlockEntity ownHatch(Level level, BlockPos pos) {
-        return level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch && hatch.worksFor(worldPosition) ? hatch : null;
+        HatchBlockEntity hatch = LiveChunks.entityAt(level, pos, HatchBlockEntity.class);
+        return hatch != null && hatch.worksFor(worldPosition) ? hatch : null;
     }
 
     private void detach(Level level, Structure old) {
         for (BlockPos pos : old.hatches()) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            HatchBlockEntity hatch = LiveChunks.entityAt(level, pos, HatchBlockEntity.class);
+            if (hatch != null) {
                 hatch.detach(worldPosition);
             }
         }
         markShell(level, old, false);
         clearHatches();
         sumHatchBonuses(level, null);
-        neighboursLookAgain(level, old);
-    }
-
-    /** A box in the same wall takes the hatches and the blocks of it that this one has just let go of. */
-    private void neighboursLookAgain(Level level, Structure old) {
-        Map<BlockPos, MultiblockControllerBlockEntity> controllers = level instanceof ServerLevel server ? LOADED.get(server) : null;
-        if (controllers == null) {
-            return;
-        }
-        for (MultiblockControllerBlockEntity controller : controllers.values()) {
-            if (controller != this && controller.structure != null && controller.structure.touches(old)) {
-                controller.requestRevalidation();
-            }
-        }
+        // A box in the same wall takes the hatches and the blocks of it that this one has just let go of.
+        lookAgain(level, controller -> controller != this && controller.structure != null && controller.structure.touches(old));
     }
 
     /** Puts an item or fluid hatch on the list its kind and direction belong to; the views read those lists. */
@@ -2077,7 +2108,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 continue;
             }
             cursor.set(shape.positions()[i]);
-            if (!level.isLoaded(cursor)) {
+            if (!LiveChunks.isThere(level, cursor)) {
                 continue;
             }
             BlockState state = level.getBlockState(cursor);
@@ -2110,15 +2141,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         // Before the chassis loads: it sizes the buffer from the interior, and then fills it.
-        structure = tag.contains(KEY_STRUCTURE, Tag.TAG_COMPOUND) ? Structure.load(tag.getCompound(KEY_STRUCTURE)) : null;
+        structure = tag.contains(KEY_STRUCTURE, Tag.TAG_COMPOUND) ? stillHere(Structure.load(tag.getCompound(KEY_STRUCTURE))) : null;
         int[] savedPreview = tag.getIntArray(KEY_PREVIEW);
         if (savedPreview.length == preview.length) {
             System.arraycopy(savedPreview, 0, preview, 0, preview.length);
         }
         long[] half = tag.getLongArray(KEY_HALF_DOWN);
         halfDown = half.length == 2
-                ? new Structure(BlockPos.of(half[0]), BlockPos.of(half[1]), List.of(), List.of()) : null;
+                ? stillHere(new Structure(BlockPos.of(half[0]), BlockPos.of(half[1]), List.of(), List.of())) : null;
         super.loadAdditional(tag, registries);
+    }
+
+    /** A saved box this controller is in; null for one that it was carried away from with all it had. */
+    private @Nullable Structure stillHere(Structure saved) {
+        return saved.contains(worldPosition) ? saved : null;
     }
 
     /**
@@ -2163,9 +2199,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
         /** Inside the box, shell included. */
         public boolean contains(BlockPos pos) {
-            return pos.getX() >= min.getX() && pos.getX() <= max.getX()
-                    && pos.getY() >= min.getY() && pos.getY() <= max.getY()
-                    && pos.getZ() >= min.getZ() && pos.getZ() <= max.getZ();
+            return within(min, max, 0, pos);
+        }
+
+        /** Whether the other is the same box, whatever hatches are in its walls. */
+        public boolean spansTheSameAs(Structure other) {
+            return min.equals(other.min) && max.equals(other.max);
         }
 
         /** Whether the two have a block in common. */
@@ -2173,13 +2212,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return min.getX() <= other.max.getX() && max.getX() >= other.min.getX()
                     && min.getY() <= other.max.getY() && max.getY() >= other.min.getY()
                     && min.getZ() <= other.max.getZ() && max.getZ() >= other.min.getZ();
-        }
-
-        /** Strictly inside: what the box is built round, not the shell. */
-        public boolean isInside(BlockPos pos) {
-            return pos.getX() > min.getX() && pos.getX() < max.getX()
-                    && pos.getY() > min.getY() && pos.getY() < max.getY()
-                    && pos.getZ() > min.getZ() && pos.getZ() < max.getZ();
         }
 
         /** Whether a position inside the box is part of its shell rather than its interior. */

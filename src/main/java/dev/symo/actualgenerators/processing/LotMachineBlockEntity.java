@@ -180,8 +180,8 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
     @Override
     protected Stream<BlockPos[]> locate(ServerLevel level) {
         return IntStream.iterate(MAX_STOP, stop -> stop >= MIN_STOP, stop -> stop - 1).mapToObj(stop -> bounds(stop, 0, 0))
-                .filter(box -> landmarks(box[0], box[1]).stream()
-                        .allMatch(spot -> level.isLoaded(spot) && isShell(level.getBlockState(spot))));
+                .filter(box -> isThere(level, box[0], box[1])
+                        && landmarks(box[0], box[1]).stream().allMatch(spot -> isShell(level.getBlockState(spot))));
     }
 
     /** A few spots that are wall in a box of this size: its eight corners, where it has them. */
@@ -214,6 +214,12 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
     public int maxBatch() {
         Structure box = structure();
         return batchFor(box == null ? 0 : operationsIn(box));
+    }
+
+    /** A lot begun in a larger box, or with more upgrades in, keeps the buffer a tick of it takes until it ends. */
+    @Override
+    public double workFactor() {
+        return super.workFactor() * Math.max(1.0, lot / (double) maxBatch());
     }
 
     /** The lot of a box of this many operations, with the upgrades in now. */
@@ -261,9 +267,13 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
                 setChanged();
                 return stop(whyStillOwed());
             }
+            boolean larger = lot > maxBatch();
             progress = 0;
             lot = 0;
             lotTicks = 0;
+            if (larger) {
+                applyUpgrades();
+            }
             delivered(level);
         }
         setChanged();

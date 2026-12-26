@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -163,7 +164,8 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         super.onStructureValidated(level);
         Structure box = structure();
         for (BlockPos pos : box == null ? List.<BlockPos>of() : box.hatches()) {
-            if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            HatchBlockEntity hatch = LiveChunks.entityAt(level, pos, HatchBlockEntity.class);
+            if (hatch != null) {
                 hatch.handOver();
             }
         }
