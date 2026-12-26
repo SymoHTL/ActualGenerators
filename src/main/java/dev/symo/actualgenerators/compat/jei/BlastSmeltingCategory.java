@@ -12,7 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 
 /**
  * The blast furnaces' pages: each recipe on the coolest furnace that runs it, with the coil it
@@ -50,11 +49,7 @@ public class BlastSmeltingCategory extends PageCategory<RecipeHolder<BlastSmelti
 
     @Override
     protected void fill(RecipeHolder<BlastSmeltingRecipe> holder, Cells cells) {
-        BlastSmeltingRecipe recipe = holder.value();
-        recipe.ingredients().forEach(cells::items);
-        recipe.fluidIngredients().forEach(ingredient -> cells.fluids(List.of(ingredient.getFluids())));
-        recipe.results().forEach(result -> cells.items(List.of(result)));
-        recipe.fluidResults().forEach(result -> cells.fluids(List.of(result)));
+        cells.lot(holder.value());
     }
 
     @Override

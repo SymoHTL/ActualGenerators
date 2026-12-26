@@ -68,7 +68,7 @@ he said and what was built); the rules stand in `.claude/rules/multiblocks.md` b
   interior, times the energy upgrades' factor, times the stack batch. 113,400,000 FE fully
   fitted at stop 3.
 
-## The window (`menu/ElectricBlastFurnaceMenu`, `client/ElectricBlastFurnaceScreen`)
+## The window (`menu/ElectricBlastFurnaceMenu`, `client/MultiblockScreen`)
 
 Three lines (heat, the box, the lot), the progress arrow, the energy bar; standing, the
 upgrade tab with its panel of four rows (`hasUpgradeTab()`, `design/upgrade-panel.md`), the ramp

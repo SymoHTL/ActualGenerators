@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.item;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
@@ -78,6 +79,17 @@ public class FluxCrystalItem extends Item {
      */
     public static int transferRate(ItemStack stack) {
         return stack.getItem() instanceof FluxCrystalItem crystal ? crystal.transferRate() : 0;
+    }
+
+    /** Its place in {@link ModItems#fluxCrystals()} from 1, or 0 for anything that is not a crystal. */
+    public static int rung(ItemStack stack) {
+        var crystals = ModItems.fluxCrystals();
+        for (int place = 0; place < crystals.size(); place++) {
+            if (stack.is(crystals.get(place).get())) {
+                return place + 1;
+            }
+        }
+        return 0;
     }
 
     /** FE in a stack's crystals, per crystal. Zero for anything that is not a crystal. */

@@ -36,16 +36,6 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     // ------------------------------------------------------------------ what it does not have
 
     @Override
-    protected final void addMachineSlots() {
-        // What it holds is a list, not slots.
-    }
-
-    @Override
-    protected final int machineSlotCount() {
-        return 0;
-    }
-
-    @Override
     public final boolean hasRamp() {
         return false;
     }

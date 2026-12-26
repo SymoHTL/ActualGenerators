@@ -66,16 +66,6 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     }
 
     @Override
-    protected void addMachineSlots() {
-        // None: the item input hatches hold the slots (Symo, 2026-09-09).
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return 0;
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.ANNIHILATION_FURNACE.get();
     }
@@ -95,7 +85,7 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
 
     @Override
     public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     /** Items per operation, from the box. */
@@ -126,17 +116,13 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<AnnihilationFurnaceBlockEntity> {
+    private static class MachineData extends MultiblockData<AnnihilationFurnaceBlockEntity> {
         MachineData(AnnihilationFurnaceBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             return switch (index) {
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_HEAT_PERMILLE -> machine.heatPermille();

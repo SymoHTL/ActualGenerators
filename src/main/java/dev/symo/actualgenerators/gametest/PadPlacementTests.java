@@ -600,7 +600,7 @@ public final class PadPlacementTests {
         List<LinkNetworkManager.Summary> choices = picker.choices();
         for (int index = 0; index < choices.size(); index++) {
             if (choices.get(index).name().equals(name)) {
-                picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_PICK_BASE + index);
+                picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + index));
                 return;
             }
         }

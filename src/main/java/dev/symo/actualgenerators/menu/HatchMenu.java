@@ -23,8 +23,6 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -245,9 +243,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     /** The tank's contents from the synced amount and fluid, never the client's stale copy of the block. */
     @Override
     public FluidStack tankFluid() {
-        int amount = wide(DATA_TANK_AMOUNT_LO);
-        Fluid fluid = BuiltInRegistries.FLUID.byId(wide(DATA_TANK_FLUID_LO));
-        return amount <= 0 || fluid == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(fluid, amount);
+        return fluid(DATA_TANK_FLUID_LO, DATA_TANK_AMOUNT_LO);
     }
 
     /** The panel is what the window is for: out at once. */

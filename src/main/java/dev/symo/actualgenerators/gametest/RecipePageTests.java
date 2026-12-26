@@ -234,7 +234,7 @@ public final class RecipePageTests {
         List<String> wrong = new ArrayList<>();
         int hotter = 0;
         for (RecipeHolder<BlastSmeltingRecipe> holder : helper.getLevel().getRecipeManager().getAllRecipesFor(ModRecipes.BLAST_SMELTING.get())) {
-            boolean runs = CrudeBlastFurnaceBlockEntity.runs(holder.value(), CrudeBlastFurnaceBlockEntity.heat());
+            boolean runs = holder.value().runsAt(CrudeBlastFurnaceBlockEntity.heat());
             hotter += runs ? 0 : 1;
             if (RecipePage.byHand(holder.value(), crude) != runs || RecipePage.hasAPage(holder.value(), crude, null) != runs) {
                 wrong.add(holder.id().toString());

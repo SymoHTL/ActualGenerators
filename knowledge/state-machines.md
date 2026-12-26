@@ -63,6 +63,27 @@ lot goes on when a box stands again.
 What a hatch view counts is walked hatch by hatch, not slot by slot from the first (`HatchItemView.handlers`): with h hatches
 of s slots that is h x s steps a count where it was up to h x h x s.
 
+## The pads and their networks
+
+| Where | What was wrong | Now |
+|---|---|---|
+| A pad at the edge of a chunk | the block it sits on can be in a chunk that is only in memory: what went there could be lost or doubled | the pad is away while its block is |
+| A network's list | a pad that came back with another network's id stayed on the old list as well | a network keeps only what says it is on it |
+| A network's list | pads of a chunk that went and came back between two passes were missing until something else woke the network | what a pass left out is looked for by the next |
+| A pass | a wake that came during the pass was written over by the pass's own "next at" | the network runs again on the next tick |
+| Redstone | the level a pad last read was not saved, and was read only at the next change beside it | saved, and read when it loads |
+| Delay | a shorter Delay waited out the old one first | counts from the last send |
+| An injector | pasted with its data it was linked, and on no network's list | it signs on like a pad |
+| AE2 patterns | a pad out of its network's reach held up the pads that were in it | only a pad in reach takes a pattern |
+| The pad's window | on the client the number steppers asked for the first channel and the first tab | the open ones |
+| The picker | a press sent a row number: on a list that had moved on it met another network | a press names the list it was made on |
+| The picker, the overview | stayed open after the pad or injector they were opened at was gone | close with it |
+| A Filter in the off hand | an entry the server turned down went on being shown | sent again |
+| A typed label | one this window did not know took the settings over the pads that wore it | takes them for this pad alone. HAZARD: client only, no gate |
+
+By design a pad does not hear another pad's redstone: `LogicPadBlockEntity` mutes them all while one of them reads, or two
+pads beside each other would hold each other on for good.
+
 ## What they share
 
 - `MachineBlockEntity`: `mayRun()` (redstone), `slots(count, takes)`, `loadSlots`, `spillAll`, `contentsChanged()`.
@@ -75,7 +96,16 @@ of s slots that is h x s steps a count where it was up to h x h x s.
 - `machine/AreaWatch.Watch`: one box of the world a machine is told about; the searching machines and the controllers use it.
 - `machine/Largest.thatFits`: the largest number that still fits, by halving.
 - `machine/Movers.pullSlot`: takes from a foreign slot what goes in, and puts back what did not.
+- `logistics/LinkedPlace`: the pad or the injector a window was opened at, and whether it still stands.
+- `recipe/LotRecipe`: what a recipe of a multiblock answers the game with; `BlastSmeltingRecipe.runsAt(heat)`: whether a
+  furnace runs it.
+- `MachineBlock.pour` and `MachineBlock.openWindow`: a bucket and a plain click, for machines and hatches alike.
+- `FluxCrystalItem.rung`: a crystal's place in the ladder.
+- The windows: `.claude/rules/windows.md`.
 - `MultiblockControllerBlockEntity.run`: how far a row of one kind goes on, for every shape's `locate`.
+
+Twice on purpose: what a machine writes into its save. The keys are frozen by class (`checkSaveKeysAreFrozen`), so each
+class keeps its own few lines.
 
 Looked at and left: a Spawner Siphon held by redstone keeps its share of the spawner. Giving the share up would let a
 redstone clock have one spawner pay two siphons in full.

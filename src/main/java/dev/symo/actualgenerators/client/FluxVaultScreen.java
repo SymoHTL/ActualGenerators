@@ -46,7 +46,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     }
 
     @Override
-    protected boolean renderStoreTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, FluxVaultMenu.BAR_FILL)) {
             graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.actualgenerators.energy",
                     formatNumber(menu.energyStored()), formatNumber(menu.energyCapacity()))), mouseX, mouseY);

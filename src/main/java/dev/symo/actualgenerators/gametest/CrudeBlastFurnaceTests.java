@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
-import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -223,13 +222,10 @@ public final class CrudeBlastFurnaceTests {
                 List.of(new FluidStack(Fluids.LAVA, 100)), 400, 1);
         BlastSmeltingRecipe takesAFluid = new BlastSmeltingRecipe(dust,
                 List.of(SizedFluidIngredient.of(Fluids.WATER, 100)), steel, List.of(), 400, 1);
-        helper.assertTrue(CrudeBlastFurnaceBlockEntity.runs(plain, 1) && ElectricBlastFurnaceBlockEntity.runs(plain, 1),
-                "both furnaces run an items-only recipe at their heat");
+        helper.assertTrue(plain.runsAt(1), "a furnace runs an items-only recipe at its heat");
+        helper.assertTrue(!plain.runsAt(0), "and none above its heat");
         for (BlastSmeltingRecipe recipe : List.of(makesAFluid, takesAFluid)) {
-            helper.assertTrue(!CrudeBlastFurnaceBlockEntity.runs(recipe, 1),
-                    "the crude furnace runs no recipe with a fluid in it");
-            helper.assertTrue(!ElectricBlastFurnaceBlockEntity.runs(recipe, 3),
-                    "nor does the electric one");
+            helper.assertTrue(!recipe.runsAt(3), "a furnace runs no recipe with a fluid in it, however hot");
         }
         helper.succeed();
     }

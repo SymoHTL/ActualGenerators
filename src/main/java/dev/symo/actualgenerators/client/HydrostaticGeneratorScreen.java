@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
 
-public class HydrostaticGeneratorScreen extends GeneratorScreen<HydrostaticGeneratorMenu> {
+public class HydrostaticGeneratorScreen extends MachineScreen<HydrostaticGeneratorMenu> {
     private static final int WATER_SPRITE_U = 176;
     private static final int WATER_SPRITE_V = 80;
 

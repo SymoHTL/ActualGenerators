@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -317,12 +318,19 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        UUID before = networkId;
         networkId = tag.hasUUID(KEY_NETWORK) ? tag.getUUID(KEY_NETWORK) : null;
         networkName = tag.getString(KEY_NETWORK_NAME);
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
         if (tag.contains(KEY_LINK_UPGRADES)) {
             linkUpgrades.deserializeNBT(registries, tag.getCompound(KEY_LINK_UPGRADES));
+        }
+        ServerLevel standsIn = LiveChunks.standsIn(this);
+        if (standsIn != null) {
+            LinkNetworkManager manager = LinkNetworkManager.get(standsIn.getServer());
+            manager.replacedInjector(this, before);
+            manager.refreshInjector(this);
         }
     }
 }

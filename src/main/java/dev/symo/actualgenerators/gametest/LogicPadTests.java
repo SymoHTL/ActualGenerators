@@ -61,6 +61,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
@@ -380,7 +381,7 @@ public final class LogicPadTests {
         helper.assertValueEqual(picker.remembered(), made, "the next pad's picker knows it");
         helper.assertValueEqual(picker.choices().getFirst().id(), made,
                 "and lists it first, though by name it comes after " + manager.networkName(first));
-        picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_PICK_BASE);
+        picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE));
         helper.assertValueEqual(face(helper, NEAR_PAD).networkId(), made, "Enter's button puts the pad on it");
 
         rightClick(helper, player, FAR_PAD, false);
@@ -1486,7 +1487,7 @@ public final class LogicPadTests {
                 Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(), false), false);
         for (int index = 0; index < theirs.size(); index++) {
             if (theirs.get(index).id().equals(mine)) {
-                helper.assertTrue(!forged.clickMenuButton(guest, NetworkPickerMenu.BUTTON_PICK_BASE + index),
+                helper.assertTrue(!forged.clickMenuButton(guest, forged.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + index)),
                         "a pick of a network the guest may not use is refused");
             }
         }
@@ -1628,7 +1629,7 @@ public final class LogicPadTests {
             int row = rowOf(picker, each.network());
             helper.assertTrue(row >= 0, "the rig: " + each.what() + " has a row");
             boolean said = NetworkPickerMenu.canDelete(picker.choices().get(row));
-            picker.clickMenuButton(each.by(), NetworkPickerMenu.BUTTON_DELETE_BASE + row);
+            picker.clickMenuButton(each.by(), picker.pressOf(NetworkPickerMenu.BUTTON_DELETE_BASE + row));
             boolean gone = !manager.exists(each.network());
             if (said != each.cross() || gone != said) {
                 wrong.add(each.what() + ": " + (said ? "drawn" : "not drawn") + ", and the press "
@@ -3354,7 +3355,7 @@ public final class LogicPadTests {
             }
         }
         helper.assertTrue(index >= 0, "the picker lists the network");
-        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_VIEW_BASE + index), "the eye is a button");
+        helper.assertTrue(picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_VIEW_BASE + index)), "the eye is a button");
         helper.assertTrue(player.containerMenu instanceof NetworkOverviewMenu shown && shown.overview().id().equals(network),
                 "that opens the overview of that network");
         helper.assertTrue(!face(helper, NEAR_PAD).isLinked(), "without putting the pad on it");
@@ -3393,7 +3394,7 @@ public final class LogicPadTests {
                 "the rig: the eye's row is past 64, and the row 64 above it is one of the player's own, empty networks");
         UUID above = picker.choices().get(eye - 64).id();
         String aboveName = manager.networkName(above);
-        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_VIEW_BASE + eye), "the eye on row " + eye + " is a button");
+        helper.assertTrue(picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_VIEW_BASE + eye)), "the eye on row " + eye + " is a button");
         helper.assertTrue(manager.exists(above), "and deletes nothing, but " + aboveName + " on row " + (eye - 64) + " is gone");
         helper.assertTrue(player.containerMenu instanceof NetworkOverviewMenu shown && shown.overview().id().equals(made.get(100)),
                 "it opens the overview of the network on its row, but " + player.containerMenu.getClass().getSimpleName());
@@ -3402,7 +3403,7 @@ public final class LogicPadTests {
 
         // The delete on row 200, and only that network goes.
         int delete = rowOf(picker, made.get(200));
-        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_DELETE_BASE + delete), "the delete on row " + delete + " is a button");
+        helper.assertTrue(picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_DELETE_BASE + delete)), "the delete on row " + delete + " is a button");
         helper.assertTrue(!manager.exists(made.get(200)) && manager.exists(made.get(199)) && manager.exists(made.get(201)),
                 "it forgets the network on its row and no other");
 
@@ -3410,7 +3411,7 @@ public final class LogicPadTests {
         int pick = rowOf(picker, made.get(63));
         helper.assertValueEqual(pick, 63, "the rig: the player's networks are the first rows");
         int colour = manager.colour(made.get(63));
-        picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_PICK_BASE + pick);
+        picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + pick));
         helper.assertValueEqual(face(helper, SOURCE_PAD).networkId(), made.get(63), "the pick on row 63 puts the pad on that network");
         helper.assertValueEqual(manager.colour(made.get(63)), colour, "and paints nothing");
 
@@ -3426,7 +3427,7 @@ public final class LogicPadTests {
         picker = picker(helper, player);
         helper.assertValueEqual(picker.members().size(), 50, "the picker lists the fifty");
         helper.assertValueEqual(picker.members().getFirst().id(), heir.getUUID(), "the heir first");
-        helper.assertTrue(picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_TRANSFER_BASE), "the hand-over on member 0 is a button");
+        helper.assertTrue(picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_TRANSFER_BASE)), "the hand-over on member 0 is a button");
         helper.assertTrue(manager.isOwner(network, heir) && !manager.isOwner(network, player),
                 "it hands the network to the first member");
         helper.assertValueEqual(manager.members(network).size(), 50, "and takes nobody off it: the old owner is let on in the heir's place");
@@ -3542,6 +3543,17 @@ public final class LogicPadTests {
 
     static @Nullable CustomPacketPayload toldLast(ServerPlayer player) {
         return TOLD_LAST.get(player.getUUID());
+    }
+
+    /** The slots of a test player's own inventory the server told the client about, outside a window's. */
+    private static final Map<UUID, List<Integer>> SLOTS_TOLD = new HashMap<>();
+
+    static List<Integer> slotsTold(ServerPlayer player) {
+        return SLOTS_TOLD.getOrDefault(player.getUUID(), List.of());
+    }
+
+    static void forgetSlots(ServerPlayer player) {
+        SLOTS_TOLD.remove(player.getUUID());
     }
 
     private static List<String> keysOf(Component message) {
@@ -3678,6 +3690,9 @@ public final class LogicPadTests {
                 if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
                     TOLD_LAST.put(player.getUUID(), payload);
                 }
+                if (packet instanceof ClientboundContainerSetSlotPacket slot && slot.getContainerId() == ClientboundContainerSetSlotPacket.PLAYER_INVENTORY) {
+                    SLOTS_TOLD.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(slot.getSlot());
+                }
             }
         };
         if (player.connection == null) {
@@ -3732,7 +3747,7 @@ public final class LogicPadTests {
         List<LinkNetworkManager.Summary> choices = picker.choices();
         for (int index = 0; index < choices.size(); index++) {
             if (choices.get(index).name().equals(name)) {
-                picker.clickMenuButton(player, NetworkPickerMenu.BUTTON_PICK_BASE + index);
+                picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + index));
                 return;
             }
         }

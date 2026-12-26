@@ -363,7 +363,7 @@ public final class MultiblockPlan {
         } else if (hasCoils() || burnsFuel()) {
             int hottest = burnsFuel() ? CrudeBlastFurnaceBlockEntity.heat() : coils().getLast().heat();
             for (RecipeHolder<BlastSmeltingRecipe> holder : recipes.getAllRecipesFor(ModRecipes.BLAST_SMELTING.get())) {
-                if (ElectricBlastFurnaceBlockEntity.runs(holder.value(), hottest)) {
+                if (holder.value().runsAt(hottest)) {
                     choices.add(choice(holder.value()));
                 }
             }

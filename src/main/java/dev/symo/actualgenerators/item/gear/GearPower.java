@@ -56,17 +56,7 @@ public final class GearPower {
 
     /** The place of its crystal in {@link ModItems#fluxCrystals()}, or -1 with none in it. */
     public static int grade(ItemStack gear) {
-        ItemStack crystal = crystal(gear);
-        if (crystal.isEmpty()) {
-            return -1;
-        }
-        var crystals = ModItems.fluxCrystals();
-        for (int place = 0; place < crystals.size(); place++) {
-            if (crystal.is(crystals.get(place).get())) {
-                return place;
-            }
-        }
-        return -1;
+        return FluxCrystalItem.rung(crystal(gear)) - 1;
     }
 
     /** The crystal its picture shows: 0 for none, else one more than its place in the ladder. */

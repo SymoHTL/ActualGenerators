@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -24,6 +25,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -109,6 +111,7 @@ public class PadFace {
     private static final String KEY_HOST = "Host";
     private static final String KEY_SERVED = "Served";
     private static final String KEY_PAUSED = "Paused";
+    private static final String KEY_POWERED = "Powered";
     /** In the tag a client is sent and never in a save: {@link #saveForClients}. */
     private static final String KEY_LOOK = "Look";
 
@@ -155,9 +158,9 @@ public class PadFace {
     private boolean paused;
     /**
      * Whether redstone reaches this pad: into its own block, never the block it is on. Read by
-     * {@link LogicPadBlockEntity#hearRedstone}.
+     * {@link LogicPadBlockEntity#hearRedstone}, on a block tick after a load: until then it is what it
+     * was saved as, or a pad a lever holds would send in between.
      */
-    @NotSaved("read from the world again on the block tick a load asks for")
     private boolean powered;
     /**
      * On the server, the look its clients were last told ({@link LogicPadBlockEntity#syncToClients});
@@ -328,10 +331,33 @@ public class PadFace {
         return slot < 0 ? ItemStack.EMPTY : filters.getStackInSlot(slot);
     }
 
+    /** The pad on one side of a pad block, or null: none is there, or its chunk is not. */
+    public static @Nullable PadFace at(Level level, BlockPos pos, Direction direction) {
+        LogicPadBlockEntity block = LiveChunks.entityAt(level, pos, LogicPadBlockEntity.class);
+        return block == null ? null : block.face(direction);
+    }
+
     // ------------------------------------------------------------------ the block it serves
 
     public BlockPos targetPos() {
         return hostPos().relative(direction);
+    }
+
+    /**
+     * Whether the block behind this face can be worked with. A pad at the edge of a chunk stands on one of
+     * the next, and what it moved in or out of a chunk that is only in memory would not be written down
+     * with what it moved here. Of its own chunk whoever has the pad in hand has asked.
+     */
+    boolean hostIsThere() {
+        Level level = level();
+        BlockPos here = hostPos();
+        BlockPos there = targetPos();
+        return level != null && (new ChunkPos(here).equals(new ChunkPos(there)) || LiveChunks.isThere(level, there));
+    }
+
+    /** The server's level while {@link #hostIsThere}, else null: whatever is asked of the block behind this face asks this first. */
+    private @Nullable ServerLevel hostLevel() {
+        return level() instanceof ServerLevel serverLevel && hostIsThere() ? serverLevel : null;
     }
 
     /**
@@ -369,7 +395,8 @@ public class PadFace {
 
     /** The system the block behind this face is a way into, as this pad's sends see it; null for any other block. */
     private @Nullable SystemViews system() {
-        if (!SystemStores.present() || !(level() instanceof ServerLevel serverLevel)) {
+        ServerLevel serverLevel = SystemStores.present() ? hostLevel() : null;
+        if (serverLevel == null) {
             return null;
         }
         if (systemTarget == null) {
@@ -396,7 +423,8 @@ public class PadFace {
     }
 
     private @Nullable IItemHandler blockItems() {
-        if (!(level() instanceof ServerLevel serverLevel)) {
+        ServerLevel serverLevel = hostLevel();
+        if (serverLevel == null) {
             return null;
         }
         if (itemTarget == null) {
@@ -427,7 +455,8 @@ public class PadFace {
     }
 
     private @Nullable IFluidHandler blockFluids() {
-        if (!(level() instanceof ServerLevel serverLevel)) {
+        ServerLevel serverLevel = hostLevel();
+        if (serverLevel == null) {
             return null;
         }
         if (fluidTarget == null) {
@@ -438,7 +467,8 @@ public class PadFace {
     }
 
     public @Nullable IEnergyStorage targetEnergy() {
-        if (!(level() instanceof ServerLevel serverLevel)) {
+        ServerLevel serverLevel = hostLevel();
+        if (serverLevel == null) {
             return null;
         }
         if (energyTarget == null) {
@@ -468,7 +498,8 @@ public class PadFace {
     }
 
     private @Nullable ChemicalStore blockChemicals() {
-        if (!Chemicals.present() || !(level() instanceof ServerLevel serverLevel)) {
+        ServerLevel serverLevel = Chemicals.present() ? hostLevel() : null;
+        if (serverLevel == null) {
             return null;
         }
         if (chemicalTarget == null) {
@@ -511,7 +542,8 @@ public class PadFace {
 
     /** A pad that was just put on looks at what it was put on. */
     void lookAtHost() {
-        if (level() instanceof ServerLevel serverLevel && serverLevel.isLoaded(targetPos())) {
+        ServerLevel serverLevel = hostLevel();
+        if (serverLevel != null) {
             hostBlock = serverLevel.getBlockState(targetPos()).getBlock();
             offersAnything();
         }
@@ -520,7 +552,7 @@ public class PadFace {
     /** The block it is on, for whoever only looks: while that chunk is away the one it was last seen on, and nothing loads it. */
     Block standsOn() {
         Level level = level();
-        if (level != null && level.isLoaded(targetPos())) {
+        if (level != null && hostIsThere()) {
             return level.getBlockState(targetPos()).getBlock();
         }
         return hostBlock == null ? Blocks.AIR : hostBlock;
@@ -544,7 +576,8 @@ public class PadFace {
      * is told again when the stand-in becomes air or a block.
      */
     boolean lostItsHost() {
-        if (!(level() instanceof ServerLevel serverLevel) || !serverLevel.isLoaded(targetPos())) {
+        ServerLevel serverLevel = hostLevel();
+        if (serverLevel == null) {
             return false;
         }
         BlockState now = serverLevel.getBlockState(targetPos());
@@ -602,187 +635,134 @@ public class PadFace {
         return link.pushEnabled() && link.canRun(PadAction.PUSH);
     }
 
+    /** What one channel does with what is left of a push: sends on what it can, and says how much that was. */
+    private interface ChannelPush {
+        long send(int channel, PadChannel link, List<PadFace> receivers, long left, @Nullable NetworkTraffic traffic);
+    }
+
     /**
-     * Items the block behind this pad pushed into it, sent on at once.
+     * Something the block behind this pad pushed into it, sent on at once: over every channel that pushes its kind, one
+     * after the other, until nothing is left.
      *
-     * @return what nobody took
+     * @return how much went somewhere
      */
-    public ItemStack pushItems(ItemStack stack, boolean simulate) {
+    private long pushOverChannels(TransferKind kind, long amount, boolean simulate, ChannelPush push) {
         LinkNetworkManager manager = manager();
-        if (manager == null || stack.isEmpty() || pushing > 0 || !inReach()) {
-            return stack;
+        if (manager == null || amount <= 0 || pushing > 0 || !inReach()) {
+            return 0;
         }
-        ItemStack remaining = stack;
+        NetworkTraffic traffic = simulate ? null : manager.traffic(networkId);
+        long carried = 0;
         pushing++;
         try {
-            for (int channel = 0; channel < CHANNELS && !remaining.isEmpty(); channel++) {
-                PadChannel link = link(channel, TransferKind.ITEM);
-                if (!pushesOn(link)) {
+            for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
+                PadChannel link = link(channel, kind);
+                List<PadFace> receivers = pushesOn(link) ? manager.receiversFor(this, channel, kind, simulate) : List.of();
+                if (receivers.isEmpty()) {
                     continue;
                 }
-                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
-                if (!receivers.isEmpty()) {
-                    int before = remaining.getCount();
-                    remaining = LinkTransfer.pushItems(link, link.distribution(), remaining,
-                            receivers, channel, simulate);
-                    NetworkTraffic traffic = simulate ? null : traffic();
-                    if (traffic != null) {
-                        traffic.item(channel, stack, before - remaining.getCount());
-                    }
-                    // A promise is one channel's: the next may lead to the same block, and its room is there once.
-                    if (simulate && remaining.getCount() < stack.getCount()) {
-                        break;
-                    }
+                carried += push.send(channel, link, receivers, amount - carried, traffic);
+                // A promise is one channel's: the next may lead to the same block, and its room is there once.
+                if (simulate && carried > 0) {
+                    break;
                 }
             }
         } finally {
             pushing--;
         }
-        return remaining;
+        return carried;
+    }
+
+    /** @return what of the pushed items nobody took */
+    public ItemStack pushItems(ItemStack stack, boolean simulate) {
+        int went = (int) pushOverChannels(TransferKind.ITEM, stack.getCount(), simulate, (channel, link, receivers, left, traffic) -> {
+            ItemStack pushed = left == stack.getCount() ? stack : stack.copyWithCount((int) left);
+            ItemStack rest = LinkTransfer.pushItems(link, link.distribution(), pushed, receivers, channel, simulate);
+            int sent = (int) left - rest.getCount();
+            if (traffic != null) {
+                traffic.item(channel, stack, sent);
+            }
+            return sent;
+        });
+        return went == 0 ? stack : went == stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - went);
     }
 
     /**
      * A pattern pushed into this pad whole ({@link WholePush}): every part to one machine that the
      * receivers reach, or nothing at all. {@code pusherSides} are the faces of the block behind
      * this pad that push the same patterns, and a linked pad in reach on any of them is a door of
-     * the same push; {@code busy}, when the pusher blocks, says what a machine is still busy with.
+     * the same push, this one no more than the others: the pusher takes the first one's no for all
+     * of them. {@code busy}, when the pusher blocks, says what a machine is still busy with.
      *
      * @return whether the whole pattern went
      */
     public boolean pushWhole(List<ItemStack> items, List<FluidStack> fluids, Set<Direction> pusherSides,
                              @Nullable WholePush.Busy busy) {
         LinkNetworkManager manager = manager();
-        if (manager == null || pushing > 0 || !inReach() || items.isEmpty() && fluids.isEmpty()) {
+        List<PadFace> doors = manager == null || pushing > 0 || items.isEmpty() && fluids.isEmpty() ? List.of() : doors(pusherSides);
+        if (doors.isEmpty()) {
             return false;
         }
         pushing++;
         try {
-            return WholePush.push(manager, doorsBeside(pusherSides), items, fluids, busy);
+            return WholePush.push(manager, doors, items, fluids, busy);
         } finally {
             pushing--;
         }
     }
 
-    /** This pad, and every linked pad in reach on another of the pusher's faces that push. */
-    private List<PadFace> doorsBeside(Set<Direction> pusherSides) {
-        List<PadFace> doors = new ArrayList<>(List.of(this));
+    /** Every linked pad in reach on a face of the pusher that pushes: this one first, where it is one. */
+    private List<PadFace> doors(Set<Direction> pusherSides) {
+        List<PadFace> doors = new ArrayList<>();
+        if (isDoor()) {
+            doors.add(this);
+        }
         Level level = level();
-        BlockPos pusher = targetPos();
         for (Direction side : Direction.values()) {
-            BlockPos at = pusher.relative(side);
-            if (level == null || side == direction.getOpposite() || !pusherSides.contains(side) || !level.isLoaded(at)) {
-                continue;
-            }
-            if (level.getBlockEntity(at) instanceof LogicPadBlockEntity padBlock) {
-                PadFace door = padBlock.face(side.getOpposite());
-                if (door != null && door.isLinked() && door.inReach()) {
-                    doors.add(door);
-                }
+            PadFace door = level == null || side == direction.getOpposite() || !pusherSides.contains(side)
+                    ? null : at(level, targetPos().relative(side), side.getOpposite());
+            if (door != null && door.isDoor()) {
+                doors.add(door);
             }
         }
         return doors;
     }
 
+    private boolean isDoor() {
+        return isLinked() && inReach();
+    }
+
     /** @return how much of the pushed fluid went somewhere, in millibuckets */
     public int pushFluid(FluidStack fluid, IFluidHandler.FluidAction action) {
-        LinkNetworkManager manager = manager();
-        if (manager == null || fluid.isEmpty() || pushing > 0 || !inReach()) {
-            return 0;
-        }
-        int carried = 0;
-        pushing++;
-        try {
-            for (int channel = 0; channel < CHANNELS && carried < fluid.getAmount(); channel++) {
-                PadChannel link = link(channel, TransferKind.FLUID);
-                if (!pushesOn(link)) {
-                    continue;
-                }
-                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
-                if (!receivers.isEmpty()) {
-                    int went = LinkTransfer.pushFluid(link, link.distribution(),
-                            fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
-                    NetworkTraffic traffic = action.simulate() ? null : traffic();
-                    if (traffic != null) {
-                        traffic.fluid(channel, fluid, went);
-                    }
-                    carried += went;
-                    if (action.simulate() && carried > 0) {
-                        break;
-                    }
-                }
+        return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, traffic) -> {
+            int sent = LinkTransfer.pushFluid(link, link.distribution(), fluid.copyWithAmount((int) left), receivers, channel, action);
+            if (traffic != null) {
+                traffic.fluid(channel, fluid, sent);
             }
-        } finally {
-            pushing--;
-        }
-        return carried;
+            return sent;
+        });
     }
 
     /** @return how much of the pushed chemical went somewhere, in millibuckets */
     public long pushChemical(ResourceLocation chemical, long amount, boolean simulate) {
-        LinkNetworkManager manager = manager();
-        if (manager == null || amount <= 0 || pushing > 0 || !inReach()) {
-            return 0;
-        }
-        long carried = 0;
-        pushing++;
-        try {
-            for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
-                PadChannel link = link(channel, TransferKind.CHEMICAL);
-                if (!pushesOn(link)) {
-                    continue;
-                }
-                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.CHEMICAL, simulate);
-                if (!receivers.isEmpty()) {
-                    long went = LinkTransfer.pushChemical(link, link.distribution(), chemical, amount - carried,
-                            receivers, channel, simulate);
-                    NetworkTraffic traffic = simulate ? null : traffic();
-                    if (traffic != null) {
-                        traffic.chemical(channel, chemical, went);
-                    }
-                    carried += went;
-                    if (simulate && carried > 0) {
-                        break;
-                    }
-                }
+        return pushOverChannels(TransferKind.CHEMICAL, amount, simulate, (channel, link, receivers, left, traffic) -> {
+            long sent = LinkTransfer.pushChemical(link, link.distribution(), chemical, left, receivers, channel, simulate);
+            if (traffic != null) {
+                traffic.chemical(channel, chemical, sent);
             }
-        } finally {
-            pushing--;
-        }
-        return carried;
+            return sent;
+        });
     }
 
     /** @return how much of the pushed FE went somewhere */
     public int pushEnergy(int amount, boolean simulate) {
-        LinkNetworkManager manager = manager();
-        if (manager == null || amount <= 0 || pushing > 0 || !inReach()) {
-            return 0;
-        }
-        int carried = 0;
-        pushing++;
-        try {
-            for (int channel = 0; channel < CHANNELS && carried < amount; channel++) {
-                PadChannel link = link(channel, TransferKind.ENERGY);
-                if (!pushesOn(link)) {
-                    continue;
-                }
-                List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
-                if (!receivers.isEmpty()) {
-                    int went = LinkTransfer.pushEnergy(link.distribution(), amount - carried,
-                            receivers, simulate);
-                    NetworkTraffic traffic = simulate ? null : traffic();
-                    if (traffic != null) {
-                        traffic.energy(channel, went);
-                    }
-                    carried += went;
-                    if (simulate && carried > 0) {
-                        break;
-                    }
-                }
+        return (int) pushOverChannels(TransferKind.ENERGY, amount, simulate, (channel, link, receivers, left, traffic) -> {
+            int sent = LinkTransfer.pushEnergy(link.distribution(), (int) left, receivers, simulate);
+            if (traffic != null) {
+                traffic.energy(channel, sent);
             }
-        } finally {
-            pushing--;
-        }
-        return carried;
+            return sent;
+        });
     }
 
     // ------------------------------------------------------------------ redstone over the network
@@ -830,7 +810,7 @@ public class PadFace {
         return switch (link.signalSource()) {
             case SIGNAL -> host.powerHere(level);
             case COMPARATOR -> {
-                if (!level.isLoaded(target)) {
+                if (!hostIsThere()) {
                     yield 0;
                 }
                 BlockState state = level.getBlockState(target);
@@ -1284,6 +1264,9 @@ public class PadFace {
         if (paused) {
             tag.putBoolean(KEY_PAUSED, true);
         }
+        if (powered) {
+            tag.putBoolean(KEY_POWERED, true);
+        }
         if (networkId != null) {
             tag.putUUID(KEY_NETWORK, networkId);
             tag.putString(KEY_NETWORK_NAME, networkName);
@@ -1329,6 +1312,7 @@ public class PadFace {
         hostBlock = hostId == null ? null : BuiltInRegistries.BLOCK.getOptional(hostId).orElse(null);
         served = tag.getBoolean(KEY_SERVED);
         paused = tag.getBoolean(KEY_PAUSED);
+        powered = tag.getBoolean(KEY_POWERED);
         told = tag.contains(KEY_LOOK) ? PadLook.unpacked(tag.getLong(KEY_LOOK)) : null;
         networkName = tag.getString(KEY_NETWORK_NAME);
         ResourceLocation home = ResourceLocation.tryParse(tag.getString(KEY_NETWORK_HOME));

@@ -188,8 +188,8 @@ Moved verbatim out of CLAUDE.md on 2026-09-13. LIVING: when the code it describe
   controller in an unloaded chunk answers empty. **Controller windows share `MultiblockControllerMenu`**
   (no side config, `extraChrome()` = `MachineLayout.MULTIBLOCK_ROW`, `structure()/formed()/
   minSize/maxSize`) and the client-only `MultiblockPreviewRow` (the eye and three steppers,
-  boxes `MachineLayout.PREVIEW_BUTTON/stepper(extent)`), held by composition because the tap's
-  screen is a `GeneratorScreen`; a window that shows something else in the row once the box
+  boxes `MachineLayout.PREVIEW_BUTTON/stepper(extent)`), held by `MultiblockScreen`, which
+  every controller's window is or extends; a window that shows something else in the row once the box
   stands overrides `extraChrome()` for the formed case (the tap swaps the row for the ramp bar,
   which shares its pixels). The preview renderer asks the controller (`interiorAccepts`, public,
   and `floorTakesFluid()`, furnace only) rather than guessing: a fluid where a box wants air

@@ -127,17 +127,7 @@ public class FluxCouplerItem extends Item {
 
     /** What {@link #SHOWN_CRYSTAL} reads for a coupler. */
     public static int shownValue(ItemStack coupler) {
-        ItemStack shown = shownCrystal(coupler);
-        if (shown.isEmpty()) {
-            return 0;
-        }
-        var crystals = ModItems.fluxCrystals();
-        for (int place = 0; place < crystals.size(); place++) {
-            if (shown.is(crystals.get(place).get())) {
-                return place + 1;
-            }
-        }
-        return 0;
+        return FluxCrystalItem.rung(shownCrystal(coupler));
     }
 
     /** How often it looks at the inventory at all. */

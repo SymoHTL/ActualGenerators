@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -909,7 +910,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
                 continue;
             }
             IoMode mode = sideConfig.get(TransferKind.ENERGY, facing, side);
-            IEnergyStorage neighbour = mode.isActive() ? energyNeighbour(level, pos, side) : null;
+            IEnergyStorage neighbour = mode.isActive() ? neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, level, pos, side) : null;
             if (neighbour != null && pushHere && mode.canOutput() && energy.canExtract()) {
                 pushEnergy(neighbour, side, ticks);
             } else {
@@ -993,7 +994,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
             if (!mode.isActive()) {
                 continue;
             }
-            IItemHandler neighbour = itemNeighbour(level, pos, side);
+            IItemHandler neighbour = neighbour(itemNeighbours, Capabilities.ItemHandler.BLOCK, level, pos, side);
             if (neighbour == null) {
                 continue;
             }
@@ -1024,7 +1025,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
                 }
                 IoMode mode = sideConfig.get(TransferKind.FLUID, facing, side);
                 boolean open = sideConfig.auto(TransferKind.FLUID, push) && (push ? mode.canOutput() : mode.canInput());
-                IFluidHandler neighbour = open ? fluidNeighbour(level, pos, side) : null;
+                IFluidHandler neighbour = open ? neighbour(fluidNeighbours, Capabilities.FluidHandler.BLOCK, level, pos, side) : null;
                 if (neighbour == null) {
                     perTickFluid.drop(side, push);
                     continue;
@@ -1050,36 +1051,13 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
-    private @Nullable IEnergyStorage energyNeighbour(ServerLevel level, BlockPos pos, Direction side) {
-        int index = side.ordinal();
-        BlockCapabilityCache<IEnergyStorage, @Nullable Direction> cache = energyNeighbours[index];
+    /** Looked up once a face and kept: a machine running flat out asks its neighbours every tick. */
+    private static <T> @Nullable T neighbour(BlockCapabilityCache<T, @Nullable Direction>[] kept, BlockCapability<T, @Nullable Direction> kind,
+                                             ServerLevel level, BlockPos pos, Direction side) {
+        BlockCapabilityCache<T, @Nullable Direction> cache = kept[side.ordinal()];
         if (cache == null) {
-            cache = BlockCapabilityCache.create(
-                    Capabilities.EnergyStorage.BLOCK, level, pos.relative(side), side.getOpposite());
-            energyNeighbours[index] = cache;
-        }
-        return cache.getCapability();
-    }
-
-    /** Cached like the energy one: a machine running flat out looks its neighbours up every tick. */
-    private @Nullable IItemHandler itemNeighbour(ServerLevel level, BlockPos pos, Direction side) {
-        int index = side.ordinal();
-        BlockCapabilityCache<IItemHandler, @Nullable Direction> cache = itemNeighbours[index];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(
-                    Capabilities.ItemHandler.BLOCK, level, pos.relative(side), side.getOpposite());
-            itemNeighbours[index] = cache;
-        }
-        return cache.getCapability();
-    }
-
-    private @Nullable IFluidHandler fluidNeighbour(ServerLevel level, BlockPos pos, Direction side) {
-        int index = side.ordinal();
-        BlockCapabilityCache<IFluidHandler, @Nullable Direction> cache = fluidNeighbours[index];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(
-                    Capabilities.FluidHandler.BLOCK, level, pos.relative(side), side.getOpposite());
-            fluidNeighbours[index] = cache;
+            cache = BlockCapabilityCache.create(kind, level, pos.relative(side), side.getOpposite());
+            kept[side.ordinal()] = cache;
         }
         return cache.getCapability();
     }

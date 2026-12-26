@@ -47,16 +47,6 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
     }
 
     @Override
-    protected void addMachineSlots() {
-        // Nothing goes in; the heat is under the box.
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return 0;
-    }
-
-    @Override
     public boolean hasGauge() {
         return true;
     }
@@ -81,17 +71,13 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<GeothermalTapBlockEntity> {
+    private static class MachineData extends MultiblockData<GeothermalTapBlockEntity> {
         MachineData(GeothermalTapBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             return switch (index) {
                 case DATA_POCKET_PERMILLE -> machine.pocketCapacity() <= 0
                         ? 0

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.menu.GearMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -62,7 +63,7 @@ public abstract class ArcToolItem extends Item implements Gear {
             return;
         }
         // The event comes before the game asks how far away the block is.
-        if (!player.serverLevel().isLoaded(event.getPos()) || !player.canInteractWithBlock(event.getPos(), 1.0)) {
+        if (!LiveChunks.isThere(player.serverLevel(), event.getPos()) || !player.canInteractWithBlock(event.getPos(), 1.0)) {
             return;
         }
         ItemStack stack = player.getMainHandItem();

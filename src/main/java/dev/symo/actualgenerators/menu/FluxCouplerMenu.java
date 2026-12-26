@@ -12,8 +12,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -35,7 +33,7 @@ import java.util.List;
  * menu's tick, so a click that arrives between the two found the view one pass old and wrote it
  * back over the pass, and the FE the pass had handed to the gear was made twice.
  */
-public class FluxCouplerMenu extends AbstractContainerMenu {
+public class FluxCouplerMenu extends HeldItemMenu {
     /** Flips the coupler on or off. Same id as the machine menus use, for one habit rather than two. */
     public static final int BUTTON_TOGGLE_ACTIVE = MachineMenu.BUTTON_TOGGLE_MODE;
 
@@ -80,35 +78,26 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
     private static final int PLAYER_INVENTORY_X = 8;
     private static final int PLAYER_INVENTORY_Y = 112;
     private static final int HOTBAR_Y = 170;
-    private static final int COUPLER_SLOTS = FluxCouplerItem.SLOT_COUNT;
-
-    private final Inventory playerInventory;
-    /** Where the coupler sits in the player's inventory; the stack itself is fetched on demand. */
-    private final int couplerSlot;
-    private final ItemContents contents;
 
     public FluxCouplerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, extraData.readVarInt());
     }
 
     public FluxCouplerMenu(int containerId, Inventory playerInventory, int couplerSlot) {
-        super(ModMenus.FLUX_COUPLER.get(), containerId);
-        this.playerInventory = playerInventory;
-        this.couplerSlot = couplerSlot;
-        this.contents = new ItemContents(this::coupler, FluxCouplerItem.SLOT_COUNT);
+        super(ModMenus.FLUX_COUPLER.get(), containerId, playerInventory, couplerSlot, FluxCouplerItem.SLOT_COUNT,
+                stack -> stack.getItem() instanceof FluxCouplerItem);
 
         addSlot(new CrystalSlot(contents, FluxCouplerItem.SLOT_INPUT, INPUT_SLOT_X, INPUT_SLOT_Y));
         addSlot(new WorkingSlot(contents, FluxCouplerItem.SLOT_WORKING, WORKING_SLOT_X, WORKING_SLOT_Y));
         addSlot(new ResultSlot(contents, FluxCouplerItem.SLOT_OUTPUT, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
         addSlot(new UpgradeSlot(contents, FluxCouplerItem.SLOT_UPGRADE, UPGRADE_SLOT_X, UPGRADE_SLOT_Y));
 
-        addPlayerInventory(playerInventory);
+        addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y);
     }
 
     /** The coupler this menu is editing, read back from the inventory each time it is needed. */
     public ItemStack coupler() {
-        ItemStack stack = playerInventory.getItem(couplerSlot);
-        return stack.getItem() instanceof FluxCouplerItem ? stack : ItemStack.EMPTY;
+        return host();
     }
 
     public boolean isActive() {
@@ -163,24 +152,6 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         return ServerConfig.tuning().maxUpgrades(UpgradeType.ENERGY);
     }
 
-    private void addPlayerInventory(Inventory inventory) {
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9; column++) {
-                int index = column + row * 9 + 9;
-                addSlot(playerSlot(inventory, index,
-                        PLAYER_INVENTORY_X + column * 18, PLAYER_INVENTORY_Y + row * 18));
-            }
-        }
-        for (int column = 0; column < 9; column++) {
-            addSlot(playerSlot(inventory, column, PLAYER_INVENTORY_X + column * 18, HOTBAR_Y));
-        }
-    }
-
-    /** The slot the coupler itself is in stays put while its window is open. */
-    private Slot playerSlot(Inventory inventory, int index, int x, int y) {
-        return index == couplerSlot ? new LockedSlot(inventory, index, x, y) : new Slot(inventory, index, x, y);
-    }
-
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id != BUTTON_TOGGLE_ACTIVE) {
@@ -192,66 +163,6 @@ public class FluxCouplerMenu extends AbstractContainerMenu {
         }
         FluxCouplerItem.setActive(coupler, !FluxCouplerItem.isActive(coupler));
         return true;
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return !coupler().isEmpty();
-    }
-
-    /**
-     * Picks up anything the coupler did to itself since the last tick.
-     *
-     * <p>It goes on working while its window is open, so the component can change under the
-     * container. {@link #clicked} and {@link #removed} reload too: the pass comes after this.
-     */
-    @Override
-    public void broadcastChanges() {
-        contents.refreshFromItem();
-        super.broadcastChanges();
-    }
-
-    @Override
-    public void removed(Player player) {
-        contents.refreshFromItem();
-        super.removed(player);
-        contents.writeToItem();
-    }
-
-    /** Every click (a shift-click comes through here too) starts from what is on the item now. */
-    @Override
-    public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (LockedSlot.isSwappedAway(clickType, button, couplerSlot)) {
-            return;
-        }
-        contents.refreshFromItem();
-        super.clicked(slotId, button, clickType, player);
-    }
-
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        Slot slot = slots.get(index);
-        if (!slot.hasItem() || !slot.mayPickup(player)) {
-            return ItemStack.EMPTY;
-        }
-
-        ItemStack stack = slot.getItem();
-        ItemStack original = stack.copy();
-
-        if (index < COUPLER_SLOTS) {
-            if (!moveItemStackTo(stack, COUPLER_SLOTS, slots.size(), true)) {
-                return ItemStack.EMPTY;
-            }
-        } else if (!moveItemStackTo(stack, 0, COUPLER_SLOTS, false)) {
-            return ItemStack.EMPTY;
-        }
-
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        return original;
     }
 
     /** Crystals only. */

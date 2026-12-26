@@ -13,8 +13,6 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
@@ -174,7 +172,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     @Override
     public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     @Override
@@ -189,9 +187,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     @Override
     public FluidStack tankFluid() {
-        int amount = wide(DATA_TANK_AMOUNT_LO);
-        Fluid fluid = BuiltInRegistries.FLUID.byId(wide(DATA_TANK_FLUID_LO));
-        return amount <= 0 || fluid == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(fluid, amount);
+        return fluid(DATA_TANK_FLUID_LO, DATA_TANK_AMOUNT_LO);
     }
 
     // ------------------------------------------------------------------ the tier
@@ -227,18 +223,6 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     protected void addOutputGrid(int left, int top) {
         for (int index = 0; index < machine.outputHandler().getSlots(); index++) {
             addSlot(new ResultSlot(machine.outputHandler(), index, left + index % 3 * 18, top + index / 3 * 18));
-        }
-    }
-
-    /** Taken out of, never put into. */
-    private static class ResultSlot extends MachineSlot {
-        ResultSlot(IItemHandler handler, int index, int x, int y) {
-            super(handler, index, x, y);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
         }
     }
 

@@ -44,16 +44,6 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
     }
 
     @Override
-    protected void addMachineSlots() {
-        // None: the hatches hold the charge and the products, as on the crude furnace.
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return 0;
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.ELECTRIC_BLAST_FURNACE.get();
     }
@@ -71,7 +61,7 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
 
     @Override
     public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     public int heat() {
@@ -89,17 +79,13 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<ElectricBlastFurnaceBlockEntity> {
+    private static class MachineData extends MultiblockData<ElectricBlastFurnaceBlockEntity> {
         MachineData(ElectricBlastFurnaceBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             return switch (index) {
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_HEAT -> machine.heat();

@@ -13,10 +13,8 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -175,7 +173,7 @@ final class MultiblockPreviewRow {
         if (!formed || menu.rebuildWanted()) {
             lines.addAll(needLines());
         }
-        graphics.renderTooltip(Minecraft.getInstance().font, lines(lines.toArray(new Component[0])),
+        graphics.renderTooltip(Minecraft.getInstance().font, Chrome.lines(lines.toArray(new Component[0])),
                 mouseX, mouseY);
         return true;
     }
@@ -314,7 +312,7 @@ final class MultiblockPreviewRow {
         int top = screen.getGuiTop();
         Font font = Minecraft.getInstance().font;
         if (Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.PREVIEW_BUTTON)) {
-            graphics.renderTooltip(font, lines(
+            graphics.renderTooltip(font, Chrome.lines(
                     Component.translatable("gui.actualgenerators.multiblock.preview"),
                     Component.translatable("gui.actualgenerators.multiblock.preview.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
@@ -322,7 +320,7 @@ final class MultiblockPreviewRow {
         }
         for (Extent extent : menu.sliders()) {
             if (Chrome.isOver(mouseX, mouseY, left, top, stepperBox(extent))) {
-                graphics.renderTooltip(font, lines(
+                graphics.renderTooltip(font, Chrome.lines(
                         Component.translatable("gui.actualgenerators.multiblock." + extent.name().toLowerCase(Locale.ROOT),
                                 Numbers.grouped(menu.previewSize(extent)), Numbers.grouped(menu.sliderMin(extent)), Numbers.grouped(menu.sliderMax(extent))),
                         Component.translatable("gui.actualgenerators.multiblock.stepper.hint",
@@ -337,7 +335,7 @@ final class MultiblockPreviewRow {
             if (canRebuild()) {
                 said.addAll(needLines());
             }
-            graphics.renderTooltip(font, lines(said.toArray(new Component[0])), mouseX, mouseY);
+            graphics.renderTooltip(font, Chrome.lines(said.toArray(new Component[0])), mouseX, mouseY);
             return true;
         }
         return resizing();
@@ -408,9 +406,5 @@ final class MultiblockPreviewRow {
             }
         }
         return false;
-    }
-
-    private static List<FormattedCharSequence> lines(Component... lines) {
-        return Arrays.stream(lines).map(Component::getVisualOrderText).toList();
     }
 }

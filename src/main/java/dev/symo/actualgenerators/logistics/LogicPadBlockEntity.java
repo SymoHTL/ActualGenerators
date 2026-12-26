@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -288,7 +289,9 @@ public class LogicPadBlockEntity extends BlockEntity {
      * not: a pad at the edge of the loaded world would load it again and again. There, only what is loaded is read.
      */
     int powerHere(Level level) {
-        return whileMuted(() -> level.isAreaLoaded(worldPosition, 2) ? level.getBestNeighborSignal(worldPosition) : loadedPower(level));
+        return whileMuted(() -> level instanceof ServerLevel server
+                && LiveChunks.isThereBetween(server, worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 0, 2))
+                ? level.getBestNeighborSignal(worldPosition) : loadedPower(level));
     }
 
     /** {@link Level#getBestNeighborSignal}, past every block that is not loaded. */
@@ -296,7 +299,7 @@ public class LogicPadBlockEntity extends BlockEntity {
         int most = 0;
         for (Direction side : Direction.values()) {
             BlockPos beside = worldPosition.relative(side);
-            if (!level.isLoaded(beside)) {
+            if (!LiveChunks.isThere(level, beside)) {
                 continue;
             }
             BlockState state = level.getBlockState(beside);
@@ -306,7 +309,7 @@ public class LogicPadBlockEntity extends BlockEntity {
             }
             for (Direction further : Direction.values()) {
                 BlockPos behind = beside.relative(further);
-                if (level.isLoaded(behind)) {
+                if (LiveChunks.isThere(level, behind)) {
                     most = Math.max(most, level.getDirectSignal(behind, further));
                 }
             }
@@ -413,11 +416,7 @@ public class LogicPadBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        // A chunk loads into a block entity that is in no world yet, and onLoad follows. Data put
-        // into one that already stands (a gadget's paste, a command) is followed by nothing.
-        ServerLevel standsIn = level instanceof ServerLevel serverLevel && !isRemoved()
-                && serverLevel.isLoaded(worldPosition) && serverLevel.getBlockEntity(worldPosition) == this
-                ? serverLevel : null;
+        ServerLevel standsIn = LiveChunks.standsIn(this);
         List<PadFace> before = standsIn == null ? List.of() : new ArrayList<>(faces.values());
         faces.clear();
         for (Tag entry : tag.getList(KEY_FACES, Tag.TAG_COMPOUND)) {

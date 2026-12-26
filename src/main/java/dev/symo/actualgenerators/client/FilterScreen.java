@@ -387,7 +387,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             button(graphics, FilterMenu.rowRemove(row), Chrome.DARK, FilterWindowText.rowRemove(row), mouseX, mouseY);
         }
         if (contents.size() > FilterMenu.ROWS) {
-            scrollbar(graphics, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS);
+            Chrome.scrollbar(graphics, leftPos, topPos, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS);
         }
         if (canReset()) {
             Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Chrome.RESET_GLYPH,
@@ -585,16 +585,6 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     private List<FilterContents.Entry> nameRows(FilterContents.Entry entry) {
         return lineEditor == null ? List.of()
                 : things.under(entry.standingFor(FilterContents.Entry.ofName(NamePattern.of(lineEditor.getValue()))));
-    }
-
-    private void scrollbar(GuiGraphics graphics, MachineLayout.Box bar, int at, int total, int shown) {
-        int x = leftPos + bar.x();
-        int y = topPos + bar.y();
-        graphics.fill(x, y, x + bar.width(), y + bar.height(), Chrome.DARK);
-        int thumb = Math.max(8, bar.height() * shown / total);
-        int travel = bar.height() - thumb;
-        int from = y + travel * at / Math.max(1, total - shown);
-        graphics.fill(x, from, x + bar.width(), from + thumb, Chrome.ACCENT);
     }
 
     // ------------------------------------------------------------------ the entry's data, as text

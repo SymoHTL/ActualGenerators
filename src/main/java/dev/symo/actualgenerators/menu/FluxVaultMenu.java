@@ -152,17 +152,13 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
     }
 
     /** Live view of the vault, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<FluxVaultBlockEntity> {
+    private static class MachineData extends MultiblockData<FluxVaultBlockEntity> {
         MachineData(FluxVaultBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             if (index >= DATA_FLOW && index < DATA_FLOW + 4) {
                 return pieceOf(machine.flow(), DATA_FLOW, index);
             }

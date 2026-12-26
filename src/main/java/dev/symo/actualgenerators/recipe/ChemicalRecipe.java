@@ -4,18 +4,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.registry.ModRecipes;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
@@ -43,7 +38,7 @@ public record ChemicalRecipe(Kind kind,
                              List<FluidStack> fluidResults,
                              int ticks,
                              int beam,
-                             @Nullable Vein vein) implements Recipe<MultiblockRecipeInput> {
+                             @Nullable Vein vein) implements LotRecipe {
 
     public static final int DEFAULT_TICKS = 100;
 
@@ -95,43 +90,6 @@ public record ChemicalRecipe(Kind kind,
         public String path() {
             return path;
         }
-    }
-
-    /** Whether the hatches cover one operation, items and fluids both. */
-    @Override
-    public boolean matches(MultiblockRecipeInput input, Level level) {
-        return input.coverage(ingredients, fluidIngredients) > 0;
-    }
-
-    @Override
-    public ItemStack assemble(MultiblockRecipeInput input, HolderLookup.Provider registries) {
-        return getResultItem(registries).copy();
-    }
-
-    @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return true;
-    }
-
-    /** Out of the vanilla recipe book, which has no page for a machine this size; JEI has. */
-    @Override
-    public boolean isSpecial() {
-        return true;
-    }
-
-    /** The first item result, or empty for a recipe that makes only fluids. */
-    @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return results.isEmpty() ? ItemStack.EMPTY : results.get(0);
-    }
-
-    @Override
-    public NonNullList<Ingredient> getIngredients() {
-        NonNullList<Ingredient> list = NonNullList.create();
-        for (SizedIngredient ingredient : ingredients) {
-            list.add(ingredient.ingredient());
-        }
-        return list;
     }
 
     @Override

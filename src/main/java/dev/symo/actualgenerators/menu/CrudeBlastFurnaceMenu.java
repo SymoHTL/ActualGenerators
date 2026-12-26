@@ -50,16 +50,6 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     }
 
     @Override
-    protected void addMachineSlots() {
-        // None: Symo, 2026-09-09, "the blast furnance controller should have no slots by itself".
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return 0;
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.CRUDE_BLAST_FURNACE.get();
     }
@@ -81,7 +71,7 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
 
     @Override
     public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     /** Burn ticks in hand. */
@@ -108,17 +98,13 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<CrudeBlastFurnaceBlockEntity> {
+    private static class MachineData extends MultiblockData<CrudeBlastFurnaceBlockEntity> {
         MachineData(CrudeBlastFurnaceBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             return switch (index) {
                 case DATA_PROGRESS_PERMILLE -> permille(machine.progressFraction());
                 case DATA_FUEL_LO -> low(machine.fuelPool());

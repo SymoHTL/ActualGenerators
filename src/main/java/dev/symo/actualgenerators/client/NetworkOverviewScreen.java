@@ -15,8 +15,6 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -40,7 +38,7 @@ import java.util.UUID;
  * server said something new or something was typed, never per frame; a frame draws the rows in
  * sight and nothing else. A plain screen: nothing here is a slot.
  */
-public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkOverviewMenu> {
+public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
     private static final int IN_REACH = 0xFF4CA86B;
     private static final int OUT_OF_REACH = 0xFFE04040;
     private static final int UNLOADED = 0xFF8A8A8A;
@@ -55,9 +53,6 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
 
     private static @Nullable Left leftOff;
 
-    private final NetworkOverviewMenu menu;
-    private int left;
-    private int top;
     private @Nullable EditBox searchField;
     private String searched = "";
     /** How far each tab's list is scrolled; on the Live tab, the channels. */
@@ -72,8 +67,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     private double total;
 
     public NetworkOverviewScreen(NetworkOverviewMenu menu, Inventory playerInventory, Component title) {
-        super(title);
-        this.menu = menu;
+        super(menu, title, NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
         if (leftOff != null && menu.tab() == Tab.PADS && menu.overview().id().equals(leftOff.network())) {
             searched = leftOff.searched();
             System.arraycopy(leftOff.scroll(), 0, scroll, 0, scroll.length);
@@ -82,14 +76,8 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     }
 
     @Override
-    public NetworkOverviewMenu getMenu() {
-        return menu;
-    }
-
-    @Override
     protected void init() {
-        left = (width - NetworkOverviewMenu.WIDTH) / 2;
-        top = (height - NetworkOverviewMenu.HEIGHT) / 2;
+        super.init();
         MachineLayout.Box box = NetworkOverviewMenu.SEARCH;
         searchField = new EditBox(font, left + box.x() + 3, top + box.y() + 3, box.width() - 6, box.height() - 6,
                 Component.translatable("gui.actualgenerators.overview.search"));
@@ -261,7 +249,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             MachineLayout.Box cell = NetworkOverviewMenu.cell(index);
             Chrome.slotFrame(graphics, left + cell.x() + 1, top + cell.y() + 1);
             Chrome.drawEntry(graphics, menu.things().get(index), left + cell.x() + 1, top + cell.y() + 1);
-            if (Chrome.isOver(mouseX, mouseY, left, top, cell)) {
+            if (over(mouseX, mouseY, cell)) {
                 graphics.fill(left + cell.x() + 1, top + cell.y() + 1, left + cell.x() + 17, top + cell.y() + 17, Chrome.HOVER);
             }
         }
@@ -299,7 +287,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
 
     /** How many seconds ago the column under the mouse was, or -1 for none. */
     private int secondUnder(int mouseX, int mouseY) {
-        if (!Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.CHART)) {
+        if (!over(mouseX, mouseY, NetworkOverviewMenu.CHART)) {
             return -1;
         }
         int ago = left + NetworkOverviewMenu.CHART.x() + NetworkOverviewMenu.CHART.width() - 2 - mouseX;
@@ -380,43 +368,25 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     }
 
     private void drawBar(GuiGraphics graphics, MachineLayout.Box bar) {
-        if (size() <= rows()) {
-            return;
-        }
-        int x = left + bar.x();
-        int y = top + bar.y();
-        graphics.fill(x, y, x + bar.width(), y + bar.height(), Chrome.DARK);
-        int thumb = Math.max(8, bar.height() * rows() / size());
-        int most = size() - rows();
-        int thumbY = y + (bar.height() - thumb) * Math.min(scrolled(), most) / most;
-        graphics.fill(x, thumbY, x + bar.width(), thumbY + thumb, Chrome.ACCENT);
+        Chrome.scrollbar(graphics, left, top, bar, scrolled(), size(), rows());
     }
 
     // ------------------------------------------------------------------ tooltips
-
-    /** The tooltip goes over the widgets, so it comes last. */
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        List<Component> tooltip = tooltip(mouseX, mouseY);
-        if (!tooltip.isEmpty()) {
-            graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
-        }
-    }
 
     private static MutableComponent tr(String key, Object... args) {
         return Component.translatable("gui.actualgenerators.overview." + key, args);
     }
 
-    private List<Component> tooltip(int mouseX, int mouseY) {
-        if (menu.refused() && Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.NOTICE)) {
+    @Override
+    protected List<Component> tooltip(int mouseX, int mouseY) {
+        if (menu.refused() && over(mouseX, mouseY, NetworkOverviewMenu.NOTICE)) {
             return List.of(tr("refused.tip"));
         }
         if (menu.tab() == Tab.LIVE) {
             return liveTooltip(mouseX, mouseY);
         }
         for (int row = 0; row < rows() && at(row) >= 0; row++) {
-            if (!Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.row(menu.tab(), row))) {
+            if (!over(mouseX, mouseY, NetworkOverviewMenu.row(menu.tab(), row))) {
                 continue;
             }
             if (menu.tab() == Tab.INJECTORS) {
@@ -426,7 +396,7 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             if (pad == null) {
                 return List.of();
             }
-            return menu.canOpen(pad) && Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.openButton(row))
+            return menu.canOpen(pad) && over(mouseX, mouseY, NetworkOverviewMenu.openButton(row))
                     ? List.of(tr("open")) : padTooltip(pad);
         }
         return List.of();
@@ -435,11 +405,11 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     private List<Component> liveTooltip(int mouseX, int mouseY) {
         List<TransferKind> kinds = NetworkOverviewMenu.shownKinds();
         for (int index = 0; index < kinds.size(); index++) {
-            if (Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.kind(index))) {
+            if (over(mouseX, mouseY, NetworkOverviewMenu.kind(index))) {
                 return List.of(OverviewWindowText.kindName(kinds.get(index)));
             }
         }
-        if (Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.TOTAL)) {
+        if (over(mouseX, mouseY, NetworkOverviewMenu.TOTAL)) {
             return List.of(tr("total.tip"));
         }
         int ago = secondUnder(mouseX, mouseY);
@@ -448,12 +418,12 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
             return List.of(ago == 0 ? tr("chart.now", rate) : tr("chart.ago", Numbers.grouped(ago), rate));
         }
         for (int row = 0; row < channelRows() && at(row) >= 0; row++) {
-            if (at(row) > 0 && Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.channel(row))) {
+            if (at(row) > 0 && over(mouseX, mouseY, NetworkOverviewMenu.channel(row))) {
                 return channelTooltip(channels.get(at(row) - 1));
             }
         }
         for (int index = 0; !energy() && index < menu.things().size() && index < NetworkOverviewMenu.CELLS; index++) {
-            if (Chrome.isOver(mouseX, mouseY, left, top, NetworkOverviewMenu.cell(index))) {
+            if (over(mouseX, mouseY, NetworkOverviewMenu.cell(index))) {
                 FilterContents.Entry thing = menu.things().get(index);
                 return List.of(Chrome.entryName(thing), OverviewWindowText.rateText(menu.kind(), menu.thingPerTick(index))
                         .copy().withStyle(ChatFormatting.GRAY));
@@ -543,10 +513,6 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
         return button == 0 && minecraft != null && clicked(mouseX, mouseY);
     }
 
-    private boolean over(double mouseX, double mouseY, MachineLayout.Box box) {
-        return Chrome.isOver(mouseX, mouseY, left, top, box);
-    }
-
     private boolean press(int button) {
         Chrome.press(minecraft, menu.containerId, button);
         return true;
@@ -604,18 +570,5 @@ public class NetworkOverviewScreen extends Screen implements MenuAccess<NetworkO
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         scrollBy(-(int) Math.signum(scrollY));
         return true;
-    }
-
-    @Override
-    public void onClose() {
-        if (minecraft != null && minecraft.player != null) {
-            minecraft.player.closeContainer();
-        }
-        super.onClose();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }

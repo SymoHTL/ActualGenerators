@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -27,6 +29,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -138,7 +142,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         addMachineSlots();
         addUpgradeSlots();
         addTierSlot();
-        addPlayerInventory(playerInventory);
+        PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, windowHeight() - PLAYER_INVENTORY_UP,
+                windowHeight() - HOTBAR_UP, PlayerSlots.NONE_LOCKED);
         addDataSlots(data);
     }
 
@@ -365,6 +370,18 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         }
     }
 
+    /** What the machine made: taken out of, never put into. */
+    protected static class ResultSlot extends MachineSlot {
+        ResultSlot(IItemHandler handler, int index, int x, int y) {
+            super(handler, index, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
+        }
+    }
+
     /** A slot past a stack gives a stack at a time, by a key and by a swap too. */
     @Override
     public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
@@ -445,23 +462,23 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return MachineLayout.HEIGHT;
     }
 
-    private void addPlayerInventory(Inventory playerInventory) {
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(playerInventory, column + row * 9 + 9,
-                        PLAYER_INVENTORY_X + column * 18, windowHeight() - PLAYER_INVENTORY_UP + row * 18));
-            }
-        }
-        for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(playerInventory, column, PLAYER_INVENTORY_X + column * 18, windowHeight() - HOTBAR_UP));
-        }
-    }
-
     // ------------------------------------------------------------------ synced values
 
     /** Reassembles an int that was too wide for one 16-bit data slot. */
     protected int wide(int lowIndex) {
         return (data.get(lowIndex + 1) << 16) | (data.get(lowIndex) & 0xFFFF);
+    }
+
+    /** A number that is sent in thousandths, as the share it is: 1 is all of it. */
+    protected final double share(int index) {
+        return data.get(index) / (double) PERMILLE;
+    }
+
+    /** A tank's contents as they are sent, never the client's stale copy of the block. */
+    protected final FluidStack fluid(int fluidLow, int amountLow) {
+        int amount = wide(amountLow);
+        Fluid fluid = BuiltInRegistries.FLUID.byId(wide(fluidLow));
+        return amount <= 0 || fluid == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(fluid, amount);
     }
 
     /** Reassembles a long from four slots, least significant first. */
@@ -671,7 +688,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         Level level = machine.getLevel();
         Direction towards = side.toDirection(machine.facing());
         BlockPos at = machine.getBlockPos().relative(towards);
-        if (level == null || sideBlocked(side) || !level.isLoaded(at)) {
+        if (level == null || sideBlocked(side) || !LiveChunks.isThere(level, at)) {
             return ItemStack.EMPTY;
         }
         BlockState state = level.getBlockState(at);
@@ -795,7 +812,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     /** How far up the overclock ramp the machine is, 0 to 1. */
     public double overclockProgress() {
-        return Math.clamp(data.get(DATA_OVERCLOCK_PERMILLE) / (double) PERMILLE, 0.0, 1.0);
+        return Math.clamp(share(DATA_OVERCLOCK_PERMILLE), 0.0, 1.0);
     }
 
     /** The figure written on the ramp bar. */

@@ -132,19 +132,24 @@ public abstract class MachineBlock extends BaseEntityBlock {
                                               Player player,
                                               InteractionHand hand,
                                               BlockHitResult hit) {
-        if (stack.getCapability(Capabilities.FluidHandler.ITEM) != null
-                && level.getBlockEntity(mainPos(state, pos)) instanceof MachineBlockEntity machine) {
-            IFluidHandler tank = machine.fluidsForSide(null);
-            if (tank != null) {
-                if (level.isClientSide) {
-                    return ItemInteractionResult.SUCCESS;
-                }
-                if (FluidUtil.interactWithFluidHandler(player, hand, tank)) {
-                    return ItemInteractionResult.CONSUME;
-                }
-            }
+        ItemInteractionResult poured = pour(stack, level, mainPos(state, pos), player, hand);
+        return poured != null ? poured : super.useItemOn(stack, state, level, pos, player, hand, hit);
+    }
+
+    /** What is held into the tank of the machine or hatch at this place, or out of it; null when it is nothing for a tank. */
+    public static @Nullable ItemInteractionResult pour(ItemStack stack, Level level, BlockPos pos, Player player, InteractionHand hand) {
+        if (stack.getCapability(Capabilities.FluidHandler.ITEM) == null
+                || !(level.getBlockEntity(pos) instanceof MachineBlockEntity machine)) {
+            return null;
         }
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        IFluidHandler tank = machine.fluidsForSide(null);
+        if (tank == null) {
+            return null;
+        }
+        if (level.isClientSide) {
+            return ItemInteractionResult.SUCCESS;
+        }
+        return FluidUtil.interactWithFluidHandler(player, hand, tank) ? ItemInteractionResult.CONSUME : null;
     }
 
     /**
@@ -157,11 +162,15 @@ public abstract class MachineBlock extends BaseEntityBlock {
                                                BlockPos pos,
                                                Player player,
                                                BlockHitResult hit) {
+        return openWindow(level, mainPos(state, pos), player);
+    }
+
+    /** Opens the window of what stands there. */
+    public static InteractionResult openWindow(Level level, BlockPos pos, Player player) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        BlockPos main = mainPos(state, pos);
-        if (level.getBlockEntity(main) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
+        if (level.getBlockEntity(pos) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
             serverPlayer.openMenu(provider);
             return InteractionResult.CONSUME;
         }

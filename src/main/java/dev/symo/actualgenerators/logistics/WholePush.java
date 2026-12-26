@@ -485,7 +485,7 @@ public final class WholePush {
     private static @Nullable GlobalPos machineOf(PadFace receiver) {
         Level level = receiver.level();
         BlockPos at = receiver.targetPos();
-        return level == null || !level.isLoaded(at) ? null : GlobalPos.of(level.dimension(), machineAt(level, at));
+        return level == null || !receiver.hostIsThere() ? null : GlobalPos.of(level.dimension(), machineAt(level, at));
     }
 
     /** The position that stands for the machine a block belongs to: the block itself, or its whole structure's where it is a port of one. */

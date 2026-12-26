@@ -396,13 +396,18 @@ public final class LinkOverlayRenderer {
         label(pose, buffers, font, camera, cam, at, text, colour, mode, false);
     }
 
-    /** A name tag's way of putting text in the world: faces the camera; through walls or not as asked. */
-    static void label(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
-                              Vec3 at, Component text, int colour, Font.DisplayMode mode, boolean plates) {
+    /** Starts a drawing that faces the camera at a place in the world, 50 of its units to a block; the caller pops the pose. */
+    private static void faceCamera(PoseStack pose, Camera camera, Vec3 cam, Vec3 at) {
         pose.pushPose();
         pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
         pose.mulPose(camera.rotation());
         pose.scale(0.02F, -0.02F, 0.02F);
+    }
+
+    /** A name tag's way of putting text in the world: faces the camera; through walls or not as asked. */
+    static void label(PoseStack pose, MultiBufferSource buffers, Font font, Camera camera, Vec3 cam,
+                              Vec3 at, Component text, int colour, Font.DisplayMode mode, boolean plates) {
+        faceCamera(pose, camera, cam, at);
         Matrix4f matrix = pose.last().pose();
         float x = -font.width(text) / 2.0F;
         if (plates) {
@@ -448,10 +453,7 @@ public final class LinkOverlayRenderer {
         if (columns == 0) {
             return;
         }
-        pose.pushPose();
-        pose.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-        pose.mulPose(camera.rotation());
-        pose.scale(0.02F, -0.02F, 0.02F);
+        faceCamera(pose, camera, cam, at);
         Matrix4f matrix = pose.last().pose();
         VertexConsumer quads = buffers.getBuffer(plateType(mode));
         float left = -(columns * COLUMN_STEP - 2) / 2.0F;

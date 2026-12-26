@@ -12,7 +12,6 @@ import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
-import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
@@ -188,13 +187,13 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
 
     /** Whether a recipe's page is the Crude Blast Furnace's: where it can run there and the furnace can be had. */
     public static boolean byHand(BlastSmeltingRecipe recipe, @Nullable Object crude) {
-        return crude != null && CrudeBlastFurnaceBlockEntity.runs(recipe, CrudeBlastFurnaceBlockEntity.heat());
+        return crude != null && recipe.runsAt(CrudeBlastFurnaceBlockEntity.heat());
     }
 
     /** Whether a furnace that can be had runs a recipe at all: one no furnace runs has no page. */
     public static boolean hasAPage(BlastSmeltingRecipe recipe, @Nullable Object crude, @Nullable Object electric) {
         return byHand(recipe, crude)
-                || electric != null && ElectricBlastFurnaceBlockEntity.runs(recipe, MultiblockPlan.coils().getLast().heat());
+                || electric != null && recipe.runsAt(MultiblockPlan.coils().getLast().heat());
     }
 
     public static RecipePage of(CrushingRecipe recipe) {

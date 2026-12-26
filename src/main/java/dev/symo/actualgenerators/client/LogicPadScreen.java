@@ -784,7 +784,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     /**
      * Enter in the label box. Nothing typed takes the label off; a label the network does not
      * know is this pad's from now on; one it does know asks which way the settings go, and Enter
-     * on the question takes the label's, the answer that changes only this pad.
+     * on the question takes the label's, the answer that changes only this pad. The same is sent of a
+     * label this window has not heard of: somebody may have made it since, and their pads keep theirs.
      */
     private void commitLabel() {
         if (editor == null) {
@@ -795,8 +796,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             return;
         }
         String typed = editor.getValue().strip();
-        if (typed.isEmpty() || typed.equals(menu.label()) || !menu.labels().contains(typed)) {
-            sendLabel(typed, true);
+        if (typed.isEmpty() || !typed.equals(menu.label()) && !menu.labels().contains(typed)) {
+            sendLabel(typed, false);
             return;
         }
         pickLabel(typed);

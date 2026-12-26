@@ -11,29 +11,16 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.items.IItemHandler;
 
-public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntity> {
-    /** How far through the current operation, in thousandths. */
-    public static final int DATA_PROGRESS_PERMILLE = BASE_DATA_SIZE;
+public class ResonanceCrusherMenu extends InOutMachineMenu<ResonanceCrusherBlockEntity> {
     /** The frequency of whatever is loaded, or zero when it is nothing the crusher can crush. */
-    public static final int DATA_FREQUENCY = BASE_DATA_SIZE + 1;
+    public static final int DATA_FREQUENCY = IN_OUT_DATA_SIZE;
     /** 1 once the crusher knows that frequency, 0 while it is still working it out. */
-    public static final int DATA_TUNED = BASE_DATA_SIZE + 2;
+    public static final int DATA_TUNED = IN_OUT_DATA_SIZE + 1;
     /** How many items the current operation is taking on. */
-    public static final int DATA_BATCH = BASE_DATA_SIZE + 3;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 4;
-
-    public static final int INPUT_SLOT_X = 44;
-    public static final int INPUT_SLOT_Y = 34;
-    public static final int OUTPUT_SLOT_X = 116;
-    public static final int OUTPUT_SLOT_Y = 34;
-
-    /** The input is the first slot of the window: a machine's own are added before any other. */
-    public static final int INPUT_SLOT = 0;
-    private static final int MACHINE_SLOTS = 2;
+    public static final int DATA_BATCH = IN_OUT_DATA_SIZE + 2;
+    public static final int DATA_SIZE = IN_OUT_DATA_SIZE + 3;
 
     /** Server side: reads live values straight off the machine. */
     public ResonanceCrusherMenu(int containerId,
@@ -56,34 +43,13 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
     }
 
     @Override
-    protected void addMachineSlots() {
-        addSlot(new MachineMenu.MachineSlot(machine.inputHandler(), 0, INPUT_SLOT_X, INPUT_SLOT_Y));
-        addSlot(new ResultSlot(machine.outputHandler(), 0, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
-    }
-
-    @Override
-    protected int machineSlotCount() {
-        return MACHINE_SLOTS;
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.RESONANCE_CRUSHER.get();
     }
 
     @Override
-    public boolean hasProgressArrow() {
-        return true;
-    }
-
-    @Override
     public boolean arrowOpensRecipes() {
         return true;
-    }
-
-    @Override
-    public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
     }
 
     public int frequency() {
@@ -101,18 +67,6 @@ public class ResonanceCrusherMenu extends MachineMenu<ResonanceCrusherBlockEntit
     /** FE/t the crusher is drawing, as a positive number — the readout says what it costs. */
     public int energyPerTick() {
         return Math.abs(energyRate());
-    }
-
-    /** Results may be taken out but never put back. */
-    private static class ResultSlot extends MachineMenu.MachineSlot {
-        ResultSlot(IItemHandler handler, int index, int x, int y) {
-            super(handler, index, x, y);
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return false;
-        }
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */

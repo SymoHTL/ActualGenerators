@@ -12,8 +12,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
@@ -34,7 +32,7 @@ import java.util.UUID;
  * <p>A plain screen rather than a container screen: there are no slots, and the inventory key
  * must not close a window somebody is typing a name into.
  */
-public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPickerMenu> {
+public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     /** The crown on an invited player's line: make them the owner. */
     private static final String[] CROWN = {
             "#.#.#",
@@ -56,8 +54,9 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
             ".#.#.",
             "#...#"};
 
-    private final NetworkPickerMenu menu;
     private EditBox nameField;
+    /** What the name box was given to start with. The suggestion moves on with the list while the window is open. */
+    private String suggested = "";
     /** Only the owner gets one. */
     private @Nullable EditBox inviteField;
     /** Only while there are more networks than rows. */
@@ -71,30 +70,22 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
     private @Nullable UUID renaming;
     private int scroll;
     private int memberScroll;
-    private int left;
-    private int top;
     /** The colour last clicked, shown at once; the list itself is a snapshot from when the window opened. */
     private int pickedColour = -1;
     /** The last snapshot the widgets were made for. */
     private int seenVersion;
 
     public NetworkPickerScreen(NetworkPickerMenu menu, Inventory playerInventory, Component title) {
-        super(title);
-        this.menu = menu;
-    }
-
-    @Override
-    public NetworkPickerMenu getMenu() {
-        return menu;
+        super(menu, title, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
     }
 
     @Override
     protected void init() {
-        left = (width - NetworkPickerMenu.WIDTH) / 2;
-        top = (height - NetworkPickerMenu.HEIGHT) / 2;
+        super.init();
         nameField = field(NetworkPickerMenu.NAME_FIELD, LinkNetworkManager.MAX_NAME_LENGTH,
                 Component.translatable("gui.actualgenerators.picker.name"));
-        nameField.setValue(menu.suggestedName());
+        suggested = menu.suggestedName();
+        nameField.setValue(suggested);
         addRenderableWidget(nameField);
         inviteField = null;
         searchField = null;
@@ -242,16 +233,6 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
         Chrome.drawLine(graphics, font, left, top, PickerWindowText.button(box, key));
     }
 
-    /** The tooltip goes over the widgets, so it comes last. */
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        List<Component> tooltip = tooltip(mouseX, mouseY);
-        if (!tooltip.isEmpty()) {
-            graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
-        }
-    }
-
     private void drawNetworks(GuiGraphics graphics, int mouseX, int mouseY) {
         List<LinkNetworkManager.Summary> choices = menu.choices();
         if (choices.isEmpty()) {
@@ -379,7 +360,8 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
         return Component.translatable(key).withStyle(ChatFormatting.DARK_GRAY);
     }
 
-    private List<Component> tooltip(int mouseX, int mouseY) {
+    @Override
+    protected List<Component> tooltip(int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>();
         List<LinkNetworkManager.Summary> choices = menu.choices();
         for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
@@ -506,10 +488,6 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
             }
         }
         return null;
-    }
-
-    private boolean over(double mouseX, double mouseY, MachineLayout.Box box) {
-        return Chrome.isOver(mouseX, mouseY, left, top, box);
     }
 
     // ------------------------------------------------------------------ input
@@ -647,7 +625,7 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
                 }
             } else if (inviteField != null && inviteField.isFocused()) {
                 invite();
-            } else if (remembered >= 0 && nameField.getValue().equals(menu.suggestedName())) {
+            } else if (remembered >= 0 && nameField.getValue().equals(suggested)) {
                 // The tool's last network, while the name box still holds what it was given: once a
                 // name is typed, Enter makes that network, as it always did.
                 press(NetworkPickerMenu.BUTTON_PICK_BASE + remembered);
@@ -671,20 +649,7 @@ public class NetworkPickerScreen extends Screen implements MenuAccess<NetworkPic
 
     private void press(int button) {
         if (minecraft != null) {
-            Chrome.press(minecraft, menu.containerId, button);
+            Chrome.press(minecraft, menu.containerId, menu.pressOf(button));
         }
-    }
-
-    @Override
-    public void onClose() {
-        if (minecraft != null && minecraft.player != null) {
-            minecraft.player.closeContainer();
-        }
-        super.onClose();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }

@@ -2,11 +2,11 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
+import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
@@ -129,7 +129,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     protected HatchIntake buildIntake(ServerLevel level) {
         int heat = heat();
         return HatchIntake.recipesAndFuel(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
-                recipe -> runs(recipe, heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
+                recipe -> recipe.runsAt(heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
     }
 
     @Override
@@ -235,15 +235,6 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     }
 
     /**
-     * Whether the furnace runs a recipe at all: at or under its heat, and items only, since it
-     * has no fluid hatch to take a fluid from or put one in. A pack's recipe with a fluid would
-     * otherwise eat its charge and never give the fluid.
-     */
-    public static boolean runs(BlastSmeltingRecipe recipe, int heat) {
-        return recipe.heat() <= heat && recipe.itemsOnly();
-    }
-
-    /**
      * Finds a recipe the charge in the input hatches covers, takes the biggest lot the box, the
      * charge and the room in the output hatches allow, and the fuel for it, and starts the clock.
      */
@@ -256,7 +247,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
-            if (!runs(recipe, heat)) {
+            if (!recipe.runsAt(heat)) {
                 if (why == null && recipe.itemsOnly()) {
                     why = Halt.TOO_COLD;
                 }
@@ -291,7 +282,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         if (why == null) {
             why = whyNothingMatches(input, () -> level.getRecipeManager()
                     .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
-                            runs(holder.value(), heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of())));
+                            holder.value().runsAt(heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of())));
             // Coal alone is fuel waiting for a charge, not a thing the furnace has no recipe for.
             if (why == Halt.NO_RECIPE && input.items().stream().allMatch(stack -> stack.isEmpty() || isFuel(stack))) {
                 why = Halt.NO_INPUT;
@@ -329,11 +320,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         }
     }
 
-    /**
-     * A lot taken and not yet delivered goes on the floor, the hatches spill their own: its
-     * charge while the work is not done, its products once it is ({@link ItemLot}). The fuel a lot
-     * burnt stays burnt.
-     */
+    /** As {@link LotMachineBlockEntity#dropContents}: this furnace holds a lot too, and runs on fuel instead of a buffer. */
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);

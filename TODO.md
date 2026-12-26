@@ -8,9 +8,9 @@ number gets a design note and a go before it is built (CLAUDE.md, "Design before
 His words: "yes merge both when green, then review all state machines, maybe move repeated code into helper methods and all
 that".
 
-- [ ] Every state machine read against one list of questions (what leads out of a state, what wakes it, what stays set, what
+- [x] Every state machine read against one list of questions (what leads out of a state, what wakes it, what stays set, what
   is saved half-way), each find fixed with a test for its kind
-- [ ] Code that stands in two or more places and means the same thing moved into one helper
+- [x] Code that stands in two or more places and means the same thing moved into one helper
 
 ## Everything ready and hard to break (Symo, 2026-12-26)
 
@@ -939,6 +939,11 @@ is turned away when it joins.
       sends to a pad on an ME Interface, with a chemical cell in a drive. The chemical is in the terminal at once and never in
       the Interface's slots. Turn it round with a Filter that allows it: it comes out though the Interface stocks nothing.
       Without a Filter nothing comes out.
+- [ ] **The windows after the clean-up (2026-12-26)**. Nothing should look different; open one of each and see that it does
+      not: a machine with slots in and out (Resonance Crusher), one with a gauge (Surge Bank, Spawner Siphon), a multiblock
+      before and after it stands (Electric Blast Furnace, a chemical plant), a hatch of each kind, the Redstone Hatch, the
+      Flux Coupler, a drill or a piece of the Arc Suit, a Filter with more than five entries, the network picker, the
+      overview, the Config Card's window over a box, and the recipe pages of the blast furnaces and the plants.
 - [ ] **Our windows (2026-12-26)**. Open any window of ours: the world behind it is as dark as behind a chest, no darker.
       Type half a word into a search or a name and change the size of the game's window: the word is still there. Show a
       multiblock's hologram, go through a portal: it is not in the other world, and is there when you come back.

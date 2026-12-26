@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -222,9 +223,8 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
                        List<NetworkOverview.Injector> injectors, Optional<NetworkOverview> overview, boolean refused) {
     }
 
-    private final BlockPos pos;
-    /** The pad's direction, or null when the block is an injector: what the picker needs to come back. */
-    private final @Nullable Direction face;
+    /** The pad or the injector it was opened at: what the picker needs to come back. */
+    private final LinkedPlace place;
     private final boolean returnToBlock;
     private final Player viewer;
     /** On the server; null on a client. */
@@ -262,9 +262,13 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     /** Server side. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
                                boolean returnToBlock, NetworkOverview overview, Tab tab) {
+        this(containerId, playerInventory, new LinkedPlace(pos, face), returnToBlock, overview, tab);
+    }
+
+    private NetworkOverviewMenu(int containerId, Inventory playerInventory, LinkedPlace place,
+                                boolean returnToBlock, NetworkOverview overview, Tab tab) {
         super(ModMenus.NETWORK_OVERVIEW.get(), containerId);
-        this.pos = pos;
-        this.face = face;
+        this.place = place;
         this.returnToBlock = returnToBlock;
         this.overview = overview;
         this.tab = tab;
@@ -281,25 +285,19 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Client side: what stands over the lists arrives in the opening packet and the rest after it. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, playerInventory, buffer.readBlockPos(), readFace(buffer), buffer.readBoolean(),
+        this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer), buffer.readBoolean(),
                 NetworkOverview.STREAM_CODEC.decode(buffer), Tab.byOrdinal(buffer.readByte()));
     }
 
-    static @Nullable Direction readFace(RegistryFriendlyByteBuf buffer) {
-        byte value = buffer.readByte();
-        return value < 0 ? null : Direction.from3DDataValue(value);
-    }
-
     /** Opens the overview over the picker that asked for it; Back reopens that picker. */
-    public static void open(ServerPlayer player, BlockPos pos, @Nullable Direction face, boolean returnToBlock,
+    public static void open(ServerPlayer player, LinkedPlace place, boolean returnToBlock,
                             NetworkOverview overview, Tab tab) {
         player.openMenu(
                 new SimpleMenuProvider((id, inventory, viewer) ->
-                        new NetworkOverviewMenu(id, inventory, pos, face, returnToBlock, overview, tab),
+                        new NetworkOverviewMenu(id, inventory, place, returnToBlock, overview, tab),
                         Component.literal(overview.name())),
                 buffer -> {
-                    buffer.writeBlockPos(pos);
-                    buffer.writeByte(face == null ? -1 : face.get3DDataValue());
+                    LinkedPlace.STREAM_CODEC.encode(buffer, place);
                     buffer.writeBoolean(returnToBlock);
                     NetworkOverview.STREAM_CODEC.encode(buffer, overview);
                     buffer.writeByte(tab.ordinal());
@@ -402,7 +400,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
             return false;
         }
         if (id == BUTTON_BACK) {
-            NetworkPickerMenu.open(serverPlayer, level, pos, face, returnToBlock);
+            NetworkPickerMenu.open(serverPlayer, level, place.pos(), place.face(), returnToBlock);
             return true;
         }
         refused = false;
@@ -436,7 +434,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
                 || !ConfigCardItem.mayTouch(player, ref.at().pos(), ref.face())) {
             return false;
         }
-        LogicPadMenu.openFromAfar(player, pad, new LogicPadMenu.Afar(pos, face, returnToBlock, overview.id()));
+        LogicPadMenu.openFromAfar(player, pad, new LogicPadMenu.Afar(place, returnToBlock, overview.id()));
         return true;
     }
 
@@ -614,9 +612,9 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return ItemStack.EMPTY;
     }
 
-    /** For as long as the viewer stands by the block it was opened from and may still use the network. */
+    /** For as long as the viewer stands by what it was opened from, that stands itself, and the network may still be used. */
     @Override
     public boolean stillValid(Player player) {
-        return player.canInteractWithBlock(pos, 4.0) && (manager == null || manager.canAccess(overview.id(), player));
+        return place.isBy(player) && (manager == null || manager.canAccess(overview.id(), player));
     }
 }

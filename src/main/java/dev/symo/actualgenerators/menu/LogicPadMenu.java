@@ -6,7 +6,7 @@ import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkSound;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.AfarPadPayload;
@@ -472,13 +473,12 @@ public class LogicPadMenu extends AbstractContainerMenu {
      * The window was opened from a network's overview and not at the pad: the block that overview
      * was opened at, which the viewer has to stay by, and the network it is of.
      */
-    public record Afar(BlockPos pos, @Nullable Direction face, boolean returnToBlock, UUID network) {
+    public record Afar(LinkedPlace place, boolean returnToBlock, UUID network) {
         private static final StreamCodec<ByteBuf, Afar> STREAM_CODEC = StreamCodec.composite(
-                BlockPos.STREAM_CODEC, Afar::pos,
-                ByteBufCodecs.optional(Direction.STREAM_CODEC), afar -> Optional.ofNullable(afar.face),
+                LinkedPlace.STREAM_CODEC, Afar::place,
                 ByteBufCodecs.BOOL, Afar::returnToBlock,
                 UUIDUtil.STREAM_CODEC, Afar::network,
-                (pos, face, returnToBlock, network) -> new Afar(pos, face.orElse(null), returnToBlock, network));
+                Afar::new);
     }
 
     /** Where the overview it was opened from stands; null for a window opened at the pad. */
@@ -567,7 +567,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
         IItemHandler upgrades = face != null ? face.upgradeHandler() : new ItemStackHandler(PadFace.UPGRADE_SLOTS);
         addSlot(new UpgradeSlot(upgrades, PadFace.SLOT_TIER, TIER_SLOT_X, UPGRADE_SLOT_Y));
-        addPlayerInventory(playerInventory);
+        PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y, PlayerSlots.NONE_LOCKED);
         addDataSlots(data);
     }
 
@@ -827,18 +827,6 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return standIn(playerInventory.player.level(), pos, new CompoundTag());
     }
 
-    private void addPlayerInventory(Inventory playerInventory) {
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9; column++) {
-                addSlot(new Slot(playerInventory, column + row * 9 + 9,
-                        PLAYER_INVENTORY_X + column * 18, PLAYER_INVENTORY_Y + row * 18));
-            }
-        }
-        for (int column = 0; column < 9; column++) {
-            addSlot(new Slot(playerInventory, column, PLAYER_INVENTORY_X + column * 18, HOTBAR_Y));
-        }
-    }
-
     // ------------------------------------------------------------------ slots
 
     /** The filter slot of the open tab on the open channel, or null on the energy tab, which has none. */
@@ -1088,14 +1076,16 @@ public class LogicPadMenu extends AbstractContainerMenu {
      * Whether a field's minus or plus moves its number: the field means something on the open
      * tab and the number is not at that end already. The window draws a stepper only then
      * (Symo, 2026-12-17: "we should only show buttons when they can be pressed"); the ends are
-     * the ones {@link PadChannel}'s setters clamp to.
+     * the ones {@link PadChannel}'s setters clamp to. Asked on both sides, so of the channel and tab the
+     * window shows, never of the fields only the server sets.
      */
     public boolean canNudge(int field, boolean up) {
         PadFace face = face();
+        TransferKind tab = activeKind();
         if (face == null || field < 0 || field >= FIELD_COUNT || !fieldApplies(field, tab)) {
             return false;
         }
-        PadChannel link = face.link(channel, tab);
+        PadChannel link = face.link(activeChannel(), tab);
         return switch (field) {
             case FIELD_KEEP -> up ? link.keepAmount() < PadChannel.ceilingFor(tab) : link.keepAmount() > 0;
             case FIELD_AMOUNT -> up
@@ -1251,7 +1241,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 NetworkOverview overview = afar == null ? null : LinkNetworkManager.get(level.getServer()).overview(afar.network);
                 if (overview != null) {
                     // From afar the picker would be the pad's, which the player does not stand by.
-                    NetworkOverviewMenu.open(serverPlayer, afar.pos, afar.face, afar.returnToBlock, overview, NetworkOverviewMenu.Tab.PADS);
+                    NetworkOverviewMenu.open(serverPlayer, afar.place, afar.returnToBlock, overview, NetworkOverviewMenu.Tab.PADS);
                 } else {
                     NetworkPickerMenu.open(serverPlayer, level, padBlock.getBlockPos(), facing, true);
                 }
@@ -1259,10 +1249,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return true;
         }
         if (id == BUTTON_NETWORK_LEAVE) {
-            UUID before = face.networkId();
-            manager(face).ifPresent(manager -> manager.leave(face));
             if (face.level() instanceof ServerLevel level) {
-                LinkSound.answer(level, padBlock.getBlockPos(), before, face.networkId());
+                new LinkedPlace(padBlock.getBlockPos(), facing).leave(level);
             }
             return true;
         }
@@ -1469,8 +1457,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
      */
     private boolean stillValidFromAfar(PadFace face, Player player) {
         Level level = padBlock.getLevel();
-        return afar != null && level != null && player.level() == level && player.canInteractWithBlock(afar.pos, 4.0)
-                && (level.isClientSide || !padBlock.isRemoved() && level.isLoaded(padBlock.getBlockPos())
+        return afar != null && level != null && player.level() == level && afar.place.isBy(player)
+                && (level.isClientSide || !padBlock.isRemoved() && LiveChunks.isThere(level, padBlock.getBlockPos())
                         && afar.network.equals(face.networkId()));
     }
 

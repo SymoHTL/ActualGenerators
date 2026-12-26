@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import net.minecraft.ChatFormatting;
@@ -160,7 +161,7 @@ public class ArcCasterItem extends ArcToolItem {
     /** The reach, or less where the chunks end: a shot loads none. */
     private static double loadedReach(ServerLevel level, Vec3 eye, Vec3 look, int reach) {
         for (int step = LOOK_FOR_CHUNKS; step < reach + LOOK_FOR_CHUNKS; step += LOOK_FOR_CHUNKS) {
-            if (!level.isLoaded(BlockPos.containing(eye.add(look.scale(Math.min(step, reach)))))) {
+            if (!LiveChunks.isThere(level, BlockPos.containing(eye.add(look.scale(Math.min(step, reach)))))) {
                 return Math.min(step, reach) - LOOK_FOR_CHUNKS;
             }
         }

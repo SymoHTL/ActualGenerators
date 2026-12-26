@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.machine.AsPlayer;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -232,7 +233,7 @@ public final class PadRun {
 
     private void place(PadSites.Site site) {
         PadSites.Spot spot = site.look(level);
-        if (!level.hasChunkAt(site.host()) || !level.getBlockState(site.host()).is(kind)
+        if (!LiveChunks.isThere(level, site.host()) || !level.getBlockState(site.host()).is(kind)
                 || spot != PadSites.Spot.FREE && spot != PadSites.Spot.PAD) {
             count(Went.PASSED);
             return;

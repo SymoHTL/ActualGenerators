@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -10,7 +9,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -19,15 +17,12 @@ import java.util.List;
  * tank is the water the seeding spends, and the bottom row holds the seeding button, its mode and
  * what the weather is worth right now — or, before the array stands, the preview row.
  */
-public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
+public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
     private static final int FIELD_SPRITE_U = 192;
     private static final int FIELD_SPRITE_V = 80;
 
-    private final MultiblockPreviewRow preview;
-
     public TeslaArrayScreen(TeslaArrayMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        preview = new MultiblockPreviewRow(this, menu);
     }
 
     @Override
@@ -36,12 +31,7 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        super.renderBg(graphics, partialTick, mouseX, mouseY);
-        if (!menu.formed()) {
-            preview.render(graphics, mouseX, mouseY);
-            return;
-        }
+    protected void renderFormed(GuiGraphics graphics, int mouseX, int mouseY) {
         // A button only while a press seeds (Symo, 2026-12-17: "we should only show buttons when
         // they can be pressed"); the rest of the time the bolt alone, a mark whose tooltip says
         // what the array waits for.
@@ -74,27 +64,17 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
 
     @Override
     protected List<FormattedCharSequence> gaugeTooltip() {
-        return lines(
+        return Chrome.lines(
                 Component.translatable("gui.actualgenerators.tesla.field", Numbers.grouped(percentOf(menu.efficiencyPermille()))),
                 Component.translatable("gui.actualgenerators.tesla.field.hint").withStyle(ChatFormatting.GRAY));
     }
 
     @Override
-    protected void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY) {
-        preview.renderOverlay(graphics, mouseX, mouseY);
-    }
-
-    @Override
-    protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (preview.renderTooltip(graphics, mouseX, mouseY)) {
-            return true;
-        }
-        if (!menu.formed()) {
-            return super.renderCustomTooltips(graphics, mouseX, mouseY);
-        } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
+    protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
             graphics.renderTooltip(font, menu.canSeed()
-                            ? lines(seedState(), Component.translatable("gui.actualgenerators.tesla.seed.hint").withStyle(ChatFormatting.GRAY))
-                            : lines(seedState()),
+                            ? Chrome.lines(seedState(), Component.translatable("gui.actualgenerators.tesla.seed.hint").withStyle(ChatFormatting.GRAY))
+                            : Chrome.lines(seedState()),
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON)) {
@@ -104,14 +84,14 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.WEATHER_LABEL)) {
-            graphics.renderTooltip(font, lines(
+            graphics.renderTooltip(font, Chrome.lines(
                     Component.translatable("gui.actualgenerators.tesla.weather",
                             TeslaArrayMenu.weatherFactor(menu.weatherPermille())),
                     Component.translatable("gui.actualgenerators.tesla.weather.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
         }
-        return super.renderCustomTooltips(graphics, mouseX, mouseY);
+        return false;
     }
 
     /** What the seeding button would do, or the reason it would not. */
@@ -147,18 +127,9 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
         return Component.translatable("gui.actualgenerators.tesla.seed.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
     }
 
-    private static List<FormattedCharSequence> lines(Component... lines) {
-        return Arrays.stream(lines).map(Component::getVisualOrderText).toList();
-    }
-
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (preview.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
-        if (!menu.formed()) {
-            return super.mouseClicked(mouseX, mouseY, button);
-        } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
+    protected boolean clickFormed(double mouseX, double mouseY, int button) {
+        if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
             if (menu.canSeed()) {
                 pressButton(TeslaArrayMenu.BUTTON_SEED);
             }
@@ -167,6 +138,6 @@ public class TeslaArrayScreen extends GeneratorScreen<TeslaArrayMenu> {
             pressButton(button == 1 ? TeslaArrayMenu.BUTTON_SEED_MODE_BACK : TeslaArrayMenu.BUTTON_SEED_MODE);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
     }
 }

@@ -21,6 +21,12 @@ HAZARD, for every rule here: that the SCREEN draws what the menu says is client 
 gametest would be the gate. Predicates that still live in screens and have no gate: `FilterScreen.canReset`,
 `FilterScreen.canMatch`, the seed button of `TeslaArrayScreen`.
 
+**What several windows do alike stands once.** Slots of the player: `PlayerSlots`. A slot only the machine fills:
+`MachineMenu.ResultSlot`. A machine with slots in and out: `InOutMachineMenu`. A controller: `MultiblockControllerMenu`
+with its `MultiblockData`, drawn by `MultiblockScreen`. A thing held in the hand: `HeldItemMenu`. A window without slots:
+`SlotlessScreen`. Bars, buttons and tooltips: `Chrome`. A new window starts from one of these; none has a class of its own
+that only names its texture. HAZARD: no gate, a second copy is seen only by reading.
+
 **A window outlives its block on both sides.** The client builds it through `WindowBlock` (the server says where the
 block stands and which it is; one the client has not is built from the block alone), a tool's window is told which tool
 it is, and `stillValid` asks the very block it was opened on (`isRemoved`). Gates in `MachineFrameworkTests`:

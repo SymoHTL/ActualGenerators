@@ -5,17 +5,12 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
@@ -38,7 +33,7 @@ public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
                                   List<ItemStack> results,
                                   List<FluidStack> fluidResults,
                                   int ticks,
-                                  int heat) implements Recipe<MultiblockRecipeInput> {
+                                  int heat) implements LotRecipe {
 
     public static final int DEFAULT_TICKS = 400;
 
@@ -47,41 +42,13 @@ public record BlastSmeltingRecipe(List<SizedIngredient> ingredients,
         return fluidIngredients.isEmpty() && fluidResults.isEmpty();
     }
 
-    /** Whether the lot covers one operation. Fluids too, once a furnace has tanks. */
-    @Override
-    public boolean matches(MultiblockRecipeInput input, Level level) {
-        return input.coverage(this) > 0;
-    }
-
-    @Override
-    public ItemStack assemble(MultiblockRecipeInput input, HolderLookup.Provider registries) {
-        return getResultItem(registries).copy();
-    }
-
-    @Override
-    public boolean canCraftInDimensions(int width, int height) {
-        return true;
-    }
-
-    /** Out of the vanilla recipe book, which has no page for a furnace this size; JEI has. */
-    @Override
-    public boolean isSpecial() {
-        return true;
-    }
-
-    /** The first result: what the recipe is for, as far as anything asking for one item is concerned. */
-    @Override
-    public ItemStack getResultItem(HolderLookup.Provider registries) {
-        return results.isEmpty() ? ItemStack.EMPTY : results.get(0);
-    }
-
-    @Override
-    public NonNullList<Ingredient> getIngredients() {
-        NonNullList<Ingredient> list = NonNullList.create();
-        for (SizedIngredient ingredient : ingredients) {
-            list.add(ingredient.ingredient());
-        }
-        return list;
+    /**
+     * Whether a furnace at this heat runs it at all: at or under the heat, and items only, since neither
+     * furnace has a fluid hatch to take a fluid from or put one in. A pack's recipe with a fluid would
+     * otherwise eat its charge and never give the fluid.
+     */
+    public boolean runsAt(int heat) {
+        return this.heat <= heat && itemsOnly();
     }
 
     @Override

@@ -10,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -306,6 +308,25 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
     /** Why the finished lot is still here. */
     protected Halt whyStillOwed() {
         return whyNoRoom(items.owed(), List.of());
+    }
+
+    /** Whether the lot in hand has become its products. */
+    protected boolean workIsDone() {
+        return !items.holdsCharge();
+    }
+
+    /**
+     * A lot taken and not yet delivered goes on the floor, the hatches spill their own: its charge while the
+     * work is not done, its products once it is ({@link ItemLot}). Spilling the products of a lot one tick in
+     * would sell 1,575 steel for a tick of FE. Fuel burnt for it stays burnt.
+     */
+    @Override
+    public void dropContents(Level level, BlockPos pos) {
+        boolean done = workIsDone();
+        super.dropContents(level, pos);
+        for (ItemStack stack : items.leavings(done)) {
+            spill(level, pos, stack);
+        }
     }
 
     /** The lot is out of the machine and in the hatches. */

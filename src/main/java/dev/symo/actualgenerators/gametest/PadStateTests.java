@@ -1,0 +1,543 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LogicPadBlock;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.network.SetFilterPayload;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.UUID;
+
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.injector;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.pad;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.padWindow;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.rightClick;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
+
+/**
+ * The states of pads, injectors and networks, read against the questions of {@code knowledge/state-machines.md}: what
+ * ends each one, what wakes it, what is left of the one before, what a save keeps and whose place it means.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class PadStateTests {
+    private static final String EMPTY = "empty";
+    private static final String PLATFORM = "platform";
+    private static final String ARENA = "arena";
+    private static final String FIELD = "field";
+
+    private PadStateTests() {
+    }
+
+    /**
+     * A pad at the edge of a chunk is on a block of the next one. With that one only in memory, what the pad took
+     * out of the block or put in was not written down with what it moved here: a crash had the items twice, or not
+     * at all.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aPadOnABlockThatOnlyStaysInMemoryMovesNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = testPlayer(helper);
+        LinkNetworkManager manager = manager(helper);
+        HeldChunks chunk = new HeldChunks(helper, -71_400, -71_000);
+        Container[] barrels = new Container[2];
+        PadFace[] pads = new PadFace[2];
+        UUID[] network = new UUID[1];
+        int[] before = new int[1];
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    network[0] = manager.create("Over the edge", level.dimension(), owner);
+                    barrels[0] = barrelAt(level, chunk.at(16, 100, 4));
+                    barrels[1] = barrelAt(level, chunk.at(10, 100, 4));
+                    pads[0] = padAt(level, chunk.at(15, 100, 4), Direction.EAST);
+                    pads[1] = padAt(level, chunk.at(9, 100, 4), Direction.EAST);
+                    for (PadFace each : pads) {
+                        manager.join(each, network[0]);
+                    }
+                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
+                    pads[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
+                    pads[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    pads[1].link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                    BlockPos at = chunk.at(7, 100, 8);
+                    level.setBlock(at, ModBlocks.ENERGY_INJECTOR.get().defaultBlockState(), Block.UPDATE_ALL);
+                    if (!(level.getBlockEntity(at) instanceof EnergyInjectorBlockEntity injector)) {
+                        throw new GameTestAssertException("the rig: no injector far away");
+                    }
+                    injector.energyStorage().setEnergy(injector.energyStorage().capacity());
+                    manager.joinInjector(injector, network[0]);
+                    for (int slot = 0; slot < 27; slot++) {
+                        barrels[0].setItem(slot, new ItemStack(Items.IRON_INGOT, 64));
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertTrue(iron(barrels[1]) > 0, "the network works while both chunks are there"))
+                .thenExecute(() -> chunk.hold(HeldChunks.ALONE))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the block's chunk is only in memory"))
+                .thenExecute(() -> {
+                    before[0] = iron(barrels[1]);
+                    helper.assertTrue(iron(barrels[0]) > 0, "the rig: something is left to send");
+                    helper.assertTrue(pads[0].targetItems() == null, "the pad gives out the slots of a block that only stays in memory");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(iron(barrels[1]), before[0], "iron that came out of a block only in memory, after 60 ticks");
+                    chunk.hold(HeldChunks.TICKED);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(iron(barrels[1]) > before[0], "the network goes on when the block's chunk is back"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(iron(barrels[0]) + iron(barrels[1]), 27 * 64, "iron in both barrels");
+                    manager.delete(network[0], owner);
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A list of the network's pads that is made while a chunk is away lacks the pads in it. The chunk that came back
+     * before the network's next pass had been there at the last one and was there at this, and nobody looked again.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aChunkThatWasAwayBetweenTwoPassesIsHeardOf(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer owner = testPlayer(helper);
+        LinkNetworkManager manager = manager(helper);
+        HeldChunks chunk = new HeldChunks(helper, -71_400, -71_100);
+        BlockPos here = new BlockPos(1, 1, 1);
+        PadFace[] pads = new PadFace[2];
+        UUID[] network = new UUID[1];
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
+                .thenExecute(() -> {
+                    network[0] = manager.create("Back in time", level.dimension(), owner);
+                    barrel(helper, here);
+                    helper.setBlock(here.west(), ModBlocks.ENERGY_INJECTOR.get());
+                    EnergyInjectorBlockEntity injector = helper.getBlockEntity(here.west());
+                    manager.joinInjector(injector, network[0]);
+                    barrelAt(level, chunk.at(4, 100, 4));
+                    pads[0] = face(helper, here.south());
+                    pads[1] = padAt(level, chunk.at(3, 100, 4), Direction.EAST);
+                    for (PadFace each : pads) {
+                        manager.join(each, network[0]);
+                    }
+                })
+                .thenExecuteAfter(5, () -> manager.wake(network[0]))
+                .thenExecuteAfter(2, () -> {
+                    // The pass the waking brought is over, and the next one is an idle interval away.
+                    helper.assertValueEqual(loaded(manager, network[0]), 2, "the rig: pads that are there");
+                    chunk.hold(HeldChunks.ONLY_IN_MEMORY);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!chunk.isThere(), "the chunk is only in memory"))
+                .thenExecute(() -> {
+                    // One injector fewer: the list that is kept goes and nobody is woken, and the next list is
+                    // made without the chunk. A pad that leaves wakes the network, and its pass sees the chunk away.
+                    manager.leaveInjector(helper.getBlockEntity(here.west()));
+                    manager.rename(network[0], owner, "Back in no time");
+                    chunk.hold(HeldChunks.TICKED);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is back"))
+                .thenExecuteAfter(50, () -> {
+                    helper.assertValueEqual(pads[1].networkName(), "Back in no time", "the name the pad in the chunk says after a pass");
+                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
+                    manager.delete(network[0], owner);
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    /** The client's copy of the window has the open channel and tab in its numbers alone: its steppers looked at another one. */
+    @GameTest(template = PLATFORM)
+    public static void theSteppersOnTheClientAreThoseOfTheOpenTab(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        ServerPlayer player = testPlayer(helper);
+        rightClick(helper, player, at.south(), false);
+        LogicPadMenu window = padWindow(helper, player);
+        LogicPadMenu seen = new LogicPadMenu(window.containerId, player.getInventory(), LogicPadTests.openedWith(player));
+        int channel = 3;
+        for (TransferKind kind : TransferKind.all()) {
+            PadChannel link = face(helper, at.south()).link(channel, kind);
+            link.setPriority(Integer.MAX_VALUE);
+            link.setDelay(PadChannel.MAX_DELAY_TICKS);
+        }
+        window.clickMenuButton(player, LogicPadMenu.BUTTON_CHANNEL_BASE + channel);
+        seen.setData(LogicPadMenu.DATA_CHANNEL, channel);
+        List<String> wrong = new ArrayList<>();
+        for (TransferKind kind : TransferKind.all()) {
+            window.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
+            seen.setData(LogicPadMenu.DATA_KIND, kind.ordinal());
+            helper.assertTrue(window.activeChannel() == seen.activeChannel() && window.activeKind() == seen.activeKind(),
+                    "the rig: both windows are open at the same tab");
+            for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+                for (boolean up : new boolean[] {false, true}) {
+                    if (window.canNudge(field, up) != seen.canNudge(field, up)) {
+                        wrong.add(kind + " number " + field + (up ? " plus" : " minus"));
+                    }
+                }
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), "steppers the client shows otherwise than the server has them: " + wrong);
+        helper.succeed();
+    }
+
+    /** An injector whose data is put into one that already stands (a paste, a command) said it was linked and paid for nobody. */
+    @GameTest(template = PLATFORM)
+    public static void anInjectorPastedWhereOneStandsIsOnItsNetwork(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        linkAll(helper, at.south());
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, at.south()).networkId();
+        UUID other = manager.create("Another", helper.getLevel().dimension(), null);
+        BlockPos beside = new BlockPos(4, 2, 1);
+        helper.setBlock(beside, ModBlocks.ENERGY_INJECTOR.get());
+        if (!(helper.getBlockEntity(beside) instanceof EnergyInjectorBlockEntity pasted)) {
+            throw new GameTestAssertException("the rig: no second injector");
+        }
+        manager.joinInjector(pasted, other);
+        helper.assertTrue(manager.injectorCount(other) == 1 && manager.injectorCount(network) == 1, "the rig: one injector on each");
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        pasted.loadWithComponents(injector(helper).saveWithoutMetadata(registries), registries);
+        helper.assertValueEqual(pasted.networkId(), network, "the network the pasted one says it is on");
+        helper.assertValueEqual(manager.injectorCount(network), 2, "injectors that network counts");
+        helper.assertValueEqual(manager.injectorCount(other), 0, "injectors the one before it counts");
+        helper.succeed();
+    }
+
+    /**
+     * A pass puts a level into a block, and the dust beside that wakes the pad it leads to at once, in the middle of the
+     * pass: the waking was written over at its end, and the level went on after an idle interval.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aLevelGoesOnOverASecondChannelAtOnce(GameTestHelper helper) {
+        BlockPos lever = new BlockPos(1, 2, 3);
+        BlockPos first = new BlockPos(1, 2, 2);
+        BlockPos between = new BlockPos(5, 2, 2);
+        BlockPos dust = new BlockPos(6, 2, 1);
+        BlockPos onward = new BlockPos(7, 2, 1);
+        BlockPos last = new BlockPos(8, 2, 7);
+        for (BlockPos each : List.of(first, between, onward, last)) {
+            helper.setBlock(each.north(), Blocks.STONE);
+            pad(helper, each, Direction.NORTH);
+        }
+        lever(helper, lever);
+        // Pads do not hear pads: the level goes on over dust, from the block the pad between lights.
+        helper.setBlock(dust, Blocks.REDSTONE_WIRE);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = manager.join(face(helper, first), null);
+        for (BlockPos each : List.of(between, onward, last)) {
+            manager.join(face(helper, each), network);
+        }
+        manager.setChannelKind(network, 0, TransferKind.REDSTONE, true);
+        manager.setChannelKind(network, 1, TransferKind.REDSTONE, true);
+        face(helper, first).link(0, TransferKind.REDSTONE).toggleExtract();
+        face(helper, between).link(0, TransferKind.REDSTONE).toggleInsert();
+        face(helper, onward).link(1, TransferKind.REDSTONE).toggleExtract();
+        face(helper, last).link(1, TransferKind.REDSTONE).toggleInsert();
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(face(helper, last).signalOut(), 0, "the rig: the level before the lever");
+                    helper.pullLever(lever);
+                })
+                .thenExecuteAfter(4, () -> {
+                    helper.assertValueEqual(face(helper, between).signalOut(), 15, "the rig: the level after the first channel");
+                    helper.assertValueEqual(face(helper, onward).readSignal(1), 15, "the rig: the level the dust brings");
+                    helper.assertValueEqual(face(helper, last).signalOut(), 15, "the level after the second channel, four ticks after the lever");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * The pads on one pusher are one door. AE2 takes the first one's no for all of them, and a pad out of its network's
+     * reach said no before it asked the others.
+     */
+    @GameTest(template = FIELD)
+    public static void aPadOutOfReachAsksTheOthersOnItsPusher(GameTestHelper helper) {
+        BlockPos pusher = new BlockPos(20, 1, 3);
+        barrel(helper, pusher);
+        pad(helper, pusher.south(), Direction.NORTH);
+        PadFace door = face(helper, pusher.south());
+        pad(helper, pusher.north(), Direction.SOUTH);
+        PadFace away = face(helper, pusher.north(), Direction.SOUTH);
+        BlockPos to = new BlockPos(16, 1, 3);
+        Container into = barrel(helper, to);
+        linkAll(helper, door, face(helper, to.south()));
+        LinkNetworkManager manager = manager(helper);
+        UUID network = door.networkId();
+        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
+        door.link(ITEMS, TransferKind.ITEM).setPush(true);
+        face(helper, to.south()).link(ITEMS, TransferKind.ITEM).setRole(true, false);
+        // A network of its own, with its other pads in the far corner.
+        UUID far = null;
+        for (BlockPos each : List.of(new BlockPos(1, 1, 22), new BlockPos(2, 1, 22), new BlockPos(3, 1, 22), new BlockPos(4, 1, 22))) {
+            barrel(helper, each.north());
+            far = manager.join(face(helper, each), far);
+        }
+        manager.join(away, far);
+        helper.assertTrue(door.inReach() && !away.inReach() && away.isLinked(), "the rig: one pad in reach of its network and one out of it");
+        List<ItemStack> pattern = List.of(new ItemStack(Items.IRON_INGOT, 4));
+        helper.assertTrue(away.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH, Direction.SOUTH), null),
+                "a pattern shown to the pad out of reach goes through the other one");
+        helper.assertValueEqual(iron(into), 4, "iron that arrived");
+        helper.succeed();
+    }
+
+    /** A pad that comes back beside a lever that is on did not know it until its block ticked: "Needs no signal" sent meanwhile. */
+    @GameTest(template = PLATFORM)
+    public static void aPadKnowsItsSignalFromTheMomentItLoads(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        helper.setBlock(at.south().west(), Blocks.REDSTONE_BLOCK);
+        PadFace pad = face(helper, at.south());
+        PadChannel link = pad.link(ITEMS, TransferKind.ITEM);
+        link.setRole(false, true);
+        link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITHOUT_SIGNAL);
+        helper.assertTrue(pad.isPowered() && !link.canRun(PadAction.OUT), "the rig: a signal holds the pad");
+        Saves.reload(helper, at.south());
+        PadFace back = face(helper, at.south());
+        helper.assertTrue(back != pad, "the rig: the pad is a new one");
+        helper.assertTrue(!back.link(ITEMS, TransferKind.ITEM).canRun(PadAction.OUT), "held by a signal it was saved with, the pad runs right after it loads");
+        helper.succeed();
+    }
+
+    /** What stands at a place on a network's record may be a pad of another one by now (a chunk put back from a copy). */
+    @GameTest(template = PLATFORM)
+    public static void aPadThatCameBackOnAnotherNetworkIsOnThatOneAlone(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        BlockPos beside = new BlockPos(3, 2, 1);
+        barrel(helper, at);
+        barrel(helper, beside);
+        linkAll(helper, at.south(), beside.south());
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, at.south()).networkId();
+        UUID other = manager.create("Another", helper.getLevel().dimension(), null);
+        Saves.reload(helper, at.south(), saved -> saved.getList("Faces", Tag.TAG_COMPOUND).getCompound(0).putUUID("Network", other));
+        helper.assertValueEqual(face(helper, at.south()).networkId(), other, "the rig: the network the pad is on now");
+        helper.startSequence()
+                .thenExecuteAfter(2, () -> {
+                    // The overview looks the pads up again, and what is no longer the network's goes off its record.
+                    manager.overview(network);
+                    helper.assertValueEqual(manager.padCount(other), 1, "pads the network it is on counts");
+                    helper.assertValueEqual(manager.padCount(network), 1, "pads the network it was on counts");
+                    manager.delete(other, null);
+                })
+                .thenSucceed();
+    }
+
+    /** A wait set shorter went on for as long as it was when the last send went: a minute, at the longest one. */
+    @GameTest(template = PLATFORM)
+    public static void aShorterDelayCountsFromTheLastSend(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        PadChannel link = face(helper, at.south()).link(ITEMS, TransferKind.ITEM);
+        link.setDelay(PadChannel.MAX_DELAY_TICKS);
+        link.sentAt(1000);
+        helper.assertTrue(!link.dueAt(1100, 0) && link.nextTryAt(0) == 1000 + PadChannel.MAX_DELAY_TICKS, "the rig: the pad waits");
+        link.setDelay(40);
+        helper.assertTrue(!link.dueAt(1039, 0), "a pad set to 40 ticks sends sooner than that");
+        helper.assertTrue(link.dueAt(1040, 0), "a pad set to 40 ticks goes on waiting 40 ticks after its last send");
+        helper.assertValueEqual(link.nextTryAt(0), 1040L, "when its network looks at it again");
+        helper.succeed();
+    }
+
+    /**
+     * The rows of the picker go to the server as numbers. One pressed while a fresh list was on its way meant another
+     * network on it: the cross of one took the next one away.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aRowPressedOnAnOldListDoesNothing(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        pad(helper, at.south(), Direction.NORTH);
+        ServerPlayer player = testPlayer(helper, "ag-rows");
+        player.setPos(Vec3.atCenterOf(helper.absolutePos(at.south(2))));
+        LinkNetworkManager manager = manager(helper);
+        List<UUID> made = new ArrayList<>();
+        for (String name : List.of("First", "Second", "Third")) {
+            made.add(manager.create(name, helper.getLevel().dimension(), player));
+        }
+        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, false);
+        NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
+        List<UUID> rows = listed(picker, made);
+        helper.assertValueEqual(rows.size(), 3, "the rig: networks the player made on the list");
+        int first = picker.pressOf(NetworkPickerMenu.BUTTON_DELETE_BASE + rowOf(picker, rows.get(0)));
+        int second = picker.pressOf(NetworkPickerMenu.BUTTON_DELETE_BASE + rowOf(picker, rows.get(1)));
+        helper.assertTrue(picker.clickMenuButton(player, first), "the rig: the first one goes");
+        helper.assertTrue(!picker.clickMenuButton(player, second), "a press on the list from before is taken");
+        helper.assertValueEqual(listed(picker, made), rows.subList(1, 3), "the player's networks after one was deleted");
+        helper.assertTrue(picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_DELETE_BASE + rowOf(picker, rows.get(1)))),
+                "a press on the list as it is now is not taken");
+        helper.assertValueEqual(listed(picker, made), rows.subList(2, 3), "the player's networks after two were deleted");
+        for (UUID each : rows.subList(1, 3)) {
+            manager.delete(each, player);
+        }
+        helper.succeed();
+    }
+
+    /** The picker and the overview of a pad or an injector that is no longer there stayed open, with every button dead. */
+    @GameTest(template = PLATFORM)
+    public static void theWindowsOfABlockCloseWhenItIsGone(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        linkAll(helper, at.south());
+        ServerPlayer player = testPlayer(helper, "ag-gone");
+        BlockPos padAt = helper.absolutePos(at.south());
+        BlockPos injectorAt = injector(helper).getBlockPos();
+        UUID network = face(helper, at.south()).networkId();
+        NetworkOverview overview = manager(helper).overview(network);
+        if (overview == null) {
+            throw new GameTestAssertException("the rig: the network has no overview");
+        }
+        player.setPos(Vec3.atCenterOf(padAt.south()));
+        List<NetworkPickerMenu> pickers = new ArrayList<>();
+        for (boolean ofThePad : new boolean[] {true, false}) {
+            NetworkPickerMenu.open(player, helper.getLevel(), ofThePad ? padAt : injectorAt, ofThePad ? Direction.NORTH : null, false);
+            pickers.add(LogicPadTests.picker(helper, player));
+        }
+        List<NetworkOverviewMenu> overviews = List.of(
+                new NetworkOverviewMenu(1, player.getInventory(), padAt, Direction.NORTH, false, overview, NetworkOverviewMenu.Tab.PADS),
+                new NetworkOverviewMenu(1, player.getInventory(), injectorAt, null, false, overview, NetworkOverviewMenu.Tab.PADS));
+        helper.assertTrue(pickers.stream().allMatch(each -> each.stillValid(player)) && overviews.stream().allMatch(each -> each.stillValid(player)),
+                "the rig: windows that stay open");
+        helper.getLevel().setBlock(padAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        helper.getLevel().setBlock(injectorAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+        List<String> open = new ArrayList<>();
+        for (int index = 0; index < 2; index++) {
+            String of = index == 0 ? "the pad" : "the injector";
+            if (pickers.get(index).stillValid(player)) {
+                open.add("the picker of " + of);
+            }
+            if (overviews.get(index).stillValid(player)) {
+                open.add("the overview at " + of);
+            }
+        }
+        helper.assertTrue(open.isEmpty(), "still open with the block gone: " + open);
+        helper.succeed();
+    }
+
+    /** The other hand is no slot of the Filter's window: the answer to an entry that was turned down left it out. */
+    @GameTest(template = PLATFORM)
+    public static void anEntryTurnedDownIsTakenBackInTheOtherHandToo(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper, "ag-other-hand");
+        player.setItemInHand(InteractionHand.OFF_HAND, ModItems.FILTER.toStack());
+        ModItems.FILTER.get().use(helper.getLevel(), player, InteractionHand.OFF_HAND);
+        if (!(player.containerMenu instanceof FilterMenu window)) {
+            throw new GameTestAssertException("the rig: the Filter's window does not open");
+        }
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> {
+                    LogicPadTests.forgetSlots(player);
+                    // More entries in one tick than a player is let in with: the ones past that are turned down.
+                    List<Item> things = List.of(Items.STONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.CLAY, Items.IRON_INGOT,
+                            Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIAMOND, Items.EMERALD, Items.COAL, Items.FLINT);
+                    for (int index = 0; index < things.size(); index++) {
+                        SetFilterPayload.apply(new SetFilterPayload(window.containerId, index, FilterContents.Entry.ofItem(new ItemStack(things.get(index)))), player);
+                    }
+                    int kept = window.contents().entries().size();
+                    helper.assertTrue(kept > 0 && kept < things.size(), "the rig: some entries are turned down; kept " + kept);
+                })
+                .thenExecuteAfter(2, () -> {
+                    window.broadcastChanges();
+                    helper.assertTrue(LogicPadTests.slotsTold(player).contains(Inventory.SLOT_OFFHAND),
+                            "the client is not told what its other hand holds; told of " + LogicPadTests.slotsTold(player));
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ rigs
+
+    /** How many pads of a network are there right now. */
+    private static int loaded(LinkNetworkManager manager, UUID network) {
+        return (int) manager.pads(network).stream().map(ref -> manager.overviewPad(network, ref)).filter(pad -> pad != null && pad.loaded()).count();
+    }
+
+    /** Which of these networks are on the picker's list, in its order. */
+    private static List<UUID> listed(NetworkPickerMenu picker, List<UUID> of) {
+        return picker.choices().stream().map(LinkNetworkManager.Summary::id).filter(of::contains).toList();
+    }
+
+    private static int rowOf(NetworkPickerMenu picker, UUID network) {
+        return picker.choices().stream().map(LinkNetworkManager.Summary::id).toList().indexOf(network);
+    }
+
+    private static void lever(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at.south(), Blocks.STONE);
+        helper.setBlock(at, Blocks.LEVER.defaultBlockState()
+                .setValue(LeverBlock.FACE, AttachFace.WALL)
+                .setValue(LeverBlock.FACING, Direction.NORTH));
+    }
+
+    private static Container barrelAt(ServerLevel level, BlockPos at) {
+        level.setBlock(at, Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+        if (level.getBlockEntity(at) instanceof Container barrel) {
+            return barrel;
+        }
+        throw new GameTestAssertException("the rig: no barrel far away");
+    }
+
+    private static PadFace padAt(ServerLevel level, BlockPos at, Direction towards) {
+        BlockState plate = ModBlocks.LOGIC_PAD.get().defaultBlockState().setValue(LogicPadBlock.FACE_PROPERTIES.get(towards), true);
+        level.setBlock(at, plate, Block.UPDATE_ALL);
+        if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {
+            pad.addFace(towards);
+            PadFace face = pad.face(towards);
+            if (face != null) {
+                return face;
+            }
+        }
+        throw new GameTestAssertException("the rig: no pad far away");
+    }
+
+    private static int iron(Container barrel) {
+        return barrel.countItem(Items.IRON_INGOT);
+    }
+}

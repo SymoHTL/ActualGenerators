@@ -23,9 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
@@ -155,7 +153,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
     protected HatchIntake buildIntake(ServerLevel level) {
         int heat = heat();
         return HatchIntake.recipes(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
-                recipe -> runs(recipe, heat), BlastSmeltingRecipe::ingredients));
+                recipe -> recipe.runsAt(heat), BlastSmeltingRecipe::ingredients));
     }
 
     @Override
@@ -263,7 +261,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
-            if (!runs(recipe, heat)) {
+            if (!recipe.runsAt(heat)) {
                 if (why == null && recipe.itemsOnly()) {
                     why = Halt.TOO_COLD;
                 }
@@ -289,27 +287,9 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
                         holder.value().itemsOnly() && input.holdsSomeOfEach(holder.value().ingredients(), List.of()))));
     }
 
-    /** At or under the furnace's heat, and items only until a recipe takes a fluid and the furnace a fluid hatch. */
-    public static boolean runs(BlastSmeltingRecipe recipe, int heat) {
-        return recipe.heat() <= heat && recipe.itemsOnly();
-    }
-
     @Override
     protected void delivered(ServerLevel level) {
         lotHeat = 0;
-    }
-
-    /**
-     * A lot taken and not yet delivered goes on the floor, the hatches spill their own: its
-     * charge while the work is not done, its products once it is. Spilling the products of a
-     * lot one tick in would sell 1,575 steel for a tick of FE.
-     */
-    @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        for (ItemStack stack : items.leavings(!items.holdsCharge())) {
-            spill(level, pos, stack);
-        }
     }
 
     // ------------------------------------------------------------------ menu

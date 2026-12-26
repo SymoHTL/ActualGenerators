@@ -36,8 +36,10 @@ import java.util.List;
  *
  * <p>Configuration edits go back to the server as menu button presses, so the server revalidates
  * every change rather than trusting the client.
+ *
+ * <p>Used as it is by a machine whose window is its menu's boxes and lines and nothing more.
  */
-public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerScreen<M> {
+public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerScreen<M> {
     protected static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/machine.png");
 
@@ -52,8 +54,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     /** The rows of the sheet's window above everything baked into it, and those with the player's slots. */
     private static final int WINDOW_TOP = 12;
     private static final int WINDOW_BOTTOM = 86;
-    private static final int ENERGY_SPRITE_U = 176;
-    private static final int ENERGY_SPRITE_V = 16;
 
     private static final int OVERCLOCK_X = MachineLayout.OVERCLOCK_FILL.x();
     private static final int OVERCLOCK_Y = MachineLayout.OVERCLOCK_FILL.y();
@@ -153,7 +153,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         return selectedKind;
     }
 
-    protected MachineScreen(M menu, Inventory playerInventory, Component title) {
+    public MachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         sideConfigOpen = menu.sidePanelOpenAtStart();
         java.util.Arrays.fill(neighbours, ItemStack.EMPTY);
@@ -282,6 +282,29 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected void renderMachineExtras(GuiGraphics graphics) {
     }
 
+    /**
+     * The tall gauge of a machine that has one ({@link MachineMenu#hasGauge()}), filled from the bottom; any reading
+     * over none shows at least one row.
+     */
+    protected void renderGauge(GuiGraphics graphics, double fraction, int spriteU, int spriteV) {
+        MachineLayout.Box gauge = MachineLayout.GAUGE_FILL;
+        graphics.blit(texture(), leftPos + gauge.x() - 1, topPos + gauge.y() - 1,
+                GAUGE_FRAME_U, GAUGE_FRAME_V, GAUGE_FRAME_WIDTH, GAUGE_FRAME_HEIGHT);
+        if (fraction <= 0.0) {
+            return;
+        }
+        int filled = Math.max(1, (int) (gauge.height() * Math.clamp(fraction, 0.0, 1.0)));
+        graphics.blit(texture(),
+                leftPos + gauge.x(), topPos + gauge.y() + (gauge.height() - filled),
+                spriteU, spriteV + (gauge.height() - filled),
+                gauge.width(), filled);
+    }
+
+    /** What hovering the gauge explains; asked only of a machine that has one. */
+    protected List<FormattedCharSequence> gaugeTooltip() {
+        return List.of();
+    }
+
     /** The tank beside the gauge: the fluid's own sprite, filled from the bottom, in the gauge's frame. */
     protected void renderTank(GuiGraphics graphics) {
         MachineLayout.Box tank = MachineLayout.TANK_FILL;
@@ -314,6 +337,10 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * @return true if something was drawn, in which case the vanilla item tooltip is skipped
      */
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (menu.hasGauge() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.GAUGE_FILL)) {
+            graphics.renderTooltip(font, gaugeTooltip(), mouseX, mouseY);
+            return true;
+        }
         MachineMenu.UpgradeSlot upgrade = hoveredUpgradeSlot(mouseX, mouseY);
         if (upgrade != null) {
             graphics.renderTooltip(font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
@@ -684,18 +711,9 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     }
 
     private void renderEnergyBar(GuiGraphics graphics) {
-        long capacity = menu.energyCapacity();
-        if (!menu.hasEnergyBar() || capacity <= 0) {
-            return;
+        if (menu.hasEnergyBar()) {
+            Chrome.charge(graphics, leftPos, topPos, menu.energyStored(), menu.energyCapacity());
         }
-        int filled = (int) (ENERGY_HEIGHT * Math.clamp(menu.energyStored() / (double) capacity, 0.0, 1.0));
-        if (filled <= 0) {
-            return;
-        }
-        // Fill upwards from the bottom of the bar.
-        int top = ENERGY_Y + (ENERGY_HEIGHT - filled);
-        graphics.blit(texture(), leftPos + ENERGY_X, topPos + top,
-                ENERGY_SPRITE_U, ENERGY_SPRITE_V + (ENERGY_HEIGHT - filled), ENERGY_WIDTH, filled);
     }
 
     /**

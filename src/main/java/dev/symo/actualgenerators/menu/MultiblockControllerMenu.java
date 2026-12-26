@@ -90,6 +90,16 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         super(type, containerId, playerInventory, machine, data);
     }
 
+    /** None: the hatches in the shell hold what goes in and what comes out (Symo, 2026-09-09). */
+    @Override
+    protected final void addMachineSlots() {
+    }
+
+    @Override
+    protected final int machineSlotCount() {
+        return 0;
+    }
+
     /** No side panel: the controller's own faces move nothing, the hatches in the shell do, each from its own window. */
     @Override
     public boolean hasSideConfig() {
@@ -397,8 +407,27 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
                 + Math.clamp(step, -PREVIEW_HALF, PREVIEW_HALF - 1) + PREVIEW_HALF;
     }
 
-    /** For a controller's {@code MachineData.extra}: the preview sizes, or -1 when the index is not one of them. */
-    protected static int previewData(MultiblockControllerBlockEntity machine, int index) {
+    /**
+     * Live view of a controller, read by the server and mirrored to the client each tick: what the
+     * preview, the build and the resize show, and then the numbers of the one machine.
+     */
+    protected abstract static class MultiblockData<M extends MultiblockControllerBlockEntity> extends MachineMenu.MachineData<M> {
+        protected MultiblockData(M machine, int size) {
+            super(machine, size);
+        }
+
+        @Override
+        protected final int extra(int index) {
+            int preview = previewData(machine, index);
+            return preview >= 0 ? preview : own(index);
+        }
+
+        /** Values of this controller alone, at indices from {@code MULTIBLOCK_DATA_SIZE} up. */
+        protected abstract int own(int index);
+    }
+
+    /** What the window of every controller shows, or -1 when the index is none of it. */
+    private static int previewData(MultiblockControllerBlockEntity machine, int index) {
         if (index == DATA_BUILD_LEFT) {
             return machine.buildLeft();
         }

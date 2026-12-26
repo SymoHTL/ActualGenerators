@@ -4,8 +4,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.LinkingToolItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
-import dev.symo.actualgenerators.logistics.LinkSound;
-import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
@@ -89,6 +88,10 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public static final int BUTTON_VIEW_BASE = 4 * LIST_ROOM;
     /** {@code BUTTON_DELETE_BASE + n} forgets the n-th network: its owner's call, and only while nothing is on it. */
     public static final int BUTTON_DELETE_BASE = 5 * LIST_ROOM;
+    /** All the row buttons of one snapshot; the next one's are as many further on ({@link #pressOf}). */
+    private static final int ROW_BUTTONS = 6 * LIST_ROOM;
+    /** Snapshots told apart, before the ids start again: as many as an int has room for. */
+    private static final int SNAPSHOTS = 4096;
 
     public static final int WIDTH = MachineLayout.WIDTH;
     public static final int HEIGHT = 234;
@@ -225,9 +228,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
                 ByteBufCodecs.BOOL, Snapshot::teams,
                 Snapshot::new);
 
-        static Snapshot of(LinkNetworkManager manager, ServerPlayer player, ServerLevel level, BlockPos pos,
-                           @Nullable Direction face) {
-            UUID current = currentNetwork(level, pos, face);
+        static Snapshot of(LinkNetworkManager manager, ServerPlayer player, ServerLevel level, LinkedPlace place) {
+            UUID current = place.network(level);
             List<LinkNetworkManager.Summary> choices = manager.summaries(player);
             UUID last = LinkingToolItem.remembered(player);
             Optional<UUID> remembered = Optional.empty();
@@ -244,9 +246,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         }
     }
 
-    private final BlockPos pos;
-    /** The pad's direction, or null when the block is an injector. */
-    private final @Nullable Direction face;
+    /** The pad or the injector it was opened at. */
+    private final LinkedPlace place;
     /** Opened from the block's own window, which is reopened once the choice is made. */
     private final boolean returnToBlock;
     private Snapshot snapshot;
@@ -256,22 +257,20 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Server side. */
     public NetworkPickerMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
                              Snapshot snapshot, boolean returnToBlock) {
+        this(containerId, playerInventory, new LinkedPlace(pos, face), snapshot, returnToBlock);
+    }
+
+    private NetworkPickerMenu(int containerId, Inventory playerInventory, LinkedPlace place, Snapshot snapshot, boolean returnToBlock) {
         super(ModMenus.NETWORK_PICKER.get(), containerId);
-        this.pos = pos;
-        this.face = face;
+        this.place = place;
         this.snapshot = snapshot;
         this.returnToBlock = returnToBlock;
     }
 
     /** Client side: the snapshot arrives in the opening packet. */
     public NetworkPickerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, playerInventory, buffer.readBlockPos(), readFace(buffer),
+        this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer),
                 Snapshot.STREAM_CODEC.decode(buffer), buffer.readBoolean());
-    }
-
-    private static @Nullable Direction readFace(RegistryFriendlyByteBuf buffer) {
-        byte value = buffer.readByte();
-        return value < 0 ? null : Direction.from3DDataValue(value);
     }
 
     /**
@@ -282,34 +281,23 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, @Nullable Direction face,
                             boolean returnToBlock) {
         // Every way in asks (the overview's Back too): the block's network as it is now.
-        if (!LinkNetworkManager.admits(player, currentNetwork(level, pos, face))) {
+        LinkedPlace place = new LinkedPlace(pos, face);
+        if (!LinkNetworkManager.admits(player, place.network(level))) {
             return;
         }
-        Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, pos, face);
+        Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, place);
         Component title = face == null
                 ? Component.translatable("gui.actualgenerators.picker.title.injector")
                 : Component.translatable("gui.actualgenerators.picker.title.pad",
                 Component.translatable("gui.actualgenerators.facing." + face.getName()));
         player.openMenu(
                 new SimpleMenuProvider((id, inventory, viewer) ->
-                        new NetworkPickerMenu(id, inventory, pos, face, snapshot, returnToBlock), title),
+                        new NetworkPickerMenu(id, inventory, place, snapshot, returnToBlock), title),
                 buffer -> {
-                    buffer.writeBlockPos(pos);
-                    buffer.writeByte(face == null ? -1 : face.get3DDataValue());
+                    LinkedPlace.STREAM_CODEC.encode(buffer, place);
                     Snapshot.STREAM_CODEC.encode(buffer, snapshot);
                     buffer.writeBoolean(returnToBlock);
                 });
-    }
-
-    private static @Nullable UUID currentNetwork(ServerLevel level, BlockPos pos, @Nullable Direction face) {
-        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
-            PadFace pad = padBlock.face(face);
-            return pad == null ? null : pad.networkId();
-        }
-        if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            return injector.networkId();
-        }
-        return null;
     }
 
     // ------------------------------------------------------------------ readouts
@@ -328,7 +316,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     }
 
     public boolean isInjector() {
-        return face == null;
+        return place.face() == null;
     }
 
     /** Whether the viewer owns the current network: the colours, the switch and the invites are theirs. */
@@ -411,6 +399,15 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         return snapshot.members();
     }
 
+    /**
+     * What a press of one of the lists' buttons is sent as: the row on the snapshot this window has now. The rows
+     * go over the wire as numbers, and one pressed while a fresh list was on its way meant another network
+     * on it, or another player; the server takes no press of a list it has replaced.
+     */
+    public int pressOf(int button) {
+        return button < LIST_ROOM ? button : button + version % SNAPSHOTS * ROW_BUTTONS;
+    }
+
     /** Goes up with every snapshot the window is given; the screen watches it. */
     public int version() {
         return version;
@@ -430,11 +427,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     // ------------------------------------------------------------------ choices
 
     @Override
-    public boolean clickMenuButton(Player player, int id) {
+    public boolean clickMenuButton(Player player, int pressed) {
         if (!(player.level() instanceof ServerLevel level)) {
             return false;
         }
-        if (!mayChange(player)) {
+        int id = pressed < LIST_ROOM ? pressed : pressed % ROW_BUTTONS;
+        if (pressOf(id) != pressed || !mayChange(player)) {
             return false;
         }
         LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
@@ -443,7 +441,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (!canLeave()) {
                 return false;
             }
-            leave(manager, level);
+            place.leave(level);
             finish(player);
             return true;
         }
@@ -502,7 +500,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (overview == null || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
             }
-            NetworkOverviewMenu.open(serverPlayer, pos, face, returnToBlock, overview, NetworkOverviewMenu.Tab.LIVE);
+            NetworkOverviewMenu.open(serverPlayer, place, returnToBlock, overview, NetworkOverviewMenu.Tab.LIVE);
             return true;
         }
         int index = row(id, BUTTON_PICK_BASE, choices.size());
@@ -512,7 +510,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (!manager.canAccess(chosen, player)) {
                 return false;
             }
-            join(manager, level, chosen, player);
+            place.join(level, chosen, player);
             LinkingToolItem.remember(player, chosen);
             finish(player);
             return true;
@@ -539,7 +537,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
                 return;
             }
             UUID made = manager.create(name, level.dimension(), player);
-            join(manager, level, made, player);
+            place.join(level, made, player);
             LinkingToolItem.remember(player, made);
         }
         finish(player);
@@ -569,13 +567,14 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** The choice is made: back to the block's window if that is where this came from, else closed. */
     private void finish(Player player) {
         if (returnToBlock && player instanceof ServerPlayer serverPlayer) {
-            if (face != null && player.level().getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock
-                    && padBlock.face(face) != null) {
-                serverPlayer.openMenu(new LogicPadMenu.Opener(padBlock, face),
-                        buffer -> LogicPadMenu.writeOpener(buffer, padBlock, face));
+            PadFace pad = place.pad(player.level());
+            if (pad != null) {
+                serverPlayer.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()),
+                        buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
                 return;
             }
-            if (face == null && player.level().getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
+            EnergyInjectorBlockEntity injector = place.injector(player.level());
+            if (injector != null) {
                 serverPlayer.openMenu(injector);
                 return;
             }
@@ -589,38 +588,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
      */
     private void resend(Player player, ServerLevel level) {
         if (player instanceof ServerPlayer serverPlayer) {
-            update(Snapshot.of(LinkNetworkManager.get(level.getServer()), serverPlayer, level, pos, face));
+            update(Snapshot.of(LinkNetworkManager.get(level.getServer()), serverPlayer, level, place));
             PacketDistributor.sendToPlayer(serverPlayer, new PickerSnapshotPayload(containerId, snapshot));
-        }
-    }
-
-    private void join(LinkNetworkManager manager, ServerLevel level, UUID id, Player by) {
-        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
-            PadFace pad = padBlock.face(face);
-            if (pad != null) {
-                UUID before = pad.networkId();
-                manager.join(pad, id, by);
-                LinkSound.answer(level, pos, before, pad.networkId());
-            }
-        } else if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            UUID before = injector.networkId();
-            manager.joinInjector(injector, id, by);
-            LinkSound.answer(level, pos, before, injector.networkId());
-        }
-    }
-
-    private void leave(LinkNetworkManager manager, ServerLevel level) {
-        if (level.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock && face != null) {
-            PadFace pad = padBlock.face(face);
-            if (pad != null) {
-                UUID before = pad.networkId();
-                manager.leave(pad);
-                LinkSound.answer(level, pos, before, pad.networkId());
-            }
-        } else if (level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            UUID before = injector.networkId();
-            manager.leaveInjector(injector);
-            LinkSound.answer(level, pos, before, injector.networkId());
         }
     }
 
@@ -631,7 +600,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return player.canInteractWithBlock(pos, 4.0) && mayChange(player);
+        return place.isBy(player) && mayChange(player);
     }
 
     /**
@@ -644,7 +613,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (!(player.level() instanceof ServerLevel level)) {
             return true;
         }
-        UUID now = currentNetwork(level, pos, face);
+        UUID now = place.network(level);
         return now == null || LinkNetworkManager.get(level.getServer()).canAccess(now, player);
     }
 }

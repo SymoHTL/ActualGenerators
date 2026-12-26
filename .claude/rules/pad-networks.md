@@ -40,7 +40,18 @@ The pads themselves: `.claude/rules/pads.md`. The code map is `knowledge/logic-p
   neighbour change only wakes. Gate: `LogicPadTests.threeHundredPadsAndFiftyPushersStayCheap`.
 - **A chunk that is only still in memory is not there** (`LiveChunks.isThere`, `followChunks`): nothing in it ticks and
   nothing moved there is sure to be saved, though `isLoaded` says yes. Its pads and injectors stop with it and are looked
-  at again when it comes back. Gate: `PadHardeningTests.aChunkThatOnlyStaysInMemoryIsNotWorkedIn`.
+  at again when it comes back. The block a pad sits on can be in such a chunk while the pad is not: then the pad is away
+  too (`PadFace.hostIsThere`). Whether a place is there is asked of `LiveChunks` alone, never of the level. Gates:
+  `PadHardeningTests.aChunkThatOnlyStaysInMemoryIsNotWorkedIn`, `PadStateTests.aPadOnABlockThatOnlyStaysInMemoryMovesNothing`,
+  `checkChunksAreAskedOneWay`.
+- **A network keeps only what says it is on it**: a pad or an injector loaded back with another network's id is dropped from
+  the old list (`loadedPads`, `loadedInjectors`), and a wake during a pass is a pass on the next tick, never lost. Gates in
+  `PadStateTests`: `aPadThatCameBackOnAnotherNetworkIsOnThatOneAlone`, `aLevelGoesOnOverASecondChannelAtOnce`,
+  `aChunkThatWasAwayBetweenTwoPassesIsHeardOf`.
+- **A window opened at a pad or an injector closes when that is gone** (`LinkedPlace`, for the picker, the overview, the pad's
+  and the injector's window), and a press in the picker names the list it was made on (`NetworkPickerMenu.pressOf`): one on a
+  list that has moved on does nothing. Gates in `PadStateTests`: `theWindowsOfABlockCloseWhenItIsGone`,
+  `aRowPressedOnAnOldListDoesNothing`.
 - **What a player can add to the save has an end**: 100 networks with nothing on them a player, 256 labels a network
   (one nothing wears is forgotten first), and one damaged network costs no other. Gates in `PadHardeningTests`:
   `nobodyFillsTheSaveWithEmptyNetworks`, `aNetworkForgetsLabelsNothingWears`, `oneDamagedNetworkCostsNoOther`.

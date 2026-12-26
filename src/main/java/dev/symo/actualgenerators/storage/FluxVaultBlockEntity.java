@@ -138,7 +138,7 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
                 continue;
             }
             for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
-                int content = FluxRackBlockEntity.contentOf(rack.crystal(cell));
+                int content = FluxCrystalItem.rung(rack.crystal(cell));
                 if (content > 0) {
                     found[content - 1]++;
                 }

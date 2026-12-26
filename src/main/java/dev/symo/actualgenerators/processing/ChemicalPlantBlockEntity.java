@@ -23,7 +23,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -474,7 +473,8 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     }
 
     /** Whether nothing the lot took is held any more: what is left of it is its products. */
-    private boolean workIsDone() {
+    @Override
+    protected boolean workIsDone() {
         return !items.holdsCharge() && chargeFluids.isEmpty();
     }
 
@@ -528,16 +528,6 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         progress = WHOLE_OPERATION;
         making = null;
         makingFluid = false;
-    }
-
-    /** The item half of the lot: its charge while the work is not done, its products once it is, on the floor. */
-    @Override
-    public void dropContents(Level level, BlockPos pos) {
-        boolean done = workIsDone();
-        super.dropContents(level, pos);
-        for (ItemStack stack : items.leavings(done)) {
-            spill(level, pos, stack);
-        }
     }
 
     // ------------------------------------------------------------------ persistence

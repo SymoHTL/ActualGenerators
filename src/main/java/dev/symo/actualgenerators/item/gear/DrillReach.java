@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.machine.LiveChunks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -84,7 +85,7 @@ public final class DrillReach {
         while (!edge.isEmpty() && found.size() < most) {
             BlockPos from = edge.poll();
             for (BlockPos at : BlockPos.betweenClosed(from.offset(-1, -1, -1), from.offset(1, 1, 1))) {
-                if (seen.contains(at) || !level.isLoaded(at) || found.size() >= most) {
+                if (seen.contains(at) || !LiveChunks.isThere(level, at) || found.size() >= most) {
                     continue;
                 }
                 BlockState state = level.getBlockState(at);
