@@ -53,8 +53,7 @@ face that can only be one or the other is the most common complaint about wired 
 a pad is a face.
 
 Two pads on one block can send to each other: a machine's output goes back into its input, and a chest's items go into the slots
-the other pad's filter names. The block itself comes last, after every other receiver of the same priority. To keep what
-a machine makes out of its own input, give the pad on In a filter or a channel of its own.
+the other pad's filter names. To keep what a machine makes out of its own input, give the pad on In a filter or a channel of its own.
 
 ## Spread
 

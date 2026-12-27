@@ -1018,34 +1018,6 @@ public final class ForeignInventoryTests {
         helper.succeed();
     }
 
-    /** The same over a network, by itself: another block of the same priority is served first, however far it is, and a higher priority is what turns that round. */
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
-    public static void aPadsOwnBlockComesAfterTheOthersOfItsPriority(GameTestHelper helper) {
-        Mill mill = behindAPad(helper, SOURCE, new Mill(true, 4));
-        PadFace own = topPad(helper);
-        BlockPos far = SOURCE.east(3);
-        LogicPadTests.barrel(helper, far);
-        linkAll(helper, SOURCE_PAD, far.south());
-        carry(helper, ITEMS, TransferKind.ITEM);
-        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM).setRole(false, true);
-        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
-        manager(helper).join(own, face(helper, SOURCE_PAD).networkId());
-        for (PadFace into : List.of(own, face(helper, far.south()))) {
-            into.link(ITEMS, TransferKind.ITEM).setRole(true, false);
-        }
-        helper.startSequence()
-                .thenWaitUntil(() -> helper.assertValueEqual(mill.getStackInSlot(Mill.OUTPUT).getCount(), 0, "left in the output"))
-                .thenExecute(() -> {
-                    helper.assertValueEqual(LogicPadTests.count(helper, far, Items.GRAVEL) + " and " + mill.holds(), "4 and 0/0", "in the barrel, and in the machine that made it");
-                    own.link(ITEMS, TransferKind.ITEM).setPriority(1);
-                    mill.setStackInSlot(Mill.OUTPUT, new ItemStack(Items.GRAVEL, 4));
-                })
-                .thenWaitUntil(() -> helper.assertValueEqual(mill.getStackInSlot(Mill.OUTPUT).getCount(), 0, "left in the output"))
-                .thenExecute(() -> helper.assertValueEqual(LogicPadTests.count(helper, far, Items.GRAVEL) + " and " + mill.holds(), "4 and 4/0",
-                        "in the barrel, and in the machine whose own pad has the higher priority now"))
-                .thenSucceed();
-    }
-
     /** A block that pushes gives something away: it does not get it back through a second pad, and keeps it when nobody else takes it. */
     @GameTest(template = PLATFORM)
     public static void aPushNeverLandsInTheBlockThatPushed(GameTestHelper helper) {

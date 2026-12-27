@@ -119,6 +119,9 @@ final class OneStore {
     }
 
     /**
+     * Two pads on one block. A machine's output goes back into its own input that way, and a pad may
+     * send to the chest it is on. When its turn comes among receivers of the same priority is left
+     * undefined.
      */
     static boolean areOnOneBlock(PadFace a, PadFace b) {
         // Asked for every receiver of a send: most stand too far apart, and that needs no new position to see.

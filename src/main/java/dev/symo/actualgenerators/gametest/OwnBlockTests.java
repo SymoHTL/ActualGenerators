@@ -44,6 +44,8 @@ import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.onTheFloo
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topPad;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
@@ -206,6 +208,45 @@ public final class OwnBlockTests {
         }
         helper.assertValueEqual(contents(shelves), rests, "what lies in the block, three sends later");
         helper.assertValueEqual(total(shelves), 84, "items in the block");
+        helper.succeed();
+    }
+
+    /**
+     * A block that sends to itself and to another one empties into the other, whichever comes first and however the send is
+     * spread: what stays where it is does not end the send, nor a later one, once the other has room again. In which order
+     * the two are asked is nobody's promise.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void whatStaysInItsOwnBlockStillGoesToAnother(GameTestHelper helper) {
+        PadFace own = topPad(helper);
+        LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+        PadFace other = face(helper, NEAR_PAD);
+        for (Distribution spread : Distribution.values()) {
+            for (List<PadFace> receivers : List.of(List.of(own, other), List.of(other, own))) {
+                String rig = spread + ", its own block " + (receivers.getFirst() == own ? "first" : "last");
+                ItemStackHandler from = behindAPad(helper, SOURCE, new ItemStackHandler(9));
+                ItemStackHandler to = ForeignInventories.install(helper, NEAR, new ItemStackHandler(9));
+                topTier(helper, SOURCE_PAD);
+                from.setStackInSlot(4, new ItemStack(Items.TUFF, 48));
+                Tanks tank = new Tanks(4_000, new FluidStack(Fluids.WATER, 3_000), FluidStack.EMPTY);
+                Tanks far = new Tanks(4_000, FluidStack.EMPTY, FluidStack.EMPTY);
+                for (int send = 0; send < 12; send++) {
+                    LinkTransfer.moveItems(items(helper, SOURCE_PAD), spread, from, receivers, ITEMS, 64);
+                }
+                helper.assertValueEqual(total(from) + "/" + total(to), "0/48", rig + ": tuff in the block and in the other");
+                ForeignInventories.install(helper, SOURCE, tank);
+                ForeignInventories.install(helper, NEAR, new Tanks(1_000, new FluidStack(Fluids.LAVA, 1_000)));
+                for (int send = 0; send < 26; send++) {
+                    if (send == 2) {
+                        helper.assertValueEqual(tank.total(), 3_000L, rig + ": water in the block while the other is full");
+                        ForeignInventories.install(helper, NEAR, far);
+                    }
+                    LinkTransfer.moveFluid(face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID), spread, tank, receivers, ITEMS, 1_000, null);
+                }
+                helper.assertValueEqual(tank.total() + "/" + far.total(), "0/3000", rig + ": water in the block and in the other");
+                helper.setBlock(SOURCE_PAD, Blocks.AIR);
+            }
+        }
         helper.succeed();
     }
 

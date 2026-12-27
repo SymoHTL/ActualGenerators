@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.core.BlockPos;
@@ -171,7 +172,8 @@ public final class SystemStoreCompatTests {
                     helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE) + count(helper, SOURCE, Items.DIAMOND), 0,
                             "what comes out of an interface that stocks nothing");
                     Object stocked = call("appeng.helpers.InterfaceLogicHost", helper.getBlockEntity(NEAR), "getConfig");
-                    call("appeng.util.ConfigInventory", stocked, "addFilter", Items.COBBLESTONE);
+                    call("appeng.util.ConfigInventory", stocked, "setStack", 0,
+                            call("appeng.api.stacks.GenericStack", null, "fromItemStack", new ItemStack(Items.COBBLESTONE, 64)));
                 })
                 .thenWaitUntil(() -> helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) >= 5, "the cobblestone the interface stocks, one at a time"))
                 .thenExecute(() -> {
@@ -270,12 +272,22 @@ public final class SystemStoreCompatTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(tanks.total(), 0L, "the water left in the tank, in mB"))
                 .thenIdle(5)
                 .thenExecute(() -> {
+                    helper.assertValueEqual(systemOn(helper).held(new FluidStack(Fluids.WATER, 1)), 3_000L, "the tank's water in the network, in mB");
                     filter(helper, NEAR_PAD, TransferKind.FLUID, FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000)));
                     turn(helper, TransferKind.FLUID);
                 })
                 .thenIdle(60)
                 .thenExecute(() -> helper.assertValueEqual(tanks.total(), 0L, "what comes out of an interface that stocks none, in mB"))
                 .thenSucceed();
+    }
+
+    /** The system behind the pad on the interface, for a look at what is in it. */
+    private static SystemStore systemOn(GameTestHelper helper) {
+        SystemStore system = face(helper, NEAR_PAD).targetSystem();
+        if (system == null) {
+            throw new GameTestAssertException("the rig: no storage system behind the pad on the interface");
+        }
+        return system;
     }
 
     /**
@@ -285,6 +297,7 @@ public final class SystemStoreCompatTests {
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
     public static void aChemicalGoesIntoAnAe2NetworkAndStaysThere(GameTestHelper helper) {
         BlockPos abovePad = ABOVE.south();
+        long[] filled = new long[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     MekanismChemicalTests.tank(helper, SOURCE, Direction.SOUTH);
@@ -295,6 +308,8 @@ public final class SystemStoreCompatTests {
                 .thenExecute(() -> {
                     cell(helper, BESIDE, "appmek:chemical_storage_cell_1k");
                     MekanismChemicalTests.fill(helper, SOURCE, Direction.NORTH, MekanismChemicalTests.HYDROGEN);
+                    filled[0] = MekanismChemicalTests.held(helper, SOURCE, MekanismChemicalTests.HYDROGEN);
+                    helper.assertTrue(filled[0] > 0, "the rig: hydrogen in the tank");
                 })
                 .thenIdle(100)
                 .thenExecute(() -> {
@@ -308,6 +323,8 @@ public final class SystemStoreCompatTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, SOURCE, MekanismChemicalTests.HYDROGEN), 0L,
                         "the hydrogen left in the tank, in mB"))
                 .thenExecute(() -> {
+                    helper.assertValueEqual(systemOn(helper).heldOfChemical(MekanismChemicalTests.HYDROGEN), filled[0],
+                            "the tank's hydrogen in the network, in mB");
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
                     face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
                     sends(helper, NEAR_PAD);
@@ -345,7 +362,10 @@ public final class SystemStoreCompatTests {
                     helper.assertTrue(barrel.isEmpty(), "the barrel is emptied into the network");
                 })
                 .thenExecute(() -> {
-                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+                    helper.assertValueEqual(systemOn(helper).held(new ItemStack(Items.COBBLESTONE)) + " and " + systemOn(helper).held(new ItemStack(Items.DIAMOND)),
+                            "192 and 5", "the barrel's cobblestone and diamonds in the network");
+                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)),
+                            FilterContents.Entry.ofItem(new ItemStack(Items.DIAMOND)));
                     turn(helper, TransferKind.ITEM);
                 })
                 .thenIdle(60)

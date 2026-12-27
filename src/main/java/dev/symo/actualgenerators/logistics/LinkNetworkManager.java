@@ -2023,7 +2023,6 @@ public class LinkNetworkManager extends SavedData {
     private record Ranked(PadFace face, int priority, boolean own, double distance) {
         private static final Comparator<Ranked> ORDER = Comparator
                 .comparingInt((Ranked ranked) -> -ranked.priority())
-                .thenComparing(Ranked::own)
                 .thenComparingDouble(Ranked::distance);
     }
 
@@ -2052,8 +2051,7 @@ public class LinkNetworkManager extends SavedData {
             Ranked receiver = ranked.get(index);
             faces[index] = receiver.face();
             Ranked before = index == 0 ? receiver : ranked.get(index - 1);
-            boolean goesOn = receiver.priority() == before.priority() && receiver.own() == before.own();
-            runs[index] = index == 0 ? 0 : runs[index - 1] + (goesOn ? 0 : 1);
+            runs[index] = index == 0 ? 0 : runs[index - 1] + (receiver.priority() == before.priority() ? 0 : 1);
         }
         return new Receivers(faces, runs, forPushes);
     }

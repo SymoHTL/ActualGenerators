@@ -404,7 +404,7 @@ public class PadFace {
     }
 
     /** The system behind this face, or null for a block that is no way into one. */
-    @Nullable SystemStore targetSystem() {
+    public @Nullable SystemStore targetSystem() {
         SystemViews system = system();
         return system == null ? null : system.system();
     }
