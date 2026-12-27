@@ -150,7 +150,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
 
     /** Ticks an operation takes in a box this tall: the recipe's, scaled by the draft. */
     public static int ticksAtHeight(int recipeTicks, int height) {
-        return Math.max(1, recipeTicks * minHeight() / Math.max(1, height));
+        return (int) Math.clamp((long) recipeTicks * minHeight() / Math.max(1, height), 1, Integer.MAX_VALUE);
     }
 
     @Override

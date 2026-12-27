@@ -33,6 +33,13 @@ public class MachineItemHandler extends ItemStackHandler {
     private static final String KEY_SIZE = "Size";
     private static final String KEY_SLOT = "Slot";
 
+    /**
+     * The most a slot holds, whatever a config or a batch says: a broken block drops a stack for every sixty-four of it, and
+     * each item on the floor looks at every other beside it, every tick. A hatch of eighteen such slots is 2,304 of them; with
+     * 65,536 to a slot it was 18,432, and the server stood until they were gone.
+     */
+    public static final int MOST_PER_SLOT = 8_192;
+
     private final IntSupplier limit;
     private final Runnable onChange;
 
@@ -44,7 +51,7 @@ public class MachineItemHandler extends ItemStackHandler {
 
     @Override
     public int getSlotLimit(int slot) {
-        return Math.max(64, limit.getAsInt());
+        return Math.clamp(limit.getAsInt(), 64, MOST_PER_SLOT);
     }
 
     /** The item's own stack size is not the ceiling here; an unstackable item still stays one. */

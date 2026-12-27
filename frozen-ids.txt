@@ -83,6 +83,7 @@ config server gear.casterJumpKeeps int
 config server gear.casterJumps list
 config server gear.casterReach list
 config server gear.casterTicks int
+config server gear.cutterBlocksPerTick int
 config server gear.cutterHit list
 config server gear.cutterHitsPerSecond double
 config server gear.cutterMostLogs int
@@ -239,6 +240,8 @@ config server tesla_array.stormTicks int
 config server world_machines.areaEdgePerTier list
 config server world_machines.collectTicks int
 config server world_machines.lookAgainTicks int
+config server world_machines.maxWorkPerTick int
+config server world_machines.maxWorkPerTickOfAll int
 config server world_machines.positionsPerTick int
 config server world_machines.refusedAgainTicks int
 minecraft:armor_material actualgenerators:arc_suit

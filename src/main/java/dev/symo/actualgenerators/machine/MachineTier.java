@@ -104,12 +104,12 @@ public enum MachineTier {
         return Math.max(1, ServerConfig.tierValue(ServerConfig.LINK_TIER_ITEMS_PER_SECOND, ordinal(), LINK_ITEMS_PER_SECOND));
     }
 
-    /** The wait between sends a pad of this grade starts with for a kind, in ticks. */
+    /** The wait between sends a pad of this grade starts with for a kind, in ticks: none longer than its window can set. */
     public int linkDelayTicks(@Nullable TransferKind kind) {
         boolean items = kind == null || kind == TransferKind.ITEM;
-        return Math.max(1, items
+        return Math.clamp(items
                 ? ServerConfig.tierValue(ServerConfig.LINK_TIER_ITEM_DELAY_TICKS, ordinal(), LINK_ITEM_DELAY)
-                : ServerConfig.tierValue(ServerConfig.LINK_TIER_DELAY_TICKS, ordinal(), LINK_DELAY));
+                : ServerConfig.tierValue(ServerConfig.LINK_TIER_DELAY_TICKS, ordinal(), LINK_DELAY), 1, PadChannel.MAX_DELAY_TICKS);
     }
 
     /**

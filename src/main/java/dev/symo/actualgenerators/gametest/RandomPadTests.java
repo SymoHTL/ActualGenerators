@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -48,6 +49,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -94,6 +96,20 @@ public final class RandomPadTests {
     private RandomPadTests() {
     }
 
+    /** Whatever a config says: a longer one a player could not set again once they had changed it. Asked on every config the random tests run on. */
+    @GameTest(template = "empty", batch = "random_pads")
+    public static void noPadStartsWithAWaitItsWindowCannotSet(GameTestHelper helper) {
+        for (MachineTier tier : MachineTier.values()) {
+            for (TransferKind kind : TransferKind.values()) {
+                int wait = tier.linkDelayTicks(kind);
+                helper.assertTrue(wait >= 1 && wait <= PadChannel.MAX_DELAY_TICKS, tier + " starts with " + wait + " ticks for " + kind);
+                int floor = tier.linkDelayFloor(kind);
+                helper.assertTrue(floor >= 1 && floor <= wait, tier + " goes down to " + floor + " ticks for " + kind + ", and starts with " + wait);
+            }
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = FIELD, batch = "random_pads", timeoutTicks = 100_000_000)
     public static void aNetworkPlayedAtRandomKeepsEverythingAndNeverOversleeps(GameTestHelper helper) {
         List<Rig> rigs = new ArrayList<>();
@@ -133,8 +149,8 @@ public final class RandomPadTests {
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " networks went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
-            helper.assertTrue(moved[0] > 4 * played[0], "the networks move things: " + moved[0] + " in " + played[0]);
-            helper.assertTrue(rested[0] * 2 > played[0], "most networks come to rest: " + rested[0] + " of " + played[0]);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || moved[0] > 4 * played[0], "the networks move things: " + moved[0] + " in " + played[0]);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || rested[0] * 2 > played[0], "most networks come to rest: " + rested[0] + " of " + played[0]);
         }).thenSucceed();
     }
 
@@ -207,7 +223,7 @@ public final class RandomPadTests {
             check("tick " + now + ", left alone");
             if (now == PLAY + REST) {
                 resting = contents();
-                rested = true;
+                rested = !waitsLongerThanItIsWatched();
             } else if (now < PLAY + REST + WATCH) {
                 // Two pads that both take and give send a thing round for ever: that is no rest, and nothing to look at here.
                 rested &= now < PLAY + REST || contents().equals(resting);
@@ -223,6 +239,12 @@ public final class RandomPadTests {
                 fail("tick " + now, "a network at rest had work left: with its pads loaded anew it went from " + resting + " to " + contents()
                         + "; " + describe());
             }
+        }
+
+        /** A config may have a pad wait a minute between two sends. One loaded anew sends at once, and that is no work overslept. */
+        private static boolean waitsLongerThanItIsWatched() {
+            return Arrays.stream(MachineTier.values()).anyMatch(tier -> Arrays.stream(TransferKind.values())
+                    .anyMatch(kind -> tier.linkDelayTicks(kind) > REST));
         }
 
         private void begin(int round) {

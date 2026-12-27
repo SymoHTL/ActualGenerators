@@ -133,12 +133,13 @@ public class HeatPockets extends SavedData {
         return tag;
     }
 
-    private static HeatPockets load(CompoundTag tag, HolderLookup.Provider registries) {
+    public static HeatPockets load(CompoundTag tag, HolderLookup.Provider registries) {
         HeatPockets pockets = new HeatPockets();
         for (Tag entry : tag.getList(KEY_POCKETS, Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag) entry;
+            long capacity = Math.max(0, one.getLong(KEY_CAPACITY));
             pockets.pockets.put(one.getLong(KEY_CHUNK),
-                    new Pocket(Math.max(0, one.getLong(KEY_REMAINING)), one.getLong(KEY_CAPACITY), one.getLong(KEY_TOUCHED)));
+                    new Pocket(Math.clamp(one.getLong(KEY_REMAINING), 0, capacity), capacity, one.getLong(KEY_TOUCHED)));
         }
         return pockets;
     }

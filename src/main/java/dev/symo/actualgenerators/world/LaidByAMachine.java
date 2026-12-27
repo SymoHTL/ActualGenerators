@@ -9,6 +9,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -32,7 +34,16 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
     /** The block of this item as it would stand there; null where it may not. {@code intoAFreeSpot}: only where a hand could lay it. */
     public static @Nullable BlockState state(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack,
                                              boolean intoAFreeSpot) {
-        LaidByAMachine context = new LaidByAMachine(level, placer, pos, facing, stack);
+        BlockState wanted = wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, intoAFreeSpot);
+        return wanted != null && level.isUnobstructed(wanted, pos, CollisionContext.empty()) ? wanted : null;
+    }
+
+    /** The same for a hole a machine makes and fills in one go, whoever swims there: the hole would stay open for good. */
+    public static @Nullable BlockState stateInAHole(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack) {
+        return wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, true);
+    }
+
+    private static @Nullable BlockState wanted(LaidByAMachine context, ItemStack stack, boolean intoAFreeSpot) {
         if (intoAFreeSpot && !context.canPlace()) {
             return null;
         }
@@ -41,7 +52,23 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
             return null;
         }
         wanted = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).apply(wanted);
-        return wanted.canSurvive(level, pos) && level.isUnobstructed(wanted, pos, CollisionContext.empty()) ? wanted : null;
+        return wanted.canSurvive(context.getLevel(), context.getClickedPos()) ? wanted : null;
+    }
+
+    /** What a hand's placing does after the block stands: what was in the item, and the block's own word on it (a door's upper half). */
+    public static void rest(ServerLevel level, FakePlayer placer, BlockPos pos, ItemStack stack) {
+        Block block = ((BlockItem) stack.getItem()).getBlock();
+        BlockState standing = level.getBlockState(pos);
+        if (!standing.is(block)) {
+            return;
+        }
+        BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
+        BlockEntity holder = level.getBlockEntity(pos);
+        if (holder != null) {
+            holder.applyComponentsFromItemStack(stack);
+            holder.setChanged();
+        }
+        block.setPlacedBy(level, pos, standing, placer, stack);
     }
 
     @Override

@@ -75,6 +75,10 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     @NotSaved("worked out from the area, the tier and the front whenever one of them changes")
     private @Nullable BoundingBox box;
+    @NotSaved("this tick's share of work")
+    private int workLeft;
+    @NotSaved("this tick's share of work")
+    private int workLeftAt = -1;
 
     protected AreaMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacity,
                                      IntSupplier transferRate, SideConfig sides, int outputSlots, boolean hasTank) {
@@ -98,6 +102,27 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     /** The area or the mode is another one: everything it had found or begun was for the old one. */
     protected abstract void startOver();
+
+    // ------------------------------------------------------------------ how much of it in one tick
+
+    /** Asked before every place it changes and every mob it strikes: false, and the rest of it waits for the next tick. */
+    protected final boolean hasWorkLeft(ServerLevel level) {
+        int now = level.getServer().getTickCount();
+        if (workLeftAt != now) {
+            workLeftAt = now;
+            workLeft = WorldWork.share(now);
+        }
+        return workLeft > 0;
+    }
+
+    /**
+     * One place or one mob, whatever became of it: to be refused costs a claim's answer too. A block swapped for another, a crop cut
+     * and sown again, a source drained and its hole filled are one place each.
+     */
+    protected final void worked() {
+        workLeft--;
+        WorldWork.done();
+    }
 
     // ------------------------------------------------------------------ the tier and the area
 
