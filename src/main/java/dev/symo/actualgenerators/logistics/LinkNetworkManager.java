@@ -389,10 +389,12 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * Calls a network something else; its owner's call. Everything on it stays as it is: a pad, a
+     * card and a tool know a network by its id. A name of nothing but blanks and codes is no name.
      */
     public boolean rename(@Nullable UUID id, Player by, String name) {
         Network network = of(id);
-        if (network == null || !owns(network, by) || name.isBlank()) {
+        if (network == null || !owns(network, by) || WrittenName.of(name, MAX_NAME_LENGTH).isEmpty()) {
             return false;
         }
         network.name = cleanName(name, id);
@@ -2072,7 +2074,7 @@ public class LinkNetworkManager extends SavedData {
             }
             UUID id = networkTag.getUUID(KEY_ID);
             Network network = new Network(id);
-            network.name = networkTag.getString(KEY_NAME);
+            network.name = manager.cleanName(networkTag.getString(KEY_NAME), id);
             network.colour = networkTag.contains(KEY_COLOUR) ? networkTag.getInt(KEY_COLOUR) : defaultColour(id);
             if (networkTag.hasUUID(KEY_OWNER)) {
                 network.owner = networkTag.getUUID(KEY_OWNER);
@@ -2088,9 +2090,11 @@ public class LinkNetworkManager extends SavedData {
             }
             CompoundTag labels = networkTag.getCompound(KEY_LABELS);
             for (String label : labels.getAllKeys()) {
-                // No label is not a label: nothing is ever stored under the empty string.
-                if (!label.isEmpty()) {
-                    network.putLabel(label, labels.getCompound(label));
+                // Cleaned as its pads clean theirs when they are read, or they would stand under another one. Of two that
+                // are one by now, the one written that way keeps its settings. Nothing is ever stored under no label.
+                String clean = cleanLabel(label);
+                if (!clean.isEmpty() && (clean.equals(label) || !network.labels.containsKey(clean))) {
+                    network.putLabel(clean, labels.getCompound(label));
                 }
             }
             ResourceLocation home = ResourceLocation.tryParse(networkTag.getString(KEY_HOME));

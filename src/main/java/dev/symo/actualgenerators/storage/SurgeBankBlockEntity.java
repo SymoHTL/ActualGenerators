@@ -163,17 +163,30 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     private void balanceWithNeighbours(ServerLevel level, BlockPos pos, BlockState state) {
         Direction facing = facing(state);
         for (Direction side : Direction.values()) {
-            if (!sideConfig.get(TransferKind.ENERGY, facing, side).isActive()) {
-                continue;
-            }
-            // Both faces: a bank whose own is shut is out of the pool, whoever is the fuller.
-            if (level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour
-                    && neighbour.sideConfig.get(TransferKind.ENERGY, neighbour.facing(neighbour.getBlockState()), side.getOpposite()).isActive()) {
+            SurgeBankBlockEntity neighbour = pooledAt(level, pos, facing, side);
+            if (neighbour != null) {
                 share(neighbour);
                 hearFrom(neighbour);
                 neighbour.hearFrom(this);
             }
         }
+    }
+
+    /** The bank at a side that shares with this one. Both faces are open: a bank whose own is shut is out of the pool, whoever is the fuller. */
+    private @Nullable SurgeBankBlockEntity pooledAt(ServerLevel level, BlockPos pos, Direction facing, Direction side) {
+        return sideConfig.get(TransferKind.ENERGY, facing, side).isActive()
+                && level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour
+                && neighbour.sideConfig.get(TransferKind.ENERGY, neighbour.facing(neighbour.getBlockState()), side.getOpposite()).isActive()
+                ? neighbour : null;
+    }
+
+    /**
+     * A front that looks at another bank pushed out what the two had just shared: they traded the same FE for good, and a
+     * bank that is used does not leak. Gate: {@code SurgeBankTests.twoBanksArePooledHoweverTheyFace}.
+     */
+    @Override
+    protected boolean isOnePoolWith(ServerLevel level, BlockPos pos, Direction side) {
+        return pooledAt(level, pos, facing(getBlockState()), side) != null;
     }
 
     /** Use of one of them is use of all: the later one counts for both, heard over as few banks as there are between. */

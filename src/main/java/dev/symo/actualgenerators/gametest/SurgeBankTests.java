@@ -329,4 +329,53 @@ public final class SurgeBankTests {
                 })
                 .thenSucceed();
     }
+
+    /**
+     * However two of them stand to each other, beside or on top: a bank whose front looked at the other pushed out at once
+     * what that one had just shared with it. The two traded the same FE for good, never went quiet and so never leaked, the
+     * one in front stood empty, and a machine on its other output got nothing.
+     */
+    @GameTest(template = "field", timeoutTicks = 800)
+    public static void twoBanksArePooledHoweverTheyFace(GameTestHelper helper) {
+        int charge = 1_000_000;
+        BlockPos alone = new BlockPos(1, 10, 1);
+        List<BlockPos> firsts = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(alone, ModBlocks.SURGE_BANK.get());
+                    bankAt(helper, alone).energyStorage().setEnergy(charge);
+                    for (Direction one : Direction.Plane.HORIZONTAL) {
+                        for (Direction other : Direction.Plane.HORIZONTAL) {
+                            for (Direction beside : List.of(Direction.EAST, Direction.UP)) {
+                                BlockPos at = new BlockPos(1 + 4 * one.get2DDataValue(), beside == Direction.UP ? 6 : 2, 1 + 4 * other.get2DDataValue());
+                                firsts.add(at);
+                                helper.setBlock(at, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, one));
+                                helper.setBlock(at.relative(beside), ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, other));
+                                bankAt(helper, at).energyStorage().setEnergy(charge);
+                                bankAt(helper, at.relative(beside)).energyStorage().setEnergy(charge);
+                            }
+                        }
+                    }
+                })
+                .thenIdle(600)
+                .thenExecute(() -> {
+                    long lost = charge - bankAt(helper, alone).energyStorage().stored();
+                    helper.assertTrue(lost > 0, "the rig: a bank alone leaks");
+                    List<String> wrong = new ArrayList<>();
+                    for (BlockPos at : firsts) {
+                        Direction beside = at.getY() == 6 ? Direction.UP : Direction.EAST;
+                        SurgeBankBlockEntity one = bankAt(helper, at);
+                        SurgeBankBlockEntity other = bankAt(helper, at.relative(beside));
+                        long here = one.energyStorage().stored();
+                        long there = other.energyStorage().stored();
+                        if (2L * charge - here - there < lost * 3 / 2 || Math.abs(here - there) > charge / 100) {
+                            wrong.add(one.getBlockState().getValue(MachineBlock.FACING) + " and " + beside + " of it "
+                                    + other.getBlockState().getValue(MachineBlock.FACING) + ": " + here + " and " + there);
+                        }
+                    }
+                    helper.assertTrue(wrong.isEmpty(), "one alone lost " + lost + " of " + charge + "; " + wrong.size() + " pairs of "
+                            + firsts.size() + " are no pool: " + wrong.subList(0, Math.min(8, wrong.size())));
+                })
+                .thenSucceed();
+    }
 }

@@ -264,6 +264,30 @@ public final class CrudeBlastFurnaceTests {
      * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE: "8 wrong of the reasons a
      * crude blast furnace gives".
      */
+    /**
+     * A fire that is good for one ingot makes one, in a furnace that has the room and the charge for two. It asked for the
+     * fuel of the whole batch, ate what coal there was towards it and stood still at "No fuel" with fire left.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void whatIsLeftOfTheFireMakesWhatItIsGoodFor(GameTestHelper helper) {
+        int one = CrudeBlastFurnaceBlockEntity.fuelTicksPerItem();
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(2, () -> {
+                    Saves.reload(helper, CONTROLLER, saved -> saved.putInt("Fuel", one + 1));
+                    put(helper, new ItemStack(ModItems.IRON_DUST.get(), 4));
+                    put(helper, new ItemStack(ModItems.CALCITE_BLEND.get(), 2));
+                })
+                .thenExecuteAfter(4, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    helper.assertValueEqual(furnace.maxBatch(), 2, "the rig: what the box makes at once");
+                    helper.assertTrue(furnace.duration() > 0, "a fire good for one ingot makes one, and the furnace says " + furnace.halt());
+                    helper.assertValueEqual(furnace.inputItems().count(), 3, "the charge for the second ingot stays in the hatch");
+                    helper.assertValueEqual(furnace.fuelPool(), 1, "what is left of the fire");
+                })
+                .thenSucceed();
+    }
+
     @GameTest(template = ARENA, timeoutTicks = 520)
     public static void aFurnaceThatDoesNotLightSaysWhatItWaitsFor(GameTestHelper helper) {
         List<String> wrong = new java.util.ArrayList<>();

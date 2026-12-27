@@ -696,7 +696,8 @@ public final class PadHardeningTests {
      * What a player writes (a label, a channel's name, a network's, a filter's name) is cleaned once and is the same when
      * it is cleaned again: a load does that. A label of 25 signs was cut right behind a space and lost the space with the
      * next load, so the pad stood under another label than its network knew; and a network's name kept codes that scramble it
-     * in everybody's list.
+     * in everybody's list. A world from before is cleaned as it is read, its labels with its pads', and of two labels that
+     * become one the settings of the one written that way are kept.
      */
     @GameTest(template = "empty")
     public static void whatIsWrittenIsTheSameAfterALoad(GameTestHelper helper) {
@@ -710,7 +711,7 @@ public final class PadHardeningTests {
         places.forEach((place, cleaned) -> {
             String longest = cleaned.apply("a".repeat(200));
             List<String> texts = List.of("ores", "  ores  ", longest.substring(1) + " b", longest.substring(1) + "\ud83d\ude00",
-                    "\u00a7kores", "\u00a7\u00a7kkores", "ores\u0000\n\u007f", "\u00a7", " \u00a7k x");
+                    "\u00a7kores", "\u00a7\u00a7kkores", "ores\u0000\n\u007f", "ores\u0085\u009bx", "\u00a7", " \u00a7k x");
             for (String text : texts) {
                 String once = cleaned.apply(text);
                 String shown = place + " of \"" + text.replaceAll("[^ -~]", "?") + "\"";
@@ -728,6 +729,37 @@ public final class PadHardeningTests {
                 }
             }
         });
+        ServerPlayer player = testPlayer(helper, "ag-names");
+        UUID mine = manager.create("Mine", helper.getLevel().dimension(), player);
+        if (manager.rename(mine, player, "\u00a7k") || !manager.networkName(mine).equals("Mine")) {
+            wrong.add("a code and nothing else calls a network " + manager.networkName(mine));
+        }
+        CompoundTag old = new CompoundTag();
+        old.putUUID("Id", UUID.randomUUID());
+        old.putString("Name", "\u00a7kores");
+        CompoundTag labels = new CompoundTag();
+        for (String label : List.of("iron ", "iron", "gold ", "\u00a7a", " zinc", "zinc ")) {
+            CompoundTag settings = new CompoundTag();
+            settings.putString("Was", label);
+            labels.put(label, settings);
+        }
+        old.put("Labels", labels);
+        ListTag networks = new ListTag();
+        networks.add(old);
+        CompoundTag world = new CompoundTag();
+        world.put("Networks", networks);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        CompoundTag back = LinkNetworkManager.load(world, registries).save(new CompoundTag(), registries).getList("Networks", Tag.TAG_COMPOUND).getCompound(0);
+        if (!back.getString("Name").equals("ores")) {
+            wrong.add("an old network's name is read as it was");
+        }
+        List<String> kept = back.getCompound("Labels").getAllKeys().stream().sorted().toList();
+        if (!kept.equals(List.of("gold", "iron", "zinc"))) {
+            wrong.add("an old network's labels are " + kept);
+        }
+        if (!back.getCompound("Labels").getCompound("iron").getString("Was").equals("iron")) {
+            wrong.add("the label written clean lost its settings");
+        }
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join(", ", wrong));
         helper.succeed();
     }
