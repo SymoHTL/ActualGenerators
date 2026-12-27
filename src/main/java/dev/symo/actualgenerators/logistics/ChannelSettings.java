@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.TransferKind;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
@@ -72,9 +71,7 @@ public final class ChannelSettings {
 
     /** No formatting codes, no edge spaces, at most {@link #MAX_NAME_LENGTH} characters. */
     public static String cleanName(@Nullable String name) {
-        String clean = name == null ? null : ChatFormatting.stripFormatting(name);
-        clean = clean == null ? "" : clean.strip();
-        return clean.length() > MAX_NAME_LENGTH ? clean.substring(0, MAX_NAME_LENGTH).strip() : clean;
+        return WrittenName.of(name, MAX_NAME_LENGTH);
     }
 
     public CompoundTag save() {

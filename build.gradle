@@ -127,6 +127,8 @@ neoForge {
                 // Registers gametest/CompatTests, every one of which fails when its mod is missing.
                 systemProperty 'actualgenerators.compat', 'true'
             }
+            // How often each window and each network is played at random (gametest/RandomClickTests).
+            systemProperty 'actualgenerators.rounds', providers.gradleProperty('rounds').getOrElse('1')
             // Every id a world keeps by name, checked by gametest/FrozenIdTests.
             systemProperty 'actualgenerators.frozenIds', file('frozen-ids.txt').absolutePath
             if (writeIds) {

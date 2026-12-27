@@ -1,12 +1,22 @@
 package dev.symo.actualgenerators.gametest;
 
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.minecraft.world.item.Item;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
@@ -41,8 +51,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
@@ -207,9 +220,14 @@ public final class PadHardeningTests {
     }
 
     private static PadFace farPad(ServerLevel level, BlockPos barrel) {
-        level.setBlock(barrel.south(), ModBlocks.LOGIC_PAD.get().defaultBlockState()
+        return laidPad(level, barrel.south());
+    }
+
+    /** A pad on the block north of it. */
+    private static PadFace laidPad(ServerLevel level, BlockPos at) {
+        level.setBlock(at, ModBlocks.LOGIC_PAD.get().defaultBlockState()
                 .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.NORTH), true), Block.UPDATE_ALL);
-        if (level.getBlockEntity(barrel.south()) instanceof LogicPadBlockEntity pad) {
+        if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {
             pad.addFace(Direction.NORTH);
             PadFace face = pad.face(Direction.NORTH);
             if (face != null) {
@@ -612,6 +630,105 @@ public final class PadHardeningTests {
                         "a bank of " + bank + " at " + price + " a bucket pays for " + paid + " mB, and it is " + exact);
             }
         }
+        helper.succeed();
+    }
+
+    /**
+     * A double chest may lie over the edge of a chunk. When somebody walks away just far enough, the chunk of one half is
+     * saved and gone and that of the other is still in memory; when they come back, the half that went is another one, read
+     * from the disk. Whatever kept the chest's inventory from before would move things into and out of the half that is
+     * no more: gone with it, or there twice.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 2400)
+    public static void aChestOverTheEdgeOfAChunkIsTheOneInTheWorld(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -71_500, -71_200);
+        BlockPos near = chunk.at(15, 100, 4);
+        BlockPos over = chunk.at(16, 100, 4);
+        PadFace[] pad = new PadFace[1];
+        BlockEntity[] gone = new BlockEntity[1];
+        // As every machine and hatch of ours keeps what is beside it.
+        List<BlockCapabilityCache<IItemHandler, Direction>> kept = new ArrayList<>();
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.SOUTH);
+                    level.setBlock(near, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT), Block.UPDATE_ALL);
+                    level.setBlock(over, chest.setValue(ChestBlock.TYPE, ChestType.LEFT), Block.UPDATE_ALL);
+                    helper.assertValueEqual(ChestBlock.getConnectedDirection(level.getBlockState(near)), Direction.EAST, "the rig: where the other half is");
+                    pad[0] = laidPad(level, near.south());
+                    kept.add(BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, near, Direction.NORTH));
+                    gone[0] = level.getBlockEntity(over);
+                    ((Container) gone[0]).setItem(0, new ItemStack(Items.FLINT, 10));
+                    helper.assertValueEqual(count(pad[0].targetItems(), Items.FLINT), 10, "the rig: flint a pad sees in the other half");
+                    helper.assertValueEqual(count(kept.getFirst().getCapability(), Items.FLINT), 10, "the rig: flint a machine sees in the other half");
+                    chunk.hold(HeldChunks.NONE_BESIDE_IT);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(gone[0].isRemoved(), "the chunk of the other half is gone"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!((BlockEntity) pad[0].host()).isRemoved(), "the rig: the pad's own chunk is still in memory");
+                    chunk.hold(HeldChunks.TICKED);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are back"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!((BlockEntity) pad[0].host()).isRemoved(), "the rig: the pad is the one from before");
+                    Container back = (Container) level.getBlockEntity(over);
+                    helper.assertTrue(back != gone[0], "the rig: the other half is another one");
+                    helper.assertValueEqual(back.getItem(0).getCount(), 10, "flint in the half that came back");
+                    back.setItem(0, new ItemStack(Items.FLINT, 7));
+                    helper.assertValueEqual(count(pad[0].targetItems(), Items.FLINT), 7, "flint a pad sees in the half that came back");
+                    helper.assertValueEqual(count(kept.getFirst().getCapability(), Items.FLINT), 7, "flint a machine sees in the half that came back");
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    private static int count(IItemHandler handler, Item item) {
+        int all = 0;
+        for (int slot = 0; handler != null && slot < handler.getSlots(); slot++) {
+            all += handler.getStackInSlot(slot).is(item) ? handler.getStackInSlot(slot).getCount() : 0;
+        }
+        return all;
+    }
+
+    /**
+     * What a player writes (a label, a channel's name, a network's, a filter's name) is cleaned once and is the same when
+     * it is cleaned again: a load does that. A label of 25 signs was cut right behind a space and lost the space with the
+     * next load, so the pad stood under another label than its network knew; and a network's name kept codes that scramble it
+     * in everybody's list.
+     */
+    @GameTest(template = "empty")
+    public static void whatIsWrittenIsTheSameAfterALoad(GameTestHelper helper) {
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
+        Map<String, UnaryOperator<String>> places = new LinkedHashMap<>();
+        places.put("a label", LinkNetworkManager::cleanLabel);
+        places.put("a channel's name", ChannelSettings::cleanName);
+        places.put("a filter's name", text -> NamePattern.of(text).text());
+        places.put("a network's name", text -> manager.networkName(manager.create(text, helper.getLevel().dimension())));
+        List<String> wrong = new ArrayList<>();
+        places.forEach((place, cleaned) -> {
+            String longest = cleaned.apply("a".repeat(200));
+            List<String> texts = List.of("ores", "  ores  ", longest.substring(1) + " b", longest.substring(1) + "\ud83d\ude00",
+                    "\u00a7kores", "\u00a7\u00a7kkores", "ores\u0000\n\u007f", "\u00a7", " \u00a7k x");
+            for (String text : texts) {
+                String once = cleaned.apply(text);
+                String shown = place + " of \"" + text.replaceAll("[^ -~]", "?") + "\"";
+                if (once.length() > longest.length()) {
+                    wrong.add(shown + " is too long");
+                }
+                if (!once.isEmpty() && !cleaned.apply(once).equals(once)) {
+                    wrong.add(shown + " is another after a load");
+                }
+                if (once.chars().anyMatch(sign -> sign == 0xa7 || Character.isISOControl(sign))) {
+                    wrong.add(shown + " keeps a code");
+                }
+                if (!once.isEmpty() && Character.isHighSurrogate(once.charAt(once.length() - 1))) {
+                    wrong.add(shown + " ends in half a sign");
+                }
+            }
+        });
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join(", ", wrong));
         helper.succeed();
     }
 }

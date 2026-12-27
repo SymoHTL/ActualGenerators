@@ -348,11 +348,8 @@ public class LinkNetworkManager extends SavedData {
     }
 
     private String cleanName(String name, UUID id) {
-        String trimmed = name.strip();
-        if (trimmed.isEmpty()) {
-            trimmed = "Network " + (networks.size() + 1);
-        }
-        return trimmed.length() > MAX_NAME_LENGTH ? trimmed.substring(0, MAX_NAME_LENGTH) : trimmed;
+        String clean = WrittenName.of(name, MAX_NAME_LENGTH);
+        return clean.isEmpty() ? "Network " + (networks.size() + 1) : clean;
     }
 
     public boolean exists(@Nullable UUID id) {
@@ -1329,9 +1326,7 @@ public class LinkNetworkManager extends SavedData {
 
     /** A label as stored: trimmed, no formatting codes, at most {@link #MAX_LABEL_LENGTH} characters. */
     public static String cleanLabel(@Nullable String label) {
-        String clean = label == null ? null : ChatFormatting.stripFormatting(label);
-        clean = clean == null ? "" : clean.strip();
-        return clean.length() > MAX_LABEL_LENGTH ? clean.substring(0, MAX_LABEL_LENGTH) : clean;
+        return WrittenName.of(label, MAX_LABEL_LENGTH);
     }
 
     /** Every label in use on a network, in alphabetical order. */
