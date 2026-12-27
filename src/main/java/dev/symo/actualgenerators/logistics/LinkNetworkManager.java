@@ -1681,7 +1681,7 @@ public class LinkNetworkManager extends SavedData {
         }
 
         boolean moved = false;
-        long quietUntil = time + idle();
+        int idle = idle();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             ChannelSettings settings = network.channel(channel);
             int kinds = settings.kinds();
@@ -1706,7 +1706,7 @@ public class LinkNetworkManager extends SavedData {
                                         network.traffic)) {
                             moved = true;
                         } else {
-                            link.movedNothing(quietUntil, network.woken);
+                            link.movedNothing(time, idle, network.woken);
                         }
                     }
                     network.nextDueAt = Math.min(network.nextDueAt, link.nextTryAt(network.woken));

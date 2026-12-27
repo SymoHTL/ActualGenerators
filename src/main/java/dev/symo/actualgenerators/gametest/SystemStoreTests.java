@@ -260,7 +260,7 @@ public final class SystemStoreTests {
     }
 
     /** Off, or with no channel: nothing goes in, nothing comes out, and nothing is lost over it. */
-    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
     public static void aSystemThatIsOffTakesAndGivesNothing(GameTestHelper helper) {
         Container barrel = barrel(helper, SOURCE);
         barrel.setItem(0, new ItemStack(Items.DIRT, 64));

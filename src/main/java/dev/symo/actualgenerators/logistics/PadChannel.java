@@ -3,6 +3,8 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -58,6 +60,9 @@ public class PadChannel {
     /** The shape before a link was per kind: one entry per channel with a count per kind. */
     private static final String KEY_LEGACY_KEEPS = "Keeps";
     private static final String KEY_LEGACY_AMOUNTS = "Amounts";
+
+    /** Into how many turns the senders that moved nothing are split: a pass costs something too, so not one a tick. */
+    public static final int QUIET_TURNS = 8;
 
     private final PadFace pad;
     private final int index;
@@ -425,12 +430,25 @@ public class PadChannel {
 
     /**
      * The attempt moved nothing: nothing tells a pad when a chest far away has something in it
-     * again, so it looks again at {@code until} and no sooner, unless its network is woken. The
-     * quiet is this pad's own; the other senders of its network keep their clocks.
+     * again, so it looks again within {@code idle} ticks and then every {@code idle}, unless its
+     * network is woken. The quiet is this pad's own; the other senders of its network keep their
+     * clocks. Each has its turn within those ticks ({@link #quietTurn}): fifty pads on full stores
+     * all looked again in one tick, 7 to 10 ms of work once every forty and nothing in between.
      */
-    public void movedNothing(long until, long wake) {
-        quietUntil = until;
+    public void movedNothing(long time, int idle, long wake) {
+        int turn = quietTurn(pad.hostPos(), pad.direction(), index) * idle / QUIET_TURNS;
+        quietUntil = time + 1 + Math.floorMod(turn - (time + 1), idle);
         quietWake = wake;
+    }
+
+    /** Until when the pad is left alone after a try that moved nothing. */
+    public long quietUntil() {
+        return quietUntil;
+    }
+
+    /** Which of the {@link #QUIET_TURNS} a sender has: neighbours along a wall or over a floor have different ones. */
+    public static int quietTurn(BlockPos host, Direction facing, int channel) {
+        return Math.floorMod(host.getX() + 3 * host.getY() + 5 * host.getZ() + facing.get3DDataValue() + channel, QUIET_TURNS);
     }
 
     // ------------------------------------------------------------------ filter
