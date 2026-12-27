@@ -47,7 +47,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     /** When FE last went into the pool this bank is in, or out of it; what the banks hand one another is no use. */
     @NotSaved("-1 on a load starts the idle clock again: a bank counts idle time while loaded, and an unloaded one does not leak")
     private long usedAt = -1;
-    /** Over how many banks it heard of that: each of them says it once an idle interval, and is that much late. */
+    /** Over how many banks it heard of that: each of them says it once a transfer pass, and is that much late. */
     @NotSaved("the idle clock, started again by a load")
     private int heardOver;
     @NotSaved("the idle clock, started again by a load")
@@ -78,8 +78,8 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
      * into whatever is at the front. A battery that had to be told to charge was a battery
      * nobody asked for.
      *
-     * <p>Not everything both ways: two banks set to push at each other would spend the rest of the
-     * game handing the same energy back and forth; the one-way faces are what stop that.
+     * <p>Two banks that touch share what they hold whichever way they face, and neither pushes to nor pulls from the other
+     * ({@link #isOnePoolWith}): they would hand the same energy back and forth for the rest of the game.
      */
     private static SideConfig defaultSides() {
         SideConfig config = SideConfig.power(IoMode.INPUT);
@@ -140,18 +140,15 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
 
     @Override
     protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
-        long now = level.getGameTime();
-        balanceWithNeighbours(level, pos, state);
-        leakIfIdle(now);
+        leakIfIdle(level.getGameTime());
         // A bank has no work to report. Saying so keeps it in the chassis' idle back-off, which is
         // what a block whose whole job is to sit still ought to be doing.
         return false;
     }
 
     /**
-     * No: the work above IS the idle interval's (a share-out, a rate averaged over the gap, the
-     * leak). A full bank with power running through it loses its fullness every tick, and woken
-     * on that it would share out and sample every tick instead of once an interval.
+     * No: the work above IS the idle interval's, the leak. A full bank with power running through it loses its fullness
+     * every tick, and woken on that it would look at its leak every tick instead of once an interval.
      */
     @Override
     protected boolean stopsOnAFullBuffer() {
@@ -160,10 +157,15 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
 
     // ------------------------------------------------------------------ sharing with neighbours
 
-    private void balanceWithNeighbours(ServerLevel level, BlockPos pos, BlockState state) {
-        Direction facing = facing(state);
+    /**
+     * With the transfer and not with the work: redstone holds a machine's work and never what passes through it, and a bank
+     * that was held kept what it had from the one beside it. Gate: {@code SurgeBankTests.aBankHeldByRedstoneSharesLikeAnyOther}.
+     */
+    @Override
+    protected void autoIoBeyondFaces(ServerLevel level, int ticks) {
+        Direction facing = facing(getBlockState());
         for (Direction side : Direction.values()) {
-            SurgeBankBlockEntity neighbour = pooledAt(level, pos, facing, side);
+            SurgeBankBlockEntity neighbour = pooledAt(level, worldPosition, facing, side);
             if (neighbour != null) {
                 share(neighbour);
                 hearFrom(neighbour);
@@ -262,7 +264,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     private boolean isQuiet(long now) {
-        return usedAt >= 0 && now - usedAt >= leakIdleTicks() + heardOver * (idleTicks() + 1L);
+        return usedAt >= 0 && now - usedAt >= leakIdleTicks() + heardOver * (long) ServerConfig.autoIoIntervalTicks();
     }
 
     private void leakIfIdle(long now) {

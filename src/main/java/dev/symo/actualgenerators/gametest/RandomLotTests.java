@@ -284,8 +284,11 @@ public final class RandomLotTests {
             if (chance < 75) {
                 return power();
             }
-            if (chance < 80) {
+            if (chance < 78) {
                 return upgrade();
+            }
+            if (chance < 80) {
+                return standing() instanceof LotMachineBlockEntity machine ? "redstone: " + RandomPowerTests.hold(random, machine) : "nothing to hold";
             }
             if (chance < 88) {
                 return holes.size() > 1 ? mend() : dig();

@@ -328,7 +328,10 @@ public final class RandomWorldMachineTests {
                 give(old);
                 return "changes the tier of the " + which;
             }
-            if (chance < 96) {
+            if (chance < 94) {
+                return RandomPowerTests.hold(random, machine) + " on the " + which;
+            }
+            if (chance < 97) {
                 level.destroyBlock(at, true);
                 return "takes up the " + which;
             }

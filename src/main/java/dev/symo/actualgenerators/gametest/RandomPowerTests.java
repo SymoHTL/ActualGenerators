@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -104,6 +105,12 @@ public final class RandomPowerTests {
             helper.assertTrue(moved[0] > 20 * played, "FE moves: " + moved[0] + " ticks in " + played);
             helper.assertTrue(rested[0] * 3 > played, "rigs come to rest: " + rested[0] + " of " + played);
         }).thenSucceed();
+    }
+
+    /** Turns a machine's redstone to any of its three: no signal reaches a rig, so one of them holds it. */
+    static RedstoneMode hold(RandomSource random, MachineBlockEntity machine) {
+        machine.setRedstoneMode(RedstoneMode.values()[random.nextInt(RedstoneMode.values().length)]);
+        return machine.redstoneMode();
     }
 
     private static final class Rig {
@@ -338,7 +345,7 @@ public final class RandomPowerTests {
                 machine.setChanged();
                 return named(at) + (push ? " pushes " : " pulls ") + on;
             }
-            if (chance < 88) {
+            if (chance < 87) {
                 ItemStackHandler slots = random.nextInt(4) == 0 ? machine.tierSlot() : machine.upgradeInventory();
                 if (random.nextBoolean()) {
                     give(slots.extractItem(0, 1 + random.nextInt(8), false));
@@ -346,6 +353,9 @@ public final class RandomPowerTests {
                     put(slots, 0, 1 + random.nextInt(8));
                 }
                 return "upgrades " + named(at) + " to " + machine.energyStorage().capacity();
+            }
+            if (chance < 89) {
+                return "holds " + named(at) + ": " + hold(random, machine);
             }
             if (chance < 92 && machine instanceof CrystalChargerBlockEntity charger) {
                 charger.toggleMode();

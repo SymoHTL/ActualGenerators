@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -332,8 +333,8 @@ public final class SurgeBankTests {
 
     /**
      * However two of them stand to each other, beside or on top: a bank whose front looked at the other pushed out at once
-     * what that one had just shared with it. The two traded the same FE for good, never went quiet and so never leaked, the
-     * one in front stood empty, and a machine on its other output got nothing.
+     * what that one had just shared with it. The two traded the same FE for good, never went quiet and so never leaked. With
+     * little in them the one in front stood empty between two passes, and a machine on its other output got nothing.
      */
     @GameTest(template = "field", timeoutTicks = 800)
     public static void twoBanksArePooledHoweverTheyFace(GameTestHelper helper) {
@@ -375,6 +376,54 @@ public final class SurgeBankTests {
                     }
                     helper.assertTrue(wrong.isEmpty(), "one alone lost " + lost + " of " + charge + "; " + wrong.size() + " pairs of "
                             + firsts.size() + " are no pool: " + wrong.subList(0, Math.min(8, wrong.size())));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Redstone holds a machine's work and never what passes through its faces, and what two banks hand one another passes. However
+     * they stand to each other and whichever of them is held, or both, a full one fills up the empty one beside it.
+     */
+    @GameTest(template = "field", timeoutTicks = 400)
+    public static void aBankHeldByRedstoneSharesLikeAnyOther(GameTestHelper helper) {
+        int charge = 1_000_000;
+        List<BlockPos> fulls = new ArrayList<>();
+        List<Direction> besides = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (int held = 1; held <= 3; held++) {
+                        for (Direction beside : List.of(Direction.EAST, Direction.UP)) {
+                            int height = 2 + 3 * (besides.size() / 16);
+                            for (Direction one : Direction.Plane.HORIZONTAL) {
+                                for (Direction other : Direction.Plane.HORIZONTAL) {
+                                    BlockPos at = new BlockPos(1 + 4 * one.get2DDataValue(), height, 1 + 4 * other.get2DDataValue());
+                                    helper.setBlock(at, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, one));
+                                    helper.setBlock(at.relative(beside), ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, other));
+                                    bankAt(helper, at).setRedstoneMode((held & 1) != 0 ? RedstoneMode.WITH_SIGNAL : RedstoneMode.ALWAYS);
+                                    bankAt(helper, at.relative(beside)).setRedstoneMode((held & 2) != 0 ? RedstoneMode.WITH_SIGNAL : RedstoneMode.ALWAYS);
+                                    bankAt(helper, at).energyStorage().setEnergy(charge);
+                                    fulls.add(at);
+                                    besides.add(beside);
+                                    names.add((held == 1 ? "the full one" : held == 2 ? "the empty one" : "both") + " held, " + one + " and " + beside
+                                            + " of it " + other);
+                                }
+                            }
+                        }
+                    }
+                })
+                .thenIdle(300)
+                .thenExecute(() -> {
+                    List<String> wrong = new ArrayList<>();
+                    for (int pair = 0; pair < fulls.size(); pair++) {
+                        long here = bankAt(helper, fulls.get(pair)).energyStorage().stored();
+                        long there = bankAt(helper, fulls.get(pair).relative(besides.get(pair))).energyStorage().stored();
+                        if (Math.abs(here - there) > charge / 100 || here + there > charge || here + there < charge * 9L / 10) {
+                            wrong.add(names.get(pair) + ": " + here + " and " + there);
+                        }
+                    }
+                    helper.assertTrue(wrong.isEmpty(), wrong.size() + " pairs of " + fulls.size() + " do not share: "
+                            + wrong.subList(0, Math.min(6, wrong.size())));
                 })
                 .thenSucceed();
     }

@@ -256,15 +256,6 @@ public final class CrudeBlastFurnaceTests {
     }
 
     /**
-     * A furnace that does not light says what it waits for, one reason at a time and the one a
-     * player has to act on first; that there is no fire is no answer while every input lies there.
-     * Every way the furnace gives up, laid one after another on one box, each read a few ticks after
-     * the change that causes it.
-     *
-     * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE: "8 wrong of the reasons a
-     * crude blast furnace gives".
-     */
-    /**
      * A fire that is good for one ingot makes one, in a furnace that has the room and the charge for two. It asked for the
      * fuel of the whole batch, ate what coal there was towards it and stood still at "No fuel" with fire left.
      */
@@ -288,6 +279,15 @@ public final class CrudeBlastFurnaceTests {
                 .thenSucceed();
     }
 
+    /**
+     * A furnace that does not light says what it waits for, one reason at a time and the one a
+     * player has to act on first; that there is no fire is no answer while every input lies there.
+     * Every way the furnace gives up, laid one after another on one box, each read a few ticks after
+     * the change that causes it.
+     *
+     * <p>Seen red on 2026-12-16 with {@code halt()} answering NONE: "8 wrong of the reasons a
+     * crude blast furnace gives".
+     */
     @GameTest(template = ARENA, timeoutTicks = 520)
     public static void aFurnaceThatDoesNotLightSaysWhatItWaitsFor(GameTestHelper helper) {
         List<String> wrong = new java.util.ArrayList<>();

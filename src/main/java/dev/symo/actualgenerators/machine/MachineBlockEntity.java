@@ -899,7 +899,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         for (Direction side : Direction.values()) {
             boolean pushHere = push && (!everyTickOnly || perTick.has(side, true));
             boolean pullHere = pull && (!everyTickOnly || perTick.has(side, false));
-            if (!pushHere && !pullHere || isOnePoolWith(level, pos, side)) {
+            // A face that is served every tick was looked at in the last whole pass.
+            if (!pushHere && !pullHere || !everyTickOnly && isOnePoolWith(level, pos, side)) {
                 perTick.drop(side, true);
                 perTick.drop(side, false);
                 continue;
