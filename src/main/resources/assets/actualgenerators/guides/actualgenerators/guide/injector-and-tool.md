@@ -39,8 +39,11 @@ paused and on a pad that is on no network yet, where they show what it would do.
 ## A network is a named, coloured thing you make
 
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
-channels, colour and labels, until its owner clicks the cross on its row in the picker; the cross
-does nothing while anything is still on the network. The picker has a row of sixteen dye cells
+channels, colour and labels, until its owner clicks the cross on its row in the picker; there is no cross while anything is still on the
+network. The **pencil** on a row gives one of your networks another name: type it, then the green
+tick or Enter; Esc leaves it as it was. Its pads, labels and invited players stay. With more than six
+networks a **search box** stands over the list: it looks in the names and in the owners' names, and
+Enter takes the first one found. The picker has a row of sixteen dye cells
 that paint the current network; a fresh network gets a colour of its own so two are told apart
 before anyone picks.
 
@@ -51,6 +54,11 @@ else sees it in their picker, can put a pad or injector on it, or can so much as
 one that is on it. A refused click says so on the action bar. The picker shows the owner under the
 colours, with a button that reads **Private** or **Public**; the owner clicks it to open the
 network to everyone, and again to close it.
+
+With FTB Teams installed the button has a third state, **Team**: everyone in the owner's FTB team
+uses the network as an invited player does. Allies are not in the team. Who leaves the team is off
+the network at once, and the pads and injectors they placed come off with them. Without FTB Teams a
+Team network is private, and keeps its pads.
 
 Below that the owner invites players by name: type it and press Invite, or Enter. Invited players
 use the network as the owner does, short of inviting others, painting it or opening it up. The
@@ -102,8 +110,8 @@ Overworld. A network takes one card; every other injector on it refuses a second
 Moving things costs FE, and the injector is what pays. Link it onto a network with the same tool and
 the same two clicks as a pad. Every send of items, fluids or chemicals is paid for out of the injectors on the
 network, a price per item and per bucket, and every budget is clamped to what the network can afford
-before anything moves, so a network with flat injectors moves nothing but energy. Energy moves
-free: moving power costs no power.
+before anything moves, so with flat injectors no pad sends any of the three. Energy, redstone and
+what a block pushes into a pad are free: moving power costs no power.
 
 It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
 
@@ -116,11 +124,20 @@ the centre.
 
 ## The overview
 
-Every network row in the picker ends in an eye. Click it and the network is laid out to read:
-whose it is and where its centre is; every channel that carries something, with how many loaded
-pads send and receive on it; every pad, with a dot for its reach (green in, red
-out, grey when its chunk is not loaded) and a letter and arrows per link in the channel's colour
-(I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door); every injector and what it holds. Hover a
-line for the words, and a pad's label sits on its line. Click a pad or injector line and the block
-flashes red in the world for seven and a half seconds, through walls, tool in hand or not, so it can be found.
-Nothing in it changes anything, and looking joins nothing; Back is the picker.
+Every network row in the picker ends in an eye. Click it and the network is laid out in three tabs, under
+its name, its owner and its centre. Looking joins nothing; Back is the picker.
+
+- **Live** is what the network moves. Pick items, fluids or energy (chemicals too with Mekanism) and a channel, or all
+  channels. The rate is per tick, averaged over the last ten seconds; the chart has a column for every second and
+  holds two minutes; at the bottom are the things that move most, hover one for its rate. Counting starts when the window opens.
+- **Pads** is every pad on the network: the block it is on, its label or place, and a letter and
+  arrows per link in the channel's colour (I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door). The bar at
+  the front of the line is green in reach, red out of it and grey where the chunk is not loaded. "System off" stands
+  there for a pad on an ME or Refined Storage system without power or a channel. Type in the box to find a
+  pad by its label, its block or its place.
+- **Injectors** is every injector, what it holds and what it pays a tick.
+
+Click a pad or injector line and the block flashes red in the world for seven and a half seconds, through walls, tool in
+hand or not. The button at the end of a pad's line opens that pad's own window from where you stand: the pad has to
+be loaded and in your dimension, and a claim that keeps you from the pad keeps you from its window. The network's line in that
+window leads back to the overview.

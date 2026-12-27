@@ -56,8 +56,8 @@ looks.
 ## Wireless costs FE for things, not for power
 
 An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items,
-fluids and chemicals that network moves; the prices per item and per bucket are server config. Energy moves
-free, so a network whose injectors are flat still carries power, and nothing else. A network's
+fluids and chemicals its pads send; the prices per item and per bucket are server config. Energy, redstone and
+what a block pushes into a pad are free, so a network whose injectors are flat still carries those. A network's
 reach is fitted in its injector too: without one it reaches sixteen blocks from its centre. An injector's window says what it
 paid a tick, over the last second.
 
@@ -117,6 +117,27 @@ highest priority, the others to the blocks round it.
 A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
 items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.
 
+## A pad on an ME or Refined Storage Interface
+
+A pad on an AE2 Interface, the block or the flat one on a cable, or on a Refined Storage Interface works
+on the whole system behind it, not on the Interface's few slots.
+
+- **In** hands items, fluids and chemicals straight to the system. It puts them where it always would: by the
+  priorities of its drives, storage buses and disks and by what those are set to take. A system that is
+  full, off or out of channels takes nothing, and nothing is lost.
+- **Keep** counts everything the system holds. Keep 64 on such a pad stops at 64 in the whole system,
+  however they got there, and two pads on two Interfaces of one system count the same things.
+- **Out** takes what the pad's filter **allows** from the whole system, whether the Interface is set to
+  stock it or not. Things named by a filter take turns. Without an Allow entry for Out the pad takes only
+  what the Interface stocks in its own slots, so a pad with no filter cannot empty your storage. On a
+  public network it is always only those slots, because anybody can change the filter there.
+- On the redstone tab, **stock** reads how many the system has of what the filter allows for Out.
+- Chemicals need a system that can store them: AE2 with Applied Mekanistics. In any other system, and
+  in Refined Storage, they go through the Interface's own tanks.
+
+A pad on an AE2 Pattern Provider is a pad on a machine like any other: what it brings goes into the provider, so
+Lock Crafting sees the finished item come back.
+
 ## Mekanism's chemicals
 
 With Mekanism installed a pad's window has a fifth tab, **Chemicals**, between Fluids and Energy:
@@ -133,7 +154,7 @@ Radioactive chemicals move like any other. What a tank refuses stays where it wa
 - [Channels](channels.md): sixteen colours, any set of kinds, a tab per kind, spread and redstone.
 - [The four numbers](pad-numbers.md): priority, keep, amount, delay, and typing them.
 - [Redstone over the network](redstone.md): a level read at one pad and put out at another, for free.
-- [Filters](filters.md): a filter item per channel and kind, a list of item and tag entries, each allowing or blocking.
+- [Filters](filters.md): a filter item per channel and kind, a list of items, tags, mods and names, each allowing or blocking, with a Keep, an Amount and slots of its own.
 - [The injector and the tool](injector-and-tool.md): networks, names, colours, reach and its upgrades, the overlay, the overview.
 - [Pad upgrades](pad-upgrades.md): the tier of a pad.
 - [Labels, the card and the clipboard](labels-and-cards.md): the same settings on many pads at once.

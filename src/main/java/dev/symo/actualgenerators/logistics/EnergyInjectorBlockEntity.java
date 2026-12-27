@@ -7,8 +7,8 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -202,9 +202,10 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     public void setRemoved() {
         super.setRemoved();
-        CLIENT_INJECTORS.remove(this);
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager.get(serverLevel.getServer()).unloadedInjector(this);
+        } else {
+            CLIENT_INJECTORS.remove(this);
         }
     }
 
@@ -226,6 +227,13 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
 
     public boolean isLinked() {
         return networkId != null;
+    }
+
+    /** A linked injector is its network's: it is the owner's and the invited's to set. */
+    @Override
+    public boolean mayBeSetBy(Player player) {
+        return !isLinked() || !(level instanceof ServerLevel server)
+                || LinkNetworkManager.get(server.getServer()).canAccess(networkId, player);
     }
 
     /** What the network is called, as of the last time the manager told this injector. */

@@ -110,7 +110,9 @@ public class HeatPockets extends SavedData {
             return;
         }
         long regen = ServerConfig.valueOr(ServerConfig.GEOTHERMAL_POCKET_REGEN, 50);
-        pocket.remaining = Math.min(pocket.capacity, pocket.remaining + regen * elapsed);
+        long gap = pocket.capacity - pocket.remaining;
+        // Divided and not multiplied: a pocket may be as big as a long.
+        pocket.remaining = regen > 0 && elapsed > gap / regen ? pocket.capacity : pocket.remaining + regen * elapsed;
         setDirty();
     }
 
@@ -136,7 +138,7 @@ public class HeatPockets extends SavedData {
         for (Tag entry : tag.getList(KEY_POCKETS, Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag) entry;
             pockets.pockets.put(one.getLong(KEY_CHUNK),
-                    new Pocket(one.getLong(KEY_REMAINING), one.getLong(KEY_CAPACITY), one.getLong(KEY_TOUCHED)));
+                    new Pocket(Math.max(0, one.getLong(KEY_REMAINING)), one.getLong(KEY_CAPACITY), one.getLong(KEY_TOUCHED)));
         }
         return pockets;
     }

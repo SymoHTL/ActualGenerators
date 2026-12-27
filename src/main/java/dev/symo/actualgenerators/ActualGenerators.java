@@ -2,11 +2,13 @@ package dev.symo.actualgenerators;
 
 import dev.symo.actualgenerators.compat.advancedrocketry.AdvancedRocketryCompat;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
+import dev.symo.actualgenerators.compat.ftbteams.FtbTeamsCompat;
 import dev.symo.actualgenerators.compat.immersiveengineering.IeCompat;
 import dev.symo.actualgenerators.compat.mekanism.MekanismCompat;
 import dev.symo.actualgenerators.compat.mi.MiCompat;
 import dev.symo.actualgenerators.compat.nuclearcraft.NuclearCraftCompat;
 import dev.symo.actualgenerators.compat.oritech.OritechCompat;
+import dev.symo.actualgenerators.compat.refinedstorage.RefinedStorageCompat;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.registry.ModArmorMaterials;
@@ -63,6 +65,14 @@ public class ActualGenerators {
         // A pattern provider pushes a pattern whole into a pad (compat/ae2); AE2 is never needed.
         if (ModList.get().isLoaded("ae2")) {
             Ae2Compat.init(modEventBus);
+        }
+        // A pad on an Interface of theirs works on their whole storage (compat/refinedstorage).
+        if (ModList.get().isLoaded("refinedstorage")) {
+            RefinedStorageCompat.init();
+        }
+        // Who is in whose team, for a network set to its owner's (compat/ftbteams).
+        if (ModList.get().isLoaded("ftbteams")) {
+            FtbTeamsCompat.init();
         }
         // The ports of one multiblock of theirs are one machine to such a pattern (compat/StructurePorts).
         if (ModList.get().isLoaded("modern_industrialization")) {

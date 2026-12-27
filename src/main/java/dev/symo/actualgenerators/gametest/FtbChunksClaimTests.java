@@ -3,7 +3,10 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.item.ConfigCardItem;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -92,6 +95,7 @@ public final class FtbChunksClaimTests {
     private static final String WRENCH = "ftbchunks_wrench";
     private static final String FLOOR = "ftbchunks_floor";
     private static final String PYLON = "ftbchunks_pylon";
+    private static final String NETWORK = "ftbteams_network";
 
     private FtbChunksClaimTests() {
     }
@@ -294,6 +298,43 @@ public final class FtbChunksClaimTests {
                     helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, controller).isFormed(),
                             "the owner's own build did not stand in the owner's claim");
                     unclaimEverything(helper.getLevel().getServer());
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A network set to Team with FTB Teams itself ({@code compat/ftbteams}): its owner's party is
+     * let on, a stranger is not, and a member who is kicked out is off it at once, with the pad
+     * they had put on it. {@link PadNetworkTests} has the rest, with a stand-in.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, batch = NETWORK, timeoutTicks = 100)
+    public static void aTeamsNetworkIsForItsOwnersFtbParty(GameTestHelper helper) {
+        ServerPlayer owner = player(helper, "ftb_owner");
+        ServerPlayer member = player(helper, "ftb_member");
+        ServerPlayer stranger = player(helper, "ftb_stranger");
+        LinkNetworkManager manager = LogicPadTests.manager(helper);
+        LogicPadTests.barrel(helper, SOURCE);
+        LogicPadTests.barrel(helper, NEAR);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.assertTrue(Teams.exist() && !Teams.unknown(), "FTB Teams answers for who is in whose team");
+                    Object party = CompatTests.call(TEAMS, staticField(TEAMS, "INSTANCE"), "createParty", owner, "network");
+                    CompatTests.call(PARTY, party, "invite", owner, List.of(member.getGameProfile()));
+                    CompatTests.call(PARTY, party, "join", member);
+                    helper.assertTrue(teamOf(member) == teamOf(owner), "the rig: the member is in the owner's party");
+                    UUID network = manager.create("Party " + UUID.randomUUID().toString().substring(0, 8), helper.getLevel().dimension(), owner);
+                    helper.assertTrue(!manager.canAccess(network, member), "a private network is not the party's");
+                    helper.assertTrue(manager.share(network, owner, Sharing.TEAM), "the owner opens it to their team");
+                    helper.assertTrue(manager.canAccess(network, member), "a member of the party may use it");
+                    helper.assertTrue(!manager.canAccess(network, stranger), "a stranger may not");
+                    manager.join(LogicPadTests.face(helper, SOURCE_PAD), network, owner);
+                    manager.join(LogicPadTests.face(helper, NEAR_PAD), network, member);
+                    CompatTests.call(PARTY, teamOf(owner), "kick", owner.createCommandSourceStack(), List.of(member.getGameProfile()));
+                    helper.assertTrue(!manager.canAccess(network, member), "a member who was kicked is off it at once");
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertTrue(!LogicPadTests.face(helper, NEAR_PAD).isLinked(), "and the pad they had put on it came off");
+                    helper.assertTrue(LogicPadTests.face(helper, SOURCE_PAD).isLinked(), "the owner's stays");
                 })
                 .thenSucceed();
     }

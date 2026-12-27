@@ -385,14 +385,18 @@ what they have no room for. In, Out and Push each have a redstone mode of their 
 (on a fresh pad Out needs a signal, In and Push ignore it), and
 every button that cycles goes on with a left click and back with a right. The
 **Filter** item in the link's slot is per link as well. A Filter is set
-up in its own window: one list of entries, an Add button, which offers an
-item-or-fluid entry or a tag entry, and a Reset tab that clears the list on a
-second click. An entry's page is a slot (click with an
+up in its own window: one list of up to 270 entries, an Add button, which offers
+an item (or the fluid in it), a tag, a mod or a name, and a Reset tab that clears
+the list on a second click. An item entry's page is a slot (click with an
 item for the item, right click for the fluid inside it, or drag from JEI), its
-NBT as text to edit with Match or Ignore beside it (Pipez's rule: matching means
-the stack carries what the entry carries and may carry more), IN and OUT for
-which of the pad's two jobs it counts in, and Allow or Block. A tag entry takes a
-tag typed by name, or one picked off the item's list. Allow entries are a whitelist once there are any,
+NBT as text to edit with a button beside it that makes it count (Pipez's rule:
+the stack carries what the entry carries and may carry more), In, Out and Push for
+which of the pad's three jobs it counts in, and Allow or Block. A tag entry takes a
+tag typed by name, or one picked off the item's list; a name entry takes a part of
+a name, `*_ingot` or `raw*|*ore`. Every entry can have its own Keep, Amount and
+slots of the block (`1-9, 12`), and ask for a mod, a name, an enchantment or a
+durability on top, so one pad can hold 64 coal and 16 redstone in the same machine.
+Allow entries are a whitelist once there are any,
 Block entries always win. Crouch and use a filter on a chest, a tank or a machine to
 put every item, fluid and chemical in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
@@ -439,16 +443,27 @@ it, the core's pad on the highest priority, Keep 1 on all of them. No block ther
 could hold every ingredient, so each gets as much as its Keep lets in. When the
 next craft goes in is up to AE2's Lock Crafting or its blocking mode.
 
+A pad on an ME Interface (AE2) or a Refined Storage Interface works on the whole
+system behind it: items, fluids and, with Applied Mekanistics, chemicals go
+straight into the system by its own priorities, Keep counts all the system holds, and Out takes whatever the pad's
+filter allows without the Interface being set to stock it. With no Allow entry,
+and always on a public network, it takes only what the Interface stocks.
+
 A network has a name, a colour and a centre. Clicking an unlinked pad with the
 Linking Tool offers the networks that exist, or a name box for a new one; the
 tool remembers the last network it put a pad on, lists it first, framed, and
 Enter puts the pad on it. A linked pad opens its own window, whose network line
 does the same and can leave.
-An eye on every row of that list opens the network's overview: its channels,
-every pad with its reach and its links, every injector and what it holds.
+An eye on every row of that list opens the network's overview: what it moves a
+tick, by channel and by thing, with a chart of the last two minutes; every pad
+with its block, its reach and its links, to search through and to open from
+there; every injector, what it holds and what it pays. It counts only
+while somebody has it open.
 A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
-of one that is on it, and a Public switch opens it to everyone. The owner can hand
+of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams
+installed, to their team (Team). The owner can rename it, and a search box finds a
+network by its name or its owner's once there are more than six. The owner can hand
 the network to an invited player, and a player taken off takes their pads with
 them. Operators own every network. Breaking is never refused: that is a claim
 mod's job. The picker paints the
@@ -471,7 +486,12 @@ or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
 in the off hand it sets up every pad placed with the other; used at nothing it
-is blank again. Settings copied off a network you may not use go on nowhere. Tabs off the window's right edge **export** the
+forgets the machines it was used on, and used at nothing again it is blank. Settings copied off a network you may not use go on nowhere. Used on
+the first and the last of many machines, a card that holds a pad opens a window
+that puts that pad on every one of them, on the sides you light: whole pads with
+their filters and upgrades, paid out of your inventory and your ME or Refined
+Storage system (not that system on a Public network), up to 2,048 a press, every spot asked of the claim it lies in;
+**Take Off** in the same window undoes it. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and
@@ -551,7 +571,7 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: crouch to copy, use to paste, use at nothing to blank it. The **Wrench**
+card**: crouch to copy, use to paste, use at nothing to blank it (a card with machines marked forgets those first). The **Wrench**
 used on a machine turns it; used crouched it takes the machine down into your inventory with
 everything it held but the FE in its buffer, which is lost as under a pickaxe. A controller whose
 multiblock stands, is being built or is half taken down is not turned. Crouched and used on a

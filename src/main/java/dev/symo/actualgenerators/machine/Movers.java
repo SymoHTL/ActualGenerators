@@ -75,9 +75,13 @@ public final class Movers {
                 if (taken.isEmpty()) {
                     break;
                 }
-                ItemHandlerHelper.insertItem(into, taken, false);
-                moved = true;
-                if (!leftover.isEmpty() || taken.getCount() < movable) {
+                // What did not go in after all goes back where it was.
+                ItemStack rest = ItemHandlerHelper.insertItem(into, taken, false);
+                if (!rest.isEmpty()) {
+                    ItemHandlerHelper.insertItem(from, rest, false);
+                }
+                moved |= rest.getCount() < taken.getCount();
+                if (!leftover.isEmpty() || !rest.isEmpty() || taken.getCount() < movable) {
                     break;
                 }
             }
@@ -128,8 +132,20 @@ public final class Movers {
                 stopped = push ? offer > 0 : offer <= 0 && to.receiveEnergy(1, true) > 0;
                 break;
             }
-            int taken = from.extractEnergy(accepted, false);
-            to.receiveEnergy(taken, false);
+            // Theirs acts first and ours by what it did: another mod's storage may take or give
+            // less than it said a moment ago, and that must neither vanish nor appear.
+            int taken;
+            if (push) {
+                taken = Math.clamp(to.receiveEnergy(accepted, false), 0, accepted);
+                from.extractEnergy(taken, false);
+            } else {
+                taken = from.extractEnergy(accepted, false);
+                to.receiveEnergy(taken, false);
+            }
+            if (taken <= 0) {
+                stopped = true;
+                break;
+            }
             moved += taken;
             remaining -= taken;
         }

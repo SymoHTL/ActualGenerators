@@ -13,7 +13,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
 
 /**
  * One pad's part in one kind on one channel: what it does with the items, the fluids or the
@@ -357,6 +356,16 @@ public class PadChannel {
         return !pad.paused() && redstoneMode(action).canRun(pad.isPowered());
     }
 
+    /** Whether a signal reaching the pad, or one that stops, changes what this link may do as it is set. */
+    boolean mindsRedstone() {
+        return !pad.paused() && (insert && minds(PadAction.IN) || extract && minds(PadAction.OUT) || push && minds(PadAction.PUSH));
+    }
+
+    private boolean minds(PadAction action) {
+        RedstoneMode mode = redstoneMode(action);
+        return mode.canRun(true) != mode.canRun(false);
+    }
+
     // ------------------------------------------------------------------ spread
 
     /** How this pad spreads what it sends, or what is pushed into it, across the receivers. */
@@ -421,65 +430,84 @@ public class PadChannel {
     }
 
     /**
-     * Whether this pad will handle a stack in the given direction. No filter, or a blank one,
-     * means anything; otherwise the receiving list or the sending list decides.
+     * Whether this pad will handle a stack for one of its actions. No filter, or a blank one,
+     * means anything; otherwise the entries that count for that action decide.
      */
-    public boolean allowsItem(ItemStack stack, boolean receiving) {
-        return FilterItem.allowsItem(filter(), stack, receiving);
+    public boolean allowsItem(ItemStack stack, PadAction action) {
+        return itemRule(stack, action).passes();
     }
 
-    public boolean allowsFluid(FluidStack fluid, boolean receiving) {
-        return FilterItem.allowsFluid(filter(), fluid, receiving);
+    public boolean allowsFluid(FluidStack fluid, PadAction action) {
+        return fluidRule(fluid, action).passes();
     }
 
-    public boolean allowsChemical(ResourceLocation chemical, boolean receiving) {
-        return FilterItem.allowsChemical(filter(), chemical, receiving);
+    public boolean allowsChemical(ResourceLocation chemical, PadAction action) {
+        return chemicalRule(chemical, action).passes();
+    }
+
+    /** All the filter says about a stack for one of the pad's actions: whether it goes, how much of it, and through which slots. */
+    FilterRule itemRule(ItemStack stack, PadAction action) {
+        return FilterItem.itemRule(filter(), stack, action);
+    }
+
+    FilterRule fluidRule(FluidStack fluid, PadAction action) {
+        return FilterItem.fluidRule(filter(), fluid, action);
+    }
+
+    FilterRule chemicalRule(ResourceLocation chemical, PadAction action) {
+        return FilterItem.chemicalRule(filter(), chemical, action);
     }
 
     // ------------------------------------------------------------------ keep, both ways
 
-    /** How many more of this item a receiving pad may put into its block. */
-    public int acceptableCount(ItemStack stack, IItemHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : acceptableCount(countOf(stack, target));
+    /** What the block keeps of a thing: what its filter entry says, and without a word there the pad's own Keep; nought for none. */
+    int keepUnder(FilterRule rule) {
+        return rule.keep() > 0 ? rule.keep() : keep;
     }
 
-    /** How many more of an item a receiving pad may put into a block that holds {@code held} of it. */
-    int acceptableCount(long held) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - held, 0, Integer.MAX_VALUE);
+    /** How many more of this item a receiving pad may put into its block. */
+    public int acceptableCount(ItemStack stack, IItemHandler target) {
+        int keep = keepUnder(itemRule(stack, PadAction.IN));
+        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, countOf(stack, target));
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : surplusCount(countOf(stack, source));
+        int keep = keepUnder(itemRule(stack, PadAction.OUT));
+        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, countOf(stack, source));
     }
 
-    /** How many of an item a sending pad may still take out of a block that holds {@code held} of it. */
-    int surplusCount(long held) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(held - keep, 0, Integer.MAX_VALUE);
+    /** How many more may go into a block that is to hold {@code keep} and holds {@code held}. */
+    static int roomUnder(int keep, long held) {
+        return Math.clamp(keep - held, 0, Integer.MAX_VALUE);
     }
 
-    /** Whether this pad keeps a stock: only then is its block counted. */
-    boolean keepsAStock() {
-        return keep > 0;
+    /** How many may come out of a block that is to keep {@code keep} and holds {@code held}. */
+    static int surplusOver(int keep, long held) {
+        return Math.clamp(held - keep, 0, Integer.MAX_VALUE);
     }
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */
     public int acceptableAmount(FluidStack fluid, IFluidHandler target) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(keep - amountOf(fluid, target), 0, Integer.MAX_VALUE);
+        int keep = keepUnder(fluidRule(fluid, PadAction.IN));
+        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, amountOf(fluid, target));
     }
 
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
-        return keep <= 0 ? Integer.MAX_VALUE : Math.clamp(amountOf(fluid, source) - keep, 0, Integer.MAX_VALUE);
+        int keep = keepUnder(fluidRule(fluid, PadAction.OUT));
+        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, amountOf(fluid, source));
     }
 
     /** How much more of this chemical a receiving pad may put into its block, in millibuckets. */
     public long acceptableAmount(ResourceLocation chemical, ChemicalStore target) {
+        int keep = keepUnder(chemicalRule(chemical, PadAction.IN));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, keep - amountOf(chemical, target));
     }
 
     /** How much of this chemical a sending pad may still take out of its block. */
     public long surplusAmount(ResourceLocation chemical, ChemicalStore source) {
+        int keep = keepUnder(chemicalRule(chemical, PadAction.OUT));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
     }
 
@@ -490,6 +518,9 @@ public class PadChannel {
 
     /** In a long: a drawer's slot holds more than a stack and two of them more than an int. */
     private static long countOf(ItemStack stack, IItemHandler handler) {
+        if (handler instanceof SystemItems whole) {
+            return whole.system().held(stack);
+        }
         long held = 0;
         for (int slot = 0; slot < handler.getSlots(); slot++) {
             ItemStack inSlot = handler.getStackInSlot(slot);
@@ -501,6 +532,9 @@ public class PadChannel {
     }
 
     private static long amountOf(FluidStack fluid, IFluidHandler handler) {
+        if (handler instanceof SystemFluids whole) {
+            return whole.system().held(fluid);
+        }
         long held = 0;
         for (int tank = 0; tank < handler.getTanks(); tank++) {
             FluidStack inTank = handler.getFluidInTank(tank);
@@ -512,6 +546,9 @@ public class PadChannel {
     }
 
     static long amountOf(ResourceLocation chemical, ChemicalStore store) {
+        if (store instanceof SystemChemicals whole) {
+            return whole.system().heldOfChemical(chemical);
+        }
         long held = 0;
         for (int tank = 0; tank < store.tanks(); tank++) {
             if (chemical.equals(store.chemicalIn(tank))) {

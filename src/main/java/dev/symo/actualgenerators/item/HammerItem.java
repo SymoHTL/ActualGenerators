@@ -13,7 +13,7 @@ public class HammerItem extends Item {
     public static final int USES = 64;
 
     public HammerItem(Properties properties) {
-        super(properties.durability(USES));
+        super(properties.durability(USES).setNoRepair());
     }
 
     @Override

@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -30,7 +29,7 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public SurgeBankMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, SurgeBankBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -39,13 +38,6 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
                           SurgeBankBlockEntity machine,
                           ContainerData data) {
         super(ModMenus.SURGE_BANK.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static SurgeBankBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof SurgeBankBlockEntity bank) {
-            return bank;
-        }
-        throw new IllegalStateException("no surge bank at " + pos);
     }
 
     @Override

@@ -44,8 +44,12 @@ public final class TreeFeller {
      */
     private static final int MOST_ASIDE = 4;
 
-    /** @param feet the logs that stand on earth, in a fixed order; the first of them stands for the tree */
-    public record Tree(List<BlockPos> logs, List<BlockPos> feet, List<BlockPos> leaves, @Nullable Block leaf) {
+    /**
+     * @param feet     the logs that stand on earth, in a fixed order; the first of them stands for the tree
+     * @param touching every log that was followed to find them, the ones that are no part of it included
+     */
+    public record Tree(List<BlockPos> logs, List<BlockPos> feet, List<BlockPos> leaves, @Nullable Block leaf,
+                       List<BlockPos> touching) {
         public boolean isGrown() {
             return !feet.isEmpty() && leaves.size() >= LEAVES_OF_A_TREE;
         }
@@ -97,7 +101,7 @@ public final class TreeFeller {
         feet.sort(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparing(BlockPos::getX).thenComparing(BlockPos::getZ));
         List<BlockPos> leaves = new ArrayList<>();
         Block leaf = leavesOf(level, logs, leaves);
-        return new Tree(logs, feet, leaves, leaf);
+        return new Tree(logs, feet, leaves, leaf, touching);
     }
 
     /**

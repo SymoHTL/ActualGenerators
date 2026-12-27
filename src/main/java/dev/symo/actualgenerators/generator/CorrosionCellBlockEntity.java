@@ -119,6 +119,9 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         if (!processing.isEmpty() && progress >= WHOLE_OPERATION) {
             return deliver();
         }
+        if (!processing.isEmpty() && nextStageOf(processing) == null) {
+            return handBack();
+        }
         // A full buffer means the reaction has nowhere to go; idle rather than waste copper.
         if (energy.isFull()) {
             return stop(Halt.BUFFER_FULL);
@@ -157,16 +160,22 @@ public class CorrosionCellBlockEntity extends MachineBlockEntity implements Menu
         return !processing.isEmpty();
     }
 
+    /**
+     * What is in work does not oxidise any more: a data pack took the next stage away since. It pays
+     * nothing, as it paid for ever once, and goes to the output, since the input takes only what does.
+     */
+    private boolean handBack() {
+        progress = 0;
+        processing = outputs.insertItem(0, processing, false);
+        setChanged();
+        return processing.isEmpty() || stop(Halt.NO_ROOM);
+    }
+
     /** Hands the finished batch to the output slot. False while that slot has no room for it. */
     private boolean deliver() {
         Item result = nextStageOf(processing);
         if (result == null) {
-            // The input slot only accepts copper that oxidises, so this should be unreachable.
-            // Hand the batch back rather than destroy it if it ever is not.
-            processing = inputs.insertItem(0, processing, false);
-            progress = 0;
-            setChanged();
-            return processing.isEmpty();
+            return handBack();
         }
 
         ItemStack finished = new ItemStack(result, processing.getCount());

@@ -1,45 +1,55 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.logistics.PadAction;
-import net.neoforged.neoforge.network.PacketDistributor;
-import dev.symo.actualgenerators.network.ChannelNamesPayload;
-import dev.symo.actualgenerators.network.ClipboardPayload;
-import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.item.FilterItem;
-import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkSound;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadLook;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.network.AfarPadPayload;
+import dev.symo.actualgenerators.network.ChannelNamesPayload;
+import dev.symo.actualgenerators.network.ClipboardPayload;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -435,6 +445,12 @@ public class LogicPadMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private final Player viewer;
+    /** The pad there was when the window opened: its Filters and upgrades are what the slots hold. */
+    private final @Nullable PadFace opened;
+    /** The label's other pads have not been told of the last change yet. */
+    private boolean owed;
+    /** The tick that was in; they go out in a later one. */
+    private int owedSince;
 
     private int channel;
     private TransferKind tab = TransferKind.ITEM;
@@ -443,25 +459,70 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** Client side: the network's channel names, from the opener and then {@link #acceptChannelNames}. */
     private final String[] channelNames = new String[PadFace.CHANNELS];
 
+    /**
+     * The window was opened from a network's overview and not at the pad: the block that overview
+     * was opened at, which the viewer has to stay by, and the network it is of.
+     */
+    public record Afar(BlockPos pos, @Nullable Direction face, boolean returnToBlock, UUID network) {
+        private static final StreamCodec<ByteBuf, Afar> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, Afar::pos,
+                ByteBufCodecs.optional(Direction.STREAM_CODEC), afar -> Optional.ofNullable(afar.face),
+                ByteBufCodecs.BOOL, Afar::returnToBlock,
+                UUIDUtil.STREAM_CODEC, Afar::network,
+                (pos, face, returnToBlock, network) -> new Afar(pos, face.orElse(null), returnToBlock, network));
+    }
+
+    /** Where the overview it was opened from stands; null for a window opened at the pad. */
+    private final @Nullable Afar afar;
+    /** Server side, from afar: how often the pad's clients had been told of it when this one last was. */
+    private int toldSyncs;
+
     /** Server side: reads live values straight off the pad and its network. */
     public LogicPadMenu(int containerId, Inventory playerInventory, LogicPadBlockEntity padBlock, Direction facing) {
-        this(containerId, playerInventory, padBlock, facing, null, labelsOf(padBlock, facing), channelNamesOf(padBlock, facing));
+        this(containerId, playerInventory, new Opened(padBlock, facing, labelsOf(padBlock, facing),
+                channelNamesOf(padBlock, facing), null), null);
     }
 
     /** Client side: values arrive through the container data sync. */
     public LogicPadMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readPad(playerInventory, extraData.readBlockPos()),
-                Direction.from3DDataValue(extraData.readByte()), new SimpleContainerData(DATA_SIZE),
-                extraData.readList(FriendlyByteBuf::readUtf), extraData.readList(FriendlyByteBuf::readUtf));
+        this(containerId, playerInventory, Opened.read(playerInventory, extraData), new SimpleContainerData(DATA_SIZE));
     }
 
-    private LogicPadMenu(int containerId, Inventory playerInventory, LogicPadBlockEntity padBlock,
-                         Direction facing, @Nullable ContainerData synced, List<String> labels, List<String> names) {
+    /** What a window opens with, on either side. */
+    private record Opened(LogicPadBlockEntity padBlock, Direction facing, List<String> labels, List<String> names, @Nullable Afar afar) {
+        static Opened read(Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
+            BlockPos pos = buffer.readBlockPos();
+            Direction facing = Direction.from3DDataValue(buffer.readByte());
+            List<String> labels = buffer.readList(FriendlyByteBuf::readUtf);
+            List<String> names = buffer.readList(FriendlyByteBuf::readUtf);
+            if (!buffer.readBoolean()) {
+                return new Opened(readPad(playerInventory, pos), facing, labels, names, null);
+            }
+            Afar afar = Afar.STREAM_CODEC.decode(buffer);
+            CompoundTag pad = ByteBufCodecs.TRUSTED_COMPOUND_TAG.decode(buffer);
+            return new Opened(standIn(playerInventory.player.level(), pos, pad), facing, labels, names, afar);
+        }
+    }
+
+    /**
+     * The pad as the server described it, in no chunk: a client opening one from afar need not have
+     * the block at all, and where it has it, the window still goes by what it is told.
+     */
+    private static LogicPadBlockEntity standIn(Level level, BlockPos pos, CompoundTag pad) {
+        LogicPadBlockEntity padBlock = new LogicPadBlockEntity(pos, ModBlocks.LOGIC_PAD.get().defaultBlockState());
+        padBlock.loadWithComponents(pad, level.registryAccess());
+        padBlock.setLevel(level);
+        return padBlock;
+    }
+
+    private LogicPadMenu(int containerId, Inventory playerInventory, Opened opened, @Nullable ContainerData synced) {
         super(ModMenus.LOGIC_PAD.get(), containerId);
-        this.padBlock = padBlock;
-        this.facing = facing;
-        this.labels = labels;
-        acceptChannelNames(names);
+        this.padBlock = opened.padBlock;
+        this.facing = opened.facing;
+        this.labels = opened.labels;
+        this.afar = opened.afar;
+        this.toldSyncs = padBlock.syncs();
+        acceptChannelNames(opened.names);
         this.data = synced != null ? synced : new PadData();
         this.access = ContainerLevelAccess.create(padBlock.getLevel(), padBlock.getBlockPos());
         this.viewer = playerInventory.player;
@@ -469,6 +530,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         // Where the player left it, while the server has not been restarted; else the link a
         // player most likely came for: the first one this pad does anything on.
         PadFace face = face();
+        this.opened = face;
         if (face != null && face.lastChannel() >= 0 && face.lastKind() != null && tabs().contains(face.lastKind())) {
             channel = face.lastChannel();
             tab = face.lastKind();
@@ -500,6 +562,71 @@ public class LogicPadMenu extends AbstractContainerMenu {
         addDataSlots(data);
     }
 
+    /**
+     * Opens a pad's window for a player who stands by the block {@code afar} names. The caller has
+     * asked whether they may use the network and whether the pad's claim lets them; the pad comes
+     * with the packet, since their client may not have the block.
+     */
+    public static void openFromAfar(ServerPlayer player, PadFace pad, Afar afar) {
+        if (!(pad.level() instanceof ServerLevel level) || !(level.getBlockEntity(pad.hostPos()) instanceof LogicPadBlockEntity padBlock)) {
+            return;
+        }
+        Direction facing = pad.direction();
+        player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new LogicPadMenu(id, inventory,
+                        new Opened(padBlock, facing, labelsOf(padBlock, facing), channelNamesOf(padBlock, facing), afar), null),
+                        new Opener(padBlock, facing).getDisplayName()),
+                buffer -> {
+                    writeHead(buffer, padBlock, facing);
+                    buffer.writeBoolean(true);
+                    Afar.STREAM_CODEC.encode(buffer, afar);
+                    ByteBufCodecs.TRUSTED_COMPOUND_TAG.encode(buffer, padBlock.tagOf(facing, level.registryAccess()));
+                });
+    }
+
+    /** Whether the window was opened from a network's overview and not at the pad. */
+    public boolean isFromAfar() {
+        return afar != null;
+    }
+
+    /** A pad with settings nobody was told of yet hands them on. */
+    private void publishOwed() {
+        if (owed) {
+            owed = false;
+            publish();
+        }
+    }
+
+    private int now() {
+        return viewer.getServer() == null ? 0 : viewer.getServer().getTickCount();
+    }
+
+    @Override
+    public void removed(Player player) {
+        publishOwed();
+        super.removed(player);
+    }
+
+    /** From afar the pad's own block updates may never reach the client, so the window is told itself. */
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        // The game comes by here after every click too, not only once a tick.
+        if (owedSince != now()) {
+            publishOwed();
+        }
+        if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs()) {
+            toldSyncs = padBlock.syncs();
+            PacketDistributor.sendToPlayer(player, new AfarPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
+        }
+    }
+
+    /** Client side, from afar: the pad as it is now. */
+    public void acceptPad(CompoundTag pad) {
+        if (afar != null) {
+            padBlock.loadWithComponents(pad, viewer.registryAccess());
+        }
+    }
+
     /** How a pad block hands one of its pads to a player. */
     public record Opener(LogicPadBlockEntity padBlock, Direction facing) implements MenuProvider {
         @Override
@@ -514,7 +641,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
     }
 
+    /** The opening packet of a window opened at the pad. */
     public static void writeOpener(FriendlyByteBuf buffer, LogicPadBlockEntity padBlock, Direction facing) {
+        writeHead(buffer, padBlock, facing);
+        buffer.writeBoolean(false);
+    }
+
+    private static void writeHead(FriendlyByteBuf buffer, LogicPadBlockEntity padBlock, Direction facing) {
         buffer.writeBlockPos(padBlock.getBlockPos());
         buffer.writeByte(facing.get3DDataValue());
         buffer.writeCollection(labelsOf(padBlock, facing), FriendlyByteBuf::writeUtf);
@@ -635,10 +768,14 @@ public class LogicPadMenu extends AbstractContainerMenu {
     /** The clipboard's text, applied to this pad: refused whole when it is not a pad's settings, or not the player's to use. */
     public void importText(String text) {
         PadFace face = face();
-        if (face == null || !mayUse(face, viewer)) {
+        if (face == null || !mayUse(face, viewer) || viewer instanceof ServerPlayer player && !Costly.allows(player)) {
             return;
         }
-        Optional<PadSnapshot> snapshot = PadSnapshot.parse(text);
+        Optional<PadSnapshot> snapshot = PadSnapshot.parse(text).map(sent -> sent.asSentByAClient(viewer.registryAccess()));
+        if (snapshot.isPresent() && !snapshot.get().fitsOnACard()) {
+            viewer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+            return;
+        }
         if (snapshot.isEmpty()) {
             viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.bad"), true);
             return;
@@ -651,10 +788,24 @@ public class LogicPadMenu extends AbstractContainerMenu {
         afterChange();
     }
 
-    /** A setting was changed by hand: a labelled pad's settings go out to every pad wearing the label. */
+    /**
+     * A setting was changed by hand: a labelled pad's settings go out to every pad wearing the label.
+     * That reads and writes every one of them, so past what a hand does in a tick they go out
+     * together at the end of it ({@link Costly}).
+     */
     private void afterChange() {
         PadFace face = face();
-        if (face == null || viewer.level().isClientSide || face.label().isEmpty()) {
+        if (face != null && !face.label().isEmpty() && viewer instanceof ServerPlayer player && !Costly.allows(player)) {
+            owed = true;
+            owedSince = now();
+            return;
+        }
+        publish();
+    }
+
+    private void publish() {
+        PadFace face = face();
+        if (face == null || !isTheOneOpened(face) || viewer.level().isClientSide || face.label().isEmpty()) {
             return;
         }
         manager(face).ifPresent(manager -> manager.publish(face, viewer));
@@ -664,7 +815,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         if (playerInventory.player.level().getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock) {
             return padBlock;
         }
-        throw new IllegalStateException("no logic pad at " + pos);
+        return standIn(playerInventory.player.level(), pos, new CompoundTag());
     }
 
     private void addPlayerInventory(Inventory playerInventory) {
@@ -705,8 +856,12 @@ public class LogicPadMenu extends AbstractContainerMenu {
         if (contents.entries().contains(entry) || contents.size() >= FilterContents.MAX_ENTRIES) {
             return;
         }
+        FilterContents after = contents.add(entry);
+        if (!after.fits(viewer.registryAccess())) {
+            return;
+        }
         ItemStack written = slot.getItem().copy();
-        FilterItem.setContents(written, contents.add(entry));
+        FilterItem.setContents(written, after);
         slot.set(written);
     }
 
@@ -1063,15 +1218,26 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return true;
         }
         if (id == BUTTON_EXPORT) {
-            if (player instanceof ServerPlayer serverPlayer) {
-                PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(PadSnapshot.of(face).toText()));
+            if (player instanceof ServerPlayer serverPlayer && Costly.allows(serverPlayer)) {
+                String text = PadSnapshot.of(face).toText();
+                if (text.length() > PadSnapshot.LONGEST_TEXT) {
+                    serverPlayer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+                    return true;
+                }
+                PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(text));
                 serverPlayer.displayClientMessage(Component.translatable("gui.actualgenerators.link.export.done"), true);
             }
             return true;
         }
         if (id == BUTTON_NETWORK_PICK) {
             if (player instanceof ServerPlayer serverPlayer && face.level() instanceof ServerLevel level) {
-                NetworkPickerMenu.open(serverPlayer, level, padBlock.getBlockPos(), facing, true);
+                NetworkOverview overview = afar == null ? null : LinkNetworkManager.get(level.getServer()).overview(afar.network);
+                if (overview != null) {
+                    // From afar the picker would be the pad's, which the player does not stand by.
+                    NetworkOverviewMenu.open(serverPlayer, afar.pos, afar.face, afar.returnToBlock, overview, NetworkOverviewMenu.Tab.PADS);
+                } else {
+                    NetworkPickerMenu.open(serverPlayer, level, padBlock.getBlockPos(), facing, true);
+                }
             }
             return true;
         }
@@ -1266,7 +1432,28 @@ public class LogicPadMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
         PadFace face = face();
-        return face != null && stillValid(access, player, ModBlocks.LOGIC_PAD.get()) && mayUse(face, player);
+        return face != null && isTheOneOpened(face) && !padBlock.isRemoved() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
+                && mayUse(face, player);
+    }
+
+    /**
+     * Data loaded into a standing block of pads (a claim that refused one more on it, a command) makes
+     * every pad of it anew, with copies of what is in them. The slots of this window are the old pad's:
+     * what is taken out of them would be there twice, and what is put in is gone.
+     */
+    private boolean isTheOneOpened(PadFace face) {
+        return viewer.level().isClientSide || face == opened;
+    }
+
+    /**
+     * From afar the viewer stays by the block the overview was opened at and in the pad's dimension,
+     * and the pad stays loaded, where it is and on that network.
+     */
+    private boolean stillValidFromAfar(PadFace face, Player player) {
+        Level level = padBlock.getLevel();
+        return afar != null && level != null && player.level() == level && player.canInteractWithBlock(afar.pos, 4.0)
+                && (level.isClientSide || !padBlock.isRemoved() && level.isLoaded(padBlock.getBlockPos())
+                        && afar.network.equals(face.networkId()));
     }
 
     /** The server-side view of the network and the window, mirrored to the client each tick. */

@@ -7,7 +7,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.SpawnerSiphonBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ContainerData;
@@ -29,7 +28,7 @@ public class SpawnerSiphonMenu extends MachineMenu<SpawnerSiphonBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public SpawnerSiphonMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, SpawnerSiphonBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -38,13 +37,6 @@ public class SpawnerSiphonMenu extends MachineMenu<SpawnerSiphonBlockEntity> {
                               SpawnerSiphonBlockEntity machine,
                               ContainerData data) {
         super(ModMenus.SPAWNER_SIPHON.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static SpawnerSiphonBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof SpawnerSiphonBlockEntity siphon) {
-            return siphon;
-        }
-        throw new IllegalStateException("no spawner siphon at " + pos);
     }
 
     @Override

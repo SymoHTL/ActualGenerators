@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -274,6 +275,30 @@ public final class CorrosionCellTests {
      * <p>Energy upgrades come with it because nothing in a test drains the buffer, and a cell that
      * fills its buffer stops working — correctly, but not while a test is trying to watch it work.
      */
+    /**
+     * A data pack that takes a block's next stage away while a batch of it is in work: the cell paid
+     * for that batch for ever, since it could neither finish it nor put it back.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 100)
+    public static void aBatchThatOxidisesNoMoreComesOutAndPaysNothing(GameTestHelper helper) {
+        helper.setBlock(CELL, ModBlocks.CORROSION_CELL.get());
+        CorrosionCellBlockEntity cell = cell(helper);
+        var registries = helper.getLevel().registryAccess();
+        var saved = cell.saveWithoutMetadata(registries);
+        saved.put("Processing", OversizedStacks.write(new ItemStack(Items.STONE, 8), registries));
+        saved.putInt("Progress", 1);
+        cell.loadWithComponents(saved, registries);
+        int before = cell.energyStorage().getEnergyStored();
+        helper.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(cell(helper).energyStorage().getEnergyStored(), before, "FE after 20 ticks of a batch that is no recipe");
+                    ItemStack out = cell(helper).outputHandler().getStackInSlot(0);
+                    helper.assertTrue(out.is(Items.STONE) && out.getCount() == 8, "the batch is in the output, not " + out);
+                })
+                .thenSucceed();
+    }
+
     private static CorrosionCellBlockEntity runHot(CorrosionCellBlockEntity cell) {
         for (UpgradeType type : new UpgradeType[]{UpgradeType.SPEED, UpgradeType.OVERCLOCK, UpgradeType.ENERGY}) {
             cell.upgradeInventory().insertItem(type.ordinal(),

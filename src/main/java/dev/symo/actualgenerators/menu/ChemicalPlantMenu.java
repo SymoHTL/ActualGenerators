@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -48,7 +47,7 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
 
     /** Client side: values arrive through the container data sync. */
     public ChemicalPlantMenu(MenuType<?> type, int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(type, containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(type, containerId, playerInventory, WindowBlock.read(playerInventory, extraData, ChemicalPlantBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -58,13 +57,6 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
                               ChemicalPlantBlockEntity machine,
                               ContainerData data) {
         super(type, containerId, playerInventory, machine, data);
-    }
-
-    private static ChemicalPlantBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof ChemicalPlantBlockEntity plant) {
-            return plant;
-        }
-        throw new IllegalStateException("no plant at " + pos);
     }
 
     @Override

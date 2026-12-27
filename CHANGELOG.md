@@ -94,6 +94,14 @@ guide is in English.
   filters. A pad that could not get the label's filter, because you had none to give, is
   counted by a red banner in every window of the label until it has one, whether the label
   came by the window, a Config Card or an import.
+- One pad on many machines: a Config Card that holds a pad, used on the first and the last machine of
+  a row, a wall or a hall, opens a window that puts the pad on every machine of a kind between them,
+  on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
+  and then out of the ME or Refined Storage system the network's pads are on, unless the network is Public. The window says beforehand what it takes and how
+  many pads would be out of reach, and Take Off removes them again.
+- The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
+  and by thing, with a chart of the last two minutes; every pad, with a search and a button that
+  opens the pad's window from where you stand; and what every injector pays.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.
@@ -108,6 +116,20 @@ guide is in English.
   Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
   round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for
   the whole of it, the core's pad on the highest priority, Keep 1 on all of them. None of these mods is required.
+- A pad on an AE2 or Refined Storage Interface works on the whole system: what it brings goes
+  straight into the system by the system's own priorities, Keep counts everything the system
+  holds (Keep 64 stops at 64 in the whole system), and Out takes what the pad's filter allows
+  out of it. Without an Allow entry, and on public networks, it takes only what the Interface
+  stocks. Chemicals too, in an ME system with Applied Mekanistics.
+- A Filter holds up to 270 entries. An entry is an item, a fluid, a chemical, a tag, a whole mod or
+  a name (`iron`, `*_ingot`, `raw*|*ore`), and can ask for several things at once: this tag, from
+  that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its
+  own Amount a send and its own slots of the block, so one pad stocks a machine with 64 of one thing
+  and 16 of another. In, Out and Push are switched for each entry, so what is pushed into a pad has a
+  list of its own; an entry from before does for Push what it does for Out.
+- A network is private, public or, with FTB Teams installed, its owner's team's. Its owner can give it
+  another name with the pencil in the network picker, and the picker has a search box once it lists
+  more than six networks.
 
 ### World
 

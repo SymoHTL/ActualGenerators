@@ -9,7 +9,6 @@ import dev.symo.actualgenerators.logistics.LinkSound;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -62,7 +61,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     /** Client side: values arrive through the container data sync. */
     public EnergyInjectorMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, EnergyInjectorBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
@@ -71,13 +70,6 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                                EnergyInjectorBlockEntity machine,
                                ContainerData data) {
         super(ModMenus.ENERGY_INJECTOR.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static EnergyInjectorBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector) {
-            return injector;
-        }
-        throw new IllegalStateException("no energy injector at " + pos);
     }
 
     @Override
@@ -155,7 +147,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (!mayUse(player)) {
+        if (!machine.mayBeSetBy(player)) {
             return false;
         }
         if (id == BUTTON_NETWORK_PICK) {
@@ -177,13 +169,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     @Override
     public boolean stillValid(Player player) {
-        return super.stillValid(player) && mayUse(player);
-    }
-
-    /** A linked injector is its network's: the window is the owner's and the invited's. */
-    private boolean mayUse(Player player) {
-        return !machine.isLinked() || !(machine.getLevel() instanceof ServerLevel level)
-                || LinkNetworkManager.get(level.getServer()).canAccess(machine.networkId(), player);
+        return super.stillValid(player) && machine.mayBeSetBy(player);
     }
 
     /** Live view of the injector, read by the server and mirrored to the client each tick. */

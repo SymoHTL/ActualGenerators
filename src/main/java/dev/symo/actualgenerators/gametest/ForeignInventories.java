@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.ChemicalStore;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.ForeignMachines;
+import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.logistics.WholePush;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -73,7 +74,9 @@ public final class ForeignInventories {
                 (level, pos, state, blockEntity, side) -> installed(level, pos, IEnergyStorage.class), STAND_IN);
         event.registerItem(Capabilities.FluidHandler.ITEM,
                 (stack, context) -> Flask.isOne(stack) ? new Flask(stack) : null, STAND_IN);
+        event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> Cell.isOne(stack) ? new Cell(stack) : null, STAND_IN);
         Chemicals.ask(new StandInChemicals());
+        SystemStores.ask((level, pos, side) -> () -> installed(level, pos, StandInSystem.WayIn.class));
         WholePush.ask(new ForeignMachines() {
             @Override
             public @Nullable BlockPos structureOf(Level level, BlockPos port) {
@@ -132,6 +135,36 @@ public final class ForeignInventories {
         INSTALLED.put(GlobalPos.of(helper.getLevel().dimension(), absolute), handler);
         helper.getLevel().updateNeighborsAt(absolute, STAND_IN);
         return handler;
+    }
+
+    /** A battery that stacks, as other mods have them: what one is given, every one of the stack has. */
+    static final class Cell extends net.neoforged.neoforge.energy.EnergyStorage {
+        private static final String CELL = "ActualGeneratorsCell";
+        private final ItemStack stack;
+
+        private Cell(ItemStack stack) {
+            super(10_000, 1_000, 1_000, stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt(CELL));
+            this.stack = stack;
+        }
+
+        static ItemStack of(int held, int count) {
+            ItemStack stack = new ItemStack(STAND_IN, count);
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(CELL, held));
+            return stack;
+        }
+
+        static boolean isOne(ItemStack stack) {
+            return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(CELL);
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            int moved = super.receiveEnergy(toReceive, simulate);
+            if (!simulate) {
+                CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(CELL, energy));
+            }
+            return moved;
+        }
     }
 
     /**
@@ -804,6 +837,11 @@ public final class ForeignInventories {
         @Override
         public @Nullable ChemicalStore at(Level level, BlockPos pos, @Nullable Direction side) {
             return level.getBlockState(pos).is(STAND_IN) ? installed(level, pos, ChemicalStore.class) : null;
+        }
+
+        @Override
+        public List<ResourceLocation> all() {
+            return List.copyOf(ALL);
         }
 
         @Override

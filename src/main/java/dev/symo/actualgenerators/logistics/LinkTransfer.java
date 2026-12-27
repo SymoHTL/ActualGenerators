@@ -66,22 +66,23 @@ public final class LinkTransfer {
                               Distribution distribution,
                               PadFace sender,
                               List<PadFace> receivers,
-                              LinkNetworkManager.PowerBank power) {
+                              LinkNetworkManager.PowerBank power,
+                              @Nullable NetworkTraffic traffic) {
         PadChannel link = sender.link(channel, kind);
         return switch (kind) {
             case ITEM -> {
-                IItemHandler items = sender.targetItems();
+                IItemHandler items = sender.sourceItems(channel);
                 if (items == null) {
                     yield false;
                 }
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10);
                 int budget = clampToInt(Math.min(link.amount(), power.affords(fee)));
-                int carried = moveItems(link, distribution, items, receivers, channel, budget);
+                int carried = moveItems(link, distribution, items, receivers, channel, budget, traffic);
                 power.spend((long) carried * fee);
                 yield carried > 0;
             }
             case FLUID -> {
-                IFluidHandler fluids = sender.targetFluids();
+                IFluidHandler fluids = sender.sourceFluids(channel);
                 if (fluids == null) {
                     yield false;
                 }
@@ -90,12 +91,12 @@ public final class LinkTransfer {
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
                 int budget = clampToInt(Math.min(link.amount(), affordable));
-                int carried = moveFluid(link, distribution, fluids, receivers, channel, budget);
+                int carried = moveFluid(link, distribution, fluids, receivers, channel, budget, traffic);
                 power.spend(Math.ceilDiv((long) carried * fee, 1000L));
                 yield carried > 0;
             }
             case CHEMICAL -> {
-                ChemicalStore chemicals = sender.targetChemicals();
+                ChemicalStore chemicals = sender.sourceChemicals(channel);
                 if (chemicals == null) {
                     yield false;
                 }
@@ -103,7 +104,7 @@ public final class LinkTransfer {
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = fee <= 0 ? Long.MAX_VALUE : power.available() * 1000L / fee;
                 long carried = moveChemical(link, distribution, chemicals, receivers, channel,
-                        Math.min(link.amount(), affordable), link.delayTicks());
+                        Math.min(link.amount(), affordable), link.delayTicks(), traffic);
                 power.spend(Math.ceilDiv(carried * fee, 1000L));
                 yield carried > 0;
             }
@@ -116,24 +117,34 @@ public final class LinkTransfer {
                 }
                 // Moving energy is free; only items and fluids pay the injectors.
                 long carried = moveEnergy(distribution, energy, receivers, channel, link.amount(), link.delayTicks());
+                if (traffic != null) {
+                    traffic.energy(channel, carried);
+                }
                 yield carried > 0;
             }
         };
     }
 
-    private static int clampToInt(long value) {
+    static int clampToInt(long value) {
         return (int) Math.clamp(value, 0, Integer.MAX_VALUE);
     }
 
     // ------------------------------------------------------------------ items
 
-    /** @return how many items actually arrived somewhere. */
+    /** A send nobody watches. */
+    public static int moveItems(PadChannel sender, Distribution distribution, IItemHandler source, List<PadFace> receivers,
+                                int channel, int budget) {
+        return moveItems(sender, distribution, source, receivers, channel, budget, null);
+    }
+
+    /** @return how many items actually arrived somewhere; each is written down in {@code traffic} where somebody watches. */
     public static int moveItems(PadChannel sender,
                                 Distribution distribution,
                                 IItemHandler source,
                                 List<PadFace> receivers,
                                 int channel,
-                                int budget) {
+                                int budget,
+                                @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -144,19 +155,22 @@ public final class LinkTransfer {
         // of cobblestone are one question to a full chest, not thirty. Fifty senders behind 250
         // full barrels were 9 million slot questions a pass without it.
         List<Refusal> refusals = null;
-        // A pad that keeps a stock counts its block ONCE a send, every item at once, and the
+        // A pad that keeps a stock, its own or a filter entry's, counts its block ONCE a send, every item at once, and the
         // count follows what the send moves: counted afresh for every source slot it was the
         // block's slots times the block's slots, a million slot reads a send on a drawer
         // controller (review, 2026-12-12).
-        Stock sourceStock = sender.keepsAStock() ? Stock.of(source) : null;
+        Stock sourceStock = null;
         Stock[] targetStock = null;
+        // What this send has carried of the items whose filter entry holds a send to an Amount.
+        Stock sent = null;
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
             // call, so the slot is asked again for as long as the receivers took all it gave.
             while (budget > 0) {
                 ItemStack probe = source.extractItem(slot, budget, true);
-                if (probe.isEmpty() || !sender.allowsItem(probe, false)) {
+                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, PadAction.OUT));
+                if (!rule.passes() || !rule.slot(slot)) {
                     break;
                 }
                 Refusal refusal = refusals == null ? null : Refusal.of(refusals, probe);
@@ -165,8 +179,16 @@ public final class LinkTransfer {
                 }
                 // A sending pad that keeps a stock leaves that much of this item behind, counted
                 // across the whole block rather than this one slot.
-                int available = Math.min(Math.min(budget, probe.getCount()),
-                        sourceStock == null ? Integer.MAX_VALUE : sender.surplusCount(sourceStock.of(probe)));
+                int available = Math.min(budget, probe.getCount());
+                int kept = sender.keepUnder(rule);
+                if (kept > 0) {
+                    sourceStock = sourceStock == null ? Stock.of(source) : sourceStock;
+                    available = Math.min(available, PadChannel.surplusOver(kept, sourceStock.of(probe)));
+                }
+                if (rule.amount() > 0) {
+                    sent = sent == null ? Stock.empty() : sent;
+                    available = (int) Math.min(available, rule.amount() - sent.of(probe));
+                }
                 if (available <= 0) {
                     break;
                 }
@@ -183,21 +205,23 @@ public final class LinkTransfer {
                     IItemHandler handler = receiver.targetItems();
                     int arrived = REFUSED;
                     PadChannel link = null;
-                    if (handler != null) {
+                    if (handler != null && !SystemItems.areOne(source, handler)) {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // Only Out is held to an Amount and a tier: a receiver takes what the send
                         // carries, up to its filter and its Keep.
                         int room = 0;
-                        if (link.allowsItem(probe, true)) {
+                        FilterRule taking = link.itemRule(probe, PadAction.IN);
+                        if (taking.passes()) {
                             room = Integer.MAX_VALUE;
-                            if (link.keepsAStock()) {
+                            int keep = link.keepUnder(taking);
+                            if (keep > 0) {
                                 if (targetStock == null) {
                                     targetStock = new Stock[receivers.size()];
                                 }
                                 if (targetStock[index] == null) {
                                     targetStock[index] = Stock.of(handler);
                                 }
-                                room = Math.min(room, link.acceptableCount(targetStock[index].of(probe)));
+                                room = PadChannel.roomUnder(keep, targetStock[index].of(probe));
                             }
                         }
                         if (room > 0) {
@@ -206,7 +230,7 @@ public final class LinkTransfer {
                             if (offered <= 0) {
                                 continue;
                             }
-                            arrived = hand(sender, source, slot, probe, offered, link, handler);
+                            arrived = hand(sender, source, slot, probe, offered, link, handler, at(handler, taking));
                             if (arrived != REFUSED) {
                                 turns.offered(due, arrived);
                             }
@@ -232,6 +256,12 @@ public final class LinkTransfer {
                 if (sourceStock != null) {
                     sourceStock.add(probe, -moved);
                 }
+                if (rule.amount() > 0) {
+                    sent.add(probe, moved);
+                }
+                if (traffic != null) {
+                    traffic.item(channel, probe, moved);
+                }
                 budget -= moved;
                 carried += moved;
                 if (moved < available) {
@@ -243,6 +273,11 @@ public final class LinkTransfer {
         return carried;
     }
 
+    /** A rule for one store: a whole system's slots are none a player could name, so no entry's slots are about them. */
+    static FilterRule at(IItemHandler store, FilterRule rule) {
+        return store instanceof SystemItems ? rule.inAnySlot() : rule;
+    }
+
     /**
      * What a block held of every item when a send first counted it, kept current with what the
      * send moved in or out: one walk of the block a send.
@@ -250,9 +285,22 @@ public final class LinkTransfer {
     private static final class Stock {
         private final Object2LongOpenCustomHashMap<ItemStack> held =
                 new Object2LongOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
+        /** A system knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
+        private final @Nullable SystemStore system;
+
+        private Stock(@Nullable SystemStore system) {
+            this.system = system;
+        }
+
+        static Stock empty() {
+            return new Stock(null);
+        }
 
         static Stock of(IItemHandler handler) {
-            Stock stock = new Stock();
+            if (handler instanceof SystemItems whole) {
+                return new Stock(whole.system());
+            }
+            Stock stock = new Stock(null);
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack inSlot = handler.getStackInSlot(slot);
                 if (!inSlot.isEmpty()) {
@@ -263,10 +311,13 @@ public final class LinkTransfer {
         }
 
         long of(ItemStack item) {
-            return held.getLong(item);
+            return system != null ? system.held(item) : held.getLong(item);
         }
 
         void add(ItemStack item, long count) {
+            if (system != null) {
+                return;
+            }
             if (held.containsKey(item)) {
                 held.addTo(item, count);
             } else {
@@ -309,7 +360,8 @@ public final class LinkTransfer {
      * items, and what was taken out on that word then has nowhere to go.
      *
      * <p>The slots already holding a part-filled stack of the item are asked first
-     * ({@link #topsUp}), then every slot from the hint on.
+     * ({@link #topsUp}), then every slot from the hint on; the slots the receiver's filter keeps the item
+     * out of are never asked.
      *
      * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
      */
@@ -319,7 +371,8 @@ public final class LinkTransfer {
                             ItemStack probe,
                             int count,
                             PadChannel receiver,
-                            IItemHandler handler) {
+                            IItemHandler handler,
+                            FilterRule rule) {
         int slots = handler.getSlots();
         if (slots <= 0) {
             return REFUSED;
@@ -333,7 +386,7 @@ public final class LinkTransfer {
         for (int pass = firstPass(probe); pass < 2; pass++) {
             for (int step = 0; step < slots && arrived < count; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (pass == TOP_UP && !topsUp(handler, slot, probe)) {
+                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, probe)) {
                     continue;
                 }
                 // A handler never changes the stack it is offered, so one copy serves every slot that refuses it.
@@ -394,12 +447,13 @@ public final class LinkTransfer {
         if (slots <= 0 || stack.isEmpty()) {
             return stack;
         }
+        FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
         for (int pass = firstPass(stack); pass < 2 && !stack.isEmpty(); pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
                     continue;
                 }
                 int before = stack.getCount();
@@ -453,7 +507,8 @@ public final class LinkTransfer {
                                 IFluidHandler source,
                                 List<PadFace> receivers,
                                 int channel,
-                                int budget) {
+                                int budget,
+                                @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -468,12 +523,12 @@ public final class LinkTransfer {
                 continue;
             }
             shown = true;
-            if (heldEarlier(source, tank, held)) {
+            if (!(source instanceof SystemFluids) && heldEarlier(source, tank, held)) {
                 continue;
             }
             int moved = sendFluid(sender, distribution, source,
                     source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget);
+                    receivers, channel, budget, traffic);
             budget -= moved;
             carried += moved;
         }
@@ -481,7 +536,7 @@ public final class LinkTransfer {
             // A block that shows no tank and gives when asked: an endless source, a wrapper.
             carried += sendFluid(sender, distribution, source,
                     source.drain(budget, IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget);
+                    receivers, channel, budget, traffic);
         }
         return carried;
     }
@@ -509,11 +564,14 @@ public final class LinkTransfer {
                                  FluidStack available,
                                  List<PadFace> receivers,
                                  int channel,
-                                 int budget) {
-        if (available.isEmpty() || !sender.allowsFluid(available, false)) {
+                                 int budget,
+                                 @Nullable NetworkTraffic traffic) {
+        FilterRule rule = available.isEmpty() ? FilterRule.STOP : sender.fluidRule(available, PadAction.OUT);
+        if (!rule.passes()) {
             return 0;
         }
         budget = Math.min(Math.min(budget, available.getAmount()), sender.surplusAmount(available, source));
+        budget = rule.amount() > 0 ? Math.min(budget, rule.amount()) : budget;
         if (budget <= 0) {
             return 0;
         }
@@ -523,11 +581,11 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
-            if (handler == null) {
+            if (handler == null || SystemFluids.areOne(source, handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
-            if (!link.allowsFluid(available, true)) {
+            if (!link.allowsFluid(available, PadAction.IN)) {
                 continue;
             }
             // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
@@ -559,6 +617,9 @@ public final class LinkTransfer {
             }
             turns.offered(due, accepted);
         }
+        if (traffic != null) {
+            traffic.fluid(channel, available, carried);
+        }
         return carried;
     }
 
@@ -578,7 +639,8 @@ public final class LinkTransfer {
                                     List<PadFace> receivers,
                                     int channel,
                                     long budget,
-                                    int calls) {
+                                    int calls,
+                                    @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -586,12 +648,15 @@ public final class LinkTransfer {
         long carried = 0;
         for (int tank = 0; tank < source.tanks() && budget > 0; tank++) {
             ResourceLocation chemical = source.chemicalIn(tank);
-            if (chemical == null || heldEarlier(source, tank, chemical)) {
+            if (chemical == null || !(source instanceof SystemChemicals) && heldEarlier(source, tank, chemical)) {
                 continue;
             }
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
                     Math.max(calls, 1));
             budget -= moved;
+            if (traffic != null) {
+                traffic.chemical(channel, chemical, moved);
+            }
             carried += moved;
         }
         return carried;
@@ -616,10 +681,12 @@ public final class LinkTransfer {
                                      int channel,
                                      long budget,
                                      int calls) {
-        if (!sender.allowsChemical(chemical, false)) {
+        FilterRule rule = sender.chemicalRule(chemical, PadAction.OUT);
+        if (!rule.passes()) {
             return 0;
         }
         budget = Math.min(budget, sender.surplusAmount(chemical, source));
+        budget = rule.amount() > 0 ? Math.min(budget, rule.amount()) : budget;
         long aCall = budget <= 0 ? 0 : source.extract(chemical, budget, true);
         if (aCall <= 0) {
             return 0;
@@ -632,11 +699,11 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             ChemicalStore store = receiver.targetChemicals();
-            if (store == null) {
+            if (store == null || SystemChemicals.areOne(source, store)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
-            if (!link.allowsChemical(chemical, true)) {
+            if (!link.allowsChemical(chemical, PadAction.IN)) {
                 continue;
             }
             // The receiver's own Amount is no cap: only Out is held to one (see moveItems).
@@ -792,7 +859,7 @@ public final class LinkTransfer {
                                       List<PadFace> receivers,
                                       int channel,
                                       boolean simulate) {
-        if (stack.isEmpty() || receivers.isEmpty() || !sender.allowsItem(stack, false)) {
+        if (stack.isEmpty() || receivers.isEmpty() || !sender.allowsItem(stack, PadAction.PUSH)) {
             return stack;
         }
         ItemStack remaining = stack.copy();
@@ -805,7 +872,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.ITEM);
-            if (!link.allowsItem(remaining, true)) {
+            if (!link.allowsItem(remaining, PadAction.IN)) {
                 continue;
             }
             int due = (int) Math.min(turns.share(), remaining.getCount());
@@ -834,13 +901,14 @@ public final class LinkTransfer {
      * the push that follows starts where the promise set the hint.
      */
     private static ItemStack promise(PadChannel receiver, IItemHandler handler, ItemStack stack) {
+        FilterRule rule = at(handler, receiver.itemRule(stack, PadAction.IN));
         int slots = handler.getSlots();
         int hint = receiver.slotHint();
         int start = hint >= 0 && hint < slots ? hint : 0;
         for (int pass = firstPass(stack); pass < 2; pass++) {
             for (int step = 0; step < slots; step++) {
                 int slot = slotAt(pass, start, step, slots);
-                if (pass == TOP_UP && !topsUp(handler, slot, stack)) {
+                if (!rule.slot(slot) || pass == TOP_UP && !topsUp(handler, slot, stack)) {
                     continue;
                 }
                 ItemStack left = handler.insertItem(slot, stack, true);
@@ -860,7 +928,7 @@ public final class LinkTransfer {
                                 List<PadFace> receivers,
                                 int channel,
                                 IFluidHandler.FluidAction action) {
-        if (fluid.isEmpty() || receivers.isEmpty() || !sender.allowsFluid(fluid, false)) {
+        if (fluid.isEmpty() || receivers.isEmpty() || !sender.allowsFluid(fluid, PadAction.PUSH)) {
             return 0;
         }
         int remaining = fluid.getAmount();
@@ -874,7 +942,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
-            if (!link.allowsFluid(fluid, true)) {
+            if (!link.allowsFluid(fluid, PadAction.IN)) {
                 continue;
             }
             int due = (int) Math.min(turns.share(), remaining);
@@ -899,7 +967,7 @@ public final class LinkTransfer {
                                     List<PadFace> receivers,
                                     int channel,
                                     boolean simulate) {
-        if (amount <= 0 || receivers.isEmpty() || !sender.allowsChemical(chemical, false)) {
+        if (amount <= 0 || receivers.isEmpty() || !sender.allowsChemical(chemical, PadAction.PUSH)) {
             return 0;
         }
         long remaining = amount;
@@ -912,7 +980,7 @@ public final class LinkTransfer {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
-            if (!link.allowsChemical(chemical, true)) {
+            if (!link.allowsChemical(chemical, PadAction.IN)) {
                 continue;
             }
             long due = Math.min(turns.share(), remaining);
@@ -970,6 +1038,11 @@ public final class LinkTransfer {
      * split comes back to is asked for the whole of what it was promised, and answers for that.
      */
     private static boolean askedBefore(@Nullable LongSet asked, PadFace receiver, Turns turns) {
-        return asked != null && turns.took() == 0 && !asked.add(receiver.targetPos().asLong());
+        if (asked == null || turns.took() != 0) {
+            return false;
+        }
+        // Two ways into one system are one store to put into, wherever they stand.
+        SystemStore system = receiver.targetSystem();
+        return !asked.add(system == null ? receiver.targetPos().asLong() : System.identityHashCode(system.identity()));
     }
 }

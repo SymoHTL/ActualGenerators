@@ -56,6 +56,8 @@ public class LogicPadBlockEntity extends BlockEntity {
      */
     @NotSaved("what a client draws, taken from the faces whenever the pad's data is loaded")
     private volatile long[] shown = new long[Direction.values().length];
+    @NotSaved("a count of this run's syncs, compared by a window opened from afar")
+    private int syncs;
     /** While the block reads what powers it, its own output is left out; see {@link #readPower}. */
     // Static on purpose: a sending pad beside the lamp another pad lights (or beside that pad's
     // block) read the receiver's output as its own signal and held the channel high forever after
@@ -201,10 +203,12 @@ public class LogicPadBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
-        CLIENT_PADS.remove(this);
+        // The client's list is the client's thread's: a world of one's own runs both in one process.
         if (level instanceof ServerLevel serverLevel) {
             LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
             faces.values().forEach(manager::unloaded);
+        } else {
+            CLIENT_PADS.remove(this);
         }
     }
 
@@ -273,7 +277,39 @@ public class LogicPadBlockEntity extends BlockEntity {
      * straight back, so a pad lighting a lamp would read "powered" and hold up its other links.
      */
     public boolean readPower(Level level) {
-        return whileMuted(() -> level.hasNeighborSignal(worldPosition) ? 1 : 0) != 0;
+        return powerHere(level) != 0;
+    }
+
+    /**
+     * How strongly redstone powers this block from any side, 0 to 15, as {@link #readPower} says whether it does.
+     * A network reads its senders every pass, and vanilla's own look goes into the chunk beside this one whether it is there or
+     * not: a pad at the edge of the loaded world would load it again and again. There, only what is loaded is read.
+     */
+    int powerHere(Level level) {
+        return whileMuted(() -> level.isAreaLoaded(worldPosition, 2) ? level.getBestNeighborSignal(worldPosition) : loadedPower(level));
+    }
+
+    /** {@link Level#getBestNeighborSignal}, past every block that is not loaded. */
+    private int loadedPower(Level level) {
+        int most = 0;
+        for (Direction side : Direction.values()) {
+            BlockPos beside = worldPosition.relative(side);
+            if (!level.isLoaded(beside)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(beside);
+            most = Math.max(most, state.getSignal(level, beside, side));
+            if (!state.shouldCheckWeakPower(level, beside, side)) {
+                continue;
+            }
+            for (Direction further : Direction.values()) {
+                BlockPos behind = beside.relative(further);
+                if (level.isLoaded(behind)) {
+                    most = Math.max(most, level.getDirectSignal(behind, further));
+                }
+            }
+        }
+        return most;
     }
 
     int whileMuted(IntSupplier reading) {
@@ -331,6 +367,7 @@ public class LogicPadBlockEntity extends BlockEntity {
 
     public void syncToClients() {
         if (level != null && !level.isClientSide) {
+            syncs++;
             faces.values().forEach(PadFace::toldNow);
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }
@@ -437,6 +474,23 @@ public class LogicPadBlockEntity extends BlockEntity {
         setChanged();
         syncToClients();
         serverLevel.scheduleTick(worldPosition, state.getBlock(), 1);
+    }
+
+    /** How often clients were told of this block: a window opened from afar is told again when it moved. */
+    public int syncs() {
+        return syncs;
+    }
+
+    /** What a client is told of one pad here and of no other: for a window over a block its level may not hold. */
+    public CompoundTag tagOf(Direction direction, HolderLookup.Provider registries) {
+        CompoundTag tag = new CompoundTag();
+        ListTag one = new ListTag();
+        PadFace face = faces.get(direction);
+        if (face != null) {
+            one.add(face.saveForClients(registries));
+        }
+        tag.put(KEY_FACES, one);
+        return tag;
     }
 
     @Override

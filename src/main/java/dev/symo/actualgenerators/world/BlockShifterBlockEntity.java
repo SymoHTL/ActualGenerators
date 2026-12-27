@@ -34,8 +34,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.BlockItemStateProperties;
-import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
@@ -50,7 +48,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -220,7 +217,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (slot < 0 || mode() == SWAP && state.is(blockIn(slot))) {
             return null;
         }
-        return toPlace(level, pos, inputs.getStackInSlot(slot)) == null ? null : pos;
+        return toPlace(level, standIn(level), pos, inputs.getStackInSlot(slot)) == null ? null : pos;
     }
 
     /** The slot the next block to place comes out of, or -1. */
@@ -248,18 +245,8 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return ((BlockItem) inputs.getStackInSlot(slot).getItem()).getBlock();
     }
 
-    /** The block as it would stand there, laid the way a dispenser in the machine's place lays it; null where it may not. */
-    private @Nullable BlockState toPlace(ServerLevel level, BlockPos pos, ItemStack stack) {
-        DirectionalPlaceContext context = new DirectionalPlaceContext(level, pos, facing(getBlockState()), stack, Direction.UP);
-        if (mode() == PLACE && !context.canPlace()) {
-            return null;
-        }
-        BlockState wanted = ((BlockItem) stack.getItem()).getBlock().getStateForPlacement(context);
-        if (wanted == null) {
-            return null;
-        }
-        wanted = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).apply(wanted);
-        return wanted.canSurvive(level, pos) && level.isUnobstructed(wanted, pos, CollisionContext.empty()) ? wanted : null;
+    private @Nullable BlockState toPlace(ServerLevel level, FakePlayer placer, BlockPos pos, ItemStack stack) {
+        return LaidByAMachine.state(level, placer, pos, facing(getBlockState()), stack, mode() == PLACE);
     }
 
     @Override
@@ -339,7 +326,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         int slot = nextSlot();
         ItemStack stack = inputs.getStackInSlot(slot).copyWithCount(1);
         Block block = blockIn(slot);
-        BlockState wanted = toPlace(level, pos, stack);
+        BlockState wanted = toPlace(level, placer, pos, stack);
         if (wanted == null) {
             if (swapping) {
                 // Paid for already: it goes, whatever does not come after it.
@@ -347,26 +334,32 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             }
             return Outcome.GONE;
         }
-        if (!(swapping ? AsPlayer.swap(level, placer, pos, wanted) : AsPlayer.place(level, placer, pos, wanted))) {
+        Runnable rest = () -> asItsItemLeavesIt(level, placer, pos, block, stack);
+        if (!(swapping ? AsPlayer.swap(level, placer, pos, wanted, rest) : AsPlayer.place(level, placer, pos, wanted, rest))) {
             return Outcome.REFUSED;
         }
         inputs.extractItem(slot, 1, false);
-        BlockState standing = level.getBlockState(pos);
-        if (standing.is(block)) {
-            BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
-            BlockEntity holder = level.getBlockEntity(pos);
-            if (holder != null) {
-                holder.applyComponentsFromItemStack(stack);
-                holder.setChanged();
-            }
-            block.setPlacedBy(level, pos, standing, placer, stack);
-        }
         learn(block);
         if (!swapping) {
             lastAt = pos;
             lastBlock = wanted;
         }
         return Outcome.DONE;
+    }
+
+    /** What a hand's placing does after the block stands: what was in the item, and the block's own word on it. */
+    private static void asItsItemLeavesIt(ServerLevel level, FakePlayer placer, BlockPos pos, Block block, ItemStack stack) {
+        BlockState standing = level.getBlockState(pos);
+        if (!standing.is(block)) {
+            return;
+        }
+        BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
+        BlockEntity holder = level.getBlockEntity(pos);
+        if (holder != null) {
+            holder.applyComponentsFromItemStack(stack);
+            holder.setChanged();
+        }
+        block.setPlacedBy(level, pos, standing, placer, stack);
     }
 
     /** One sound and, for what was broken, one puff an operation, however many blocks it was. */

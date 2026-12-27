@@ -1,0 +1,417 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
+import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.TransferKind;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
+
+import static dev.symo.actualgenerators.gametest.CompatTests.call;
+import static dev.symo.actualgenerators.gametest.CompatTests.held;
+import static dev.symo.actualgenerators.gametest.CompatTests.inTheNetwork;
+import static dev.symo.actualgenerators.gametest.CompatTests.intoTheNetwork;
+import static dev.symo.actualgenerators.gametest.CompatTests.item;
+import static dev.symo.actualgenerators.gametest.CompatTests.itemsOf;
+import static dev.symo.actualgenerators.gametest.CompatTests.padOn;
+import static dev.symo.actualgenerators.gametest.CompatTests.place;
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.onTheFloor;
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.send;
+import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
+import static dev.symo.actualgenerators.gametest.SystemStoreTests.filter;
+import static dev.symo.actualgenerators.gametest.SystemStoreTests.turn;
+
+/**
+ * {@link SystemStoreTests} with AE2 and Refined Storage themselves: a pad on an Interface of either puts into the network and
+ * takes out of it. Registered by {@link CompatTests}, so it runs with {@code -Pcompat} only.
+ */
+@PrefixGameTestTemplate(false)
+public final class SystemStoreCompatTests {
+    private static final String PLATFORM = "platform";
+    private static final String FIELD = "field";
+    private static final BlockPos BEHIND = NEAR.north();
+    private static final BlockPos BESIDE = NEAR.east();
+    private static final BlockPos ABOVE = NEAR.above();
+    /** Far enough from a provider at {@code SOURCE} that the two networks do not touch. */
+    private static final BlockPos ELSEWHERE = new BlockPos(7, 3, 9);
+
+    private SystemStoreCompatTests() {
+    }
+
+    /**
+     * The system's own rules decide where things go, priority among them: of two drives the one of the higher
+     * priority gets it all.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aSendIntoAnAe2InterfaceGoesWhereAe2WantsIt(GameTestHelper helper) {
+        fill(LogicPadTests.barrel(helper, SOURCE));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    anAe2Network(helper, NEAR);
+                    place(helper, ABOVE, "ae2:drive", Direction.SOUTH);
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    cell(helper, BESIDE, "ae2:item_storage_cell_1k");
+                    cell(helper, ABOVE, "ae2:item_storage_cell_1k");
+                    call("appeng.helpers.IPriorityHost", helper.getBlockEntity(ABOVE), "setPriority", 10);
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "cobblestone in the interface's own slots, at any time");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 192L, "the barrel's cobblestone in the network");
+                })
+                .thenExecute(() -> itemsOf(helper, BESIDE).extractItem(0, 1, false))
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 192L,
+                            "what is left with the cell of the lower priority taken out");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /** The other half of "their rules": a cell partitioned for dirt takes the dirt and none of the cobblestone, though its drive comes first. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aPartitionedAe2CellTakesOnlyWhatItIsSetTo(GameTestHelper helper) {
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
+        barrel.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+        barrel.setItem(1, new ItemStack(Items.DIRT, 64));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    anAe2Network(helper, NEAR);
+                    place(helper, ABOVE, "ae2:drive", Direction.SOUTH);
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    cell(helper, BESIDE, "ae2:item_storage_cell_1k");
+                    ItemStack forDirt = new ItemStack(item("ae2:item_storage_cell_1k"));
+                    Object partition = call("appeng.api.storage.cells.ICellWorkbenchItem", forDirt.getItem(), "getConfigInventory", forDirt);
+                    call("appeng.util.ConfigInventory", partition, "addFilter", Items.DIRT);
+                    helper.assertTrue(itemsOf(helper, ABOVE).insertItem(0, forDirt, false).isEmpty(), "the rig: a cell goes into the drive");
+                    call("appeng.helpers.IPriorityHost", helper.getBlockEntity(ABOVE), "setPriority", 10);
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 64L, "the barrel's cobblestone in the network");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIRT), 64L, "the barrel's dirt in the network");
+                })
+                .thenExecute(() -> itemsOf(helper, ABOVE).extractItem(0, 1, false))
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 64L, "cobblestone left with the cell for dirt taken out");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIRT), 0L, "dirt left with the cell for dirt taken out");
+                })
+                .thenSucceed();
+    }
+
+    /** Out of the network by the filter's Allow entry, with nothing set to be stocked in the interface. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aFilterTakesThingsOutOfAnAe2NetworkThroughAnInterfaceThatStocksNothing(GameTestHelper helper) {
+        LogicPadTests.barrel(helper, SOURCE);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    anAe2Network(helper, NEAR);
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> cell(helper, BESIDE, "ae2:item_storage_cell_1k"))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    Object grid = gridOf(helper, NEAR);
+                    helper.assertValueEqual(intoTheNetwork(grid, Items.COBBLESTONE, 192), 192L, "the rig: cobblestone in the network");
+                    helper.assertValueEqual(intoTheNetwork(grid, Items.DIAMOND, 5), 5L, "the rig: diamonds in the network");
+                    topTier(helper, NEAR_PAD);
+                    send(helper, TransferKind.ITEM);
+                    turn(helper, TransferKind.ITEM);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0, "what comes out while no filter names anything");
+                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 192, "the cobblestone in the barrel"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 0L, "the cobblestone in the network");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIAMOND), 5L, "the diamonds the filter does not name");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /** The flat Interface on a cable is one like the block. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void theFlatInterfaceOnACableIsAWayIntoTheNetworkToo(GameTestHelper helper) {
+        fill(LogicPadTests.barrel(helper, SOURCE));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    anAe2Network(helper, NEAR);
+                    helper.setBlock(NEAR, Blocks.AIR);
+                    helper.setBlock(NEAR.below(), Blocks.STONE);
+                    ServerPlayer player = CompatTests.aPlayerWhoCanBeToldThings(helper);
+                    CompatTests.click(helper, player, new ItemStack(item("ae2:fluix_glass_cable")), NEAR.below(), Direction.UP, true);
+                    CompatTests.assertStands(helper, NEAR, CompatTests.block("ae2:cable_bus"));
+                    CompatTests.click(helper, player, new ItemStack(item("ae2:cable_interface")), NEAR, Direction.SOUTH, true);
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> cell(helper, BESIDE, "ae2:item_storage_cell_1k"))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "cobblestone in the interface's own slots, at any time");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, BESIDE), Items.COBBLESTONE), 192L, "the barrel's cobblestone in the network");
+                })
+                .thenSucceed();
+    }
+
+    /** A fluid both ways, with AE2. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void aFluidGoesIntoAnAe2NetworkAndComesOutByItsName(GameTestHelper helper) {
+        aFluidThereAndBack(helper, () -> {
+            anAe2Network(helper, NEAR);
+            helper.runAfterDelay(5, () -> cell(helper, BESIDE, "ae2:fluid_storage_cell_1k"));
+        });
+    }
+
+    /** And with Refined Storage. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void aFluidGoesIntoARefinedStorageNetworkAndComesOutByItsName(GameTestHelper helper) {
+        aFluidThereAndBack(helper, () -> aRefinedStorageNetwork(helper, "refinedstorage:64b_fluid_storage_block"));
+    }
+
+    private static void aFluidThereAndBack(GameTestHelper helper, Runnable network) {
+        Tanks tanks = behindAPad(helper, SOURCE, new Tanks(16_000, new FluidStack(Fluids.WATER, 3_000)));
+        helper.startSequence()
+                .thenExecute(network)
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
+                    send(helper, TransferKind.FLUID);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(tanks.total(), 0L, "the water left in the tank, in mB"))
+                .thenIdle(5)
+                .thenExecute(() -> turn(helper, TransferKind.FLUID))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(tanks.total(), 0L, "what comes out while no filter names anything, in mB");
+                    filter(helper, NEAR_PAD, TransferKind.FLUID, FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000)));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(tanks.amountOf(Fluids.WATER), 3_000, "the water back in the tank, in mB"))
+                .thenSucceed();
+    }
+
+    /**
+     * A chemical both ways with AE2, whose networks keep them once its add-on for Mekanism is there: out of one tank into
+     * the network's chemical cell, and out of the network into another tank as soon as a filter names it.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void aChemicalGoesIntoAnAe2NetworkAndComesOutByItsName(GameTestHelper helper) {
+        BlockPos abovePad = ABOVE.south();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MekanismChemicalTests.tank(helper, SOURCE, Direction.SOUTH);
+                    anAe2Network(helper, NEAR);
+                    MekanismChemicalTests.tank(helper, ABOVE, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    cell(helper, BESIDE, "appmek:chemical_storage_cell_1k");
+                    MekanismChemicalTests.fill(helper, SOURCE, Direction.NORTH, MekanismChemicalTests.HYDROGEN);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                    LogicPadTests.linkAll(helper, SOURCE_PAD, NEAR_PAD, abovePad);
+                    LogicPadTests.carry(helper, ITEMS, TransferKind.CHEMICAL);
+                    sends(helper, SOURCE_PAD);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
+                    face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, SOURCE, MekanismChemicalTests.HYDROGEN), 0L,
+                        "the hydrogen left in the tank, in mB"))
+                .thenExecute(() -> {
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
+                    face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
+                    sends(helper, NEAR_PAD);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN), 0L,
+                            "what comes out while no filter names anything, in mB");
+                    filter(helper, NEAR_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(MekanismChemicalTests.HYDROGEN));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN),
+                        MekanismChemicalTests.FILL, "the hydrogen in the other tank, in mB"))
+                .thenSucceed();
+    }
+
+    private static void sends(GameTestHelper helper, BlockPos pad) {
+        face(helper, pad).link(ITEMS, TransferKind.CHEMICAL).setRole(false, true);
+        face(helper, pad).link(ITEMS, TransferKind.CHEMICAL).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+    }
+
+    /** Refined Storage's Interface the same, both ways, with items. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
+    public static void aRefinedStorageNetworkTakesASendAndGivesBackWhatAFilterNames(GameTestHelper helper) {
+        Container barrel = LogicPadTests.barrel(helper, SOURCE);
+        fill(barrel);
+        barrel.setItem(3, new ItemStack(Items.DIAMOND, 5));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        aRefinedStorageNetwork(helper, "refinedstorage:1k_storage_block");
+        helper.startSequence()
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                    topTier(helper, SOURCE_PAD);
+                    topTier(helper, NEAR_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "cobblestone in the interface's own slots, at any time");
+                    helper.assertTrue(barrel.isEmpty(), "the barrel is emptied into the network");
+                })
+                .thenExecute(() -> turn(helper, TransferKind.ITEM))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertTrue(barrel.isEmpty(), "nothing comes out while no filter names anything");
+                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 192, "the cobblestone back in the barrel"))
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, SOURCE, Items.DIAMOND), 0, "the diamonds the filter does not name");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A pattern pushed through the pads into another network lies in it whole at once, and AE2's blocking looks into that network:
+     * the next pattern waits until the first one's things are gone from it.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = FIELD, timeoutTicks = 600)
+    public static void anAe2PatternGoesIntoAnotherNetworkAndBlockingLooksIntoIt(GameTestHelper helper) {
+        List<ItemStack> recipe = List.of(new ItemStack(Items.IRON_INGOT, 4), new ItemStack(Items.GOLD_INGOT, 2));
+        PadFace[] pad = new PadFace[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    place(helper, SOURCE, "ae2:pattern_provider", Direction.SOUTH);
+                    place(helper, SOURCE.north(), "ae2:creative_energy_cell", Direction.SOUTH);
+                    LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+                    anAe2Network(helper, ELSEWHERE);
+                    pad[0] = padOn(helper, ELSEWHERE, Direction.SOUTH);
+                    LogicPadTests.linkAll(helper, face(helper, SOURCE_PAD), pad[0]);
+                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
+                    PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM);
+                    door.setRole(false, false);
+                    door.setPush(true);
+                    pad[0].link(ITEMS, TransferKind.ITEM).setRole(true, false);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> cell(helper, ELSEWHERE.east(), "ae2:item_storage_cell_1k"))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    helper.assertTrue(pad[0].inReach(), "the rig: the pad is in the network's reach");
+                    Object provider = CompatTests.providerAt(helper, SOURCE);
+                    call(CompatTests.AE2_CONFIG, call(CompatTests.AE2_PROVIDER_LOGIC, provider, "getConfigManager"), "putSetting",
+                            CompatTests.ae2Field(CompatTests.AE2_SETTINGS, "BLOCKING_MODE"), CompatTests.ae2Enum(CompatTests.AE2_YES_NO, "YES"));
+                    helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)), "the pattern goes into the other network");
+                    Object other = gridOf(helper, ELSEWHERE);
+                    helper.assertValueEqual(inTheNetwork(other, Items.IRON_INGOT), 4L, "its iron in the other network");
+                    helper.assertValueEqual(inTheNetwork(other, Items.GOLD_INGOT), 2L, "its gold in the other network");
+                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)),
+                            "a blocking provider waits while the other network holds the first pattern's things");
+                    takeOut(other, Items.IRON_INGOT, 4);
+                    helper.assertFalse(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)), "and while it holds a part of them");
+                    takeOut(other, Items.GOLD_INGOT, 2);
+                    helper.assertTrue(CompatTests.pushAPattern(helper, provider, CompatTests.ae2Stacks(recipe)), "the next goes in once they are gone");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ the rig
+
+    private static void fill(Container barrel) {
+        for (int slot = 0; slot < 3; slot++) {
+            barrel.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+    }
+
+    /** An interface with a creative energy cell behind it and a drive beside it, whose cell goes in some ticks later. */
+    private static void anAe2Network(GameTestHelper helper, BlockPos at) {
+        place(helper, at, "ae2:interface", Direction.SOUTH);
+        place(helper, at.north(), "ae2:creative_energy_cell", Direction.SOUTH);
+        place(helper, at.east(), "ae2:drive", Direction.SOUTH);
+    }
+
+    private static void cell(GameTestHelper helper, BlockPos drive, String id) {
+        helper.assertTrue(itemsOf(helper, drive).insertItem(0, new ItemStack(item(id)), false).isEmpty(), "the rig: a cell goes into the drive");
+    }
+
+    /** Laid ticks apart, as a player lays them (see {@link CompatTests}). */
+    private static void aRefinedStorageNetwork(GameTestHelper helper, String storage) {
+        place(helper, NEAR, "refinedstorage:interface", Direction.SOUTH);
+        helper.runAfterDelay(10, () -> place(helper, BEHIND, "refinedstorage:creative_controller", Direction.SOUTH));
+        helper.runAfterDelay(20, () -> place(helper, BESIDE, storage, Direction.SOUTH));
+    }
+
+    private static Object gridOf(GameTestHelper helper, BlockPos on) {
+        Object node = call(CompatTests.AE2_ACTION_HOST, helper.getBlockEntity(on), "getActionableNode");
+        Object grid = node == null ? null : call("appeng.api.networking.IGridNode", node, "getGrid");
+        if (grid == null) {
+            throw new GameTestAssertException("the rig: the block at " + on + " is on no network");
+        }
+        return grid;
+    }
+
+    private static void takeOut(Object grid, Item item, long amount) {
+        call("appeng.api.storage.MEStorage", CompatTests.storageOf(grid), "extract", CompatTests.key(item), amount,
+                CompatTests.ae2Enum("appeng.api.config.Actionable", "MODULATE"), CompatTests.nobody());
+    }
+}

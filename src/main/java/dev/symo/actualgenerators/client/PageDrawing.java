@@ -33,8 +33,6 @@ public final class PageDrawing {
     private static final int GAUGE_V = 16;
     private static final int GAUGE_WIDTH = 18;
     private static final int GAUGE_HEIGHT = 55;
-    private static final int ARROW_U = 176;
-    private static final int TRACK_U = 200;
     private static final int DIVIDER = 0xFF9A9A9A;
     private static final int PICTURE = 0xFF2B2F36;
     /** Over an item in a slot, where the game writes a count. */
@@ -57,13 +55,8 @@ public final class PageDrawing {
                 Chrome.slotFrame(graphics, cell.x(), cell.y());
             }
         }
-        MachineLayout.Box arrow = page.arrow();
-        graphics.blit(Chrome.SHEET, arrow.x(), arrow.y(), TRACK_U, 0, arrow.width(), arrow.height());
         long lasts = Math.max(1, page.arrowTicks()) * 50L;
-        int filled = (int) (arrow.width() * (Util.getMillis() % lasts) / lasts);
-        if (filled > 0) {
-            graphics.blit(Chrome.SHEET, arrow.x(), arrow.y(), ARROW_U, 0, filled, arrow.height());
-        }
+        Chrome.progress(graphics, 0, 0, page.arrow(), (double) (Util.getMillis() % lasts) / lasts);
         if (page.energy() != null) {
             energy(graphics, page.energy());
         }
@@ -98,7 +91,7 @@ public final class PageDrawing {
             return List.of(page.total());
         }
         if (page.tool() != null && Chrome.isOver(mouseX, mouseY, 0, 0, page.tool().icon())) {
-            return List.of(page.tool().block().getName());
+            return List.of(page.tool().block().getName(), page.tool().need().copy().withStyle(ChatFormatting.GRAY));
         }
         return stripStep(page, mouseX, mouseY) == 0 ? List.of() : List.of(stepHint());
     }

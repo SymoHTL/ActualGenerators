@@ -92,7 +92,7 @@ public class CrateBlockEntity extends BlockEntity {
         if (stack.isEmpty() || amount <= 0 || !(level instanceof ServerLevel server)) {
             return 0;
         }
-        if (stack.has(ModDataComponents.CRATE.get())) {
+        if (isEmpty() && CrateContents.isInside(stack)) {
             // A full Crate in a Crate in a Crate has no end, and every one of them is saved with the last.
             return 0;
         }
@@ -171,7 +171,7 @@ public class CrateBlockEntity extends BlockEntity {
 
     /** Why a stack a hand held out did not go in, for the line over the hotbar. */
     public Component saysWhyNot(ItemStack stack) {
-        if (stack.has(ModDataComponents.CRATE.get())) {
+        if (CrateContents.isInside(stack)) {
             return Component.translatable("message.actualgenerators.crate.no_filled_ones");
         }
         ItemFamily kind = family();

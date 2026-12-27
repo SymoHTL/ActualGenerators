@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
@@ -13,13 +14,14 @@ import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.world.MachineTank;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -143,27 +145,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
                 return lets(stack);
             }
         };
-        // The capacity is read fresh on every fill: FluidTank.fill reads the field, never getCapacity().
-        tank = new FluidTank(1) {
-            @Override
-            public int getCapacity() {
-                return tankCapacity();
-            }
-
+        tank = new MachineTank(this::tankCapacity, this::contentsChanged) {
             @Override
             public boolean isFluidValid(FluidStack stack) {
                 return lets(stack);
-            }
-
-            @Override
-            public int fill(FluidStack resource, FluidAction action) {
-                setCapacity(tankCapacity());
-                return super.fill(resource, action);
-            }
-
-            @Override
-            protected void onContentsChanged() {
-                contentsChanged();
             }
         };
     }
@@ -223,14 +208,19 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return filter;
     }
 
+    /** Which entries of its Filter count for this hatch: those for In where it takes in, those for Out where it hands out, Push for neither. */
+    public PadAction filterCounts() {
+        return direction() == HatchDirection.INPUT ? PadAction.IN : PadAction.OUT;
+    }
+
     /** Whether the Filter in this hatch lets an item through, the way the hatch goes. */
     boolean lets(ItemStack stack) {
-        return FilterItem.allowsItem(filter.getStackInSlot(0), stack, direction() == HatchDirection.INPUT);
+        return FilterItem.allowsItem(filter.getStackInSlot(0), stack, filterCounts());
     }
 
     /** The same for a fluid. */
     boolean lets(FluidStack fluid) {
-        return FilterItem.allowsFluid(filter.getStackInSlot(0), fluid, direction() == HatchDirection.INPUT);
+        return FilterItem.allowsFluid(filter.getStackInSlot(0), fluid, filterCounts());
     }
 
     /** The first fluid of a store that the Filter lets through; empty for none. */
@@ -255,8 +245,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The side the player who placed the hatch was facing; the side panel is relative to it. */
+    @Override
     public Direction facing() {
-        return facing(getBlockState());
+        return super.facing();
     }
 
     void attach(BlockPos controller) {
@@ -266,6 +257,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         // The faces looking into the box are blocked now, and open again when it comes apart.
         invalidateCapabilities();
+    }
+
+    boolean worksFor(BlockPos controller) {
+        return controller.equals(controllerPos);
     }
 
     void detach(BlockPos controller) {

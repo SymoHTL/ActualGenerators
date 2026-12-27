@@ -154,6 +154,17 @@ public final class Icons {
             "...##....##...",
             ".....####.....");
 
+    /** An arrow out of a box: opens the window of the thing on the row. */
+    public static final Icon OPEN = new Icon("an arrow out of a box",
+            "####.####",
+            "#......##",
+            "#.....#.#",
+            "#....#..#",
+            "#...#....",
+            "#.......#",
+            "#.......#",
+            "#########");
+
     /** A pickaxe: a Block Shifter that breaks. */
     public static final Icon BREAK = new Icon("a pickaxe",
             "..#######..",
@@ -191,6 +202,18 @@ public final class Icons {
             ".##########",
             "..##.......",
             "...#.......");
+
+    /** A barred ring: the pads that stand there are left as they are. */
+    public static final Icon LEFT_ALONE = new Icon("a barred ring",
+            "..#####..",
+            ".#.....#.",
+            "#.....#.#",
+            "#....#..#",
+            "#...#...#",
+            "#..#....#",
+            "#.#.....#",
+            ".#.....#.",
+            "..#####..");
 
     /** A drop that never ends: a Pump on water that comes back. */
     public static final Icon ENDLESS = new Icon("a drop over the sign for endless",

@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.recipe;
 
-import com.mojang.serialization.MapCodec;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockItem;
 import dev.symo.actualgenerators.registry.ModRecipes;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -12,13 +12,15 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.level.Level;
 
 /**
  * A hatch crafted into another hatch (the other direction, or the grade above) keeps what the
  * hatch that went in carried. A fluid hatch broken full carries its fluid on the item
  * ({@code ModDataComponents.FLUIDS}), and a plain crafting recipe makes a fresh hatch, so the
  * fluid was gone. These are the plain shaped and shapeless recipes under a type of their own;
- * only {@code assemble} differs, handing the made hatch every component of the one that went in
+ * they take a loaded hatch only where it goes into one hatch ({@link #carriesOnce}), and
+ * {@code assemble} differs, handing the made hatch every component of the one that went in
  * (the way vanilla's shulker box dyeing keeps the box's contents). Datagen writes the hatch
  * recipes through {@code ModRecipeProvider.keepingWhatAHatchCarries}; the gate is
  * {@code CraftingTests.aHatchCraftedIntoAnotherKeepsWhatItCarries}.
@@ -37,10 +39,25 @@ public final class HatchRecipe {
         return made;
     }
 
+    /**
+     * What a hatch carries goes into one hatch: a pack's recipe that makes two of one would hand it out
+     * twice, and one that takes two hatches would lose what the second has. Neither takes a hatch with
+     * anything on it.
+     */
+    static boolean carriesOnce(CraftingInput input, ItemStack made) {
+        long carrying = input.items().stream().filter(in -> in.getItem() instanceof HatchBlockItem && !in.isComponentsPatchEmpty()).count();
+        return carrying == 0 || carrying == 1 && made.getCount() == 1;
+    }
+
     public static final class Shaped extends ShapedRecipe {
         public Shaped(ShapedRecipe plain) {
             super(plain.getGroup(), plain.category(), plain.pattern, plain.getResultItem(RegistryAccess.EMPTY),
                     plain.showNotification());
+        }
+
+        @Override
+        public boolean matches(CraftingInput input, Level level) {
+            return super.matches(input, level) && carriesOnce(input, getResultItem(level.registryAccess()));
         }
 
         @Override
@@ -57,6 +74,11 @@ public final class HatchRecipe {
     public static final class Shapeless extends ShapelessRecipe {
         public Shapeless(ShapelessRecipe plain) {
             super(plain.getGroup(), plain.category(), plain.getResultItem(RegistryAccess.EMPTY), plain.getIngredients());
+        }
+
+        @Override
+        public boolean matches(CraftingInput input, Level level) {
+            return super.matches(input, level) && carriesOnce(input, getResultItem(level.registryAccess()));
         }
 
         @Override

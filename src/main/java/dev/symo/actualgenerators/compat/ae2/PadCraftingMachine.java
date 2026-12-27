@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.compat.ae2;
 
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.SystemStore;
+import dev.symo.actualgenerators.logistics.WholePush;
+import dev.symo.actualgenerators.registry.ModItems;
 import appeng.api.crafting.IPatternDetails;
 import appeng.api.implementations.blockentities.ICraftingMachine;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
@@ -11,9 +15,6 @@ import appeng.api.stacks.GenericStack;
 import appeng.api.stacks.KeyCounter;
 import appeng.helpers.patternprovider.PatternProviderLogic;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
-import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.logistics.WholePush;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -51,12 +52,14 @@ final class PadCraftingMachine implements ICraftingMachine {
     /**
      * The last refusal: AE2 asks every pad on a provider in turn for the same pattern, and the
      * pads of one provider are one door, so the answer of the first stands for the rest of the
-     * tick. Server thread only; nothing here holds a level.
+     * tick. A provider that is a part on a cable, or whatever else pushes, is asked through one side
+     * only, and that is part of the question. Server thread only; nothing here holds a level.
      */
     private static @Nullable ResourceKey<Level> refusedIn;
     private static long refusedAt;
     private static long refusedTick = Long.MIN_VALUE;
     private static @Nullable IPatternDetails refusedPattern;
+    private static @Nullable Direction refusedThrough;
 
     PadCraftingMachine(PadFace pad) {
         this.pad = pad;
@@ -82,7 +85,8 @@ final class PadCraftingMachine implements ICraftingMachine {
         }
         BlockPos pusherPos = pad.targetPos();
         long tick = level.getGameTime();
-        if (refusedTick == tick && refusedAt == pusherPos.asLong() && refusedPattern == pattern
+        Direction through = level.getBlockEntity(pusherPos) instanceof PatternProviderLogicHost ? null : pad.direction();
+        if (refusedTick == tick && refusedAt == pusherPos.asLong() && refusedPattern == pattern && refusedThrough == through
                 && level.dimension().equals(refusedIn)) {
             return false;
         }
@@ -94,6 +98,7 @@ final class PadCraftingMachine implements ICraftingMachine {
             refusedAt = pusherPos.asLong();
             refusedTick = tick;
             refusedPattern = pattern;
+            refusedThrough = through;
         }
         return went;
     }
@@ -163,6 +168,18 @@ final class PadCraftingMachine implements ICraftingMachine {
             public boolean holds(FluidStack fluid) {
                 AEFluidKey key = AEFluidKey.of(fluid);
                 return key != null && wanted.contains(key.dropSecondary());
+            }
+
+            /** By name and as it is now: a system's list is a moment old, and the pattern before this one went in since. */
+            @Override
+            public boolean isIn(SystemStore system) {
+                for (AEKey key : wanted) {
+                    if (key instanceof AEItemKey item && system.held(item.toStack()) > 0
+                            || key instanceof AEFluidKey fluid && system.held(fluid.toStack(1)) > 0) {
+                        return true;
+                    }
+                }
+                return false;
             }
         };
     }

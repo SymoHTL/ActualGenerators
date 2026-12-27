@@ -19,10 +19,10 @@ The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one
 ## One list, one button
 
 The window is a list of entries, one per row, with one button over it: **Add an entry**. Click it
-and it becomes two: **Item or fluid** and **Tag**. Either opens the entry's page in the same window,
-and Back is the list again. A row shows the entry's picture and name, an IN and an OUT mark for the
-directions it counts in, an A or a B for allow or block, and a × that removes it. Click a row to open
-its page. The wheel scrolls; a list holds sixty-four.
+and it becomes four: **Item**, **Tag**, **Mod** and **Name**. Each opens the entry's page in the same
+window, and Back is the list again. A row shows the entry's picture and name, under it Allow or Block and
+the words In, Out and Push, green where the entry counts, and a × that removes it. Click a row to open
+its page; point at it to read everything it asks for. The wheel scrolls; a list holds 270 entries.
 
 ## An item or fluid entry
 
@@ -37,26 +37,76 @@ and a chemical drags out of JEI like a fluid. A tag works on chemicals too; ther
 Under the slot, the item's data is text you can edit: its components as they are saved, one per
 line. Change a line, delete one, or type components onto an item that had none, then **Apply**;
 text that is not a component list is refused with the reason and nothing changes. Beside the slot
-is the choice: **Ignore NBT** (the default: the item is the item, whatever it is named or enchanted
-with) or **Match NBT** (a stack must carry every component the entry was set with, and may carry
-more, so a "Rock"-named cobblestone entry passes a "Rock" with lore on it and not a plain one).
-Applying data switches Match on for you. That is Pipez's rule.
+is the **NBT** button. Off, as it starts, the item is the item, whatever it is named or enchanted
+with. On, a stack must carry every component the entry was set with, and may carry
+more, so a "Rock"-named cobblestone entry passes a "Rock" with lore on it and not a plain one.
+Applying data switches it on for you. That is Pipez's rule.
 
 ## A tag entry
 
 The page has the same slot and, under it, a box to **type a tag by name**: `c:ingots`,
-`#minecraft:logs`, with or without the hash, and Enter sets it. A tag the game knows nothing under
+`#minecraft:logs`, with or without the hash, and Enter sets it. A word is enough: the tags that have it
+in their name are listed as you type, and Enter takes the closest one. A tag the game knows nothing under
 still works as an entry, shown with a hash where the picture would be. Or set an item in the slot
 and every tag the item has is listed under the box; click one. Either way the entry stands for
 **everything under that tag**, and its picture walks through everything the tag holds, one a
 second, so you see what it lets through. A tag entry reads no NBT.
 
-## Three switches on every entry
+## A mod entry
 
-**IN** and **OUT** say which of the pad's two jobs the entry counts for: what the pad receives, what
-it sends, or both (a fresh entry is on both). **Allow** or **Block** says what the entry does:
+**Everything from one mod.** Type a part of the mod's name; the closest one comes first, and Enter or a
+click picks it. An item in the slot offers its own mod.
 
-- An **Allow** entry is a whitelist line. Once a kind has any Allow entries for a direction, only
+## A name entry
+
+**Everything with a word in its name.** It looks in the name and in the id, and capitals make no difference:
+
+- `iron`: everything with iron in its name.
+- `*_ingot`: what ends in `_ingot`. A star stands for anything, and then the whole name has to fit.
+- `raw*|*ore`: one or the other.
+
+The page shows what the name finds. The **Tooltip** button also looks in enchantments, potion effects and
+lore, so `mending` finds the book. A server reads names in its own language, mostly English, so with a game
+in another language use the English word or the id.
+
+## More: numbers and conditions of one entry
+
+Every entry has a second page behind **More**. An empty box asks for nothing, and only the boxes that mean
+something for the entry are there: one that counts for Push alone has no Keep, no Amount and no slots.
+
+- **Keep**: how much of it stays. An In pad fills the block up to this much of it, an Out pad leaves this much
+  behind, a pattern pushed in stops at it too. It stands in for the pad's own Keep, for this entry alone, and
+  counts the whole block. So one pad can hold 64 coal, 16 redstone and one blaze rod in a machine, each
+  with an entry of its own.
+- **Amount**: the most of it one send carries. For Out only, and never more than the pad's tier carries.
+- **Slots**: `1-9, 12`. The entry counts for these slots of the block only, whether the pad takes out of it or
+  puts in. The first slot is 1. A **Block** entry with slots keeps the thing out of those slots and lets it into the rest.
+- **Mod** and **Name**: a tag, a mod or a name can ask for these as well, and every condition has to hold: the
+  tag `c:ingots` with the mod Mekanism is Mekanism's ingots alone.
+- **Enchanted**: any, only enchanted, or only not enchanted.
+- **Durability**: from and to, in percent of what is left. A tool below 10 percent can go to a repair chest.
+
+When several entries fit one thing, the first one that has a Keep gives the Keep, the first one that has an
+Amount gives the Amount, and the slots of all of them count together. An ME or Refined Storage system has no slots,
+so there an entry counts without them. A [hatch](multiblocks.md) reads what an entry lets through, and none
+of its numbers.
+
+## Four switches on every entry
+
+**In**, **Out** and **Push** are the three buttons of the pad's own window, and an entry counts for any of them
+(a fresh entry for all three):
+
+- **In**: what the pad puts into its block.
+- **Out**: what the pad takes out of its block by itself.
+- **Push**: what a pipe, a machine or an AE2 Pattern Provider pushes into the pad to be sent on.
+
+A push is asked about twice: by the entries for Push on the pad it goes into, and by the entries for In on the pad
+it comes out of. So a pad on a Pattern Provider can let every pattern through and still take nothing but
+ingots out of the Provider by itself.
+
+**Allow** or **Block** says what the entry does:
+
+- An **Allow** entry is a whitelist line. Once a kind has any Allow entries for In, for Out or for Push, only
   what one of them matches passes that way. A kind with no Allow entries passes everything of
   that kind.
 - A **Block** entry is a blacklist line: what it matches never passes, whatever else is on the
@@ -75,7 +125,7 @@ the pad. See [Redstone over the network](redstone.md).
 
 Crouch and use a filter on a chest, a barrel, a tank or a machine: every item, fluid and chemical in
 it goes on the list as an entry, after what is there already. Anything already on the list goes on
-once, and the list stops at sixty-four.
+once, and the list stops at 270.
 
 Crouch and use it on a pad and the pad's filter goes on the end of it: the one on the channel and
 tab the pad's window last showed, else its first. A blank filter becomes a copy; a set one keeps

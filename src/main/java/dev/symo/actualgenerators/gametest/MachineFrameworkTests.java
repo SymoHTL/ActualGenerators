@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -42,6 +43,7 @@ import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
+import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
@@ -52,6 +54,7 @@ import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -819,6 +822,14 @@ public final class MachineFrameworkTests {
             Map.entry("message.actualgenerators.build.rebuild", "two counts with no noun after them"),
             Map.entry("gui.actualgenerators.overview.channel.counts.tip", "two counts with no noun after them"),
             Map.entry("item.actualgenerators.config_card.pad.missing", "a count with no noun after it"),
+            Map.entry("item.actualgenerators.config_card.corner.too_big", "two counts, the second the server's limit"),
+            Map.entry("gui.actualgenerators.pad_area.short", "two counts, the noun after the second"),
+            Map.entry("gui.actualgenerators.pad_area.later", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.blocked", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.refused", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.passed", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.cost.carried", "a count with no noun after it"),
+            Map.entry("gui.actualgenerators.pad_area.cost.stored", "two counts with no noun after them"),
             Map.entry("gui.actualgenerators.spawn_count", "a count before \"per spawn\""),
             Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
@@ -1124,16 +1135,29 @@ public final class MachineFrameworkTests {
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_tag_entry", FilterMenu.tagEntryChrome(), filter.slots,
+        assertNothingOverlaps(helper, "filter_full", FilterMenu.fullChrome(), filter.slots,
+                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        assertNothingOverlaps(helper, "filter_list_entry", FilterMenu.listEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
+            assertNothingOverlaps(helper, "filter_terms of " + entry.kind().getSerializedName(), FilterTermsLayout.chrome(entry),
+                    filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        }
         NetworkPickerMenu picker = new NetworkPickerMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkPickerMenu.Snapshot.EMPTY, false);
-        assertNothingOverlaps(helper, "network_picker", NetworkPickerMenu.chrome(), picker.slots,
-                NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+        for (boolean searching : new boolean[]{false, true}) {
+            assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : ""),
+                    NetworkPickerMenu.chrome(searching), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+        }
         NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN, false,
-                NetworkOverview.EMPTY);
-        assertNothingOverlaps(helper, "network_overview", NetworkOverviewMenu.chrome(), overview.slots,
-                NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+                NetworkOverview.EMPTY, NetworkOverviewMenu.Tab.LIVE);
+        for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
+            for (boolean energy : new boolean[]{false, true}) {
+                assertNothingOverlaps(helper, "network_overview on " + tab + (energy ? " for energy" : ""),
+                        NetworkOverviewMenu.chrome(tab, energy), overview.slots, NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+            }
+        }
+        assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
         assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
                 RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
 
@@ -2374,6 +2398,14 @@ public final class MachineFrameworkTests {
                     if (!swapped.equals(refilled + " mB of minecraft:water")) {
                         wrong.add(entry.getId() + " swapped out of a wall came back carrying " + swapped + ", not " + refilled + " mB of water");
                     }
+                    player.getInventory().clearContent();
+                    player.setItemInHand(InteractionHand.MAIN_HAND, back.copy());
+                    LogicPadTests.rightClick(helper, player, spot, true);
+                    player.setShiftKeyDown(false);
+                    String again = describeTank(helper, spot);
+                    if (!helper.getBlockState(spot).is(block) || !again.equals(refilled + " mB of minecraft:water")) {
+                        wrong.add(entry.getId() + " swapped back into the wall holds " + again + ", not the " + refilled + " mB of water on the item");
+                    }
                 }
             }
             helper.setBlock(spot, Blocks.AIR);
@@ -2447,6 +2479,96 @@ public final class MachineFrameworkTests {
                 + " windows went wrong, every one in the log as [shift-click]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
+    }
+
+    /**
+     * A window whose block is gone closes, though another of the same block stands there again in
+     * the same tick (a block a machine or a builder's tool moved, or swapped for one of its kind):
+     * its slots are the old block's, and what goes into them goes nowhere.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyWindowClosesWithItsBlockThoughAnotherTakesItsPlace(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(WINDOW_SPOT.above(2))));
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> {
+            net.minecraft.world.inventory.AbstractContainerMenu menu = player.containerMenu;
+            if (!menu.stillValid(player)) {
+                wrong.add(name + " closes though its block stands");
+            }
+            // By the level: the helper's relativePos turns the place half round.
+            BlockPos at = entity.getBlockPos();
+            BlockState state = entity.getBlockState();
+            helper.getLevel().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            helper.getLevel().setBlock(at, state, Block.UPDATE_ALL);
+            if (!entity.isRemoved()) {
+                throw new GameTestAssertException("the rig: " + name + " still stands");
+            }
+            if (menu.stillValid(player)) {
+                wrong.add(name + " stays open on a block that is gone");
+            }
+            return 0;
+        });
+        helper.assertTrue(windows.size() > 20, "the walk opened the windows: " + windows.size());
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + windows.size() + " windows went wrong: "
+                + String.join(", ", wrong.subList(0, Math.min(8, wrong.size()))));
+        helper.succeed();
+    }
+
+    /**
+     * Every window is built by the client from what the packet that opens it carries, and by the time it arrives the
+     * block may be gone there, or never have been. A spectator's click opens the same window by the game's own way,
+     * which asks the block for its window and passes the block's own click by. Seen red with a client that threw
+     * without the block, and with the place written by the click alone.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyWindowIsBuiltByAClientThatHasNoSuchBlock(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(WINDOW_SPOT.above(2))));
+        List<String> wrong = new ArrayList<>();
+        List<String> windows = new ArrayList<>();
+        int[] watched = new int[1];
+        everyWindow(helper, player, windows, entity -> {
+        }, (entity, name) -> {
+            BlockPos at = entity.getBlockPos();
+            BlockState state = entity.getBlockState();
+            net.minecraft.world.inventory.AbstractContainerMenu clicked = player.containerMenu;
+            var click = new net.minecraft.network.RegistryFriendlyByteBuf(LogicPadTests.openedWith(player).copy(), helper.getLevel().registryAccess());
+            MenuProvider provider = state.getMenuProvider(helper.getLevel(), at);
+            net.minecraft.network.RegistryFriendlyByteBuf look = null;
+            net.minecraft.world.inventory.AbstractContainerMenu looked = null;
+            if (provider != null) {
+                player.openMenu(provider);
+                looked = player.containerMenu;
+                look = new net.minecraft.network.RegistryFriendlyByteBuf(LogicPadTests.openedWith(player).copy(), helper.getLevel().registryAccess());
+                watched[0]++;
+            }
+            helper.getLevel().setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            buildAtTheClient(player, clicked, click, name + " by a click", wrong);
+            if (look != null) {
+                buildAtTheClient(player, looked, look, name + " by a spectator", wrong);
+            }
+            return 0;
+        });
+        helper.assertTrue(windows.size() > 20 && watched[0] > 20, "the walk opened the windows: " + windows.size() + ", " + watched[0]);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " windows a client cannot build: "
+                + String.join(", ", wrong.subList(0, Math.min(6, wrong.size()))));
+        helper.succeed();
+    }
+
+    /** What the client makes of the opening packet: a window with as many slots as the server's. */
+    private static void buildAtTheClient(ServerPlayer player, net.minecraft.world.inventory.AbstractContainerMenu opened,
+                                         net.minecraft.network.RegistryFriendlyByteBuf packet, String name, List<String> wrong) {
+        try {
+            var built = opened.getType().create(opened.containerId, player.getInventory(), packet);
+            if (built.slots.size() != opened.slots.size() || packet.isReadable()) {
+                wrong.add(name + " (" + built.slots.size() + " slots of " + opened.slots.size() + ", " + packet.readableBytes() + " bytes left)");
+            }
+        } catch (RuntimeException e) {
+            wrong.add(name + " (" + e + ")");
+        }
     }
 
     /**
@@ -2942,6 +3064,9 @@ public final class MachineFrameworkTests {
         for (RelativeSide side : RelativeSide.values()) {
             MachineLayout.Box face = WindowText.face(panel, side);
             cells.add(face);
+            if (!face.grow(-2).holds(WindowText.facePicture(panel, side))) {
+                failures.putIfAbsent(name + " picture " + side, name + ": the block's picture hides the colour of the face " + side);
+            }
             for (boolean blocked : new boolean[] {true, false}) {
                 words(language, failures, measured, face).fitsAsWritten(name + ", the face " + side,
                         WindowText.faceLetter(panel, side, blocked));
@@ -3083,6 +3208,19 @@ public final class MachineFrameworkTests {
                 wrong)) {
             seen.merge("the coupler's switch", 1, Integer::sum);
         }
+        // On a pad's row in the overview, a box made for its row and no field.
+        if (pictureFits("network_overview", NetworkOverviewMenu.openButton(0), NetworkOverviewMenu.openIcon(), wrong)) {
+            seen.merge("the overview's open button", 1, Integer::sum);
+        }
+        // The switch in the window of a Config Card's box: one picture for on, one for off.
+        for (boolean also : new boolean[]{false, true}) {
+            if (pictureFits("pad_area", PadAreaMenu.ALSO_BUTTON, PadAreaMenu.alsoIcon(also), wrong)) {
+                seen.merge(PadAreaMenu.ALSO_BUTTON.name(), 1, Integer::sum);
+            }
+        }
+        if (PadAreaMenu.alsoIcon(false) == PadAreaMenu.alsoIcon(true)) {
+            wrong.add("pad_area wears one picture for on and off");
+        }
         // The buttons of a tool's window, and the pictures of one window are no two alike.
         for (var gear : ModItems.gear()) {
             String name = gear.getId().getPath();
@@ -3183,6 +3321,61 @@ public final class MachineFrameworkTests {
                 }
             }
         }
+    }
+
+    /**
+     * The side panel names the block at every face, whichever way the machine looks, so that a
+     * player sees what each side is set against. Every window with a side panel, the machine turned
+     * all four ways between a different block on each side: each face answers with the block that
+     * stands there, and with nothing where air or water does. That the screen draws the answer is
+     * client code and not seen here.
+     */
+    @GameTest(template = EMPTY)
+    public static void everySidePanelKnowsTheBlockAtEachFace(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        Map<Direction, Block> round = Map.of(Direction.NORTH, Blocks.GOLD_BLOCK, Direction.SOUTH, Blocks.BARREL,
+                Direction.EAST, Blocks.FURNACE, Direction.WEST, Blocks.GLASS, Direction.UP, Blocks.CHEST);
+        List<String> wrong = new ArrayList<>();
+        List<String> panels = new ArrayList<>();
+        everyWindow(helper, player, new ArrayList<>(), entity -> round.forEach((towards, block) ->
+                helper.setBlock(WINDOW_SPOT.relative(towards), block)), (entity, name) -> {
+            if (!(player.containerMenu instanceof MachineMenu<?> menu) || !menu.hasSideConfig()) {
+                return 0;
+            }
+            panels.add(name);
+            for (Direction looks : Direction.Plane.HORIZONTAL) {
+                if (entity.getBlockState().hasProperty(MachineBlock.FACING)) {
+                    helper.setBlock(WINDOW_SPOT, entity.getBlockState().setValue(MachineBlock.FACING, looks));
+                }
+                round.forEach((towards, block) -> helper.setBlock(WINDOW_SPOT.relative(towards), block));
+                Direction front = ((MachineBlockEntity) entity).facing();
+                for (RelativeSide side : RelativeSide.values()) {
+                    Direction towards = side.toDirection(front);
+                    ItemStack said = menu.neighbour(side);
+                    net.minecraft.world.item.Item there = helper.getBlockState(WINDOW_SPOT.relative(towards)).getBlock().asItem();
+                    if (!said.is(there) && !(said.isEmpty() && there == Items.AIR)) {
+                        wrong.add(name + " looking " + front + ": its " + side + " face says " + said + " where " + there + " stands");
+                    }
+                }
+                helper.setBlock(WINDOW_SPOT.above(), Blocks.AIR);
+                helper.setBlock(WINDOW_SPOT.north(), Blocks.WATER);
+                for (Direction bare : List.of(Direction.UP, Direction.NORTH)) {
+                    ItemStack said = menu.neighbour(RelativeSide.fromDirection(front, bare));
+                    if (!said.isEmpty()) {
+                        wrong.add(name + " looking " + front + ": it says " + said + " where no block stands");
+                    }
+                }
+            }
+            return 0;
+        });
+        round.keySet().forEach(towards -> helper.setBlock(WINDOW_SPOT.relative(towards), Blocks.AIR));
+        for (String line : wrong) {
+            ActualGenerators.LOGGER.info("[neighbour] {}", line);
+        }
+        helper.assertTrue(panels.size() > 20, "the walk found the windows with a side panel: " + panels);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " faces name the wrong block, every one in the log as [neighbour]; the first: "
+                + (wrong.isEmpty() ? "" : wrong.get(0)));
+        helper.succeed();
     }
 
     private static boolean isSquareButton(MachineLayout.Box box) {
@@ -3324,6 +3517,8 @@ public final class MachineFrameworkTests {
             if (entity != null) {
                 before.accept(entity);
             }
+            // A block that opens nothing would be walked with the window of the one before it.
+            player.closeContainer();
             LogicPadTests.rightClick(helper, player, spot, false);
             if (player.containerMenu != player.inventoryMenu && entity != null) {
                 String name = entry.getId().getPath();
@@ -3335,6 +3530,7 @@ public final class MachineFrameworkTests {
 
         // A pad's window: a pad on a barrel, opened from above, the way a player opens it.
         BlockPos padAt = spot.above();
+        helper.setBlock(padAt, Blocks.AIR);
         helper.setBlock(spot, Blocks.BARREL);
         LogicPadTests.placePad(helper, player, spot, Direction.UP);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);

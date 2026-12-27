@@ -106,9 +106,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected static final int ARROW_Y = MachineLayout.PROGRESS_ARROW.y();
     protected static final int ARROW_WIDTH = MachineLayout.PROGRESS_ARROW.width();
     protected static final int ARROW_HEIGHT = MachineLayout.PROGRESS_ARROW.height();
-    private static final int ARROW_SPRITE_U = 176;
-    private static final int ARROW_TRACK_U = 200;
-    private static final int ARROW_SPRITE_V = 0;
 
     // Side configuration panel, drawn beside the window where the menu's sidePanel() says.
     private static final int PANEL_WIDTH = MachineLayout.SIDE_PANEL.width();
@@ -124,7 +121,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     private static final float OVERLAY_Z = 300.0F;
     private static final int FACE_SIZE = WindowText.FACE;
 
+    /** How often the blocks round the machine are looked at again while the side panel is out, in ticks. */
+    private static final int NEIGHBOUR_TICKS = 10;
+
     private boolean sideConfigOpen;
+    /** What stands at each face, by {@link RelativeSide#ordinal()}; read a few times a second, never a frame. */
+    private final ItemStack[] neighbours = new ItemStack[RelativeSide.values().length];
+    private int neighbourTicks;
     private TransferKind selectedKind = TransferKind.ITEM;
     /**
      * Whether the upgrade panel was out in the last machine window: a player who works with it
@@ -153,6 +156,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
     protected MachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         sideConfigOpen = menu.sidePanelOpenAtStart();
+        java.util.Arrays.fill(neighbours, ItemStack.EMPTY);
         menu.setUpgradesOpen(upgradesRemembered);
         this.imageWidth = MachineLayout.WIDTH;
         this.imageHeight = menu.windowHeight();
@@ -176,7 +180,6 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      */
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);
@@ -597,13 +600,7 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
      * put it in the same place, so a player learns it once.
      */
     protected void renderProgressArrow(GuiGraphics graphics, double fraction) {
-        graphics.blit(texture(), leftPos + ARROW_X, topPos + ARROW_Y,
-                ARROW_TRACK_U, ARROW_SPRITE_V, ARROW_WIDTH, ARROW_HEIGHT);
-        int filled = (int) (ARROW_WIDTH * Math.clamp(fraction, 0.0, 1.0));
-        if (filled > 0) {
-            graphics.blit(texture(), leftPos + ARROW_X, topPos + ARROW_Y,
-                    ARROW_SPRITE_U, ARROW_SPRITE_V, filled, ARROW_HEIGHT);
-        }
+        Chrome.progress(graphics, leftPos, topPos, MachineLayout.PROGRESS_ARROW, fraction);
     }
 
     /**
@@ -742,6 +739,29 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
         return sideConfigOpen && menu.hasSideConfig();
     }
 
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (!isSidePanelOpen()) {
+            // Looked at the moment the panel comes out, not half a second later.
+            neighbourTicks = 0;
+        } else if (neighbourTicks-- <= 0) {
+            neighbourTicks = NEIGHBOUR_TICKS;
+            for (RelativeSide side : RelativeSide.all()) {
+                neighbours[side.ordinal()] = menu.neighbour(side);
+            }
+        }
+    }
+
+    private static void drawNeighbour(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        float scale = WindowText.FACE_PICTURE / 16.0F;
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.renderItem(stack, 0, 0);
+        graphics.pose().popPose();
+    }
+
     private void renderSideConfigPanel(GuiGraphics graphics, int mouseX, int mouseY) {
         int x = panelLeft();
         int y = panelTop();
@@ -776,7 +796,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
             } else {
                 fillMode(graphics, faceX + 1, faceY + 1, faceX + FACE_SIZE - 2, faceY + FACE_SIZE - 2, mode);
             }
-            Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.faceLetter(panel, side, blocked));
+            ItemStack neighbour = blocked ? ItemStack.EMPTY : neighbours[side.ordinal()];
+            if (neighbour.isEmpty()) {
+                Chrome.drawLine(graphics, font, leftPos, topPos, WindowText.faceLetter(panel, side, blocked));
+            } else {
+                MachineLayout.Box picture = WindowText.facePicture(panel, side);
+                drawNeighbour(graphics, neighbour, leftPos + picture.x(), topPos + picture.y());
+            }
 
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, cell)) {
                 if (!blocked) {
@@ -784,9 +810,13 @@ public abstract class MachineScreen<M extends MachineMenu<?>> extends AbstractCo
                 }
                 Component sideName = Component.translatable(
                         "gui.actualgenerators.side." + side.name().toLowerCase(java.util.Locale.ROOT));
-                graphics.renderComponentTooltip(font, blocked
+                List<Component> lines = blocked
                         ? List.of(sideName, Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY))
-                        : Chrome.cycleTooltip(sideName, menu.sideChoices(), mode, MachineScreen::modeName), mouseX, mouseY);
+                        : Chrome.cycleTooltip(sideName, menu.sideChoices(), mode, MachineScreen::modeName);
+                if (!neighbour.isEmpty()) {
+                    lines.add(1, neighbour.getHoverName().copy().withStyle(ChatFormatting.GRAY));
+                }
+                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
             }
         }
 

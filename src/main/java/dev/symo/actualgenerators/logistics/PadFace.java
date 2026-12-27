@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModTags;
 import net.minecraft.core.BlockPos;
@@ -25,6 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
@@ -237,6 +239,8 @@ public class PadFace {
     private @Nullable BlockCapabilityCache<IFluidHandler, @Nullable Direction> fluidTarget;
     private @Nullable BlockCapabilityCache<IEnergyStorage, @Nullable Direction> energyTarget;
     private @Nullable Supplier<@Nullable ChemicalStore> chemicalTarget;
+    private @Nullable Supplier<@Nullable SystemStore> systemTarget;
+    private @Nullable SystemViews systemViews;
 
     /**
      * The block this pad was last seen on, and whether a block it stood on ever had anything
@@ -330,7 +334,64 @@ public class PadFace {
         return hostPos().relative(direction);
     }
 
+    /**
+     * What this pad puts items into: the slots of the block behind its face, or the whole system
+     * where that block is a way into one ({@link SystemStores}).
+     */
     public @Nullable IItemHandler targetItems() {
+        SystemViews system = system();
+        return system == null ? blockItems() : seen(system.itemsIn());
+    }
+
+    /** As {@link #targetItems}, with a slot for every part a pattern can have. */
+    @Nullable IItemHandler targetItemsForAPattern() {
+        SystemViews system = system();
+        return system == null ? blockItems() : seen(system.itemsForAPattern());
+    }
+
+    /**
+     */
+    @Nullable IItemHandler sourceItems(int channel) {
+        SystemViews system = system();
+        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.ITEM));
+        return filter == null || !filter.namesItemsForOut() || isEverybodys()
+                ? blockItems() : seen(system.itemsOut(channel, filter));
+    }
+
+    private boolean isEverybodys() {
+        return level() instanceof ServerLevel serverLevel
+                && LinkNetworkManager.get(serverLevel.getServer()).sharing(networkId) == Sharing.PUBLIC;
+    }
+
+    /** The system the block behind this face is a way into, as this pad's sends see it; null for any other block. */
+    private @Nullable SystemViews system() {
+        if (!SystemStores.present() || !(level() instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        if (systemTarget == null) {
+            systemTarget = SystemStores.behind(serverLevel, targetPos(), direction.getOpposite());
+        }
+        SystemStore now = systemTarget.get();
+        if (now == null) {
+            systemViews = null;
+        } else if (systemViews == null || systemViews.system() != now) {
+            systemViews = new SystemViews(now);
+        }
+        return systemViews;
+    }
+
+    /** Whether this is still the pad on its face of its block. */
+    boolean stands() {
+        return !host.isRemoved() && host.face(direction) == this;
+    }
+
+    /** The system behind this face, or null for a block that is no way into one. */
+    @Nullable SystemStore targetSystem() {
+        SystemViews system = system();
+        return system == null ? null : system.system();
+    }
+
+    private @Nullable IItemHandler blockItems() {
         if (!(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
@@ -341,7 +402,27 @@ public class PadFace {
         return seen(itemTarget.getCapability());
     }
 
+    /** {@link #targetItems} for fluids. */
     public @Nullable IFluidHandler targetFluids() {
+        SystemViews system = system();
+        return system == null ? blockFluids() : seen(system.fluidsIn());
+    }
+
+    /** {@link #targetItemsForAPattern} for fluids. */
+    @Nullable IFluidHandler targetFluidsForAPattern() {
+        SystemViews system = system();
+        return system == null ? blockFluids() : seen(system.fluidsForAPattern());
+    }
+
+    /** {@link #sourceItems} for fluids. */
+    @Nullable IFluidHandler sourceFluids(int channel) {
+        SystemViews system = system();
+        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.FLUID));
+        return filter == null || !filter.namesFluidsForOut() || isEverybodys()
+                ? blockFluids() : seen(system.fluidsOut(channel, filter));
+    }
+
+    private @Nullable IFluidHandler blockFluids() {
         if (!(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
@@ -363,8 +444,26 @@ public class PadFace {
         return seen(energyTarget.getCapability());
     }
 
-    /** The chemicals of the block behind this face; null for a block without any, and in a game without a mod that has them. */
+    /** {@link #targetItems} for chemicals; null for a block without any, and in a game without a mod that has them. */
     public @Nullable ChemicalStore targetChemicals() {
+        SystemViews system = systemWithChemicals();
+        return system == null ? blockChemicals() : seen(system.chemicalsIn());
+    }
+
+    /** {@link #sourceItems} for chemicals. */
+    @Nullable ChemicalStore sourceChemicals(int channel) {
+        SystemViews system = systemWithChemicals();
+        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.CHEMICAL));
+        return filter == null || !filter.namesChemicalsForOut() || isEverybodys()
+                ? blockChemicals() : seen(system.chemicalsOut(channel, filter));
+    }
+
+    private @Nullable SystemViews systemWithChemicals() {
+        SystemViews system = Chemicals.present() ? system() : null;
+        return system != null && system.system().keepsChemicals() ? system : null;
+    }
+
+    private @Nullable ChemicalStore blockChemicals() {
         if (!Chemicals.present() || !(level() instanceof ServerLevel serverLevel)) {
             return null;
         }
@@ -379,6 +478,8 @@ public class PadFace {
         fluidTarget = null;
         energyTarget = null;
         chemicalTarget = null;
+        systemTarget = null;
+        systemViews = null;
     }
 
     // ------------------------------------------------------------------ the block it stands on
@@ -410,6 +511,15 @@ public class PadFace {
             hostBlock = serverLevel.getBlockState(targetPos()).getBlock();
             offersAnything();
         }
+    }
+
+    /** The block it is on, for whoever only looks: while that chunk is away the one it was last seen on, and nothing loads it. */
+    Block standsOn() {
+        Level level = level();
+        if (level != null && level.isLoaded(targetPos())) {
+            return level.getBlockState(targetPos()).getBlock();
+        }
+        return hostBlock == null ? Blocks.AIR : hostBlock;
     }
 
     /** Whether this is another block than the one the pad was last seen on. */
@@ -472,6 +582,12 @@ public class PadFace {
                 : null;
     }
 
+    /** Where what this pad's pushes carry is written down, while somebody has its network's overview open; null otherwise. */
+    @Nullable NetworkTraffic traffic() {
+        LinkNetworkManager manager = manager();
+        return manager == null ? null : manager.traffic(networkId);
+    }
+
     /**
      * Whether something pushed into the pad may leave through a channel: the link's PU switch is
      * on and Push's redstone mode allows. PU is its own switch because EX is the timed pull, and a hopper
@@ -502,8 +618,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ITEM, simulate);
                 if (!receivers.isEmpty()) {
+                    int before = remaining.getCount();
                     remaining = LinkTransfer.pushItems(link, link.distribution(), remaining,
                             receivers, channel, simulate);
+                    NetworkTraffic traffic = simulate ? null : traffic();
+                    if (traffic != null) {
+                        traffic.item(channel, stack, before - remaining.getCount());
+                    }
                     // A promise is one channel's: the next may lead to the same block, and its room is there once.
                     if (simulate && remaining.getCount() < stack.getCount()) {
                         break;
@@ -574,8 +695,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.FLUID, action.simulate());
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushFluid(link, link.distribution(),
+                    int went = LinkTransfer.pushFluid(link, link.distribution(),
                             fluid.copyWithAmount(fluid.getAmount() - carried), receivers, channel, action);
+                    NetworkTraffic traffic = action.simulate() ? null : traffic();
+                    if (traffic != null) {
+                        traffic.fluid(channel, fluid, went);
+                    }
+                    carried += went;
                     if (action.simulate() && carried > 0) {
                         break;
                     }
@@ -603,8 +729,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.CHEMICAL, simulate);
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushChemical(link, link.distribution(), chemical, amount - carried,
+                    long went = LinkTransfer.pushChemical(link, link.distribution(), chemical, amount - carried,
                             receivers, channel, simulate);
+                    NetworkTraffic traffic = simulate ? null : traffic();
+                    if (traffic != null) {
+                        traffic.chemical(channel, chemical, went);
+                    }
+                    carried += went;
                     if (simulate && carried > 0) {
                         break;
                     }
@@ -632,8 +763,13 @@ public class PadFace {
                 }
                 List<PadFace> receivers = manager.receiversFor(this, channel, TransferKind.ENERGY, simulate);
                 if (!receivers.isEmpty()) {
-                    carried += LinkTransfer.pushEnergy(link.distribution(), amount - carried,
+                    int went = LinkTransfer.pushEnergy(link.distribution(), amount - carried,
                             receivers, simulate);
+                    NetworkTraffic traffic = simulate ? null : traffic();
+                    if (traffic != null) {
+                        traffic.energy(channel, went);
+                    }
+                    carried += went;
                     if (simulate && carried > 0) {
                         break;
                     }
@@ -688,30 +824,39 @@ public class PadFace {
         PadChannel link = link(channel, TransferKind.REDSTONE);
         BlockPos target = targetPos();
         return switch (link.signalSource()) {
-            case SIGNAL -> host.whileMuted(() -> level.getBestNeighborSignal(hostPos()));
+            case SIGNAL -> host.powerHere(level);
             case COMPARATOR -> {
+                if (!level.isLoaded(target)) {
+                    yield 0;
+                }
                 BlockState state = level.getBlockState(target);
                 yield state.hasAnalogOutputSignal() ? state.getAnalogOutputSignal(level, target) : 0;
             }
-            case STOCK -> stockLevel(link);
+            case STOCK -> stockLevel(channel, link);
         };
     }
 
     /** A comparator's arithmetic over what the link's filter lets through: full at the link's number, one at the first. */
-    private int stockLevel(PadChannel link) {
-        IItemHandler handler = targetItems();
-        if (handler == null) {
-            return 0;
-        }
+    private int stockLevel(int channel, PadChannel link) {
         ItemStack filter = link.filter();
+        int full = link.keepAmount();
+        SystemViews system = system();
         long count = 0;
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (!stack.isEmpty() && FilterItem.allowsItem(filter, stack, true) && FilterItem.allowsItem(filter, stack, false)) {
-                count += stack.getCount();
+        if (system != null && FilterItem.contents(filter).namesItemsForOut() && !isEverybodys()) {
+            count = system.holdsOf(channel, FilterItem.contents(filter), Math.max(full, 1));
+        } else {
+            IItemHandler handler = blockItems();
+            if (handler == null) {
+                return 0;
+            }
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                ItemStack stack = handler.getStackInSlot(slot);
+                if (!stack.isEmpty() && isRead(FilterItem.itemRule(filter, stack, PadAction.IN), slot)
+                        && isRead(FilterItem.itemRule(filter, stack, PadAction.OUT), slot)) {
+                    count += stack.getCount();
+                }
             }
         }
-        int full = link.keepAmount();
         if (count <= 0) {
             return 0;
         }
@@ -719,6 +864,10 @@ public class PadFace {
             return 15;
         }
         return 1 + (int) (14 * count / full);
+    }
+
+    private static boolean isRead(FilterRule rule, int slot) {
+        return rule.passes() && rule.slot(slot);
     }
 
     /** Whether a redstone link here reads what the block holds, so a change in that is worth a look. */
@@ -809,11 +958,25 @@ public class PadFace {
         return powered;
     }
 
+    /**
+     * Only a link that minds the signal is news to the network, and only on its own channel: a
+     * redstone clock beside a pad would otherwise have the whole network sorted again at every beat.
+     */
     void setPowered(boolean powered) {
-        if (this.powered != powered) {
-            this.powered = powered;
-            // Who may run changed with it.
-            padChanged();
+        if (this.powered == powered) {
+            return;
+        }
+        this.powered = powered;
+        if (networkId == null || !(level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        LinkNetworkManager manager = LinkNetworkManager.get(serverLevel.getServer());
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                if (link.mindsRedstone()) {
+                    manager.linkRuns(networkId, link.index(), link.kind());
+                }
+            }
         }
     }
 
@@ -988,9 +1151,13 @@ public class PadFace {
         }
     }
 
-    /** The save, with what the pad looks like beside it: what a client is sent. */
+    /**
+     * What a client is sent: the save, with what the pad looks like beside it and without its Filters. Sixty-four full ones a
+     * pad are more than a client can read of one block ({@link ClientTag}), nothing it draws asks for them, and an open window is
+     * told of its slots by itself.
+     */
     CompoundTag saveForClients(HolderLookup.Provider registries) {
-        CompoundTag tag = save(registries);
+        CompoundTag tag = saveWithoutFilters(registries);
         tag.putLong(KEY_LOOK, PadLook.of(this).packed());
         return tag;
     }
@@ -1087,6 +1254,12 @@ public class PadFace {
     // ------------------------------------------------------------------ persistence
 
     public CompoundTag save(HolderLookup.Provider registries) {
+        CompoundTag tag = saveWithoutFilters(registries);
+        tag.put(KEY_FILTERS, filters.serializeNBT(registries));
+        return tag;
+    }
+
+    private CompoundTag saveWithoutFilters(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
         tag.putByte(KEY_FACE, (byte) direction.get3DDataValue());
         if (placer != null) {
@@ -1135,7 +1308,6 @@ public class PadFace {
         }
         tag.put(KEY_CHANNELS, list);
         tag.put(KEY_UPGRADES, upgrades.serializeNBT(registries));
-        tag.put(KEY_FILTERS, filters.serializeNBT(registries));
         return tag;
     }
 

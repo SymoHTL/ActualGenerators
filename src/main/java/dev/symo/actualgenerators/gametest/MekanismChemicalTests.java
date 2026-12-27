@@ -66,14 +66,14 @@ public final class MekanismChemicalTests {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final String PLATFORM = "platform";
     private static final String ARENA = "arena";
-    private static final ResourceLocation HYDROGEN = ResourceLocation.parse("mekanism:hydrogen");
+    static final ResourceLocation HYDROGEN = ResourceLocation.parse("mekanism:hydrogen");
     private static final ResourceLocation OXYGEN = ResourceLocation.parse("mekanism:oxygen");
     /** The infuse type a redstone dust is ten millibuckets of. */
     private static final ResourceLocation REDSTONE = ResourceLocation.parse("mekanism:redstone");
     private static final ResourceLocation GASEOUS = ResourceLocation.parse("mekanism:gaseous");
     private static final String TANK = "mekanism:basic_chemical_tank";
     /** Four buckets, well inside a basic tank. */
-    private static final long FILL = 4_000;
+    static final long FILL = 4_000;
 
     private MekanismChemicalTests() {
     }
@@ -271,13 +271,13 @@ public final class MekanismChemicalTests {
 
     // ------------------------------------------------------------------ the rig
 
-    private static void tank(GameTestHelper helper, BlockPos pos, Direction front) {
+    static void tank(GameTestHelper helper, BlockPos pos, Direction front) {
         place(helper, pos, TANK, front);
         LogicPadTests.pad(helper, pos.south(), Direction.NORTH);
     }
 
     /** Four buckets into a tank through a face that takes, a call at a time as a tube would. */
-    private static void fill(GameTestHelper helper, BlockPos pos, Direction side, ResourceLocation chemical) {
+    static void fill(GameTestHelper helper, BlockPos pos, Direction side, ResourceLocation chemical) {
         ChemicalStore in = Chemicals.behind(helper.getLevel(), helper.absolutePos(pos), side).get();
         helper.assertTrue(in != null, "the rig: the tank at " + pos + " answers for chemicals on its " + side);
         long left = FILL;
@@ -287,7 +287,7 @@ public final class MekanismChemicalTests {
         helper.assertValueEqual(left, 0L, "the rig: what of the " + FILL + " mB did not fit");
     }
 
-    private static long held(GameTestHelper helper, BlockPos pos, ResourceLocation chemical) {
+    static long held(GameTestHelper helper, BlockPos pos, ResourceLocation chemical) {
         ChemicalStore store = Chemicals.at(helper.getLevel(), helper.absolutePos(pos), Direction.NORTH);
         long found = 0;
         for (int tank = 0; store != null && tank < store.tanks(); tank++) {

@@ -1,56 +1,51 @@
 package dev.symo.actualgenerators.gametest;
 
-import dev.symo.actualgenerators.logistics.PadAction;
-import java.util.HashMap;
-import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.world.level.block.RedStoneWireBlock;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import dev.symo.actualgenerators.registry.ModDataComponents;
-import dev.symo.actualgenerators.item.ConfigCardItem;
-import dev.symo.actualgenerators.logistics.PadSnapshot;
-import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.level.block.ButtonBlock;
-import com.mojang.authlib.GameProfile;
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.logistics.AmountExpression;
+import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.menu.PadWindowText;
-import dev.symo.actualgenerators.item.TierUpgradeItem;
-import net.minecraft.core.registries.BuiltInRegistries;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
-import dev.symo.actualgenerators.logistics.AmountExpression;
-import dev.symo.actualgenerators.logistics.ChannelSettings;
-import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.network.ModNetwork;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -61,8 +56,11 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ClientInformation;
@@ -72,35 +70,41 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -1463,7 +1467,7 @@ public final class LogicPadTests {
         ServerPlayer op = testPlayer(helper, "ag-op", 2);
         helper.assertTrue(manager.isOwner(mine, op) && manager.canAccess(mine, op), "an operator runs every network");
         helper.assertTrue(manager.summaries(op).stream().anyMatch(summary -> summary.id().equals(mine)), "and sees every one");
-        helper.assertTrue(!manager.setShared(mine, guest, true) && !manager.isShared(mine), "a guest cannot open it up");
+        helper.assertTrue(!manager.share(mine, guest, Sharing.PUBLIC) && manager.sharing(mine) == Sharing.PRIVATE, "a guest cannot open it up");
         helper.assertTrue(!manager.invite(mine, guest, guest.getUUID(), "ag-guest"), "nor let themselves in");
         helper.assertTrue(!manager.invite(mine, owner, owner.getUUID(), "ag-owner"), "and the owner needs no letting in");
 
@@ -1471,7 +1475,7 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         List<LinkNetworkManager.Summary> theirs = manager.summaries(owner);
         NetworkPickerMenu forged = new NetworkPickerMenu(1, guest.getInventory(), helper.absolutePos(SOURCE_PAD),
-                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty()), false);
+                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(), false), false);
         for (int index = 0; index < theirs.size(); index++) {
             if (theirs.get(index).id().equals(mine)) {
                 helper.assertTrue(!forged.clickMenuButton(guest, NetworkPickerMenu.BUTTON_PICK_BASE + index),
@@ -1538,8 +1542,8 @@ public final class LogicPadTests {
         helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "a pad nobody placed stays on regardless");
 
         // Public: anyone.
-        helper.assertTrue(manager.setShared(mine, owner, true) && manager.canAccess(mine, guest), "shared, the guest is in again");
-        helper.assertTrue(manager.summaries(guest).stream().anyMatch(summary -> summary.id().equals(mine) && summary.access().shared()),
+        helper.assertTrue(manager.share(mine, owner, Sharing.PUBLIC) && manager.canAccess(mine, guest), "shared, the guest is in again");
+        helper.assertTrue(manager.summaries(guest).stream().anyMatch(summary -> summary.id().equals(mine) && summary.access().sharing() == Sharing.PUBLIC),
                 "and the picker says so");
         helper.succeed();
     }
@@ -2024,14 +2028,14 @@ public final class LogicPadTests {
         ItemStack cobble = new ItemStack(Items.COBBLESTONE);
         ItemStack dirt = new ItemStack(Items.DIRT);
 
-        helper.assertTrue(white.allowsItem(cobble, true) && white.allowsItem(dirt, true), "no filter: anything passes");
+        helper.assertTrue(white.allowsItem(cobble, PadAction.IN) && white.allowsItem(dirt, PadAction.IN), "no filter: anything passes");
 
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, FilterContents.EMPTY.add(FilterContents.Entry.ofItem(cobble)));
         pad.filterHandler().setStackInSlot(0, filter);
-        helper.assertTrue(white.allowsItem(cobble, true), "a filter in white's slot passes what it lists");
-        helper.assertTrue(!white.allowsItem(dirt, true), "and stops the rest");
-        helper.assertTrue(pad.link(1, TransferKind.ITEM).allowsItem(dirt, true),
+        helper.assertTrue(white.allowsItem(cobble, PadAction.IN), "a filter in white's slot passes what it lists");
+        helper.assertTrue(!white.allowsItem(dirt, PadAction.IN), "and stops the rest");
+        helper.assertTrue(pad.link(1, TransferKind.ITEM).allowsItem(dirt, PadAction.IN),
                 "while the next channel, with no filter of its own, still passes anything");
         helper.assertTrue(!pad.filterHandler().isItemValid(0, cobble), "and the slot takes nothing but a Filter");
 
@@ -2917,21 +2921,21 @@ public final class LogicPadTests {
     public static void aTagOrModEntryPassesEverythingItStandsFor(GameTestHelper helper) {
         ItemStack iron = new ItemStack(Items.IRON_INGOT);
         FilterContents byTag = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(iron).withTag(Tags.Items.INGOTS.location())
-                .withDirections(true, false));
-        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.GOLD_INGOT), true), "#c:ingots passes a gold ingot");
-        helper.assertTrue(!byTag.allowsItem(new ItemStack(Items.COBBLESTONE), true), "and stops cobblestone");
-        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.COBBLESTONE), false),
+                .withDirections(true, false, false));
+        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.GOLD_INGOT), PadAction.IN), "#c:ingots passes a gold ingot");
+        helper.assertTrue(!byTag.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.IN), "and stops cobblestone");
+        helper.assertTrue(byTag.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.OUT),
                 "on the receiving list only: the sending list is still blank");
 
         FilterContents byMod = FilterContents.EMPTY.add(FilterContents.Entry.ofItem(iron).withMod("minecraft"));
-        helper.assertTrue(byMod.allowsItem(new ItemStack(Items.COBBLESTONE), true), "a minecraft entry passes cobblestone");
-        helper.assertTrue(!byMod.allowsItem(ModItems.MACHINE_CASING.toStack(), true), "and stops a Machine Casing");
+        helper.assertTrue(byMod.allowsItem(new ItemStack(Items.COBBLESTONE), PadAction.IN), "a minecraft entry passes cobblestone");
+        helper.assertTrue(!byMod.allowsItem(ModItems.MACHINE_CASING.toStack(), PadAction.IN), "and stops a Machine Casing");
 
         FluidStack water = new FluidStack(Fluids.WATER, 1000);
         FilterContents fluids = FilterContents.EMPTY.add(FilterContents.Entry.ofFluid(water).withTag(Tags.Fluids.WATER.location()));
-        helper.assertTrue(fluids.allowsFluid(water, true), "a fluid tag entry reads the fluid's tags");
-        helper.assertTrue(!fluids.allowsFluid(new FluidStack(Fluids.LAVA, 1000), true), "and stops lava");
-        helper.assertTrue(fluids.allowsItem(new ItemStack(Items.WATER_BUCKET), true),
+        helper.assertTrue(fluids.allowsFluid(water, PadAction.IN), "a fluid tag entry reads the fluid's tags");
+        helper.assertTrue(!fluids.allowsFluid(new FluidStack(Fluids.LAVA, 1000), PadAction.IN), "and stops lava");
+        helper.assertTrue(fluids.allowsItem(new ItemStack(Items.WATER_BUCKET), PadAction.IN),
                 "while the item list, with nothing on it, still passes the bucket");
 
         FilterContents.Entry named = FilterContents.Entry.ofItem(iron).withMatchComponents(true).withTag(Tags.Items.INGOTS.location());
@@ -3295,26 +3299,29 @@ public final class LogicPadTests {
 
         NetworkOverview overview = manager.overview(network);
         helper.assertTrue(overview != null, "a network has an overview");
-        helper.assertValueEqual(overview.pads().size(), 2, "both pads are on it");
-        NetworkOverview.Pad source = overview.pads().get(0);
+        helper.assertValueEqual(overview.pads(), 2, "both pads are on it");
+        List<NetworkOverview.Pad> pads = manager.pads(network).stream().map(ref -> manager.overviewPad(network, ref)).toList();
+        NetworkOverview.Pad source = pads.get(0);
         helper.assertTrue(source.at().pos().equals(helper.absolutePos(SOURCE_PAD)) && source.face() == Direction.NORTH,
                 "a pad is its position and its face");
         helper.assertValueEqual(source.label(), "in", "and its label");
-        helper.assertTrue(source.loaded() && source.inReach() && source.reach().range() > 0, "loaded, in reach, with a reach");
+        helper.assertTrue(source.loaded() && source.inReach() && overview.reach().range() > 0, "loaded, in reach, with a reach");
+        helper.assertTrue(source.host() == Blocks.BARREL, "and it says what it is on");
         helper.assertValueEqual(source.links().size(), 1, "one link switched on");
         NetworkOverview.Link link = source.links().get(0);
         helper.assertTrue(link.channel() == ITEMS && link.kind() == TransferKind.ITEM && link.send() && !link.receive() && !link.push(),
                 "white items, sending");
-        helper.assertTrue(overview.pads().get(1).links().get(0).receive(), "and the far one receives");
-        helper.assertValueEqual(overview.injectors().size(), 1, "the injector is listed");
-        NetworkOverview.Injector injector = overview.injectors().get(0);
+        helper.assertTrue(pads.get(1).links().get(0).receive(), "and the far one receives");
+        helper.assertValueEqual(overview.injectors(), 1, "the injector is counted");
+        helper.assertValueEqual(manager.overviewInjectors(network).size(), 1, "and listed");
+        NetworkOverview.Injector injector = manager.overviewInjectors(network).get(0);
         helper.assertTrue(injector.loaded() && injector.stored() == injector.capacity() && injector.capacity() > 0,
                 "with what it holds, which is everything");
         helper.assertValueEqual(overview.channels().size(), 1, "one channel carries something");
         NetworkOverview.Channel white = overview.channels().get(0);
         helper.assertTrue(white.channel() == ITEMS && white.carries(TransferKind.ITEM) && !white.carries(TransferKind.ENERGY),
                 "white carries items and nothing else");
-        helper.assertTrue(white.senders() == 1 && white.receivers() == 1, "one sender, one receiver");
+        helper.assertValueEqual(white.users(pads), new NetworkOverview.Users(1, 1), "one sender, one receiver");
         helper.assertTrue(manager.overview(UUID.randomUUID()) == null, "and a network that is not there has none");
 
         // Through the picker: the tool on a third, unlinked pad, the eye on our network's row.
@@ -3432,14 +3439,14 @@ public final class LogicPadTests {
         for (int n = 0; n < 30_000; n++) {
             choices.add(new LinkNetworkManager.Summary(new UUID(n, -n),
                     String.format(java.util.Locale.ROOT, "a network with a name as long as a player types %05d", n),
-                    n * 31, n % 97, n % 5, new LinkNetworkManager.Access("player_" + n % 50, n % 2 == 0, n % 3 == 0)));
+                    n * 31, n % 97, n % 5, new LinkNetworkManager.Access("player_" + n % 50, Sharing.values()[n % 3], n % 3 == 0)));
         }
         List<LinkNetworkManager.Member> members = new ArrayList<>();
         for (int n = 0; n < 1_000; n++) {
             members.add(new LinkNetworkManager.Member(new UUID(-n, n), "member_" + n));
         }
         NetworkPickerMenu.Snapshot sent = new NetworkPickerMenu.Snapshot(choices, Optional.of(choices.get(7).id()), true,
-                members, Optional.of(choices.get(0).id()));
+                members, Optional.of(choices.get(0).id()), true);
         ByteBuf buffer = Unpooled.buffer();
         try {
             try {
@@ -3492,6 +3499,41 @@ public final class LogicPadTests {
     /** What a {@link #testPlayer} was told so far: the translation keys, oldest first. */
     static List<String> heard(ServerPlayer player) {
         return List.copyOf(HEARD.getOrDefault(player.getUUID(), List.of()));
+    }
+
+    /** Every key in the last line each {@link #testPlayer} was told, for a line that is put together out of several. */
+    private static final Map<UUID, List<String>> SAID_LAST = new HashMap<>();
+
+    /** The translation keys in the last line a {@link #testPlayer} was told, as they are read. */
+    static List<String> saidLast(ServerPlayer player) {
+        return SAID_LAST.getOrDefault(player.getUUID(), List.of());
+    }
+
+    /** What the packet that opened a {@link #testPlayer}'s last window carried: what their client builds its own window from. */
+    private static final Map<UUID, RegistryFriendlyByteBuf> OPENED_WITH = new HashMap<>();
+
+    static RegistryFriendlyByteBuf openedWith(ServerPlayer player) {
+        RegistryFriendlyByteBuf opening = OPENED_WITH.get(player.getUUID());
+        if (opening == null) {
+            throw new GameTestAssertException("the rig: no window was opened for this player");
+        }
+        return opening;
+    }
+
+    /** The last packet of a mod's own a {@link #testPlayer} was sent. */
+    private static final Map<UUID, CustomPacketPayload> TOLD_LAST = new HashMap<>();
+
+    static @Nullable CustomPacketPayload toldLast(ServerPlayer player) {
+        return TOLD_LAST.get(player.getUUID());
+    }
+
+    private static List<String> keysOf(Component message) {
+        List<String> keys = new ArrayList<>();
+        if (message.getContents() instanceof TranslatableContents told) {
+            keys.add(told.getKey());
+        }
+        message.getSiblings().forEach(sibling -> keys.addAll(keysOf(sibling)));
+        return List.copyOf(keys);
     }
 
     static ServerPlayer testPlayer(GameTestHelper helper, String name) {
@@ -3559,6 +3601,7 @@ public final class LogicPadTests {
             @Override
             public void displayClientMessage(Component message, boolean actionBar) {
                 assertNoNumberIsWrittenYet(message);
+                SAID_LAST.put(getUUID(), keysOf(message));
                 if (message.getContents() instanceof TranslatableContents told) {
                     HEARD.computeIfAbsent(getUUID(), id -> new ArrayList<>()).add(told.getKey());
                 }
@@ -3582,6 +3625,10 @@ public final class LogicPadTests {
                 if (menu == null) {
                     return OptionalInt.empty();
                 }
+                RegistryFriendlyByteBuf opening = new RegistryFriendlyByteBuf(Unpooled.buffer(), registryAccess(), ConnectionType.NEOFORGE);
+                provider.writeClientSideData(menu, opening);
+                extraData.accept(opening);
+                OPENED_WITH.put(getUUID(), opening);
                 containerMenu = menu;
                 return OptionalInt.of(menu.containerId);
             }
@@ -3606,10 +3653,14 @@ public final class LogicPadTests {
                 CommonListenerCookie.createInitial(player.getGameProfile(), false)) {
             @Override
             public void send(Packet<?> packet) {
+                send(packet, null);
             }
 
             @Override
             public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
+                if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
+                    TOLD_LAST.put(player.getUUID(), payload);
+                }
             }
         };
         if (player.connection == null) {

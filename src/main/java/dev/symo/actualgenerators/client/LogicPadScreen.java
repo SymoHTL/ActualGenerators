@@ -23,6 +23,7 @@ import dev.symo.actualgenerators.network.SetPadNumberPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -158,12 +159,12 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             ".###...",
             ".##....",
             ".#....."};
-    private static final String[] CHECK_GLYPH = {
+    static final String[] CHECK_GLYPH = {
             "....#",
             "...#.",
             "#.#..",
             ".#..."};
-    private static final String[] PENCIL_GLYPH = {
+    static final String[] PENCIL_GLYPH = {
             "...##",
             "..#.#",
             ".#.#.",
@@ -252,6 +253,24 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         resetArmedUntil = 0;
     }
 
+    /** The box that is being typed in is up again after it, with what was typed. */
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
+        int typing = editing;
+        String chosen = chosenLabel;
+        TypedText.keep(this, () -> {
+            super.resize(minecraft, width, height);
+            if (typing == EDIT_LABEL) {
+                openLabelEditor();
+            } else if (typing == EDIT_CHANNEL) {
+                openChannelEditor();
+            } else if (typing >= 0) {
+                openEditor(typing);
+            }
+        });
+        chosenLabel = chosen;
+    }
+
     /** No title and no "Inventory": the label box stands where the one would be, the network line where the other was. */
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -261,7 +280,6 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
         graphics.pose().pushPose();
@@ -678,7 +696,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     /** The colour a kind is drawn in: the drop's blue, the bolt's red, the torch's, the flask's violet, the given ink for items. */
-    private static int kindInk(TransferKind kind, int itemInk) {
+    static int kindInk(TransferKind kind, int itemInk) {
         return switch (kind) {
             case ITEM -> itemInk;
             case FLUID -> Chrome.DROP_BLUE;
@@ -1139,7 +1157,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (!pad.inReach()) {
             lines.add(tr("out_of_reach.tip").withStyle(ChatFormatting.RED));
         }
-        lines.add(hint("gui.actualgenerators.link.network.hint"));
+        lines.add(hint(menu.isFromAfar() ? "gui.actualgenerators.link.network.afar.hint" : "gui.actualgenerators.link.network.hint"));
         return lines;
     }
 
@@ -1231,9 +1249,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (over(mouseX, mouseY, LogicPadMenu.IMPORT_TAB)) {
             if (minecraft != null) {
                 String text = minecraft.keyboardHandler.getClipboard();
-                // Four bytes a character at worst, and the payload's limit is in bytes.
-                if (text.length() > PadSnapshot.MAX_TEXT / 4) {
-                    text = text.substring(0, PadSnapshot.MAX_TEXT / 4);
+                if (text.length() > PadSnapshot.LONGEST_TEXT) {
+                    text = text.substring(0, PadSnapshot.LONGEST_TEXT);
                 }
                 PacketDistributor.sendToServer(new ImportPadConfigPayload(menu.containerId, text));
             }

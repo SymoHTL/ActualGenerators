@@ -10,7 +10,6 @@ import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,19 +57,12 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
 
     /** Client side: values arrive through the container data sync, the fluids in a payload. */
     public StratumTankMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, readMachine(playerInventory, extraData.readBlockPos()),
+        this(containerId, playerInventory, WindowBlock.read(playerInventory, extraData, StratumTankBlockEntity.class),
                 new SimpleContainerData(DATA_SIZE));
     }
 
     private StratumTankMenu(int containerId, Inventory playerInventory, StratumTankBlockEntity machine, ContainerData data) {
         super(ModMenus.STRATUM_TANK.get(), containerId, playerInventory, machine, data);
-    }
-
-    private static StratumTankBlockEntity readMachine(Inventory playerInventory, BlockPos pos) {
-        if (playerInventory.player.level().getBlockEntity(pos) instanceof StratumTankBlockEntity tank) {
-            return tank;
-        }
-        throw new IllegalStateException("no stratum tank at " + pos);
     }
 
     @Override

@@ -513,6 +513,32 @@ public final class GearTests {
         helper.succeed();
     }
 
+    /** A client may say it hit any block of the world: one that is out of reach keeps its neighbours. */
+    @GameTest(template = ARENA)
+    public static void aHitFromFarAwayTakesNoNeighbours(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, crystal(LEAD, 0)));
+        player.setGameMode(GameType.CREATIVE);
+        stand(helper, player, new Vec3(4.5, 42, 6.5), WALL);
+        player.gameMode.handleBlockBreakAction(helper.absolutePos(WALL), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                Direction.SOUTH, 320, 0);
+        helper.assertValueEqual(gone(helper, WALL.offset(-2, -1, -1), WALL.offset(2, 1, 0)), 0, "blocks gone of a wall forty blocks away");
+        helper.succeed();
+    }
+
+    /** A drill out of a command that knows more kinds than a client can be sent: it is cut, and nobody is thrown out. */
+    @GameTest(template = ARENA)
+    public static void aDrillThatKnowsTooManyKindsCanBeSent(GameTestHelper helper) {
+        List<Tuning.Kind> kinds = new ArrayList<>();
+        for (int count = 0; count < 100; count++) {
+            kinds.add(new Tuning.Kind(net.minecraft.resources.ResourceLocation.withDefaultNamespace("kind_" + count), 100 - count));
+        }
+        Tuning tuning = new Tuning(kinds);
+        helper.assertValueEqual(tuning.kinds().size(), 64, "kinds it knows of a hundred");
+        Tuning.STREAM_CODEC.encode(new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),
+                helper.getLevel().registryAccess()), tuning);
+        helper.succeed();
+    }
+
     /** The cutter as well: the whole tree, nothing on the ground, and crouched the one log. */
     @GameTest(template = ARENA)
     public static void aCutterFellsATreeInCreative(GameTestHelper helper) {
@@ -1178,6 +1204,27 @@ public final class GearTests {
     }
 
     // ---- the window
+
+    /**
+     * The window is the tool's the server opened it on: a player who has swapped the slot by the time
+     * the packet is there had a window with fewer slots than the server's, and was thrown out of the
+     * world by the first item it named past the last one.
+     */
+    @GameTest(template = EMPTY)
+    public static void theWindowIsTheToolsWhateverIsInThatSlotByThen(GameTestHelper helper) {
+        for (var tool : ModItems.gear()) {
+            ServerPlayer player = holding(helper, tool.toStack());
+            GearMenu.open(player, player.getInventory().selected);
+            var opened = player.containerMenu;
+            helper.assertTrue(opened instanceof GearMenu, "the rig: a window for " + tool.getId());
+            var packet = new net.minecraft.network.RegistryFriendlyByteBuf(LogicPadTests.openedWith(player).copy(),
+                    helper.getLevel().registryAccess(), net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
+            player.getInventory().setItem(player.getInventory().selected, new ItemStack(Items.STICK));
+            helper.assertValueEqual(opened.getType().create(opened.containerId, player.getInventory(), packet).slots.size(),
+                    opened.slots.size(), "slots of the window of " + tool.getId().getPath() + " at a client that holds a stick by then");
+        }
+        helper.succeed();
+    }
 
     /** Crouched and at nothing; a crystal and the modules go in by hand and with a shift-click, and come out again. */
     @GameTest(template = EMPTY)

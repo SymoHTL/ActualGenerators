@@ -102,6 +102,12 @@ public final class WholePush {
         boolean holds(ItemStack stack);
 
         boolean holds(FluidStack fluid);
+
+        /** Whether a whole system holds one: asked of the system as it is now, where the pusher can name what it looks for. */
+        default boolean isIn(SystemStore system) {
+            return system.listed().items().stream().anyMatch(item -> holds(item) && system.held(item) > 0)
+                    || system.listed().fluids().stream().anyMatch(fluid -> holds(fluid) && system.held(fluid) > 0);
+        }
     }
 
     /** One way a part can go: a door, what it pushes on, and one receiver of that channel. */
@@ -146,7 +152,7 @@ public final class WholePush {
          */
         private boolean takesSomeOfEverything(List<ItemStack> items, List<FluidStack> fluids) {
             int only = amountOfTheOnly(items, fluids);
-            return Plan.of(inOrder().stream().filter(route -> !keepsLessThan(only, route)).toList(),
+            return Plan.of(inOrder().stream().filter(route -> !keepsLessThan(only, route, items, fluids)).toList(),
                     kindsOf(items, fluids), fluids, Fit.SOME) != null;
         }
 
@@ -159,9 +165,13 @@ public final class WholePush {
             return one ? items.stream().mapToInt(ItemStack::getCount).sum() : 0;
         }
 
-        /** Whether the pad's Keep lets the block have only a part of that much: the player wants it spread. */
-        private static boolean keepsLessThan(int only, Route route) {
-            int keep = route.receiving.keepAmount();
+        /** Whether the pad's Keep, or its filter's for that one thing, lets the block have only a part of that much: the player wants it spread. */
+        private static boolean keepsLessThan(int only, Route route, List<ItemStack> items, List<FluidStack> fluids) {
+            if (only == 0) {
+                return false;
+            }
+            int keep = route.receiving.keepUnder(items.isEmpty() ? route.receiving.fluidRule(fluids.getFirst(), PadAction.IN)
+                    : route.receiving.itemRule(items.getFirst(), PadAction.IN));
             return keep > 0 && keep < only;
         }
 
@@ -183,30 +193,31 @@ public final class WholePush {
             Plan stores = new Plan(kinds, fluids, Fit.SOME);
             Map<Object, boolean[][]> takes = new IdentityHashMap<>();
             for (Route route : routes) {
-                if (keepsLessThan(only, route)) {
+                if (keepsLessThan(only, route, items, fluids)) {
                     continue;
                 }
-                IItemHandler slots = route.kind == TransferKind.ITEM ? route.receiver.targetItems() : null;
+                IItemHandler slots = route.kind == TransferKind.ITEM ? route.receiver.targetItemsForAPattern() : null;
                 if (slots != null) {
                     boolean[][] ofStore = takes.computeIfAbsent(stores.slotsBehind(route.receiver, slots),
                             store -> new boolean[slots.getSlots() * placesASlot][parts]);
                     for (int kind = 0; kind < kinds.size(); kind++) {
                         ItemStack part = kinds.get(kind);
-                        boolean allowed = route.sending.allowsItem(part, false) && route.receiving.allowsItem(part, true);
+                        FilterRule rule = LinkTransfer.at(slots, route.receiving.itemRule(part, PadAction.IN));
+                        boolean allowed = route.sending.allowsItem(part, PadAction.PUSH) && rule.passes();
                         for (int place = 0; place < ofStore.length; place++) {
                             int slot = place / placesASlot;
-                            ofStore[place][kind] |= allowed && slots.isItemValid(slot, part)
+                            ofStore[place][kind] |= allowed && rule.slot(slot) && slots.isItemValid(slot, part)
                                     && place % placesASlot < Math.min(slots.getSlotLimit(slot), part.getMaxStackSize());
                         }
                     }
                 }
-                IFluidHandler tanks = route.kind == TransferKind.FLUID ? route.receiver.targetFluids() : null;
+                IFluidHandler tanks = route.kind == TransferKind.FLUID ? route.receiver.targetFluidsForAPattern() : null;
                 if (tanks != null) {
                     boolean[][] ofStore = takes.computeIfAbsent(stores.tanksBehind(route.receiver, tanks),
                             store -> new boolean[tanks.getTanks()][parts]);
                     for (int fluid = 0; fluid < fluids.size(); fluid++) {
                         FluidStack part = fluids.get(fluid);
-                        boolean allowed = route.sending.allowsFluid(part, false) && route.receiving.allowsFluid(part, true);
+                        boolean allowed = route.sending.allowsFluid(part, PadAction.PUSH) && route.receiving.allowsFluid(part, PadAction.IN);
                         for (int tank = 0; tank < tanks.getTanks(); tank++) {
                             ofStore[tank][kinds.size() + fluid] |= allowed && tanks.isFluidValid(tank, part);
                         }
@@ -254,13 +265,13 @@ public final class WholePush {
         /** Whether every block behind its receivers is empty: of items, and for a pattern with fluids of those too. */
         private boolean isEmpty(boolean ofFluids) {
             for (Route route : routes) {
-                IItemHandler items = route.receiver.targetItems();
+                IItemHandler items = route.receiver.targetItemsForAPattern();
                 for (int slot = 0; items != null && slot < items.getSlots(); slot++) {
                     if (!items.getStackInSlot(slot).isEmpty()) {
                         return false;
                     }
                 }
-                IFluidHandler fluids = ofFluids ? route.receiver.targetFluids() : null;
+                IFluidHandler fluids = ofFluids ? route.receiver.targetFluidsForAPattern() : null;
                 for (int tank = 0; fluids != null && tank < fluids.getTanks(); tank++) {
                     if (!fluids.getFluidInTank(tank).isEmpty()) {
                         return false;
@@ -279,7 +290,14 @@ public final class WholePush {
         private boolean busy(Busy busy) {
             Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
             for (Route route : routes) {
-                IItemHandler items = route.receiver.targetItems();
+                SystemStore system = route.receiver.targetSystem();
+                if (system != null) {
+                    if (seen.add(system.identity()) && busy.isIn(system)) {
+                        return true;
+                    }
+                    continue;
+                }
+                IItemHandler items = route.receiver.targetItemsForAPattern();
                 if (items != null && seen.add(items)) {
                     for (int slot = 0; slot < items.getSlots(); slot++) {
                         ItemStack held = items.getStackInSlot(slot);
@@ -288,7 +306,7 @@ public final class WholePush {
                         }
                     }
                 }
-                IFluidHandler fluids = route.receiver.targetFluids();
+                IFluidHandler fluids = route.receiver.targetFluidsForAPattern();
                 if (fluids != null && seen.add(fluids)) {
                     for (int tank = 0; tank < fluids.getTanks(); tank++) {
                         FluidStack held = fluids.getFluidInTank(tank);
@@ -512,8 +530,8 @@ public final class WholePush {
         private final List<List<Piece>> chosen = new ArrayList<>();
         private final Map<Route, Integer> uses = new IdentityHashMap<>();
         /** What is planned into a store, by every handler a route reached it through. */
-        private final Map<IItemHandler, SlotPlan> planned = new IdentityHashMap<>();
-        private final Map<IFluidHandler, TankPlan> poured = new IdentityHashMap<>();
+        private final Map<Object, SlotPlan> planned = new IdentityHashMap<>();
+        private final Map<Object, TankPlan> poured = new IdentityHashMap<>();
         private final Fit fit;
         private int tries;
 
@@ -553,8 +571,8 @@ public final class WholePush {
             for (ItemStack part : items) {
                 List<Way> ways = new ArrayList<>();
                 for (Route route : routes) {
-                    IItemHandler handler = route.kind == TransferKind.ITEM ? route.receiver.targetItems() : null;
-                    if (handler != null && route.sending.allowsItem(part, false) && route.receiving.allowsItem(part, true)) {
+                    IItemHandler handler = route.kind == TransferKind.ITEM ? route.receiver.targetItemsForAPattern() : null;
+                    if (handler != null && route.sending.allowsItem(part, PadAction.PUSH) && route.receiving.allowsItem(part, PadAction.IN)) {
                         int room = route.receiving.acceptableCount(part, handler);
                         if (room > 0) {
                             ways.add(new Way(route, room));
@@ -566,8 +584,8 @@ public final class WholePush {
             for (FluidStack part : fluids) {
                 List<Way> ways = new ArrayList<>();
                 for (Route route : routes) {
-                    IFluidHandler handler = route.kind == TransferKind.FLUID ? route.receiver.targetFluids() : null;
-                    if (handler != null && route.sending.allowsFluid(part, false) && route.receiving.allowsFluid(part, true)) {
+                    IFluidHandler handler = route.kind == TransferKind.FLUID ? route.receiver.targetFluidsForAPattern() : null;
+                    if (handler != null && route.sending.allowsFluid(part, PadAction.PUSH) && route.receiving.allowsFluid(part, PadAction.IN)) {
                         int room = route.receiving.acceptableAmount(part, handler);
                         if (room > 0) {
                             ways.add(new Way(route, room));
@@ -660,7 +678,7 @@ public final class WholePush {
             PadFace receiver = way.route.receiver;
             Piece piece;
             if (part < items.size()) {
-                IItemHandler handler = receiver.targetItems();
+                IItemHandler handler = receiver.targetItemsForAPattern();
                 if (handler == null) {
                     return 0;
                 }
@@ -668,13 +686,14 @@ public final class WholePush {
                 ItemStack item = items.get(part);
                 // Keep counts what stands in the block, so what another pad on it was promised comes off
                 int asked = Math.min(amount, way.room - store.planned(item));
-                int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole);
+                int[] took = asked <= 0 ? null : store.put(handler, item, asked, whole,
+                        LinkTransfer.at(handler, way.route.receiving.itemRule(item, PadAction.IN)));
                 if (took == null) {
                     return 0;
                 }
                 piece = new Piece(way.route, Arrays.stream(took).sum(), took);
             } else {
-                IFluidHandler handler = receiver.targetFluids();
+                IFluidHandler handler = receiver.targetFluidsForAPattern();
                 if (handler == null) {
                     return 0;
                 }
@@ -705,15 +724,15 @@ public final class WholePush {
             for (Piece piece : chosen.get(part)) {
                 uses.merge(piece.route, -1, Integer::sum);
                 if (piece.slots != null) {
-                    IItemHandler handler = piece.route.receiver.targetItems();
-                    SlotPlan plan = handler == null ? null : planned.get(handler);
+                    IItemHandler handler = piece.route.receiver.targetItemsForAPattern();
+                    SlotPlan plan = handler == null ? null : planned.get(storeOf(handler));
                     if (plan != null) {
                         plan.take(piece.slots);
                     }
                     continue;
                 }
-                IFluidHandler handler = piece.route.receiver.targetFluids();
-                TankPlan here = handler == null ? null : poured.get(handler);
+                IFluidHandler handler = piece.route.receiver.targetFluidsForAPattern();
+                TankPlan here = handler == null ? null : poured.get(storeOf(handler));
                 if (here != null) {
                     FluidStack fluid = fluids.get(part - items.size());
                     here.fluids.removeIf(other -> other == fluid);
@@ -731,7 +750,7 @@ public final class WholePush {
          * top and side each show a slot of their own, stays two.
          */
         private SlotPlan slotsBehind(PadFace receiver, IItemHandler handler) {
-            SlotPlan plan = planned.get(handler);
+            SlotPlan plan = planned.get(storeOf(handler));
             if (plan == null) {
                 BlockPos store = storeBehind(receiver);
                 int slots = handler.getSlots();
@@ -743,14 +762,14 @@ public final class WholePush {
                     }
                 }
                 plan = plan == null ? new SlotPlan(store, slots) : plan;
-                planned.put(handler, plan);
+                planned.put(storeOf(handler), plan);
             }
             return plan;
         }
 
         /** As {@link #slotsBehind}, for a store's tanks. */
         private TankPlan tanksBehind(PadFace receiver, IFluidHandler handler) {
-            TankPlan plan = poured.get(handler);
+            TankPlan plan = poured.get(storeOf(handler));
             if (plan == null) {
                 BlockPos store = storeBehind(receiver);
                 int tanks = handler.getTanks();
@@ -762,9 +781,15 @@ public final class WholePush {
                     }
                 }
                 plan = plan == null ? new TankPlan(store, tanks, new ArrayList<>()) : plan;
-                poured.put(handler, plan);
+                poured.put(storeOf(handler), plan);
             }
             return plan;
+        }
+
+        /** What a plan is kept by: the handler a route reached the store through, and for a system the system. */
+        private static Object storeOf(Object handler) {
+            return handler instanceof SystemItems items ? items.system().identity()
+                    : handler instanceof SystemFluids fluids ? fluids.system().identity() : handler;
         }
 
         /** The block whose store a pad's receiver shows: the one behind the pad, or the one that block hands on to. */
@@ -788,8 +813,12 @@ public final class WholePush {
                         continue;
                     }
                     FluidStack share = fluids.get(part - items.size()).copyWithAmount(piece.amount);
-                    IFluidHandler handler = piece.route.receiver.targetFluids();
+                    IFluidHandler handler = piece.route.receiver.targetFluidsForAPattern();
                     int filled = handler == null ? 0 : handler.fill(share.copy(), IFluidHandler.FluidAction.EXECUTE);
+                    NetworkTraffic traffic = piece.route.door.traffic();
+                    if (traffic != null) {
+                        traffic.fluid(piece.route.line.channel, share, filled);
+                    }
                     if (filled < piece.amount) {
                         giveBack(piece.route.door, share.copyWithAmount(piece.amount - filled));
                     }
@@ -798,7 +827,7 @@ public final class WholePush {
         }
 
         private static void carryOut(ItemStack part, Route route, int[] slots, int amount) {
-            IItemHandler handler = route.receiver.targetItems();
+            IItemHandler handler = route.receiver.targetItemsForAPattern();
             ItemStack left = ItemStack.EMPTY;
             if (handler == null) {
                 left = part.copyWithCount(amount);
@@ -816,6 +845,10 @@ public final class WholePush {
                 if (!left.isEmpty()) {
                     left = LinkTransfer.insert(route.receiving, handler, left, false);
                 }
+            }
+            NetworkTraffic traffic = route.door.traffic();
+            if (traffic != null) {
+                traffic.item(route.line.channel, part, amount - left.getCount());
             }
             if (!left.isEmpty()) {
                 giveBack(route.door, left);
@@ -908,14 +941,14 @@ public final class WholePush {
          * @return how many went into each slot, or null, with nothing planned, when nothing fits, or
          *     not all of them where the {@code whole} is asked for
          */
-        private int @Nullable [] put(IItemHandler handler, ItemStack stack, int amount, boolean whole) {
+        private int @Nullable [] put(IItemHandler handler, ItemStack stack, int amount, boolean whole, FilterRule rule) {
             int slots = Math.min(item.length, handler.getSlots());
             int[] took = new int[item.length];
             int remaining = amount;
             // the slots already holding the item first, so the plan tops up as a push does
             for (int pass = 0; pass < 2 && remaining > 0; pass++) {
                 for (int slot = 0; slot < slots && remaining > 0; slot++) {
-                    if (item[slot] != null && !ItemStack.isSameItemSameComponents(item[slot], stack)) {
+                    if (!rule.slot(slot) || item[slot] != null && !ItemStack.isSameItemSameComponents(item[slot], stack)) {
                         continue;
                     }
                     boolean holdsIt = item[slot] != null || ItemStack.isSameItemSameComponents(handler.getStackInSlot(slot), stack);

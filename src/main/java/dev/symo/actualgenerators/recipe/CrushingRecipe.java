@@ -1,15 +1,16 @@
 package dev.symo.actualgenerators.recipe;
 
+import dev.symo.actualgenerators.registry.ModRecipes;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.symo.actualgenerators.registry.ModRecipes;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
@@ -96,7 +97,7 @@ public record CrushingRecipe(Ingredient input, int inputCount, ItemStack result,
     public static class Serializer implements RecipeSerializer<CrushingRecipe> {
         private static final MapCodec<CrushingRecipe> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                 Ingredient.CODEC_NONEMPTY.fieldOf("ingredient").forGetter(CrushingRecipe::input),
-                Codec.INT.optionalFieldOf("count", 1).forGetter(CrushingRecipe::inputCount),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("count", 1).forGetter(CrushingRecipe::inputCount),
                 ItemStack.CODEC.fieldOf("result").forGetter(CrushingRecipe::result),
                 Codec.INT.optionalFieldOf("ticks", 0).forGetter(CrushingRecipe::ticks)
         ).apply(instance, CrushingRecipe::new));
