@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -33,6 +34,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
@@ -41,6 +43,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -65,7 +68,7 @@ public final class RandomWorldMachineTests {
     private static final int TALL = 6;
     private static final int PLAY = 400;
     /** Longer than an area is left alone before it is looked through again. */
-    private static final int REST = 760;
+    private static final int REST = 960;
     private static final int LOOK = 60;
     private static final int ROUND = PLAY + REST + LOOK;
 
@@ -104,19 +107,19 @@ public final class RandomWorldMachineTests {
                 }
             }
             if (now == ROUND - 1) {
-                did[0] += rig[0].asked;
+                did[0] += rig[0].allowed;
                 did[1] += rig[0].refused;
                 did[2] += rig[0].lookedAnew ? 1 : 0;
                 rig[0].over();
             }
         }).thenExecute(() -> {
-            ActualGenerators.LOGGER.info("[random] world machines: {} places worked, {} blocks taken or set, {} refused, {} looked at "
+            ActualGenerators.LOGGER.info("[random] world machines: {} places worked, {} blocks taken or set by a machine, {} refused it, {} looked at "
                     + "anew, {} went wrong", rounds, did[0], did[1], did[2], wrong.size());
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " places went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
-            helper.assertTrue(did[1] > 0, "a claim refused some of it");
             helper.assertTrue(did[0] > 20L * rounds, "the machines worked: " + did[0] + " blocks in " + rounds + " rounds");
+            helper.assertTrue(did[1] > 0, "a claim refused a machine some of it");
         }).thenSucceed();
     }
 
@@ -140,7 +143,8 @@ public final class RandomWorldMachineTests {
         private final int refusing;
         private final int faster;
         private Tally expected;
-        private long asked;
+        /** What a machine asked for and got, and what a claim refused it; what the rig's own hand does counts for neither. */
+        private long allowed;
         private long refused;
         private boolean lookedAnew;
         private String looks = "";
@@ -214,9 +218,7 @@ public final class RandomWorldMachineTests {
             if (!isInside(event.getPos())) {
                 return;
             }
-            asked++;
-            if (refusing > 0 && random.nextInt(refusing) == 0) {
-                refused++;
+            if (refuses(event.getPlayer())) {
                 event.setCanceled(true);
             } else if (faster > 0 && random.nextInt(faster) == 0) {
                 // As a mod that fells a whole vein does with the first of it, or with what holds it.
@@ -231,11 +233,19 @@ public final class RandomWorldMachineTests {
             if (!isInside(event.getPos())) {
                 return;
             }
-            asked++;
-            if (refusing > 0 && random.nextInt(refusing) == 0) {
-                refused++;
+            if (refuses(event.getEntity())) {
                 event.setCanceled(true);
             }
+        }
+
+        /** Whether the claim says no this time. A machine asks as its placer's stand-in, the rig's hand as a player. */
+        private boolean refuses(@Nullable Entity asking) {
+            boolean refuses = refusing > 0 && random.nextInt(refusing) == 0;
+            if (asking instanceof FakePlayer) {
+                allowed += refuses ? 0 : 1;
+                refused += refuses ? 1 : 0;
+            }
+            return refuses;
         }
 
         // -------------------------------------------------------------- a tick
@@ -247,6 +257,9 @@ public final class RandomWorldMachineTests {
                 return;
             }
             if (now < PLAY) {
+                if (random.nextInt(20) == 0) {
+                    machines().forEach(WorldMachineRigs::power);
+                }
                 if (random.nextInt(3) == 0) {
                     last.addLast(now + " " + act());
                     if (last.size() > 10) {
@@ -281,9 +294,13 @@ public final class RandomWorldMachineTests {
         private String act() {
             int chance = random.nextInt(100);
             if (chance < 22) {
-                return lay(blocks.get(random.nextInt(blocks.size())).asItem());
+                StringBuilder said = new StringBuilder();
+                for (int click = random.nextInt(4); click >= 0; click--) {
+                    said.append(lay(blocks.get(random.nextInt(blocks.size())).asItem())).append(click > 0 ? ", " : "");
+                }
+                return said.toString();
             }
-            if (chance < 30) {
+            if (chance < 26) {
                 BlockPos at = somewhere();
                 BlockState there = level.getBlockState(at);
                 if (there.isAir() || !there.getFluidState().isEmpty() && there.getBlock().asItem() == Items.AIR) {
@@ -292,24 +309,24 @@ public final class RandomWorldMachineTests {
                 level.destroyBlock(at, true);
                 return "breaks " + named(there) + " at " + short_(at);
             }
-            if (chance < 38 && world != World.SHIFTERS) {
+            if (chance < 34 && world != World.SHIFTERS) {
                 return random.nextInt(3) == 0 ? scoop() : pour();
             }
             List<AreaMachineBlockEntity> machines = machines();
-            if (machines.size() < 2 || chance < 43) {
+            if (machines.size() < 2 || chance < 39) {
                 return layAMachine();
             }
             AreaMachineBlockEntity machine = machines.get(random.nextInt(machines.size()));
             BlockPos at = machine.getBlockPos();
             String which = named(machine.getBlockState()) + " at " + short_(at);
-            if (chance < 58) {
+            if (chance < 56) {
                 return pipeIn(at) + which;
             }
-            if (chance < 68) {
+            if (chance < 66) {
                 return pipeOut(at) + which;
             }
-            if (chance < 76) {
-                machine.setMode(random.nextInt(machine.modes().size()));
+            if (chance < 72) {
+                setMode(machine);
                 return "sets " + machine.modes().get(machine.mode()) + " on the " + which;
             }
             if (chance < 84) {
@@ -357,18 +374,24 @@ public final class RandomWorldMachineTests {
                         machine.applyLearned(blocks.stream().map(block -> "kind=" + BuiltInRegistries.BLOCK.getKey(block)).toList());
                         machine.tierSlot().setStackInSlot(0, take(ModItems.NETHERITE_TIER_UPGRADE.get(), 1));
                     }
-                    machine.setMode(random.nextInt(machine.modes().size()));
-                    return laid + ", " + machine.modes().get(machine.mode()) + " " + aim(machine);
+                    setMode(machine);
+                    return laid + ", " + machine.modes().get(machine.mode()) + " " + aim(machine) + ", " + pipeIn(machine.getBlockPos()) + "it";
                 }
             }
             return laid;
+        }
+
+        /** Lava is no endless pool, so a Pump that is to pump it only waits: that one now and then. */
+        private void setMode(AreaMachineBlockEntity machine) {
+            machine.setMode(machine instanceof PumpBlockEntity && random.nextInt(5) != 0 ? machine.modes().indexOf("drain")
+                    : random.nextInt(machine.modes().size()));
         }
 
         /** An area inside the walls: what any tier reaches. */
         private String aim(AreaMachineBlockEntity machine) {
             BlockPos at = machine.getBlockPos();
             for (int tries = 0; tries < 200; tries++) {
-                WorkArea area = new WorkArea(2 + random.nextInt(4), 1 + random.nextInt(4), 2 + random.nextInt(4),
+                WorkArea area = new WorkArea(3 + random.nextInt(6), 2 + random.nextInt(4), 3 + random.nextInt(6),
                         random.nextInt(11) - 5, random.nextInt(11) - 5, random.nextInt(11) - 5);
                 var box = area.around(at);
                 if (isInside(new BlockPos(box.minX(), box.minY(), box.minZ())) && isInside(new BlockPos(box.maxX(), box.maxY(), box.maxZ()))) {
