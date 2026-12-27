@@ -207,7 +207,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
     }
 
     /** Two lines over the network button (what it holds, what it pays a tick) and one under it. */
-    private static final int[] LINE_Y = {18, 28, MachineLayout.LINE_Y[2]};
+    private static final int[] LINE_Y = {18, 28, 63};
 
     @Override
     public MachineLayout.Box readoutBox(int line) {
@@ -252,7 +252,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
         if (!linked) {
             return PadWindowText.line(text, PadWindowText.Tone.BAD, Component.translatable("gui.actualgenerators.link.unlinked"));
         }
-        return PadWindowText.named(text, PadWindowText.inkOn(PadWindowText.networkLook(true, true, colour).fill()), name, shown -> shown);
+        return PadWindowText.named(text, PadWindowText.Tone.LIGHT, name, shown -> shown);
     }
 
     @Override

@@ -146,7 +146,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
             public Collection<IGuiClickableArea> getGuiClickableAreas(T gui, double mouseX, double mouseY) {
                 return gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine
                         && machine.getMenu().hasProgressArrow() && machine.getMenu().arrowOpensRecipes()
-                        ? List.of(new ArrowClick(machine.getMenu().machine().getBlockState().getBlock())) : List.of();
+                        ? List.of(new ArrowClick(machine.getMenu().machine().getBlockState().getBlock(), machine.getMenu().progressBox())) : List.of();
             }
         });
     }
@@ -155,10 +155,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
      * A click on a machine's arrow: every page the machine stands on, its calculator with them. The
      * window's own tooltip says so, so the viewer draws none over it.
      */
-    private record ArrowClick(Block machine) implements IGuiClickableArea {
+    private record ArrowClick(Block machine, MachineLayout.Box arrow) implements IGuiClickableArea {
         @Override
         public Rect2i getArea() {
-            MachineLayout.Box arrow = MachineLayout.PROGRESS_ARROW;
             return new Rect2i(arrow.x(), arrow.y(), arrow.width(), arrow.height());
         }
 

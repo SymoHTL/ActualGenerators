@@ -150,7 +150,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     /** On a pad's row: opens its window from here. */
     public static MachineLayout.Box openButton(int index) {
         MachineLayout.Box row = row(Tab.PADS, index);
-        return new MachineLayout.Box("open button", row.x() + row.width() - 16, row.y() + 2, 15, 15);
+        return new MachineLayout.Box("open button", row.x() + row.width() - 18, row.y() + 1, 17, 17);
     }
 
     public static MachineLayout.Box listBar(Tab tab) {

@@ -19,7 +19,7 @@ public class RedstoneHatchScreen extends SlotlessScreen<RedstoneHatchMenu> {
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
         Chrome.panel(graphics, left, top, RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
-        Chrome.drawLine(graphics, font, left, top, RedstoneHatchMenu.titleLine(title));
+        Chrome.drawTitle(graphics, font, left, top, RedstoneHatchMenu.titleLine(title));
 
         HatchSignal chosen = menu.mode();
         for (HatchSignal mode : HatchSignal.values()) {

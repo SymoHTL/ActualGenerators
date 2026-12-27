@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.GeothermalTapMenu;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -15,16 +16,13 @@ import java.util.List;
  * Before the box stands, the preview row every controller has.
  */
 public class GeothermalTapScreen extends MultiblockScreen<GeothermalTapMenu> {
-    private static final int HEAT_SPRITE_U = 192;
-    private static final int HEAT_SPRITE_V = 80;
-
     public GeothermalTapScreen(GeothermalTapMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
     @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        renderGauge(graphics, menu.pocketPermille() / 1000.0, HEAT_SPRITE_U, HEAT_SPRITE_V);
+    protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
+        renderGauge(graphics, menu.pocketPermille() / 1000.0, WindowColours.HEAT_LOW, WindowColours.HEAT_HIGH);
     }
 
     @Override

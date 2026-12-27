@@ -1,13 +1,11 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.ChatFormatting;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -52,10 +50,10 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     public static final int BUTTON_SEED_MODE_BACK = SUBCLASS_BUTTON_START + 2;
 
     /** The two buttons, where the preview row stands before the field does. */
-    public static final MachineLayout.Box SEED_BUTTON = new MachineLayout.Box("seed button", 8, 77, 18, 18);
-    public static final MachineLayout.Box SEED_MODE_BUTTON = new MachineLayout.Box("seed mode button", 28, 77, 18, 18);
+    public static final MachineLayout.Box SEED_BUTTON = new MachineLayout.Box("seed button", 7, 77, 17, 17);
+    public static final MachineLayout.Box SEED_MODE_BUTTON = new MachineLayout.Box("seed mode button", 25, 77, 17, 17);
     /** What the weather over the field is worth, between the buttons and the ramp bar. */
-    public static final MachineLayout.Box WEATHER_LABEL = new MachineLayout.Box("weather label", 48, 77, 34, 18);
+    public static final MachineLayout.Box WEATHER_LABEL = new MachineLayout.Box("weather label", 43, 77, 34, 17);
 
     /** Server side: reads live values straight off the machine. */
     public TeslaArrayMenu(int containerId, Inventory playerInventory, TeslaArrayBlockEntity machine) {
@@ -228,17 +226,13 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
             return unformedLines();
         }
         int roofed = coils() - coilsWithSky();
-        int rate = energyRate();
         return List.of(
+                sizeLine(structure),
                 roofed > 0
-                        ? Component.translatable(Counted.key("gui.actualgenerators.tesla.coils.roofed", coils()),
-                                        TextWidth.number(roofed), TextWidth.number(coils()))
-                                .withStyle(ChatFormatting.DARK_RED)
-                        : Component.translatable(Counted.key("gui.actualgenerators.tesla.coils", coils()),
-                                TextWidth.number(coils())),
-                rate > 0
-                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
-                        : Component.translatable("gui.actualgenerators.rate.idle"));
+                        ? Component.translatable("gui.actualgenerators.tesla.coils.roofed", TextWidth.number(roofed), TextWidth.number(coils()))
+                                .withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.WRONG)))
+                        : Component.translatable("gui.actualgenerators.tesla.coils", TextWidth.number(coils())),
+                outputLine());
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

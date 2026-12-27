@@ -230,6 +230,12 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         turn = order.length == 0 ? 0 : Math.floorMod(turn + 1, order.length);
     }
 
+    /** On the way down it is the ground that says how long it takes. */
+    @Override
+    public int ticksLeft() {
+        return goingDown() ? 0 : super.ticksLeft();
+    }
+
     @Override
     public double progressFraction() {
         return goingDown() ? (depth + shareDone(bore)) / depthToBedrock() : super.progressFraction();

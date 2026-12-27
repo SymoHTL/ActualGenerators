@@ -43,12 +43,12 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new WorkSlot(machine.bookHandler(), 0, 18, 37, () -> mode() != BlockShifterBlockEntity.PLACE));
+        addSlot(new WorkSlot(machine.bookHandler(), 0, 8, 41, () -> mode() != BlockShifterBlockEntity.PLACE));
         for (int index = 0; index < BlockShifterBlockEntity.INPUTS; index++) {
-            addSlot(new WorkSlot(machine.inputHandler(), index, 44, 19 + index * 18,
+            addSlot(new WorkSlot(machine.inputHandler(), index, 26, 23 + index * 18,
                     () -> mode() != BlockShifterBlockEntity.BREAK));
         }
-        addOutputGrid(97, 19);
+        addOutputGrid(98, 23);
     }
 
     @Override

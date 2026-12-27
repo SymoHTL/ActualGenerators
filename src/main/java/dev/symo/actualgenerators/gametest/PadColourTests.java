@@ -54,8 +54,8 @@ public final class PadColourTests {
         for (int typed : new int[] {WindowColours.INK_LIGHT, WindowColours.TEXT_NAME, WindowColours.TEXT_ALERT}) {
             below(wrong, "what is typed in a box", typed, WindowColours.WELL, WindowColours.WORDS);
         }
-        below(wrong, "a line that asks a second time", LogicPadMenu.leaveLine().tone().colour, WindowColours.ARMED, WindowColours.WORDS);
-        below(wrong, "a button that asks a second time", WindowColours.INK_LIGHT, WindowColours.ARMED, WindowColours.WORDS);
+        below(wrong, "a line that asks a second time", LogicPadMenu.leaveLine().tone().colour, WindowColours.ground(WindowColours.ARMED), WindowColours.WORDS);
+        below(wrong, "a button that asks a second time", WindowColours.inkFor(WindowColours.ARMED), WindowColours.ground(WindowColours.ARMED), WindowColours.WORDS);
         // A box's line has the tone of the ground the box has: grey words for the light panel in a dark box were the defect.
         on(wrong, "the label box with no label", PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT), WindowColours.ROW);
         on(wrong, "the label box with a label", PadWindowText.label(LogicPadMenu.LABEL_TEXT, "Smeltery"), WindowColours.ROW);
@@ -98,10 +98,10 @@ public final class PadColourTests {
                 PadWindowText.Line pad = PadWindowText.network(LogicPadMenu.NETWORK_BUTTON,
                         new PadWindowText.Network("Main", 12, 1, inReach, colour));
                 below(wrong, "a pad's network line, in reach " + inReach, pad.tone().colour,
-                        PadWindowText.networkLook(true, inReach, colour).fill(), 4.0);
+                        WindowColours.ground(PadWindowText.networkLook(true, inReach, colour).fill()), 4.0);
             }
             below(wrong, "an injector's network line", EnergyInjectorMenu.networkLine(true, "Main", colour).tone().colour,
-                    PadWindowText.networkLook(true, true, colour).fill(), 4.0);
+                    WindowColours.ground(PadWindowText.networkLook(true, true, colour).fill()), 4.0);
         }
         // Not linked looks the same in both windows: red words on the bare panel, in a red frame.
         WindowColours.Look none = PadWindowText.networkLook(false, false, 0);

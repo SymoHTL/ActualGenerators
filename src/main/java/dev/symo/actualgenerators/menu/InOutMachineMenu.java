@@ -18,10 +18,10 @@ public abstract class InOutMachineMenu<T extends InOutMachineBlockEntity> extend
     /** The input is the first slot of the window: a machine's own are added before any other. */
     public static final int INPUT_SLOT = 0;
 
-    public static final int INPUT_SLOT_X = 44;
-    public static final int INPUT_SLOT_Y = 34;
-    public static final int OUTPUT_SLOT_X = 116;
-    public static final int OUTPUT_SLOT_Y = 34;
+    public static final int INPUT_SLOT_X = MachineLayout.IN_SLOT_X;
+    public static final int INPUT_SLOT_Y = MachineLayout.IN_OUT_SLOT_Y;
+    public static final int OUTPUT_SLOT_X = MachineLayout.OUT_SLOT_X;
+    public static final int OUTPUT_SLOT_Y = MachineLayout.IN_OUT_SLOT_Y;
 
     protected InOutMachineMenu(MenuType<?> type, int containerId, Inventory playerInventory, T machine, ContainerData data) {
         super(type, containerId, playerInventory, machine, data);

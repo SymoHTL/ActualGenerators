@@ -189,6 +189,11 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     }
 
     @Override
+    public int ticksLeft() {
+        return Math.max(0, duration - progress);
+    }
+
+    @Override
     public double progressFraction() {
         return duration > 0 ? progress / (double) duration : 0;
     }

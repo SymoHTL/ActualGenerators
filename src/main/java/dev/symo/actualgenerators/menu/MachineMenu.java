@@ -81,7 +81,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int DATA_HALT = DATA_AUTO + 1;
     public static final int BASE_DATA_SIZE = DATA_HALT + 1;
     /** The status line is bad news, in the red the furnace's cold line has. */
-    private static final int HALT_COLOUR = 0xA02020;
+    private static final int HALT_COLOUR = WindowColours.rgb(WindowColours.WRONG);
+    private static final int WAITS_COLOUR = WindowColours.rgb(WindowColours.WAITS);
+    private static final int WORKS_COLOUR = WindowColours.rgb(WindowColours.GOOD);
 
     /** The scale fractions are sent on, since a fraction cannot ride a 16-bit integer. */
     public static final int PERMILLE = 1000;
@@ -109,10 +111,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int UPGRADE_SLOT_X = 8;
     public static final int UPGRADE_SLOT_Y = 78;
     /** What an upgrade buys, what it costs, and a line that says nothing is fitted. */
-    public static final int BUYS_COLOUR = 0x1E7A34;
-    public static final int COSTS_COLOUR = 0xA02020;
-    public static final int MUTED_COLOUR = 0x707070;
-    private static final int PLAYER_INVENTORY_X = 8;
+    public static final int BUYS_COLOUR = WindowColours.rgb(WindowColours.TEXT_GOOD);
+    public static final int COSTS_COLOUR = WindowColours.rgb(WindowColours.TEXT_BAD);
+    public static final int MUTED_COLOUR = WindowColours.rgb(WindowColours.TEXT_MUTED);
+    private static final int PLAYER_INVENTORY_X = MachineLayout.column(0) + 1;
     /** The player's slots stand this far above the window's lower edge, however tall it is. */
     private static final int PLAYER_INVENTORY_UP = 82;
     private static final int HOTBAR_UP = 24;
@@ -587,7 +589,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * True when this machine's window draws the progress arrow.
      *
      * <p>Same reason as {@link #hasGauge()}: the layout test has to know whether
-     * {@link MachineLayout#arrow()} is occupied, and it cannot ask a screen.
+     * {@link #progressBox()} is occupied, and it cannot ask a screen.
      */
     public boolean hasProgressArrow() {
         return false;
@@ -734,7 +736,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * screen with coordinates the test cannot see is a screen that will overlap sooner or later.
      */
     /**
-     * The lines down the left of the window, at most three.
+     * The lines down the left of the window: "Name: value", the name at the left and the value at the right end.
      *
      * <p>They live here rather than in the screen because a line is a fact about the machine, and
      * because a test cannot measure a string a client class builds: {@code MachineFrameworkTests}
@@ -746,12 +748,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
-     * How many readout lines this window has room for: three down the left of a window whose
-     * middle is empty, two under the slots of one whose middle is not, because the third would
-     * land on the row along the bottom.
+     * How many readout lines this window has room for: four down the left of a window whose
+     * middle is empty, three over a progress bar, two under the slots of one whose middle is not.
      */
     public int readoutLineCount() {
-        return MachineLayout.LINE_Y.length;
+        return lineTops().length;
+    }
+
+    /** The top of each line: one under the other, or each in the middle of a row of slots ({@link MachineLayout#BESIDE_SLOTS_Y}). */
+    protected int[] lineTops() {
+        return MachineLayout.LINE_Y;
     }
 
     /** A line of text and the box it has to stay inside. */
@@ -774,12 +780,27 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         for (int index = 0; index < lines.size() && index < readoutLineCount(); index++) {
             boxed.add(new TextLine(readoutBox(index), lines.get(index)));
         }
-        Halt halt = halt();
-        if (halt != Halt.NONE) {
-            boxed.add(new TextLine(MachineLayout.status(windowHeight()),
-                    halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR)), true));
+        TextLine status = statusLine();
+        if (status != null) {
+            boxed.add(status);
         }
         return boxed;
+    }
+
+    /** The one line that says why the machine stands, amber when it only waits, or that it works; null when there is nothing to say. */
+    public @Nullable TextLine statusLine() {
+        Halt halt = halt();
+        if (halt == Halt.NONE && !isWorking()) {
+            return null;
+        }
+        int colour = halt == Halt.NONE ? WORKS_COLOUR : halt.isCalm() ? WAITS_COLOUR : HALT_COLOUR;
+        MutableComponent words = halt == Halt.NONE ? Component.translatable("gui.actualgenerators.working") : halt.line(haltNumber());
+        return new TextLine(MachineLayout.status(windowHeight()), words.withStyle(style -> style.withColor(colour)), true);
+    }
+
+    /** Whether something goes on: FE moves, or what the machine does is on its way. Its lamp breathes and its bars run. */
+    public boolean isWorking() {
+        return halt() == Halt.NONE && (energyRate() != 0 || hasProgressArrow() && progress() > 0);
     }
 
     /** What the status line says when it is pointed at: the reason, and what to do about it. Empty while it works. */
@@ -798,16 +819,15 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * than spilling.
      */
     public MachineLayout.Box readoutBox(int line) {
-        int right = hasTank() ? MachineLayout.TANK_FILL.x() - 1
-                : hasGauge() ? MachineLayout.GAUGE_FILL.x() - 1
-                : MachineLayout.ENERGY_FILL.x() - 1;
-        if (line == 1 && hasProgressArrow()) {
-            right = Math.min(right, MachineLayout.PROGRESS_ARROW.x());
+        int right = (hasTank() ? MachineLayout.TANK_FILL : hasGauge() ? MachineLayout.GAUGE_FILL : MachineLayout.ENERGY_FILL).x() - 4;
+        MachineLayout.Box bar = progressBox();
+        int top = lineTops()[line];
+        if (hasProgressArrow() && bar.y() < top + MachineLayout.LINE_HEIGHT && top < bar.y() + bar.height()) {
+            right = Math.min(right, bar.x() - 2);
         }
         // And at the first slot standing in this line's row: a window with slots down the middle
         // should be writing somewhere else entirely (MachineLayout.belowSlots), and this makes
         // the test say so rather than letting the text run through the slot.
-        int top = MachineLayout.LINE_Y[line];
         for (Slot slot : slots) {
             if (slot.x < 0) {
                 // In the upgrade panel, beside the window: nothing a line in the window can reach.
@@ -817,7 +837,22 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                 right = Math.min(right, slot.x - 1);
             }
         }
-        return MachineLayout.readoutLine(line, right);
+        return MachineLayout.readoutLine(line, top, right);
+    }
+
+    /** Where this window draws how far it is with what it does, if it does ({@link #hasProgressArrow}). */
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.PROGRESS_ARROW;
+    }
+
+    /** The block itself, as the picture before its window's name. */
+    public ItemStack picture() {
+        return new ItemStack(machineBlock());
+    }
+
+    /** The colour this machine's window is lit in. */
+    public int accent() {
+        return Accents.of(machineBlock());
     }
 
     public List<MachineLayout.Box> extraChrome() {

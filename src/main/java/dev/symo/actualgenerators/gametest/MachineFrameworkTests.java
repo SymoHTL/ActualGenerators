@@ -832,7 +832,7 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.pad_area.passed", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.pad_area.cost.carried", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.pad_area.cost.stored", "two counts with no noun after them"),
-            Map.entry("gui.actualgenerators.spawn_count", "a count before \"per spawn\""),
+            Map.entry("gui.actualgenerators.time_left.minutes", "\"min\" is the same for one, and it is never one"),
             Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
@@ -1193,7 +1193,7 @@ public final class MachineFrameworkTests {
             chrome.add(menu.modeButton());
         }
         if (menu.hasProgressArrow()) {
-            chrome.add(MachineLayout.arrow());
+            chrome.add(menu.progressBox());
         }
         if (menu.hasTank()) {
             chrome.add(MachineLayout.tank());
@@ -2829,7 +2829,7 @@ public final class MachineFrameworkTests {
                                     List.of(stepper), failures, measured);
                             for (PadWindowText.Line line : menu.stepperLines(extent)) {
                                 check.fitsAsWritten(name + ", " + line.box().name() + " at " + menu.previewSize(extent), line);
-                                if (line.box().x() + line.box().width() > stepper.x() + MultiblockControllerMenu.STEPPER_ARROWS) {
+                                if (!MachineLayout.stepWords(stepper).holds(line.box())) {
                                     failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " reaches into the arrows of "
                                             + stepper);
                                 }
@@ -2919,7 +2919,7 @@ public final class MachineFrameworkTests {
                 if (player.containerMenu instanceof RedstoneHatchMenu) {
                     seen.merge("redstone hatches", 1, Integer::sum);
                     words(language, failures, measured, RedstoneHatchMenu.TITLE)
-                            .fitsAsWritten(name + " title", RedstoneHatchMenu.titleLine(title));
+                            .fitsSqueezed(name + " title", RedstoneHatchMenu.titleLine(title));
                     for (HatchSignal mode : HatchSignal.values()) {
                         PadWindowTests.LineCheck row = words(language, failures, measured, RedstoneHatchMenu.row(mode.ordinal()));
                         PadWindowText.Line modeName = RedstoneHatchMenu.modeName(mode);
@@ -3053,9 +3053,10 @@ public final class MachineFrameworkTests {
             }
             for (int index = 0; index < WorkArea.NUMBERS; index++) {
                 for (boolean up : new boolean[] {true, false}) {
-                    if (line.box().overlaps(AreaMachineMenu.arrowBox(index, up))) {
-                        failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " lies under "
-                                + AreaMachineMenu.arrowBox(index, up));
+                    MachineLayout.Box stepper = AreaMachineMenu.stepperBox(index);
+                    MachineLayout.Box words = MachineLayout.stepWords(stepper);
+                    if (line.box().overlaps(MachineLayout.stepHalf(stepper, up)) && !words.holds(line.box())) {
+                        failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " lies under an arrow of " + stepper);
                     }
                 }
             }
@@ -3073,7 +3074,7 @@ public final class MachineFrameworkTests {
                                      Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
                                      int[] measured, Map<String, Integer> seen) {
         seen.merge("machine windows", 1, Integer::sum);
-        words(language, failures, measured, WindowText.TITLE).fitsAsWritten(name + " title", WindowText.title(title));
+        words(language, failures, measured, WindowText.TITLE).fitsSqueezed(name + " title", WindowText.title(title));
         words(language, failures, measured, WindowText.INVENTORY)
                 .fitsAsWritten(name + " inventory", WindowText.inventory(inventory));
         if (menu.hasRamp()) {
@@ -3094,10 +3095,6 @@ public final class MachineFrameworkTests {
         for (int index = 0; index < kinds.size(); index++) {
             MachineLayout.Box tab = WindowText.kindTab(panel, index);
             cells.add(tab);
-            for (boolean active : new boolean[] {true, false}) {
-                words(language, failures, measured, tab).fitsAsWritten(name + ", the tab of " + kinds.get(index),
-                        WindowText.kindLetter(panel, index, kinds.get(index), active));
-            }
         }
         for (RelativeSide side : RelativeSide.values()) {
             MachineLayout.Box face = WindowText.face(panel, side);
@@ -3333,7 +3330,7 @@ public final class MachineFrameworkTests {
     private static void gearLines(ItemStack stack, Map.Entry<String, Map<String, String>> language, Map<String, String> failures, int[] measured) {
         Gear gear = (Gear) stack.getItem();
         PadWindowTests.LineCheck words = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), GearMenu.textBoxes(gear), failures, measured);
-        words.fitsAsWritten("the title of " + stack, WindowText.title(stack.getHoverName()));
+        words.fitsSqueezed("the title of " + stack, WindowText.title(stack.getHoverName()));
         for (GearModule module : gear.modules()) {
             GearPower.slots(stack).setStackInSlot(gear.slotFor(ModItems.gearModule(module).toStack()), ModItems.gearModule(module).toStack());
         }

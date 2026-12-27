@@ -40,9 +40,9 @@ public class GearMenu extends HeldItemMenu {
     public static final int BUTTON_MODE = 0;
     public static final int BUTTON_MODULE = 10;
 
-    private static final int SLOT_X = 12;
-    private static final int FIRST_ROW = 20;
-    private static final int ROW_PITCH = 22;
+    private static final int SLOT_X = 8;
+    private static final int FIRST_ROW = 23;
+    private static final int ROW_PITCH = 20;
     private static final int LINES = 5;
     /** The best of what the drill is tuned to, as many as the window has lines for. */
     private static final int TUNED_LINES = LINES - 1;
@@ -100,20 +100,20 @@ public class GearMenu extends HeldItemMenu {
 
     /** One of the drill's three buttons, in a row beside the crystal. */
     public static MachineLayout.Box modeButton(TuningDrillItem.Mode mode) {
-        return new MachineLayout.Box("mode " + mode.id(), 40 + mode.ordinal() * 22, FIRST_ROW - 1, 18, 18);
+        return new MachineLayout.Box("mode " + mode.id(), 30 + mode.ordinal() * 18, FIRST_ROW - 1, 17, 17);
     }
 
     /** The switch of a module, at the end of its row. */
     public static MachineLayout.Box moduleButton(Gear gear, int place) {
-        return new MachineLayout.Box("switch " + gear.modules().get(place).id(), 127, moduleRow(gear, place) - 1, 18, 18);
+        return new MachineLayout.Box("switch " + gear.modules().get(place).id(), 131, moduleRow(gear, place) - 1, 17, 17);
     }
 
     private static MachineLayout.Box moduleText(Gear gear, int place) {
-        return new MachineLayout.Box("module " + gear.modules().get(place).id(), 34, moduleRow(gear, place) + 4, 90, 9);
+        return new MachineLayout.Box("module " + gear.modules().get(place).id(), 30, moduleRow(gear, place) + 4, 98, 9);
     }
 
     private static MachineLayout.Box textRow(int row) {
-        return new MachineLayout.Box("line " + row, SLOT_X, 43 + row * 11, 134, 9);
+        return new MachineLayout.Box("line " + row, MachineLayout.TEXT_X, 44 + row * 10, 138, 9);
     }
 
     /** The picture a button wears: how the drill digs, or what the module does. */

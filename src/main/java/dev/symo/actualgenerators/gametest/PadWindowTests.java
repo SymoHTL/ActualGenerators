@@ -505,9 +505,18 @@ public final class PadWindowTests {
 
         /** The line fits its box as it is written: for figures the walker sweeps itself. */
         void fitsAsWritten(String what, PadWindowText.Line line) {
+            fitsAsWritten(what, line, 1);
+        }
+
+        /** A window's name, which its drawer writes up to a quarter smaller ({@code Chrome.drawTitle}). */
+        void fitsSqueezed(String what, PadWindowText.Line line) {
+            fitsAsWritten(what, line, 0.75F);
+        }
+
+        private void fitsAsWritten(String what, PadWindowText.Line line, float smallest) {
             measured[0]++;
             Component text = line.fit(written);
-            int drawn = written.applyAsInt(text);
+            int drawn = (int) Math.ceil(written.applyAsInt(text) * smallest);
             if (drawn > line.room()) {
                 failures.putIfAbsent(what, language + ", " + what + ": \"" + TextWidth.asWritten(text, lang) + "\" is " + drawn
                         + " pixels and its " + line.box().name() + " has " + line.room());

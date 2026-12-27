@@ -239,6 +239,11 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
     }
 
     @Override
+    public int ticksLeft() {
+        return lot > 0 && lotTicks > 0 ? Math.ceilDiv(Math.max(0, WHOLE_OPERATION - progress), tickOf(lotTicks)) : 0;
+    }
+
+    @Override
     public double progressFraction() {
         return lot > 0 ? shareDone(progress) : 0;
     }

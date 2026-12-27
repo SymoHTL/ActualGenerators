@@ -32,20 +32,15 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     public static final int DATA_HELD_HI = MULTIBLOCK_DATA_SIZE + 5;
     public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 6;
 
-    /**
-     * The efficiency bar sits where the ramp bar sits on every other machine; the heat and load
-     * lines stand in the multiblock row once the box does.
-     */
+    /** The efficiency bar sits where the ramp bar sits on every other machine, and how far the burn is left of it. */
     public static final MachineLayout.Box EFFICIENCY_BAR = MachineLayout.OVERCLOCK_FILL;
+    private static final MachineLayout.Box PROGRESS = new MachineLayout.Box("progress arrow", 8, EFFICIENCY_BAR.y(),
+            EFFICIENCY_BAR.x() - 3 - 8, EFFICIENCY_BAR.height());
+    /** The lines whose tooltips say what they are. */
+    public static final int LOAD_LINE = 1;
+    public static final int HEAT_LINE = 2;
 
-    /** The two lines left of the efficiency bar, which is why they stop where they do. */
-    public static final MachineLayout.Box HEAT_LINE =
-            new MachineLayout.Box("heat line", 10, 78, EFFICIENCY_BAR.x() - 12, MachineLayout.LINE_HEIGHT);
-    public static final MachineLayout.Box LOAD_LINE =
-            new MachineLayout.Box("load line", 10, 87, EFFICIENCY_BAR.x() - 12, MachineLayout.LINE_HEIGHT);
 
-    /** What a line reads when the thing it reports is the reason nothing is happening. */
-    private static final int BAD_COLOUR = 0xA02020;
 
     /** Server side: reads live values straight off the machine. */
     public AnnihilationFurnaceMenu(int containerId, Inventory playerInventory, AnnihilationFurnaceBlockEntity machine) {
@@ -146,40 +141,27 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
         if (structure == null) {
             return unformedLines();
         }
-        int rate = energyRate();
-        // The size in the middle: the progress arrow stands in that row and leaves it the least
-        // room, and a size is the shortest of the three.
+        Component load = Component.translatable("gui.actualgenerators.furnace.load", Numbers.grouped(held()), Numbers.grouped(batch()));
         return List.of(
-                Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())),
-                Component.literal(structure.describe()),
-                rate > 0
-                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
-                        : Component.translatable("gui.actualgenerators.rate.idle"));
+                sizeLine(structure),
+                // Red warns of a furnace that works and pays less; one that stands still says why on its status line.
+                loadPermille() < 1000 && halt() == Halt.NONE
+                        ? load.copy().withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.WRONG)))
+                        : load,
+                // A figure, never a second reason: a cold furnace reads "Heat: 0%" and the status line says "No heat".
+                Component.translatable("gui.actualgenerators.furnace.heat", Numbers.grouped((heatPermille() + 5) / 10)),
+                outputLine());
     }
 
-    /**
-     * Formed, the row under the window is the efficiency readout: heat, load and the bar. The
-     * preview row stands there while nothing does, which is why the two never collide.
-     */
+    @Override
+    public MachineLayout.Box progressBox() {
+        return PROGRESS;
+    }
+
+    /** Formed, the row under the lines holds how far the burn is and the efficiency; before that the preview row stands there. */
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return formed() ? List.of(EFFICIENCY_BAR, HEAT_LINE, LOAD_LINE, MachineLayout.BUILD_TAB) : super.extraChrome();
-    }
-
-    @Override
-    public List<TextLine> textLines() {
-        List<TextLine> lines = new java.util.ArrayList<>(super.textLines());
-        if (!formed()) {
-            return lines;
-        }
-        int heat = heatPermille();
-        lines.add(new TextLine(HEAT_LINE, Component.translatable("gui.actualgenerators.furnace.heat", Numbers.grouped((heat + 5) / 10))));
-        Component load = Component.translatable("gui.actualgenerators.furnace.load", Numbers.grouped(held()), Numbers.grouped(batch()));
-        // Red warns of a furnace that works and pays less; one that stands still says why on its status line.
-        lines.add(new TextLine(LOAD_LINE, loadPermille() < 1000 && halt() == Halt.NONE
-                ? load.copy().withStyle(style -> style.withColor(BAD_COLOUR))
-                : load));
-        return lines;
+        return formed() ? List.of(EFFICIENCY_BAR, MachineLayout.BUILD_TAB) : super.extraChrome();
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

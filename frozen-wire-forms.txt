@@ -2,7 +2,7 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 8
+protocol 9
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
 enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER
@@ -40,7 +40,7 @@ enum menu.DepotMenu$Take STACK, HALF, INTO_INVENTORY
 enum menu.FilterTermsLayout$Term KEEP, AMOUNT, SLOTS, MOD, NAME, ENCHANTED, FROM, TO
 enum menu.NetworkOverviewMenu$Tab LIVE, PADS, INJECTORS
 enum menu.PadWindowText$Align LEFT, CENTRE, RIGHT
-enum menu.PadWindowText$Tone TEXT, MUTED, LIGHT, SOFT, BAD, ALERT, NAME, FADED, QUIET, DIM, HINT, NA, ON, WARN, INK, PLAIN, DARK, ACCENT, GOOD
+enum menu.PadWindowText$Tone TEXT, MUTED, LIGHT, SOFT, BAD, ALERT, NAME, FADED, QUIET, DIM, HINT, NA, ON, WARN, INK, PLAIN, ACCENT, GOOD
 enum menu.WhatFits NUMBER, PRIORITY, TICKS, PERCENT, SLOTS, MOD, TAG, NAME
 enum menu.WindowAnswer NONE, EXPORTED, IMPORTED, IMPORT_BAD, TOO_BIG, LOCKED, LABELS_FULL, FILTER_BUSY, TOO_MANY_EMPTY
 enum processing.ChemicalPlantBlockEntity$Note NONE, SHAKEN, DRILLING_DOWN, SHARED, BEAM_TOO_SLOW

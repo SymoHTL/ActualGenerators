@@ -39,22 +39,22 @@ public class FluxCouplerMenu extends HeldItemMenu {
 
     // Slot spacing is 42 rather than the usual 36: an arrow is 24 wide and a slot frame is 18,
     // so anything tighter draws the arrow across the next slot. It used to.
-    public static final int INPUT_SLOT_X = 38;
-    public static final int INPUT_SLOT_Y = 34;
-    public static final int WORKING_SLOT_X = 80;
-    public static final int WORKING_SLOT_Y = 34;
-    public static final int OUTPUT_SLOT_X = 122;
-    public static final int OUTPUT_SLOT_Y = 34;
+    public static final int INPUT_SLOT_X = 8;
+    public static final int INPUT_SLOT_Y = MachineLayout.IN_OUT_SLOT_Y;
+    public static final int WORKING_SLOT_X = 62;
+    public static final int WORKING_SLOT_Y = MachineLayout.IN_OUT_SLOT_Y;
+    public static final int OUTPUT_SLOT_X = 116;
+    public static final int OUTPUT_SLOT_Y = MachineLayout.IN_OUT_SLOT_Y;
     public static final int UPGRADE_SLOT_X = MachineMenu.UPGRADE_SLOT_X;
     public static final int UPGRADE_SLOT_Y = MachineMenu.UPGRADE_SLOT_Y;
 
     /** Crystals move left to right, so an arrow sits in each gap. */
     public static final MachineLayout.Box DRAIN_ARROW =
-            new MachineLayout.Box("drain arrow", INPUT_SLOT_X + 17, INPUT_SLOT_Y + 2, 24, 13);
+            new MachineLayout.Box("drain arrow", INPUT_SLOT_X + 20, INPUT_SLOT_Y + 1, 30, 14);
     public static final MachineLayout.Box RETIRE_ARROW =
-            new MachineLayout.Box("retire arrow", WORKING_SLOT_X + 17, WORKING_SLOT_Y + 2, 24, 13);
+            new MachineLayout.Box("retire arrow", WORKING_SLOT_X + 20, WORKING_SLOT_Y + 1, 30, 14);
     /** Where the FE/t line is written. */
-    public static final MachineLayout.Box RATE_READOUT = new MachineLayout.Box("rate readout", 12, 60, 60, 9);
+    public static final MachineLayout.Box RATE_READOUT = MachineLayout.belowSlots(0);
     /** The on/off switch, in the same corner a machine keeps its redstone button. */
     public static final MachineLayout.Box TOGGLE_BUTTON = MachineLayout.REDSTONE_BUTTON;
 

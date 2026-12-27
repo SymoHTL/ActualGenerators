@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -10,16 +11,13 @@ import net.minecraft.world.entity.player.Inventory;
 import java.util.List;
 
 public class PhotovoreScreen extends MachineScreen<PhotovoreMenu> {
-    private static final int LIGHT_SPRITE_U = 192;
-    private static final int LIGHT_SPRITE_V = 80;
-
     public PhotovoreScreen(PhotovoreMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
     @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        renderGauge(graphics, menu.progress(), LIGHT_SPRITE_U, LIGHT_SPRITE_V);
+    protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
+        renderGauge(graphics, menu.progress(), WindowColours.LIGHT_LOW, WindowColours.LIGHT_HIGH);
     }
 
     @Override

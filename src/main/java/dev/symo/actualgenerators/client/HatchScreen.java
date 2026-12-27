@@ -20,8 +20,8 @@ public class HatchScreen extends MachineScreen<HatchMenu> {
     }
 
     @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        super.renderMachineExtras(graphics);
+    protected void renderSlotHints(GuiGraphics graphics) {
+        super.renderSlotHints(graphics);
         for (Slot slot : menu.slots) {
             if (slot instanceof HatchMenu.FilterSlot && !slot.hasItem()) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.FILTER.toStack());

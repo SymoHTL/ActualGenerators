@@ -1,21 +1,19 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.menu.CrystalChargerMenu;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
 public class CrystalChargerScreen extends MachineScreen<CrystalChargerMenu> {
-    /** Orange for energy leaving the buffer, blue for energy coming back into it. */
-    private static final int CHARGING_COLOUR = 0xFFD8813E;
-    private static final int DISCHARGING_COLOUR = 0xFF4FD8E8;
-
     public CrystalChargerScreen(CrystalChargerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
+    /** The colour of energy leaving the buffer, or of energy coming back into it. */
     @Override
     protected int modeColour() {
-        return menu.isDischarging() ? DISCHARGING_COLOUR : CHARGING_COLOUR;
+        return menu.isDischarging() ? WindowColours.WAY_IN : WindowColours.WAY_OUT;
     }
 
     @Override

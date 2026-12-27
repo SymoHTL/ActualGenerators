@@ -1540,6 +1540,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return refusedByBuild;
     }
 
+    /** Ticks what runs still takes at the speed it has now; nought when nothing does or nobody can say. Asked while a window is open. */
+    public int ticksLeft() {
+        return 0;
+    }
+
     /** How many blocks a build still has to take down and lay; zero when none is running. What it finds inside is not counted. */
     public int buildLeft() {
         return building == null ? 0 : building.down().size() + building.left().size();

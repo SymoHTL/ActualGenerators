@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.WindowColours;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,11 +17,6 @@ import net.minecraft.world.entity.player.Inventory;
  * and load on the left, and the efficiency bar they make.
  */
 public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurnaceMenu> {
-    private static final int EFFICIENCY_SPRITE_U = 176;
-    private static final int EFFICIENCY_SPRITE_V = 180;
-    private static final int EFFICIENCY_FRAME_U = 176;
-    private static final int EFFICIENCY_FRAME_V = 198;
-
     public AnnihilationFurnaceScreen(AnnihilationFurnaceMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -29,13 +25,7 @@ public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurn
     @Override
     protected void renderFormed(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box bar = AnnihilationFurnaceMenu.EFFICIENCY_BAR;
-        graphics.blit(texture(), leftPos + bar.x() - 1, topPos + bar.y() - 1,
-                EFFICIENCY_FRAME_U, EFFICIENCY_FRAME_V, bar.width() + 2, bar.height() + 2);
-        int filled = bar.width() * Math.clamp(menu.efficiencyPermille(), 0, 1000) / 1000;
-        if (filled > 0) {
-            graphics.blit(texture(), leftPos + bar.x(), topPos + bar.y(),
-                    EFFICIENCY_SPRITE_U, EFFICIENCY_SPRITE_V, filled, bar.height());
-        }
+        Paint.bar(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(), menu.efficiencyPermille() / 1000.0, WindowColours.WAY_OUT);
         Chrome.drawLine(graphics, font, leftPos, topPos, AnnihilationFurnaceMenu.efficiencyLine(menu.efficiencyPermille()));
     }
 
@@ -53,8 +43,9 @@ public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurn
                     Component.translatable("gui.actualgenerators.furnace.efficiency.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
-        } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.MULTIBLOCK_ROW)) {
-            boolean heatLine = mouseY < topPos + MachineLayout.MULTIBLOCK_ROW.y() + 9;
+        }
+        boolean heatLine = Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.readoutBox(AnnihilationFurnaceMenu.HEAT_LINE));
+        if (heatLine || Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.readoutBox(AnnihilationFurnaceMenu.LOAD_LINE))) {
             Chrome.tooltip(graphics, font, List.of(
                     Component.translatable(heatLine
                             ? "gui.actualgenerators.furnace.heat.hint"

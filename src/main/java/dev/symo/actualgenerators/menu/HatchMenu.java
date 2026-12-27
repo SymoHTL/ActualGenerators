@@ -11,7 +11,6 @@ import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModMenus;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -65,11 +64,11 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     public static final int BUTTON_CONTROLLER = 700;
 
     /** The slots of an item hatch: a grid under the controller line, centred on the window's middle. */
-    public static final int SLOT_Y = 36;
-    private static final int SLOT_CENTRE_X = 80;
+    public static final int SLOT_Y = 41;
+    private static final int SLOT_CENTRE_X = MachineLayout.MIDDLE_X + 1;
     private static final int ROWS = 3;
     /** The Filter slot, left of them, and the line beside it where no slots of the hatch's stand. */
-    public static final int FILTER_SLOT_X = 9;
+    public static final int FILTER_SLOT_X = 8;
     private static final MachineLayout.Box FILTER_LINE = new MachineLayout.Box("filter line", 30, SLOT_Y + 4,
             MachineLayout.ENERGY_FILL.x() - 1 - 30, MachineLayout.LINE_HEIGHT);
 
@@ -269,8 +268,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     public List<Component> readoutLines() {
         List<Component> lines = new ArrayList<>(3);
         lines.add(formed()
-                ? controllerName().copy().withStyle(ChatFormatting.DARK_BLUE, ChatFormatting.UNDERLINE)
-                : Component.translatable("gui.actualgenerators.hatch.no_structure").withStyle(ChatFormatting.DARK_RED));
+                ? controllerName().copy().withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.WAY_IN)).withUnderlined(true))
+                : Component.translatable("gui.actualgenerators.hatch.no_structure").withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.WRONG))));
         switch (kind()) {
             case FLUID -> {
                 lines.add(filterLine());
@@ -280,10 +279,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
                                 TextWidth.number(tankFluid().getAmount()), TextWidth.number(tankCapacity())));
             }
             case ENERGY -> {
-                int rate = energyRate();
-                lines.add(rate > 0
-                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
-                        : Component.translatable("gui.actualgenerators.rate.idle"));
+                lines.add(Component.translatable("gui.actualgenerators.hatch.flow", TextWidth.number(Math.max(0, energyRate()))));
                 if (lent() > 0) {
                     lines.add(Component.translatable("gui.actualgenerators.hatch.lends", TextWidth.number(lent())));
                 }
@@ -314,6 +310,11 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
         return named.size() == 1 && !first.blacklist() && !first.isGroup()
                 ? Component.translatable("gui.actualgenerators.hatch.filter.only", first.pictureName())
                 : Component.translatable("gui.actualgenerators.hatch.filter.listed");
+    }
+
+    @Override
+    protected int[] lineTops() {
+        return MachineLayout.BESIDE_SLOTS_Y;
     }
 
     /** The second line stands beside the Filter slot, whose row it is. */

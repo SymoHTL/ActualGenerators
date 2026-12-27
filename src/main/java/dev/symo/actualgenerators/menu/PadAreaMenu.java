@@ -71,10 +71,10 @@ public class PadAreaMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box NETWORK = new MachineLayout.Box("network", 8, 18, 200, 9);
     public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 144, ROW_Y, 4, ROWS * ROW_HEIGHT - 1);
     /** Where the side panel would stand for its cross of faces to land beside the list. */
-    static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 150, ROW_Y - 13, 60, 76);
+    static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 145, ROW_Y - 24, 74, 114);
     public static final MachineLayout.Box PLACE_BUTTON = new MachineLayout.Box("place button", 8, 204, 80, 16);
     public static final MachineLayout.Box TAKE_OFF_BUTTON = new MachineLayout.Box("take off button", 92, 204, 80, 16);
-    public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 192, 204, 16, 16);
+    public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 191, 203, 17, 17);
 
     /** A row of the list of kinds. */
     public static MachineLayout.Box row(int index) {
@@ -276,7 +276,7 @@ public class PadAreaMenu extends AbstractContainerMenu {
 
     /** A side the pads go on, blue in a white edge as a picked row is; or one they do not. */
     public static WindowColours.Look sideLook(boolean lit) {
-        return lit ? new WindowColours.Look(WindowColours.PICKED_EDGE, WindowColours.ACCENT) : WindowColours.Look.plain(WindowColours.VALUE);
+        return WindowColours.Look.picked(lit);
     }
 
     /** What the button wears: two arrows past each other for "set up too", a barred spot for "left alone". */

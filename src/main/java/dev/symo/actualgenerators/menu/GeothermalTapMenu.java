@@ -100,18 +100,15 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         if (structure == null) {
             return unformedLines();
         }
-        int pocket = pocketPermille();
         int depth = depthPermille();
-        int rate = energyRate();
+        // Figures, never a second reason in red: the status line says why the tap stands still.
         return List.of(
-                // Figures, never a second reason in red: the status line says why the tap stands still.
-                Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10)),
+                sizeLine(structure),
+                Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocketPermille() + 5) / 10)),
                 depth > 0
-                        ? Component.translatable("gui.actualgenerators.tap.box", structure.describe(), Numbers.grouped((depth + 5) / 10))
+                        ? Component.translatable("gui.actualgenerators.depth_factor", Numbers.grouped((depth + 5) / 10))
                         : Component.translatable("gui.actualgenerators.depth_factor.none"),
-                rate > 0
-                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
-                        : Component.translatable("gui.actualgenerators.rate.idle"));
+                outputLine());
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

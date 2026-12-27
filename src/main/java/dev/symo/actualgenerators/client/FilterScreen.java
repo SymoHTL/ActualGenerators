@@ -5,9 +5,11 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
@@ -407,8 +409,8 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             Chrome.scrollbar(graphics, leftPos, topPos, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS);
         }
         if (canReset()) {
-            Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Chrome.RESET_GLYPH,
-                    Chrome.isArmed(asked, FilterMenu.BUTTON_RESET) ? WindowColours.ARMED : 0, over(mouseX, mouseY, FilterMenu.RESET_TAB));
+            Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Icons.RESET,
+                    Chrome.isArmed(asked, FilterMenu.BUTTON_RESET), Chrome.isArmed(asked, FilterMenu.BUTTON_RESET) ? WindowColours.ARMED : Accents.PADS, over(mouseX, mouseY, FilterMenu.RESET_TAB));
         }
         if (menu.isInAPad()) {
             button(graphics, FilterMenu.PAD_BUTTON, Chrome.DARK, FilterWindowText.toThePad(), mouseX, mouseY);

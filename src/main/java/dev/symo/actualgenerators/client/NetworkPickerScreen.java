@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PickerWindowText;
@@ -298,7 +299,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                 // A pencil, and a tick while the name is typed.
                 MachineLayout.Box pencil = NetworkPickerMenu.rowRename(index);
                 Chrome.box(graphics, left, top, pencil, Chrome.BUTTON_EDGE, renamed ? Chrome.ON : Chrome.DARK, mouseX, mouseY);
-                Chrome.glyph(graphics, renamed ? LogicPadScreen.CHECK_GLYPH : LogicPadScreen.PENCIL_GLYPH,
+                Chrome.glyph(graphics, renamed ? Icons.CHECK : Icons.PENCIL,
                         left + pencil.x() + 4, top + pencil.y() + 4, WindowColours.INK_WHITE);
             }
             MachineLayout.Box eye = NetworkPickerMenu.rowView(index);

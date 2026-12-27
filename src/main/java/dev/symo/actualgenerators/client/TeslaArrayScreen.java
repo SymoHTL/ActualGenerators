@@ -2,7 +2,10 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -17,33 +20,30 @@ import java.util.List;
  * what the weather is worth right now — or, before the array stands, the preview row.
  */
 public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
-    private static final int FIELD_SPRITE_U = 192;
-    private static final int FIELD_SPRITE_V = 80;
-
     public TeslaArrayScreen(TeslaArrayMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
     @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        renderGauge(graphics, menu.efficiencyPermille() / 1000.0, FIELD_SPRITE_U, FIELD_SPRITE_V);
+    protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
+        renderGauge(graphics, menu.efficiencyPermille() / 1000.0, WindowColours.FIELD_LOW, WindowColours.FIELD_HIGH);
     }
 
     @Override
     protected void renderFormed(GuiGraphics graphics, int mouseX, int mouseY) {
         // A button only while a press seeds, since a button is shown only when it can be pressed;
         // the rest of the time the bolt alone, a mark whose tooltip says what the array waits for.
+        Icons.Icon bolt = menu.icon(TeslaArrayMenu.SEED_BUTTON);
         if (menu.canSeed()) {
-            Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, Chrome.BUTTON_EDGE, Chrome.ACCENT, mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, menu.accent(), bolt, mouseX, mouseY);
+        } else if (bolt != null) {
+            MachineLayout.Box at = bolt.in(TeslaArrayMenu.SEED_BUTTON);
+            Chrome.glyph(graphics, bolt, leftPos + at.x(), topPos + at.y(), WindowColours.INK_UNLIT);
         }
-        Chrome.icon(graphics, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON, menu.icon(TeslaArrayMenu.SEED_BUTTON),
-                menu.canSeed() ? Chrome.INK_DARK : 0xFF707070);
 
         SeedMode mode = menu.seedMode();
-        Chrome.box(graphics, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON, Chrome.BUTTON_EDGE,
-                modeColour(mode), mouseX, mouseY);
-        Chrome.icon(graphics, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON,
-                menu.icon(TeslaArrayMenu.SEED_MODE_BUTTON), mode == SeedMode.OFF ? Chrome.INK_LIGHT : Chrome.INK_DARK);
+        Chrome.iconButton(graphics, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON, modeColour(mode),
+                menu.icon(TeslaArrayMenu.SEED_MODE_BUTTON), mouseX, mouseY);
 
         Chrome.drawLine(graphics, font, leftPos, topPos, TeslaArrayMenu.weatherLine(menu.weatherPermille()));
     }

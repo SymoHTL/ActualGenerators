@@ -72,8 +72,6 @@ public final class PadWindowText {
         INK(WindowColours.INK_LIGHT, false, WindowColours.ROW),
         /** White with no shadow: a row of a dark list. */
         PLAIN(WindowColours.INK_WHITE, false, WindowColours.ROW),
-        /** Dark on a light colour: a face's letter on its mode's, a network's name on the network's. */
-        DARK(WindowColours.INK_DARK, false, WindowColours.PANEL),
         /** A figure that is better than usual: the weather over a Tesla Array. */
         ACCENT(WindowColours.TEXT_GOOD, false, WindowColours.PANEL),
         /** A figure that pays: what flows into a vault. */
@@ -424,12 +422,6 @@ public final class PadWindowText {
                 : new WindowColours.Look(WindowColours.EDGE, inReach ? WindowColours.opaque(colour) : WindowColours.WARN);
     }
 
-    /** White or dark, whichever is further from the fill: the player picks the colour, not whether the name on it reads. */
-    public static Tone inkOn(int fill) {
-        return WindowColours.contrast(Tone.DARK.colour, fill) > WindowColours.contrast(Tone.LIGHT.colour, fill)
-                ? Tone.DARK : Tone.LIGHT;
-    }
-
     /** What the network line says while a second press leaves the network. */
     public static Line leaving(MachineLayout.Box box) {
         return line(box, Tone.LIGHT, tr("network.leave.armed"), tr("network.leave.armed.short"));
@@ -446,14 +438,13 @@ public final class PadWindowText {
         Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
                 literal(count(network.injectors())));
         Component away = tr("out_of_reach");
-        Tone ink = inkOn(networkLook(true, network.inReach(), network.colour()).fill());
         if (network.inReach()) {
-            return named(box, ink, network.name(),
+            return named(box, Tone.LIGHT, network.name(),
                     name -> joined(name, pads, injectors),
                     name -> joined(name, pads),
                     name -> name);
         }
-        return named(box, ink, network.name(),
+        return named(box, Tone.LIGHT, network.name(),
                 name -> joined(name, pads, away),
                 name -> joined(name, away));
     }

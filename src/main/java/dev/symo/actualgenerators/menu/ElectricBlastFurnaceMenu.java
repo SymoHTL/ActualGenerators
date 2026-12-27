@@ -102,9 +102,9 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
             return unformedLines();
         }
         return List.of(
-                Component.translatable("gui.actualgenerators.ebf.heat", Numbers.grouped(heat())),
-                Component.literal(structure.describe()),
-                Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())));
+                sizeLine(structure),
+                batchLine(batch()),
+                Component.translatable("gui.actualgenerators.ebf.heat", Numbers.grouped(heat())));
     }
 
 }

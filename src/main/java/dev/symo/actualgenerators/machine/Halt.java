@@ -88,6 +88,17 @@ public enum Halt {
         return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
     }
 
+    /**
+     * Whether nothing is wrong: the machine waits for something that comes, and goes on by itself. Such a line is amber and
+     * not red.
+     */
+    public boolean isCalm() {
+        return switch (this) {
+            case NONE, REDSTONE, NO_INPUT, BUFFER_FULL, LOOKING, NOTHING_RIPE, NO_TARGET, NO_IMPACT -> true;
+            default -> false;
+        };
+    }
+
     /** The lang key of the line this reason reads as. */
     public String key() {
         return "gui.actualgenerators.halt." + name().toLowerCase(java.util.Locale.ROOT);

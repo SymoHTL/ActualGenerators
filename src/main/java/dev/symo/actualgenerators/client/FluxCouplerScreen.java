@@ -1,18 +1,21 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
+import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
@@ -24,8 +27,6 @@ import java.util.List;
  * own — the coupler has none, which is the whole point of it.
  */
 public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> {
-    private static final ResourceLocation TEXTURE =
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/machine.png");
 
     private static final int ENERGY_X = MachineLayout.ENERGY_FILL.x();
     private static final int ENERGY_Y = MachineLayout.ENERGY_FILL.y();
@@ -36,21 +37,18 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
     private static final int TOGGLE_Y = MachineLayout.REDSTONE_BUTTON.y();
     private static final int BUTTON_SIZE = MachineLayout.REDSTONE_BUTTON.width();
 
-    private static final int SLOT_SPRITE_U = 176;
-    private static final int SLOT_SPRITE_V = 154;
-    private static final int SLOT_SPRITE_SIZE = 18;
-    private static final int GHOST_SPRITE_U = 176;
-    private static final int GHOST_SPRITE_V = 136;
     private static final int GHOST_SIZE = 16;
 
     private static final int ARROW_WIDTH = FluxCouplerMenu.DRAIN_ARROW.width();
     private static final int ARROW_HEIGHT = FluxCouplerMenu.DRAIN_ARROW.height();
 
+    private final ItemStack picture;
+
     public FluxCouplerScreen(FluxCouplerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = MachineLayout.WIDTH;
         this.imageHeight = MachineLayout.HEIGHT;
-        this.inventoryLabelY = 100;
+        this.picture = ModItems.FLUX_COUPLER.toStack();
     }
 
     @Override
@@ -63,21 +61,30 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
-
-        renderSlotFrames(graphics);
-        Chrome.charge(graphics, leftPos, topPos, menu.chargeHeld(), menu.chargeCapacity());
-        renderArrows(graphics);
-        Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, toggleColour(),
-                FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
-
-        Chrome.drawLine(graphics, font, leftPos, topPos, FluxCouplerMenu.rateLine(menu.ratePerTick()));
+        Paint.together(graphics, () -> {
+            Chrome.window(graphics, leftPos, topPos, imageWidth, imageHeight, MachineLayout.HEADER_HEIGHT, Accents.COUPLER);
+            Chrome.glass(graphics, leftPos, topPos, MachineLayout.CONTENT, Accents.COUPLER);
+            Chrome.glass(graphics, leftPos, topPos, MachineLayout.playerGlass(imageHeight), WindowColours.EDGE);
+            for (Slot slot : menu.slots) {
+                Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+            Chrome.charge(graphics, leftPos, topPos, menu.chargeHeld(), menu.chargeCapacity(), menu.isActive() && menu.chargeHeld() > 0);
+            renderArrows(graphics);
+            Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, menu.isActive() ? WindowColours.ON : WindowColours.OFF,
+                    FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
+            Chrome.drawLine(graphics, font, leftPos, topPos, FluxCouplerMenu.rateLine(menu.ratePerTick()));
+        });
+        graphics.renderFakeItem(picture, leftPos + MachineLayout.HEADER_PICTURE.x(), topPos + MachineLayout.HEADER_PICTURE.y());
+        Slot upgrade = menu.slots.get(FluxCouplerItem.SLOT_UPGRADE);
+        if (!upgrade.hasItem()) {
+            Chrome.slotHint(graphics, leftPos + upgrade.x, topPos + upgrade.y, ModItems.upgradeItem(UpgradeType.ENERGY).toStack());
+        }
     }
 
     /** The window's name and "Inventory" as lines in their boxes, the way a machine window has them. */
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
+        Chrome.drawTitle(graphics, font, 0, 0, WindowText.title(title));
         Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 
@@ -87,26 +94,9 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
      * only moves on.
      */
     private void renderArrows(GuiGraphics graphics) {
-        Chrome.progress(graphics, leftPos, topPos, FluxCouplerMenu.DRAIN_ARROW, menu.progress());
+        Chrome.progress(graphics, leftPos, topPos, FluxCouplerMenu.DRAIN_ARROW, menu.progress(), menu.isActive() && menu.progress() > 0);
         Chrome.way(graphics, leftPos, topPos, FluxCouplerMenu.RETIRE_ARROW);
     }
-
-    private void renderSlotFrames(GuiGraphics graphics) {
-        // The coupler's own slots are the first four; the rest are the player's, which the window
-        // already has frames painted for.
-        for (int index = 0; index < FluxCouplerItem.SLOT_COUNT; index++) {
-            Slot slot = menu.slots.get(index);
-            graphics.blit(TEXTURE, leftPos + slot.x - 1, topPos + slot.y - 1,
-                    SLOT_SPRITE_U, SLOT_SPRITE_V, SLOT_SPRITE_SIZE, SLOT_SPRITE_SIZE);
-        }
-        // The upgrade slot draws the same faded hint the machines use, so it reads as one system.
-        Slot upgrade = menu.slots.get(FluxCouplerItem.SLOT_UPGRADE);
-        if (!upgrade.hasItem()) {
-            graphics.blit(TEXTURE, leftPos + upgrade.x, topPos + upgrade.y,
-                    GHOST_SPRITE_U, GHOST_SPRITE_V, GHOST_SIZE, GHOST_SIZE);
-        }
-    }
-
     private boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (isOver(mouseX, mouseY, leftPos + TOGGLE_X, topPos + TOGGLE_Y, BUTTON_SIZE, BUTTON_SIZE)) {
             Chrome.tooltip(graphics, font, List.of(
@@ -165,11 +155,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
                                 Numbers.grouped(menu.ratePerTick()), "")
                         .withStyle(ChatFormatting.GREEN));
     }
-
-    private int toggleColour() {
-        return menu.isActive() ? 0xFF5EAC8D : 0xFF8B8B8B;
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (isOver(mouseX, mouseY, leftPos + TOGGLE_X, topPos + TOGGLE_Y, BUTTON_SIZE, BUTTON_SIZE)) {

@@ -4,9 +4,11 @@ import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
@@ -21,14 +23,11 @@ import java.util.List;
 
 /** The window of a tool or a piece of the Arc Suit: everything in it stands where {@link GearMenu} says. */
 public class GearScreen extends AbstractContainerScreen<GearMenu> {
-    private static final int ON = 0xFF5EAC8D;
-    private static final int OFF = 0xFF8B8B8B;
 
     public GearScreen(GearMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = MachineLayout.WIDTH;
         this.imageHeight = MachineLayout.HEIGHT;
-        this.inventoryLabelY = 100;
     }
 
     @Override
@@ -44,33 +43,39 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        Chrome.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        for (Slot slot : menu.slots) {
-            Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
-        }
         ItemStack stack = menu.gear();
-        if (!(stack.getItem() instanceof Gear gear)) {
-            return;
-        }
-        for (int index = 0; index < menu.ownSlots(); index++) {
+        Paint.together(graphics, () -> renderChrome(graphics, stack, mouseX, mouseY));
+        graphics.renderFakeItem(stack, leftPos + MachineLayout.HEADER_PICTURE.x(), topPos + MachineLayout.HEADER_PICTURE.y());
+        for (int index = 0; index < menu.ownSlots() && stack.getItem() instanceof Gear gear; index++) {
             Slot slot = menu.slots.get(index);
             if (!slot.hasItem()) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, takes(gear, slot));
             }
         }
+    }
+
+    private void renderChrome(GuiGraphics graphics, ItemStack stack, int mouseX, int mouseY) {
+        Chrome.window(graphics, leftPos, topPos, imageWidth, imageHeight, MachineLayout.HEADER_HEIGHT, Accents.GEAR);
+        Chrome.glass(graphics, leftPos, topPos, MachineLayout.CONTENT, Accents.GEAR);
+        Chrome.glass(graphics, leftPos, topPos, MachineLayout.playerGlass(imageHeight), WindowColours.EDGE);
+        for (Slot slot : menu.slots) {
+            Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+        }
+        if (!(stack.getItem() instanceof Gear gear)) {
+            return;
+        }
         if (gear.takesCrystal()) {
-            Chrome.well(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL);
-            Chrome.charge(graphics, leftPos, topPos, GearPower.energy(stack), GearPower.capacity(stack));
+            Chrome.charge(graphics, leftPos, topPos, GearPower.energy(stack), GearPower.capacity(stack), false);
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
-                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.modeButton(mode), TuningDrillItem.mode(stack) == mode ? ON : OFF,
+                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.modeButton(mode), TuningDrillItem.mode(stack) == mode ? WindowColours.ON : WindowColours.OFF,
                         GearMenu.icon(mode), mouseX, mouseY);
             }
         }
         for (int place = 0; place < gear.modules().size(); place++) {
             if (GearMenu.hasModule(stack, place)) {
-                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.moduleButton(gear, place), ArcSuitItem.isSwitchedOn(stack, place) ? ON : OFF,
+                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.moduleButton(gear, place), ArcSuitItem.isSwitchedOn(stack, place) ? WindowColours.ON : WindowColours.OFF,
                         GearMenu.icon(gear.modules().get(place)), mouseX, mouseY);
             }
         }
@@ -81,7 +86,7 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        Chrome.drawLine(graphics, font, 0, 0, WindowText.title(title));
+        Chrome.drawTitle(graphics, font, 0, 0, WindowText.title(title));
         Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 

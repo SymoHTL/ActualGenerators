@@ -12,7 +12,9 @@ import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.BoxLeft;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -66,75 +68,8 @@ import java.util.OptionalLong;
  */
 public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
 
-    private static final String[] EXPORT_GLYPH = {
-            "...#...",
-            "..###..",
-            ".#.#.#.",
-            "...#...",
-            "...#...",
-            "#.....#",
-            "#######"};
-    private static final String[] IMPORT_GLYPH = {
-            "...#...",
-            "...#...",
-            "...#...",
-            ".#.#.#.",
-            "..###..",
-            "#..#..#",
-            "#######"};
-    private static final String[] GUIDE_GLYPH = {
-            "..###..",
-            ".#...#.",
-            ".....#.",
-            "....#..",
-            "...#...",
-            ".......",
-            "...#..."};
     /** The Guide tab is there only in a game with GuideME; the guide is never needed. */
     private static final boolean HAS_GUIDE = net.neoforged.fml.ModList.get().isLoaded("guideme");
-    private static final String[] PAUSE_GLYPH = {
-            ".##.##.",
-            ".##.##.",
-            ".##.##.",
-            ".##.##.",
-            ".##.##.",
-            ".##.##.",
-            ".##.##."};
-    private static final String[] PLAY_GLYPH = {
-            ".#.....",
-            ".##....",
-            ".###...",
-            ".####..",
-            ".###...",
-            ".##....",
-            ".#....."};
-    static final String[] CHECK_GLYPH = {
-            "....#",
-            "...#.",
-            "#.#..",
-            ".#..."};
-    static final String[] PENCIL_GLYPH = {
-            "...##",
-            "..#.#",
-            ".#.#.",
-            "#.#..",
-            "##..."};
-    /** Push: a double chevron, what comes in goes straight on. */
-    private static final String[] PUSH_GLYPH = {
-            "#.#..",
-            ".#.#.",
-            "..#.#",
-            ".#.#.",
-            "#.#.."};
-    /** The spread strip's caption: one line forking into three. */
-    private static final String[] FORK_GLYPH = {
-            "...#...",
-            "...#...",
-            "...#...",
-            "..#.#..",
-            ".#...#.",
-            "#.....#",
-            "......."};
     /** One picture per redstone mode, by ordinal: a flat line, a lit dot, an unlit ring, a cross. */
     private static final String[][] REDSTONE_ICONS = {
             {
@@ -286,8 +221,8 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         return Chrome.drawLine(graphics, font, leftPos, topPos, line);
     }
 
-    private void glyph(GuiGraphics graphics, String[] rows, int x, int y, int colour) {
-        Chrome.glyph(graphics, rows, leftPos + x, topPos + y, colour);
+    private void glyph(GuiGraphics graphics, Icons.Icon icon, int x, int y, int colour) {
+        Chrome.glyph(graphics, icon, leftPos + x, topPos + y, colour);
     }
 
     // ------------------------------------------------------------------ the label box and the bay
@@ -301,7 +236,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, words.tone().ground, mouseX, mouseY);
             line(graphics, words);
         }
-        glyph(graphics, Chrome.DOWN, box.x() + box.width() - 8, box.y() + 5, WindowColours.INK_UNLIT);
+        glyph(graphics, Icons.DOWN, box.x() + box.width() - 8, box.y() + 5, WindowColours.INK_UNLIT);
     }
 
     private boolean showsBanner() {
@@ -372,18 +307,18 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     private void drawBay(GuiGraphics graphics, int mouseX, int mouseY) {
-        bayTab(graphics, LogicPadMenu.EXPORT_TAB, EXPORT_GLYPH, 0, mouseX, mouseY);
-        bayTab(graphics, LogicPadMenu.IMPORT_TAB, IMPORT_GLYPH, armed(LogicPadMenu.PRESS_IMPORT) ? WindowColours.ARMED : 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.EXPORT_TAB, Icons.EXPORT, 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.IMPORT_TAB, Icons.IMPORT, armed(LogicPadMenu.PRESS_IMPORT) ? WindowColours.ARMED : 0, mouseX, mouseY);
         boolean paused = menu.paused();
-        bayTab(graphics, LogicPadMenu.PAUSE_TAB, paused ? PLAY_GLYPH : PAUSE_GLYPH, paused ? Chrome.WARN : 0, mouseX, mouseY);
-        bayTab(graphics, LogicPadMenu.RESET_TAB, Chrome.RESET_GLYPH, armed(LogicPadMenu.BUTTON_RESET) ? WindowColours.ARMED : 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.PAUSE_TAB, paused ? Icons.PLAY : Icons.PAUSE, paused ? Chrome.WARN : 0, mouseX, mouseY);
+        bayTab(graphics, LogicPadMenu.RESET_TAB, Icons.RESET, armed(LogicPadMenu.BUTTON_RESET) ? WindowColours.ARMED : 0, mouseX, mouseY);
         if (HAS_GUIDE) {
-            bayTab(graphics, LogicPadMenu.GUIDE_TAB, GUIDE_GLYPH, 0, mouseX, mouseY);
+            bayTab(graphics, LogicPadMenu.GUIDE_TAB, Icons.GUIDE, 0, mouseX, mouseY);
         }
     }
 
-    private void bayTab(GuiGraphics graphics, MachineLayout.Box tab, String[] glyph, int fill, int mouseX, int mouseY) {
-        Chrome.bayTab(graphics, leftPos, topPos, tab, glyph, fill, over(mouseX, mouseY, tab));
+    private void bayTab(GuiGraphics graphics, MachineLayout.Box tab, Icons.Icon icon, int fill, int mouseX, int mouseY) {
+        Chrome.bayTab(graphics, leftPos, topPos, tab, icon, fill != 0, fill != 0 ? fill : Accents.PADS, over(mouseX, mouseY, tab));
     }
 
     private boolean armed(int button) {
@@ -417,10 +352,10 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             LogicPadMenu.Arrows arrows = menu.arrows(channel);
             int ink = Chrome.inkFor(colour);
             if (arrows.sends()) {
-                glyph(graphics, Chrome.UP, cell.x() + 2, cell.y() + 2, arrowInk(arrows.sendsHeld(), ink, colour));
+                glyph(graphics, Icons.UP, cell.x() + 2, cell.y() + 2, arrowInk(arrows.sendsHeld(), ink, colour));
             }
             if (arrows.receives()) {
-                glyph(graphics, Chrome.DOWN, cell.x() + 2, cell.y() + 9, arrowInk(arrows.receivesHeld(), ink, colour));
+                glyph(graphics, Icons.DOWN, cell.x() + 2, cell.y() + 9, arrowInk(arrows.receivesHeld(), ink, colour));
             }
         }
     }
@@ -438,7 +373,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         }
         line(graphics, menu.bandLine());
         if (nameable) {
-            glyph(graphics, PENCIL_GLYPH, band.x() + band.width() - 7, band.y() + 3, WindowColours.INK_ASIDE);
+            glyph(graphics, Icons.PENCIL, band.x() + band.width() - 7, band.y() + 3, WindowColours.INK_ASIDE);
         }
     }
 
@@ -460,10 +395,10 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             Chrome.kindPicture(graphics, kind, leftPos + x + LogicPadMenu.tabGlyph(), topPos + y + 3);
             LogicPadMenu.Arrows arrows = menu.arrows(channel, kind);
             if (arrows.sends()) {
-                glyph(graphics, Chrome.UP, x + LogicPadMenu.tabArrow(), y + 3, arrowInk(arrows.sendsHeld(), ink, fill));
+                glyph(graphics, Icons.UP, x + LogicPadMenu.tabArrow(), y + 3, arrowInk(arrows.sendsHeld(), ink, fill));
             }
             if (arrows.receives()) {
-                glyph(graphics, Chrome.DOWN, x + LogicPadMenu.tabArrow(), y + 8, arrowInk(arrows.receivesHeld(), ink, fill));
+                glyph(graphics, Icons.DOWN, x + LogicPadMenu.tabArrow(), y + 8, arrowInk(arrows.receivesHeld(), ink, fill));
             }
 
             MachineLayout.Box carry = LogicPadMenu.carryBox(kind);
@@ -471,7 +406,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             int carryFill = carried ? networkFill() : Chrome.DARK;
             Chrome.box(graphics, leftPos, topPos, carry, Chrome.BUTTON_EDGE, carryFill, mouseX, mouseY);
             if (carried) {
-                glyph(graphics, CHECK_GLYPH, carry.x() + 2, carry.y() + 3, Chrome.inkFor(carryFill));
+                glyph(graphics, Icons.CHECK, carry.x() + 2, carry.y() + 3, Chrome.inkFor(carryFill));
             }
         }
     }
@@ -515,9 +450,9 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         int y = topPos + box.y();
         int ink = WindowColours.INK_WHITE;
         switch (button) {
-            case LogicPadMenu.BUTTON_INSERT -> Chrome.glyph(graphics, Chrome.DOWN, x, y + 5, ink);
-            case LogicPadMenu.BUTTON_EXTRACT -> Chrome.glyph(graphics, Chrome.UP, x, y + 4, ink);
-            default -> Chrome.glyph(graphics, PUSH_GLYPH, x, y + 3, ink);
+            case LogicPadMenu.BUTTON_INSERT -> Chrome.glyph(graphics, Icons.DOWN, x, y + 5, ink);
+            case LogicPadMenu.BUTTON_EXTRACT -> Chrome.glyph(graphics, Icons.UP, x, y + 4, ink);
+            default -> Chrome.glyph(graphics, Icons.PUSH, x, y + 3, ink);
         }
     }
 
@@ -536,20 +471,14 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             // A role that is off keeps its mode and shows it unlit.
             boolean on = menu.roleOn(action);
             Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-            int x = box.x() + (box.width() - REDSTONE_ART_WIDTH) / 2;
-            int y = box.y() + 2;
-            glyph(graphics, Chrome.STICK, x, y, Chrome.TORCH_BROWN);
-            glyph(graphics, Chrome.GLYPHS[TransferKind.REDSTONE.ordinal()], x, y, on ? Chrome.REDSTONE_RED : WindowColours.INK_UNLIT);
-            int chip = on ? Chrome.redstoneColour(mode) : Chrome.DARK;
-            Chrome.swatch(graphics, leftPos + x + 10, topPos + y, 7, 7, chip);
-            glyph(graphics, REDSTONE_ICONS[mode.ordinal()], x + 11, y + 1, on ? Chrome.inkFor(chip) : WindowColours.INK_UNLIT);
+            Chrome.icon(graphics, leftPos, topPos, box, Icons.redstone(mode), on ? Chrome.redstoneColour(mode) : WindowColours.KEY);
         }
         if (kind == TransferKind.REDSTONE) {
             return;
         }
         MachineLayout.Box spread = LogicPadMenu.SPREAD_BUTTON;
         Chrome.box(graphics, leftPos, topPos, spread, Chrome.BUTTON_EDGE, Chrome.SPREAD, mouseX, mouseY);
-        glyph(graphics, FORK_GLYPH, spread.x() + 3, spread.y() + 3, Chrome.inkFor(Chrome.SPREAD));
+        glyph(graphics, Icons.SPREAD, spread.x() + 3, spread.y() + 3, Chrome.inkFor(Chrome.SPREAD));
         line(graphics, menu.spreadLine());
     }
 
@@ -564,12 +493,12 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (menu.canNudge(field, false)) {
             MachineLayout.Box minus = LogicPadMenu.fieldMinus(field);
             Chrome.box(graphics, leftPos, topPos, minus, Chrome.BUTTON_EDGE, Chrome.PANEL, mouseX, mouseY);
-            glyph(graphics, Chrome.MINUS, minus.x() + 2, minus.y() + 4, WindowColours.TEXT);
+            glyph(graphics, Icons.MINUS, minus.x() + 2, minus.y() + 4, WindowColours.TEXT);
         }
         if (menu.canNudge(field, true)) {
             MachineLayout.Box plus = LogicPadMenu.fieldPlus(field);
             Chrome.box(graphics, leftPos, topPos, plus, Chrome.BUTTON_EDGE, Chrome.PANEL, mouseX, mouseY);
-            glyph(graphics, Chrome.PLUS, plus.x() + 2, plus.y() + 4, WindowColours.TEXT);
+            glyph(graphics, Icons.PLUS, plus.x() + 2, plus.y() + 4, WindowColours.TEXT);
         }
 
         MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);

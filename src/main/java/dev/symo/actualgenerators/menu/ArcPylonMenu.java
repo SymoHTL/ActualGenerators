@@ -29,7 +29,7 @@ public class ArcPylonMenu extends AreaMachineMenu<ArcPylonBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addOutputGrid(9, 19);
+        addOutputGrid(8, 23);
     }
 
     @Override

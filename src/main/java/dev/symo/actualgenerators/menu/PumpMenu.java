@@ -35,7 +35,7 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new WorkSlot(machine.fillHandler(), 0, 44, 37, () -> mode() == PumpBlockEntity.DRAIN));
+        addSlot(new WorkSlot(machine.fillHandler(), 0, 8, 41, () -> mode() == PumpBlockEntity.DRAIN));
     }
 
     @Override
@@ -73,7 +73,11 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
 
     @Override
     public List<Component> readoutLines() {
-        return List.of(areaLine(), Component.empty(),
-                Component.translatable("gui.actualgenerators.output", TextWidth.number(Math.abs(energyRate()))));
+        return List.of(areaLine(), Component.empty(), drawLine());
+    }
+
+    @Override
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.progressInTheMiddleRow(29, 109);
     }
 }
