@@ -51,13 +51,9 @@ public class RateScreen extends Screen {
         made.setHighlightPos(0);
         made.setResponder(text -> made.setTextColor(INK));
         field = addRenderableWidget(made);
-        addRenderableWidget(at(Button.builder(DialogText.rateFind().fit(font::width), button -> find()), DialogText.RATE_FIND));
-        addRenderableWidget(at(Button.builder(DialogText.rateCancel().fit(font::width), button -> onClose()), DialogText.RATE_CANCEL));
+        addRenderableWidget(Chrome.placed(left(), top(), Button.builder(DialogText.rateFind().fit(font::width), button -> find()), DialogText.RATE_FIND));
+        addRenderableWidget(Chrome.placed(left(), top(), Button.builder(DialogText.rateCancel().fit(font::width), button -> onClose()), DialogText.RATE_CANCEL));
         setInitialFocus(made);
-    }
-
-    private Button at(Button.Builder button, MachineLayout.Box box) {
-        return button.bounds(left() + box.x(), top() + box.y(), box.width(), box.height()).build();
     }
 
     private int left() {

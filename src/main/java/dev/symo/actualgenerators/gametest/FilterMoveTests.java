@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.FilterContents.Entry;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -192,9 +193,9 @@ public final class FilterMoveTests {
         PadFace door = doorFor(helper, TransferKind.ITEM);
         filter(helper, NEAR_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withTerms(slots("3")), Entry.ofItem(GOLD).withTerms(slots("5")));
         List<ItemStack> pattern = List.of(IRON.copyWithCount(40), GOLD.copyWithCount(2));
-        helper.assertTrue(door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "the pattern goes in");
+        helper.assertTrue(door.pushWhole(new PatternParts(pattern, List.of(), List.of()), EnumSet.of(Direction.NORTH), null), "the pattern goes in");
         helper.assertValueEqual(counts(to), List.of(0, 0, 40, 0, 2), "the block's slots after one pattern");
-        helper.assertTrue(!door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "a second one has no room in the third slot, though others are empty");
+        helper.assertTrue(!door.pushWhole(new PatternParts(pattern, List.of(), List.of()), EnumSet.of(Direction.NORTH), null), "a second one has no room in the third slot, though others are empty");
         helper.assertValueEqual(counts(to), List.of(0, 0, 40, 0, 2), "and nothing of it went in");
         helper.succeed();
     }
@@ -220,9 +221,9 @@ public final class FilterMoveTests {
 
         List<ItemStack> pattern = List.of(IRON.copyWithCount(2), GOLD.copyWithCount(1));
         filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(GOLD).withBlacklist(true).withDirections(true, false, true));
-        helper.assertTrue(!door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "a pattern with gold in it, blocked for Push, is refused");
+        helper.assertTrue(!door.pushWhole(new PatternParts(pattern, List.of(), List.of()), EnumSet.of(Direction.NORTH), null), "a pattern with gold in it, blocked for Push, is refused");
         filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(GOLD).withBlacklist(true).withDirections(true, true, false));
-        helper.assertTrue(door.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH), null), "and goes in where gold is blocked for In and Out alone");
+        helper.assertTrue(door.pushWhole(new PatternParts(pattern, List.of(), List.of()), EnumSet.of(Direction.NORTH), null), "and goes in where gold is blocked for In and Out alone");
         helper.succeed();
     }
 
@@ -235,10 +236,10 @@ public final class FilterMoveTests {
         Entry block = Entry.ofFluid(water).withBlacklist(true);
         filter(helper, SOURCE_PAD, TransferKind.FLUID, block.withDirections(true, true, false));
         helper.assertValueEqual(door.pushFluid(water, IFluidHandler.FluidAction.SIMULATE), 100, "water taken where it is blocked for In and Out alone");
-        helper.assertTrue(door.pushWhole(List.of(), List.of(water), EnumSet.of(Direction.NORTH), null), "and as a pattern");
+        helper.assertTrue(door.pushWhole(new PatternParts(List.of(), List.of(water), List.of()), EnumSet.of(Direction.NORTH), null), "and as a pattern");
         filter(helper, SOURCE_PAD, TransferKind.FLUID, block.withDirections(false, false, true));
         helper.assertValueEqual(door.pushFluid(water, IFluidHandler.FluidAction.SIMULATE), 0, "water taken where it is blocked for Push");
-        helper.assertTrue(!door.pushWhole(List.of(), List.of(water), EnumSet.of(Direction.NORTH), null), "nor as a pattern");
+        helper.assertTrue(!door.pushWhole(new PatternParts(List.of(), List.of(water), List.of()), EnumSet.of(Direction.NORTH), null), "nor as a pattern");
         helper.succeed();
     }
 

@@ -66,6 +66,7 @@ key AnnihilationFurnaceBlockEntity Progress
 key AnnihilationFurnaceBlockEntity Rate
 key ArcPylonBlockEntity Arcs
 key ArcPylonBlockEntity Progress
+key ArcPylonBlockEntity actualgenerators:dies_for
 key ArcPylonBlockEntity actualgenerators:fell_for
 key AreaMachineBlockEntity Area
 key AreaMachineBlockEntity Mode
@@ -97,6 +98,8 @@ key CorrosionCellBlockEntity Processing
 key CorrosionCellBlockEntity Progress
 key CrateBlockEntity Count
 key CrateBlockEntity Item
+key CrateBlockEntity Main
+key CrateBlockEntity Unit
 key CrudeBlastFurnaceBlockEntity Charge
 key CrudeBlastFurnaceBlockEntity Duration
 key CrudeBlastFurnaceBlockEntity Fuel
@@ -132,7 +135,11 @@ key FluxRackBlockEntity Cell
 key FluxVaultBlockEntity Crystals
 key GeothermalTapBlockEntity Fee
 key GrowthChamberBlockEntity QuietUntil
+key HarvesterBlockEntity Felling
+key HarvesterBlockEntity Foot
+key HarvesterBlockEntity Planted
 key HarvesterBlockEntity Sapling
+key HarvesterBlockEntity Sow
 key HatchBlockEntity Controller
 key HatchBlockEntity Emitted
 key HatchBlockEntity Filter
@@ -193,6 +200,7 @@ key MultiblockControllerBlockEntity Redstone
 key MultiblockControllerBlockEntity Structure
 key OversizedStacks Count
 key OversizedStacks Item
+key OversizedStacks Size
 key OversizedStacks id
 key PadChannel Amount
 key PadChannel Amounts
@@ -229,8 +237,10 @@ key PadFace NetworkY
 key PadFace NetworkZ
 key PadFace Paused
 key PadFace Placer
+key PadFace Powered
 key PadFace Served
 key PadFace SignalOut
+key PadFace SignalOwed
 key PadFace Upgrades
 key PadSnapshot Channels
 key PadSnapshot Filter
@@ -255,6 +265,7 @@ key ResonanceCrusherBlockEntity Tuned
 key ResonanceCrusherBlockEntity WorkingOn
 key SearchingMachineBlockEntity Batch
 key SearchingMachineBlockEntity Job
+key SearchingMachineBlockEntity JobAt
 key SearchingMachineBlockEntity Progress
 key SideConfig Auto
 key SideConfig Modes

@@ -8,10 +8,10 @@ import dev.symo.actualgenerators.gametest.StandInSystem.WayInWithTanks;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.logistics.SystemStores;
@@ -32,7 +32,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -44,6 +43,7 @@ import java.util.List;
 
 import static dev.symo.actualgenerators.gametest.ForeignInventories.ACID;
 import static dev.symo.actualgenerators.gametest.ForeignInventories.GAS;
+import static dev.symo.actualgenerators.gametest.ForeignInventories.install;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.behindAPad;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.send;
 import static dev.symo.actualgenerators.gametest.ForeignInventoryTests.topTier;
@@ -61,7 +61,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
 /**
  * A pad on a block that is a way into a whole storage system, an ME Interface or a Refined Storage one: what it
  * puts in goes to the system and not into the block's few slots, Keep counts the whole system, and out comes only what the
- * filter names. Here with a stand-in of either mod ({@link StandInSystem}); with
+ * block has in stock. Here with a stand-in of either mod ({@link StandInSystem}); with
  * the mods themselves in {@link CompatTests}, in the compat run.
  */
 @GameTestHolder(ActualGenerators.MODID)
@@ -103,9 +103,9 @@ public final class SystemStoreTests {
                 .thenSucceed();
     }
 
-    /** The same for a fluid, and out of the system again by the filter's name for it. */
+    /** The same for a fluid. Out of the system it does not come, whatever a filter names: the interface has none in stock. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void aFluidGoesIntoTheSystemAndComesOutByItsName(GameTestHelper helper) {
+    public static void aFluidGoesIntoTheSystemAndStaysThere(GameTestHelper helper) {
         Tanks tanks = behindAPad(helper, SOURCE, new Tanks(16_000, new FluidStack(Fluids.WATER, 3_000)));
         StandInSystem system = new StandInSystem(0).with(new FluidStack(Fluids.LAVA, 9_000));
         behindAPad(helper, NEAR, new WayIn(system));
@@ -116,14 +116,17 @@ public final class SystemStoreTests {
                     filter(helper, NEAR_PAD, TransferKind.FLUID, FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000)));
                     turn(helper, TransferKind.FLUID);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(tanks.getFluidInTank(0).getAmount(), 3_000, "the water back in the tank, in mB"))
-                .thenExecute(() -> helper.assertValueEqual(system.holds(Fluids.LAVA.getFluidType()), 9_000, "the lava the filter does not name, in mB"))
+                .thenIdle(40)
+                .thenExecute(() -> helper.assertValueEqual(tanks.getFluidInTank(0).getAmount(), 0, "the water that came out of the system, in mB"))
                 .thenSucceed();
     }
 
-    /** A system that keeps chemicals takes and gives them as it does a fluid, past the interface's own tanks; Keep counts all of it. */
+    /**
+     * A system that keeps chemicals takes them as it does a fluid, past the interface's own tanks, and Keep counts all of it.
+     * Out comes what those tanks have in stock and nothing of the system.
+     */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
-    public static void aChemicalGoesIntoASystemThatKeepsThemAndComesOutByItsName(GameTestHelper helper) {
+    public static void aChemicalGoesIntoASystemThatKeepsThemAndStaysThere(GameTestHelper helper) {
         Flasks flasks = behindAPad(helper, SOURCE, new Flasks(1, 100_000).with(0, GAS, 700));
         StandInSystem system = new StandInSystem(100_000).with(ACID, 9_000);
         WayInWithTanks way = behindAPad(helper, NEAR, new WayInWithTanks(system, new Flasks(1, 100_000)));
@@ -141,20 +144,16 @@ public final class SystemStoreTests {
                 .thenWaitUntil(() -> helper.assertValueEqual(system.holds(GAS), 700L, "all the gas in the system, in mB"))
                 .thenExecute(() -> {
                     helper.assertValueEqual(way.tanks.amountOf(GAS), 0L, "the gas in the interface's own tank, in mB");
+                    filter(helper, NEAR_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(GAS));
                     turn(helper, TransferKind.CHEMICAL);
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(flasks.amountOf(GAS), 0L, "what comes out while no filter names anything, in mB");
-                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(100);
-                    filter(helper, NEAR_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(GAS));
+                    helper.assertValueEqual(flasks.amountOf(GAS), 0L, "the gas that came out of the system, in mB");
+                    way.tanks.with(0, GAS, 300);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(flasks.amountOf(GAS), 600L, "the gas back where it came from but for the 100 it keeps, in mB"))
-                .thenIdle(20)
-                .thenExecute(() -> {
-                    helper.assertValueEqual(system.holds(GAS), 100L, "what the system keeps of the gas, in mB");
-                    helper.assertValueEqual(system.holds(ACID), 9_000L, "the acid the filter does not name, in mB");
-                })
+                .thenWaitUntil(() -> helper.assertValueEqual(flasks.amountOf(GAS), 300L, "the gas the interface had in stock, in mB"))
+                .thenExecute(() -> helper.assertValueEqual(system.holds(GAS), 700L, "the gas in the system behind it, in mB"))
                 .thenSucceed();
     }
 
@@ -162,18 +161,12 @@ public final class SystemStoreTests {
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aChemicalIsNeverCarriedFromASystemIntoItself(GameTestHelper helper) {
         StandInSystem system = new StandInSystem(100_000).with(GAS, 5_000);
-        behindAPad(helper, SOURCE, new WayInWithTanks(system, new Flasks(1, 100_000)));
+        WayInWithTanks from = behindAPad(helper, SOURCE, new WayInWithTanks(system, new Flasks(1, 100_000).with(0, GAS, 400)));
         behindAPad(helper, NEAR, new WayInWithTanks(system, new Flasks(1, 100_000)));
         helper.startSequence()
-                .thenExecute(() -> {
-                    send(helper, TransferKind.CHEMICAL);
-                    filter(helper, SOURCE_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(GAS));
-                })
+                .thenExecute(() -> send(helper, TransferKind.CHEMICAL))
                 .thenIdle(40)
-                .thenExecute(() -> {
-                    helper.assertTrue(system.listed > 0, "the rig: the pad looked into the system");
-                    helper.assertValueEqual(system.gave, 0, "how often gas went out of the system, only to go back in");
-                })
+                .thenExecute(() -> helper.assertValueEqual(from.tanks.amountOf(GAS), 400L, "the gas in stock at one way into a system, with a pad that receives at another, in mB"))
                 .thenSucceed();
     }
 
@@ -217,11 +210,15 @@ public final class SystemStoreTests {
                 .thenSucceed();
     }
 
+    /**
+     * Only what is in stock is pulled: out of an interface comes what lies in its own slots, and nothing else of the
+     * system, whatever a filter allows.
+     */
     @GameTest(template = PLATFORM, timeoutTicks = 300)
-    public static void onlyWhatTheFilterAllowsComesOutOfASystem(GameTestHelper helper) {
+    public static void onlyWhatTheInterfaceHasInStockComesOut(GameTestHelper helper) {
         barrel(helper, SOURCE);
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
-        StandInSystem system = new StandInSystem(100_000).with(IRON, 100).with(GOLD, 50).with(DIAMOND, 70);
+        StandInSystem system = new StandInSystem(100_000).with(IRON, 100).with(DIAMOND, 70);
         WayIn way = behindAPad(helper, NEAR, new WayIn(system));
         way.slots.with(0, DIAMOND, 10);
         helper.startSequence()
@@ -231,66 +228,35 @@ public final class SystemStoreTests {
                     turn(helper, TransferKind.ITEM);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.DIAMOND), 10, "diamonds out of the interface's own slot"))
-                .thenExecute(() -> filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(GOLD).withBlacklist(true)))
-                .thenIdle(50)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(system.total(), 220L, "what the system holds while no entry says Allow");
-                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(IRON).withTag(Tags.Items.INGOTS.location()),
-                            FilterContents.Entry.ofItem(GOLD).withBlacklist(true));
+                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(IRON), FilterContents.Entry.ofItem(DIAMOND));
+                    way.slots.with(3, IRON, 5);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.IRON_INGOT), 100, "the iron, by the tag that names it"))
+                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.IRON_INGOT), 5, "the iron it has in stock since"))
                 .thenIdle(50)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(system.holds(GOLD), 50L, "the gold of the same tag, which another entry blocks");
-                    helper.assertValueEqual(system.holds(DIAMOND), 70L, "the diamonds no entry names");
+                    helper.assertValueEqual(count(helper, SOURCE, Items.IRON_INGOT) + count(helper, SOURCE, Items.DIAMOND), 15, "what came out in all");
+                    helper.assertValueEqual(system.total(), 170L, "what the system holds, with an Allow entry for both");
                 })
                 .thenSucceed();
     }
 
-    /** On a network that is everybody's anybody could write the entry that empties the system. */
-    @GameTest(template = PLATFORM, timeoutTicks = 200)
-    public static void aPublicNetworkTakesNothingOutOfASystem(GameTestHelper helper) {
-        barrel(helper, SOURCE);
-        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
-        StandInSystem system = new StandInSystem(100_000).with(IRON, 100);
-        WayIn way = behindAPad(helper, NEAR, new WayIn(system));
-        way.slots.with(0, IRON, 10);
-        helper.startSequence()
-                .thenExecute(() -> {
-                    send(helper, TransferKind.ITEM);
-                    LinkNetworkManager networks = manager(helper);
-                    helper.assertTrue(networks.share(face(helper, NEAR_PAD).networkId(), testPlayer(helper, "ag-sys-op", 2),
-                                    Sharing.PUBLIC),
-                            "the rig: the network is public");
-                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(IRON));
-                    turn(helper, TransferKind.ITEM);
-                })
-                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.IRON_INGOT), 10, "the iron the interface stocks"))
-                .thenIdle(50)
-                .thenExecute(() -> helper.assertValueEqual(system.holds(IRON), 100L, "the iron in the system behind it"))
-                .thenSucceed();
-    }
-
-    /** A system does not run out of the first thing named the way a chest does: the second has to have its turn. */
-    @GameTest(template = PLATFORM, timeoutTicks = 300)
-    public static void everythingAFilterNamesHasItsTurnToLeaveASystem(GameTestHelper helper) {
-        StandInSystem system = new StandInSystem(10_000_000).with(IRON, 1_000_000).with(GOLD, 1_000_000).with(DIAMOND, 1_000_000);
+    /** On a network that is everybody's anybody could write the entry that counts what the system holds. */
+    @GameTest(template = PLATFORM)
+    public static void aPublicNetworkReadsNothingOfTheSystem(GameTestHelper helper) {
+        StandInSystem system = new StandInSystem(100_000).with(IRON, 500);
         behindAPad(helper, NEAR, new WayIn(system));
-        StandInSystem other = new StandInSystem(10_000_000);
-        behindAPad(helper, SOURCE, new WayIn(other));
-        helper.startSequence()
-                .thenExecute(() -> {
-                    send(helper, TransferKind.ITEM);
-                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(IRON), FilterContents.Entry.ofItem(GOLD),
-                            FilterContents.Entry.ofItem(DIAMOND));
-                    turn(helper, TransferKind.ITEM);
-                })
-                .thenWaitUntil(() -> {
-                    for (ItemStack each : List.of(IRON, GOLD, DIAMOND)) {
-                        helper.assertTrue(other.holds(each) > 0, "a million each of three things, and no " + each.getHoverName().getString() + " has left");
-                    }
-                })
-                .thenSucceed();
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        send(helper, TransferKind.ITEM);
+        PadChannel link = link(helper, NEAR_PAD, TransferKind.REDSTONE);
+        link.setSignalSource(SignalSource.STOCK);
+        link.setKeep(1_000);
+        filter(helper, NEAR_PAD, TransferKind.REDSTONE, FilterContents.Entry.ofItem(IRON));
+        PadFace pad = face(helper, NEAR_PAD);
+        helper.assertValueEqual(pad.readSignal(ITEMS), 8, "the rig: 500 iron of 1.000 on a network of one's own");
+        helper.assertTrue(manager(helper).share(pad.networkId(), testPlayer(helper, "ag-sys-op", 2), Sharing.PUBLIC), "the rig: the network is public");
+        helper.assertValueEqual(pad.readSignal(ITEMS), 0, "the same on one that is everybody's");
+        helper.succeed();
     }
 
     /** Off, or with no channel: nothing goes in, nothing comes out, and nothing is lost over it. */
@@ -314,24 +280,29 @@ public final class SystemStoreTests {
                 .thenSucceed();
     }
 
-    /** Two ways into one system on one channel: a send from one to the other moves nothing and costs nothing. */
+    /** What an interface has in stock goes into no other way into its system, and not back through itself: it would be stocked again for ever. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aSystemIsNeverCarriedIntoItself(GameTestHelper helper) {
-        StandInSystem system = new StandInSystem(100_000).with(IRON, 1_000).with(new FluidStack(Fluids.WATER, 5_000));
-        behindAPad(helper, SOURCE, new WayIn(system));
+        StandInSystem system = new StandInSystem(100_000).with(IRON, 1_000);
+        StandInSystem other = new StandInSystem(100_000);
+        WayIn way = behindAPad(helper, SOURCE, new WayIn(system));
+        way.slots.with(0, IRON, 40);
         behindAPad(helper, NEAR, new WayIn(system));
+        BlockPos onTop = SOURCE.above();
+        LogicPadTests.pad(helper, onTop, Direction.DOWN);
         helper.startSequence()
                 .thenExecute(() -> {
                     send(helper, TransferKind.ITEM);
-                    send(helper, TransferKind.FLUID);
-                    filter(helper, SOURCE_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(IRON));
-                    filter(helper, SOURCE_PAD, TransferKind.FLUID, FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000)));
+                    manager(helper).join(face(helper, onTop, Direction.DOWN), face(helper, SOURCE_PAD).networkId());
+                    face(helper, onTop, Direction.DOWN).link(ITEMS, TransferKind.ITEM).setRole(true, false);
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertTrue(system.asked > 0, "the rig: the pad looked at the iron it may take out");
-                    helper.assertValueEqual(system.gave, 0, "how often the system gave something up to itself");
+                    helper.assertValueEqual(way.slots.total(), 40L, "the iron in stock, with a pad on another way in and one on the same");
+                    helper.assertValueEqual(system.holds(IRON), 1_000L, "the iron in the system");
+                    install(helper, NEAR, new WayIn(other));
                 })
+                .thenWaitUntil(() -> helper.assertValueEqual(way.slots.total() + "/" + other.holds(IRON), "0/40", "the rig: in stock and in a system of its own beside it"))
                 .thenSucceed();
     }
 
@@ -430,10 +401,7 @@ public final class SystemStoreTests {
         helper.succeed();
     }
 
-    /**
-     * What a big system costs the pads on it: its list of everything is made once in {@link SystemStores#LISTED_FOR} ticks for all of
-     * them, and one send asks for no more kinds of thing than {@code SystemViews.KINDS_A_SEND}, twice each at most.
-     */
+    /** What a big system costs the pads that read its stock: its list of everything is made once in {@link SystemStores#LISTED_FOR} ticks for all of them. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aSystemOfFiveThousandKindsIsListedOnceForAllItsPads(GameTestHelper helper) {
         StandInSystem system = new StandInSystem(100_000_000);
@@ -443,31 +411,23 @@ public final class SystemStoreTests {
             system.with(named, 1_000);
         }
         behindAPad(helper, SOURCE, new WayIn(system));
-        behindAPad(helper, THIRD, new WayIn(system));
-        // Full for good, so every send has to ask for everything it may.
-        behindAPad(helper, NEAR, new WayIn(new StandInSystem(0)));
+        behindAPad(helper, NEAR, new WayIn(system));
+        send(helper, TransferKind.ITEM);
+        for (BlockPos pad : List.of(SOURCE_PAD, NEAR_PAD)) {
+            link(helper, pad, TransferKind.REDSTONE).setSignalSource(SignalSource.STOCK);
+            link(helper, pad, TransferKind.REDSTONE).setKeep(5_000_000);
+            filter(helper, pad, TransferKind.REDSTONE, FilterContents.Entry.ofItem(new ItemStack(Items.PAPER)));
+        }
+        system.listed = 0;
         helper.startSequence()
-                .thenExecute(() -> {
-                    send(helper, TransferKind.ITEM);
-                    manager(helper).join(face(helper, THIRD_PAD), face(helper, SOURCE_PAD).networkId());
-                    link(helper, THIRD_PAD, TransferKind.ITEM).setRole(false, true);
-                    link(helper, THIRD_PAD, TransferKind.ITEM).setRedstoneMode(PadAction.OUT,
-                            RedstoneMode.ALWAYS);
-                    filter(helper, SOURCE_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.PAPER)));
-                    filter(helper, THIRD_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.PAPER)));
-                    system.listed = 0;
-                    system.asked = 0;
+                .thenExecuteFor(80, () -> {
+                    helper.assertValueEqual(face(helper, SOURCE_PAD).readSignal(ITEMS), 15, "5.000.000 things of 5.000.000, read at one pad");
+                    helper.assertValueEqual(face(helper, NEAR_PAD).readSignal(ITEMS), 15, "and at the other");
                 })
-                .thenIdle(80)
                 .thenExecute(() -> {
-                    helper.assertTrue(system.asked > 0, "the rig: the pads looked");
-                    int sends = 2 * (80 / 10 + 2);
-                    LOGGER.info("[perf] a system of 5,000 kinds behind two pads for 80 ticks: listed {} times, asked for something {} times",
-                            system.listed, system.asked);
+                    LOGGER.info("[perf] a system of 5,000 kinds read by two pads for 80 ticks: listed {} times", system.listed);
                     helper.assertTrue(system.listed <= 80 / SystemStores.LISTED_FOR + 1,
                             "80 ticks and two pads made the list of 5.000 things " + system.listed + " times");
-                    helper.assertTrue(system.asked <= sends * 256,
-                            "a send asks for at most 256 kinds, and " + sends + " sends at most asked " + system.asked + " times");
                 })
                 .thenSucceed();
     }
@@ -475,7 +435,7 @@ public final class SystemStoreTests {
     // ------------------------------------------------------------------ the rig
 
     private static boolean push(PadFace door, List<ItemStack> items, List<FluidStack> fluids, WholePush.Busy busy) {
-        return door.pushWhole(items.stream().map(ItemStack::copy).toList(), fluids.stream().map(FluidStack::copy).toList(),
+        return door.pushWhole(new PatternParts(items.stream().map(ItemStack::copy).toList(), fluids.stream().map(FluidStack::copy).toList(), List.of()),
                 EnumSet.of(Direction.SOUTH), busy);
     }
 

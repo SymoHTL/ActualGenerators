@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,8 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class EnergyInjectorBlock extends MachineBlock {
-    public static final MapCodec<EnergyInjectorBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, EnergyInjectorBlock::new));
+    public static final MapCodec<EnergyInjectorBlock> CODEC = simpleCodec(EnergyInjectorBlock::new);
 
     public EnergyInjectorBlock(Properties properties) {
         super(properties);
@@ -34,7 +32,6 @@ public class EnergyInjectorBlock extends MachineBlock {
         return new EnergyInjectorBlockEntity(pos, state);
     }
 
-    /** An injector that is broken stops paying for its network, so it has to leave it. */
     /** Remembers who placed it, so a network that stops admitting them can take it off. */
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
@@ -57,6 +54,7 @@ public class EnergyInjectorBlock extends MachineBlock {
         return super.useWithoutItem(state, level, pos, player, hit);
     }
 
+    /** An injector that is broken stops paying for its network, so it has to leave it. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && level instanceof ServerLevel serverLevel

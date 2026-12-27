@@ -4,12 +4,14 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.PerTickDoors;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
@@ -29,7 +31,6 @@ import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -37,7 +38,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.BlockCapability;
@@ -45,14 +45,13 @@ import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The block entity behind a hatch: a machine chassis with the structure's door in it.
@@ -98,7 +97,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /** The slots of an item hatch, as many as its grade says; none on any other kind. */
     private final MachineItemHandler items;
     /** The tank of a fluid hatch, as big as its grade says; nothing fits in any other kind's. */
-    private final FluidTank tank;
+    private final MachineTank tank;
     private final IEnergyStorage[] energyProxies = new IEnergyStorage[NO_SIDE + 1];
     /** The one Filter: what this hatch passes; everything while there is none. */
     private final ItemStackHandler filter = new ItemStackHandler(1) {
@@ -199,7 +198,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The tank of a fluid hatch; one that holds nothing on any other. */
-    public FluidTank tank() {
+    public MachineTank tank() {
         return tank;
     }
 
@@ -272,13 +271,24 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         invalidateCapabilities();
     }
 
-    /** The formed controller this hatch is part of, or null while there is none to be found. */
+    /**
+     * The formed controller this hatch is part of, or null while there is none to be found. The controller
+     * has the last word: a hatch copied with all it knows, in creative or by a command, names one it was
+     * never a part of, and worked for it from anywhere.
+     */
     public @Nullable MultiblockControllerBlockEntity controller() {
-        if (controllerPos == null || level == null || !level.isLoaded(controllerPos)) {
-            return null;
-        }
-        return level.getBlockEntity(controllerPos) instanceof MultiblockControllerBlockEntity controller
-                && controller.isFormed() ? controller : null;
+        MultiblockControllerBlockEntity controller = controllerPos == null || level == null ? null
+                : LiveChunks.entityAt(level, controllerPos, MultiblockControllerBlockEntity.class);
+        return controller != null && controller.isFormed() && controller.structure() != null
+                && controller.structure().hatches().contains(worldPosition) ? controller : null;
+    }
+
+    /**
+     * Whether anything may be put into it or taken out of it: it stands, and its chunk is there. What changes
+     * in a chunk that only stays in memory is not saved with it.
+     */
+    boolean isThere() {
+        return !isRemoved() && level != null && LiveChunks.isThere(level, worldPosition);
     }
 
     // ------------------------------------------------------------------ the chassis
@@ -522,7 +532,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** The slots or the tank changed: the controller behind us may have work now. */
-    private void contentsChanged() {
+    @Override
+    protected void contentsChanged() {
         setChanged();
         handOver();
         MultiblockControllerBlockEntity controller = controller();
@@ -534,29 +545,30 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     /**
      */
     void autoTransfer(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks) {
-        TransferKind kind = transferKind();
         handOver();
-        if (kind == null || !auto()) {
-            return;
-        }
+        throughOpenFaces(level, controller, ticks, false);
+    }
+
+    /** Every face that is open the way the hatch goes, or of those only the ones served every tick; any other leaves that set. */
+    private void throughOpenFaces(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks, boolean onlyServed) {
+        TransferKind kind = transferKind();
         MultiblockControllerBlockEntity.Structure box = controller.structure();
-        if (box == null) {
+        if (kind == null || !auto() || box == null) {
+            perTick.clear();
             return;
         }
         Direction facing = facing();
         boolean inward = direction() == HatchDirection.INPUT;
         for (Direction side : Direction.values()) {
-            if (inStructure(controller, box, worldPosition.relative(side))) {
+            if (onlyServed && !perTick.has(side, !inward)) {
                 continue;
             }
             IoMode mode = sideConfig.get(kind, facing, side);
-            boolean pullHere = inward && mode.canInput();
-            boolean pushHere = !inward && mode.canOutput();
-            if (!pullHere && !pushHere) {
+            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.canInput() : mode.canOutput())) {
                 perTick.drop(side, !inward);
-                continue;
+            } else {
+                through(level, controller, kind, side, inward, ticks);
             }
-            through(level, controller, kind, side, inward, ticks);
         }
     }
 
@@ -654,31 +666,17 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      * faces alone. A face that is shut, looks into the structure or moved nothing leaves the set.
      */
     void everyTick(ServerLevel level, MultiblockControllerBlockEntity controller) {
-        TransferKind kind = transferKind();
-        MultiblockControllerBlockEntity.Structure box = controller.structure();
-        if (kind == null || kind == TransferKind.REDSTONE || !auto() || box == null) {
-            perTick.clear();
-            return;
-        }
-        Direction facing = facing();
-        boolean inward = direction() == HatchDirection.INPUT;
-        for (Direction side : Direction.values()) {
-            if (!perTick.has(side, !inward)) {
-                continue;
-            }
-            IoMode mode = sideConfig.get(kind, facing, side);
-            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.canInput() : mode.canOutput())) {
-                perTick.drop(side, !inward);
-                continue;
-            }
-            through(level, controller, kind, side, inward, 1);
-        }
+        throughOpenFaces(level, controller, 1, true);
     }
 
     private <T> @Nullable T beside(BlockCapability<T, @Nullable Direction> capability,
                                    BlockCapabilityCache<T, @Nullable Direction>[] caches,
                                    ServerLevel level,
                                    Direction side) {
+        if (!LiveChunks.isThere(level, worldPosition.relative(side))) {
+            // The cache goes on answering for a block whose chunk only stays in memory.
+            return null;
+        }
         BlockCapabilityCache<T, @Nullable Direction> cache = caches[side.ordinal()];
         if (cache == null) {
             cache = BlockCapabilityCache.create(capability, level, worldPosition.relative(side), side.getOpposite());
@@ -714,25 +712,26 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return emitted;
     }
 
-    /** Sets the level, and tells the neighbours only when it actually changed. */
+    /** Sets the level, and tells the neighbours only when it actually changed. At the edge of what is loaded the block's tick tells them. */
     void emit(int level) {
         if (emitted == level) {
             return;
         }
         emitted = level;
         setChanged();
-        Level world = this.level;
-        if (world != null && !world.isClientSide) {
-            world.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        if (getLevel() instanceof ServerLevel world) {
+            tellOfSignal(world);
+        }
+    }
+
+    void tellOfSignal(ServerLevel world) {
+        Block hatch = getBlockState().getBlock();
+        if (!LiveChunks.tellAround(world, worldPosition, hatch)) {
+            world.scheduleTick(worldPosition, hatch, 1);
         }
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return getBlockState().getBlock().getName();
-    }
 
     /** A redstone hatch's own window; every other kind the machine window with its slots, tank or bar. */
     @Override
@@ -744,12 +743,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     /** What is in the slots, on the floor; the tank's contents go with the block (below). */
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        for (int slot = 0; slot < items.getSlots(); slot++) {
-            spill(level, pos, items.getStackInSlot(slot));
-        }
-        spill(level, pos, filter.getStackInSlot(0));
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(items, to);
+        takeAll(filter, to);
     }
 
     /**
@@ -761,18 +758,15 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (!tank.isEmpty()) {
-            components.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(tank.getFluid())));
-        }
+        tank.putOnItem(components);
     }
 
     /** A hatch placed from an item that carries a tank holds it again, past its capacity if the config shrank. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        List<SimpleFluidContent> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
-        if (!held.isEmpty() && kind() == HatchKind.FLUID) {
-            tank.setFluid(held.get(0).copy());
+        if (kind() == HatchKind.FLUID) {
+            tank.takeOffItem(input.getOrDefault(ModDataComponents.FLUIDS.get(), List.of()));
         }
     }
 
@@ -817,13 +811,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         if (kind != null && auto) {
             sideConfig.setAuto(kind, goesOut(), true);
         }
-        if (tag.contains(KEY_ITEMS, Tag.TAG_COMPOUND)) {
-            // ponytail: the saved slot count wins over a changed config until the hatch is re-placed.
-            items.deserializeNBT(registries, tag.getCompound(KEY_ITEMS));
-        }
-        if (tag.contains(KEY_FILTER, Tag.TAG_COMPOUND)) {
-            filter.deserializeNBT(registries, tag.getCompound(KEY_FILTER));
-        }
+        OversizedStacks.load(tag, KEY_ITEMS, items, registries);
+        OversizedStacks.load(tag, KEY_FILTER, filter, registries);
         if (tag.contains(KEY_TANK, Tag.TAG_COMPOUND)) {
             tank.readFromNBT(registries, tag.getCompound(KEY_TANK));
         }

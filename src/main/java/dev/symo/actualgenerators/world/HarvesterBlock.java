@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.world;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -10,8 +9,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** Cuts what is ripe around it and plants it again. */
 public class HarvesterBlock extends AreaMachineBlock {
-    public static final MapCodec<HarvesterBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, HarvesterBlock::new));
+    public static final MapCodec<HarvesterBlock> CODEC = simpleCodec(HarvesterBlock::new);
 
     public HarvesterBlock(Properties properties) {
         super(properties);

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -13,10 +14,13 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -27,11 +31,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.IntSupplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The block that carries the pads — up to six of them, one per face, each independent.
@@ -42,7 +48,7 @@ import java.util.function.IntSupplier;
  * <p>On the client every loaded pad registers itself, so the overlay a held linking tool draws
  * can walk the pads in view without scanning chunks for them.
  */
-public class LogicPadBlockEntity extends BlockEntity {
+public class LogicPadBlockEntity extends BlockEntity implements Clearable {
     private static final String KEY_FACES = "Faces";
 
     /** Client side only: every pad block currently loaded, kept by load and unload rather than by search. */
@@ -239,6 +245,22 @@ public class LogicPadBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Has the chunk saved and tells nobody: no comparator reads a pad, and the game's word to them looks two blocks
+     * on, past the edge of what is loaded.
+     */
+    @Override
+    public void setChanged() {
+        if (level != null) {
+            level.blockEntityChanged(worldPosition);
+        }
+    }
+
+    /** The blocks around that have not heard of a pad's redstone yet hear of it now. */
+    void tellOfSignals() {
+        faces.values().forEach(PadFace::tellOfSignal);
+    }
+
     /** Anything that could give a sleeping network something to do says so, for every pad. */
     public void wakeNetworks() {
         faces.values().forEach(PadFace::wakeNetwork);
@@ -286,7 +308,9 @@ public class LogicPadBlockEntity extends BlockEntity {
      * not: a pad at the edge of the loaded world would load it again and again. There, only what is loaded is read.
      */
     int powerHere(Level level) {
-        return whileMuted(() -> level.isAreaLoaded(worldPosition, 2) ? level.getBestNeighborSignal(worldPosition) : loadedPower(level));
+        return whileMuted(() -> level instanceof ServerLevel server
+                && LiveChunks.isThereBetween(server, worldPosition.offset(-2, 0, -2), worldPosition.offset(2, 0, 2))
+                ? level.getBestNeighborSignal(worldPosition) : loadedPower(level));
     }
 
     /** {@link Level#getBestNeighborSignal}, past every block that is not loaded. */
@@ -294,7 +318,7 @@ public class LogicPadBlockEntity extends BlockEntity {
         int most = 0;
         for (Direction side : Direction.values()) {
             BlockPos beside = worldPosition.relative(side);
-            if (!level.isLoaded(beside)) {
+            if (!LiveChunks.isThere(level, beside)) {
                 continue;
             }
             BlockState state = level.getBlockState(beside);
@@ -304,7 +328,7 @@ public class LogicPadBlockEntity extends BlockEntity {
             }
             for (Direction further : Direction.values()) {
                 BlockPos behind = beside.relative(further);
-                if (level.isLoaded(behind)) {
+                if (LiveChunks.isThere(level, behind)) {
                     most = Math.max(most, level.getDirectSignal(behind, further));
                 }
             }
@@ -343,6 +367,20 @@ public class LogicPadBlockEntity extends BlockEntity {
         for (PadFace face : faces.values()) {
             drop(level, pos, face.upgradeHandler());
             drop(level, pos, face.filterHandler());
+        }
+    }
+
+    /** As a machine's: see {@code MachineBlockEntity.clearContent}. */
+    @Override
+    public void clearContent() {
+        for (PadFace face : faces.values()) {
+            for (ItemStackHandler handler : List.of(face.upgradeHandler(), face.filterHandler())) {
+                for (int slot = 0; slot < handler.getSlots(); slot++) {
+                    if (!handler.getStackInSlot(slot).isEmpty()) {
+                        handler.setStackInSlot(slot, ItemStack.EMPTY);
+                    }
+                }
+            }
         }
     }
 
@@ -411,16 +449,14 @@ public class LogicPadBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        // A chunk loads into a block entity that is in no world yet, and onLoad follows. Data put
-        // into one that already stands (a gadget's paste, a command) is followed by nothing.
-        ServerLevel standsIn = level instanceof ServerLevel serverLevel && !isRemoved()
-                && serverLevel.isLoaded(worldPosition) && serverLevel.getBlockEntity(worldPosition) == this
-                ? serverLevel : null;
+        ServerLevel standsIn = LiveChunks.standsIn(this);
         List<PadFace> before = standsIn == null ? List.of() : new ArrayList<>(faces.values());
         faces.clear();
-        for (Tag entry : tag.getList(KEY_FACES, Tag.TAG_COMPOUND)) {
+        ListTag saved = tag.getList(KEY_FACES, Tag.TAG_COMPOUND);
+        UnaryOperator<Direction> turn = standsIn == null ? UnaryOperator.identity() : turnOf(saved, getBlockState());
+        for (Tag entry : saved) {
             CompoundTag faceTag = (CompoundTag) entry;
-            Direction direction = PadFace.directionOf(faceTag);
+            Direction direction = turn.apply(PadFace.directionOf(faceTag));
             PadFace face = new PadFace(this, direction);
             face.load(faceTag, registries);
             faces.put(direction, face);
@@ -438,6 +474,32 @@ public class LogicPadBlockEntity extends BlockEntity {
                 }
             }
         }
+    }
+
+    /**
+     * Which way a building was turned when it was laid again: a structure turns the block and hands
+     * over the data as it was saved, with each pad on the side it was on. It is told by the plates the
+     * block shows, so pads that look the same after the turn, one opposite the other or all round,
+     * cannot tell a half turn from none: they stay on the side they were saved on.
+     */
+    private static UnaryOperator<Direction> turnOf(ListTag saved, BlockState state) {
+        Set<Direction> were = EnumSet.noneOf(Direction.class);
+        saved.forEach(entry -> were.add(PadFace.directionOf((CompoundTag) entry)));
+        Set<Direction> are = EnumSet.noneOf(Direction.class);
+        for (Direction direction : Direction.values()) {
+            if (LogicPadBlock.hasFace(state, direction)) {
+                are.add(direction);
+            }
+        }
+        for (Mirror mirror : Mirror.values()) {
+            for (Rotation rotation : Rotation.values()) {
+                UnaryOperator<Direction> turn = side -> rotation.rotate(mirror.mirror(side));
+                if (were.size() == are.size() && were.stream().map(turn).allMatch(are::contains)) {
+                    return turn;
+                }
+            }
+        }
+        return UnaryOperator.identity();
     }
 
     /**

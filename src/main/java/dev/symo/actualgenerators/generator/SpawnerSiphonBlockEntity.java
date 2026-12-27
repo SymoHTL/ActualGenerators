@@ -6,7 +6,6 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.SideConfig;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -14,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -84,9 +82,7 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
 
     /** Power out of every face; it moves no items. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.OUTPUT);
-        return config;
+        return SideConfig.power(IoMode.OUTPUT);
     }
 
     // ------------------------------------------------------------------ work
@@ -300,11 +296,6 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.spawner_siphon");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
@@ -9,7 +10,7 @@ import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.SystemStores;
-import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
@@ -27,6 +28,7 @@ import dev.symo.actualgenerators.registry.ModRecipes;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.MachineTank;
+import dev.symo.actualgenerators.world.RefusedPlaces;
 import dev.symo.actualgenerators.world.WorkArea;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
@@ -43,9 +45,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +64,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.PitcherCropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -77,9 +78,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -91,8 +93,6 @@ import java.util.function.Supplier;
 public final class HardeningTests {
     private static final String EMPTY = "empty";
     private static final String PLATFORM = "platform";
-    private static final TicketType<ChunkPos> HELD =
-            TicketType.create("actualgenerators_gametest_edge", Comparator.comparingLong(ChunkPos::toLong));
 
     private HardeningTests() {
     }
@@ -273,18 +273,17 @@ public final class HardeningTests {
     @GameTest(template = EMPTY, timeoutTicks = 1200)
     public static void aMachineAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerChunkCache chunks = level.getChunkSource();
-        ChunkPos chunk = new ChunkPos(-71_000, -71_000);
-        BlockPos machine = chunk.getBlockAt(14, 100, 8);
+        HeldChunks chunk = new HeldChunks(helper, -71_100, -71_000);
+        BlockPos machine = chunk.at(14, 100, 8);
         int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         // The chunk itself and none beside it.
-        chunks.addRegionTicket(HELD, chunk, 0, chunk);
+        chunk.hold(HeldChunks.ALONE);
         helper.startSequence()
-                .thenWaitUntil(() -> helper.assertTrue(LiveChunks.isThere(level, chunk.x, chunk.z), "the chunk is there"))
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
-                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the rig: the chunk next to it is not");
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
                     for (int x = 13; x <= 15; x++) {
-                        level.setBlock(chunk.getBlockAt(x, 102, 8), Blocks.STONE.defaultBlockState(), unheard);
+                        level.setBlock(chunk.at(x, 102, 8), Blocks.STONE.defaultBlockState(), unheard);
                     }
                     level.setBlock(machine, ModBlocks.BLOCK_SHIFTER.get().defaultBlockState(), unheard);
                     if (!(level.getBlockEntity(machine) instanceof BlockShifterBlockEntity shifter)) {
@@ -296,12 +295,12 @@ public final class HardeningTests {
                         WorldMachineRigs.power(shifter);
                         shifter.serverTick(level, machine, shifter.getBlockState());
                     }
-                    helper.assertTrue(level.getBlockState(chunk.getBlockAt(13, 102, 8)).isAir()
-                            && level.getBlockState(chunk.getBlockAt(14, 102, 8)).isAir(), "the rig: it takes the stone inside the chunk");
-                    helper.assertTrue(!LiveChunks.isThere(level, chunk.x + 1, chunk.z), "the machine loaded the chunk next to its own");
-                    helper.assertTrue(level.getBlockState(chunk.getBlockAt(15, 102, 8)).is(Blocks.STONE), "the stone at the edge stays");
+                    helper.assertTrue(level.getBlockState(chunk.at(13, 102, 8)).isAir()
+                            && level.getBlockState(chunk.at(14, 102, 8)).isAir(), "the rig: it takes the stone inside the chunk");
+                    helper.assertTrue(!chunk.isNextThere(), "the machine loaded the chunk next to its own");
+                    helper.assertTrue(level.getBlockState(chunk.at(15, 102, 8)).is(Blocks.STONE), "the stone at the edge stays");
                     level.setBlock(machine, Blocks.AIR.defaultBlockState(), unheard);
-                    chunks.removeRegionTicket(HELD, chunk, 0, chunk);
+                    chunk.letGo();
                 })
                 .thenSucceed();
     }
@@ -390,20 +389,16 @@ public final class HardeningTests {
      */
     @GameTest(template = "arena", timeoutTicks = 200)
     public static void aHatchInASharedWallGoesOnForTheOther(GameTestHelper helper) {
-        BlockPos corner = new BlockPos(2, 2, 0);
-        BlockPos large = MultiblockRigs.controllerPos(corner, 5);
-        BlockPos small = new BlockPos(0, 3, 2);
+        BlockPos large = LARGE_BOX;
+        BlockPos small = SMALL_BOX;
         BlockPos shared = small.offset(2, 2, 0);
+        BlockPos alsoShared = shared.above();
         BlockPos[] owner = new BlockPos[1];
         helper.startSequence()
                 .thenExecute(() -> {
-                    Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
-                    BlockPos.betweenClosed(small.north(), small.offset(2, 6, 1))
-                            .forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
-                    BlockPos.betweenClosed(small.offset(1, 1, 0), small.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
-                    MultiblockRigs.buildBox(helper, corner, furnace, 5, 7, 5, pos -> true);
-                    helper.setBlock(small, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+                    twoBoxesWithOneWall(helper);
                     helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(alsoShared, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
                 .thenExecuteAfter(20, () -> {
                     for (BlockPos controller : List.of(large, small)) {
@@ -415,6 +410,7 @@ public final class HardeningTests {
                 })
                 .thenExecuteAfter(5, () -> {
                     helper.assertValueEqual(ownerOf(helper, shared, large, small), owner[0], "the box the hatch works for once the other has looked at its walls");
+                    assertSaysTheHatchIsTaken(helper, owner[0], owner[0].equals(large) ? small : large);
                     var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
                     helper.setBlock(serves.getBlockPos().equals(helper.absolutePos(large)) ? large : small, Blocks.AIR);
                 })
@@ -422,8 +418,78 @@ public final class HardeningTests {
                     var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
                     helper.assertTrue(serves != null, "the hatch in the shared wall serves nobody since the other box is gone");
                     helper.assertTrue(serves.hatchEnergyBonus() > 0, "the box that has the hatch now is lent nothing by it");
+                    helper.assertValueEqual(serves.takenHatches(), 0, "hatches the box that is left calls taken");
+                    helper.assertTrue(serves.halt() != Halt.HATCH_TAKEN, "the box that is left says its hatch is taken");
                 })
                 .thenSucceed();
+    }
+
+    private static final BlockPos LARGE_CORNER = new BlockPos(2, 2, 0);
+    private static final BlockPos LARGE_BOX = MultiblockRigs.controllerPos(LARGE_CORNER, 5);
+    private static final BlockPos SMALL_BOX = new BlockPos(0, 3, 2);
+
+    /** Two Annihilation Furnaces, their controllers at the two places, whose boxes have a part of a wall in common. */
+    private static void twoBoxesWithOneWall(GameTestHelper helper) {
+        Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
+        BlockPos.betweenClosed(SMALL_BOX.north(), SMALL_BOX.offset(2, 6, 1)).forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
+        BlockPos.betweenClosed(SMALL_BOX.offset(1, 1, 0), SMALL_BOX.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+        MultiblockRigs.buildBox(helper, LARGE_CORNER, furnace, 5, 7, 5, pos -> true);
+        helper.setBlock(SMALL_BOX, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+    }
+
+    /** A box that stands still for another reason names that one, though a hatch it could use as well works for its neighbour. */
+    @GameTest(template = "arena", timeoutTicks = 200)
+    public static void aTakenHatchIsNotBlamedForSomethingElse(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    twoBoxesWithOneWall(helper);
+                    BlockState energy = ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get().defaultBlockState();
+                    helper.setBlock(SMALL_BOX.above(2), energy);
+                    helper.setBlock(LARGE_CORNER.offset(4, 3, 2), energy);
+                    helper.setBlock(SMALL_BOX.offset(2, 2, 0), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(25, () -> {
+                    int taken = 0;
+                    for (BlockPos controller : List.of(LARGE_BOX, SMALL_BOX)) {
+                        var box = EnergyBalanceTests.at(helper, controller, MultiblockControllerBlockEntity.class);
+                        helper.assertTrue(box.isFormed() && box.hatchEnergyBonus() > 0, "the rig: both boxes stand, each with an energy hatch of its own");
+                        helper.assertValueEqual(box.halt(), Halt.NO_HEAT, "why the box without a coil and with " + box.takenHatches() + " hatches of its neighbour's stands still");
+                        taken += box.takenHatches();
+                    }
+                    helper.assertValueEqual(taken, 1, "the rig: hatches in the wall between them that work for the other");
+                })
+                .thenSucceed();
+    }
+
+    /** Which reasons a hatch can be to blame for: one the machine cannot be without, and one that would bring what is missing. */
+    @GameTest(template = PLATFORM)
+    public static void onlyAReasonAHatchCouldEndIsPutOnATakenOne(GameTestHelper helper) {
+        Map<String, Set<Halt>> expected = Map.of(
+                "ENERGY OUTPUT", EnumSet.complementOf(EnumSet.of(Halt.NONE, Halt.REDSTONE, Halt.NOT_FORMED, Halt.HATCH_TAKEN)),
+                "ITEM INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
+                "FLUID INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
+                "ITEM OUTPUT", EnumSet.of(Halt.NO_ITEM_OUTPUT_HATCH),
+                "FLUID OUTPUT", EnumSet.of(Halt.NO_FLUID_OUTPUT_HATCH));
+        expected.forEach((hatch, reasons) -> {
+            String[] of = hatch.split(" ");
+            for (Halt why : Halt.values()) {
+                if (why != Halt.HATCH_TAKEN) {
+                    helper.assertValueEqual(MultiblockControllerBlockEntity.couldEndWith(why, HatchKind.valueOf(of[0]), HatchDirection.valueOf(of[1])), reasons.contains(why),
+                            "whether " + why + " can end with a hatch of the kind " + hatch);
+                }
+            }
+        });
+        helper.succeed();
+    }
+
+    /** The player is shown that one multiblock does not work while the other has the hatch. */
+    private static void assertSaysTheHatchIsTaken(GameTestHelper helper, BlockPos owner, BlockPos other) {
+        var works = EnergyBalanceTests.at(helper, owner, MultiblockControllerBlockEntity.class);
+        var waits = EnergyBalanceTests.at(helper, other, MultiblockControllerBlockEntity.class);
+        helper.assertValueEqual(waits.takenHatches(), 2, "hatches in its wall that work for the other box, as the box without them counts them");
+        helper.assertValueEqual(waits.halt(), Halt.HATCH_TAKEN, "why the box without the hatches stands still");
+        helper.assertValueEqual(works.takenHatches(), 0, "the same of the box they work for");
+        helper.assertTrue(works.halt() != Halt.HATCH_TAKEN, "the box the hatches work for says they are taken");
     }
 
     /** Which of two standing boxes the hatch in their wall works for; that one is lent its buffer, and the other nothing. */
@@ -536,5 +602,124 @@ public final class HardeningTests {
         }
         helper.assertValueEqual(tried[0], 1, "how often it was asked");
         helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ the state machines, 2026-12-26
+
+    /**
+     * A tree at the edge of what is loaded: its leaves in the last row rot by themselves, and one whose
+     * wood reaches that far waits. Each log and leaf there made the server read the chunk next door.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aTreeAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -71_100, -71_100);
+        BlockPos machine = chunk.at(12, 100, 8);
+        BlockPos first = chunk.at(14, 100, 6);
+        BlockPos second = chunk.at(14, 100, 10);
+        int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+        chunk.hold(HeldChunks.ALONE);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
+                    for (BlockPos foot : List.of(first, second)) {
+                        level.setBlock(foot.below(), Blocks.DIRT.defaultBlockState(), unheard);
+                        for (int up = 0; up < 3; up++) {
+                            level.setBlock(foot.above(up), Blocks.OAK_LOG.defaultBlockState(), unheard);
+                        }
+                        for (Direction side : Direction.values()) {
+                            if (side != Direction.DOWN) {
+                                level.setBlock(foot.above(2).relative(side), leaf, unheard);
+                            }
+                        }
+                    }
+                    BlockPos branch = second.above(2).east();
+                    level.setBlock(branch, Blocks.OAK_LOG.defaultBlockState(), unheard);
+                    level.setBlock(machine, ModBlocks.HARVESTER.get().defaultBlockState(), unheard);
+                    if (!(level.getBlockEntity(machine) instanceof HarvesterBlockEntity harvester)) {
+                        throw new GameTestAssertException("the rig: no harvester far away");
+                    }
+                    for (int tick = 0; tick < 200; tick++) {
+                        WorldMachineRigs.power(harvester);
+                        harvester.serverTick(level, machine, harvester.getBlockState());
+                    }
+                    helper.assertTrue(level.getBlockState(first).is(Blocks.OAK_SAPLING), "the rig: it fells the tree inside the chunk");
+                    helper.assertTrue(!chunk.isNextThere(), "the harvester loaded the chunk next to its own");
+                    helper.assertTrue(level.getBlockState(second).is(Blocks.OAK_LOG) && level.getBlockState(branch).is(Blocks.OAK_LOG),
+                            "a tree whose wood is at the edge waits whole");
+                    level.setBlock(machine, Blocks.AIR.defaultBlockState(), unheard);
+                    chunk.letGo();
+                })
+                .thenSucceed();
+    }
+
+    /** Each chunk by its own refusals: while a neighbour's claim went on refusing, one that had let go was never asked again. */
+    @GameTest(template = "empty")
+    public static void aChunkThatRefusedIsAskedAgainWhileAnotherGoesOnRefusing(GameTestHelper helper) {
+        int lasts = ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200);
+        BlockPos other = new BlockPos(64, 0, 0);
+        RefusedPlaces refused = new RefusedPlaces();
+        for (int x = 0; x < RefusedPlaces.A_CHUNK; x++) {
+            refused.add(0, new BlockPos(x, 0, 0));
+        }
+        refused.add(lasts / 2, other);
+        BlockPos beside = new BlockPos(9, 5, 9);
+        helper.assertTrue(refused.has(lasts - 1, beside.asLong()), "a chunk that refused this often was asked again at once");
+        refused.forgetOld(lasts);
+        helper.assertTrue(refused.has(lasts, other.asLong()), "a refusal half as old as it lasts was forgotten");
+        helper.assertFalse(refused.has(lasts, beside.asLong()), "a chunk whose refusals are over is still left alone");
+        helper.succeed();
+    }
+
+    /**
+     * Every controller with shell all round it up to the edge of what is loaded: the look for its box went on into
+     * the next chunk block by block, and the server read, or made, that chunk on the spot.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aBoxAtTheEdgeOfWhatIsLoadedLoadsNothing(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        HeldChunks chunk = new HeldChunks(helper, -71_200, -71_100);
+        BlockPos at = chunk.at(13, 100, 8);
+        int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+        chunk.hold(HeldChunks.ALONE);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!chunk.isNextThere(), "the rig: the chunk next to it is not");
+                    List<String> loading = new ArrayList<>();
+                    int looked = 0;
+                    for (Block block : BuiltInRegistries.BLOCK) {
+                        if (!(block instanceof MultiblockControllerBlock)) {
+                            continue;
+                        }
+                        BlockState state = block.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.NORTH);
+                        level.setBlock(at, state, unheard);
+                        if (!(level.getBlockEntity(at) instanceof MultiblockControllerBlockEntity controller)) {
+                            throw new GameTestAssertException("the rig: no controller of " + block);
+                        }
+                        Block under = block == ModBlocks.GEOTHERMAL_TAP.get() ? ModBlocks.GEOTHERMAL_CASING.get() : controller.shellCasing();
+                        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-6, -1, -6), at.offset(2, 6, 6))) {
+                            if (!pos.equals(at)) {
+                                level.setBlock(pos, (pos.getY() < at.getY() ? under : controller.shellCasing()).defaultBlockState(), unheard);
+                            }
+                        }
+                        looked++;
+                        controller.requestRevalidation();
+                        controller.serverTick(level, at, state);
+                        if (chunk.isNextThere()) {
+                            loading.add(BuiltInRegistries.BLOCK.getKey(block).getPath());
+                            break;
+                        }
+                    }
+                    helper.assertTrue(looked > 0, "the rig: there are controllers to look at");
+                    for (BlockPos pos : BlockPos.betweenClosed(at.offset(-6, -1, -6), at.offset(2, 6, 6))) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), unheard);
+                    }
+                    chunk.letGo();
+                    helper.assertTrue(loading.isEmpty(), "looking for its box, this one loaded the chunk next to its own: " + loading);
+                })
+                .thenSucceed();
     }
 }

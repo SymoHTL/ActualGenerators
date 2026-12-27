@@ -14,6 +14,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -31,6 +32,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
@@ -42,6 +44,8 @@ import java.util.function.Function;
 final class Chrome {
     static final ResourceLocation SHEET =
             ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/machine.png");
+    private static final int CHARGE_U = 176;
+    private static final int CHARGE_V = 16;
 
     private static final int SLOT_SPRITE_U = 176;
     private static final int SLOT_SPRITE_V = 154;
@@ -110,6 +114,35 @@ final class Chrome {
         int y = top + fill.y();
         graphics.fill(x - 1, y - 1, x + fill.width() + 1, y + fill.height() + 1, BUTTON_EDGE);
         graphics.fill(x, y, x + fill.width(), y + fill.height(), 0xFF202020);
+    }
+
+    /** A vanilla button in its box. */
+    static Button placed(int left, int top, Button.Builder button, MachineLayout.Box box) {
+        return button.bounds(left + box.x(), top + box.y(), box.width(), box.height()).build();
+    }
+
+    /** A buffer's charge, filled from the bottom; nothing for what holds none. */
+    static void charge(GuiGraphics graphics, int left, int top, long stored, long capacity) {
+        MachineLayout.Box bar = MachineLayout.ENERGY_FILL;
+        int filled = capacity <= 0 ? 0 : (int) (bar.height() * Math.clamp(stored / (double) capacity, 0.0, 1.0));
+        if (filled > 0) {
+            int gone = bar.height() - filled;
+            graphics.blit(SHEET, left + bar.x(), top + bar.y() + gone, CHARGE_U, CHARGE_V + gone, bar.width(), filled);
+        }
+    }
+
+    /** Where in a list its window stands; nothing for a list that fits. */
+    static void scrollbar(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, int at, int total, int shown) {
+        int most = total - shown;
+        if (most <= 0) {
+            return;
+        }
+        int x = left + bar.x();
+        int y = top + bar.y();
+        graphics.fill(x, y, x + bar.width(), y + bar.height(), DARK);
+        int thumb = Math.max(8, bar.height() * shown / total);
+        int from = y + (bar.height() - thumb) * Math.min(at, most) / most;
+        graphics.fill(x, from, x + bar.width(), from + thumb, ACCENT);
     }
 
     /**
@@ -415,7 +448,11 @@ final class Chrome {
         return entry.pictureName();
     }
 
-    /** What an entry stands for, in a few words: the thing's name, or the group it stands for. */
+    /** A tooltip's lines, as the game draws them. */
+    static List<FormattedCharSequence> lines(Component... lines) {
+        return Arrays.stream(lines).map(Component::getVisualOrderText).toList();
+    }
+
     /**
      * The part of a text that fits the width, the rest cut off. Never {@code font.split(...).get(0)}:
      * an empty text splits into no lines at all and that throws in the middle of a frame (a filter

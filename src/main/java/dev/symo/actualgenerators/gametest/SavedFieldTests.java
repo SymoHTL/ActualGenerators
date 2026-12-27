@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -661,5 +663,38 @@ public final class SavedFieldTests {
             return FluidStack.matches(one, other);
         }
         return Objects.equals(a, b);
+    }
+
+    /**
+     * A game time out of the future, from a world whose clock was set back or from another world's
+     * building: the wait it stands for is one whole wait at most, and not years.
+     */
+    @GameTest(template = "platform")
+    public static void aSavedTimeIsNeverFurtherAwayThanItsWait(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        long far = helper.getLevel().getGameTime() + 50_000_000;
+        BlockPos beside = new BlockPos(0, 1, 0);
+        helper.setBlock(at, ModBlocks.TESLA_ARRAY.get());
+        helper.setBlock(beside, ModBlocks.GROWTH_CHAMBER.get());
+        Saves.reload(helper, at, saved -> {
+            saved.putLong("NextSeed", far);
+            saved.putLong("StormUntil", far);
+        });
+        Saves.reload(helper, beside, saved -> saved.putLong("QuietUntil", far));
+        helper.startSequence().thenIdle(2).thenExecute(() -> {
+            if (!(helper.getBlockEntity(at) instanceof TeslaArrayBlockEntity array)) {
+                throw new GameTestAssertException("no Tesla Array");
+            }
+            aWaitOf(helper, array.seedCooldownLeft(), ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000), "to the next seeding");
+            aWaitOf(helper, array.stormTicksLeft(), ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000), "of its storm");
+            BlockEntity chamber = helper.getBlockEntity(beside);
+            aWaitOf(helper, chamber.saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("QuietUntil") - helper.getLevel().getGameTime(),
+                    ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100), "a shaken chamber stays quiet");
+        }).thenSucceed();
+    }
+
+    /** All of the wait, but for the few ticks since the load. */
+    private static void aWaitOf(GameTestHelper helper, long left, int whole, String what) {
+        helper.assertTrue(left <= whole && left > whole - 5, "ticks " + what + ": " + left + " and the whole of it is " + whole);
     }
 }

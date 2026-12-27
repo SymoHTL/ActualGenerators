@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -270,7 +271,7 @@ public final class PadOverviewTests {
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setPush(true);
         face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);
         watched(helper);
-        helper.assertTrue(door.pushWhole(List.of(IRON.copyWithCount(3)), List.of(new FluidStack(Fluids.WATER, 250)),
+        helper.assertTrue(door.pushWhole(new PatternParts(List.of(IRON.copyWithCount(3)), List.of(new FluidStack(Fluids.WATER, 250)), List.of()),
                 EnumSet.of(Direction.NORTH), null), "the rig: the pattern goes into the vat");
         long[] sum = new long[2];
         int[] second = {0};

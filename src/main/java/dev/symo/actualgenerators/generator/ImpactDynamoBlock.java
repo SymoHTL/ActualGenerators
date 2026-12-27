@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -12,8 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 public class ImpactDynamoBlock extends MachineBlock {
-    public static final MapCodec<ImpactDynamoBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, ImpactDynamoBlock::new));
+    public static final MapCodec<ImpactDynamoBlock> CODEC = simpleCodec(ImpactDynamoBlock::new);
 
     public ImpactDynamoBlock(Properties properties) {
         super(properties);

@@ -65,7 +65,7 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
 
     /** 0 to 1 through the current meal. */
     public double progress() {
-        return data.get(DATA_PROGRESS_PERMILLE) / (double) PERMILLE;
+        return share(DATA_PROGRESS_PERMILLE);
     }
 
     public int foodInRange() {

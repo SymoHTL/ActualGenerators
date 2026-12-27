@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 
@@ -125,6 +126,11 @@ public final class Chemicals {
             }
         }
         return null;
+    }
+
+    /** The store a block shows when it is asked for no side, or null for one that shows none then. */
+    static @Nullable ChemicalStore whole(Level level, BlockPos pos) {
+        return SOURCES.stream().map(source -> source.at(level, pos, null)).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     private static @Nullable Source sourceOf(ResourceLocation chemical) {

@@ -206,7 +206,7 @@ public final class FtbChunksClaimTests {
      * placer's id, which FTB checks by id by default), and FTB refuses the stranger.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PhotovoreTests.TOWER, batch = STRANGERS_PHOTOVORE,
-            timeoutTicks = 1200)
+            timeoutTicks = 2400)
     public static void aStrangersPhotovoreEatsNoLightInTheOwnersClaim(GameTestHelper helper) {
         BlockPos placed = PhotovoreTests.PHOTOVORE.above();
         BlockPos light = placed.above();
@@ -221,7 +221,8 @@ public final class FtbChunksClaimTests {
                     claimTheTest(helper, owner);
                     helper.setBlock(light, Blocks.GLOWSTONE);
                 })
-                // A scan and a whole graze; the rescan after a refusal waits out the scan interval.
+                // A scan and a whole graze. The refused light is asked about again after
+                // refusedAgainTicks (1200), and the look after that comes at the scan interval (200).
                 .thenIdle(300)
                 .thenExecute(() -> {
                     helper.assertTrue(helper.getBlockState(light).is(Blocks.GLOWSTONE),

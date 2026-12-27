@@ -936,6 +936,16 @@ public final class ForeignInventories {
         }
 
         @Override
+        public boolean isFor(int tank, ResourceLocation chemical) {
+            return true;
+        }
+
+        @Override
+        public boolean takes(int tank, ResourceLocation chemical) {
+            return amounts[tank] < capacity && (chemicalIn(tank) == null || chemical.equals(chemicalIn(tank)));
+        }
+
+        @Override
         public long insert(ResourceLocation chemical, long amount, boolean simulate) {
             int target = -1;
             for (int tank = held.length - 1; tank >= 0; tank--) {

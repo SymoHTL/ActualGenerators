@@ -129,16 +129,6 @@ final class StandInSystem {
         }
 
         @Override
-        public long extract(FluidStack fluid, long amount, boolean simulate) {
-            long out = Math.min(amount, held(fluid));
-            if (!simulate && out > 0) {
-                system.gave++;
-                system.with(fluid.copyWithAmount((int) (held(fluid) - out)));
-            }
-            return out;
-        }
-
-        @Override
         public long held(FluidStack fluid) {
             return system.on ? system.holds(fluid.getFluidType()) : 0;
         }
@@ -154,16 +144,6 @@ final class StandInSystem {
                 system.with(chemical, amount + system.holds(chemical));
             }
             return system.on ? amount : 0;
-        }
-
-        @Override
-        public long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
-            long out = Math.min(amount, heldOfChemical(chemical));
-            if (!simulate && out > 0) {
-                system.gave++;
-                system.with(chemical, system.holds(chemical) - out);
-            }
-            return out;
         }
 
         @Override
@@ -233,6 +213,16 @@ final class StandInSystem {
         @Override
         public long amountIn(int tank) {
             return tanks.amountIn(tank);
+        }
+
+        @Override
+        public boolean isFor(int tank, ResourceLocation chemical) {
+            return tanks.isFor(tank, chemical);
+        }
+
+        @Override
+        public boolean takes(int tank, ResourceLocation chemical) {
+            return tanks.takes(tank, chemical);
         }
 
         @Override

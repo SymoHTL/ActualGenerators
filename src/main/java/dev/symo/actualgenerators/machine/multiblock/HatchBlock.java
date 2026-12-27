@@ -1,11 +1,13 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.MachineTier;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import dev.symo.actualgenerators.machine.MachineTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
@@ -16,16 +18,15 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.fluids.FluidUtil;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -81,6 +82,16 @@ public class HatchBlock extends BaseEntityBlock {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
+    @Override
+    protected BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
     public HatchKind kind() {
         return kind;
     }
@@ -122,19 +133,8 @@ public class HatchBlock extends BaseEntityBlock {
                                               Player player,
                                               InteractionHand hand,
                                               BlockHitResult hit) {
-        if (stack.getCapability(Capabilities.FluidHandler.ITEM) != null
-                && level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
-            IFluidHandler tank = hatch.fluidsForSide(null);
-            if (tank != null) {
-                if (level.isClientSide) {
-                    return ItemInteractionResult.SUCCESS;
-                }
-                if (FluidUtil.interactWithFluidHandler(player, hand, tank)) {
-                    return ItemInteractionResult.CONSUME;
-                }
-            }
-        }
-        return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        ItemInteractionResult poured = MachineBlock.pour(stack, level, pos, player, hand);
+        return poured != null ? poured : super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
 
     /** The hatch's own window: its slots, tank or bar, the controller's line, the side panel. */
@@ -144,14 +144,7 @@ public class HatchBlock extends BaseEntityBlock {
                                                BlockPos pos,
                                                Player player,
                                                BlockHitResult hit) {
-        if (level.isClientSide) {
-            return InteractionResult.SUCCESS;
-        }
-        if (!(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) || !(player instanceof ServerPlayer serverPlayer)) {
-            return InteractionResult.PASS;
-        }
-        serverPlayer.openMenu(hatch);
-        return InteractionResult.CONSUME;
+        return MachineBlock.openWindow(level, pos, player);
     }
 
     @Override
@@ -162,6 +155,14 @@ public class HatchBlock extends BaseEntityBlock {
                 hatch.setPowered(level.hasNeighborSignal(pos));
             }
             MultiblockControllerBlockEntity.shellChanged(level, pos);
+        }
+    }
+
+    /** The word to the blocks around that {@link HatchBlockEntity#emit} could not give: some of them were in a chunk that was away. */
+    @Override
+    protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
+            hatch.tellOfSignal(level);
         }
     }
 
@@ -206,7 +207,6 @@ public class HatchBlock extends BaseEntityBlock {
                                    BlockPos neighbourPos,
                                    boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
-        MultiblockControllerBlockEntity.besideShellChanged(level, neighbourPos);
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch)) {
             return;
         }

@@ -416,8 +416,8 @@ installed: a tab of their own between Fluids and Energy that works like the
 fluids tab in every way, at a fluid's rate and a fluid's price. A pad serves its
 tanks and machines through the sides they are set to, a tube or an ejecting
 machine pushes into a pad, and a Filter takes a chemical dragged from JEI, by a
-right click with something that holds it, or by a tag. An AE2 pattern with a
-chemical in it is still refused whole.
+right click with something that holds it, or by a tag. An AE2 pattern may have
+a chemical in it.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
@@ -443,11 +443,10 @@ it, the core's pad on the highest priority, Keep 1 on all of them. No block ther
 could hold every ingredient, so each gets as much as its Keep lets in. When the
 next craft goes in is up to AE2's Lock Crafting or its blocking mode.
 
-A pad on an ME Interface (AE2) or a Refined Storage Interface works on the whole
-system behind it: items, fluids and, with Applied Mekanistics, chemicals go
-straight into the system by its own priorities, Keep counts all the system holds, and Out takes whatever the pad's
-filter allows without the Interface being set to stock it. With no Allow entry,
-and always on a public network, it takes only what the Interface stocks.
+A pad on an ME Interface (AE2) or a Refined Storage Interface puts items, fluids
+and, with Applied Mekanistics, chemicals straight into the system behind it, by
+the system's own priorities, and Keep counts all the system holds. Out takes only
+what the Interface has in stock.
 
 A network has a name, a colour and a centre. Clicking an unlinked pad with the
 Linking Tool offers the networks that exist, or a name box for a new one; the

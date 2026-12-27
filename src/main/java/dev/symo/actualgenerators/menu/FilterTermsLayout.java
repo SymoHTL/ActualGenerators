@@ -178,7 +178,7 @@ public final class FilterTermsLayout {
     /** Every box the page has for an entry, for the layout check. */
     public static List<MachineLayout.Box> chrome(FilterContents.Entry entry) {
         List<MachineLayout.Box> boxes = new ArrayList<>(List.of(FilterMenu.ENTRY_TITLE, FilterMenu.ENTRY_SLOT, FilterMenu.ENTRY_NAME,
-                FilterMenu.ENTRY_RECEIVE_BUTTON, FilterMenu.ENTRY_SEND_BUTTON, FilterMenu.ENTRY_MODE_BUTTON,
+                FilterMenu.ENTRY_RECEIVE_BUTTON, FilterMenu.ENTRY_SEND_BUTTON, FilterMenu.ENTRY_PUSH_BUTTON, FilterMenu.ENTRY_MODE_BUTTON,
                 FilterMenu.ENTRY_BACK_BUTTON, FilterMenu.ENTRY_REMOVE_BUTTON));
         if (asksWhereToLook(entry)) {
             boxes.add(FilterMenu.ENTRY_WRITTEN_BUTTON);

@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.entity.player.Player;
@@ -15,8 +14,7 @@ import org.jetbrains.annotations.Nullable;
 
 /** The controller of a Stratum Tank: the fluids inside are this block's. */
 public class StratumTankBlock extends MultiblockControllerBlock implements KeepsContents {
-    public static final MapCodec<StratumTankBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, StratumTankBlock::new));
+    public static final MapCodec<StratumTankBlock> CODEC = simpleCodec(StratumTankBlock::new);
 
     public StratumTankBlock(Properties properties) {
         super(properties);

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -13,7 +14,6 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -21,12 +21,15 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Consumer;
 
 /**
  * Catches falling blocks and keeps both halves of the impact: the energy and the block.
@@ -78,8 +81,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
 
     /** Salvage out of the bottom, power out of every face. Nothing is ever piped in. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.OUTPUT);
+        SideConfig config = SideConfig.power(IoMode.OUTPUT);
         config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
         return config;
     }
@@ -110,10 +112,23 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         // cools down again. With no landing to remember it reports nothing and goes back to sleep
         // in the chassis' idle back-off.
         if (warmTicks <= 0) {
-            return stop(Halt.NO_IMPACT);
+            return stop(whyNothing(level, pos));
         }
         warmTicks--;
         return true;
+    }
+
+    /** What it turned down lies on top of it, and is what its slots have no room for. */
+    private Halt whyNothing(ServerLevel level, BlockPos pos) {
+        if (energy.isFull()) {
+            return Halt.BUFFER_FULL;
+        }
+        Block above = level.getBlockState(pos.above()).getBlock();
+        return above instanceof Fallable && !fits(new ItemStack(above)) ? Halt.NO_ROOM : Halt.NO_IMPACT;
+    }
+
+    private boolean fits(ItemStack salvage) {
+        return salvage.isEmpty() || ItemHandlerHelper.insertItem(outputs, salvage, true).isEmpty();
     }
 
     public int warmTicksPerImpact() {
@@ -139,7 +154,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
      * @return true if the dynamo swallowed it — the caller then stops the block from placing
      */
     public boolean absorb(FallingBlockEntity falling, float fallDistance) {
-        if (energy.isFull()) {
+        if (!mayRun() || energy.isFull()) {
             return false;
         }
 
@@ -156,7 +171,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
         // Refuse rather than destroy: a dynamo with no room lets the block land where a player
         // can see it piling up.
         ItemStack salvage = salvageOf(falling);
-        if (!salvage.isEmpty() && !ItemHandlerHelper.insertItem(outputs, salvage, true).isEmpty()) {
+        if (!fits(salvage)) {
             return false;
         }
 
@@ -218,22 +233,12 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        for (int slot = 0; slot < outputs.getSlots(); slot++) {
-            ItemStack stack = outputs.getStackInSlot(slot);
-            if (!stack.isEmpty()) {
-                spill(level, pos, stack);
-            }
-        }
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(outputs, to);
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.impact_dynamo");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
@@ -254,9 +259,7 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_OUTPUT)) {
-            outputs.deserializeNBT(registries, tag.getCompound(KEY_OUTPUT));
-        }
+        OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         lastImpactEnergy = tag.getInt(KEY_LAST_ENERGY);
         lastFallDistance = tag.getInt(KEY_LAST_DISTANCE);
         warmTicks = tag.getInt(KEY_WARM_TICKS);

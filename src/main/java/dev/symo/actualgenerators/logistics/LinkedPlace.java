@@ -1,0 +1,78 @@
+package dev.symo.actualgenerators.logistics;
+
+import dev.symo.actualgenerators.machine.LiveChunks;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
+
+/**
+ * What a window about a network was opened at: a pad, by its block and the side it is on, or an Energy Injector, with
+ * no side. Every question about it is asked of the world as it is now, since either may be gone by then.
+ */
+public record LinkedPlace(BlockPos pos, @Nullable Direction face) {
+    public static final StreamCodec<ByteBuf, LinkedPlace> STREAM_CODEC = StreamCodec.of(
+            (buffer, place) -> {
+                BlockPos.STREAM_CODEC.encode(buffer, place.pos);
+                buffer.writeByte(place.face == null ? -1 : place.face.get3DDataValue());
+            },
+            buffer -> {
+                BlockPos pos = BlockPos.STREAM_CODEC.decode(buffer);
+                byte face = buffer.readByte();
+                return new LinkedPlace(pos, face < 0 ? null : Direction.from3DDataValue(face));
+            });
+
+    public @Nullable PadFace pad(Level level) {
+        return face == null ? null : PadFace.at(level, pos, face);
+    }
+
+    public @Nullable EnergyInjectorBlockEntity injector(Level level) {
+        return face != null ? null : LiveChunks.entityAt(level, pos, EnergyInjectorBlockEntity.class);
+    }
+
+    /** The network it is on now; null on none, and with nothing there. */
+    public @Nullable UUID network(Level level) {
+        PadFace pad = pad(level);
+        EnergyInjectorBlockEntity injector = injector(level);
+        return pad != null ? pad.networkId() : injector != null ? injector.networkId() : null;
+    }
+
+    /** Whether a window opened here stays open: the pad or the injector still stands, and the player by it. The server's to say. */
+    public boolean isBy(Player player) {
+        Level level = player.level();
+        return player.canInteractWithBlock(pos, 4.0) && (level.isClientSide || pad(level) != null || injector(level) != null);
+    }
+
+    /** Puts it on a network at a player's word, and lets it be heard. */
+    public void join(ServerLevel level, UUID network, Player by) {
+        change(level, (manager, pad) -> manager.join(pad, network, by), (manager, injector) -> manager.joinInjector(injector, network, by));
+    }
+
+    /** Takes it off its network, and lets that be heard. */
+    public void leave(ServerLevel level) {
+        change(level, LinkNetworkManager::leave, LinkNetworkManager::leaveInjector);
+    }
+
+    private interface Change<T> {
+        void on(LinkNetworkManager manager, T linked);
+    }
+
+    private void change(ServerLevel level, Change<PadFace> ofPad, Change<EnergyInjectorBlockEntity> ofInjector) {
+        LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
+        PadFace pad = pad(level);
+        EnergyInjectorBlockEntity injector = injector(level);
+        UUID before = network(level);
+        if (pad != null) {
+            ofPad.on(manager, pad);
+        } else if (injector != null) {
+            ofInjector.on(manager, injector);
+        }
+        LinkSound.answer(level, pos, before, network(level));
+    }
+}

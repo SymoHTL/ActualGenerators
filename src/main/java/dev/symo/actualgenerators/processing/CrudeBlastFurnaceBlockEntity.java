@@ -2,12 +2,11 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
-import dev.symo.actualgenerators.machine.OversizedStacks;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
-import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
+import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
@@ -22,8 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -31,16 +28,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.energy.IEnergyStorage;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The first machine of the progression: a coal-fired box of Refractory Bricks that makes steel,
@@ -70,10 +64,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     private static final String KEY_DURATION = "Duration";
     private static final String KEY_FUEL = "Fuel";
 
-    /** What the running operation will put in the output hatches when it ends; empty between operations. */
-    private final List<ItemStack> pending = new ArrayList<>();
-    /** What the lot took out of the input hatches, kept until the work is done: a broken controller gives THIS back. */
-    private final List<ItemStack> charge = new ArrayList<>();
+    /** What the running lot took, and what it will put into the output hatches when it ends. */
+    private final ItemLot items = new ItemLot();
     private int progress;
     private int duration;
     /** Burn ticks in hand. Fuel is only taken when this cannot cover an operation. */
@@ -137,7 +129,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     protected HatchIntake buildIntake(ServerLevel level) {
         int heat = heat();
         return HatchIntake.recipesAndFuel(HatchIntake.ingredientsOf(level, ModRecipes.BLAST_SMELTING.get(),
-                recipe -> runs(recipe, heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
+                recipe -> recipe.runsAt(heat), BlastSmeltingRecipe::ingredients), CrudeBlastFurnaceBlockEntity::isFuel);
     }
 
     @Override
@@ -210,7 +202,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     }
 
     public boolean lit() {
-        return fuelPool > 0 || !pending.isEmpty();
+        return fuelPool > 0 || !items.owed().isEmpty();
     }
 
     @Override
@@ -223,32 +215,23 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         if (!isFormed()) {
             return stop(Halt.NOT_FORMED);
         }
-        if (pending.isEmpty() && !commit(level)) {
+        if (items.owed().isEmpty() && !commit(level)) {
             return false;
         }
         progress++;
         if (progress >= duration) {
             // The work is done: from here what the lot owes is its products.
-            charge.clear();
+            items.workDone();
             deliver();
-            if (!pending.isEmpty()) {
+            if (!items.owed().isEmpty()) {
                 // Done, and the products wait for room in the output hatches: the furnace sleeps
                 // like any idle machine instead of asking every tick.
                 setChanged();
-                return stop(whyNoRoom(pending, List.of()));
+                return stop(whyNoRoom(items.owed(), List.of()));
             }
         }
         setChanged();
         return true;
-    }
-
-    /**
-     * Whether the furnace runs a recipe at all: at or under its heat, and items only, since it
-     * has no fluid hatch to take a fluid from or put one in. A pack's recipe with a fluid would
-     * otherwise eat its charge and never give the fluid.
-     */
-    public static boolean runs(BlastSmeltingRecipe recipe, int heat) {
-        return recipe.heat() <= heat && recipe.itemsOnly();
     }
 
     /**
@@ -264,16 +247,13 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         for (RecipeHolder<BlastSmeltingRecipe> holder : level.getRecipeManager()
                 .getRecipesFor(ModRecipes.BLAST_SMELTING.get(), input, level)) {
             BlastSmeltingRecipe recipe = holder.value();
-            if (!runs(recipe, heat)) {
+            if (!recipe.runsAt(heat)) {
                 if (why == null && recipe.itemsOnly()) {
                     why = Halt.TOO_COLD;
                 }
                 continue;
             }
-            int batch = Math.min(maxBatch(), input.coverage(recipe));
-            for (ItemStack result : recipe.results()) {
-                batch = Math.min(batch, outputItems().roomFor(result) / Math.max(1, result.getCount()));
-            }
+            int batch = outputItems().roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 if (why == null || why == Halt.TOO_COLD) {
                     why = whyNoRoom(recipe.results(), List.of());
@@ -294,12 +274,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 why = Halt.TOO_LITTLE;
                 continue;
             }
-            for (SizedIngredient ingredient : recipe.ingredients()) {
-                charge.take(ingredient.ingredient(), ingredient.count() * batch, this.charge::add);
-            }
-            for (ItemStack result : recipe.results()) {
-                pending.add(result.copyWithCount(result.getCount() * batch));
-            }
+            items.start(charge, recipe.ingredients(), recipe.results(), batch);
             progress = 0;
             duration = ticksAtHeight(recipe.ticks(), structure().sizeY());
             return true;
@@ -307,7 +282,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         if (why == null) {
             why = whyNothingMatches(input, () -> level.getRecipeManager()
                     .getAllRecipesFor(ModRecipes.BLAST_SMELTING.get()).stream().anyMatch(holder ->
-                            runs(holder.value(), heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of())));
+                            holder.value().runsAt(heat) && input.holdsSomeOfEach(holder.value().ingredients(), List.of())));
             // Coal alone is fuel waiting for a charge, not a thing the furnace has no recipe for.
             if (why == Halt.NO_RECIPE && input.items().stream().allMatch(stack -> stack.isEmpty() || isFuel(stack))) {
                 why = Halt.NO_INPUT;
@@ -336,10 +311,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
 
     /** Puts the finished lot in the output hatches. Room was reserved when it was taken; what still does not fit waits. */
     private void deliver() {
-        HatchItemView products = outputItems();
-        pending.replaceAll(stack -> ItemHandlerHelper.insertItem(products, stack, false));
-        pending.removeIf(ItemStack::isEmpty);
-        if (pending.isEmpty()) {
+        items.deliver(outputItems());
+        if (items.owed().isEmpty()) {
             progress = 0;
             duration = 0;
         } else {
@@ -347,22 +320,14 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         }
     }
 
-    /**
-     */
+    /** As {@link LotMachineBlockEntity#takeContents}: this furnace holds a lot too, and runs on fuel instead of a buffer. */
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        for (ItemStack stack : charge.isEmpty() ? pending : charge) {
-            spill(level, pos, stack);
-        }
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        items.takeLeavings(!items.holdsCharge(), to);
     }
 
     // ------------------------------------------------------------------ menu
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.crude_blast_furnace");
-    }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
@@ -374,8 +339,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.put(KEY_PENDING, OversizedStacks.writeAll(pending, registries));
-        tag.put(KEY_CHARGE, OversizedStacks.writeAll(charge, registries));
+        items.save(tag, KEY_PENDING, KEY_CHARGE, registries);
         tag.putInt(KEY_PROGRESS, progress);
         tag.putInt(KEY_DURATION, duration);
         tag.putInt(KEY_FUEL, fuelPool);
@@ -384,10 +348,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        pending.clear();
-        OversizedStacks.readAll(tag.getList(KEY_PENDING, Tag.TAG_COMPOUND), registries, pending::add);
-        charge.clear();
-        OversizedStacks.readAll(tag.getList(KEY_CHARGE, Tag.TAG_COMPOUND), registries, charge::add);
+        items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
         progress = tag.getInt(KEY_PROGRESS);
         duration = tag.getInt(KEY_DURATION);
         fuelPool = tag.getInt(KEY_FUEL);

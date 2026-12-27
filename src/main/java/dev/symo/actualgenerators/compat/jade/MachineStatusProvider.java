@@ -62,6 +62,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     private static final String KEY_HALT_NUMBER = "HaltNumber";
     private static final String KEY_NOTE = "Note";
     private static final String KEY_STRUCTURE = "Structure";
+    /** How many hatches in its walls work for the machine on the other side. */
+    private static final String KEY_TAKEN = "Taken";
     private static final String KEY_BATCH = "Batch";
     private static final String KEY_EFFICIENCY = "Efficiency";
     private static final String KEY_HEAT = "Heat";
@@ -127,6 +129,9 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             data.putBoolean(KEY_FORMED, controller.isFormed());
             if (controller.structure() != null) {
                 data.putString(KEY_STRUCTURE, controller.structure().describe());
+                if (controller.takenHatches() > 0) {
+                    data.putInt(KEY_TAKEN, controller.takenHatches());
+                }
                 if (controller.acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT)) {
                     data.putInt(KEY_BATCH, controller.maxBatch());
                 }
@@ -187,6 +192,10 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             } else {
                 tooltip.add(Component.translatable("jade.actualgenerators.structure.plain", data.getString(KEY_STRUCTURE)));
             }
+        }
+        if (data.contains(KEY_TAKEN)) {
+            tooltip.add(Component.translatable(Counted.key("jade.actualgenerators.taken", data.getInt(KEY_TAKEN)),
+                    Numbers.grouped(data.getInt(KEY_TAKEN))).withStyle(ChatFormatting.GOLD));
         }
         if (data.contains(KEY_COIL_HEAT)) {
             tooltip.add(Component.translatable("jade.actualgenerators.coil_heat", Numbers.grouped(data.getInt(KEY_COIL_HEAT))));

@@ -3,7 +3,6 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
@@ -16,11 +15,6 @@ import java.util.List;
  * material rings at, and whether this crusher has worked that frequency out yet.
  */
 public class ResonanceCrusherScreen extends MachineScreen<ResonanceCrusherMenu> {
-    private static final int TEXT_X = 8;
-    private static final int FIRST_LINE_Y = 56;
-    private static final int SECOND_LINE_Y = 66;
-    private static final int CALIBRATING_COLOUR = 0x9A5B0F;
-    private static final int TUNED_COLOUR = 0x2E6B4A;
 
     public ResonanceCrusherScreen(ResonanceCrusherMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);

@@ -657,4 +657,36 @@ public final class ChemicalPlantTests {
             throw new GameTestAssertException("the window does not answer button " + id);
         }
     }
+
+    /** The water of a lot in hand went with the controller a command moved, and into the hatch it had come from as well. */
+    @GameTest(template = FIELD, timeoutTicks = 200)
+    public static void aLotsFluidIsThereOnceAfterACommandMovedTheController(GameTestHelper helper) {
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, REFINING, MIN_STOP);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, MultiblockRigs.plantSide(REFINING, MIN_STOP));
+        BlockPos copy = new BlockPos(1, 20, 1);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    clear(helper);
+                    MultiblockRigs.buildRefinery(helper, CORNER, MIN_STOP, pos -> true);
+                    helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
+                    helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+                    helper.setBlock(hatches.fluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    plant(helper, REFINING, MIN_STOP).energyStorage().setEnergy(0);
+                    put(helper, hatches.itemIn(), Items.SUGAR, 5);
+                    tank(helper, hatches.fluidIn()).fill(new FluidStack(Fluids.WATER, 1_250), IFluidHandler.FluidAction.EXECUTE);
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertValueEqual(plant(helper, REFINING, MIN_STOP).lot(), 5, "the rig: the lot it took");
+                    String from = BlocksOthersMoveTests.at(helper, controller);
+                    BlocksOthersMoveTests.command(helper, "clone " + from + " " + from + " " + BlocksOthersMoveTests.at(helper, copy) + " replace move");
+                    helper.assertBlockPresent(Blocks.AIR, controller);
+                    ChemicalPlantBlockEntity moved = helper.getBlockEntity(copy);
+                    helper.assertValueEqual(moved.fluidsLeavingWithTheBlock().stream().mapToInt(FluidStack::getAmount).sum(), 1_250, "water in the one that was moved");
+                    helper.assertValueEqual(tank(helper, hatches.fluidIn()).getFluidAmount(), 0, "water in the hatch it had come from");
+                    helper.assertValueEqual(dropped(helper, controller, Items.SUGAR), 0, "sugar on the floor");
+                })
+                .thenSucceed();
+    }
 }

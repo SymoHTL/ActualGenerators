@@ -178,7 +178,8 @@ shows its slots, a fluid hatch its tank, an energy hatch the structure's buffer 
 hatch lends it, and every one the side panel every machine has, showing the hatch's six faces
 relative to the way you placed it; faces that look into the structure are greyed out. The
 controller's name at the top is a click away from the controller's window, and a hatch that is
-in no structure says so. A face is **open** or **off**,
+in no structure says so. In a wall that two boxes share, a hatch works for the box that had it first. The other box says
+"Hatch already in use" when it stands still for want of it: give it a hatch in a wall of its own. A face is **open** or **off**,
 and its button flips it: open, a hopper, a pipe or a Logic Pad works it from outside. Under
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
 on, the hatch moves things through its open faces itself, pulling in or pushing out on the

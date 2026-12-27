@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.item.PadArea;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -47,7 +48,7 @@ public final class PadSites {
         /** The pad on it, if one stands there and its chunk is loaded. */
         @Nullable PadFace pad(ServerLevel level) {
             BlockPos at = pos();
-            return level.hasChunkAt(at) && level.getBlockEntity(at) instanceof LogicPadBlockEntity block ? block.face(face()) : null;
+            return PadFace.at(level, at, face());
         }
 
         /** What is there now. */
@@ -56,7 +57,7 @@ public final class PadSites {
             if (level.isOutsideBuildHeight(at)) {
                 return Spot.BLOCKED;
             }
-            if (!level.hasChunkAt(at) || !level.hasChunkAt(host)) {
+            if (!LiveChunks.isThere(level, at) || !LiveChunks.isThere(level, host)) {
                 return Spot.UNLOADED;
             }
             BlockState there = level.getBlockState(at);
@@ -103,7 +104,7 @@ public final class PadSites {
             for (int z = from.getZ(); z != to.getZ() + stepZ; z += stepZ) {
                 for (int x = from.getX(); x != to.getX() + stepX; x += stepX) {
                     at.set(x, y, z);
-                    if (level.hasChunkAt(at)) {
+                    if (LiveChunks.isThere(level, at)) {
                         read(at, clicked);
                     } else {
                         unloaded++;

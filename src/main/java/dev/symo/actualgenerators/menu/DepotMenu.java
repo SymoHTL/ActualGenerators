@@ -369,17 +369,13 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     }
 
     /** Live view of the Depot, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MachineMenu.MachineData<DepotBlockEntity> {
+    private static class MachineData extends MultiblockData<DepotBlockEntity> {
         MachineData(DepotBlockEntity machine) {
             super(machine, DATA_SIZE);
         }
 
         @Override
-        protected int extra(int index) {
-            int preview = previewData(machine, index);
-            if (preview >= 0) {
-                return preview;
-            }
+        protected int own(int index) {
             return switch (index) {
                 case DATA_CRATES -> machine.stock().crateCount();
                 case DATA_EMPTY -> machine.stock().emptyCrates();

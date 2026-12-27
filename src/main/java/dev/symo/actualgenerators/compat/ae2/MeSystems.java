@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.compat.ae2;
 
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import appeng.api.config.Actionable;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
@@ -60,7 +61,7 @@ final class MeSystems implements SystemStores.Source {
 
         @Override
         public @Nullable SystemStore get() {
-            if (!looked && level.isLoaded(pos)) {
+            if (!looked && LiveChunks.isThere(level, pos)) {
                 if (!listening) {
                     level.registerCapabilityListener(pos, this);
                     listening = true;
@@ -177,11 +178,6 @@ final class MeSystems implements SystemStores.Source {
         }
 
         @Override
-        public long extract(FluidStack fluid, long amount, boolean simulate) {
-            return extract(AEFluidKey.of(fluid), amount, simulate);
-        }
-
-        @Override
         public long held(FluidStack fluid) {
             return held(AEFluidKey.of(fluid));
         }
@@ -194,11 +190,6 @@ final class MeSystems implements SystemStores.Source {
         @Override
         public long insertChemical(ResourceLocation chemical, long amount, boolean simulate) {
             return insert(key(chemical), amount, simulate);
-        }
-
-        @Override
-        public long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
-            return extract(key(chemical), amount, simulate);
         }
 
         @Override

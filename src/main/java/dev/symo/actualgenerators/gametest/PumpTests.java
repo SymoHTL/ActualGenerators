@@ -336,4 +336,58 @@ public final class PumpTests {
         WorldMachineRigs.pool(helper, MACHINE, pool, Blocks.WATER);
         return placer;
     }
+
+    // ------------------------------------------------------------------ what changes meanwhile (2026-12-26)
+
+    /** A pool once counted as endless was one for ever, however little of it was left. */
+    @GameTest(template = FIELD, timeoutTicks = 1500)
+    public static void aPoolThatShrankIsNotEndlessForEver(GameTestHelper helper) {
+        BlockPos at = new BlockPos(12, 21, 12);
+        int[] pumped = new int[1];
+        Runnable emptied = () -> {
+            WorldMachineRigs.power(pump(helper, at));
+            pumped[0] += pump(helper, at).tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE).getAmount();
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    lake(helper, 2, 19, Blocks.LAVA.defaultBlockState());
+                    stand(helper, at, "pump", new WorkArea(5, 1, 5, 0, -2, 0));
+                })
+                .thenExecuteFor(80, emptied)
+                .thenExecute(() -> {
+                    helper.assertTrue(pumped[0] > 0, "the rig: it pumps out of 10,368 sources");
+                    lake(helper, 2, 18, Blocks.AIR.defaultBlockState());
+                })
+                .thenExecuteFor(1000, emptied)
+                .thenExecute(() -> pumped[0] = 0)
+                .thenExecuteFor(100, emptied)
+                .thenExecute(() -> {
+                    Halt halt = pump(helper, at).halt();
+                    lake(helper, 2, 19, Blocks.AIR.defaultBlockState());
+                    helper.assertValueEqual(pumped[0], 0, "the mB it still gets out of a pool of 576 sources");
+                    helper.assertValueEqual(halt, Halt.NOT_ENDLESS, "what it says over it");
+                })
+                .thenSucceed();
+    }
+
+    /** Its tank was full just as the bucket came up, and with room again it stood still for half a minute. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aPumpWhoseTankWasFilledMeanwhileGoesOnWithRoom(GameTestHelper helper) {
+        int half = 8_000;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, MACHINE, List.of(MACHINE.north().west(), MACHINE.north(), MACHINE.north().east()), Blocks.WATER);
+                    stand(helper, MACHINE, "pump", WorldMachineRigs.sheet(0));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(pump(helper, MACHINE).batch() > 0, "the rig: it pumps"))
+                .thenExecute(() -> pump(helper, MACHINE).tank().setFluid(new FluidStack(Fluids.WATER, pump(helper, MACHINE).tank().getCapacity())))
+                .thenIdle(50)
+                .thenExecute(() -> pump(helper, MACHINE).tank().drain(half, IFluidHandler.FluidAction.EXECUTE))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    int now = pump(helper, MACHINE).tank().getFluidAmount();
+                    helper.assertTrue(now > pump(helper, MACHINE).tank().getCapacity() - half, "with room again it pumped nothing in four seconds");
+                })
+                .thenSucceed();
+    }
 }

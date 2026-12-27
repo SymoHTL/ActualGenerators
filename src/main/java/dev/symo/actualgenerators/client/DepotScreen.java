@@ -132,7 +132,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
     }
 
     @Override
-    protected boolean renderStoreTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+    protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (!menu.getCarried().isEmpty() && menu.refused() != DepotMenu.Refusal.NONE && indexAt(mouseX, mouseY) >= 0) {
             graphics.renderTooltip(font, menu.refused().line().copy().withStyle(ChatFormatting.RED), mouseX, mouseY);
             return true;
@@ -150,7 +150,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
     // ------------------------------------------------------------------ input
 
     @Override
-    protected boolean storeClicked(double mouseX, double mouseY, int button) {
+    protected boolean clickFormed(double mouseX, double mouseY, int button) {
         if (search != null) {
             boolean over = Chrome.isOver(mouseX, mouseY, leftPos, topPos, DepotMenu.SEARCH);
             if (over && button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {

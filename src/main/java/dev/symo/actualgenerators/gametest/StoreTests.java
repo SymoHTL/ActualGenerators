@@ -42,10 +42,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -1076,5 +1078,44 @@ public class StoreTests {
             throw new GameTestAssertException("the block at " + pos + " has no door on that side");
         }
         return handler;
+    }
+
+    /**
+     * A pack takes the recipe between a nugget and its ingot away: the Crate that counted both holds the
+     * ingots it was given, not nine times as many nuggets that nothing makes ingots of any more.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aCrateHoldsWhatWasPutInWhenItsRecipesAreGone(GameTestHelper helper) {
+        CrateBlockEntity crate = StoreRigs.crate(helper, SPOT, new ItemStack(Items.IRON_INGOT), 20);
+        CompoundTag saved = crate.saveWithFullMetadata(helper.getLevel().registryAccess());
+        helper.assertValueEqual(saved.getLong("Count"), 180L, "the rig: nuggets in it");
+        // Sticks and planks: as iron would be without its recipes.
+        saved.put("Item", new ItemStack(Items.STICK).save(helper.getLevel().registryAccess()));
+        saved.put("Main", new ItemStack(Items.OAK_PLANKS).save(helper.getLevel().registryAccess()));
+        saved.putLong("Count", 183);
+        crate.loadWithComponents(saved, helper.getLevel().registryAccess());
+        helper.assertValueEqual(crate.family().forms().getFirst().getItem(), Items.OAK_PLANKS, "what is in it");
+        helper.assertValueEqual(crate.count(), 20L, "and how many");
+        helper.assertValueEqual(helper.getEntities(EntityType.ITEM, SPOT, 3).stream().filter(item -> item.getItem().is(Items.STICK))
+                .mapToInt(item -> item.getItem().getCount()).sum(), 3, "the odd ones that make no whole one lie in front of it");
+        helper.succeed();
+    }
+
+    /** A Crate saved before it remembered what it was given has that written at the next save, and not only once it changes. */
+    @GameTest(template = PLATFORM)
+    public static void aCrateThatLearnsItsIngotIsSaved(GameTestHelper helper) {
+        CrateBlockEntity crate = StoreRigs.crate(helper, SPOT, new ItemStack(Items.IRON_INGOT), 20);
+        CompoundTag saved = crate.saveWithFullMetadata(helper.getLevel().registryAccess());
+        saved.remove("Main");
+        saved.remove("Unit");
+        crate.loadWithComponents(saved, helper.getLevel().registryAccess());
+        var chunk = helper.getLevel().getChunkAt(helper.absolutePos(SPOT));
+        chunk.setUnsaved(false);
+        crate.family();
+        helper.assertTrue(chunk.isUnsaved(), "nothing is saved when the Crate learns what it was given");
+        chunk.setUnsaved(false);
+        crate.family();
+        helper.assertFalse(chunk.isUnsaved(), "a Crate that is only looked at is saved again");
+        helper.succeed();
     }
 }

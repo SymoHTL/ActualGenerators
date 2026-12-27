@@ -39,6 +39,8 @@ public class PadChannel {
     /** The longest a pad may be told to wait between sends: a minute, which is already a choice. */
     public static final int MAX_DELAY_TICKS = 1200;
 
+    private static final long NEVER = Long.MIN_VALUE;
+
     private static final String KEY_INDEX = "Channel";
     private static final String KEY_KIND = "Kind";
     private static final String KEY_INSERT = "Insert";
@@ -84,8 +86,11 @@ public class PadChannel {
     /** What a redstone sender reads off the block behind the pad. Nothing to the other kinds. */
     private SignalSource source = SignalSource.SIGNAL;
 
-    /** When this pad may send again. Rebuilt from the delay, so not worth saving. */
-    private long nextSendAt;
+    /**
+     * When this pad last sent, or {@link #NEVER}. The wait is worked out from it with the Delay as it is
+     * now, so one that is set shorter counts at once. Not worth saving.
+     */
+    private long lastSentAt = NEVER;
 
     /**
      * Until when this pad is left alone because its last try moved nothing, and which waking of
@@ -105,6 +110,8 @@ public class PadChannel {
     private @Nullable Receivers receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
+    /** What is known of the slots of that block, for a pad on the same block that sends here. Not saved. */
+    private @Nullable Shelves shelves;
 
     PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -398,17 +405,21 @@ public class PadChannel {
      * was woken since ({@code wake} is the network's count of that).
      */
     public boolean dueAt(long time, long wake) {
-        return time >= nextSendAt && (time >= quietUntil || wake != quietWake);
+        return time >= nextSendAt() && (time >= quietUntil || wake != quietWake);
+    }
+
+    private long nextSendAt() {
+        return lastSentAt == NEVER ? 0 : lastSentAt + delayTicks();
     }
 
     /** When this pad is next tried, for the network to sleep until. */
     public long nextTryAt(long wake) {
-        return wake != quietWake ? nextSendAt : Math.max(nextSendAt, quietUntil);
+        return wake != quietWake ? nextSendAt() : Math.max(nextSendAt(), quietUntil);
     }
 
     /** Records an attempt: the wait starts again whether anything moved or not. */
     public void sentAt(long time) {
-        nextSendAt = time + delayTicks();
+        lastSentAt = time;
         quietUntil = 0;
     }
 
@@ -511,6 +522,23 @@ public class PadChannel {
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
     }
 
+    /** The system the block behind this pad is a way into, or null. */
+    @Nullable SystemStore system() {
+        return pad.targetSystem();
+    }
+
+    /** Whether both pads work on one block. */
+    boolean isOnTheBlockOf(PadFace other) {
+        return OneStore.areOnOneBlock(pad, other);
+    }
+
+    Shelves shelves() {
+        if (shelves == null) {
+            shelves = new Shelves();
+        }
+        return shelves;
+    }
+
     /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */
     void spill(ItemStack stack) {
         pad.spill(stack);
@@ -531,7 +559,7 @@ public class PadChannel {
         return held;
     }
 
-    private static long amountOf(FluidStack fluid, IFluidHandler handler) {
+    static long amountOf(FluidStack fluid, IFluidHandler handler) {
         if (handler instanceof SystemFluids whole) {
             return whole.system().held(fluid);
         }

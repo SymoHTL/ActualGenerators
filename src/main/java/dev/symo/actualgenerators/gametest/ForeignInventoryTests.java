@@ -1,26 +1,29 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Battery;
 import dev.symo.actualgenerators.gametest.ForeignInventories.DeepSlots;
+import dev.symo.actualgenerators.gametest.ForeignInventories.Flasks;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Pooled;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -34,13 +37,18 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -54,6 +62,7 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
+import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
 
 /**
  * The pads against inventories that are not vanilla's: what a pack's storage and machine mods
@@ -835,5 +844,302 @@ public final class ForeignInventoryTests {
             }
         }
         return found;
+    }
+
+    /**
+     * A double chest with a pad on each half is one chest: what it has room for is promised once.
+     * Each half answered for the whole of it, and the pusher was told there was room for twice as much.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aDoubleChestBehindTwoPadsIsPromisedOnce(GameTestHelper helper) {
+        doubleChest(helper);
+        IItemHandler chest = face(helper, NEAR_PAD).targetItems();
+        for (int slot = 0; slot < 53; slot++) {
+            chest.insertItem(slot, new ItemStack(Items.DIRT, 64), false);
+        }
+        LogicPadTests.pad(helper, new BlockPos(4, 1, 2), Direction.NORTH);
+        PadFace door = face(helper, new BlockPos(4, 1, 2));
+        linkAll(helper, SOURCE_PAD, NEAR_PAD, new BlockPos(4, 1, 2));
+        carry(helper, ITEMS, TransferKind.ITEM);
+        items(helper, SOURCE_PAD).setRole(true, false);
+        items(helper, NEAR_PAD).setRole(true, false);
+        door.link(ITEMS, TransferKind.ITEM).setRole(false, false);
+        door.link(ITEMS, TransferKind.ITEM).setPush(true);
+        door.link(ITEMS, TransferKind.ITEM).setDistribution(Distribution.EVEN_SPLIT);
+        ItemStack offered = new ItemStack(Items.TUFF, 100);
+        helper.assertValueEqual(100 - door.pushItems(offered, true).getCount(), 64, "an even split asks the two halves for one slot, and not for one each");
+        door.link(ITEMS, TransferKind.ITEM).setDistribution(Distribution.NEAREST_FIRST);
+        helper.assertValueEqual(100 - door.pushItems(offered, true).getCount(), 64, "one slot is free, and one slot is promised");
+        helper.succeed();
+    }
+
+    /** Out on one half of a double chest and In on the other carried the same items round for ever, for a fee. */
+    @GameTest(template = PLATFORM)
+    public static void aDoubleChestSendsNothingToItself(GameTestHelper helper) {
+        doubleChest(helper);
+        IItemHandler chest = face(helper, SOURCE_PAD).targetItems();
+        chest.insertItem(3, new ItemStack(Items.TUFF, 40), false);
+        LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
+        topTier(helper, SOURCE_PAD);
+        List<PadFace> itself = List.of(face(helper, NEAR_PAD));
+        PadFace other = face(helper, new BlockPos(4, 1, 2));
+        helper.assertValueEqual(LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, chest, itself, ITEMS, 8), 0,
+                "items carried from a chest into itself");
+        helper.assertValueEqual(LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, chest,
+                List.of(face(helper, NEAR_PAD), other), ITEMS, 8), 8, "items carried on to the next receiver");
+        helper.assertValueEqual(LogicPadTests.count(helper, new BlockPos(4, 1, 1), Items.TUFF), 8, "in the barrel");
+        helper.succeed();
+    }
+
+    /** Two pads that keep ten in one barrel keep ten, not ten each; the halves of a double chest the same. */
+    @GameTest(template = PLATFORM)
+    public static void twoPadsOnOneStoreKeepOneStock(GameTestHelper helper) {
+        Container full = LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
+        topTier(helper, new BlockPos(4, 1, 2));
+        for (boolean halves : new boolean[]{false, true}) {
+            List<PadFace> receivers;
+            if (halves) {
+                doubleChest(helper);
+                receivers = List.of(face(helper, SOURCE_PAD), face(helper, NEAR_PAD));
+                receivers.getFirst().targetItems().insertItem(0, new ItemStack(Items.DIRT), false);
+            } else {
+                LogicPadTests.barrel(helper, NEAR);
+                LogicPadTests.pad(helper, NEAR.above(), Direction.DOWN);
+                receivers = List.of(face(helper, NEAR_PAD), face(helper, NEAR.above(), Direction.DOWN));
+            }
+            receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(10));
+            full.setItem(0, new ItemStack(Items.TUFF, 64));
+            PadFace sender = face(helper, new BlockPos(4, 1, 2));
+            int moved = LinkTransfer.moveItems(sender.link(ITEMS, TransferKind.ITEM), Distribution.EVEN_SPLIT, sender.targetItems(), receivers, ITEMS, 12);
+            helper.assertValueEqual(moved, 10, (halves ? "the halves of a chest" : "a barrel") + ", two pads that keep ten: items carried");
+        }
+        helper.succeed();
+    }
+
+    /** One chest over {@link LogicPadTests#SOURCE} and {@link LogicPadTests#NEAR}, a pad on each half. */
+    private static void doubleChest(GameTestHelper helper) {
+        BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+        helper.setBlock(SOURCE, chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        helper.setBlock(NEAR, chest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+        helper.assertValueEqual(face(helper, SOURCE_PAD).targetItems().getSlots(), 54, "the rig: slots of a double chest");
+    }
+
+    /**
+     * A furnace shows its input on top and its fuel at the side: what one pad found in the one was taken for what
+     * lies in the other, and the pad that keeps ten coal sent more of it at every send (2026-12-26).
+     */
+    @GameTest(template = PLATFORM)
+    public static void twoPadsOnOneFurnaceCountEachItsOwnSlot(GameTestHelper helper) {
+        helper.setBlock(NEAR, Blocks.FURNACE);
+        LogicPadTests.pad(helper, NEAR.above(), Direction.DOWN);
+        LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+        PadFace top = face(helper, NEAR.above(), Direction.DOWN);
+        PadFace side = face(helper, NEAR_PAD);
+        helper.assertValueEqual(side.targetItems().insertItem(0, new ItemStack(Items.COAL, 10), false).getCount(), 0, "the rig: coal that finds no room");
+        List<PadFace> receivers = List.of(top, side);
+        receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(10));
+        Container full = LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
+        full.setItem(0, new ItemStack(Items.RAW_IRON, 64));
+        full.setItem(1, new ItemStack(Items.COAL, 64));
+        topTier(helper, new BlockPos(4, 1, 2));
+        PadFace sender = face(helper, new BlockPos(4, 1, 2));
+        LinkTransfer.moveItems(sender.link(ITEMS, TransferKind.ITEM), Distribution.EVEN_SPLIT, sender.targetItems(), receivers, ITEMS, 12);
+        helper.assertValueEqual(top.targetItems().getStackInSlot(0).toString(), "10 minecraft:raw_iron", "on top, where a pad keeps ten");
+        helper.assertValueEqual(side.targetItems().getStackInSlot(0).toString(), "10 minecraft:coal", "at the side, where ten lay and a pad keeps ten");
+        helper.succeed();
+    }
+
+    // ------------------------------------------- a block's own pads: a pad also sends to the chest it is on
+
+    /** A pad on the top of the source block, beside the one on its south side. */
+    private static final BlockPos TOP_PAD = SOURCE.above();
+
+    static PadFace topPad(GameTestHelper helper) {
+        LogicPadTests.pad(helper, TOP_PAD, Direction.DOWN);
+        return face(helper, TOP_PAD, Direction.DOWN);
+    }
+
+    /**
+     * A machine with its input and its output slot behind every face. Nothing goes into the output from
+     * outside; a machine of the lax kind only says so when it is tried, and calls the slot fit for anything.
+     */
+    private static final class Mill extends ItemStackHandler {
+        static final int INPUT = 0;
+        static final int OUTPUT = 1;
+        private final boolean lax;
+
+        Mill(boolean lax, int made) {
+            super(2);
+            this.lax = lax;
+            setStackInSlot(OUTPUT, new ItemStack(Items.GRAVEL, made));
+        }
+
+        String holds() {
+            return getStackInSlot(INPUT).getCount() + "/" + getStackInSlot(OUTPUT).getCount();
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return lax || slot == INPUT;
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return slot == OUTPUT ? stack : super.insertItem(slot, stack, simulate);
+        }
+    }
+
+    /**
+     * What a machine made goes on into its own input, over two pads on it, and what lies in the input stays there:
+     * for one that names its output slot, for one that does not, and for both with a full output, which says no to everybody.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aMachinesOutputGoesIntoItsOwnInput(GameTestHelper helper) {
+        for (boolean lax : new boolean[]{false, true}) {
+            for (int made : new int[]{20, 64}) {
+                String rig = (lax ? "a lax machine" : "a strict machine") + " that made " + made;
+                Mill mill = behindAPad(helper, SOURCE, new Mill(lax, made));
+                List<PadFace> itself = List.of(topPad(helper));
+                topTier(helper, SOURCE_PAD);
+                for (int sent = 1; sent <= 2; sent++) {
+                    int moved = LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, mill, itself, ITEMS, 8);
+                    helper.assertValueEqual(moved + ": " + mill.holds(), "8: " + 8 * sent + "/" + (made - 8 * sent), rig + ", send " + sent + ": items moved, input/output");
+                }
+                LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, mill, itself, ITEMS, 64);
+                int rest = LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, mill, itself, ITEMS, 64);
+                helper.assertValueEqual(rest + ": " + mill.holds(), "0: " + made + "/0", rig + ", when all of it is in the input");
+                helper.setBlock(SOURCE_PAD, Blocks.AIR);
+                helper.setBlock(TOP_PAD, Blocks.AIR);
+            }
+        }
+        helper.assertValueEqual(onTheFloor(helper, Items.GRAVEL), 0, "gravel on the floor");
+        helper.succeed();
+    }
+
+    /** A block that pushes gives something away: it does not get it back through a second pad, and keeps it when nobody else takes it. */
+    @GameTest(template = PLATFORM)
+    public static void aPushNeverLandsInTheBlockThatPushed(GameTestHelper helper) {
+        Mill mill = behindAPad(helper, SOURCE, new Mill(true, 0));
+        PadFace own = topPad(helper);
+        LogicPadTests.barrel(helper, NEAR);
+        send(helper, TransferKind.ITEM);
+        manager(helper).join(own, face(helper, SOURCE_PAD).networkId());
+        own.link(ITEMS, TransferKind.ITEM).setRole(true, false);
+        own.link(ITEMS, TransferKind.ITEM).setPriority(1);
+        PadChannel door = items(helper, SOURCE_PAD);
+        door.setRole(false, false);
+        door.setPush(true);
+        ItemStack left = face(helper, SOURCE_PAD).pushItems(new ItemStack(Items.GRAVEL, 8), false);
+        helper.assertValueEqual(left.getCount() + " and " + LogicPadTests.count(helper, NEAR, Items.GRAVEL) + " and " + mill.holds(), "0 and 8 and 0/0",
+                "left of a push, in the barrel, and in the block that pushed");
+        items(helper, NEAR_PAD).setRole(false, false);
+        left = face(helper, SOURCE_PAD).pushItems(new ItemStack(Items.GRAVEL, 8), false);
+        helper.assertValueEqual(left.getCount() + " and " + mill.holds(), "8 and 0/0", "left of a push nobody else takes, and in the block that pushed");
+        helper.succeed();
+    }
+
+    /** A chest with a pad on each half is sorted by the slots an In filter names, and then rests. */
+    @GameTest(template = PLATFORM)
+    public static void aChestIsSortedIntoTheSlotsItsOwnPadNames(GameTestHelper helper) {
+        doubleChest(helper);
+        topTier(helper, SOURCE_PAD);
+        IItemHandler chest = face(helper, SOURCE_PAD).targetItems();
+        chest.insertItem(3, new ItemStack(Items.TUFF, 40), false);
+        chest.insertItem(5, new ItemStack(Items.TUFF, 10), false);
+        chest.insertItem(30, new ItemStack(Items.DIRT, 20), false);
+        SystemStoreTests.filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.TUFF))
+                .withTerms(FilterTerms.NONE.withSlots(SlotList.parse("5-6"))));
+        List<PadFace> itself = List.of(face(helper, NEAR_PAD));
+        int moved = 0;
+        for (int sends = 0; sends < 8; sends++) {
+            moved += LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, chest, itself, ITEMS, 8);
+        }
+        helper.assertValueEqual(moved, 40, "tuff that lay in another slot, moved in eight sends of eight");
+        helper.assertValueEqual(chest.getStackInSlot(4).getCount() + chest.getStackInSlot(5).getCount(), 50, "tuff in the two slots the filter names");
+        helper.assertValueEqual(chest.getStackInSlot(30).getCount(), 20, "dirt where it lay, since the filter does not name it");
+        helper.succeed();
+    }
+
+    /** A chest of full stacks has nowhere better for any of them: nothing moves, nothing is paid, however often it is asked. */
+    @GameTest(template = PLATFORM)
+    public static void aFullChestIsNotShuffledByItsOwnPads(GameTestHelper helper) {
+        doubleChest(helper);
+        topTier(helper, SOURCE_PAD);
+        IItemHandler chest = face(helper, SOURCE_PAD).targetItems();
+        for (int slot = 0; slot < chest.getSlots(); slot++) {
+            if (slot != 7) {
+                chest.insertItem(slot, new ItemStack(slot % 2 == 0 ? Items.TUFF : Items.DIRT, 64), false);
+            }
+        }
+        for (int sends = 1; sends <= 3; sends++) {
+            helper.assertValueEqual(LinkTransfer.moveItems(items(helper, SOURCE_PAD), Distribution.NEAREST_FIRST, chest, List.of(face(helper, NEAR_PAD)), ITEMS, 512), 0,
+                    "items moved in a chest of full stacks with one slot free, send " + sends);
+            for (int slot = 0; slot < chest.getSlots(); slot++) {
+                helper.assertValueEqual(chest.getStackInSlot(slot).getCount(), slot == 7 ? 0 : 64, "items in slot " + slot + " after send " + sends);
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Two tanks in one block: what comes out of the one goes into the other. Out of a tank into the same tank is no send. */
+    @GameTest(template = PLATFORM)
+    public static void aMachinesFluidGoesIntoItsOwnOtherTank(GameTestHelper helper) {
+        int[] tanks = {0, 3_000};
+        IFluidHandler still = behindAPad(helper, SOURCE, new IFluidHandler() {
+            @Override
+            public int getTanks() {
+                return 2;
+            }
+
+            @Override
+            public FluidStack getFluidInTank(int tank) {
+                return tanks[tank] == 0 ? FluidStack.EMPTY : new FluidStack(Fluids.WATER, tanks[tank]);
+            }
+
+            @Override
+            public int getTankCapacity(int tank) {
+                return 4_000;
+            }
+
+            @Override
+            public boolean isFluidValid(int tank, FluidStack stack) {
+                return true;
+            }
+
+            @Override
+            public int fill(FluidStack resource, FluidAction action) {
+                int filled = Math.min(4_000 - tanks[0], resource.getAmount());
+                tanks[0] += action.execute() ? filled : 0;
+                return filled;
+            }
+
+            @Override
+            public FluidStack drain(FluidStack resource, FluidAction action) {
+                return drain(resource.getAmount(), action);
+            }
+
+            @Override
+            public FluidStack drain(int most, FluidAction action) {
+                int drained = Math.min(tanks[1], most);
+                tanks[1] -= action.execute() ? drained : 0;
+                return drained == 0 ? FluidStack.EMPTY : new FluidStack(Fluids.WATER, drained);
+            }
+        });
+        List<PadFace> itself = List.of(topPad(helper));
+        topTier(helper, SOURCE_PAD);
+        PadChannel sender = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID);
+        helper.assertValueEqual(LinkTransfer.moveFluid(sender, Distribution.NEAREST_FIRST, still, itself, ITEMS, 1_000, null), 1_000, "water sent from one tank into the other");
+        helper.assertValueEqual(tanks[0] + "/" + tanks[1], "1000/2000", "water in the two tanks");
+        Tanks plain = ForeignInventories.install(helper, SOURCE, new Tanks(4_000, new FluidStack(Fluids.WATER, 3_000), FluidStack.EMPTY));
+        helper.assertValueEqual(LinkTransfer.moveFluid(sender, Distribution.NEAREST_FIRST, plain, itself, ITEMS, 1_000, null), 0, "water sent out of a tank into the same tank");
+        helper.assertValueEqual(plain.total(), 3_000L, "and what it holds");
+        Flasks flasks = ForeignInventories.install(helper, SOURCE, new Flasks(2, 4_000).with(1, ForeignInventories.GAS, 3_000));
+        PadChannel chemicals = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL);
+        helper.assertValueEqual(LinkTransfer.moveChemical(chemicals, Distribution.NEAREST_FIRST, flasks, itself, ITEMS, 1_000, 1, null), 0L,
+                "a chemical sent out of a tank into the same tank");
+        helper.assertValueEqual(flasks.amountOf(ForeignInventories.GAS), 3_000L, "and what that one holds");
+        helper.succeed();
     }
 }

@@ -46,19 +46,4 @@ public abstract class MultiblockControllerBlock extends MachineBlock {
             MultiblockControllerBlockEntity.shellChanged(level, pos);
         }
     }
-
-    @Override
-    protected void neighborChanged(BlockState state,
-                                   Level level,
-                                   BlockPos pos,
-                                   Block neighbourBlock,
-                                   BlockPos neighbourPos,
-                                   boolean movedByPiston) {
-        MultiblockControllerBlockEntity.besideShellChanged(level, neighbourPos);
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof MultiblockControllerBlockEntity controller) {
-            controller.onNeighbourChanged(controller.readPower());
-            return;
-        }
-        super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
-    }
 }

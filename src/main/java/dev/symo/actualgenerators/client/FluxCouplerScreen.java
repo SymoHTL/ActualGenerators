@@ -32,8 +32,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
     private static final int ENERGY_Y = MachineLayout.ENERGY_FILL.y();
     private static final int ENERGY_WIDTH = MachineLayout.ENERGY_FILL.width();
     private static final int ENERGY_HEIGHT = MachineLayout.ENERGY_FILL.height();
-    private static final int ENERGY_SPRITE_U = 176;
-    private static final int ENERGY_SPRITE_V = 16;
 
     private static final int TOGGLE_X = MachineLayout.REDSTONE_BUTTON.x();
     private static final int TOGGLE_Y = MachineLayout.REDSTONE_BUTTON.y();
@@ -69,7 +67,7 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
 
         renderSlotFrames(graphics);
-        renderChargeBar(graphics);
+        Chrome.charge(graphics, leftPos, topPos, menu.chargeHeld(), menu.chargeCapacity());
         renderArrows(graphics);
         Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, toggleColour(),
                 FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
@@ -108,20 +106,6 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
             graphics.blit(TEXTURE, leftPos + upgrade.x, topPos + upgrade.y,
                     GHOST_SPRITE_U, GHOST_SPRITE_V, GHOST_SIZE, GHOST_SIZE);
         }
-    }
-
-    private void renderChargeBar(GuiGraphics graphics) {
-        long capacity = menu.chargeCapacity();
-        if (capacity <= 0) {
-            return;
-        }
-        int filled = (int) (ENERGY_HEIGHT * Math.clamp(menu.chargeHeld() / (double) capacity, 0.0, 1.0));
-        if (filled <= 0) {
-            return;
-        }
-        int top = ENERGY_Y + (ENERGY_HEIGHT - filled);
-        graphics.blit(TEXTURE, leftPos + ENERGY_X, topPos + top,
-                ENERGY_SPRITE_U, ENERGY_SPRITE_V + (ENERGY_HEIGHT - filled), ENERGY_WIDTH, filled);
     }
 
     private boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {

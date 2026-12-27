@@ -114,26 +114,26 @@ highest priority, the others to the blocks round it.
 - The hatches of any other mod's multiblock work the same way when they are all on one channel with
   nothing else on it.
 
-A pattern that asks for a chemical is refused as a whole and AE2 keeps its ingredients: pads take
-items and fluids out of a pattern. Send the machine its chemical with a pad on the chemicals tab.
+With Applied Mekanistics a pattern can ask for a chemical too, and it goes the same way: Push on the chemicals tab
+at the provider, In on the chemicals tab at the machine. A Mekanism chemical tank takes only so much at once, so a
+pattern that asks for more than that never goes into one. Machines take it.
 
 ## A pad on an ME or Refined Storage Interface
 
-A pad on an AE2 Interface, the block or the flat one on a cable, or on a Refined Storage Interface works
-on the whole system behind it, not on the Interface's few slots.
+A pad on an AE2 Interface, the block or the flat one on a cable, or on a Refined Storage Interface brings
+things straight into the system behind it, past the Interface's few slots.
 
 - **In** hands items, fluids and chemicals straight to the system. It puts them where it always would: by the
   priorities of its drives, storage buses and disks and by what those are set to take. A system that is
   full, off or out of channels takes nothing, and nothing is lost.
 - **Keep** counts everything the system holds. Keep 64 on such a pad stops at 64 in the whole system,
   however they got there, and two pads on two Interfaces of one system count the same things.
-- **Out** takes what the pad's filter **allows** from the whole system, whether the Interface is set to
-  stock it or not. Things named by a filter take turns. Without an Allow entry for Out the pad takes only
-  what the Interface stocks in its own slots, so a pad with no filter cannot empty your storage. On a
-  public network it is always only those slots, because anybody can change the filter there.
-- On the redstone tab, **stock** reads how many the system has of what the filter allows for Out.
-- Chemicals need a system that can store them: AE2 with Applied Mekanistics. In any other system, and
-  in Refined Storage, they go through the Interface's own tanks.
+- **Out** takes only what the Interface has in stock, in its own slots and tanks, whatever the filter names. Set
+  the Interface to stock what the pad is to take.
+- On the redstone tab, **stock** reads how many the system has of what the filter allows for Out. Without an Allow
+  entry, and on a public network, it reads what the Interface has in stock.
+- Chemicals need a system that can store them: AE2 with Applied Mekanistics. In any other system they go into
+  the Interface's own tanks, if it has any.
 
 A pad on an AE2 Pattern Provider is a pad on a machine like any other: what it brings goes into the provider, so
 Lock Crafting sees the finished item come back.

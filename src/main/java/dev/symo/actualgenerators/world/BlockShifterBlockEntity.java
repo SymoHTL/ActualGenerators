@@ -8,9 +8,8 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
-import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -37,8 +36,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.EmptyBlockGetter;
-import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BubbleColumnBlock;
@@ -57,6 +54,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The Block Shifter: takes blocks out of its area, sets blocks into it, or puts one kind in the
@@ -130,11 +128,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     /** Blocks to place in from the top, what it broke out of the bottom, power in from every face. */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.TOP, IoMode.INPUT);
-        config.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.OUTPUT);
-        return config;
+        return SideConfig.powerAndItems(IoMode.INPUT);
     }
 
     // ------------------------------------------------------------------ balance
@@ -298,15 +292,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (!outputs.takesAll(drops)) {
             return Outcome.NO_ROOM;
         }
-        switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
-            case REFUSED -> {
-                return Outcome.REFUSED;
-            }
-            case GONE -> {
-                return Outcome.GONE;
-            }
-            case MINE -> {
-            }
+        Outcome whyNot = whyNotTake(level, placer, pos, state);
+        if (whyNot != null) {
+            return whyNot;
         }
         outputs.putAll(drops);
         wearTheBook();
@@ -360,6 +348,14 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             holder.setChanged();
         }
         block.setPlacedBy(level, pos, standing, placer, stack);
+    }
+
+    @Override
+    protected void startOver() {
+        super.startOver();
+        learning = false;
+        lastAt = null;
+        lastBlock = null;
     }
 
     /** One sound and, for what was broken, one puff an operation, however many blocks it was. */
@@ -472,10 +468,10 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     }
 
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        spillAll(level, pos, inputs);
-        spillAll(level, pos, book);
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(inputs, to);
+        takeAll(book, to);
     }
 
     @Override
@@ -521,12 +517,8 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_INPUTS)) {
-            inputs.deserializeNBT(registries, tag.getCompound(KEY_INPUTS));
-        }
-        if (tag.contains(KEY_BOOK)) {
-            book.deserializeNBT(registries, tag.getCompound(KEY_BOOK));
-        }
+        OversizedStacks.load(tag, KEY_INPUTS, inputs, registries);
+        OversizedStacks.load(tag, KEY_BOOK, book, registries);
         tool = null;
         known.clear();
         for (Tag kind : tag.getList(KEY_KNOWN, Tag.TAG_STRING)) {

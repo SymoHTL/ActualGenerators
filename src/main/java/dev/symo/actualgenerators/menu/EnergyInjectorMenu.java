@@ -5,7 +5,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
-import dev.symo.actualgenerators.logistics.LinkSound;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -23,7 +23,6 @@ import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * A buffer with a network attached: how much it holds, how many pads it is paying for, the
@@ -158,9 +157,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         }
         if (id == BUTTON_NETWORK_LEAVE) {
             if (machine.getLevel() instanceof ServerLevel level) {
-                UUID before = machine.networkId();
-                LinkNetworkManager.get(level.getServer()).leaveInjector(machine);
-                LinkSound.answer(level, machine.getBlockPos(), before, machine.networkId());
+                new LinkedPlace(machine.getBlockPos(), null).leave(level);
             }
             return true;
         }

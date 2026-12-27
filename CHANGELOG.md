@@ -38,7 +38,7 @@ guide is in English.
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
   Silk Touch or Fortune book), the **Pump** (draws from a pool that never runs dry and leaves it, or
   drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
-  tick, fells whole trees and replants them) and the **Arc Pylon** (arcs that jump from mob to mob,
+  tick, fells whole trees, mangroves with their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
   mobs, everything or players only). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster.
@@ -111,16 +111,17 @@ guide is in English.
   nobody placed is the first player's who links it.
 - A pad is also a door for whatever the block behind it pushes. An AE2 pattern provider's
   pattern goes whole to one machine through the pads on the provider, so a machine with one pad
-  per ingredient gets every part; AE2's blocking mode counts per machine. Items and fluids go
-  together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
+  per ingredient gets every part; AE2's blocking mode counts per machine. Items, fluids and, with
+  Applied Mekanistics, chemicals go together, and the ports of one multiblock of Modern Industrialization, Immersive Engineering,
   Oritech, NuclearCraft or Advanced Rocketry are one machine. A core with pedestals or injectors
   round it, of any mod, takes a pattern laid out over all its blocks: a pad on each, one channel for
   the whole of it, the core's pad on the highest priority, Keep 1 on all of them. None of these mods is required.
-- A pad on an AE2 or Refined Storage Interface works on the whole system: what it brings goes
-  straight into the system by the system's own priorities, Keep counts everything the system
-  holds (Keep 64 stops at 64 in the whole system), and Out takes what the pad's filter allows
-  out of it. Without an Allow entry, and on public networks, it takes only what the Interface
-  stocks. Chemicals too, in an ME system with Applied Mekanistics.
+- A pad on an AE2 or Refined Storage Interface brings things straight into the system, by the
+  system's own priorities, and Keep counts everything the system holds (Keep 64 stops at 64 in the
+  whole system). Out takes only what the Interface has in stock. Chemicals too, in an ME system
+  with Applied Mekanistics.
+- Two pads on one block can send to each other: a machine's output back into its input, or a chest's
+  items into the slots a filter names. The block itself comes after every other receiver of its priority.
 - A Filter holds up to 270 entries. An entry is an item, a fluid, a chemical, a tag, a whole mod or
   a name (`iron`, `*_ingot`, `raw*|*ore`), and can ask for several things at once: this tag, from
   that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its

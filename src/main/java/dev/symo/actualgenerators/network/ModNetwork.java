@@ -12,6 +12,11 @@ import org.jetbrains.annotations.Nullable;
 /** The mod's packets: each is a window telling the server something a click cannot carry. */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class ModNetwork {
+    /**
+     * A client with another one is turned away when it joins, instead of reading what we send as something else. Raised with every
+     * change of what goes over the wire ({@code frozen-wire-forms.txt}, gate {@code WireFormTests}).
+     */
+    public static final String PROTOCOL = "7";
 
     private ModNetwork() {
     }
@@ -33,7 +38,7 @@ public final class ModNetwork {
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("6");
+        PayloadRegistrar registrar = event.registrar(PROTOCOL);
         registrar.playToServer(SetFilterPayload.TYPE, SetFilterPayload.STREAM_CODEC, SetFilterPayload::handle);
         registrar.playToServer(CreateNetworkPayload.TYPE, CreateNetworkPayload.STREAM_CODEC, CreateNetworkPayload::handle);
         registrar.playToServer(InviteMemberPayload.TYPE, InviteMemberPayload.STREAM_CODEC, InviteMemberPayload::handle);

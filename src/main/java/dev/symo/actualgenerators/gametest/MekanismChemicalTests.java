@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Flasks;
 import dev.symo.actualgenerators.item.FilterItem;
@@ -14,6 +13,7 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -37,6 +37,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static dev.symo.actualgenerators.gametest.CompatTests.block;
@@ -328,5 +329,57 @@ public final class MekanismChemicalTests {
                 in.receiveEnergy(1_000_000, false);
             }
         }
+    }
+
+    /**
+     * An AE2 pattern of a copper ingot and ten millibuckets of the redstone infuse type (AE2 has the kind from
+     * Applied Mekanistics) through one pad on the provider: the nearer Metallurgic Infuser's tank is full of
+     * another infuse type, so both parts go into the farther one, which makes an Infused Alloy of them. Until
+     * 2026-12-27 a pad refused every pattern with a chemical in it.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = ARENA, timeoutTicks = 2400)
+    public static void anAe2PatternWithAChemicalGoesWholeIntoOneInfuser(GameTestHelper helper) {
+        List<BlockPos> infusers = List.of(new BlockPos(4, 2, 3), new BlockPos(7, 2, 3));
+        ResourceLocation carbon = ResourceLocation.parse("mekanism:carbon");
+        helper.startSequence()
+                .thenExecute(() -> {
+                    CompatTests.aCraftingNetworkAroundAProvider(helper);
+                    infusers.forEach(infuser -> place(helper, infuser, "mekanism:metallurgic_infuser", Direction.SOUTH));
+                })
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+                    List<PadFace> pads = new ArrayList<>(List.of(face(helper, SOURCE_PAD)));
+                    for (BlockPos infuser : infusers) {
+                        pads.add(padOn(helper, infuser, faceThatTakes(helper, infuser, List.of(Items.COPPER_INGOT), Items.REDSTONE)));
+                        pads.add(padOn(helper, infuser, faceThatTakesChemical(helper, infuser, REDSTONE)));
+                    }
+                    linkAll(helper, pads.toArray(PadFace[]::new));
+                    for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.CHEMICAL)) {
+                        carry(helper, ITEMS, kind);
+                        pads.forEach(pad -> pad.link(ITEMS, kind).setRole(pad != pads.getFirst(), false));
+                        pads.getFirst().link(ITEMS, kind).setPush(true);
+                    }
+                    ChemicalStore full = Chemicals.behind(helper.getLevel(), helper.absolutePos(infusers.getFirst()),
+                            faceThatTakesChemical(helper, infusers.getFirst(), carbon)).get();
+                    helper.assertTrue(full.insert(carbon, 100, false) > 0, "the rig: carbon in the nearer infuser");
+                })
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    List<Object> pattern = new ArrayList<>(CompatTests.ae2Stacks(List.of(new ItemStack(Items.COPPER_INGOT))));
+                    pattern.add(CompatTests.ae2Chemical(helper, REDSTONE, 10));
+                    helper.assertTrue(CompatTests.pushAPattern(helper, CompatTests.providerAt(helper, SOURCE), pattern),
+                            "the provider pushes a pattern of an item and a chemical into its pad");
+                    String each = "";
+                    for (BlockPos infuser : infusers) {
+                        each += heldBy(helper, infuser, Items.COPPER_INGOT) + "/" + held(helper, infuser, REDSTONE) + " ";
+                    }
+                    helper.assertValueEqual(each.trim(), "0/0 1/10", "copper and redstone in the infuser full of carbon and in the other");
+                })
+                .thenWaitUntil(() -> {
+                    power(helper, infusers.getLast());
+                    helper.assertValueEqual(heldBy(helper, infusers.getLast(), item("mekanism:alloy_infused")), 1, "the Infused Alloy it makes of them");
+                })
+                .thenSucceed();
     }
 }

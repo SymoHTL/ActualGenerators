@@ -2,21 +2,23 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Consumer;
 
@@ -256,5 +258,62 @@ public final class PhotovoreTests {
             return photovore;
         }
         throw new GameTestAssertException("no photovore at " + PHOTOVORE);
+    }
+
+    // ------------------------------------------------------------------ in a claim (2026-12-26)
+
+    /** Among lights its placer may not take it said that there was no light. */
+    @GameTest(template = "arena", timeoutTicks = 400)
+    public static void amongLightsItsPlacerMayNotTakeItSaysSo(GameTestHelper helper) {
+        inAClaim(helper, 1, null, () -> WorldMachineRigs.assertHalt(helper, inTheArena(helper), Halt.CLAIMED, "among lights its placer may not take"));
+    }
+
+    /** It remembers 32 lights, the nearest ones; when all of those were refused it never came to the next one. */
+    @GameTest(template = "arena", timeoutTicks = 400)
+    public static void refusedLightsHideNoneThatIsAllowed(GameTestHelper helper) {
+        BlockPos allowed = CLAIMED.offset(4, 0, 0);
+        inAClaim(helper, 35, allowed, () -> helper.assertBlockPresent(Blocks.AIR, allowed));
+    }
+
+    private static final BlockPos CLAIMED = new BlockPos(4, 2, 4);
+
+    private static PhotovoreBlockEntity inTheArena(GameTestHelper helper) {
+        return EnergyBalanceTests.at(helper, CLAIMED, PhotovoreBlockEntity.class);
+    }
+
+    /** So many lights right around it that a claim refuses, and one farther away that it does not. */
+    private static void inAClaim(GameTestHelper helper, int refused, @Nullable BlockPos allowed, Runnable then) {
+        ServerPlayer placer = LogicPadTests.testPlayer(helper, "photovore-" + refused);
+        BlockPos free = allowed == null ? null : helper.absolutePos(allowed);
+        int[] asked = new int[1];
+        Consumer<BlockEvent.BreakEvent> claim = event -> {
+            if (event.getPlayer().getUUID().equals(placer.getUUID()) && !event.getPos().equals(free)) {
+                asked[0]++;
+                event.setCanceled(true);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    placer.setItemInHand(InteractionHand.MAIN_HAND, ModBlocks.PHOTOVORE.toStack());
+                    LogicPadTests.rightClick(helper, placer, CLAIMED.below(), false);
+                    helper.assertBlockPresent(ModBlocks.PHOTOVORE.get(), CLAIMED);
+                    int left = refused;
+                    for (BlockPos pos : BlockPos.betweenClosed(CLAIMED.offset(-1, -1, -1), CLAIMED.offset(1, 2, 1))) {
+                        if (!pos.equals(CLAIMED) && left-- > 0) {
+                            helper.setBlock(pos, Blocks.GLOWSTONE);
+                        }
+                    }
+                    if (allowed != null) {
+                        helper.setBlock(allowed, Blocks.GLOWSTONE);
+                    }
+                    NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, claim);
+                })
+                .thenIdle(240)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(claim);
+                    helper.assertTrue(asked[0] >= Math.min(refused, 32), "the rig: the claim was asked " + asked[0] + " times");
+                    then.run();
+                })
+                .thenSucceed();
     }
 }

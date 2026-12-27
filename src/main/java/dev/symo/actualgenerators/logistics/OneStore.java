@@ -1,0 +1,193 @@
+package dev.symo.actualgenerators.logistics;
+
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import it.unimi.dsi.fastutil.objects.ReferenceSet;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.HashSet;
+import java.util.Set;
+
+/**
+ * Two ways in that end in one store: the two halves of a double chest, a block that hands on what
+ * another block offers, two doors of one storage system. What one of them says it takes is the other's
+ * room as well, and what lies in the store where the receiving door would put it is left there: it would
+ * go round for ever, for a fee ({@link OwnBlock}, for the pads on one block as well).
+ *
+ * <p>No block is known by name here. The two are one when they are the same object, or when they show
+ * the very same stack, the object and not one like it, in the same slot: a chest makes a new view of
+ * itself for everybody who asks, and all of them show the chest's own stacks. A store that shows copies of
+ * what it holds, or holds nothing yet, is not found out that way, and is served as two.
+ */
+final class OneStore {
+    /** Slots looked through for one that holds something, before a store counts as empty. */
+    private static final int MOST_SLOTS = 128;
+
+    private OneStore() {
+    }
+
+    /** @param slot one of the slots of {@code from} that holds something */
+    static boolean areOne(IItemHandler from, IItemHandler to, int slot) {
+        if (from == to) {
+            return true;
+        }
+        if (from.getSlots() != to.getSlots() || slot >= to.getSlots()) {
+            return false;
+        }
+        ItemStack held = from.getStackInSlot(slot);
+        return !held.isEmpty() && held == to.getStackInSlot(slot);
+    }
+
+    /** The same for two stores nothing is taken out of: the first thing they show tells. */
+    static boolean areOne(IItemHandler one, IItemHandler other) {
+        if (one == other) {
+            return true;
+        }
+        ItemStack held = one.getSlots() == other.getSlots() ? heldBy(one) : null;
+        return held != null && held == heldBy(other);
+    }
+
+    /**
+     * Whether what a pad takes out of the few slots of an Interface would go into the very system that stocks them:
+     * round for ever, for a fee.
+     */
+    static boolean isItsOwnSystem(PadChannel sender, Object store) {
+        SystemStore into = store instanceof WholeSystem whole ? whole.system() : null;
+        SystemStore of = into == null ? null : sender.system();
+        return of != null && of.identity() == into.identity();
+    }
+
+    /**
+     * How a pad finds the fluid or chemical of the store it sends out of: how much of it is shown, and how much would come out.
+     * A send into the same store has done something only when one of the two is less afterwards. What went out of a tank and into
+     * the same one, or into another it can be taken out of just as well, would go round for ever.
+     */
+    record Level(long held, long given) {
+        static Level of(IFluidHandler store, FluidStack fluid) {
+            long held = PadChannel.amountOf(fluid, store);
+            int most = LinkTransfer.clampToInt(Math.max(held, fluid.getAmount()));
+            return new Level(held, store.drain(fluid.copyWithAmount(most), IFluidHandler.FluidAction.SIMULATE).getAmount());
+        }
+
+        static Level of(ChemicalStore store, ResourceLocation chemical) {
+            long held = PadChannel.amountOf(chemical, store);
+            return new Level(held, store.extract(chemical, Math.max(1, held), true));
+        }
+
+        boolean isBelow(Level before) {
+            return held < before.held || given < before.given;
+        }
+    }
+
+    /** Whether what is in the one is in the other, slot by slot: two sides of one block need not show the same slots. */
+    static boolean showTheSame(IItemHandler one, IItemHandler other) {
+        if (one == other) {
+            return true;
+        }
+        int slots = one.getSlots();
+        if (slots != other.getSlots()) {
+            return false;
+        }
+        for (int slot = 0; slot < slots; slot++) {
+            if (!ItemStack.matches(one.getStackInSlot(slot), other.getStackInSlot(slot))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static boolean areOne(IFluidHandler from, IFluidHandler to) {
+        if (from == to) {
+            return true;
+        }
+        Object held = from.getTanks() == to.getTanks() ? heldBy(from) : null;
+        return held != null && held == heldBy(to);
+    }
+
+    static boolean areOne(ChemicalStore from, ChemicalStore to) {
+        return from.handler() == to.handler();
+    }
+
+    static boolean areOne(IEnergyStorage from, IEnergyStorage to) {
+        return from == to;
+    }
+
+    /**
+     * Two pads on one block. A machine's output goes back into its own input that way, and a pad may
+     * send to the chest it is on. When its turn comes among receivers of the same priority is left
+     * undefined.
+     */
+    static boolean areOnOneBlock(PadFace a, PadFace b) {
+        // Asked for every receiver of a send: most stand too far apart, and that needs no new position to see.
+        return a.level() == b.level() && a.hostPos().distManhattan(b.hostPos()) <= 2 && a.targetPos().equals(b.targetPos());
+    }
+
+    /** The block a pad serves, told apart from the one at the same place in another dimension. */
+    static GlobalPos placeOf(PadFace pad) {
+        return GlobalPos.of(pad.level().dimension(), pad.targetPos());
+    }
+
+    /** The first stack a store shows, as the object it is; null for one that shows nothing. */
+    static @Nullable ItemStack heldBy(IItemHandler store) {
+        int slots = Math.min(store.getSlots(), MOST_SLOTS);
+        for (int slot = 0; slot < slots; slot++) {
+            ItemStack held = store.getStackInSlot(slot);
+            if (!held.isEmpty()) {
+                return held;
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable FluidStack heldBy(IFluidHandler store) {
+        int tanks = Math.min(store.getTanks(), MOST_SLOTS);
+        for (int tank = 0; tank < tanks; tank++) {
+            FluidStack held = store.getFluidInTank(tank);
+            if (!held.isEmpty()) {
+                return held;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The stores a simulated push has an answer of already: nothing is put in between two simulated
+     * calls, so asking one of them through a second pad would count the same room twice.
+     */
+    static final class Asked {
+        private final Set<GlobalPos> places = new HashSet<>();
+        private final ReferenceSet<Object> stores = new ReferenceOpenHashSet<>();
+
+        boolean before(PadFace receiver, IItemHandler store) {
+            return before(receiver, store, heldBy(store));
+        }
+
+        boolean before(PadFace receiver, IFluidHandler store) {
+            return before(receiver, store, heldBy(store));
+        }
+
+        boolean before(PadFace receiver, ChemicalStore store) {
+            return before(receiver, store.handler(), null);
+        }
+
+        boolean before(PadFace receiver, IEnergyStorage store) {
+            return before(receiver, store, null);
+        }
+
+        private boolean before(PadFace receiver, Object store, @Nullable Object held) {
+            SystemStore system = receiver.targetSystem();
+            if (system != null) {
+                return !stores.add(system.identity());
+            }
+            boolean anotherPlace = places.add(placeOf(receiver));
+            boolean anotherStore = stores.add(store);
+            return !(held == null || stores.add(held)) || !anotherPlace || !anotherStore;
+        }
+    }
+}

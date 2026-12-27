@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -356,10 +357,10 @@ public final class PatternAltarTests {
         List<FluidStack> fluid = List.of(new FluidStack(Fluids.WATER, 1_000));
         ForeignInventories.Vat plant = new ForeignInventories.Vat(1, new ForeignInventories.Tanks(8_000, new FluidStack(Fluids.LAVA, 500)), 0, null);
         beside(helper, door, plant);
-        helper.assertTrue(!door.pushWhole(item, fluid, EnumSet.of(Direction.SOUTH), null), "the pattern waits for the plant");
+        helper.assertTrue(!door.pushWhole(new PatternParts(item, fluid, List.of()), EnumSet.of(Direction.SOUTH), null), "the pattern waits for the plant");
         helper.assertTrue(stand.total() == 0 && basin.total() == 0, "and nothing lies on the stand or in the basin");
         beside(helper, door, new ForeignInventories.Tanks(8_000, new FluidStack(Fluids.LAVA, 500)));
-        helper.assertTrue(door.pushWhole(item, fluid, EnumSet.of(Direction.SOUTH), null), "a tank alone takes no iron, so nobody waits for it");
+        helper.assertTrue(door.pushWhole(new PatternParts(item, fluid, List.of()), EnumSet.of(Direction.SOUTH), null), "a tank alone takes no iron, so nobody waits for it");
         helper.assertTrue(stand.total() == 1 && basin.amountOf(Fluids.WATER) == 1_000, "the iron on the stand and the water in the basin");
         helper.succeed();
     }
@@ -521,7 +522,7 @@ public final class PatternAltarTests {
         onTheChest.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setRole(false, false));
         List<ItemStack> stone = List.of(new ItemStack(Items.COBBLESTONE, 120));
         List<FluidStack> water = List.of(new FluidStack(Fluids.WATER, 1_500));
-        helper.assertTrue(door.pushWhole(stone, water, EnumSet.of(Direction.SOUTH), null), "the structure takes what one door of it does not");
+        helper.assertTrue(door.pushWhole(new PatternParts(stone, water, List.of()), EnumSet.of(Direction.SOUTH), null), "the structure takes what one door of it does not");
         helper.assertValueEqual(vats.stream().mapToInt(vat -> vat.count(Items.COBBLESTONE)).sum(), 120, "cobblestone in the structure");
         helper.assertValueEqual(vats.stream().mapToInt(vat -> vat.inputs.amountOf(Fluids.WATER)).sum(), 1_500, "water in the structure");
 
@@ -619,11 +620,11 @@ public final class PatternAltarTests {
     }
 
     private static boolean push(PadFace door, List<ItemStack> items, WholePush.@Nullable Busy busy) {
-        return door.pushWhole(items.stream().map(ItemStack::copy).toList(), List.of(), EnumSet.of(Direction.SOUTH), busy);
+        return door.pushWhole(new PatternParts(items.stream().map(ItemStack::copy).toList(), List.of(), List.of()), EnumSet.of(Direction.SOUTH), busy);
     }
 
     private static boolean pushFluids(PadFace door, List<FluidStack> fluids) {
-        return door.pushWhole(List.of(), fluids.stream().map(FluidStack::copy).toList(), EnumSet.of(Direction.SOUTH), null);
+        return door.pushWhole(new PatternParts(List.of(), fluids.stream().map(FluidStack::copy).toList(), List.of()), EnumSet.of(Direction.SOUTH), null);
     }
 
     private static ForeignInventories.DeepSlots slotsAt(GameTestHelper helper, BlockPos pos) {

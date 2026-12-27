@@ -4,37 +4,20 @@ import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
 
 /** Six rows, one lit. The lit one says what it is giving off. */
-public class RedstoneHatchScreen extends Screen implements MenuAccess<RedstoneHatchMenu> {
-    private final RedstoneHatchMenu menu;
-    private int left;
-    private int top;
+public class RedstoneHatchScreen extends SlotlessScreen<RedstoneHatchMenu> {
 
     public RedstoneHatchScreen(RedstoneHatchMenu menu, net.minecraft.world.entity.player.Inventory inventory, Component title) {
-        super(title);
-        this.menu = menu;
+        super(menu, title, RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
     }
 
     @Override
-    public RedstoneHatchMenu getMenu() {
-        return menu;
-    }
-
-    @Override
-    protected void init() {
-        left = (width - RedstoneHatchMenu.WIDTH) / 2;
-        top = (height - RedstoneHatchMenu.HEIGHT) / 2;
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(graphics, mouseX, mouseY, partialTick);
         Chrome.panel(graphics, left, top, RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
         Chrome.drawLine(graphics, font, left, top, RedstoneHatchMenu.titleLine(title));
 
@@ -49,41 +32,29 @@ public class RedstoneHatchScreen extends Screen implements MenuAccess<RedstoneHa
                 Chrome.drawLine(graphics, font, left, top, RedstoneHatchMenu.levelLine(mode, menu.level()));
             }
         }
+    }
 
+    @Override
+    protected List<Component> tooltip(int mouseX, int mouseY) {
         for (HatchSignal mode : HatchSignal.values()) {
-            if (Chrome.isOver(mouseX, mouseY, left, top, RedstoneHatchMenu.row(mode.ordinal()))) {
-                graphics.renderTooltip(font, List.of(
-                        Component.translatable(mode.key()).getVisualOrderText(),
-                        Component.translatable(mode.key() + ".hint").withStyle(net.minecraft.ChatFormatting.GRAY)
-                                .getVisualOrderText()), mouseX, mouseY);
-                break;
+            if (over(mouseX, mouseY, RedstoneHatchMenu.row(mode.ordinal()))) {
+                return List.of(Component.translatable(mode.key()),
+                        Component.translatable(mode.key() + ".hint").withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         }
+        return List.of();
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && minecraft != null) {
             for (HatchSignal mode : HatchSignal.values()) {
-                if (Chrome.isOver(mouseX, mouseY, left, top, RedstoneHatchMenu.row(mode.ordinal()))) {
+                if (over(mouseX, mouseY, RedstoneHatchMenu.row(mode.ordinal()))) {
                     Chrome.press(minecraft, menu.containerId, mode.ordinal());
                     return true;
                 }
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public void onClose() {
-        if (minecraft != null && minecraft.player != null) {
-            minecraft.player.closeContainer();
-        }
-        super.onClose();
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
     }
 }

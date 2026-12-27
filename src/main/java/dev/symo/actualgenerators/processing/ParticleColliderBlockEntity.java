@@ -16,10 +16,8 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -252,11 +250,6 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         beam = tag.getInt(KEY_BEAM);
         drivenAt = tag.getLong(KEY_DRIVEN_AT);
         lotBeam = tag.getInt(KEY_LOT_BEAM);
-    }
-
-    @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.particle_collider");
     }
 
     @Override

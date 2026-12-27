@@ -5,6 +5,8 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LeftAlone;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.RelativeSide;
@@ -13,7 +15,6 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModTags;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -29,7 +30,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -41,42 +41,63 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * The Harvester: takes what is ripe in its area and replants it the same tick.
  *
  * <p>A crop goes back to its first age and its seed comes out of what it dropped. A bush and a
  * vine keep standing without their berries, a melon goes and its stem stays, and of a sugar cane
- * only the lowest block does. A tree comes down whole, leaves too, and a sapling stands where
- * each log stood on the earth: one, or the four of a dark oak.
+ * only the lowest block does. A tree comes down whole, leaves too, and saplings stand where the
+ * ones it grew from stood: those the machine saw, or as many as its feet say, one or a dark oak's four.
  */
 public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private static final List<String> MODES = List.of("harvest");
     private static final String KEY_SAPLING = "Sapling";
+    private static final String KEY_FELLING = "Felling";
+    private static final String KEY_FOOT = "Foot";
+    private static final String KEY_SOW = "Sow";
+    private static final String KEY_PLANTED = "Planted";
     /**
      * Past so many logs followed in a tick the next foot waits for the next one. A house of logs is
      * nothing but feet, and following each of them through the walls was most of a second in one tick.
      */
     public static final int LOGS_A_TICK = 512;
     /** So many logs that are no tree are remembered before the ones that are due again are forgotten. */
-    private static final int MOST_FEET = 1024;
+    private static final int MOST_LEFT_ALONE = 1024;
+    /** So many saplings are remembered, by where they stand; the first ones are forgotten for more. */
+    private static final int MOST_PLANTED = 1024;
+    /** So far under a tree's lowest foot its sapling may have stood: a mangrove's trunk begins above its roots. */
+    private static final int DEEPEST_SAPLING = 8;
 
     /** What the tree being felled grows from, kept because its leaves are gone before its last log is. */
     private @Nullable ResourceLocation sapling;
-    /** What is left of the tree, from the top; empty between two trees. */
-    @NotSaved("found again from the foot of the tree, which goes last")
+    /**
+     * What is left of the tree being felled, from the top; empty between two trees. Kept until the
+     * last of it is down: with its leaves gone the foot is a log on the ground, and nobody's tree.
+     */
     private final Deque<BlockPos> felling = new ArrayDeque<>();
-    @NotSaved("found again from the foot of the tree, which goes last")
     private @Nullable BlockPos fellingFrom;
-    @NotSaved("a log on the ground is looked at again after a load")
-    private final Long2LongOpenHashMap noTreeUntil = new Long2LongOpenHashMap();
+    /** Where the next tree is sown once the one being felled is down. */
+    private final Set<BlockPos> sowing = new LinkedHashSet<>();
+    /** The saplings it saw in its area: many a tree's leaves do not say what it grew from, nor its foot from how many. */
+    private final Map<BlockPos, ResourceLocation> planted = new LinkedHashMap<>();
+    /** Logs that are no tree, and ripe plants that gave nothing. */
+    @NotSaved("looked at again after a load")
+    private final LeftAlone leftAlone = new LeftAlone();
     @NotSaved("this tick's share of logs followed")
     private int logsFollowed;
     @NotSaved("this tick's share of logs followed")
@@ -131,8 +152,18 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     // ------------------------------------------------------------------ what is ripe
 
+    /** A sapling is looked at as well, to remember it. */
     @Override
     protected boolean wanted(BlockState state) {
+        return isRipe(state) || isPlanted(state);
+    }
+
+    /** A sapling that stands, and not one that hangs in the leaves, as a mangrove's does. */
+    private static boolean isPlanted(BlockState state) {
+        return state.is(BlockTags.SAPLINGS) && !state.getOptionalValue(BlockStateProperties.HANGING).orElse(false);
+    }
+
+    private static boolean isRipe(BlockState state) {
         Block block = state.getBlock();
         if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
@@ -164,13 +195,20 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     protected @Nullable BlockPos target(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!isRipe(state)) {
+            remember(pos, state.getBlock());
+            return null;
+        }
         if (state.getBlock() instanceof AttachedStemBlock) {
             return box().isInside(pos.relative(state.getValue(AttachedStemBlock.FACING))) ? pos : null;
         }
         if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
             return secondOf(level, pos, state.getBlock());
         }
-        return state.is(BlockTags.LOGS) ? treeOf(level, pos, state) : pos;
+        if (state.is(BlockTags.LOGS)) {
+            return treeOf(level, pos, state);
+        }
+        return leftAlone.has(level.getGameTime(), pos.asLong()) ? null : pos;
     }
 
     /** The second block of the column this one is in, from the ground; null for a plant that has none yet. */
@@ -185,8 +223,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     /** The foot that stands for the tree this log is the foot of, or null when it is none, or a beam of a house. */
     private @Nullable BlockPos treeOf(ServerLevel level, BlockPos pos, BlockState state) {
-        long now = level.getGameTime();
-        if (!TreeFeller.isFoot(level, pos, state) || noTreeUntil.get(pos.asLong()) > now) {
+        if (felling.contains(pos)) {
+            return fellingFrom;
+        }
+        if (!TreeFeller.isFoot(level, pos, state) || leftAlone.has(level.getGameTime(), pos.asLong())) {
             return null;
         }
         if (logsFollowed(level) >= LOGS_A_TICK) {
@@ -198,19 +238,22 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (tree.isGrown()) {
             return tree.feet().getFirst();
         }
-        long until = now + ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200);
-        if (noTreeUntil.size() > MOST_FEET) {
-            noTreeUntil.values().removeIf((long over) -> over <= now);
-        }
-        noTreeUntil.put(pos.asLong(), until);
+        leaveAlone(level, pos);
         // Wood that was followed to its end is no tree from any of its feet, and is not followed from each.
         boolean whole = tree.touching().size() < mostLogs();
         for (BlockPos log : whole ? tree.touching() : tree.feet()) {
             if (TreeFeller.isFoot(level, log, level.getBlockState(log))) {
-                noTreeUntil.put(log.asLong(), until);
+                leftAlone.add(level.getGameTime(), log.asLong());
             }
         }
         return null;
+    }
+
+    private void leaveAlone(ServerLevel level, BlockPos pos) {
+        if (leftAlone.size() > MOST_LEFT_ALONE) {
+            leftAlone.forgetOld(level.getGameTime());
+        }
+        leftAlone.add(level.getGameTime(), pos.asLong());
     }
 
     /** How many logs it followed from one to the next this tick, to find out whether they are a tree. */
@@ -223,7 +266,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     }
 
     private static int mostLogs() {
-        return ServerConfig.valueOr(ServerConfig.HARVESTER_MOST_LOGS, 256);
+        return ServerConfig.valueOr(ServerConfig.HARVESTER_MOST_LOGS, 1024);
     }
 
     @Override
@@ -236,18 +279,32 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return Halt.NOTHING_RIPE;
     }
 
+    /** The tree it is at comes down whole, whatever its area is now: half of one would never go. */
     @Override
     protected void startOver() {
         super.startOver();
-        noTreeUntil.clear();
-        stopFelling();
+        leftAlone.clear();
+        if (fellingFrom != null) {
+            again(fellingFrom);
+        }
+    }
+
+    /** Somebody else took the foot of the tree it was at. */
+    @Override
+    protected void passBegins(ServerLevel level) {
+        if (fellingFrom != null && LiveChunks.isThere(level, fellingFrom) && !level.getBlockState(fellingFrom).is(BlockTags.LOGS)) {
+            stopFelling();
+        }
     }
 
     // ------------------------------------------------------------------ the work
 
     @Override
     protected Outcome work(ServerLevel level, BlockPos pos, BlockState state) {
-        if (!wanted(state)) {
+        if (!isRipe(state)) {
+            if (pos.equals(fellingFrom)) {
+                stopFelling();
+            }
             return Outcome.GONE;
         }
         Block block = state.getBlock();
@@ -307,6 +364,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         List<ItemStack> harvest = picked != null ? List.of(picked)
                 : new ArrayList<>(Block.getDrops(state, level, pos, null, placer, new ItemStack(Items.IRON_HOE)));
         if (picked == null && after.is(state.getBlock())) {
+            if (harvest.isEmpty()) {
+                // A plant that gives its fruit only to a hand: to set it back would be to throw the fruit away.
+                leaveAlone(level, pos);
+                return Outcome.GONE;
+            }
             ItemStack seed = state.getBlock().getCloneItemStack(level, pos, state);
             for (ItemStack stack : harvest) {
                 if (stack.is(seed.getItem())) {
@@ -319,18 +381,13 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (!outputs.takesAll(harvest)) {
             return Outcome.NO_ROOM;
         }
-        switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
-            case REFUSED -> {
-                return Outcome.REFUSED;
-            }
-            case GONE -> {
-                return Outcome.GONE;
-            }
-            case MINE -> {
-            }
+        Outcome whyNot = whyNotTake(level, placer, pos, state);
+        if (whyNot != null) {
+            return whyNot;
         }
         outputs.putAll(harvest);
-        level.setBlock(pos, after, Block.UPDATE_ALL);
+        // Roots, leaves and kelp stand in water, which stays.
+        level.setBlock(pos, after.isAir() ? state.getFluidState().createLegacyBlock() : after, Block.UPDATE_ALL);
         return Outcome.DONE;
     }
 
@@ -354,14 +411,17 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     /** As many blocks of the tree as the tick has left, and the saplings with the last of them. */
     private Outcome fell(ServerLevel level, BlockPos foot) {
         if (!foot.equals(fellingFrom)) {
-            TreeFeller.Tree tree = TreeFeller.treeAt(level, foot, mostLogs());
             stopFelling();
-            felling.addAll(tree.inOrder());
-            fellingFrom = foot;
-            Block grows = TreeFeller.saplingOf(tree.leaf());
-            if (grows != null) {
-                sapling = BuiltInRegistries.BLOCK.getKey(grows);
+            TreeFeller.Tree tree = TreeFeller.treeAt(level, foot, mostLogs());
+            if (!tree.isGrown()) {
+                return Outcome.GONE;
             }
+            List<BlockPos> roots = TreeFeller.rootsOf(level, tree, mostLogs());
+            felling.addAll(tree.inOrder(roots));
+            fellingFrom = foot;
+            sowing.addAll(sownUnder(level, tree, roots));
+            Block grows = TreeFeller.saplingOf(tree.leaf());
+            sapling = grows == null ? null : BuiltInRegistries.BLOCK.getKey(grows);
         }
         if (blocksLeftAt != level.getGameTime()) {
             blocksLeftAt = level.getGameTime();
@@ -372,41 +432,129 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
                 return Outcome.MORE;
             }
             BlockPos at = felling.getFirst();
+            if (!LiveChunks.isThereAround(level, at)) {
+                // Its chunk went meanwhile. The rest when it is back, if no other tree was begun by then.
+                return Outcome.GONE;
+            }
+            if (felling.size() == 1 && clearRoots(level) == Outcome.NO_ROOM) {
+                // While its last foot stands it is still at this tree.
+                return Outcome.NO_ROOM;
+            }
             BlockState state = level.getBlockState(at);
-            if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) {
-                boolean isFoot = TreeFeller.isFoot(level, at, state);
-                Outcome cut = take(level, at, state, Blocks.AIR.defaultBlockState(), null);
+            Outcome cut = Outcome.GONE;
+            boolean isRoot = TreeFeller.isRoot(state);
+            if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || isRoot) {
+                boolean isFoot = felling.size() == 1 || TreeFeller.isFoot(level, at, state);
+                cut = take(level, at, state, Blocks.AIR.defaultBlockState(), null);
                 if (cut == Outcome.NO_ROOM) {
                     return cut;
                 }
-                if (cut == Outcome.REFUSED) {
+                // A root in somebody's claim stays there, and the rest of the tree falls.
+                if (cut == Outcome.REFUSED && !isRoot) {
+                    if (isFoot) {
+                        sow(level);
+                    }
                     stopFelling();
-                    sapling = null;
                     return cut;
                 }
-                if (isFoot) {
-                    replant(level, at);
-                }
+            }
+            if (cut != Outcome.DONE) {
+                // Somebody else took this one, and the place it stood in.
+                sowing.remove(at);
             }
             felling.removeFirst();
         }
+        sow(level);
         stopFelling();
-        sapling = null;
         return Outcome.DONE;
     }
 
     private void stopFelling() {
         felling.clear();
         fellingFrom = null;
+        sapling = null;
+        sowing.clear();
+    }
+
+    private void remember(BlockPos pos, Block young) {
+        ResourceLocation name = BuiltInRegistries.BLOCK.getKey(young);
+        if (name.equals(planted.put(pos.immutable(), name))) {
+            return;
+        }
+        if (planted.size() > MOST_PLANTED) {
+            planted.remove(planted.keySet().iterator().next());
+        }
+        setChanged();
     }
 
     /**
-     * A sapling of the same tree where its trunk stood: out of the slots if one is there, and
-     * otherwise all the same, since the tree stood on one. For a tree whose leaves do not say
-     * what it grows from, any sapling the machine holds.
+     * Where it saw saplings under this tree. As many places as its feet say when it saw none, or when its
+     * area ends among them and the feet say one it saw: the rest of a square stood outside. The same for two
+     * or three of a square, since a tree that grows from one sapling has one. A trunk on roots says the
+     * ground under them: that is where it was planted.
+     */
+    private List<BlockPos> sownUnder(ServerLevel level, TreeFeller.Tree tree, List<BlockPos> roots) {
+        BoundingBox feet = BoundingBox.encapsulatingPositions(tree.feet()).orElseThrow();
+        // One that stands on the earth stands where it was planted, and what is deeper is a tree on the floor below.
+        boolean onRoots = tree.feet().stream().anyMatch(foot -> TreeFeller.isRoot(level.getBlockState(foot.below())));
+        BoundingBox under = new BoundingBox(feet.minX(), feet.minY() - (onRoots ? DEEPEST_SAPLING : 0), feet.minZ(),
+                feet.maxX(), feet.maxY(), feet.maxZ());
+        List<BlockPos> seen = planted.keySet().stream().filter(under::isInside).toList();
+        boolean sawAll = !seen.isEmpty() && box().isInside(feet.minX(), seen.getFirst().getY(), feet.minZ())
+                && box().isInside(feet.maxX(), seen.getFirst().getY(), feet.maxZ());
+        List<BlockPos> said = TreeFeller.sownAt(tree.feet());
+        if (onRoots) {
+            said = said.stream().map(foot -> groundUnder(level, foot, roots)).toList();
+        }
+        boolean partOfSquare = seen.size() > 1 && seen.size() < said.size() && said.containsAll(seen);
+        if (sawAll && !partOfSquare) {
+            return seen;
+        }
+        return seen.isEmpty() || seen.stream().anyMatch(said::contains) ? said : seen;
+    }
+
+    /** Down from a trunk, through the roots that fall with it and the air or water between them. */
+    private static BlockPos groundUnder(ServerLevel level, BlockPos foot, List<BlockPos> roots) {
+        BlockPos place = foot;
+        for (int down = 0; down < DEEPEST_SAPLING; down++) {
+            if (!roots.contains(place.below()) && !level.getBlockState(place.below()).canBeReplaced()) {
+                return place;
+            }
+            place = place.below();
+        }
+        return foot;
+    }
+
+    /** Another tree's roots may have grown through the place this one was planted in. The machine takes them, or says why not. */
+    private Outcome clearRoots(ServerLevel level) {
+        for (BlockPos at : sowing) {
+            if (planted.containsKey(at) && LiveChunks.isThereAround(level, at)) {
+                BlockState there = level.getBlockState(at);
+                if (TreeFeller.isRoot(there) && take(level, at, there, Blocks.AIR.defaultBlockState(), null) == Outcome.NO_ROOM) {
+                    return Outcome.NO_ROOM;
+                }
+            }
+        }
+        return Outcome.DONE;
+    }
+
+    /** The next tree, now that nothing of this one stands. */
+    private void sow(ServerLevel level) {
+        for (BlockPos at : sowing) {
+            if (LiveChunks.isThereAround(level, at) && level.getBlockState(at).canBeReplaced()) {
+                replant(level, at);
+            }
+        }
+    }
+
+    /**
+     * A sapling of the same tree where one stood: out of the slots if one is there, and otherwise all
+     * the same, since the tree stood on one. It is the kind that was seen there, or the one the leaves
+     * say; for a tree of which neither is known, any sapling the machine holds.
      */
     private void replant(ServerLevel level, BlockPos foot) {
-        Block grows = sapling == null ? null : BuiltInRegistries.BLOCK.getOptional(sapling).orElse(null);
+        ResourceLocation kind = planted.getOrDefault(foot, sapling);
+        Block grows = kind == null ? null : BuiltInRegistries.BLOCK.getOptional(kind).orElse(null);
         int slot = slotWithSapling(grows);
         if (grows == null && slot >= 0) {
             grows = ((BlockItem) outputs.getStackInSlot(slot).getItem()).getBlock();
@@ -415,6 +563,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             return;
         }
         BlockState young = grows.defaultBlockState();
+        if (young.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            young = young.setValue(BlockStateProperties.WATERLOGGED, level.getFluidState(foot).is(Fluids.WATER));
+        }
         if (young.canSurvive(level, foot) && AsPlayer.place(level, standIn(level), foot, young) && slot >= 0) {
             outputs.extractItem(slot, 1, false);
         }
@@ -444,11 +595,46 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (sapling != null) {
             tag.putString(KEY_SAPLING, sapling.toString());
         }
+        if (fellingFrom != null) {
+            tag.putLong(KEY_FOOT, fellingFrom.asLong());
+        }
+        if (!felling.isEmpty()) {
+            tag.putLongArray(KEY_FELLING, felling.stream().mapToLong(BlockPos::asLong).toArray());
+        }
+        if (!sowing.isEmpty()) {
+            tag.putLongArray(KEY_SOW, sowing.stream().mapToLong(BlockPos::asLong).toArray());
+        }
+        if (!planted.isEmpty()) {
+            Map<String, List<Long>> kinds = new TreeMap<>();
+            planted.forEach((at, kind) -> kinds.computeIfAbsent(kind.toString(), none -> new ArrayList<>()).add(at.asLong()));
+            CompoundTag saplings = new CompoundTag();
+            kinds.forEach(saplings::putLongArray);
+            tag.put(KEY_PLANTED, saplings);
+        }
     }
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        stopFelling();
+        planted.clear();
+        if (wasElsewhere(tag)) {
+            return;
+        }
+        fellingFrom = tag.contains(KEY_FOOT) ? BlockPos.of(tag.getLong(KEY_FOOT)) : null;
+        for (long at : tag.getLongArray(KEY_FELLING)) {
+            felling.add(BlockPos.of(at));
+        }
+        for (long at : tag.getLongArray(KEY_SOW)) {
+            sowing.add(BlockPos.of(at));
+        }
+        CompoundTag saplings = tag.getCompound(KEY_PLANTED);
+        for (String kind : saplings.getAllKeys()) {
+            ResourceLocation name = ResourceLocation.tryParse(kind);
+            for (long at : name == null ? new long[0] : saplings.getLongArray(kind)) {
+                planted.put(BlockPos.of(at), name);
+            }
+        }
         sapling = tag.contains(KEY_SAPLING) ? ResourceLocation.tryParse(tag.getString(KEY_SAPLING)) : null;
     }
 }

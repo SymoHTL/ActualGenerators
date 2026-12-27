@@ -10,12 +10,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.Containers;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -25,6 +27,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.BlockCapability;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -36,8 +39,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -52,7 +57,7 @@ import java.util.function.Supplier;
  * nothing rescans the world. Anything that could give a sleeping machine something to do
  * calls {@link #wake()}.
  */
-public abstract class MachineBlockEntity extends BlockEntity {
+public abstract class MachineBlockEntity extends BlockEntity implements Clearable {
     protected static final String KEY_ENERGY = "Energy";
     private static final String KEY_UPGRADES = "Upgrades";
     private static final String KEY_TIER = "Tier";
@@ -405,17 +410,17 @@ public abstract class MachineBlockEntity extends BlockEntity {
      * the rate; the count is a config so a fitted machine visibly holds more than a bare one.
      */
     public int inputSlotLimit() {
-        return wholeStacks(slotOperations() * maxBatch() * inputsPerBatchItem());
+        return wholeStacks((long) slotOperations() * maxBatch() * inputsPerBatchItem());
     }
 
     /** What an output slot holds: the same number of operations' worth of results. */
     public int outputSlotLimit() {
-        return wholeStacks(slotOperations() * maxBatch() * outputsPerBatchItem());
+        return wholeStacks((long) slotOperations() * maxBatch() * outputsPerBatchItem());
     }
 
     /** At least so many items, as whole stacks of sixty-four: a slot that stops at 72 looks like a mistake. */
-    private static int wholeStacks(int items) {
-        return Math.max(1, Math.ceilDiv(items, 64)) * 64;
+    private static int wholeStacks(long items) {
+        return (int) Math.clamp(Math.ceilDiv(items, 64L), 1, Integer.MAX_VALUE / 64) * 64;
     }
 
     /** Operations' worth a slot holds. */
@@ -540,7 +545,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
             powered = readPower();
         }
 
-        boolean allowed = redstoneMode.canRun(powered);
+        boolean allowed = mayRun();
         boolean didWork = false;
         long workedEnergy = 0;
         if (!allowed) {
@@ -696,6 +701,27 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
         spend(cost);
         return true;
+    }
+
+    /** Something went into a slot or a tank or came out of one: there may be work or room now. */
+    protected void contentsChanged() {
+        wake();
+        setChanged();
+    }
+
+    /** Slots that take a stack each of what {@code takes} says, and tell the machine of every change. */
+    protected final ItemStackHandler slots(int count, Predicate<ItemStack> takes) {
+        return new ItemStackHandler(count) {
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return stack.isEmpty() || takes.test(stack);
+            }
+
+            @Override
+            protected void onContentsChanged(int slot) {
+                contentsChanged();
+            }
+        };
     }
 
     /** Makes the next tick run an automatic transfer pass instead of waiting for the interval. */
@@ -879,7 +905,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
                 continue;
             }
             IoMode mode = sideConfig.get(TransferKind.ENERGY, facing, side);
-            IEnergyStorage neighbour = mode.isActive() ? energyNeighbour(level, pos, side) : null;
+            IEnergyStorage neighbour = mode.isActive() ? neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, level, pos, side) : null;
             if (neighbour != null && pushHere && mode.canOutput() && energy.canExtract()) {
                 pushEnergy(neighbour, side, ticks);
             } else {
@@ -956,7 +982,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
             if (!mode.isActive()) {
                 continue;
             }
-            IItemHandler neighbour = itemNeighbour(level, pos, side);
+            IItemHandler neighbour = neighbour(itemNeighbours, Capabilities.ItemHandler.BLOCK, level, pos, side);
             if (neighbour == null) {
                 continue;
             }
@@ -987,7 +1013,7 @@ public abstract class MachineBlockEntity extends BlockEntity {
                 }
                 IoMode mode = sideConfig.get(TransferKind.FLUID, facing, side);
                 boolean open = sideConfig.auto(TransferKind.FLUID, push) && (push ? mode.canOutput() : mode.canInput());
-                IFluidHandler neighbour = open ? fluidNeighbour(level, pos, side) : null;
+                IFluidHandler neighbour = open ? neighbour(fluidNeighbours, Capabilities.FluidHandler.BLOCK, level, pos, side) : null;
                 if (neighbour == null) {
                     perTickFluid.drop(side, push);
                     continue;
@@ -1013,36 +1039,13 @@ public abstract class MachineBlockEntity extends BlockEntity {
         }
     }
 
-    private @Nullable IEnergyStorage energyNeighbour(ServerLevel level, BlockPos pos, Direction side) {
-        int index = side.ordinal();
-        BlockCapabilityCache<IEnergyStorage, @Nullable Direction> cache = energyNeighbours[index];
+    /** Looked up once a face and kept: a machine running flat out asks its neighbours every tick. */
+    private static <T> @Nullable T neighbour(BlockCapabilityCache<T, @Nullable Direction>[] kept, BlockCapability<T, @Nullable Direction> kind,
+                                             ServerLevel level, BlockPos pos, Direction side) {
+        BlockCapabilityCache<T, @Nullable Direction> cache = kept[side.ordinal()];
         if (cache == null) {
-            cache = BlockCapabilityCache.create(
-                    Capabilities.EnergyStorage.BLOCK, level, pos.relative(side), side.getOpposite());
-            energyNeighbours[index] = cache;
-        }
-        return cache.getCapability();
-    }
-
-    /** Cached like the energy one: a machine running flat out looks its neighbours up every tick. */
-    private @Nullable IItemHandler itemNeighbour(ServerLevel level, BlockPos pos, Direction side) {
-        int index = side.ordinal();
-        BlockCapabilityCache<IItemHandler, @Nullable Direction> cache = itemNeighbours[index];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(
-                    Capabilities.ItemHandler.BLOCK, level, pos.relative(side), side.getOpposite());
-            itemNeighbours[index] = cache;
-        }
-        return cache.getCapability();
-    }
-
-    private @Nullable IFluidHandler fluidNeighbour(ServerLevel level, BlockPos pos, Direction side) {
-        int index = side.ordinal();
-        BlockCapabilityCache<IFluidHandler, @Nullable Direction> cache = fluidNeighbours[index];
-        if (cache == null) {
-            cache = BlockCapabilityCache.create(
-                    Capabilities.FluidHandler.BLOCK, level, pos.relative(side), side.getOpposite());
-            fluidNeighbours[index] = cache;
+            cache = BlockCapabilityCache.create(kind, level, pos.relative(side), side.getOpposite());
+            kept[side.ordinal()] = cache;
         }
         return cache.getCapability();
     }
@@ -1233,6 +1236,11 @@ public abstract class MachineBlockEntity extends BlockEntity {
         return level != null && level.hasNeighborSignal(worldPosition);
     }
 
+    /** Whether its redstone mode lets it work now; asked by itself for what happens to a machine between two ticks of it. */
+    protected final boolean mayRun() {
+        return redstoneMode.canRun(powerUnread ? readPower() : powered);
+    }
+
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */
     public boolean isPowered() {
         return powered;
@@ -1243,6 +1251,13 @@ public abstract class MachineBlockEntity extends BlockEntity {
             level.sendBlockUpdated(getBlockPos(), getBlockState(), getBlockState(), Block.UPDATE_ALL);
             setChanged();
         }
+    }
+
+    // ------------------------------------------------------------------ its name
+
+    /** A machine's window is called what its block is called. */
+    public Component getDisplayName() {
+        return getBlockState().getBlock().getName();
     }
 
     // ------------------------------------------------------------------ persistence
@@ -1264,12 +1279,8 @@ public abstract class MachineBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains(KEY_UPGRADES)) {
-            upgrades.deserializeNBT(registries, tag.getCompound(KEY_UPGRADES));
-        }
-        if (tag.contains(KEY_TIER)) {
-            tierSlot.deserializeNBT(registries, tag.getCompound(KEY_TIER));
-        }
+        OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
+        OversizedStacks.load(tag, KEY_TIER, tierSlot, registries);
         if (tag.contains(KEY_SIDES)) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
         }
@@ -1319,10 +1330,45 @@ public abstract class MachineBlockEntity extends BlockEntity {
     }
 
     /** Drops the upgrade slots and the tier when the machine is broken. */
-    public void dropContents(Level level, BlockPos pos) {
-        spill(level, pos, tierSlot.getStackInSlot(0));
-        for (int slot = 0; slot < upgrades.getSlots(); slot++) {
-            spill(level, pos, upgrades.getStackInSlot(slot));
+    public final void dropContents(Level level, BlockPos pos) {
+        takeContents(stack -> spill(level, pos, stack));
+    }
+
+    /**
+     * A command that moves a block, or puts another one in its place, empties it first: what is in it is
+     * already in the copy, or meant to be gone, and falling on the floor as well it was there twice.
+     */
+    @Override
+    public final void clearContent() {
+        takeContents(stack -> {
+        });
+        forgetFluidInHand();
+        onUpgradesChanged();
+        contentsChanged();
+        syncToClients();
+    }
+
+    /** Lets go of the fluid of {@link #fluidsLeavingWithTheBlock}, which is in the copy, without handing it to anybody. */
+    protected void forgetFluidInHand() {
+    }
+
+    /** Takes out all that lies on the floor once the block is broken. */
+    protected void takeContents(Consumer<ItemStack> to) {
+        takeAll(tierSlot, to);
+        takeAll(upgrades, to);
+    }
+
+    /** The stacks themselves are emptied: no slot tells a machine that is just being broken of a change. */
+    protected static void takeAll(IItemHandler slots, Consumer<ItemStack> to) {
+        for (int slot = 0; slot < slots.getSlots(); slot++) {
+            take(slots.getStackInSlot(slot), to);
+        }
+    }
+
+    protected static void take(ItemStack held, Consumer<ItemStack> to) {
+        if (!held.isEmpty()) {
+            to.accept(held.copy());
+            held.setCount(0);
         }
     }
 

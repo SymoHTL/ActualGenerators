@@ -68,18 +68,20 @@ creative do not count.
 
 ## Arc Cutter
 
-Cut any log of a tree and the whole tree comes down, up to 256 logs, 200 FE a log; the leaves come with it for
+Cut any log of a tree and the whole tree comes down, up to 1,024 logs, 200 FE a log; the leaves come with it for
 nothing and drop what leaves drop. With too little charge for all of it the top comes down and the trunk stands.
 Crouched, it cuts one log.
 
-A tree stands on earth and has leaves of its own that you did not place. A house has none, so only the
-log you cut goes, and a house built against a trunk stays when the tree falls. But logs of the same wood that touch the
+A tree stands on earth or on roots and has leaves of its own that you did not place. A house has none, so only the
+log you cut goes, and a house built against a trunk stays when the tree falls. Logs of the same wood
+within two steps of a trunk go with it, a ring of them on the grass as well, unless something else you built
+touches them. And logs of the same wood that touch the
 leaves look like branches: they go with the tree, and so do up to four logs on from them and
 what stands straight under or over those. Keep a house of the same wood clear of the leaves.
 
 It also strips logs, scrapes copper, shears sheep, carves pumpkins, empties hives and takes a wolf's armour off. It
 takes leaves and cobwebs whole and cuts everything else an axe cuts. A block, a hit on a mob and a click that does something cost 200 FE each, leaves nothing.
-Mangroves, the fungi of the Nether and trees that lean more than four logs to the side are cut log by log.
+A mangrove's roots fall with it, 200 FE each, and only those that are in mud or in the ground stay. The fungi of the Nether and trees that lean more than four logs to the side are cut log by log.
 
 <RecipeFor id="actualgenerators:arc_cutter" />
 

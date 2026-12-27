@@ -291,6 +291,10 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     }
 
     private boolean floorStands(ServerLevel level, int size) {
+        BlockPos[] box = bounds(size, 0, 0);
+        if (!isThere(level, box[0], box[1])) {
+            return false;
+        }
         TeslaShape.Layout layout = TeslaShape.layout(size);
         Direction facing = facing(getBlockState());
         BlockPos centre = floorCentre(layout);
@@ -299,9 +303,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
             cursor.set(centre).move(TeslaShape.rotate(TeslaShape.keyX(cell), TeslaShape.keyZ(cell), facing));
             if (cursor.equals(worldPosition)) {
                 continue;
-            }
-            if (!level.isLoaded(cursor)) {
-                return false;
             }
             BlockState state = level.getBlockState(cursor);
             if (!state.is(ModBlocks.POLYMER_DECKING.get()) && !(state.getBlock() instanceof HatchBlock)) {
@@ -654,11 +655,6 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     // ------------------------------------------------------------------ menu
 
     @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.tesla_array");
-    }
-
-    @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new TeslaArrayMenu(containerId, playerInventory, this);
     }
@@ -689,8 +685,22 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super.applyImplicitComponents(input);
         Long carried = input.get(ModDataComponents.NEXT_SEED.get());
         if (carried != null) {
-            nextSeedAt = level == null ? carried
-                    : Math.min(carried, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+            nextSeedAt = carried;
+            holdTimesToNow();
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        holdTimesToNow();
+    }
+
+    /** No time it was saved with is farther away than its whole wait: the clock may have been set back since, or be another world's. */
+    private void holdTimesToNow() {
+        if (level != null) {
+            nextSeedAt = Math.min(nextSeedAt, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+            stormUntil = Math.min(stormUntil, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000));
         }
     }
 
@@ -714,6 +724,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         super.loadAdditional(tag, registries);
         nextSeedAt = tag.getLong(KEY_NEXT_SEED);
         stormUntil = tag.getLong(KEY_STORM);
+        holdTimesToNow();
         lastSignal = tag.getBoolean(KEY_LAST_SIGNAL);
         if (tag.contains(KEY_SEED_MODE)) {
             try {

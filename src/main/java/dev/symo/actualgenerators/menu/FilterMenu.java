@@ -6,12 +6,13 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -213,23 +214,7 @@ public class FilterMenu extends AbstractContainerMenu {
         super(ModMenus.FILTER.get(), containerId);
         this.playerInventory = playerInventory;
         this.hostSlot = hostSlot;
-        addPlayerInventory(playerInventory);
-    }
-
-    private void addPlayerInventory(Inventory inventory) {
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9; column++) {
-                int index = column + row * 9 + 9;
-                addSlot(playerSlot(inventory, index, PLAYER_INVENTORY_X + column * SLOT, PLAYER_INVENTORY_Y + row * SLOT));
-            }
-        }
-        for (int column = 0; column < 9; column++) {
-            addSlot(playerSlot(inventory, column, PLAYER_INVENTORY_X + column * SLOT, HOTBAR_Y));
-        }
-    }
-
-    private Slot playerSlot(Inventory inventory, int index, int x, int y) {
-        return index == hostSlot ? new LockedSlot(inventory, index, x, y) : new Slot(inventory, index, x, y);
+        PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y, hostSlot);
     }
 
     // ------------------------------------------------------------------ readouts
@@ -334,6 +319,11 @@ public class FilterMenu extends AbstractContainerMenu {
         if (refusedIn >= 0 && playerInventory.player.getServer() != null && playerInventory.player.getServer().getTickCount() != refusedIn) {
             refusedIn = -1;
             sendAllDataToRemote();
+            if (hostSlot == Inventory.SLOT_OFFHAND && playerInventory.player instanceof ServerPlayer player) {
+                // The other hand is no slot of any window, so none of them sends it.
+                player.connection.send(new ClientboundContainerSetSlotPacket(ClientboundContainerSetSlotPacket.PLAYER_INVENTORY, 0,
+                        hostSlot, playerInventory.getItem(hostSlot).copy()));
+            }
         }
     }
 

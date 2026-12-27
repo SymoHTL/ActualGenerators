@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.generator;
 
 import com.mojang.serialization.MapCodec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import net.minecraft.core.BlockPos;
@@ -15,8 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * with a tank.
  */
 public class GeothermalTapBlock extends MultiblockControllerBlock {
-    public static final MapCodec<GeothermalTapBlock> CODEC = RecordCodecBuilder.mapCodec(instance ->
-            instance.group(propertiesCodec()).apply(instance, GeothermalTapBlock::new));
+    public static final MapCodec<GeothermalTapBlock> CODEC = simpleCodec(GeothermalTapBlock::new);
 
     public GeothermalTapBlock(Properties properties) {
         super(properties);

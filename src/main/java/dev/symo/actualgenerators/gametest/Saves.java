@@ -2,15 +2,16 @@ package dev.symo.actualgenerators.gametest;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Consumer;
 
 /**
  * Whether a block entity, as it stands, survives what the game does to it between two sessions:
@@ -67,6 +68,11 @@ final class Saves {
      * with it. The block stays; what the entity knew only while it stood is gone.
      */
     static BlockEntity reload(GameTestHelper helper, BlockPos relative) {
+        return reload(helper, relative, saved -> { });
+    }
+
+    /** The same with the save changed on the way, as one put back from an older copy of the chunk is. */
+    static BlockEntity reload(GameTestHelper helper, BlockPos relative, Consumer<CompoundTag> change) {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(relative);
         BlockEntity entity = level.getBlockEntity(at);
@@ -75,6 +81,7 @@ final class Saves {
         }
         HolderLookup.Provider registries = level.registryAccess();
         CompoundTag saved = entity.saveWithFullMetadata(registries);
+        change.accept(saved);
         level.removeBlockEntity(at);
         BlockEntity back = BlockEntity.loadStatic(at, level.getBlockState(at), saved, registries);
         if (back == null) {

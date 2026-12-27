@@ -380,6 +380,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.nothing_ripe", "Nichts ist reif");
         add("gui.actualgenerators.halt.no_target", "Kein Ziel");
         add("gui.actualgenerators.halt.pvp_off", "PvP ist aus");
+        add("gui.actualgenerators.halt.hatch_taken", "Luke schon belegt");
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
         add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");
@@ -1137,6 +1138,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.coil_heat", "Hitze %s");
         add("jade.actualgenerators.efficiency", "Effizienz %s%% (Hitze %s%%)");
         add("jade.actualgenerators.hatch.auto", "auto");
+        add("jade.actualgenerators.hatch.serves", "Arbeitet für: %s");
         add("jade.actualgenerators.hatch.unformed", "Nicht aufgebaut");
         add("jade.actualgenerators.link.channel", "  %s: %s %s");
         add("jade.actualgenerators.link.pad", "Pad %s: %s");
@@ -1148,6 +1150,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.structure", "Struktur %s, %s Items auf einmal");
         add("jade.actualgenerators.structure.one", "Struktur %s, %s Item auf einmal");
         add("jade.actualgenerators.structure.plain", "%s gebaut");
+        add("jade.actualgenerators.taken", "%s Luken in der Wand arbeiten für die andere Maschine");
+        add("jade.actualgenerators.taken.one", "%s Luke in der Wand arbeitet für die andere Maschine");
         add("jade.actualgenerators.tuned", "Abgestimmt auf %s Hz");
         add("jade.actualgenerators.unformed", "Nicht aufgebaut");
         add("jade.actualgenerators.warmup", "Aufwärmen: %s%% (%s%% vom Nennwert)");

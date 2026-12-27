@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -32,6 +33,8 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
     private static final String KEY_AUTO = "Auto";
     private static final String KEY_BLOCKED = "Blocked";
     private static final String KEY_FORMED = "Formed";
+    /** The multiblock it works for: in a wall two of them share, that is one of the two. */
+    private static final String KEY_SERVES = "Serves";
 
     @Override
     public ResourceLocation getUid() {
@@ -43,7 +46,11 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
         if (!(accessor.getBlockEntity() instanceof HatchBlockEntity hatch)) {
             return;
         }
-        data.putBoolean(KEY_FORMED, hatch.controller() != null);
+        MultiblockControllerBlockEntity controller = hatch.controller();
+        data.putBoolean(KEY_FORMED, controller != null);
+        if (controller != null) {
+            data.putString(KEY_SERVES, controller.getBlockState().getBlock().getDescriptionId());
+        }
         if (hatch.kind() == HatchKind.REDSTONE) {
             return;
         }
@@ -69,6 +76,10 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
                 }
                 tooltip.add(line);
             }
+        }
+        if (data.contains(KEY_SERVES)) {
+            tooltip.add(Component.translatable("jade.actualgenerators.hatch.serves", Component.translatable(data.getString(KEY_SERVES)))
+                    .withStyle(ChatFormatting.GRAY));
         }
         if (data.contains(KEY_FORMED) && !data.getBoolean(KEY_FORMED)) {
             tooltip.add(Component.translatable("jade.actualgenerators.hatch.unformed").withStyle(ChatFormatting.RED));

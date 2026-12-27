@@ -1,12 +1,12 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.AreaWatch;
+import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
-import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import net.minecraft.core.BlockPos;
@@ -15,11 +15,13 @@ import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.IntSupplier;
@@ -43,17 +45,17 @@ import java.util.function.LongSupplier;
  * up and paid for, and what turned out to be gone by then is left out. One that finds no room for
  * what it yields waits asleep and goes on with the next free slot.
  */
-public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity {
+public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity implements AreaWatch.Watcher {
     private static final String KEY_JOB = "Job";
     private static final String KEY_BATCH = "Batch";
     private static final String KEY_PROGRESS = "Progress";
+    /** Where the machine stood when its job was saved: the job's positions are the world's, not its own. */
+    private static final String KEY_JOB_AT = "JobAt";
 
     /** More than this waiting and the next pass finds the rest: a wall of fire must not fill the memory. */
     private static final int MOST_NOTED = 1024;
     /** What asking a section whether it holds anything of use costs, in positions. */
     private static final int A_SECTION = 16;
-    /** Refusals in one chunk before the machine takes the rest of it for refused as well. */
-    private static final int REFUSALS_A_CHUNK = 3;
 
     /** What working on one position came to. */
     protected enum Outcome {
@@ -89,11 +91,9 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     @NotSaved("whether the last tick ended in the middle of a pass")
     private boolean lookOn;
     @NotSaved("a claim is asked again after a load")
-    private final Long2LongOpenHashMap refusedUntil = new Long2LongOpenHashMap();
-    @NotSaved("a claim is asked again after a load")
-    private final Long2IntOpenHashMap refusalsInChunk = new Long2IntOpenHashMap();
+    private final RefusedPlaces refused = new RefusedPlaces();
     @NotSaved("told to AreaWatch again on the first tick after a load")
-    private @Nullable BoundingBox watched;
+    private final AreaWatch.Watch watch = new AreaWatch.Watch(this);
 
     protected SearchingMachineBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacity,
                                           IntSupplier transferRate, SideConfig sides, int outputSlots, boolean hasTank) {
@@ -200,7 +200,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         if (!lookedOnce) {
             return Halt.LOOKING;
         }
-        return refusedUntil.isEmpty() ? nothingToDo() : Halt.CLAIMED;
+        return refused.isEmpty() ? nothingToDo() : Halt.CLAIMED;
     }
 
     /** True when it did something or is through, false when what is left waits for room. */
@@ -220,7 +220,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
                 return true;
             }
             if (outcome == Outcome.REFUSED) {
-                refuse(level, at);
+                refused.add(level.getGameTime(), at);
             }
             done++;
         }
@@ -241,7 +241,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         while (job.size() < most && !found.isEmpty()) {
             long next = found.removeFirstLong();
             BlockPos at = BlockPos.of(next);
-            if (!LiveChunks.isThereAround(level, at) || isRefused(level, next)) {
+            if (!LiveChunks.isThereAround(level, at) || refused.has(level.getGameTime(), next)) {
                 continue;
             }
             BlockState state = level.getBlockState(at);
@@ -265,6 +265,15 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         progress = 0;
         setChanged();
         return true;
+    }
+
+    /** Asked for as its placer, right before a block goes: null where it is the machine's to take, or what the position came to. */
+    protected static @Nullable Outcome whyNotTake(ServerLevel level, FakePlayer placer, BlockPos pos, BlockState state) {
+        return switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
+            case REFUSED -> Outcome.REFUSED;
+            case GONE -> Outcome.GONE;
+            case MINE -> null;
+        };
     }
 
     /** This pass left something out that a tick had no room for: the next one begins as soon as it is through. */
@@ -291,7 +300,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             passAgain = false;
             tile = 0;
             nextLook = level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
-            forgetOldRefusals(level.getGameTime());
+            refused.forgetOld(level.getGameTime());
             passBegins(level);
         }
         BoundingBox box = box();
@@ -325,7 +334,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             return 1;
         }
         LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
-        if (chunk == null || isRefused(level, chunkX, chunkZ)) {
+        if (chunk == null || refused.isWhole(ChunkPos.asLong(chunkX, chunkZ))) {
             return 1;
         }
         LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
@@ -340,7 +349,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         for (int z = fromZ; z <= toZ; z++) {
             for (int x = fromX; x <= toX; x++) {
                 BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
-                if (!wanted(state) || at.set(x, y, z).equals(worldPosition) || isRefused(level, at.asLong())
+                if (!wanted(state) || at.set(x, y, z).equals(worldPosition) || refused.has(level.getGameTime(), at.asLong())
                         || !LiveChunks.isThereAround(level, at)) {
                     continue;
                 }
@@ -353,13 +362,10 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return A_SECTION + (toX - fromX + 1) * (toZ - fromZ + 1);
     }
 
-    /**
-     * Something at a position of this chunk is another block now, or about to be (no state: a
-     * plant somebody just gave bone meal). Noted and no more: this is the game in the middle of
-     * setting a block, and whether there is work is asked on the machine's own tick.
-     */
-    final void noticed(BlockPos pos, @Nullable BlockState state) {
-        if (watched == null || !watched.isInside(pos) || pos.equals(worldPosition) || state != null && !wanted(state)) {
+    /** Whether there is work at the place is asked on the machine's own tick. */
+    @Override
+    public final void noticed(BlockPos pos, @Nullable BlockState state) {
+        if (!watch.covers(pos) || pos.equals(worldPosition) || state != null && !wanted(state)) {
             return;
         }
         if (found.size() >= MOST_NOTED) {
@@ -373,31 +379,17 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     }
 
     private void watch(ServerLevel level) {
-        BoundingBox now = box();
-        if (now.equals(watched)) {
-            return;
-        }
-        boolean another = watched != null;
-        unwatch();
-        AreaWatch.add(this, level, now);
-        watched = now;
-        if (another) {
+        boolean first = !watch.isOn();
+        if (watch.over(level, box()) && !first) {
             startOver();
         }
-    }
-
-    private void unwatch() {
-        if (watched != null && level != null) {
-            AreaWatch.remove(this, level, watched);
-        }
-        watched = null;
     }
 
     /** Fires for a chunk that unloads as well, and the first tick after it loads watches again. */
     @Override
     public void setRemoved() {
         super.setRemoved();
-        unwatch();
+        watch.stop();
     }
 
     @Override
@@ -409,38 +401,12 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         passing = false;
         passAgain = true;
         lookedOnce = false;
-        refusedUntil.clear();
-        refusalsInChunk.clear();
+        refused.clear();
     }
 
     /** What it turned down may be of use now, for another reason than the world: another block to set, an empty tank. */
     protected final void lookAgain() {
         passAgain = true;
-    }
-
-    // ------------------------------------------------------------------ what the claim refused
-
-    private void refuse(ServerLevel level, BlockPos pos) {
-        long until = level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_REFUSED_TICKS, 1200);
-        refusedUntil.put(pos.asLong(), until);
-        refusalsInChunk.addTo(ChunkPos.asLong(pos), 1);
-    }
-
-    private boolean isRefused(ServerLevel level, long pos) {
-        return !refusedUntil.isEmpty() && (refusedUntil.get(pos) > level.getGameTime()
-                || refusalsInChunk.get(ChunkPos.asLong(BlockPos.of(pos))) >= REFUSALS_A_CHUNK);
-    }
-
-    private boolean isRefused(ServerLevel level, int chunkX, int chunkZ) {
-        return refusalsInChunk.get(ChunkPos.asLong(chunkX, chunkZ)) >= REFUSALS_A_CHUNK;
-    }
-
-    /** All of them at once, when the last one is old enough: a claim that let go is worth one new question each. */
-    private void forgetOldRefusals(long now) {
-        if (!refusedUntil.isEmpty() && refusedUntil.values().longStream().allMatch(until -> until <= now)) {
-            refusedUntil.clear();
-            refusalsInChunk.clear();
-        }
     }
 
     // ------------------------------------------------------------------ for its window and the tests
@@ -457,10 +423,16 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     // ------------------------------------------------------------------ persistence
 
+    /** Whether a save is of a machine that stood somewhere else: another mod carried it here with all that is in it. */
+    protected final boolean wasElsewhere(CompoundTag tag) {
+        return tag.contains(KEY_JOB_AT) && tag.getLong(KEY_JOB_AT) != worldPosition.asLong();
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putLongArray(KEY_JOB, job.toLongArray());
+        tag.putLong(KEY_JOB_AT, worldPosition.asLong());
         tag.putInt(KEY_BATCH, batch);
         tag.putInt(KEY_PROGRESS, progress);
     }
@@ -472,5 +444,10 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         job.addElements(0, tag.getLongArray(KEY_JOB));
         batch = tag.getInt(KEY_BATCH);
         progress = tag.getInt(KEY_PROGRESS);
+        if (wasElsewhere(tag)) {
+            job.clear();
+            batch = 0;
+            progress = 0;
+        }
     }
 }

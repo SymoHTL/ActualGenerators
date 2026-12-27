@@ -24,16 +24,20 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -45,6 +49,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -785,5 +790,171 @@ public final class ArcPylonTests {
     private static void use(GameTestHelper helper, ServerPlayer player, ItemStack held, boolean crouching) {
         player.setItemInHand(InteractionHand.MAIN_HAND, held);
         LogicPadTests.rightClick(helper, player, BALL, crouching);
+    }
+
+    /** A tank that holds more than its size, an upgrade out of it, made hundreds of points out of every mob. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aTankOverItsSizeMakesNoExperience(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helmeted(helper, FOOT.offset(2, 0, 0));
+                    var tank = stand(helper, "hostile").tank();
+                    tank.setFluid(experience(2 * tank.getCapacity()));
+                })
+                .thenWaitUntil(() -> helper.assertValueEqual(helper.getEntities(EntityType.CREEPER, FOOT, 6).size(), 0, "the rig: the creepers left alive"))
+                .thenExecute(() -> {
+                    int points = helper.getEntities(EntityType.EXPERIENCE_ORB, FOOT, 6).stream().mapToInt(ExperienceOrb::getValue).sum();
+                    helper.assertTrue(points > 0 && points <= 5, "a creeper is worth 5 points, and " + points + " lie on the ground");
+                })
+                .thenSucceed();
+    }
+
+    // ------------------------------------------------------------------ mobs as other mods make them (2026-12-26)
+
+    /**
+     * Dies for two seconds and drops what it has at the end of them, as the large mobs of other mods do;
+     * and as it is struck dead a slime ball pops out of it that is among no drops.
+     */
+    private static final class SlowToDie extends Creeper {
+        private SlowToDie(ServerLevel level) {
+            super(EntityType.CREEPER, level);
+        }
+
+        @Override
+        public void die(DamageSource cause) {
+            spawnAtLocation(Items.SLIME_BALL);
+        }
+
+        @Override
+        protected void tickDeath() {
+            if (++deathTime == 40 && level() instanceof ServerLevel server) {
+                dropAllDeathLoot(server, server.damageSources().generic());
+                remove(RemovalReason.KILLED);
+            }
+        }
+    }
+
+    private static SlowToDie slowToDie(GameTestHelper helper, BlockPos at) {
+        SlowToDie mob = new SlowToDie(helper.getLevel());
+        mob.setNoAi(true);
+        mob.moveTo(helper.absoluteVec(Vec3.atBottomCenterOf(at)));
+        mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        mob.setDropChance(EquipmentSlot.HEAD, 2.0F);
+        helper.getLevel().addFreshEntity(mob);
+        return mob;
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void whatASlowDeathLeavesIsItsTooAndWhatPopsOutOfIt(GameTestHelper helper) {
+        SlowToDie[] mob = new SlowToDie[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    mob[0] = slowToDie(helper, FOOT.offset(1, 0, 0));
+                    stand(helper, "hostile");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!mob[0].isAlive(), "the rig: it lives"))
+                .thenExecute(() -> {
+                    helper.assertTrue(!mob[0].isRemoved(), "the rig: it is still falling over");
+                    helper.assertValueEqual(WorldMachineRigs.count(pylon(helper).outputHandler(), Items.SLIME_BALL), 1, "the slime balls that popped out");
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertTrue(mob[0].isRemoved(), "the rig: it is gone");
+                    helper.assertValueEqual(WorldMachineRigs.count(pylon(helper).outputHandler(), Items.DIAMOND_HELMET), 1, "the helmets it got");
+                    helper.assertTrue(FluidStack.matches(pylon(helper).tank().getFluid(), experience(100)),
+                            "its tank holds " + pylon(helper).tank().getFluid());
+                    WorldMachineRigs.assertNothingLies(helper, FOOT, 6, "a slow death");
+                })
+                .thenSucceed();
+    }
+
+    /** One that a player struck while it was dying of an arc is the player's, and so is one that dies of something else. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aSlowDeathAPlayerHadAHandInIsThePlayers(GameTestHelper helper) {
+        SlowToDie[] mob = new SlowToDie[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    mob[0] = slowToDie(helper, FOOT.offset(1, 0, 0));
+                    stand(helper, "hostile");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!mob[0].isAlive(), "the rig: it lives"))
+                .thenExecute(() -> {
+                    mob[0].lastHurtByPlayer = LogicPadTests.testPlayer(helper, "pylon-helper");
+                    mob[0].lastHurtByPlayerTime = 100;
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertTrue(mob[0].isRemoved(), "the rig: it is gone");
+                    helper.assertValueEqual(WorldMachineRigs.count(pylon(helper).outputHandler(), Items.DIAMOND_HELMET), 0, "the helmets it got");
+                    helper.assertValueEqual(lying(helper, Items.DIAMOND_HELMET), 1, "the helmets on the ground");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A mob behind its shield, which nothing hurts, stood nearest and was struck for ever and paid for
+     * each time. Now the arcs go to the others, it costs nothing while nobody else is there, and it
+     * is struck again once its shield is down.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void aMobThatNothingHurtsDoesNotKeepItBusy(GameTestHelper helper) {
+        nothingHurts(helper, false);
+    }
+
+    /** One that takes the blow and loses nothing by it, as with Resistance V, answers that it was hurt. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void aMobThatResistsAllOfItDoesNotKeepItBusy(GameTestHelper helper) {
+        nothingHurts(helper, true);
+    }
+
+    private static void nothingHurts(GameTestHelper helper, boolean resists) {
+        Mob[] mobs = new Mob[2];
+        int[] blows = new int[1];
+        boolean[] shield = {true};
+        long[] before = new long[1];
+        Consumer<LivingIncomingDamageEvent> listener = event -> {
+            if (event.getEntity() == mobs[0]) {
+                blows[0]++;
+                if (shield[0] && !resists) {
+                    event.setCanceled(true);
+                }
+            }
+        };
+        Consumer<LivingDamageEvent.Pre> resisting = event -> {
+            if (event.getEntity() == mobs[0] && shield[0] && resists) {
+                event.setNewDamage(0);
+            }
+        };
+        helper.startSequence()
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, listener);
+                    NeoForge.EVENT_BUS.addListener(LivingDamageEvent.Pre.class, resisting);
+                    mobs[0] = WorldMachineRigs.creeper(helper, FOOT.offset(1, 0, 0), true);
+                    stand(helper, "hostile");
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(blows[0], 1, "blows at a mob that nothing hurts, in two seconds");
+                    WorldMachineRigs.assertHalt(helper, pylon(helper), Halt.NO_TARGET, "beside a mob that nothing hurts");
+                    before[0] = pylon(helper).energyStorage().stored();
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(pylon(helper).energyStorage().stored(), before[0], "its energy, with nobody to strike");
+                    mobs[1] = WorldMachineRigs.creeper(helper, FOOT.offset(-2, 0, 0), true);
+                })
+                // An idle pylon looks round once a second, and charges for another.
+                .thenIdle(20 + ONE_ARC)
+                .thenExecute(() -> {
+                    helper.assertTrue(mobs[1].getHealth() < mobs[1].getMaxHealth(), "the other one is not struck");
+                    shield[0] = false;
+                })
+                .thenIdle(120)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(listener);
+                    NeoForge.EVENT_BUS.unregister(resisting);
+                    helper.assertTrue(mobs[0].getHealth() < mobs[0].getMaxHealth(), "with its shield down it is not struck");
+                })
+                .thenSucceed();
     }
 }

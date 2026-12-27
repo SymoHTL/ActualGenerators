@@ -3,8 +3,10 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -16,7 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -34,6 +35,7 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 /**
  * What pays for a wireless network.
@@ -118,8 +120,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
      * network that injector has to pay for first.
      */
     private static SideConfig defaultSides() {
-        SideConfig config = SideConfig.of(IoMode.DISABLED, IoMode.DISABLED, IoMode.DISABLED);
-        config.setAll(TransferKind.ENERGY, IoMode.INPUT);
+        SideConfig config = SideConfig.power(IoMode.INPUT);
         config.setAuto(TransferKind.ENERGY, false, true);
         return config;
     }
@@ -160,11 +161,9 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
 
     /** Broken: the energy upgrades, the range upgrades and the card all come out. */
     @Override
-    public void dropContents(Level level, BlockPos pos) {
-        super.dropContents(level, pos);
-        for (int slot = 0; slot < linkUpgrades.getSlots(); slot++) {
-            spill(level, pos, linkUpgrades.getStackInSlot(slot));
-        }
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(linkUpgrades, to);
     }
 
     @Override
@@ -298,11 +297,6 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     // ------------------------------------------------------------------ menu
 
     @Override
-    public Component getDisplayName() {
-        return Component.translatable("block.actualgenerators.energy_injector");
-    }
-
-    @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new EnergyInjectorMenu(containerId, playerInventory, this);
     }
@@ -326,12 +320,17 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        UUID before = networkId;
         networkId = tag.hasUUID(KEY_NETWORK) ? tag.getUUID(KEY_NETWORK) : null;
         networkName = tag.getString(KEY_NETWORK_NAME);
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
-        if (tag.contains(KEY_LINK_UPGRADES)) {
-            linkUpgrades.deserializeNBT(registries, tag.getCompound(KEY_LINK_UPGRADES));
+        OversizedStacks.load(tag, KEY_LINK_UPGRADES, linkUpgrades, registries);
+        ServerLevel standsIn = LiveChunks.standsIn(this);
+        if (standsIn != null) {
+            LinkNetworkManager manager = LinkNetworkManager.get(standsIn.getServer());
+            manager.replacedInjector(this, before);
+            manager.refreshInjector(this);
         }
     }
 }

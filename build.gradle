@@ -322,6 +322,8 @@ tasks.named('check') { dependsOn checkJarShipsOnlyTheMod }
 // furnace's lot hold more: the Electric Blast Furnace's largest lot could neither be saved nor
 // sent to a player (2026-12-09). A read anywhere else is a save that went round the helper; a
 // save that went round it without its read is caught by gametest/Saves on every balance row.
+// The slots as a whole too: a handler that reads its own save takes the number of slots from it,
+// and with "Size: 0" in it the next tick crashed the server (2026-12-26).
 def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
     def sources = fileTree('src/main/java') { include '**/*.java' }
     def root = projectDir.toPath()
@@ -329,13 +331,15 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
     doLast {
         def home = 'OversizedStacks.java'
         def pattern = ~/ItemStack\s*\.\s*(parse|parseOptional)\s*\(|\.saveOptional\s*\(/
+        def slots = ~/\.deserializeNBT\s*\(/
         def offenders = []
         def files = 0
         sources.each { file ->
             files++
             if (file.name != home) {
+                def isTest = file.parentFile.name == 'gametest'
                 file.readLines('UTF-8').eachWithIndex { line, i ->
-                    if (line =~ pattern) {
+                    if (line =~ pattern || !isTest && line =~ slots) {
                         offenders << "${root.relativize(file.toPath())}:${i + 1}: ${line.trim()}"
                     }
                 }
@@ -346,7 +350,7 @@ def checkStacksAreSavedOneWay = tasks.register('checkStacksAreSavedOneWay') {
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkStacksAreSavedOneWay: a stack is saved or read past machine/OversizedStacks "
-                    + "(a count over 99 throws there):\n  " + offenders.join('\n  '))
+                    + "(a count over 99 throws there, and slots take their number from the save):\n  " + offenders.join('\n  '))
         }
         logger.lifecycle("checkStacksAreSavedOneWay: ${files} sources, every stack read through machine/OversizedStacks")
     }
@@ -488,6 +492,45 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
     }
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
+
+// Whether a place is there is asked in one spot (machine/LiveChunks). The game's own questions say
+// yes to a chunk that is only kept in memory or still being read: what is taken out of one is not
+// saved, and looking into one makes the server read it on the spot. Thirteen places still asked the
+// game (2026-12-26). getChunkNow is the right question, and may be asked anywhere. A place that
+// asks NOTHING before it looks is not seen. Telling the blocks around a place of its redstone reads
+// them, and what they look at: LiveChunks.tellAround is the one place that does it.
+def checkChunksAreAskedOneWay = tasks.register('checkChunksAreAskedOneWay') {
+    def sources = fileTree('src/main/java') {
+        include '**/*.java'
+        exclude '**/gametest/**', '**/bench/**', '**/client/**', '**/machine/LiveChunks.java'
+    }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        // Not a mod list's isLoaded, and not a config's.
+        def pattern = ~/(?:\.(?:hasChunk|hasChunkAt|hasChunksAt|isAreaLoaded)|(?<!ModList\.get\(\)|SPEC)\.isLoaded|\.updateNeighborsAt)\s*\(/
+        def offenders = []
+        def files = 0
+        sources.each { file ->
+            files++
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            code.readLines().each { line ->
+                if (line =~ pattern) {
+                    offenders << "${root.relativize(file.toPath())}: ${line.trim()}"
+                }
+            }
+        }
+        if (files == 0) {
+            throw new GradleException("checkChunksAreAskedOneWay: no source found under src/main/java; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkChunksAreAskedOneWay: whether a place is there is asked, or the blocks around one are told, past machine/LiveChunks:\n  "
+                    + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkChunksAreAskedOneWay: ${files} sources, every chunk asked for through LiveChunks")
+    }
+}
+tasks.named('check') { dependsOn checkChunksAreAskedOneWay }
 
 // Whether a player may set or break a block is asked in one place (machine/AsPlayer): spawn
 // protection and the event a claim mod answers, the block told to nobody until it may stand, and

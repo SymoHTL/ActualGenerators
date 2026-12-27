@@ -23,7 +23,7 @@ public final class HatchFluidView implements IFluidHandler {
 
     private @Nullable FluidTank tank(int index) {
         for (HatchBlockEntity hatch : hatches) {
-            if (hatch.isRemoved()) {
+            if (!hatch.isThere()) {
                 continue;
             }
             if (index == 0) {
@@ -38,7 +38,7 @@ public final class HatchFluidView implements IFluidHandler {
     public int getTanks() {
         int total = 0;
         for (HatchBlockEntity hatch : hatches) {
-            if (!hatch.isRemoved()) {
+            if (hatch.isThere()) {
                 total++;
             }
         }
@@ -122,7 +122,7 @@ public final class HatchFluidView implements IFluidHandler {
     /** Whether any hatch's Filter lets this fluid in. */
     public boolean lets(FluidStack sample) {
         for (HatchBlockEntity hatch : hatches) {
-            if (!hatch.isRemoved() && hatch.lets(sample)) {
+            if (hatch.isThere() && hatch.lets(sample)) {
                 return true;
             }
         }

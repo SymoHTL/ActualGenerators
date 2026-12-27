@@ -1,9 +1,10 @@
 package dev.symo.actualgenerators.compat.advancedrocketry;
 
-import advRocketry.processing.MultiblockMachine;
-import advRocketry.processing.PortBlockEntity;
 import dev.symo.actualgenerators.compat.StructurePorts;
 import dev.symo.actualgenerators.logistics.WholePush;
+import dev.symo.actualgenerators.machine.LiveChunks;
+import advRocketry.processing.MultiblockMachine;
+import advRocketry.processing.PortBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.Level;
@@ -45,7 +46,7 @@ public final class AdvancedRocketryCompat extends StructurePorts {
         }
         Map<BlockPos, BlockPos> known = found.computeIfAbsent(level, key -> new HashMap<>());
         BlockPos controller = known.get(port);
-        if (controller != null && level.isLoaded(controller) && lists(level.getBlockEntity(controller), port)) {
+        if (controller != null && LiveChunks.isThere(level, controller) && lists(level.getBlockEntity(controller), port)) {
             return controller;
         }
         controller = search(level, port);
