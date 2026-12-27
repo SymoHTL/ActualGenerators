@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.ArrayList;
@@ -23,14 +22,14 @@ public class ResonanceCrusherScreen extends MachineScreen<ResonanceCrusherMenu> 
     /**
      */
     @Override
-    protected List<FormattedCharSequence> progressTooltip() {
-        List<FormattedCharSequence> lines = new ArrayList<>(super.progressTooltip());
+    protected List<Component> progressTooltip() {
+        List<Component> lines = new ArrayList<>(super.progressTooltip());
         if (menu.frequency() > 0) {
             lines.add(Component.translatable("gui.actualgenerators.crusher.batch", Numbers.grouped(menu.batchSize()))
-                    .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                    .withStyle(ChatFormatting.GRAY));
             if (!menu.isTuned()) {
                 lines.add(Component.translatable("gui.actualgenerators.crusher.calibrating.hint")
-                        .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                        .withStyle(ChatFormatting.GRAY));
             }
         }
         return lines;

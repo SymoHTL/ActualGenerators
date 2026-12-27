@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -47,6 +48,11 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
                                   CrudeBlastFurnaceBlockEntity machine,
                                   ContainerData data) {
         super(ModMenus.CRUDE_BLAST_FURNACE.get(), containerId, playerInventory, machine, data);
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.TOO_COLD ? "crude" : super.haltWord(why);
     }
 
     @Override

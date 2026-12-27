@@ -50,13 +50,13 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
     @Override
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, EnergyInjectorMenu.NETWORK_BUTTON)) {
-            graphics.renderComponentTooltip(font, List.of(networkText(),
+            Chrome.tooltip(graphics, font, List.of(networkText(),
                     Component.translatable("gui.actualgenerators.link.network.hint").withStyle(ChatFormatting.DARK_GRAY)),
                     mouseX, mouseY);
             return true;
         }
         if (hoveredSlot instanceof EnergyInjectorMenu.LinkUpgradeSlot reachSlot && !reachSlot.hasItem()) {
-            graphics.renderComponentTooltip(font, List.of(reachSlot.hint().getHoverName(),
+            Chrome.tooltip(graphics, font, List.of(reachSlot.hint().getHoverName(),
                     Component.translatable(reachSlot.hint().getDescriptionId() + ".tooltip").withStyle(ChatFormatting.DARK_GRAY)),
                     mouseX, mouseY);
             return true;

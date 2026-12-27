@@ -48,7 +48,7 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
         super.render(graphics, mouseX, mouseY, partialTick);
         List<Component> tooltip = tooltip(mouseX, mouseY);
         if (!tooltip.isEmpty()) {
-            graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+            Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
         }
     }
 

@@ -32,16 +32,16 @@ public class HatchScreen extends MachineScreen<HatchMenu> {
     @Override
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hoveredSlot instanceof HatchMenu.FilterSlot && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
-            graphics.renderComponentTooltip(font, List.of(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.hatch.filter.slot"),
                     Component.translatable("gui.actualgenerators.hatch.filter.slot.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
         }
         if (overControllerLine(mouseX, mouseY)) {
-            graphics.renderTooltip(font, List.of(
-                    menu.controllerName().getVisualOrderText(),
-                    Component.translatable("gui.actualgenerators.hatch.controller.hint").getVisualOrderText()),
+            Chrome.tooltip(graphics, font, List.of(
+                    menu.controllerName(),
+                    Component.translatable("gui.actualgenerators.hatch.controller.hint")),
                     mouseX, mouseY);
             return true;
         }

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
@@ -40,6 +41,11 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
     @Override
     protected int machineSlotCount() {
         return 1;
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_ROOM ? "tank" : super.haltWord(why);
     }
 
     @Override

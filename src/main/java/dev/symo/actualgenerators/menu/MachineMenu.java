@@ -14,10 +14,12 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -512,6 +514,24 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Halt.byOrdinal(data.get(DATA_HALT));
     }
 
+    /** What the player can do about this reason, in one or two sentences: the status line's tooltip. */
+    public MutableComponent haltHelp(Halt why) {
+        String word = haltWord(why);
+        return Component.translatable(why.helpKey() + (word.isEmpty() ? "" : "." + word));
+    }
+
+    /**
+     * The word a reason's sentence goes by where the same reason wants another remedy in this window: empty for the
+     * sentence every machine shares. Gate {@code everyReasonSaysWhatToDo}.
+     */
+    protected String haltWord(Halt why) {
+        return switch (why) {
+            case REDSTONE -> redstoneMode() == RedstoneMode.WITHOUT_SIGNAL ? "without_signal" : "with_signal";
+            case NO_ENERGY_HATCH -> isGenerator() ? "generator" : "";
+            default -> "";
+        };
+    }
+
     /** The number in that reason's line, in a window whose machine has such a reason. */
     protected int haltNumber() {
         return 0;
@@ -735,7 +755,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /** A line of text and the box it has to stay inside. */
-    public record TextLine(MachineLayout.Box box, Component text) {
+    public record TextLine(MachineLayout.Box box, Component text, boolean right) {
+        public TextLine(MachineLayout.Box box, Component text) {
+            this(box, text, false);
+        }
     }
 
     /**
@@ -754,9 +777,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         Halt halt = halt();
         if (halt != Halt.NONE) {
             boxed.add(new TextLine(MachineLayout.status(windowHeight()),
-                    halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR))));
+                    halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR)), true));
         }
         return boxed;
+    }
+
+    /** What the status line says when it is pointed at: the reason, and what to do about it. Empty while it works. */
+    public List<Component> statusTooltip() {
+        Halt halt = halt();
+        return halt == Halt.NONE ? List.of()
+                : List.of(halt.line(haltNumber()), haltHelp(halt).withStyle(ChatFormatting.GRAY));
     }
 
     /**

@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.ChatFormatting;
@@ -100,6 +101,14 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     }
 
     /** No side panel: the controller's own faces move nothing, the hatches in the shell do, each from its own window. */
+    @Override
+    protected String haltWord(Halt why) {
+        return switch (why) {
+            case NO_INPUT, NO_ROOM -> "hatch";
+            default -> super.haltWord(why);
+        };
+    }
+
     @Override
     public boolean hasSideConfig() {
         return false;

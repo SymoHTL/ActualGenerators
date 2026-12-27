@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.menu.GeothermalTapMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
@@ -29,12 +28,12 @@ public class GeothermalTapScreen extends MultiblockScreen<GeothermalTapMenu> {
     }
 
     @Override
-    protected List<FormattedCharSequence> gaugeTooltip() {
+    protected List<Component> gaugeTooltip() {
         int pocket = menu.pocketPermille();
         return List.of(
                 (pocket > 0
                         ? Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10))
-                        : Component.translatable("gui.actualgenerators.pocket.none")).getVisualOrderText(),
-                Component.translatable("gui.actualgenerators.pocket.hint").withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                        : Component.translatable("gui.actualgenerators.pocket.none")),
+                Component.translatable("gui.actualgenerators.pocket.hint").withStyle(ChatFormatting.GRAY));
     }
 }

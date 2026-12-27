@@ -11,7 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
@@ -110,62 +109,61 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
 
     private boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (isOver(mouseX, mouseY, leftPos + TOGGLE_X, topPos + TOGGLE_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.renderTooltip(font, List.of(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("item.actualgenerators.flux_coupler."
                                     + (menu.isActive() ? "on" : "off"))
-                            .withStyle(menu.isActive() ? ChatFormatting.GREEN : ChatFormatting.RED)
-                            .getVisualOrderText(),
+                            .withStyle(menu.isActive() ? ChatFormatting.GREEN : ChatFormatting.RED),
                     Component.translatable("gui.actualgenerators.coupler.toggle")
-                            .withStyle(ChatFormatting.GRAY).getVisualOrderText()), mouseX, mouseY);
+                            .withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return true;
         }
         if (isOver(mouseX, mouseY, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
-            graphics.renderTooltip(font, chargeTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, chargeTooltip(), mouseX, mouseY);
             return true;
         }
         if (isOver(mouseX, mouseY, leftPos + FluxCouplerMenu.DRAIN_ARROW.x(),
                 topPos + FluxCouplerMenu.DRAIN_ARROW.y(), ARROW_WIDTH, ARROW_HEIGHT)) {
-            graphics.renderTooltip(font, drainTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, drainTooltip(), mouseX, mouseY);
             return true;
         }
         Slot upgrade = menu.slots.get(FluxCouplerItem.SLOT_UPGRADE);
         if (isOver(mouseX, mouseY, leftPos + upgrade.x, topPos + upgrade.y, GHOST_SIZE, GHOST_SIZE)) {
-            graphics.renderTooltip(font, upgradeTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, upgradeTooltip(), mouseX, mouseY);
             return true;
         }
         return false;
     }
 
-    private List<FormattedCharSequence> drainTooltip() {
+    private List<Component> drainTooltip() {
         if (menu.slots.get(FluxCouplerItem.SLOT_WORKING).getItem().isEmpty()) {
             return List.of(Component.translatable("gui.actualgenerators.progress.idle")
-                    .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                    .withStyle(ChatFormatting.GRAY));
         }
         return List.of(
                 Component.translatable("gui.actualgenerators.coupler.progress",
-                        Numbers.grouped(Math.round(menu.progress() * 100))).getVisualOrderText(),
+                        Numbers.grouped(Math.round(menu.progress() * 100))),
                 Component.translatable("gui.actualgenerators.coupler.left",
                                 Numbers.grouped(menu.chargeInHand()))
-                        .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                        .withStyle(ChatFormatting.GRAY));
     }
 
-    private List<FormattedCharSequence> chargeTooltip() {
+    private List<Component> chargeTooltip() {
         return List.of(
                 Component.translatable("gui.actualgenerators.energy",
                         Numbers.grouped(menu.chargeHeld()),
-                        Numbers.grouped(menu.chargeCapacity())).getVisualOrderText(),
+                        Numbers.grouped(menu.chargeCapacity())),
                 Component.translatable("gui.actualgenerators.coupler.crystals")
-                        .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                        .withStyle(ChatFormatting.GRAY));
     }
 
-    private List<FormattedCharSequence> upgradeTooltip() {
+    private List<Component> upgradeTooltip() {
         return List.of(
                 Component.translatable("gui.actualgenerators.upgrade.installed",
                                 Numbers.grouped(menu.installedUpgrades()), Numbers.grouped(FluxCouplerMenu.maxUpgrades()))
-                        .withStyle(ChatFormatting.GRAY).getVisualOrderText(),
+                        .withStyle(ChatFormatting.GRAY),
                 Component.translatable("gui.actualgenerators.upgrade.transfer",
                                 Numbers.grouped(menu.ratePerTick()), "")
-                        .withStyle(ChatFormatting.GREEN).getVisualOrderText());
+                        .withStyle(ChatFormatting.GREEN));
     }
 
     private int toggleColour() {

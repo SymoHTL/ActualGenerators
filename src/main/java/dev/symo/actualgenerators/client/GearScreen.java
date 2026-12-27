@@ -13,7 +13,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -35,11 +34,11 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        List<FormattedCharSequence> tooltip = tooltipAt(mouseX, mouseY);
+        List<Component> tooltip = tooltipAt(mouseX, mouseY);
         if (tooltip.isEmpty()) {
             renderTooltip(graphics, mouseX, mouseY);
         } else {
-            graphics.renderTooltip(font, tooltip, mouseX, mouseY);
+            Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
         }
     }
 
@@ -92,14 +91,14 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
                 : ModItems.gearModule(gear.modules().get(slot.getContainerSlot() - 1)).toStack();
     }
 
-    private List<FormattedCharSequence> tooltipAt(int mouseX, int mouseY) {
+    private List<Component> tooltipAt(int mouseX, int mouseY) {
         ItemStack stack = menu.gear();
         if (!(stack.getItem() instanceof Gear gear) || !menu.getCarried().isEmpty()) {
             return List.of();
         }
         if (gear.takesCrystal() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.ENERGY_FILL)) {
-            return List.of(GearPower.saysCharge(stack).getVisualOrderText(),
-                    gear.costs().copy().withStyle(ChatFormatting.GRAY).getVisualOrderText());
+            return List.of(GearPower.saysCharge(stack),
+                    gear.costs().copy().withStyle(ChatFormatting.GRAY));
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
@@ -125,9 +124,9 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
         return List.of();
     }
 
-    private static List<FormattedCharSequence> two(Component fact, String hint) {
-        return List.of(fact.getVisualOrderText(), Component.translatable(hint)
-                .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+    private static List<Component> two(Component fact, String hint) {
+        return List.of(fact, Component.translatable(hint)
+                .withStyle(ChatFormatting.GRAY));
     }
 
     @Override

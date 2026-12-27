@@ -61,7 +61,7 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
         for (int row = 0; row < menu.rows(); row++) {
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, StratumTankMenu.rowBox(row))) {
                 FluidStack fluid = menu.fluidAt(row);
-                graphics.renderComponentTooltip(font, List.of(
+                Chrome.tooltip(graphics, font, List.of(
                         Component.translatable("gui.actualgenerators.stratum_tank.fluid", fluid.getHoverName(),
                                 formatNumber(fluid.getAmount())),
                         Component.translatable("gui.actualgenerators.stratum_tank.fluid.hint").withStyle(ChatFormatting.GRAY)),
@@ -70,7 +70,7 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
             }
         }
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, StratumTankMenu.GAUGE_FILL)) {
-            graphics.renderComponentTooltip(font, List.of(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.stratum_tank.gauge", formatNumber(menu.stored()),
                             formatNumber(menu.capacity())),
                     Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);

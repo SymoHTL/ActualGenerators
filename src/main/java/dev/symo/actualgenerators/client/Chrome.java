@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -221,8 +222,9 @@ final class Chrome {
      * where that does, and past that cut short with an ellipsis. Says whether it was cut, for
      * the tooltip that then carries the whole line.
      */
-    static boolean drawSqueezed(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
-                                Component line, int colour) {
+    static boolean drawSqueezed(GuiGraphics graphics, Font font, int left, int top, MachineMenu.TextLine text, int colour) {
+        Component line = text.text();
+        MachineLayout.Box box = text.box();
         if (line.getString().isEmpty()) {
             return false;
         }
@@ -230,12 +232,12 @@ final class Chrome {
         int y = top + box.y();
         int width = font.width(line);
         if (width <= box.width()) {
-            graphics.drawString(font, line, x, y, colour, false);
+            graphics.drawString(font, line, text.right() ? x + box.width() - width : x, y, colour, false);
             return false;
         }
         if (width * SQUEEZE <= box.width()) {
             graphics.pose().pushPose();
-            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
+            graphics.pose().translate(text.right() ? x + box.width() - width * SQUEEZE : x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
             graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
             graphics.drawString(font, line, 0, 0, colour, false);
             graphics.pose().popPose();
@@ -446,6 +448,14 @@ final class Chrome {
 
     static Component entryName(FilterContents.Entry entry) {
         return entry.pictureName();
+    }
+
+    /** How wide a tooltip of ours grows before a line of it goes on in the next. */
+    private static final int TOOLTIP_WIDTH = 200;
+
+    /** Every tooltip of our windows: as long as it is, no line runs off a small screen. */
+    static void tooltip(GuiGraphics graphics, Font font, List<? extends Component> lines, int mouseX, int mouseY) {
+        graphics.renderTooltip(font, lines.stream().flatMap(line -> font.split(line, TOOLTIP_WIDTH).stream()).toList(), mouseX, mouseY);
     }
 
     /** A tooltip's lines, as the game draws them. */

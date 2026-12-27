@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -45,7 +46,7 @@ public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurn
     @Override
     protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AnnihilationFurnaceMenu.EFFICIENCY_BAR)) {
-            graphics.renderTooltip(font, Chrome.lines(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.furnace.efficiency", Numbers.grouped(percentOf(menu.efficiencyPermille()))),
                     Component.translatable("gui.actualgenerators.furnace.efficiency.parts",
                             Numbers.grouped(percentOf(menu.heatPermille())), Numbers.grouped(percentOf(menu.loadPermille()))),
@@ -54,7 +55,7 @@ public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurn
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.MULTIBLOCK_ROW)) {
             boolean heatLine = mouseY < topPos + MachineLayout.MULTIBLOCK_ROW.y() + 9;
-            graphics.renderTooltip(font, Chrome.lines(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable(heatLine
                             ? "gui.actualgenerators.furnace.heat.hint"
                             : "gui.actualgenerators.furnace.load.hint").withStyle(ChatFormatting.GRAY)),

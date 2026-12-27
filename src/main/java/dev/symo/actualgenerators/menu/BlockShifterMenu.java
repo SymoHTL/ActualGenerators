@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
@@ -53,6 +54,11 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
     @Override
     protected int machineSlotCount() {
         return 1 + BlockShifterBlockEntity.INPUTS + machine.outputHandler().getSlots();
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_INPUT ? "blocks" : super.haltWord(why);
     }
 
     @Override

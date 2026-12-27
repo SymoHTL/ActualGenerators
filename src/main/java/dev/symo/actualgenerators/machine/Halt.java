@@ -93,6 +93,14 @@ public enum Halt {
         return "gui.actualgenerators.halt." + name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /**
+     * The lang key of the sentence that says what to do about it, the status line's tooltip; a window with a sentence
+     * of its own for a reason adds a word to it ({@code MachineMenu.haltHelp}).
+     */
+    public String helpKey() {
+        return key() + ".help";
+    }
+
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
     public MutableComponent line(int number) {
         return Component.translatable(key(), Numbers.sent(number));

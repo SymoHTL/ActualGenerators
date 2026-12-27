@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
@@ -24,10 +23,9 @@ public class HydrostaticGeneratorScreen extends MachineScreen<HydrostaticGenerat
     }
 
     @Override
-    protected List<FormattedCharSequence> gaugeTooltip() {
+    protected List<Component> gaugeTooltip() {
         return List.of(
-                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(menu.column()), Numbers.grouped(menu.maxColumn()))
-                        .getVisualOrderText(),
-                Component.translatable("gui.actualgenerators.depth.hint").getVisualOrderText());
+                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(menu.column()), Numbers.grouped(menu.maxColumn())),
+                Component.translatable("gui.actualgenerators.depth.hint"));
     }
 }

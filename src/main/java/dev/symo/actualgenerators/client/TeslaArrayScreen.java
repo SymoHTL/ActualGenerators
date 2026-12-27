@@ -6,7 +6,6 @@ import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
@@ -62,8 +61,8 @@ public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
     }
 
     @Override
-    protected List<FormattedCharSequence> gaugeTooltip() {
-        return Chrome.lines(
+    protected List<Component> gaugeTooltip() {
+        return List.of(
                 Component.translatable("gui.actualgenerators.tesla.field", Numbers.grouped(percentOf(menu.efficiencyPermille()))),
                 Component.translatable("gui.actualgenerators.tesla.field.hint").withStyle(ChatFormatting.GRAY));
     }
@@ -71,19 +70,19 @@ public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
     @Override
     protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_BUTTON)) {
-            graphics.renderTooltip(font, menu.canSeed()
-                            ? Chrome.lines(seedState(), Component.translatable("gui.actualgenerators.tesla.seed.hint").withStyle(ChatFormatting.GRAY))
-                            : Chrome.lines(seedState()),
+            Chrome.tooltip(graphics, font, menu.canSeed()
+                            ? List.of(seedState(), Component.translatable("gui.actualgenerators.tesla.seed.hint").withStyle(ChatFormatting.GRAY))
+                            : List.of(seedState()),
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON)) {
-            graphics.renderComponentTooltip(font, Chrome.cycleTooltip(
+            Chrome.tooltip(graphics, font, Chrome.cycleTooltip(
                             Component.translatable("gui.actualgenerators.tesla.seed.mode", seedModeName(menu.seedMode())),
                             List.of(SeedMode.values()), menu.seedMode(), TeslaArrayScreen::seedModeName),
                     mouseX, mouseY);
             return true;
         } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.WEATHER_LABEL)) {
-            graphics.renderTooltip(font, Chrome.lines(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.tesla.weather",
                             TeslaArrayMenu.weatherFactor(menu.weatherPermille())),
                     Component.translatable("gui.actualgenerators.tesla.weather.hint").withStyle(ChatFormatting.GRAY)),

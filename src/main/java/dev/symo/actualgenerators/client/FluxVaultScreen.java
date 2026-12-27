@@ -48,7 +48,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     @Override
     protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, FluxVaultMenu.BAR_FILL)) {
-            graphics.renderComponentTooltip(font, List.of(Component.translatable("gui.actualgenerators.energy",
+            Chrome.tooltip(graphics, font, List.of(Component.translatable("gui.actualgenerators.energy",
                     formatNumber(menu.energyStored()), formatNumber(menu.energyCapacity()))), mouseX, mouseY);
             return true;
         }
@@ -57,7 +57,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
                 FluxCrystalItem crystal = ModItems.fluxCrystals().get(kind).get();
                 int[] one = new int[crystals.size()];
                 one[kind] = 1;
-                graphics.renderComponentTooltip(font, List.of(crystals.get(kind).getHoverName(),
+                Chrome.tooltip(graphics, font, List.of(crystals.get(kind).getHoverName(),
                         Component.translatable("gui.actualgenerators.flux_vault.crystal",
                                 formatNumber(Math.round(FluxVaultBlockEntity.crystalWorth(crystal) * FluxVaultBlockEntity.together(menu.crystalCount()))))
                                 .withStyle(ChatFormatting.GRAY)), mouseX, mouseY);

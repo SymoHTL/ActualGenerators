@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -46,7 +47,7 @@ public class CrudeBlastFurnaceScreen extends MultiblockScreen<CrudeBlastFurnaceM
     @Override
     protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, CrudeBlastFurnaceMenu.FLAME)) {
-            graphics.renderTooltip(font, Chrome.lines(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable(Counted.key("gui.actualgenerators.blast.fuel", menu.fuelItems()), Numbers.grouped(menu.fuelItems())),
                     Component.translatable("gui.actualgenerators.blast.draft", Numbers.grouped((menu.draftPermille() + 5) / 10)),
                     Component.translatable("gui.actualgenerators.blast.fuel.hint").withStyle(ChatFormatting.GRAY)),

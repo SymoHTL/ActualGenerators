@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ImpactDynamoMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 
 import java.util.List;
@@ -26,10 +25,10 @@ public class ImpactDynamoScreen extends MachineScreen<ImpactDynamoMenu> {
     }
 
     @Override
-    protected List<FormattedCharSequence> gaugeTooltip() {
+    protected List<Component> gaugeTooltip() {
         return List.of(
                 Component.translatable("gui.actualgenerators.fell",
-                        Numbers.grouped(menu.lastFallDistance()), Numbers.grouped(menu.maxFallDistance())).getVisualOrderText(),
-                Component.translatable("gui.actualgenerators.fell.hint").getVisualOrderText());
+                        Numbers.grouped(menu.lastFallDistance()), Numbers.grouped(menu.maxFallDistance())),
+                Component.translatable("gui.actualgenerators.fell.hint"));
     }
 }

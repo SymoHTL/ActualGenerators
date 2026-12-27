@@ -20,7 +20,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -301,7 +300,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
     }
 
     /** What hovering the gauge explains; asked only of a machine that has one. */
-    protected List<FormattedCharSequence> gaugeTooltip() {
+    protected List<Component> gaugeTooltip() {
         return List.of();
     }
 
@@ -321,14 +320,14 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
     }
 
     /** What the tank holds, and that a container on the cursor fills from it. */
-    protected List<FormattedCharSequence> tankTooltip() {
+    protected List<Component> tankTooltip() {
         FluidStack fluid = menu.tankFluid();
         Component line = fluid.isEmpty()
                 ? Component.translatable("gui.actualgenerators.tank.empty", formatNumber(menu.tankCapacity()))
                 : Component.translatable("gui.actualgenerators.tank", fluid.getHoverName(),
                         formatNumber(fluid.getAmount()), formatNumber(menu.tankCapacity()));
-        return List.of(line.getVisualOrderText(),
-                Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY).getVisualOrderText());
+        return List.of(line,
+                Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY));
     }
 
     /**
@@ -338,47 +337,50 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
      */
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (menu.hasGauge() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.GAUGE_FILL)) {
-            graphics.renderTooltip(font, gaugeTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, gaugeTooltip(), mouseX, mouseY);
             return true;
         }
         MachineMenu.UpgradeSlot upgrade = hoveredUpgradeSlot(mouseX, mouseY);
         if (upgrade != null) {
-            graphics.renderTooltip(font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, upgradeTooltip(upgrade.upgradeType()), mouseX, mouseY);
         } else if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
-            graphics.renderTooltip(font, List.of(
-                    Component.translatable("gui.actualgenerators.upgrades.title").getVisualOrderText(),
+            Chrome.tooltip(graphics, font, List.of(
+                    Component.translatable("gui.actualgenerators.upgrades.title"),
                     Component.translatable("gui.actualgenerators.upgrades.hint")
-                            .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText()), mouseX, mouseY);
+                            .withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
-            graphics.renderTooltip(font, tierTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, tierTooltip(), mouseX, mouseY);
         } else if (menu.hasEnergyBar()
                 && isOver(mouseX, mouseY, leftPos + ENERGY_X, topPos + ENERGY_Y, ENERGY_WIDTH, ENERGY_HEIGHT)) {
-            graphics.renderTooltip(font, energyTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, energyTooltip(), mouseX, mouseY);
         } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
-            graphics.renderTooltip(font, tankTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, tankTooltip(), mouseX, mouseY);
         } else if (menu.hasRamp()
                 && isOver(mouseX, mouseY, leftPos + OVERCLOCK_X, topPos + OVERCLOCK_Y, OVERCLOCK_WIDTH, OVERCLOCK_HEIGHT)) {
-            graphics.renderTooltip(font, rampTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, rampTooltip(), mouseX, mouseY);
         } else if (menu.hasRedstoneButton()
                 && isOver(mouseX, mouseY, leftPos + REDSTONE_BUTTON_X, topPos + REDSTONE_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.renderComponentTooltip(font, Chrome.cycleTooltip(
+            Chrome.tooltip(graphics, font, Chrome.cycleTooltip(
                             Component.translatable("gui.actualgenerators.redstone", Chrome.redstoneName(menu.redstoneMode())),
                             List.of(RedstoneMode.values()), menu.redstoneMode(), Chrome::redstoneName),
                     mouseX, mouseY);
         } else if (menu.hasSideConfig()
                 && isOver(mouseX, mouseY, leftPos + CONFIG_BUTTON_X, topPos + CONFIG_BUTTON_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            graphics.renderTooltip(font, List.of(
-                    Component.translatable("gui.actualgenerators.side_config").getVisualOrderText()), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, List.of(
+                    Component.translatable("gui.actualgenerators.side_config")), mouseX, mouseY);
         } else if (menu.hasModeButton() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.modeButton())) {
-            graphics.renderComponentTooltip(font, modeTooltipLines(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, modeTooltipLines(), mouseX, mouseY);
         } else if (menu.hasProgressArrow()
                 && isOver(mouseX, mouseY, leftPos + ARROW_X, topPos + ARROW_Y, ARROW_WIDTH, ARROW_HEIGHT)) {
-            graphics.renderTooltip(font, progressTooltip(), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, progressTooltip(), mouseX, mouseY);
+        } else if (!menu.statusTooltip().isEmpty()
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.status(menu.windowHeight()))) {
+            Chrome.tooltip(graphics, font, menu.statusTooltip(), mouseX, mouseY);
         } else {
             // A line cut short says the rest here.
             for (ShortenedLine line : shortened) {
                 if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, line.box())) {
-                    graphics.renderTooltip(font, List.of(line.full().getVisualOrderText()), mouseX, mouseY);
+                    Chrome.tooltip(graphics, font, List.of(line.full()), mouseX, mouseY);
                     return true;
                 }
             }
@@ -391,37 +393,36 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
      * What the arrow is actually at. A bar that only fills is a guess; a number is not, and the
      * difference matters when a player is working out whether a machine is stuck or merely slow.
      */
-    protected List<FormattedCharSequence> progressTooltip() {
-        List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.actualgenerators.progress", Numbers.grouped(percent(menu.progress())))
-                .getVisualOrderText());
+    protected List<Component> progressTooltip() {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.actualgenerators.progress", Numbers.grouped(percent(menu.progress()))));
         if (menu.progress() <= 0) {
             lines.add(Component.translatable("gui.actualgenerators.progress.idle")
-                    .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                    .withStyle(ChatFormatting.GRAY));
         }
         if (menu.arrowOpensRecipes() && ModList.get().isLoaded("jei")) {
             lines.add(Component.translatable("gui.actualgenerators.progress.recipes")
-                    .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
+                    .withStyle(ChatFormatting.DARK_GRAY));
         }
         return lines;
     }
 
     /** Stored, capacity, and what the machine is doing to that number right now. */
-    private List<FormattedCharSequence> energyTooltip() {
-        List<FormattedCharSequence> lines = new ArrayList<>();
+    private List<Component> energyTooltip() {
+        List<Component> lines = new ArrayList<>();
         lines.add(Component.translatable("gui.actualgenerators.energy",
-                formatNumber(menu.energyStored()), formatNumber(menu.energyCapacity())).getVisualOrderText());
+                formatNumber(menu.energyStored()), formatNumber(menu.energyCapacity())));
 
         int rate = menu.energyRate();
         if (rate > 0) {
             lines.add(Component.translatable("gui.actualgenerators.rate.generating", formatNumber(rate))
-                    .withStyle(ChatFormatting.GREEN).getVisualOrderText());
+                    .withStyle(ChatFormatting.GREEN));
         } else if (rate < 0) {
             lines.add(Component.translatable("gui.actualgenerators.rate.consuming", formatNumber(-rate))
-                    .withStyle(ChatFormatting.RED).getVisualOrderText());
+                    .withStyle(ChatFormatting.RED));
         } else {
             lines.add(Component.translatable("gui.actualgenerators.rate.idle")
-                    .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                    .withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -430,20 +431,20 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
      * The ramp, read out. A machine that burns fuel is overclocking past its rating; one the world
      * pays is warming up towards it, so the same bar has to say two different things.
      */
-    private List<FormattedCharSequence> rampTooltip() {
+    private List<Component> rampTooltip() {
         boolean warmup = menu.usesWarmupRamp();
         String key = warmup ? "warmup" : "overclock";
         double progress = menu.overclockProgress();
 
-        List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.actualgenerators." + key, Numbers.grouped(percent(progress))).getVisualOrderText());
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.actualgenerators." + key, Numbers.grouped(percent(progress))));
         if (warmup) {
             lines.add(Component.translatable("gui.actualgenerators.warmup.output",
                             Numbers.grouped(percent(menu.tuning().warmupMultiplier(progress))))
-                    .withStyle(ChatFormatting.GREEN).getVisualOrderText());
+                    .withStyle(ChatFormatting.GREEN));
         }
         lines.add(Component.translatable("gui.actualgenerators." + key + ".hint")
-                .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                .withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
@@ -454,16 +455,16 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
      * <p>The point is that nobody should have to guess or go and read a wiki: the slot itself says
      * what is installed, what it is worth in the machine's own numbers, and what the next one buys.
      */
-    private List<FormattedCharSequence> upgradeTooltip(UpgradeType type) {
+    private List<Component> upgradeTooltip(UpgradeType type) {
         int installed = menu.installedUpgrades(type);
         int max = menu.maxUpgrades(type);
 
-        List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(ModItems.upgradeItem(type).toStack().getHoverName().getVisualOrderText());
+        List<Component> lines = new ArrayList<>();
+        lines.add(ModItems.upgradeItem(type).toStack().getHoverName());
         lines.add(Component.translatable("gui.actualgenerators.upgrade.installed", Numbers.grouped(installed), Numbers.grouped(max))
-                .withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                .withStyle(ChatFormatting.GRAY));
         for (Component effect : upgradeEffects(type, installed, max)) {
-            lines.add(effect.getVisualOrderText());
+            lines.add(effect);
         }
         return lines;
     }
@@ -590,10 +591,10 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
 
     /** The panel's heading and every row's lines, each in the box the menu gave it. */
     private void renderUpgradeRows(GuiGraphics graphics) {
-        drawInBox(graphics, MachineLayout.upgradeTitle(), Component.translatable("gui.actualgenerators.upgrades.title"));
+        drawInBox(graphics, new MachineMenu.TextLine(MachineLayout.upgradeTitle(), Component.translatable("gui.actualgenerators.upgrades.title")));
         for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
             for (MachineMenu.TextLine line : row.lines()) {
-                drawInBox(graphics, line.box(), line.text());
+                drawInBox(graphics, line);
             }
         }
     }
@@ -641,13 +642,13 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
     protected void renderReadoutLines(GuiGraphics graphics) {
         shortened.clear();
         for (MachineMenu.TextLine line : menu.textLines()) {
-            drawInBox(graphics, line.box(), line.text());
+            drawInBox(graphics, line);
         }
     }
 
-    private void drawInBox(GuiGraphics graphics, MachineLayout.Box box, Component line) {
-        if (Chrome.drawSqueezed(graphics, font, leftPos, topPos, box, line, READOUT_COLOUR)) {
-            shortened.add(new ShortenedLine(box, line));
+    private void drawInBox(GuiGraphics graphics, MachineMenu.TextLine line) {
+        if (Chrome.drawSqueezed(graphics, font, leftPos, topPos, line, READOUT_COLOUR)) {
+            shortened.add(new ShortenedLine(line.box(), line.text()));
         }
     }
 
@@ -687,15 +688,15 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
     }
 
     /** The tier and its two numbers, both green: a tier only ever buys, there is no price line. */
-    private List<FormattedCharSequence> tierTooltip() {
+    private List<Component> tierTooltip() {
         MachineTier tier = menu.tier();
-        List<FormattedCharSequence> lines = new ArrayList<>();
-        lines.add(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()).getVisualOrderText());
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("gui.actualgenerators.tier.slot", tier.displayName()));
         for (Component effect : menu.tierEffects(tier)) {
-            lines.add(effect.copy().withStyle(ChatFormatting.GREEN).getVisualOrderText());
+            lines.add(effect.copy().withStyle(ChatFormatting.GREEN));
         }
         lines.add(Component.translatable("gui.actualgenerators.tier.hint")
-                .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
+                .withStyle(ChatFormatting.DARK_GRAY));
         return lines;
     }
 
@@ -834,7 +835,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
                 if (!neighbour.isEmpty()) {
                     lines.add(1, neighbour.getHoverName().copy().withStyle(ChatFormatting.GRAY));
                 }
-                graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+                Chrome.tooltip(graphics, font, lines, mouseX, mouseY);
             }
         }
 
@@ -865,18 +866,18 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
 
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, button)) {
                 graphics.fill(buttonX + 1, buttonY + 1, right - 1, bottom - 1, 0x40FFFFFF);
-                graphics.renderTooltip(font, autoTooltip(push, on), mouseX, mouseY);
+                Chrome.tooltip(graphics, font, autoTooltip(push, on), mouseX, mouseY);
             }
         }
     }
 
-    private List<FormattedCharSequence> autoTooltip(boolean push, boolean on) {
+    private List<Component> autoTooltip(boolean push, boolean on) {
         Component state = Component.translatable("gui.actualgenerators.auto." + (on ? "on" : "off"));
         return List.of(
                 Component.translatable("gui.actualgenerators.auto." + (push ? "out" : "in"), state)
-                        .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY).getVisualOrderText(),
+                        .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY),
                 Component.translatable("gui.actualgenerators.auto.hint")
-                        .withStyle(ChatFormatting.DARK_GRAY).getVisualOrderText());
+                        .withStyle(ChatFormatting.DARK_GRAY));
     }
 
     private static final int INPUT_COLOUR = 0xFF3E9BD8;

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
@@ -52,6 +53,11 @@ public class CrystalChargerMenu extends InOutMachineMenu<CrystalChargerBlockEnti
             return true;
         }
         return super.clickMenuButton(player, id);
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_INPUT ? isDischarging() ? "empty" : "full" : super.haltWord(why);
     }
 
     @Override

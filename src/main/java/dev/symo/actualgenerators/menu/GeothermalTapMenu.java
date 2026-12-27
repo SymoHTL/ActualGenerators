@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
 import net.minecraft.network.chat.Component;
@@ -55,6 +56,11 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
     @Override
     public boolean hasRamp() {
         return machine.isFormed();
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_HEAT ? "depth" : super.haltWord(why);
     }
 
     @Override

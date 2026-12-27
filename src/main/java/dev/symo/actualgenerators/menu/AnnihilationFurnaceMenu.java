@@ -66,6 +66,11 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     }
 
     @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_HEAT ? "floor" : super.haltWord(why);
+    }
+
+    @Override
     protected Block machineBlock() {
         return ModBlocks.ANNIHILATION_FURNACE.get();
     }

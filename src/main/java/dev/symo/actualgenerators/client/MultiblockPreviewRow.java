@@ -172,7 +172,7 @@ final class MultiblockPreviewRow {
         if (!formed || menu.rebuildWanted()) {
             lines.addAll(needLines());
         }
-        graphics.renderTooltip(Minecraft.getInstance().font, Chrome.lines(lines.toArray(new Component[0])),
+        Chrome.tooltip(graphics, Minecraft.getInstance().font, lines,
                 mouseX, mouseY);
         return true;
     }
@@ -310,7 +310,7 @@ final class MultiblockPreviewRow {
         int top = screen.getGuiTop();
         Font font = Minecraft.getInstance().font;
         if (Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.PREVIEW_BUTTON)) {
-            graphics.renderTooltip(font, Chrome.lines(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.multiblock.preview"),
                     Component.translatable("gui.actualgenerators.multiblock.preview.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
@@ -318,7 +318,7 @@ final class MultiblockPreviewRow {
         }
         for (Extent extent : menu.sliders()) {
             if (Chrome.isOver(mouseX, mouseY, left, top, stepperBox(extent))) {
-                graphics.renderTooltip(font, Chrome.lines(
+                Chrome.tooltip(graphics, font, List.of(
                         Component.translatable("gui.actualgenerators.multiblock." + extent.name().toLowerCase(Locale.ROOT),
                                 Numbers.grouped(menu.previewSize(extent)), Numbers.grouped(menu.sliderMin(extent)), Numbers.grouped(menu.sliderMax(extent))),
                         Component.translatable("gui.actualgenerators.multiblock.stepper.hint",
@@ -333,7 +333,7 @@ final class MultiblockPreviewRow {
             if (canRebuild()) {
                 said.addAll(needLines());
             }
-            graphics.renderTooltip(font, Chrome.lines(said.toArray(new Component[0])), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, said, mouseX, mouseY);
             return true;
         }
         return resizing();
