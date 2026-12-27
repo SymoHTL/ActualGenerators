@@ -30,7 +30,8 @@ with the network's name; each network's centre is drawn too, with a line from it
 the centre a globe of lines marks the sphere a pad has to stand inside, with the reach written at
 the top; the world hides it, so inside a base it stays out of the way. A network that reaches its
 whole dimension has no globe. **Crouch and use** the tool to choose what it draws: pads, centres and lines, the reach,
-and whether the first two show through walls.
+and whether the first two show through walls. **Use** it in the air, with no block in reach, and the
+**statistics** of the network it last picked open, from anywhere.
 
 Under a pad's network name the tool draws small triangles for what that pad does, a column a
 channel in the channel's colour: up for sending, down for receiving. They are dim while the pad is
@@ -141,3 +142,24 @@ Click a pad or injector line and the block flashes red in the world for seven an
 hand or not. The button at the end of a pad's line opens that pad's own window from where you stand: the pad has to
 be loaded and in your dimension, and a claim that keeps you from the pad keeps you from its window. The network's line in that
 window leads back to the overview.
+
+## Statistics
+
+What a network moved over time: the last minute, ten minutes, hour or ten hours, picked at the top. The
+tab on the side of an Energy Injector's window and of every pad's opens it, and so does the Linking Tool used in
+the air. An injector that is on no network shows its own FE.
+
+- **Items**, **Fluids** and **Chemicals** (with Mekanism) list every thing that moved, the busiest first, each
+  with its rate per tick. **Energy** has what came in on the left and what went out on the right, each with the
+  pads and injectors it went through; FE a pad brings to the network's own injector has come in and is still there.
+- Click a row to draw its line, up to four at once; a fifth takes the place of the first. Until you
+  click, the busiest three are drawn. Point at the graph and every row shows what it was at that moment.
+- **Pads** has the pads that move most on the left, and on the right those that stand still, with the reason: out
+  of reach, nobody takes it, held by redstone, nothing to send and so on. What you have to see to comes first.
+
+Counting starts when somebody opens the window and ends two seconds after the last one closes it, so a network
+nobody looks at pays nothing for it. On a server where `alwaysCount` is on in the config, everything is counted all
+the time and the window opens with what went before. A restart begins anew. A network names 64 items, 64 fluids and 64
+chemicals; what moves less than those is one row, "Others".
+
+The [stores](stores.md) have the same window for what goes in and out of them.

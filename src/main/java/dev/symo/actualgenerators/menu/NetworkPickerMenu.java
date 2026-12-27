@@ -598,19 +598,24 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
     /** The choice is made: back to the block's window if that is where this came from, else closed. */
     private void finish(Player player) {
         if (returnToBlock && player instanceof ServerPlayer serverPlayer) {
-            PadFace pad = place.pad(player.level());
-            if (pad != null) {
-                serverPlayer.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()),
-                        buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
-                return;
-            }
-            EnergyInjectorBlockEntity injector = place.injector(player.level());
-            if (injector != null) {
-                serverPlayer.openMenu(injector);
-                return;
-            }
+            reopen(serverPlayer, place);
+        } else {
+            player.closeContainer();
         }
-        player.closeContainer();
+    }
+
+    /** The window of the pad or the injector another one was opened from; closes that one where neither is there or theirs any more. */
+    static void reopen(ServerPlayer player, LinkedPlace place) {
+        PadFace pad = place.pad(player.level());
+        EnergyInjectorBlockEntity injector = place.injector(player.level());
+        if (pad == null && injector == null || !LinkNetworkManager.admits(player, place.network(player.level()))) {
+            player.closeContainer();
+        } else if (pad != null) {
+            player.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()),
+                    buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
+        } else {
+            player.openMenu(injector);
+        }
     }
 
     /**

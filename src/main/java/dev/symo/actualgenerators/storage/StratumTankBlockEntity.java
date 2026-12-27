@@ -2,12 +2,16 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.stats.Book;
+import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Subject;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,7 +46,13 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     private static final int SHOW_EVERY = 10;
 
     private final LayeredTank tank = new LayeredTank(this::tankCapacity,
-            () -> ServerConfig.valueOr(ServerConfig.TANK_FLUIDS, 8), this::fluidsChanged);
+            () -> ServerConfig.valueOr(ServerConfig.TANK_FLUIDS, 8), this::fluidsChanged, this::moved);
+
+    /** The lines the last fluid in and the last one out were written on. */
+    @NotSaved("statistics are never saved")
+    private @Nullable Book.Line<FluidStack> lastIn;
+    @NotSaved("statistics are never saved")
+    private @Nullable Book.Line<FluidStack> lastOut;
 
     @NotSaved("looked at again by the first validation after a load")
     private boolean hasGlass;
@@ -80,6 +90,30 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     public static int capacityOf(int blocksInside) {
         long buckets = (long) blocksInside * ServerConfig.valueOr(ServerConfig.TANK_BUCKETS_PER_BLOCK, 256);
         return (int) Math.min(Integer.MAX_VALUE, buckets * MB_PER_BUCKET);
+    }
+
+    /** So much of a fluid went in, or with less than nought out. */
+    private void moved(FluidStack fluid, int amount) {
+        Ledger ledger = counting().open(this);
+        if (ledger == null) {
+            return;
+        }
+        if (amount > 0) {
+            lastIn = ledger.book(Subject.FLUIDS_IN).add(lastIn, fluid, -1, amount);
+        } else {
+            lastOut = ledger.book(Subject.FLUIDS_OUT).add(lastOut, fluid, -1, -(long) amount);
+        }
+        ledger.holds(held());
+    }
+
+    @Override
+    public TransferKind counts() {
+        return TransferKind.FLUID;
+    }
+
+    @Override
+    public long held() {
+        return tank.stored();
     }
 
     private void fluidsChanged() {

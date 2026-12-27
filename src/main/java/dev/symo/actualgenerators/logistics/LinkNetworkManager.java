@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.stats.Counting;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -237,8 +238,8 @@ public class LinkNetworkManager extends SavedData {
         private long woken;
         /** Whether any pad put a redstone level out last pass, so a pass that finds none still clears them. */
         private boolean signalling;
-        /** What it moves, second by second, while somebody has its overview open; null otherwise, and never saved. */
-        private @Nullable NetworkTraffic traffic;
+        /** What it moves, written down while somebody looks and never saved. */
+        private final Counting<NetworkLedger> counting = new Counting<>(NetworkLedger::new);
 
         Network(UUID id) {
             this.id = id;
@@ -522,31 +523,22 @@ public class LinkNetworkManager extends SavedData {
     /** What the network's loaded injectors hold between them: nothing but energy and redstone moves without any. */
     public long power(@Nullable UUID id) {
         Network network = of(id);
-        return network == null ? 0 : new PowerBank(loadedInjectors(network)).available();
+        return network == null ? 0 : new PowerBank(loadedInjectors(network), null).available();
     }
 
     /**
-     * What the network moves, written down from now on for as long as somebody keeps asking: an
-     * open overview asks every tick, and two seconds after the last one did it is forgotten.
-     * Null for a network that is not there.
+     * What the network moves, written down from now on for as long as somebody keeps asking: an open
+     * window asks every tick ({@link Counting}). Null for a network that is not there.
      */
-    public @Nullable NetworkTraffic watch(@Nullable UUID id) {
+    public @Nullable NetworkLedger watch(@Nullable UUID id) {
         Network network = of(id);
-        if (network == null || server == null) {
-            return null;
-        }
-        long time = server.overworld().getGameTime();
-        if (network.traffic == null) {
-            network.traffic = new NetworkTraffic(time);
-        }
-        network.traffic.want(time);
-        return network.traffic;
+        return network == null || server == null ? null : network.counting.watch(server.overworld().getGameTime());
     }
 
     /** Where a move over the network is written down, or null while nobody watches. */
-    @Nullable NetworkTraffic traffic(@Nullable UUID id) {
+    @Nullable NetworkLedger ledger(@Nullable UUID id) {
         Network network = of(id);
-        return network == null ? null : network.traffic;
+        return network == null || server == null ? null : network.counting.open(server.overworld().getGameTime());
     }
 
     // ------------------------------------------------------------------ whose it is
@@ -1620,9 +1612,6 @@ public class LinkNetworkManager extends SavedData {
             if (network.settleAt != 0 && time >= network.settleAt) {
                 recenter(network);
             }
-            if (network.traffic != null && !network.traffic.tick(time)) {
-                network.traffic = null;
-            }
             if (time < network.nextPassAt) {
                 continue;
             }
@@ -1671,7 +1660,8 @@ public class LinkNetworkManager extends SavedData {
         if (pads.size() < 2) {
             return false;
         }
-        PowerBank power = new PowerBank(loadedInjectors(network));
+        NetworkLedger ledger = network.counting.open(time);
+        PowerBank power = new PowerBank(loadedInjectors(network), ledger);
         // Items, fluids and chemicals pay the injectors; energy moves free, so a network whose injectors
         // are flat still carries energy.
         boolean paid = power.available() > 0;
@@ -1702,7 +1692,7 @@ public class LinkNetworkManager extends SavedData {
                         List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true, false);
                         if (!receivers.isEmpty()
                                 && LinkTransfer.run(kind, channel, distribution, sender, receivers, power,
-                                        network.traffic)) {
+                                        ledger)) {
                             moved = true;
                         } else {
                             link.movedNothing(quietUntil, network.woken);
@@ -1967,6 +1957,19 @@ public class LinkNetworkManager extends SavedData {
         return receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), !simulate, true);
     }
 
+    /** Whether any pad sends on a channel by itself right now. */
+    boolean sends(@Nullable UUID id, int channel, TransferKind kind) {
+        Network network = of(id);
+        return network != null && !sendersFor(network, channel, kind, loadedPads(network)).isEmpty();
+    }
+
+    /** Who a pad's next send would try, for looking at: no turn is taken. */
+    List<PadFace> receiversSeenFrom(PadFace sender, int channel, TransferKind kind) {
+        Network network = of(sender.networkId());
+        return network == null ? List.of()
+                : receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), false, false);
+    }
+
     /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
     private static List<PadFace> sendersFor(Network network, int channel, TransferKind kind, List<PadFace> pads) {
         int slot = channel * TransferKind.all().length + kind.ordinal();
@@ -2217,10 +2220,12 @@ public class LinkNetworkManager extends SavedData {
      */
     public static final class PowerBank {
         private final List<EnergyInjectorBlockEntity> injectors;
+        private final @Nullable NetworkLedger ledger;
         private long available;
 
-        PowerBank(List<EnergyInjectorBlockEntity> injectors) {
+        PowerBank(List<EnergyInjectorBlockEntity> injectors, @Nullable NetworkLedger ledger) {
             this.injectors = injectors;
+            this.ledger = ledger;
             long pooled = 0;
             for (EnergyInjectorBlockEntity injector : injectors) {
                 pooled += injector.energyStorage().stored();
@@ -2262,6 +2267,9 @@ public class LinkNetworkManager extends SavedData {
                 long took = injector.energyStorage().consume(left);
                 // The injector's window says what it paid a tick over the last second.
                 injector.paid(took);
+                if (ledger != null) {
+                    ledger.injectorPaid(injector, took);
+                }
                 left -= took;
             }
         }

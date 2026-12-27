@@ -315,6 +315,9 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (HAS_GUIDE) {
             bayTab(graphics, LogicPadMenu.GUIDE_TAB, Icons.GUIDE, 0, mouseX, mouseY);
         }
+        if (menu.isLinked()) {
+            bayTab(graphics, LogicPadMenu.STATISTICS_TAB, Icons.STATISTICS, 0, mouseX, mouseY);
+        }
     }
 
     private void bayTab(GuiGraphics graphics, MachineLayout.Box tab, Icons.Icon icon, int fill, int mouseX, int mouseY) {
@@ -783,6 +786,9 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (HAS_GUIDE && over(mouseX, mouseY, LogicPadMenu.GUIDE_TAB)) {
             return List.of(Component.translatable("gui.actualgenerators.link.guide"), hint("gui.actualgenerators.link.guide.hint"));
         }
+        if (menu.isLinked() && over(mouseX, mouseY, LogicPadMenu.STATISTICS_TAB)) {
+            return StatisticsScreen.tabTooltip();
+        }
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             if (over(mouseX, mouseY, LogicPadMenu.channelCell(channel))) {
                 return channelTooltip(channel);
@@ -1128,6 +1134,10 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
             if (minecraft != null && minecraft.player != null) {
                 dev.symo.actualgenerators.compat.guideme.GuideCompat.open(minecraft.player, LogicPadMenu.GUIDE_PAGE);
             }
+            return true;
+        }
+        if (menu.isLinked() && over(mouseX, mouseY, LogicPadMenu.STATISTICS_TAB)) {
+            press(LogicPadMenu.BUTTON_STATISTICS);
             return true;
         }
         if (over(mouseX, mouseY, LogicPadMenu.RESET_TAB)) {

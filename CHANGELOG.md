@@ -102,6 +102,11 @@ guide is in English.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
   and by thing, with a chart of the last two minutes; every pad, with a search and a button that
   opens the pad's window from where you stand; and what every injector pays.
+- **Statistics** over the last minute, ten minutes, hour or ten hours: every item, fluid and chemical a
+  network moves with its rate and up to four of them on a graph, the FE that comes in and goes out and
+  where, which pads do most, and which stand still and why. A tab on the Energy Injector and on every
+  pad opens them, or the Linking Tool used in the air, and the three stores have their own. They count
+  only while a window is open; a server setting makes them count all the time.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.

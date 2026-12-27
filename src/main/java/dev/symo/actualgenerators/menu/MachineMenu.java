@@ -15,11 +15,13 @@ import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.ChatFormatting;
+import dev.symo.actualgenerators.stats.CountedBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -96,6 +98,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int BUTTON_TANK = 2;
     /** The redstone mode one back: a right click on the button {@link #BUTTON_CYCLE_REDSTONE} is a left click on. */
     public static final int BUTTON_CYCLE_REDSTONE_BACK = 3;
+    /** Opens what went through the block over time, where it is one that counts ({@link #hasStatistics}). */
+    public static final int BUTTON_STATISTICS = 4;
     /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}: the face's mode one on. See {@link #sideButton}. */
     public static final int BUTTON_SIDES_START = 100;
     /** The same faces, the mode one back: a right click. */
@@ -209,7 +213,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * top of the bay in the rest.
      */
     public MachineLayout.Box sidePanel() {
-        return upgradeSlotCount + tierSlotCount > 0 ? MachineLayout.SIDE_PANEL_UNDER_TAB : MachineLayout.SIDE_PANEL;
+        return hasStatistics() ? MachineLayout.SIDE_PANEL_UNDER_TWO_TABS
+                : upgradeSlotCount + tierSlotCount > 0 ? MachineLayout.SIDE_PANEL_UNDER_TAB : MachineLayout.SIDE_PANEL;
     }
 
     /** The upgrade panel as this window draws it: a row for the tier and one for every upgrade it takes. */
@@ -859,6 +864,21 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return List.of();
     }
 
+    /** Whether the statistics tab hangs off the window: its block counts what goes through it. */
+    public boolean hasStatistics() {
+        return machine instanceof CountedBlock;
+    }
+
+    /** Where it hangs: under the upgrade tab. */
+    public MachineLayout.Box statisticsTab() {
+        return MachineLayout.STATISTICS_TAB;
+    }
+
+    /** What the statistics tab opens: the block's own. */
+    protected void openStatistics(ServerPlayer player) {
+        StatisticsMenu.openBlock(player, machine);
+    }
+
     /** How far through the current operation, 0 to 1. Zero for machines with no operation. */
     public double progress() {
         return 0;
@@ -961,6 +981,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         if (id == BUTTON_TANK) {
             IFluidHandler tank = machine.fluidsForSide(null);
             return hasTank() && tank != null && moveFluidThroughCursor(player, tank, tank);
+        }
+        if (id == BUTTON_STATISTICS) {
+            if (!hasStatistics() || !(player instanceof ServerPlayer serverPlayer)) {
+                return false;
+            }
+            openStatistics(serverPlayer);
+            return true;
         }
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;

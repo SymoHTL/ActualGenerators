@@ -150,6 +150,9 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             Chrome.bayTab(graphics, leftPos, topPos, MachineLayout.UPGRADE_TAB, Icons.UPGRADE, menu.upgradesOpen(), menu.accent(),
                     Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB));
         }
+        if (menu.hasStatistics()) {
+            Chrome.bayTab(graphics, leftPos, topPos, menu.statisticsTab(), Icons.STATISTICS, false, menu.accent(), overStatistics(mouseX, mouseY));
+        }
         if (isUpgradePanelOpen()) {
             renderUpgradePanel(graphics);
         }
@@ -259,6 +262,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
                     Component.translatable("gui.actualgenerators.upgrades.title"),
                     Component.translatable("gui.actualgenerators.upgrades.hint")
                             .withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
+        } else if (overStatistics(mouseX, mouseY)) {
+            Chrome.tooltip(graphics, font, StatisticsScreen.tabTooltip(), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
             Chrome.tooltip(graphics, font, tierTooltip(), mouseX, mouseY);
         } else if (menu.hasEnergyBar()
@@ -766,12 +771,15 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
 
     /**
      * A click beside the window is a throw in vanilla, whatever is drawn there: not on the
-     * upgrade tab, the upgrade panel or the side panel, where a stack on the cursor would land
-     * on the floor for a click that missed a slot by a pixel.
+     * upgrade tab, the statistics tab, the upgrade panel or the side panel, where a stack on the
+     * cursor would land on the floor for a click that missed a slot by a pixel.
      */
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
         if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
+            return false;
+        }
+        if (overStatistics(mouseX, mouseY)) {
             return false;
         }
         if (isUpgradePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.upgradePanel().grow(1))) {
@@ -783,8 +791,16 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
         return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
     }
 
+    private boolean overStatistics(double mouseX, double mouseY) {
+        return menu.hasStatistics() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.statisticsTab());
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (overStatistics(mouseX, mouseY)) {
+            pressButton(MachineMenu.BUTTON_STATISTICS);
+            return true;
+        }
         if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
             // The panel is this screen's own: nothing is sent, and the next window opens the same way.
             upgradesRemembered = !menu.upgradesOpen();

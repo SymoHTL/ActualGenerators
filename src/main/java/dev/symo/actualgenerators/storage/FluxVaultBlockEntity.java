@@ -6,12 +6,15 @@ import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.menu.FluxVaultMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Subject;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -51,7 +54,6 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
     /** What went in less what left, a count a tick: the figure its window shows. */
     @NotSaved("a reading of the last tick: counted again from the first FE after a load")
     private final EnergyMeter passed = new EnergyMeter();
-    @NotSaved("the charge as the last change left it, which a load sets again: what the next change is measured from")
     private long countedEnergy;
     @NotSaved("true only while the racks hand their crystals' charge over")
     private boolean takingOver;
@@ -189,7 +191,22 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         // A load sets the charge before the block has a level: that is no FE passing.
         if (level != null && !level.isClientSide && !takingOver) {
             passed.add(level.getGameTime(), moved);
+            Ledger ledger = counting().open(this);
+            if (ledger != null) {
+                ledger.book(moved > 0 ? Subject.ENERGY_IN : Subject.ENERGY_OUT).add(Math.abs(moved));
+                ledger.holds(stored);
+            }
         }
+    }
+
+    @Override
+    public TransferKind counts() {
+        return TransferKind.ENERGY;
+    }
+
+    @Override
+    public long held() {
+        return energy.stored();
     }
 
     // ------------------------------------------------------------------ window, item, save
@@ -236,5 +253,6 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         int[] saved = tag.getIntArray(KEY_CRYSTALS);
         crystals = java.util.Arrays.copyOf(saved, ModItems.fluxCrystals().size());
         super.loadAdditional(tag, registries);
+        countedEnergy = energy.stored();
     }
 }

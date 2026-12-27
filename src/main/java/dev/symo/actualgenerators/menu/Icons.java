@@ -667,6 +667,22 @@ public final class Icons {
             "+++++++++++++",
             ".............");
 
+    /** A vessel that is half full: what there is, and not what goes by. */
+    public static final Icon STORED = new Icon("a vessel that is half full",
+            ".............",
+            ".#.........#.",
+            ".#.........#.",
+            ".#.........#.",
+            ".#.........#.",
+            ".#+++++++++#.",
+            ".#+++++++++#.",
+            ".#+++++++++#.",
+            ".#+++++++++#.",
+            ".#+++++++++#.",
+            ".#+++++++++#.",
+            ".###########.",
+            ".............");
+
     /** A chest: items. */
     public static final Icon ITEM = new Icon("a chest",
             ".............",

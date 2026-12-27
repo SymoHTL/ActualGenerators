@@ -3,8 +3,8 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
@@ -161,7 +161,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
 
     /** The channel a row of the Live tab stands for: the whole network first. */
     private int channelAt(int line) {
-        return line == 0 ? NetworkTraffic.EVERY_CHANNEL : channels.get(line - 1).channel();
+        return line == 0 ? NetworkLedger.EVERY_CHANNEL : channels.get(line - 1).channel();
     }
 
     private NetworkOverview.@Nullable Pad padAt(int line) {
@@ -271,7 +271,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             Chrome.swatch(graphics, column, y + 1, 1, chart.height() - 2, WindowColours.CHART_PICKED);
         }
         if (peak > 0) {
-            draw(graphics, OverviewWindowText.peak(menu.kind(), peak / (double) NetworkTraffic.SECOND));
+            draw(graphics, OverviewWindowText.peak(menu.kind(), peak / (double) NetworkLedger.SECOND));
         }
     }
 
@@ -294,7 +294,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             MachineLayout.Box box = NetworkOverviewMenu.channel(row);
             boolean picked = channel == menu.channel();
             Chrome.choice(graphics, left, top, box, picked, mouseX, mouseY);
-            if (channel != NetworkTraffic.EVERY_CHANNEL) {
+            if (channel != NetworkLedger.EVERY_CHANNEL) {
                 Chrome.swatch(graphics, left + box.x() + 3, top + box.y() + 3, 6, 6, Chrome.channelColour(channel));
             }
             draw(graphics, OverviewWindowText.channelName(row, channel, line == 0 ? "" : channels.get(line - 1).name()));
@@ -406,7 +406,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         }
         int ago = secondUnder(mouseX, mouseY);
         if (ago >= 0) {
-            Component rate = OverviewWindowText.rateText(menu.kind(), columns[ago] / (double) NetworkTraffic.SECOND);
+            Component rate = OverviewWindowText.rateText(menu.kind(), columns[ago] / (double) NetworkLedger.SECOND);
             return List.of(ago == 0 ? tr("chart.now", rate) : tr("chart.ago", Numbers.grouped(ago), rate));
         }
         for (int row = 0; row < channelRows() && at(row) >= 0; row++) {

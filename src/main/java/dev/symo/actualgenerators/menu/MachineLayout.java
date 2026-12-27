@@ -85,6 +85,9 @@ public final class MachineLayout {
     }
 
     /** The line a window's name stands on, and the block's own picture at its start. */
+    /** The header of a window as wide as a pad's, which has keys in it, and the first place in it: the picture of the window, or the key that leads back. */
+    public static final int WIDE_HEADER_HEIGHT = 19;
+    public static final Box WIDE_HEADER_PICTURE = new Box("header picture", 6, 4, 16, 16);
     public static final int HEADER_HEIGHT = 16;
     public static final Box HEADER_PICTURE = new Box("header picture", 6, 3, 16, 16);
     /** The glass a machine's own things stand on, and the glass under the player's slots. */
@@ -257,6 +260,9 @@ public final class MachineLayout {
     /** Off the right edge, under the upgrade tab: opens the area a world machine works in; its side panel stands under it. */
     public static final Box AREA_TAB = new Box("area tab", WIDTH, 30, BAY_WIDTH, 22);
     public static final Box SIDE_PANEL_UNDER_TWO_TABS = SIDE_PANEL_UNDER_TAB.down(24);
+    /** The tab that opens a block's statistics, last in the bay: under the upgrade tab, or under the Build tab where there is one. */
+    public static final Box STATISTICS_TAB = new Box("statistics tab", WIDTH, BUILD_TAB.y(), BAY_WIDTH, 22);
+    public static final Box STATISTICS_TAB_UNDER_TWO = STATISTICS_TAB.down(24);
 
     /**
      * Everything every machine window draws, whatever machine it belongs to; a window with no

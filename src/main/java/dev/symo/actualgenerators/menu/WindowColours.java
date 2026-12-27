@@ -41,6 +41,11 @@ public final class WindowColours {
     /** Behind a chart's columns, and the light on the one under the mouse. */
     public static final int CHART = 0xFF0C0E12;
     public static final int CHART_PICKED = 0x80FFFFFF;
+    /** The lines across a chart, and the one that stands under the mouse. */
+    public static final int CHART_GRID = 0xFF1B222A;
+    public static final int CHART_POINTER = 0xA07C8899;
+    /** A row of a list that has a chart over it: a row's own line lights up in its line's colour. */
+    public static final int CHART_ROW = 0xFF1B2028;
     /** What is typed into, a row in trouble, the plate behind a picture: whatever colour stands on it reads. */
     public static final int WELL = 0xFF0C0E12;
     /** What a box to type in says while it is empty. */
@@ -115,6 +120,9 @@ public final class WindowColours {
     public static final int INK_UNLIT = 0xFF7F8C9B;
     public static final int INK_ASIDE = 0xFF93A0B0;
 
+    /** The lines of a chart, by their picks: told apart by colour-blind eyes too, on {@link #CHART} and in this order. */
+    private static final int[] LINES = {0xFF338CED, 0xFFE76624, 0xFF00A888, 0xFFD28E05};
+
     // The words, by what they say. On the panel:
     public static final int TEXT = 0xFFEDF2F7;
     public static final int TEXT_MUTED = 0xFF93A0B0;
@@ -137,6 +145,11 @@ public final class WindowColours {
     public static final int FLASK_VIOLET = 0xFFC58BF2;
 
     private WindowColours() {
+    }
+
+    /** The colour of a chart's line. */
+    public static int line(int pick) {
+        return LINES[pick];
     }
 
     /** A network's name in the world, on the dark plate behind it. */
