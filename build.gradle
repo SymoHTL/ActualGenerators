@@ -57,7 +57,14 @@ def bare = providers.gradleProperty('bare').isPresent()
 // `-Pbench` is the comparison run, `./gradlew runGameTestServer -Pbench`: the pack's mods in the
 // room and gametest/PipeBenchmark alone on the server (its tests are the only ones in the
 // namespace the run enables), so nothing else ticks beside what is being timed.
+// `-Pbench=typical` runs gametest/TypicalBaseBenchmark instead, `-Pbench=typical:pads` one mover of it
+// on a server of its own, `-Pbench=all` both benchmarks.
 def bench = providers.gradleProperty('bench').isPresent()
+def benchScenario = providers.gradleProperty('bench').getOrElse('') ?: 'movers'
+if (!(benchScenario in ['movers', 'typical', 'all'] + ['pads', 'pipez', 'logisticsnetwork', 'nobody'].collect { 'typical:' + it })) {
+    throw new GradleException("-Pbench=${benchScenario}: there is -Pbench (or -Pbench=movers), -Pbench=typical, "
+            + "-Pbench=typical:pads (or pipez, logisticsnetwork, nobody) and -Pbench=all")
+}
 // -Pwriteids: the gametest run writes frozen-ids.txt from what is registered instead of checking
 // it, and fails for it (gametest/FrozenIdTests).
 def writeIds = providers.gradleProperty('writeids').isPresent()
@@ -120,8 +127,9 @@ neoForge {
             gameDirectory = file(gametestDirectory)
             systemProperty 'neoforge.enabledGameTestNamespaces', bench ? "${project.mod_id}_bench" : project.mod_id
             if (bench) {
-                // Registers gametest/PipeBenchmark; no other test is in its namespace.
+                // Registers gametest/PipeBenchmark or TypicalBaseBenchmark; no other test is in their namespace.
                 systemProperty 'actualgenerators.bench', 'true'
+                systemProperty 'actualgenerators.benchScenario', benchScenario
             }
             if (compat && !bench) {
                 // Registers gametest/CompatTests, every one of which fails when its mod is missing.
