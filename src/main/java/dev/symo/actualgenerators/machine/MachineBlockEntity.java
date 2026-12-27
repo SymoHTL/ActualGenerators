@@ -899,7 +899,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         for (Direction side : Direction.values()) {
             boolean pushHere = push && (!everyTickOnly || perTick.has(side, true));
             boolean pullHere = pull && (!everyTickOnly || perTick.has(side, false));
-            if (!pushHere && !pullHere) {
+            // A face that is served every tick was looked at in the last whole pass.
+            if (!pushHere && !pullHere || !everyTickOnly && isOnePoolWith(level, pos, side)) {
                 perTick.drop(side, true);
                 perTick.drop(side, false);
                 continue;
@@ -917,6 +918,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                 perTick.drop(side, false);
             }
         }
+    }
+
+    /** Whether what stands at a side shares its FE with this block anyway, so that neither pushes to or pulls from the other. */
+    protected boolean isOnePoolWith(ServerLevel level, BlockPos pos, Direction side) {
+        return false;
     }
 
     /** What a rate of {@code perTick} FE/t adds up to over {@code ticks}, without overflowing. */

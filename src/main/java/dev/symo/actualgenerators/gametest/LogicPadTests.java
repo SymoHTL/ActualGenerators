@@ -53,10 +53,13 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.CompressionDecoder;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
@@ -100,6 +103,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.connection.ConnectionType;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -3672,6 +3676,7 @@ public final class LogicPadTests {
             public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
                 if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
                     TOLD_LAST.put(player.getUUID(), payload);
+                    assertItCanBeSent(helper, payload);
                 }
                 if (packet instanceof ClientboundContainerSetSlotPacket slot && slot.getContainerId() == ClientboundContainerSetSlotPacket.PLAYER_INVENTORY) {
                     SLOTS_TOLD.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(slot.getSlot());
@@ -3682,6 +3687,31 @@ public final class LogicPadTests {
             throw new GameTestAssertException("the rig: the test player has no connection");
         }
         return player;
+    }
+
+    /**
+     * A packet of ours that cannot be written, or is not read whole, cuts the connection of whoever it is for: every one
+     * any test makes the server send is written and read as it would be on its way.
+     */
+    private static void assertItCanBeSent(GameTestHelper helper, CustomPacketPayload payload) {
+        if (!payload.type().id().getNamespace().equals(ActualGenerators.MODID)) {
+            return;
+        }
+        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess(), ConnectionType.NEOFORGE);
+        try {
+            @SuppressWarnings("unchecked")
+            StreamCodec<FriendlyByteBuf, CustomPacketPayload> codec = (StreamCodec<FriendlyByteBuf, CustomPacketPayload>) (StreamCodec<?, ?>)
+                    NetworkRegistry.getCodec(payload.type().id(), ConnectionProtocol.PLAY, PacketFlow.CLIENTBOUND);
+            codec.encode(buffer, payload);
+            codec.decode(buffer);
+            if (buffer.isReadable()) {
+                throw new GameTestAssertException(buffer.readableBytes() + " bytes are left over");
+            }
+        } catch (RuntimeException broken) {
+            throw new GameTestAssertException("the server sends " + payload.type().id().getPath() + ", which no client can read: " + broken);
+        } finally {
+            buffer.release();
+        }
     }
 
     /** Right-clicks the top of a block with whatever is in the main hand, as the game would. */

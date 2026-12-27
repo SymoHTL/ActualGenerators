@@ -3492,10 +3492,10 @@ public final class MachineFrameworkTests {
         return settings * 2;
     }
 
-    private static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);
+    static final BlockPos WINDOW_SPOT = new BlockPos(1, 1, 1);
 
     /** What a walk does in one open window; it answers how many clicks it made. */
-    private interface WindowWalk {
+    interface WindowWalk {
         int in(BlockEntity entity, String name);
     }
 
@@ -3503,7 +3503,7 @@ public final class MachineFrameworkTests {
      * Every window a block of ours opens, and a pad's, each opened the way a player opens it and
      * handed to {@code walk}; {@code before} gets the block entity before its window opens.
      */
-    private static int everyWindow(GameTestHelper helper, ServerPlayer player, List<String> windows,
+    static int everyWindow(GameTestHelper helper, ServerPlayer player, List<String> windows,
                                    java.util.function.Consumer<BlockEntity> before, WindowWalk walk) {
         BlockPos spot = WINDOW_SPOT;
         int clicks = 0;
@@ -3519,9 +3519,14 @@ public final class MachineFrameworkTests {
             }
             // A block that opens nothing would be walked with the window of the one before it.
             player.closeContainer();
+            // With an empty hand: what the walk before this one left in it (a bucket, an upgrade) goes first at some blocks.
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             LogicPadTests.rightClick(helper, player, spot, false);
+            String name = entry.getId().getPath();
+            if (player.containerMenu == player.inventoryMenu && state.getMenuProvider(helper.getLevel(), helper.absolutePos(spot)) != null) {
+                throw new GameTestAssertException("the rig: a click on " + name + " does not open its window");
+            }
             if (player.containerMenu != player.inventoryMenu && entity != null) {
-                String name = entry.getId().getPath();
                 windows.add(name);
                 clicks += walk.in(entity, name);
             }
@@ -3843,7 +3848,7 @@ public final class MachineFrameworkTests {
     }
 
     /** A stackable item the slot takes, or cobblestone where it takes none (then its refusal is what is checked). */
-    private static ItemStack somethingFor(Slot slot) {
+    static ItemStack somethingFor(Slot slot) {
         return somethingFor(slot, Set.of());
     }
 

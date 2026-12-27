@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -326,6 +327,104 @@ public final class SurgeBankTests {
                         now += bankAt(helper, new BlockPos(x, 1, 2)).energyStorage().stored();
                     }
                     helper.assertValueEqual(now, all[0], "the FE in a row of banks that one FE a tick goes into");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * However two of them stand to each other, beside or on top: a bank whose front (its output) looks at the other pushed
+     * back at once what that one had just shared with it. The two traded the same FE for good, never went quiet and so never
+     * leaked. With little in them the bank that pushed stood empty between two passes, and a machine on its other output got
+     * nothing.
+     */
+    @GameTest(template = "field", timeoutTicks = 800)
+    public static void twoBanksArePooledHoweverTheyFace(GameTestHelper helper) {
+        int charge = 1_000_000;
+        BlockPos alone = new BlockPos(1, 10, 1);
+        List<BlockPos> firsts = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(alone, ModBlocks.SURGE_BANK.get());
+                    bankAt(helper, alone).energyStorage().setEnergy(charge);
+                    for (Direction one : Direction.Plane.HORIZONTAL) {
+                        for (Direction other : Direction.Plane.HORIZONTAL) {
+                            for (Direction beside : List.of(Direction.EAST, Direction.UP)) {
+                                BlockPos at = new BlockPos(1 + 4 * one.get2DDataValue(), beside == Direction.UP ? 6 : 2, 1 + 4 * other.get2DDataValue());
+                                firsts.add(at);
+                                helper.setBlock(at, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, one));
+                                helper.setBlock(at.relative(beside), ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, other));
+                                bankAt(helper, at).energyStorage().setEnergy(charge);
+                                bankAt(helper, at.relative(beside)).energyStorage().setEnergy(charge);
+                            }
+                        }
+                    }
+                })
+                .thenIdle(600)
+                .thenExecute(() -> {
+                    long lost = charge - bankAt(helper, alone).energyStorage().stored();
+                    helper.assertTrue(lost > 0, "the rig: a bank alone leaks");
+                    List<String> wrong = new ArrayList<>();
+                    for (BlockPos at : firsts) {
+                        Direction beside = at.getY() == 6 ? Direction.UP : Direction.EAST;
+                        SurgeBankBlockEntity one = bankAt(helper, at);
+                        SurgeBankBlockEntity other = bankAt(helper, at.relative(beside));
+                        long here = one.energyStorage().stored();
+                        long there = other.energyStorage().stored();
+                        if (2L * charge - here - there < lost * 3 / 2 || Math.abs(here - there) > charge / 100) {
+                            wrong.add(one.getBlockState().getValue(MachineBlock.FACING) + " and " + beside + " of it "
+                                    + other.getBlockState().getValue(MachineBlock.FACING) + ": " + here + " and " + there);
+                        }
+                    }
+                    helper.assertTrue(wrong.isEmpty(), "one alone lost " + lost + " of " + charge + "; " + wrong.size() + " pairs of "
+                            + firsts.size() + " are no pool: " + wrong.subList(0, Math.min(8, wrong.size())));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Redstone holds a machine's work and never what passes through its faces, and what two banks hand one another passes. However
+     * they stand to each other and whichever of them is held, or both, a full one fills up the empty one beside it.
+     */
+    @GameTest(template = "field", timeoutTicks = 400)
+    public static void aBankHeldByRedstoneSharesLikeAnyOther(GameTestHelper helper) {
+        int charge = 1_000_000;
+        List<BlockPos> fulls = new ArrayList<>();
+        List<Direction> besides = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (int held = 1; held <= 3; held++) {
+                        for (Direction beside : List.of(Direction.EAST, Direction.UP)) {
+                            int height = 2 + 3 * (besides.size() / 16);
+                            for (Direction one : Direction.Plane.HORIZONTAL) {
+                                for (Direction other : Direction.Plane.HORIZONTAL) {
+                                    BlockPos at = new BlockPos(1 + 4 * one.get2DDataValue(), height, 1 + 4 * other.get2DDataValue());
+                                    helper.setBlock(at, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, one));
+                                    helper.setBlock(at.relative(beside), ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, other));
+                                    bankAt(helper, at).setRedstoneMode((held & 1) != 0 ? RedstoneMode.WITH_SIGNAL : RedstoneMode.ALWAYS);
+                                    bankAt(helper, at.relative(beside)).setRedstoneMode((held & 2) != 0 ? RedstoneMode.WITH_SIGNAL : RedstoneMode.ALWAYS);
+                                    bankAt(helper, at).energyStorage().setEnergy(charge);
+                                    fulls.add(at);
+                                    besides.add(beside);
+                                    names.add((held == 1 ? "the full one" : held == 2 ? "the empty one" : "both") + " held, " + one + " and " + beside
+                                            + " of it " + other);
+                                }
+                            }
+                        }
+                    }
+                })
+                .thenIdle(300)
+                .thenExecute(() -> {
+                    List<String> wrong = new ArrayList<>();
+                    for (int pair = 0; pair < fulls.size(); pair++) {
+                        long here = bankAt(helper, fulls.get(pair)).energyStorage().stored();
+                        long there = bankAt(helper, fulls.get(pair).relative(besides.get(pair))).energyStorage().stored();
+                        if (Math.abs(here - there) > charge / 100 || here + there > charge || here + there < charge * 9L / 10) {
+                            wrong.add(names.get(pair) + ": " + here + " and " + there);
+                        }
+                    }
+                    helper.assertTrue(wrong.isEmpty(), wrong.size() + " pairs of " + fulls.size() + " do not share: "
+                            + wrong.subList(0, Math.min(6, wrong.size())));
                 })
                 .thenSucceed();
     }

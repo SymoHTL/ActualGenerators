@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
@@ -24,6 +25,8 @@ final class HeldChunks {
     static final int ALONE = 0;
     /** Nobody is near any more: its blocks are still in memory, and the chunk is not there. */
     static final int ONLY_IN_MEMORY = -2;
+    /** The last ring of what stays in memory: the chunks beyond it are saved and gone, and read anew when somebody comes back. */
+    static final int NONE_BESIDE_IT = 33 - ChunkLevel.MAX_LEVEL;
     private static final int LET_GO = Integer.MIN_VALUE;
     private static final TicketType<ChunkPos> HELD =
             TicketType.create("actualgenerators_gametest", Comparator.comparingLong(ChunkPos::toLong));

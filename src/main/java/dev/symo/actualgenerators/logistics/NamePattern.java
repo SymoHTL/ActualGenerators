@@ -30,11 +30,7 @@ public final class NamePattern {
     }
 
     public static NamePattern of(String text) {
-        String kept = text.strip();
-        if (kept.length() > LONGEST) {
-            kept = kept.substring(0, LONGEST).strip();
-        }
-        NamePattern pattern = new NamePattern(kept);
+        NamePattern pattern = new NamePattern(WrittenName.of(text, LONGEST));
         return pattern.choices.isEmpty() ? NONE : pattern;
     }
 

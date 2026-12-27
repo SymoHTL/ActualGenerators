@@ -260,7 +260,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 }
                 continue;
             }
-            if (!stoke(fuelTicksPerItem() * batch)) {
+            batch = stoke(batch);
+            if (batch <= 0) {
                 why = Halt.NO_FUEL;
                 continue;
             }
@@ -291,22 +292,28 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         return stop(why);
     }
 
-    /** Burns fuel out of the input hatches until the pool covers {@code ticks}, then spends them. False, and nothing spent, when it cannot. */
-    private boolean stoke(int ticks) {
+    /**
+     * Burns fuel out of the input hatches until the pool covers {@code wanted} operations or there is no more, and spends
+     * what they cost.
+     *
+     * @return how many the fire is good for, at most {@code wanted}: what is left of a fire makes what it is good for
+     */
+    private int stoke(int wanted) {
         HatchItemView charge = inputItems();
-        while (fuelPool < ticks) {
+        while (fuelPool < fuelTicksPerItem() * wanted) {
             int slot = charge.find(CrudeBlastFurnaceBlockEntity::isFuel);
             if (slot < 0) {
-                return false;
+                break;
             }
             int burn = charge.extractItem(slot, 1, false).getBurnTime(null);
             if (burn <= 0) {
-                return false;
+                break;
             }
             fuelPool += burn;
         }
-        fuelPool -= ticks;
-        return true;
+        int good = Math.min(wanted, fuelPool / fuelTicksPerItem());
+        fuelPool -= fuelTicksPerItem() * good;
+        return good;
     }
 
     /** Puts the finished lot in the output hatches. Room was reserved when it was taken; what still does not fit waits. */
