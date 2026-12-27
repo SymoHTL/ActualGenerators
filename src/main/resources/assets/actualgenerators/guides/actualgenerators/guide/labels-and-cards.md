@@ -97,7 +97,7 @@ blocks and one press does up to 2,048 pads; a server can set other limits.
 ## Export and import
 
 Two tabs hang off the right edge of the pad's window. **Export** puts the pad's setup on your
-clipboard as text; **Import** applies whatever pad setup is on the clipboard to this pad. Paste the
+clipboard as text; **Import** applies whatever pad setup is on the clipboard to this pad (click twice when the pad is already set up). Paste the
 text into a chat message, a wiki or a friend's message, and they import it on theirs. Every number
 that comes off the clipboard is clamped as the window's arrows would clamp it, and text that is not
 a pad's setup is refused whole.

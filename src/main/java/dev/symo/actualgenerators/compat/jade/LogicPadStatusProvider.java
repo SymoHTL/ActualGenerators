@@ -3,8 +3,7 @@ package dev.symo.actualgenerators.compat.jade;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
-import dev.symo.actualgenerators.logistics.PadChannel;
-import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadSummary;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
@@ -13,7 +12,6 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.DyeColor;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
@@ -40,6 +38,7 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
     private static final String KEY_EXTRACT = "Extract";
     private static final String KEY_SIGNAL = "Signal";
     private static final String KEY_PAUSED = "Paused";
+    private static final String KEY_MORE = "More";
 
     @Override
     public ResourceLocation getUid() {
@@ -48,47 +47,39 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-        if (!(accessor.getBlockEntity() instanceof LogicPadBlockEntity padBlock)
-                || !(accessor.getLevel() instanceof ServerLevel level)) {
+        if (!(accessor.getBlockEntity() instanceof LogicPadBlockEntity padBlock)) {
             return;
         }
+        PadSummary summary = PadSummary.of(padBlock);
         ListTag pads = new ListTag();
-        for (Direction direction : Direction.values()) {
-            PadFace face = padBlock.face(direction);
-            if (face == null) {
-                continue;
-            }
+        for (PadSummary.Pad face : summary.pads()) {
             CompoundTag pad = new CompoundTag();
-            pad.putByte(KEY_FACE, (byte) direction.get3DDataValue());
-            if (face.isLinked()) {
-                pad.putString(KEY_NETWORK, face.networkName());
+            pad.putByte(KEY_FACE, (byte) face.face().get3DDataValue());
+            if (face.network() != null) {
+                pad.putString(KEY_NETWORK, face.network());
             }
-            if (face.signalOut() > 0) {
-                pad.putByte(KEY_SIGNAL, (byte) face.signalOut());
+            if (face.signal() > 0) {
+                pad.putByte(KEY_SIGNAL, (byte) face.signal());
             }
             if (face.paused()) {
                 pad.putBoolean(KEY_PAUSED, true);
             }
             ListTag channels = new ListTag();
-            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                for (TransferKind kind : TransferKind.listed()) {
-                    PadChannel link = face.link(channel, kind);
-                    if (!link.participates()) {
-                        continue;
-                    }
-                    CompoundTag tag = new CompoundTag();
-                    tag.putByte(KEY_CHANNEL, (byte) channel);
-                    tag.putByte(KEY_KIND, (byte) kind.ordinal());
-                    tag.putBoolean(KEY_INSERT, link.insertEnabled());
-                    // PU sends too, on the pusher's clock rather than the pad's.
-                    tag.putBoolean(KEY_EXTRACT, link.extractEnabled() || link.pushEnabled());
-                    channels.add(tag);
-                }
+            for (PadSummary.Line line : face.lines()) {
+                CompoundTag tag = new CompoundTag();
+                tag.putByte(KEY_CHANNEL, (byte) line.channel());
+                tag.putByte(KEY_KIND, (byte) line.kind().ordinal());
+                tag.putBoolean(KEY_INSERT, line.receives());
+                tag.putBoolean(KEY_EXTRACT, line.sends());
+                channels.add(tag);
             }
             pad.put(KEY_CHANNELS, channels);
             pads.add(pad);
         }
         data.put(KEY_PADS, pads);
+        if (summary.more() > 0) {
+            data.putInt(KEY_MORE, summary.more());
+        }
     }
 
     @Override
@@ -116,6 +107,10 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
                                 + TransferKind.byOrdinal(tag.getByte(KEY_KIND)).name().toLowerCase(Locale.ROOT)))
                         .withStyle(ChatFormatting.GRAY));
             }
+        }
+        int more = accessor.getServerData().getInt(KEY_MORE);
+        if (more > 0) {
+            tooltip.add(Component.translatable("jade.actualgenerators.link.more", Numbers.grouped(more)).withStyle(ChatFormatting.GRAY));
         }
     }
 

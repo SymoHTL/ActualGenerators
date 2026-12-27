@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.logistics.AmountExpression;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.Distribution;
@@ -25,7 +26,6 @@ import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -58,6 +58,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 
 /**
@@ -86,7 +87,7 @@ import java.util.UUID;
  * builders, so the layout test sees that no two boxes share a pixel and the text test that no
  * line leaves its box.
  */
-public class LogicPadMenu extends AbstractContainerMenu {
+public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
     public static final int DATA_CHANNEL = 0;
     /** The kind whose tab is open, as an ordinal. */
     public static final int DATA_KIND = 1;
@@ -101,13 +102,19 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int DATA_ACCESS = DATA_INJECTORS + 1;
     /** How many pads with this pad's label could not be given a filter the last time it was published. */
     public static final int DATA_MISSING_FILTERS = DATA_ACCESS + 1;
-    public static final int DATA_SIZE = DATA_MISSING_FILTERS + 1;
+    /** Whether the pad's block has a redstone signal: the client's own pad is not told of it. */
+    public static final int DATA_SIGNAL = DATA_MISSING_FILTERS + 1;
+    /** What the server answered to the last press, while it is said: a {@link WindowAnswer}. */
+    public static final int DATA_ANSWER = DATA_SIGNAL + 1;
+    public static final int DATA_SIZE = DATA_ANSWER + 1;
 
     public static final int BUTTON_INSERT = 1;
     public static final int BUTTON_EXTRACT = 2;
     public static final int BUTTON_PUSH = 3;
     public static final int BUTTON_NETWORK_PICK = 7;
     public static final int BUTTON_NETWORK_LEAVE = 8;
+    /** The window of the Filter in the open tab's slot: a right click on it with nothing in the hand. */
+    public static final int BUTTON_FILTER = 9;
     /** Export: the pad's settings, as text, onto the player's clipboard. Import comes up as a payload with the text. */
     public static final int BUTTON_EXPORT = 11;
     /** {@code BUTTON_CHANNEL_BASE + n} picks channel n, straight off the palette. */
@@ -253,6 +260,30 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 CELL_WIDTH, CELL_HEIGHT);
     }
 
+    /** Import is a payload with the clipboard in it, and no button of the menu; it goes by this where it asks first. */
+    public static final int PRESS_IMPORT = -11;
+
+    /** Reset; leaving the network; and an import over a pad that has something set, which overwrites all of it. */
+    @Override
+    public boolean asksTwice(int button) {
+        return switch (button) {
+            case BUTTON_RESET -> true;
+            case BUTTON_NETWORK_LEAVE -> isLinked();
+            case PRESS_IMPORT -> face() instanceof PadFace face && face.hasAnythingSet();
+            default -> false;
+        };
+    }
+
+    @Override
+    public List<Component> askedAgain(int button) {
+        String key = "gui.actualgenerators.link." + switch (button) {
+            case BUTTON_NETWORK_LEAVE -> "network.leave.armed";
+            case PRESS_IMPORT -> "import.armed";
+            default -> "reset.armed";
+        };
+        return List.of(Component.translatable(key), Component.translatable(key + ".hint"));
+    }
+
     /** The kinds the window has a tab for, in their order: chemicals only in a game with a mod that has them. */
     public static List<TransferKind> tabs() {
         return tabs(Chemicals.present());
@@ -297,7 +328,27 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
     /** The box on a tab that says, and sets, whether the channel carries its kind. Inside its tab, so not in {@link #chrome}. */
     public static MachineLayout.Box carryBox(TransferKind kind) {
-        MachineLayout.Box tab = tabButton(kind);
+        return carryBox(kind, Chemicals.present());
+    }
+
+    /** Where a click ticks it: the tab's whole left end, four times what is drawn of it. */
+    public static MachineLayout.Box carryHit(TransferKind kind, boolean chemicals) {
+        MachineLayout.Box tab = tabButton(kind, chemicals);
+        return new MachineLayout.Box("carry hit " + kind.name().toLowerCase(Locale.ROOT), tab.x(), tab.y(), TAB_HEIGHT, TAB_HEIGHT);
+    }
+
+    public static MachineLayout.Box carryHit(TransferKind kind) {
+        return carryHit(kind, Chemicals.present());
+    }
+
+    /** The kind's picture on its tab; the dark plate behind it is two pixels wider all round. */
+    public static MachineLayout.Box tabPicture(TransferKind kind, boolean chemicals) {
+        MachineLayout.Box tab = tabButton(kind, chemicals);
+        return new MachineLayout.Box("picture " + kind.name().toLowerCase(Locale.ROOT), tab.x() + tabGlyph(chemicals), tab.y() + 3, 7, 7);
+    }
+
+    public static MachineLayout.Box carryBox(TransferKind kind, boolean chemicals) {
+        MachineLayout.Box tab = tabButton(kind, chemicals);
         return new MachineLayout.Box("carry " + kind.name().toLowerCase(Locale.ROOT), tab.x() + 2, tab.y() + 2, CARRY_WIDTH, 9);
     }
 
@@ -383,6 +434,18 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return new MachineLayout.Box("field " + field + " plus", value.x() + VALUE_WIDTH, value.y(), STEPPER_WIDTH, ROW_HEIGHT);
     }
 
+    /** Where a click on the minus counts: three pixels over the caption's end, which ends short of them. */
+    public static MachineLayout.Box minusHit(int field) {
+        MachineLayout.Box minus = fieldMinus(field);
+        return new MachineLayout.Box(minus.name() + " hit", minus.x() - 3, minus.y(), 12, 12);
+    }
+
+    /** Where a click on the plus counts: a pixel past it and two over the value's edge. */
+    public static MachineLayout.Box plusHit(int field) {
+        MachineLayout.Box plus = fieldPlus(field);
+        return new MachineLayout.Box(plus.name() + " hit", plus.x() - 2, plus.y(), 12, 12);
+    }
+
     private static int fieldY(int field) {
         return FIELD_Y + (field / 2) * FIELD_ROW;
     }
@@ -449,6 +512,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
     private final Player viewer;
     /** The pad there was when the window opened: its Filters and upgrades are what the slots hold. */
     private final @Nullable PadFace opened;
+    private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
     /** The label's other pads have not been told of the last change yet. */
     private boolean owed;
     /** The tick that was in; they go out in a later one. */
@@ -584,16 +648,37 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 });
     }
 
+    /** The window again after one that was opened out of it, at the same channel, on the same tab, and as far from the pad. */
+    void reopen(ServerPlayer player) {
+        PadFace face = face();
+        if (face == null) {
+            return;
+        }
+        face.rememberView(channel, tab);
+        if (afar != null) {
+            openFromAfar(player, face, afar);
+        } else {
+            player.openMenu(new Opener(padBlock, facing), buffer -> writeOpener(buffer, padBlock, facing));
+        }
+    }
+
     /** Whether the window was opened from a network's overview and not at the pad. */
     public boolean isFromAfar() {
         return afar != null;
     }
 
     /** A pad with settings nobody was told of yet hands them on. */
-    private void publishOwed() {
+    void publishOwed() {
         if (owed) {
             owed = false;
             publish();
+        }
+    }
+
+    /** What is owed goes out a tick later: the game comes by {@link #broadcastChanges} after every click too, not only once a tick. */
+    void handOn() {
+        if (owedSince != now()) {
+            publishOwed();
         }
     }
 
@@ -611,10 +696,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        // The game comes by here after every click too, not only once a tick.
-        if (owedSince != now()) {
-            publishOwed();
-        }
+        handOn();
         if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs()) {
             toldSyncs = padBlock.syncs();
             PacketDistributor.sendToPlayer(player, new AfarPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
@@ -786,18 +868,18 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
         Optional<PadSnapshot> snapshot = PadSnapshot.parse(text).map(sent -> sent.asSentByAClient(viewer.registryAccess()));
         if (snapshot.isPresent() && !snapshot.get().fitsOnACard()) {
-            viewer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+            WindowAnswer.tell(viewer, WindowAnswer.TOO_BIG);
             return;
         }
         if (snapshot.isEmpty()) {
-            viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.bad"), true);
+            WindowAnswer.tell(viewer, WindowAnswer.IMPORT_BAD);
             return;
         }
         if (snapshot.get().applyTo(face, viewer, true).locked()) {
-            viewer.displayClientMessage(Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED), true);
+            WindowAnswer.tell(viewer, WindowAnswer.LOCKED);
             return;
         }
-        viewer.displayClientMessage(Component.translatable("gui.actualgenerators.link.import.done"), true);
+        WindowAnswer.tell(viewer, WindowAnswer.IMPORTED);
         afterChange();
     }
 
@@ -864,6 +946,32 @@ public class LogicPadMenu extends AbstractContainerMenu {
         ItemStack written = slot.getItem().copy();
         FilterItem.setContents(written, after);
         slot.set(written);
+    }
+
+    /** Whether a right click with nothing in the hand opens a Filter: one lies in the open tab's slot. */
+    public boolean opensFilter() {
+        return openFilterSlot() instanceof FilterSlot slot && slot.getItem().getItem() instanceof FilterItem && getCarried().isEmpty();
+    }
+
+    /**
+     * The window of the Filter in the open tab's slot, while it stays in the pad: a right click on the
+     * Filter in the pad opens it.
+     */
+    private boolean openFilter(PadFace face, Player player) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !opensFilter() || !(openFilterSlot() instanceof FilterSlot slot)) {
+            return false;
+        }
+        if (FilterMenu.isOpen(serverPlayer.server, slot.getItemHandler(), slot.getSlotIndex())) {
+            WindowAnswer.tell(player, WindowAnswer.FILTER_BUSY);
+            return true;
+        }
+        FilterMenu.open(serverPlayer, this, slot);
+        return true;
+    }
+
+    /** The Filter in one slot of the pad, written over from its own window. */
+    void writeFilter(int slot, ItemStack written) {
+        slots.get(slot).set(written);
     }
 
     /** The Filter item for one kind on one channel. All sit in the same place; only the open one shows. */
@@ -954,11 +1062,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
 
     /**
      * The triangles a palette cell or a tab wears: up while this pad sends there, down while it
-     * receives, and {@code held} while the pad is paused and moves nothing whatever they say.
-     * Decided here and not in the screen, so a test on a server reads what the window draws.
+     * receives, each held while the pad is paused or waits for its redstone signal that way, and so
+     * moves nothing. Decided here and not in the screen, so a test on a server reads what the window draws.
      */
-    public record Arrows(boolean sends, boolean receives, boolean held) {
-        public static final Arrows NONE = new Arrows(false, false, false);
+    public record Arrows(boolean sends, boolean receives, boolean sendsHeld, boolean receivesHeld) {
+        public static final Arrows NONE = new Arrows(false, false, false, false);
 
         public boolean any() {
             return sends || receives;
@@ -974,21 +1082,57 @@ public class LogicPadMenu extends AbstractContainerMenu {
         }
         PadChannel link = face.link(channel, kind);
         boolean carried = channelCarries(channel, kind);
-        return new Arrows(PadLook.sends(link, carried), PadLook.receives(link, carried), face.paused());
+        boolean sends = PadLook.sends(link, carried);
+        boolean receives = PadLook.receives(link, carried);
+        return new Arrows(sends, receives,
+                sends && (face.paused() || waits(link, PadAction.OUT) != null || !link.extractEnabled())
+                        && (face.paused() || waits(link, PadAction.PUSH) != null || !link.pushEnabled()),
+                receives && (face.paused() || waits(link, PadAction.IN) != null));
+    }
+
+    /** Whether the pad's block has a redstone signal right now. */
+    public boolean hasSignal() {
+        return data.get(DATA_SIGNAL) != 0;
+    }
+
+    /** The redstone mode that keeps an action that is on from running right now, or null. */
+    private @Nullable RedstoneMode waits(PadChannel link, PadAction action) {
+        boolean on = switch (action) {
+            case IN -> link.insertEnabled();
+            case OUT -> link.extractEnabled();
+            case PUSH -> link.pushEnabled();
+        };
+        RedstoneMode mode = link.redstoneMode(action);
+        return on && !mode.canRun(hasSignal()) ? mode : null;
+    }
+
+    /**
+     * What the open link waits for, for the line under the numbers, or null while it moves something. The line speaks
+     * of what Out sends, so Out is asked first; without Out the link waits when all it has on waits.
+     */
+    private @Nullable RedstoneMode waitsFor(PadChannel link) {
+        if (link.extractEnabled()) {
+            return waits(link, PadAction.OUT);
+        }
+        RedstoneMode in = waits(link, PadAction.IN);
+        RedstoneMode push = waits(link, PadAction.PUSH);
+        return link.insertEnabled() && in == null || link.pushEnabled() && push == null ? null : in != null ? in : push;
     }
 
     /** What this pad does on one channel, over every kind: the palette cell's triangles. */
     public Arrows arrows(int channel) {
         boolean sends = false;
         boolean receives = false;
-        boolean held = false;
+        boolean sending = false;
+        boolean receiving = false;
         for (TransferKind kind : TransferKind.all()) {
             Arrows one = arrows(channel, kind);
             sends |= one.sends();
             receives |= one.receives();
-            held |= one.held();
+            sending |= one.sends() && !one.sendsHeld();
+            receiving |= one.receives() && !one.receivesHeld();
         }
-        return new Arrows(sends, receives, held);
+        return new Arrows(sends, receives, sends && !sending, receives && !receiving);
     }
 
     /** How the open link spreads what it sends. */
@@ -1110,6 +1254,17 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return PadWindowText.band(BAND_TEXT, activeChannel(), channelName(activeChannel()));
     }
 
+    /** In, Out or Push on its button; one that is off on a kind the channel does not carry is set up for later, and darker. */
+    public WindowColours.Look roleLook(int button) {
+        PadChannel link = link();
+        boolean on = link != null && switch (button) {
+            case BUTTON_INSERT -> link.insertEnabled();
+            case BUTTON_EXTRACT -> link.extractEnabled();
+            default -> link.pushEnabled();
+        };
+        return WindowColours.Look.switched(on, activeCarried() || !isLinked() ? WindowColours.OFF : WindowColours.ROW);
+    }
+
     /** The word on a role button: {@link #BUTTON_INSERT}, {@link #BUTTON_EXTRACT} or {@link #BUTTON_PUSH}. */
     public static PadWindowText.Line roleLine(int button) {
         String key = switch (button) {
@@ -1139,15 +1294,47 @@ public class LogicPadMenu extends AbstractContainerMenu {
         return PadWindowText.value(fieldValueText(field), field, activeKind(), fieldValueOf(field), fieldIsAuto(field));
     }
 
+    /** What the server answered to the last press, for three seconds after it; {@link WindowAnswer#NONE} else. */
+    public WindowAnswer answer() {
+        return WindowAnswer.byOrdinal(data.get(DATA_ANSWER));
+    }
+
+    @Override
+    public WindowAnswer.Shown answers() {
+        return answers;
+    }
+
     public PadWindowText.Line rateLine() {
+        if (answer() != WindowAnswer.NONE) {
+            return answer().line(RATE_LINE);
+        }
         PadChannel link = link();
         if (link == null) {
-            return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(false, false, false,
+            return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(false, false, false, null,
                     false, false, false, SignalSource.SIGNAL, 1, 1));
         }
-        return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(isLinked(), activeCarried(), paused(),
+        return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(isLinked(), activeCarried(), paused(), waitsFor(link),
                 link.insertEnabled(), link.extractEnabled(), link.pushEnabled(), link.signalSource(),
                 link.amount(), link.delayTicks()));
+    }
+
+    /** What the network line says while a second right click takes the pad off. */
+    public static PadWindowText.Line leaveLine() {
+        return PadWindowText.leaving(NETWORK_TEXT);
+    }
+
+    /** The number a text typed for a field works out to; nothing for one that is none. */
+    public static OptionalLong typed(int field, TransferKind kind, String text) {
+        return AmountExpression.parse(text, field == FIELD_KEEP || field == FIELD_AMOUNT ? kind : null);
+    }
+
+    /** What a field's box takes, said while a text in it does not fit. */
+    public static WhatFits whatFits(int field) {
+        return switch (field) {
+            case FIELD_PRIORITY -> WhatFits.PRIORITY;
+            case FIELD_DELAY -> WhatFits.TICKS;
+            default -> WhatFits.NUMBER;
+        };
     }
 
     public PadWindowText.Line networkLine() {
@@ -1156,7 +1343,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
             return PadWindowText.network(NETWORK_TEXT, null);
         }
         return PadWindowText.network(NETWORK_TEXT,
-                new PadWindowText.Network(face.networkName(), networkSize(), injectorCount(), face.inReach()));
+                new PadWindowText.Network(face.networkName(), networkSize(), injectorCount(), face.inReach(), face.networkColour()));
+    }
+
+    public WindowColours.Look networkLook() {
+        PadFace face = face();
+        boolean linked = face != null && face.isLinked();
+        return PadWindowText.networkLook(linked, linked && face.inReach(), linked ? face.networkColour() : 0);
     }
 
     /** Every line the window draws on the open tab as it stands, the banner in when there is one. */
@@ -1228,11 +1421,11 @@ public class LogicPadMenu extends AbstractContainerMenu {
             if (player instanceof ServerPlayer serverPlayer && Costly.allows(serverPlayer)) {
                 String text = PadSnapshot.of(face).toText();
                 if (text.length() > PadSnapshot.LONGEST_TEXT) {
-                    serverPlayer.displayClientMessage(Component.translatable(PadSnapshot.TOO_BIG_MESSAGE).withStyle(ChatFormatting.RED), true);
+                    WindowAnswer.tell(serverPlayer, WindowAnswer.TOO_BIG);
                     return true;
                 }
                 PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(text));
-                serverPlayer.displayClientMessage(Component.translatable("gui.actualgenerators.link.export.done"), true);
+                WindowAnswer.tell(serverPlayer, WindowAnswer.EXPORTED);
             }
             return true;
         }
@@ -1247,6 +1440,9 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 }
             }
             return true;
+        }
+        if (id == BUTTON_FILTER) {
+            return openFilter(face, player);
         }
         if (id == BUTTON_NETWORK_LEAVE) {
             if (face.level() instanceof ServerLevel level) {
@@ -1472,6 +1668,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 case DATA_INJECTORS -> manager == null ? 0 : manager.injectorCount(network);
                 case DATA_ACCESS -> manager == null || network == null || manager.canAccess(network, viewer) ? 1 : 0;
                 case DATA_MISSING_FILTERS -> manager == null || face == null ? 0 : manager.padsLackingAFilter(face);
+                case DATA_SIGNAL -> face != null && face.isPowered() ? 1 : 0;
+                case DATA_ANSWER -> answers.now(viewer.getServer());
                 default -> {
                     if (index >= DATA_KINDS_BASE && index < DATA_KINDS_BASE + KIND_SLOTS) {
                         yield face == null ? 0 : packedKinds(face, manager, (index - DATA_KINDS_BASE) * CHANNELS_PER_KIND_SLOT);

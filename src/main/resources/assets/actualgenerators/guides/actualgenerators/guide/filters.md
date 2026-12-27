@@ -12,6 +12,8 @@ item_ids:
 A **Filter** is an item. Set it up in its own window, then drop it into the pad's filter slot: one
 slot per channel and kind (items, fluids, Mekanism's chemicals, and the redstone tab's stock), shown
 on the tab you have open, at the end of its row of switches. No filter, or a blank one, lets everything through.
+Right-click the Filter in the slot with an empty hand to open its window right there; Esc or **To the pad** leads
+back. One player at a time can have it open.
 The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one too.
 
 <RecipeFor id="actualgenerators:filter" />
@@ -21,7 +23,8 @@ The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one
 The window is a list of entries, one per row, with one button over it: **Add an entry**. Click it
 and it becomes four: **Item**, **Tag**, **Mod** and **Name**. Each opens the entry's page in the same
 window, and Back is the list again. A row shows the entry's picture and name, under it Allow or Block and
-the words In, Out and Push, green where the entry counts, and a × that removes it. Click a row to open
+the words In, Out and Push, green where the entry counts, and a × that removes it (twice, when the entry has
+item data or something set under More). Click a row to open
 its page; point at it to read everything it asks for. The wheel scrolls; a list holds 270 entries.
 
 ## An item or fluid entry

@@ -3,18 +3,27 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,12 +46,15 @@ import java.util.List;
  * the entry instead, left the item, right the fluid (or the chemical) inside it, and travels as a payload, since a
  * slot that is not a slot has no vanilla packet.
  *
- * <p>The filter itself stays in the player's inventory while its window is open, in a slot that
- * is locked so the window cannot be left pointing at whatever landed there next.
+ * <p>A filter in the player's inventory stays there while its window is open, in a slot that is locked so the window
+ * cannot be left pointing at whatever landed there next. One in a pad is opened from the pad's window and stays in the
+ * pad: this window writes it back as a hand puts it in, and closes when another one lies there.
  */
-public class FilterMenu extends AbstractContainerMenu {
+public class FilterMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
     /** Takes every entry off at once; the list page's bay tab, armed by its first click. */
     public static final int BUTTON_RESET = 1;
+    /** The window of the pad the Filter lies in, on the channel and the tab it was left at. */
+    public static final int BUTTON_PAD = 2;
     /** Per entry, six buttons. The id carries the entry's index. */
     public static final int BUTTON_ENTRY_BASE = 8;
     public static final int ENTRY_BUTTONS = 6;
@@ -78,6 +90,8 @@ public class FilterMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 6, MachineLayout.BAY_WIDTH, 22);
     /** The word over the player's slots, on the list page. */
     public static final MachineLayout.Box INVENTORY_LABEL = new MachineLayout.Box("inventory label", 8, HEIGHT - 94, 160, 9);
+    /** Where the word stands, for a Filter in a pad: back to the pad's window. */
+    public static final MachineLayout.Box PAD_BUTTON = new MachineLayout.Box("pad button", 8, HEIGHT - 97, 60, 14);
     /**
      * What a list with nothing in it says, across its first row. A box of its own: a row's
      * label box ends at the button that removes it, and an empty list has none.
@@ -166,6 +180,13 @@ public class FilterMenu extends AbstractContainerMenu {
         return new ArrayList<>(List.of(TITLE, ADD_BUTTON, EMPTY_LINE, INVENTORY_LABEL));
     }
 
+    /** Any of the list pages for a Filter in a pad. */
+    public static List<MachineLayout.Box> inAPad(List<MachineLayout.Box> page) {
+        List<MachineLayout.Box> boxes = new ArrayList<>(page);
+        boxes.replaceAll(box -> box == INVENTORY_LABEL ? PAD_BUTTON : box);
+        return boxes;
+    }
+
     private static List<MachineLayout.Box> listChrome(List<MachineLayout.Box> top) {
         List<MachineLayout.Box> boxes = new ArrayList<>();
         boxes.add(TITLE);
@@ -201,8 +222,19 @@ public class FilterMenu extends AbstractContainerMenu {
         return boxes;
     }
 
+    /** In place of a slot of the player's, in the opening packet too: the Filter lies in a pad. */
+    private static final int IN_A_PAD = PlayerSlots.NONE_LOCKED;
+
     private final Inventory playerInventory;
     private final int hostSlot;
+    /** The pad's own slot, for a Filter in a pad: the last one of the window, which no click reaches. */
+    private final @Nullable Slot padSlot;
+    /** Server side, for a Filter in a pad: the pad's window it was opened from, which is asked whatever is the pad's to say. */
+    private final @Nullable LogicPadMenu pad;
+    /** Server side, for a Filter in a pad: the stack the window shows. */
+    private ItemStack shown = ItemStack.EMPTY;
+    private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
+    private final DataSlot answer;
     /** The tick an entry was last turned down in that the client still shows; -1 when there is none. */
     private int refusedIn = -1;
 
@@ -211,18 +243,144 @@ public class FilterMenu extends AbstractContainerMenu {
     }
 
     public FilterMenu(int containerId, Inventory playerInventory, int hostSlot) {
+        this(containerId, playerInventory, hostSlot, null, new ItemStackHandler(1), 0);
+    }
+
+    private FilterMenu(int containerId, Inventory playerInventory, int hostSlot, @Nullable LogicPadMenu pad, IItemHandler filters, int filterSlot) {
         super(ModMenus.FILTER.get(), containerId);
         this.playerInventory = playerInventory;
         this.hostSlot = hostSlot;
+        this.pad = pad;
         PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y, hostSlot);
+        this.padSlot = hostSlot == IN_A_PAD ? addSlot(new PadSlot(filters, filterSlot)) : null;
+        if (padSlot != null) {
+            shown = padSlot.getItem();
+        }
+        this.answer = addDataSlot(answers.slot(playerInventory.player));
+    }
+
+    /** The Filter in a pad's slot, from that pad's window, which has asked whether the player may. */
+    static void open(ServerPlayer player, LogicPadMenu pad, LogicPadMenu.FilterSlot slot) {
+        player.openMenu(new SimpleMenuProvider((id, inventory, viewer) ->
+                        new FilterMenu(id, inventory, IN_A_PAD, pad, slot.getItemHandler(), slot.getSlotIndex()), slot.getItem().getHoverName()),
+                buffer -> buffer.writeVarInt(IN_A_PAD));
+    }
+
+    /**
+     * Whether somebody has the Filter in this slot of a pad open. One at a time: a press names its entry by its place
+     * on the list, and with two writing that place is another entry's by the time the press arrives.
+     */
+    static boolean isOpen(MinecraftServer server, IItemHandler filters, int slot) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.containerMenu instanceof FilterMenu window && window.pad != null && window.padSlot instanceof PadSlot open
+                    && open.getItemHandler() == filters && open.getSlotIndex() == slot) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The pad's slot in this window: there so that the client is told what lies in it, and for no hand to reach. */
+    private static final class PadSlot extends BlockSlot {
+        PadSlot(IItemHandler filters, int index) {
+            super(filters, index, 0, 0);
+        }
+
+        @Override
+        public boolean isActive() {
+            return false;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public boolean mayPickup(Player player) {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ readouts
 
-    /** The filter this window edits, read back from the inventory each time. */
+    /** Whether the Filter lies in a pad, whose window this one leads back to. */
+    public boolean isInAPad() {
+        return padSlot != null;
+    }
+
+    /**
+     * The filter this window edits, read back from where it lies each time. For one in a pad, on the server, nothing
+     * once the pad is not the player's to change any more or another Filter lies there: taken out and put back by
+     * somebody, or written over by the pad's label.
+     */
     public ItemStack filter() {
-        ItemStack stack = playerInventory.getItem(hostSlot);
-        return stack.getItem() instanceof FilterItem ? stack : ItemStack.EMPTY;
+        ItemStack stack = padSlot == null ? playerInventory.getItem(hostSlot) : padSlot.getItem();
+        if (!(stack.getItem() instanceof FilterItem)) {
+            return ItemStack.EMPTY;
+        }
+        if (pad != null) {
+            if (!pad.stillValid(playerInventory.player) || stack != shown && !ItemStack.matches(stack, shown)) {
+                return ItemStack.EMPTY;
+            }
+            shown = stack;
+        }
+        return stack;
+    }
+
+    /**
+     * Writes the filter where it lies. In a pad it is a new stack put in as a hand puts one in, since the pad and its
+     * label hear of a change only then; the old one is gone from the slot with it, so there is never a second Filter.
+     */
+    private void write(FilterContents after) {
+        ItemStack filter = filter();
+        if (padSlot == null) {
+            FilterItem.setContents(filter, after);
+            return;
+        }
+        ItemStack written = filter.copy();
+        FilterItem.setContents(written, after);
+        shown = written;
+        if (pad != null) {
+            pad.writeFilter(padSlot.getSlotIndex(), written);
+        } else {
+            padSlot.set(written);
+        }
+    }
+
+    /** What the server answered a moment ago, shown for a while where the title is. */
+    public WindowAnswer answer() {
+        return WindowAnswer.byOrdinal(answer.get());
+    }
+
+    @Override
+    public WindowAnswer.Shown answers() {
+        return answers;
+    }
+
+    /** The cross of a row or Remove on its page, for an entry with data to match or conditions of its own; and Reset. */
+    @Override
+    public boolean asksTwice(int button) {
+        return button == BUTTON_RESET ? contents().size() > 0
+                : button >= BUTTON_ENTRY_BASE && (button - BUTTON_ENTRY_BASE) % ENTRY_BUTTONS == ENTRY_REMOVE
+                        && saysMore(entry((button - BUTTON_ENTRY_BASE) / ENTRY_BUTTONS));
+    }
+
+    @Override
+    public List<Component> askedAgain(int button) {
+        String key = "gui.actualgenerators.filter." + (button == BUTTON_RESET ? "reset.armed" : "remove.armed");
+        return List.of(Component.translatable(key), Component.translatable(key + ".hint"));
+    }
+
+    /** Whether an entry says anything beyond what it stands for: data that has to match, or something set under More. */
+    public static boolean saysMore(FilterContents.Entry entry) {
+        return entry.matchComponents() || !entry.isEmpty() && hasConditions(entry);
+    }
+
+    /** Whether anything is set under More; a name entry's name and where it is looked for are not. */
+    public static boolean hasConditions(FilterContents.Entry entry) {
+        return !entry.terms().equals(entry.kind() == FilterContents.Kind.NAME
+                ? FilterTerms.NONE.withName(entry.terms().name()).withWritten(entry.terms().written()) : FilterTerms.NONE);
     }
 
     public FilterContents contents() {
@@ -246,12 +404,19 @@ public class FilterMenu extends AbstractContainerMenu {
         if (filter.isEmpty()) {
             return false;
         }
+        if (id == BUTTON_PAD) {
+            if (pad == null || !(player instanceof ServerPlayer serverPlayer)) {
+                return false;
+            }
+            pad.reopen(serverPlayer);
+            return true;
+        }
         FilterContents contents = contents();
         if (id == BUTTON_RESET) {
             if (contents.size() == 0) {
                 return false;
             }
-            FilterItem.setContents(filter, FilterContents.EMPTY);
+            write(FilterContents.EMPTY);
             return true;
         }
         if (id < BUTTON_ENTRY_BASE) {
@@ -263,7 +428,7 @@ public class FilterMenu extends AbstractContainerMenu {
         if (entry.isEmpty()) {
             return false;
         }
-        FilterItem.setContents(filter, switch (which) {
+        write(switch (which) {
             case ENTRY_RECEIVE -> contents.set(index, entry.switched(PadAction.IN));
             case ENTRY_SEND -> contents.set(index, entry.switched(PadAction.OUT));
             case ENTRY_PUSH -> contents.set(index, entry.switched(PadAction.PUSH));
@@ -303,7 +468,7 @@ public class FilterMenu extends AbstractContainerMenu {
         if (!entry.isEmpty() && !after.fits(playerInventory.player.registryAccess())) {
             return false;
         }
-        FilterItem.setContents(filter, after);
+        write(after);
         return true;
     }
 
@@ -316,6 +481,9 @@ public class FilterMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
+        if (pad != null) {
+            pad.handOn();
+        }
         if (refusedIn >= 0 && playerInventory.player.getServer() != null && playerInventory.player.getServer().getTickCount() != refusedIn) {
             refusedIn = -1;
             sendAllDataToRemote();
@@ -332,6 +500,14 @@ public class FilterMenu extends AbstractContainerMenu {
         if (!LockedSlot.isSwappedAway(clickType, button, hostSlot)) {
             super.clicked(slotId, button, clickType, player);
         }
+    }
+
+    @Override
+    public void removed(Player player) {
+        if (pad != null) {
+            pad.publishOwed();
+        }
+        super.removed(player);
     }
 
     @Override

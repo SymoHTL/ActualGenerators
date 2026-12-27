@@ -24,6 +24,7 @@ import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -519,14 +520,14 @@ public final class PadHardeningTests {
         picker.create(player, "One too many");
         PadFace pad = face(helper, at.south());
         boolean refused = !pad.isLinked();
-        List<String> heard = LogicPadTests.heard(player);
+        WindowAnswer said = picker.answer();
         manager.delete(made.removeFirst(), player);
         picker.create(player, "With room again");
         boolean made2 = pad.isLinked();
         manager.delete(pad.networkId(), player);
         made.forEach(id -> manager.delete(id, player));
         helper.assertTrue(refused, "a network over the " + LinkNetworkManager.MOST_EMPTY_NETWORKS + " empty ones was made");
-        helper.assertTrue(heard.contains("message.actualgenerators.network.too_many_empty"), "the player is told why: " + heard);
+        helper.assertValueEqual(said, WindowAnswer.TOO_MANY_EMPTY, "what the window says to it");
         helper.assertTrue(made2, "with one deleted the next is made");
         helper.succeed();
     }

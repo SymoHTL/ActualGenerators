@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Tab;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -39,12 +40,6 @@ import java.util.UUID;
  * sight and nothing else. A plain screen: nothing here is a slot.
  */
 public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
-    private static final int IN_REACH = 0xFF4CA86B;
-    private static final int OUT_OF_REACH = 0xFFE04040;
-    private static final int UNLOADED = 0xFF8A8A8A;
-    private static final int FLASH_ON = 0xFFFF4040;
-    private static final int FLASH_OFF = 0xFF802020;
-    private static final int CHART_BACK = 0xFF2B2B2B;
     private static final String SEPARATOR = " · ";
 
     /** The list as it was when a pad's window was opened from it, for coming back; read once. */
@@ -81,8 +76,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         MachineLayout.Box box = NetworkOverviewMenu.SEARCH;
         searchField = new EditBox(font, left + box.x() + 3, top + box.y() + 3, box.width() - 6, box.height() - 6,
                 Component.translatable("gui.actualgenerators.overview.search"));
-        searchField.setBordered(false);
-        searchField.setHint(OverviewWindowText.search().fit(font::width).copy().withStyle(ChatFormatting.DARK_GRAY));
+        Chrome.dressTextBox(searchField, OverviewWindowText.search().fit(font::width));
         searchField.setValue(searched);
         searchField.setResponder(this::search);
         addRenderableWidget(searchField);
@@ -212,7 +206,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         NetworkOverview overview = menu.overview();
         int x = left + NetworkOverviewMenu.TITLE.x();
         int y = top + NetworkOverviewMenu.TITLE.y();
-        graphics.fill(x, y, x + 8, y + 8, Chrome.networkColour(overview.colour()));
+        Chrome.swatch(graphics, x, y, 8, 8, Chrome.networkColour(overview.colour()));
         draw(graphics, OverviewWindowText.title(overview.name(), overview.pads(), overview.injectors()));
         LinkNetworkManager.Access access = overview.access();
         draw(graphics, OverviewWindowText.owner(access.ownerName(), access.sharing()));
@@ -220,8 +214,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
                 Mth.floor(overview.center().z)));
         for (Tab tab : Tab.values()) {
             boolean open = tab == menu.tab();
-            Chrome.box(graphics, left, top, NetworkOverviewMenu.tab(tab), open ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
-                    open ? Chrome.ACCENT : Chrome.DARK, open ? -1 : mouseX, open ? -1 : mouseY);
+            Chrome.choice(graphics, left, top, NetworkOverviewMenu.tab(tab), open, mouseX, mouseY);
             draw(graphics, OverviewWindowText.tab(tab));
         }
     }
@@ -232,11 +225,8 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             TransferKind kind = kinds.get(index);
             boolean open = kind == menu.kind();
             MachineLayout.Box box = NetworkOverviewMenu.kind(index);
-            int fill = open ? Chrome.ACCENT : Chrome.DARK;
-            Chrome.box(graphics, left, top, box, open ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, open ? -1 : mouseX, open ? -1 : mouseY);
-            String[] glyph = LogicPadScreen.GLYPHS[kind.ordinal()];
-            Chrome.glyph(graphics, glyph, left + box.x() + (box.width() - glyph[0].length()) / 2,
-                    top + box.y() + (box.height() - glyph.length) / 2, LogicPadScreen.kindInk(kind, Chrome.INK_LIGHT));
+            Chrome.choice(graphics, left, top, box, open, mouseX, mouseY);
+            Chrome.kindPicture(graphics, kind, left + box.x() + (box.width() - 7) / 2, top + box.y() + (box.height() - 7) / 2);
         }
         draw(graphics, OverviewWindowText.total(menu.kind(), total));
         drawChart(graphics, mouseX, mouseY);
@@ -250,7 +240,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             Chrome.slotFrame(graphics, left + cell.x() + 1, top + cell.y() + 1);
             Chrome.drawEntry(graphics, menu.things().get(index), left + cell.x() + 1, top + cell.y() + 1);
             if (over(mouseX, mouseY, cell)) {
-                graphics.fill(left + cell.x() + 1, top + cell.y() + 1, left + cell.x() + 17, top + cell.y() + 17, Chrome.HOVER);
+                Chrome.swatch(graphics, left + cell.x() + 1, top + cell.y() + 1, 16, 16, Chrome.HOVER);
             }
         }
     }
@@ -260,25 +250,25 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         MachineLayout.Box chart = NetworkOverviewMenu.CHART;
         int x = left + chart.x();
         int y = top + chart.y();
-        graphics.fill(x, y, x + chart.width(), y + chart.height(), Chrome.BUTTON_EDGE);
-        graphics.fill(x + 1, y + 1, x + chart.width() - 1, y + chart.height() - 1, CHART_BACK);
+        Chrome.box(graphics, left, top, chart, Chrome.BUTTON_EDGE, WindowColours.CHART, -1, -1);
         if (menu.seconds() == 0) {
             draw(graphics, OverviewWindowText.chartEmpty());
             return;
         }
         int bottom = y + chart.height() - 1;
         int room = chart.height() - 3;
-        int ink = LogicPadScreen.kindInk(menu.kind(), Chrome.ACCENT);
+        int ink = menu.kind() == TransferKind.ITEM ? Chrome.ACCENT : WindowColours.kindInk(menu.kind());
         for (int ago = 0; ago < menu.seconds(); ago++) {
             if (columns[ago] > 0) {
                 int column = x + chart.width() - 2 - ago;
-                graphics.fill(column, bottom - Math.max(1, (int) Math.round(room * (columns[ago] / (double) peak))), column + 1, bottom, ink);
+                int height = Math.max(1, (int) Math.round(room * (columns[ago] / (double) peak)));
+                Chrome.swatch(graphics, column, bottom - height, 1, height, ink);
             }
         }
         int hovered = secondUnder(mouseX, mouseY);
         if (hovered >= 0) {
             int column = x + chart.width() - 2 - hovered;
-            graphics.fill(column, y + 1, column + 1, bottom, 0x80FFFFFF);
+            Chrome.swatch(graphics, column, y + 1, 1, chart.height() - 2, WindowColours.CHART_PICKED);
         }
         if (peak > 0) {
             draw(graphics, OverviewWindowText.peak(menu.kind(), peak / (double) NetworkTraffic.SECOND));
@@ -303,11 +293,9 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             int channel = channelAt(line);
             MachineLayout.Box box = NetworkOverviewMenu.channel(row);
             boolean picked = channel == menu.channel();
-            Chrome.box(graphics, left, top, box, picked ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
-                    picked ? Chrome.ACCENT : Chrome.DARK, picked ? -1 : mouseX, picked ? -1 : mouseY);
+            Chrome.choice(graphics, left, top, box, picked, mouseX, mouseY);
             if (channel != NetworkTraffic.EVERY_CHANNEL) {
-                graphics.fill(left + box.x() + 3, top + box.y() + 3, left + box.x() + 9, top + box.y() + 9,
-                        Chrome.channelColour(channel) | 0xFF000000);
+                Chrome.swatch(graphics, left + box.x() + 3, top + box.y() + 3, 6, 6, Chrome.channelColour(channel));
             }
             draw(graphics, OverviewWindowText.channelName(row, channel, line == 0 ? "" : channels.get(line - 1).name()));
             draw(graphics, OverviewWindowText.channelRate(row, menu.kind(), menu.perTick(channel)));
@@ -319,7 +307,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
     }
 
     private void drawPads(GuiGraphics graphics, int mouseX, int mouseY) {
-        Chrome.box(graphics, left, top, NetworkOverviewMenu.SEARCH, Chrome.BUTTON_EDGE, 0xFF000000, -1, -1);
+        Chrome.typingGround(graphics, left, top, NetworkOverviewMenu.SEARCH);
         if (found.isEmpty() && allHere()) {
             draw(graphics, OverviewWindowText.padsNone(!searched.isBlank()));
         }
@@ -328,10 +316,10 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             if (pad == null) {
                 continue;
             }
-            drawRow(graphics, row, pad.at(), !pad.loaded() ? UNLOADED : pad.inReach() ? IN_REACH : OUT_OF_REACH,
-                    pad.loaded() ? new ItemStack(pad.host()) : ItemStack.EMPTY, mouseX, mouseY);
+            drawRow(graphics, row, pad.at(), !pad.loaded() ? WindowColours.AWAY : pad.inReach() ? WindowColours.GOES : WindowColours.STUCK,
+                    pad.loaded() ? new ItemStack(pad.host()) : ItemStack.EMPTY,
+                    OverviewWindowText.padState(row, menu.overview(), pad), mouseX, mouseY);
             draw(graphics, OverviewWindowText.padName(row, pad));
-            draw(graphics, OverviewWindowText.padState(row, menu.overview(), pad));
             if (menu.canOpen(pad)) {
                 Chrome.iconButton(graphics, left, top, NetworkOverviewMenu.openButton(row), Chrome.STEPPER,
                         NetworkOverviewMenu.openIcon(), mouseX, mouseY);
@@ -347,24 +335,28 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         }
         for (int row = 0; row < rows() && at(row) >= 0; row++) {
             NetworkOverview.Injector injector = menu.injectors().get(at(row));
-            drawRow(graphics, row, injector.at(), !injector.loaded() ? UNLOADED : injector.stored() > 0 ? IN_REACH : OUT_OF_REACH,
-                    new ItemStack(ModItems.ENERGY_INJECTOR.get()), mouseX, mouseY);
+            drawRow(graphics, row, injector.at(), !injector.loaded() ? WindowColours.AWAY : injector.stored() > 0 ? WindowColours.GOES : WindowColours.STUCK,
+                    new ItemStack(ModItems.ENERGY_INJECTOR.get()), OverviewWindowText.injectorState(row, injector), mouseX, mouseY);
             draw(graphics, OverviewWindowText.injectorPlace(row, menu.overview(), injector));
-            draw(graphics, OverviewWindowText.injectorState(row, injector));
         }
         drawBar(graphics, NetworkOverviewMenu.listBar(Tab.INJECTORS));
     }
 
-    /** A row's ground, the bar that says how the block stands, and its picture. It blinks in step with the block it lit in the world. */
-    private void drawRow(GuiGraphics graphics, int row, GlobalPos at, int state, ItemStack picture, int mouseX, int mouseY) {
+    /**
+     * A row's ground (dark where its second line speaks of trouble), the bar that says how the block stands, its
+     * picture and that second line. It blinks in step with the block it lit in the world.
+     */
+    private void drawRow(GuiGraphics graphics, int row, GlobalPos at, int state, ItemStack picture, PadWindowText.Line news,
+                         int mouseX, int mouseY) {
         MachineLayout.Box box = NetworkOverviewMenu.row(menu.tab(), row);
         boolean flashing = LinkOverlayRenderer.isHighlighted(at);
-        int red = LinkOverlayRenderer.flashOn() ? FLASH_ON : FLASH_OFF;
-        Chrome.box(graphics, left, top, box, flashing ? red : Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
+        int red = LinkOverlayRenderer.flashOn() ? WindowColours.FLASH_ON : WindowColours.FLASH_OFF;
+        Chrome.box(graphics, left, top, box, flashing ? red : Chrome.BUTTON_EDGE, news.tone().ground, mouseX, mouseY);
         int x = left + box.x();
         int y = top + box.y();
-        graphics.fill(x + 1, y + 1, x + 3, y + box.height() - 1, flashing ? red : state);
+        Chrome.swatch(graphics, x + 1, y + 1, 2, box.height() - 2, flashing ? red : state);
         graphics.renderFakeItem(picture.isEmpty() ? new ItemStack(ModItems.LOGIC_PAD.get()) : picture, x + 4, y + 1);
+        draw(graphics, news);
     }
 
     private void drawBar(GuiGraphics graphics, MachineLayout.Box bar) {

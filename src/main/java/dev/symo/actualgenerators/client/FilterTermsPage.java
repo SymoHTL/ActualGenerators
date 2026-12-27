@@ -6,7 +6,7 @@ import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterTermsLayout.Placed;
 import dev.symo.actualgenerators.menu.FilterTermsLayout.Term;
 import dev.symo.actualgenerators.menu.FilterWindowText;
-import net.minecraft.ChatFormatting;
+import dev.symo.actualgenerators.menu.WhatFits;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -27,20 +27,21 @@ final class FilterTermsPage {
     private final Map<Term, EditBox> boxes = new EnumMap<>(Term.class);
     private List<Placed> rows = List.of();
 
-    /** Makes the boxes an entry has. */
-    Collection<EditBox> open(Font font, int left, int top, FilterContents.Entry entry) {
+    /** Makes the boxes an entry has; {@code typed} hears of every key in one of them. */
+    Collection<EditBox> open(Font font, int left, int top, FilterContents.Entry entry, Runnable typed) {
         boxes.clear();
         rows = FilterTermsLayout.of(entry);
         for (Placed placed : rows) {
             if (placed.term().isTyped()) {
                 EditBox box = new EditBox(font, left + placed.control().x() + 3, top + placed.control().y() + 2,
                         placed.control().width() - 6, 9, FilterWindowText.caption(placed).fit(font::width));
-                box.setBordered(false);
+                Chrome.dressTextBox(box, FilterWindowText.hint(placed).fit(font::width));
                 box.setMaxLength(FilterTermsLayout.longest(placed.term()));
-                box.setTextColor(FilterScreen.EDITOR_INK);
-                box.setHint(FilterWindowText.hint(placed).fit(font::width).copy().withStyle(ChatFormatting.DARK_GRAY));
                 box.setValue(FilterTermsLayout.written(placed.term(), entry.terms(), false));
-                box.setResponder(text -> box.setTextColor(FilterScreen.EDITOR_INK));
+                box.setResponder(text -> {
+                    box.setTextColor(Chrome.TYPED);
+                    typed.run();
+                });
                 boxes.put(placed.term(), box);
             }
         }
@@ -87,6 +88,16 @@ final class FilterTermsPage {
         return null;
     }
 
+    /** What a box of this page takes. */
+    WhatFits whatFits(EditBox box) {
+        for (Map.Entry<Term, EditBox> each : boxes.entrySet()) {
+            if (each.getValue() == box) {
+                return FilterTermsLayout.whatFits(each.getKey());
+            }
+        }
+        return WhatFits.NUMBER;
+    }
+
     /** The box after this one, round to the first. */
     @Nullable EditBox after(EditBox current, boolean backwards) {
         List<EditBox> all = List.copyOf(boxes.values());
@@ -97,8 +108,10 @@ final class FilterTermsPage {
     void draw(GuiGraphics graphics, Font font, int left, int top, FilterContents.Entry entry, int mouseX, int mouseY) {
         for (Placed placed : rows) {
             Chrome.drawLine(graphics, font, left, top, FilterWindowText.caption(placed));
-            Chrome.box(graphics, left, top, placed.control(), Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-            if (!placed.term().isTyped()) {
+            if (placed.term().isTyped()) {
+                Chrome.typingGround(graphics, left, top, placed.control());
+            } else {
+                Chrome.box(graphics, left, top, placed.control(), Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
                 Chrome.drawLine(graphics, font, left, top, FilterWindowText.enchanted(placed.control(), entry.terms().enchanted()));
             }
         }

@@ -32,6 +32,7 @@ import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -62,6 +63,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
+import java.util.stream.Stream;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.LOT;
@@ -396,6 +398,7 @@ public final class PadWindowTests {
                 fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
                 fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
             }
+            answers().forEach(answer -> fits.accept(answer.line(NetworkPickerMenu.TITLE)));
             fits.accept(PickerWindowText.search());
             fits.accept(PickerWindowText.nothingFound());
             fits.accept(PickerWindowText.inviteName());
@@ -559,7 +562,7 @@ public final class PadWindowTests {
         int[] measured = {0};
         List<MachineLayout.Box> chrome = new ArrayList<>();
         for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.fullChrome(),
-                FilterMenu.emptyChrome(), FilterMenu.itemEntryChrome(), FilterMenu.listEntryChrome())) {
+                FilterMenu.emptyChrome(), FilterMenu.inAPad(FilterMenu.chrome()), FilterMenu.itemEntryChrome(), FilterMenu.listEntryChrome())) {
             chrome.addAll(page);
         }
         List<FilterContents.Entry> entries = FilterTests.oneOfEveryKind();
@@ -567,6 +570,8 @@ public final class PadWindowTests {
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             LineCheck check = new LineCheck(language.getKey(), language.getValue(), chrome, failures, measured);
             FilterWindowText.fixed().forEach(check::fits);
+            check.fits(FilterWindowText.toThePad());
+            answers().forEach(answer -> check.fits(answer.line(FilterMenu.TITLE)));
             for (FilterTermsLayout.Placed placed : entries.stream().flatMap(entry -> FilterTermsLayout.of(entry).stream()).distinct().toList()) {
                 check.fits(FilterWindowText.caption(placed));
                 if (placed.term().isTyped()) {
@@ -819,9 +824,11 @@ public final class PadWindowTests {
         for (TransferKind kind : TransferKind.all()) {
             for (int bits = 0; bits < 64; bits++) {
                 for (SignalSource source : SignalSource.values()) {
-                    fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
-                            (bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0,
-                            (bits & 32) != 0, source, 1, 1)));
+                    for (RedstoneMode waits : new RedstoneMode[]{null, RedstoneMode.WITH_SIGNAL, RedstoneMode.WITHOUT_SIGNAL}) {
+                        fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
+                                (bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, waits, (bits & 8) != 0, (bits & 16) != 0,
+                                (bits & 32) != 0, source, 1, 1)));
+                    }
                 }
             }
             if (kind == TransferKind.REDSTONE) {
@@ -830,23 +837,34 @@ public final class PadWindowTests {
             for (long amount : sweep(PadChannel.unitFor(kind), PadChannel.ceilingFor(kind))) {
                 for (long delay : sweep(1, PadChannel.MAX_DELAY_TICKS)) {
                     fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
-                            true, true, false, true, true, false, SignalSource.SIGNAL, (int) amount, (int) delay)));
+                            true, true, false, null, true, true, false, SignalSource.SIGNAL, (int) amount, (int) delay)));
                 }
             }
         }
 
-        // The network line: none, then every name by every count, in reach and out of it.
+        // What a press came to stands where the rate stands.
+        for (WindowAnswer answer : answers()) {
+            fits.accept(answer.line(LogicPadMenu.RATE_LINE));
+        }
+
+        // The network line: none, asked whether to leave, then every name by every count, in reach and out of it.
         fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT, null));
+        fits.accept(LogicPadMenu.leaveLine());
         for (String name : names(LinkNetworkManager.MAX_NAME_LENGTH)) {
             for (int pads : COUNTS) {
                 for (int injectors : COUNTS) {
                     for (boolean inReach : new boolean[]{true, false}) {
                         fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT,
-                                new PadWindowText.Network(name, pads, injectors, inReach)));
+                                new PadWindowText.Network(name, pads, injectors, inReach, 0xFFFFFF)));
                     }
                 }
             }
         }
+    }
+
+    /** Everything a window can say to a press: every one can stand in every window that says one. */
+    static List<WindowAnswer> answers() {
+        return Stream.of(WindowAnswer.values()).filter(answer -> answer != WindowAnswer.NONE).toList();
     }
 
     /** The lines of a real window on every tab, on a network whose name, channel names and counts are as wide as they get. */
@@ -1243,24 +1261,26 @@ public final class PadWindowTests {
             int channel = menu.activeChannel();
             TransferKind kind = menu.activeKind();
             int carry = LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal();
-            arrows(wrong, where, "a fresh pad", menu, channel, kind, false, false, false);
+            arrows(wrong, where, "a fresh pad", menu, channel, kind, false, false, false, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
-            arrows(wrong, where, "Out pressed", menu, channel, kind, true, false, false);
+            arrows(wrong, where, "Out pressed", menu, channel, kind, true, false, true, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            arrows(wrong, where, "Out and In pressed", menu, channel, kind, true, true, false);
+            arrows(wrong, where, "Out and In pressed", menu, channel, kind, true, true, true, false);
             menu.clickMenuButton(owner, carry);
             if (menu.channelCarries(channel, kind)) {
                 wrong.add(where + ": the carry box pressed and the channel still carries " + kind);
             }
-            arrows(wrong, where, "the carry box off", menu, channel, kind, false, false, false);
+            arrows(wrong, where, "the carry box off", menu, channel, kind, false, false, false, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            arrows(wrong, where, "the carry box off, In off", menu, channel, kind, false, false, false);
+            arrows(wrong, where, "the carry box off, In off", menu, channel, kind, false, false, false, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            arrows(wrong, where, "In on again, which carries the kind again", menu, channel, kind, true, true, false);
+            arrows(wrong, where, "In on again, which carries the kind again", menu, channel, kind, true, true, true, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
-            arrows(wrong, where, "paused", menu, channel, kind, true, true, true);
+            arrows(wrong, where, "paused", menu, channel, kind, true, true, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
-            arrows(wrong, where, "running again", menu, channel, kind, true, true, false);
+            arrows(wrong, where, "running again", menu, channel, kind, true, true, true, false);
+            menu.clickMenuButton(owner, LogicPadMenu.redstonePress(PadAction.OUT, false));
+            arrows(wrong, where, "Out wants no signal", menu, channel, kind, true, true, false, false);
         }
         owner.containerMenu = owner.inventoryMenu;
         if (!wrong.isEmpty()) {
@@ -1271,8 +1291,8 @@ public final class PadWindowTests {
 
     /** One reading of the tab's triangles and of the palette cell's, which are the same while one kind is set. */
     private static void arrows(List<String> wrong, String where, String after, LogicPadMenu menu, int channel,
-                               TransferKind kind, boolean sends, boolean receives, boolean held) {
-        LogicPadMenu.Arrows expected = new LogicPadMenu.Arrows(sends, receives, held);
+                               TransferKind kind, boolean sends, boolean receives, boolean sendsHeld, boolean receivesHeld) {
+        LogicPadMenu.Arrows expected = new LogicPadMenu.Arrows(sends, receives, sendsHeld, receivesHeld);
         LogicPadMenu.Arrows tab = menu.arrows(channel, kind);
         LogicPadMenu.Arrows cell = menu.arrows(channel);
         if (!tab.equals(expected)) {
@@ -1283,7 +1303,7 @@ public final class PadWindowTests {
         }
     }
 
-    private static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+    static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             throw new GameTestAssertException("no logic pad at " + pos);
         }

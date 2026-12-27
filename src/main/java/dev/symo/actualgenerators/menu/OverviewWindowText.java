@@ -168,7 +168,7 @@ public final class OverviewWindowText {
 
     public static Line search() {
         MachineLayout.Box box = NetworkOverviewMenu.SEARCH;
-        return PadWindowText.line(PadWindowText.part(box, "text", 3, 3, box.width() - 6, 8), Tone.QUIET, tr("search"));
+        return PadWindowText.line(PadWindowText.part(box, "text", 3, 3, box.width() - 6, 8), Tone.HINT, tr("search"));
     }
 
     /** In the first row when nothing is left of the list. */
@@ -276,6 +276,6 @@ public final class OverviewWindowText {
 
     /** A channel's dye as a text colour. */
     public static int channelColour(int channel) {
-        return DyeColor.byId(Math.floorMod(channel, 16)).getTextureDiffuseColor() & 0xFFFFFF;
+        return WindowColours.rgb(DyeColor.byId(Math.floorMod(channel, 16)).getTextureDiffuseColor());
     }
 }

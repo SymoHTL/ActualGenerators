@@ -5,16 +5,21 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.WhatFits;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -51,38 +56,37 @@ final class Chrome {
     private static final int SLOT_SPRITE_V = 154;
     private static final int SLOT_SPRITE_SIZE = 18;
 
-    static final int PANEL = 0xFFC6C6C6;
+    static final int PANEL = WindowColours.PANEL;
     /** The progress bar on the window sheet ({@code art/mockups/generate_progress_bar.py}). */
     private static final int BAR_U = 176;
     private static final int BAR_TROUGH_U = 200;
     private static final int WAY_U = 224;
-    private static final int PANEL_LIGHT = 0xFFFFFFFF;
-    private static final int PANEL_DARK = 0xFF555555;
-    private static final int PANEL_EDGE = 0xFF000000;
+    private static final int PANEL_LIGHT = WindowColours.PANEL_LIGHT;
+    private static final int PANEL_DARK = WindowColours.PANEL_DARK;
+    private static final int PANEL_EDGE = WindowColours.PANEL_EDGE;
 
-    static final int TEXT = 0x404040;
-    static final int MUTED = 0x707070;
-    static final int BAD = 0xA02020;
-    static final int LABEL = 0xFFFFFF;
+    static final int TEXT = WindowColours.rgb(WindowColours.TEXT);
+    static final int BAD = WindowColours.rgb(WindowColours.TEXT_BAD);
+    static final int LABEL = WindowColours.rgb(WindowColours.INK_WHITE);
 
-    static final int BUTTON_EDGE = 0xFF373737;
-    static final int ON = 0xFF4CA86B;
-    static final int OFF = 0xFF6B6B6B;
-    static final int DARK = 0xFF5A5A5A;
-    static final int STEPPER = 0xFF7A6A55;
-    static final int ACCENT = 0xFF6FA8DC;
-    static final int SPREAD = 0xFF8B6FD4;
-    static final int WARN = 0xFFA05050;
-    static final int SELECTED_EDGE = 0xFFFFFFFF;
-    static final int HOVER = 0x40FFFFFF;
-    static final int INK_DARK = 0xFF202020;
-    static final int INK_LIGHT = 0xFFF4F4F4;
-    static final int BOLT_RED = 0xFFE83030;
-    static final int DROP_BLUE = 0xFF6FC3FF;
-    static final int FLASK_VIOLET = 0xFFA45AE0;
-    /** The torch: a lit head on a stick, so it is not another red bolt. */
-    static final int REDSTONE_RED = 0xFFFF3B3B;
-    static final int TORCH_BROWN = 0xFF7A4A24;
+    static final int BUTTON_EDGE = WindowColours.EDGE;
+    static final int ON = WindowColours.ON;
+    static final int OFF = WindowColours.OFF;
+    static final int DARK = WindowColours.ROW;
+    static final int STEPPER = WindowColours.STEPPER;
+    static final int ACCENT = WindowColours.ACCENT;
+    static final int SPREAD = WindowColours.SPREAD;
+    static final int WARN = WindowColours.WARN;
+    static final int SELECTED_EDGE = WindowColours.PICKED_EDGE;
+    static final int HOVER = WindowColours.HOVER;
+    /** Under what is typed, behind a picture, under a row in trouble. */
+    static final int WELL = WindowColours.WELL;
+    static final int INK_DARK = WindowColours.INK_DARK;
+    static final int INK_LIGHT = WindowColours.INK_LIGHT;
+    static final int BOLT_RED = WindowColours.BOLT_RED;
+    static final int DROP_BLUE = WindowColours.DROP_BLUE;
+    static final int REDSTONE_RED = WindowColours.REDSTONE_RED;
+    static final int TORCH_BROWN = WindowColours.TORCH_BROWN;
 
     private Chrome() {
     }
@@ -105,7 +109,7 @@ final class Chrome {
     /** A faded picture of what an empty slot takes. */
     static void slotHint(GuiGraphics graphics, int x, int y, ItemStack picture) {
         graphics.renderFakeItem(picture, x, y);
-        graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, 0x30FFFFFF);
+        graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
     }
 
     /** The dark hollow a gauge or a bar fills, with its edge a pixel wider all round. */
@@ -113,7 +117,7 @@ final class Chrome {
         int x = left + fill.x();
         int y = top + fill.y();
         graphics.fill(x - 1, y - 1, x + fill.width() + 1, y + fill.height() + 1, BUTTON_EDGE);
-        graphics.fill(x, y, x + fill.width(), y + fill.height(), 0xFF202020);
+        graphics.fill(x, y, x + fill.width(), y + fill.height(), WELL);
     }
 
     /** A vanilla button in its box. */
@@ -174,6 +178,11 @@ final class Chrome {
         if (isOver(mouseX, mouseY, left, top, box)) {
             graphics.fill(x + 1, y + 1, x + box.width() - 1, y + box.height() - 1, HOVER);
         }
+    }
+
+    /** A button in the look its menu gives it. */
+    static void box(GuiGraphics graphics, int left, int top, MachineLayout.Box box, WindowColours.Look look, int mouseX, int mouseY) {
+        box(graphics, left, top, box, look.edge(), look.fill(), mouseX, mouseY);
     }
 
     /** A button with a label centred on it. */
@@ -260,8 +269,6 @@ final class Chrome {
             "#.....#",
             ".#...#.",
             "..###.."};
-    /** How long a Reset tab stays armed for its second click. */
-    static final long RESET_ARMED_MILLIS = 3000;
 
     /**
      * One tab of a window's bay: a small panel hanging off the window's right edge with a 7x7
@@ -281,6 +288,47 @@ final class Chrome {
             graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, HOVER);
         }
     }
+
+    /** A tab of a panel under it: shut it is grey and lights under the mouse, open it is the panel's own and runs into it. */
+    static void tab(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean open, int mouseX, int mouseY) {
+        box(graphics, left, top, box, BUTTON_EDGE, tabGround(open), open ? -1 : mouseX, open ? -1 : mouseY);
+        if (open) {
+            swatch(graphics, left + box.x() + 1, top + box.y() + box.height() - 1, box.width() - 2, 2, PANEL);
+        }
+    }
+
+    /** What a tab's marks stand on. */
+    static int tabGround(boolean open) {
+        return open ? PANEL : WindowColours.SHUT_TAB;
+    }
+
+    /** One of several, or a row of a list that is picked with a click: there is nothing to light on the one that is. */
+    static void choice(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean picked, int mouseX, int mouseY) {
+        box(graphics, left, top, box, WindowColours.Look.picked(picked), picked ? -1 : mouseX, picked ? -1 : mouseY);
+    }
+
+    /** The hollow a number stands in that can be clicked and typed over. */
+    static void value(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean lit) {
+        int x = left + box.x();
+        int y = top + box.y();
+        swatch(graphics, x, y, box.width(), box.height(), BUTTON_EDGE);
+        swatch(graphics, x + 1, y + 1, box.width() - 1, box.height() - 1, WindowColours.VALUE_LIGHT);
+        swatch(graphics, x + 1, y + 1, box.width() - 2, box.height() - 2, WindowColours.VALUE);
+        if (lit) {
+            swatch(graphics, x + 1, y + 1, box.width() - 2, box.height() - 2, HOVER);
+        }
+    }
+
+    /** A plain piece of one colour: a network's or a channel's sample, a bar that says how a block stands, a chart's column. */
+    static void swatch(GuiGraphics graphics, int x, int y, int width, int height, int colour) {
+        graphics.fill(x, y, x + width, y + height, colour);
+    }
+
+    /** What a pad does, up for sending and down for receiving, and the two marks of a stepper. */
+    static final String[] UP = {"..#..", ".###.", "#####"};
+    static final String[] DOWN = {"#####", ".###.", "..#.."};
+    static final String[] MINUS = {".....", ".....", "#####", ".....", "....."};
+    static final String[] PLUS = {"..#..", "..#..", "#####", "..#..", "..#.."};
 
     /** A picture drawn from rows of '#', one pixel per character. */
     static void glyph(GuiGraphics graphics, String[] rows, int x, int y, int colour) {
@@ -315,14 +363,144 @@ final class Chrome {
         if (minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(containerId, button);
         }
+        click(minecraft);
+    }
+
+    /**
+     * A press of a button the menu may ask about first ({@link SecondPress}): true when this one only asks, which it
+     * does with the click a button makes. The button is drawn {@link WindowColours.Look#ARMED} while {@link #isArmed},
+     * with {@link #askedAgain} for its tooltip.
+     */
+    static boolean onlyAsks(Minecraft minecraft, SecondPress asked, SecondPress.Asks menu, int button) {
+        if (asked.goesThrough(menu, button, Util.getMillis())) {
+            return false;
+        }
+        click(minecraft);
+        return true;
+    }
+
+    static boolean isArmed(SecondPress asked, int button) {
+        return asked.isArmed(button, Util.getMillis());
+    }
+
+    /** The tooltip of a button that has asked: what the second press does, in red, and what is lost with it. */
+    static List<Component> askedAgain(SecondPress.Asks menu, int button) {
+        List<Component> lines = new ArrayList<>();
+        for (Component line : menu.askedAgain(button)) {
+            lines.add(line.copy().withStyle(lines.isEmpty() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
+        }
+        return lines;
+    }
+
+    /** The click a button makes, for a press that is no menu button or has only been asked back about. */
+    static void click(Minecraft minecraft) {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    // ------------------------------------------------------------------ boxes to type in
+
+    /**
+     * How every box to type in looks: no border of its own, light text, and a hint that reads. What it stands on
+     * is {@link #typingGround}. Gate {@code checkTextBoxesAreDressedOneWay} in {@code ./gradlew build}.
+     */
+    static void dressTextBox(EditBox box, Component hint) {
+        dressTextBox(box);
+        box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
+    }
+
+    /** A box that never stands empty for long says nothing while it is. */
+    static void dressTextBox(EditBox box) {
+        box.setBordered(false);
+        box.setTextColor(TYPED);
+    }
+
+    /** The ink of what is typed, and the red it turns while it cannot be taken. */
+    static final int TYPED = INK_LIGHT;
+    static final int TYPED_BAD = WindowColours.TEXT_ALERT;
+
+    /** What a box takes, right under it for as long as the text in it is red: Enter did nothing, and this is why. */
+    static void sayWhatFits(GuiGraphics graphics, Font font, EditBox box, WhatFits fits) {
+        // The game puts a tooltip 12 to the right of the pointer and 12 over it.
+        graphics.renderTooltip(font, fits.line(), box.getX() - 9, box.getY() + box.getHeight() + 18);
+    }
+
+    /** The dark ground under a box to type in, with its edge. */
+    static void typingGround(GuiGraphics graphics, int left, int top, MachineLayout.Box box) {
+        box(graphics, left, top, box, BUTTON_EDGE, WELL, -1, -1);
+    }
+
+    // ------------------------------------------------------------------ the kinds' pictures
+
+    /** Seven-by-seven pictures of the kinds, by ordinal, for tabs and rows: a chest, a drop, a bolt, a torch's head, a flask. */
+    static final String[][] GLYPHS = {
+            {
+                    ".#####.",
+                    "#.....#",
+                    "#######",
+                    "#..#..#",
+                    "#.....#",
+                    "#.....#",
+                    ".#####."},
+            {
+                    "...#...",
+                    "..###..",
+                    ".#####.",
+                    "#######",
+                    "#######",
+                    ".#####.",
+                    "..###.."},
+            {
+                    "....##.",
+                    "...##..",
+                    "..##...",
+                    ".#####.",
+                    "...##..",
+                    "..##...",
+                    ".##...."},
+            {
+                    "..###..",
+                    "..###..",
+                    "..###..",
+                    ".......",
+                    ".......",
+                    ".......",
+                    "......."},
+            {
+                    ".#####.",
+                    "..#.#..",
+                    "..#.#..",
+                    ".#...#.",
+                    ".#####.",
+                    "#######",
+                    "#######"}};
+
+    /** The torch's stick, drawn under its head in brown: a red silhouette alone was a second bolt. */
+    static final String[] STICK = {
+            ".......",
+            ".......",
+            ".......",
+            "...#...",
+            "...#...",
+            "...#...",
+            "...#..."};
+
+    /**
+     * A kind's picture with its corner at the given place, on a dark plate two pixels wider all round: the drop, the
+     * bolt, the torch and the flask are as bright as the tabs and buttons they stand on.
+     */
+    static void kindPicture(GuiGraphics graphics, TransferKind kind, int x, int y) {
+        graphics.fill(x - 2, y - 2, x + 9, y + 9, WELL);
+        if (kind == TransferKind.REDSTONE) {
+            glyph(graphics, STICK, x, y, TORCH_BROWN);
+        }
+        glyph(graphics, GLYPHS[kind.ordinal()], x, y, WindowColours.kindInk(kind));
     }
 
     // ------------------------------------------------------------------ colours
 
     /** A channel is a dye colour, which is quicker to tell apart than a number. */
     static int channelColour(int channel) {
-        return 0xFF000000 | DyeColor.byId(channel).getTextureDiffuseColor();
+        return WindowColours.opaque(DyeColor.byId(channel).getTextureDiffuseColor());
     }
 
     /** A channel's dye, in the pad window's own words, so every language we ship names all sixteen. */
@@ -332,7 +510,7 @@ final class Chrome {
 
     /** A network's colour as the manager hands it down (RGB), made opaque for drawing. */
     static int networkColour(int rgb) {
-        return 0xFF000000 | (rgb & 0xFFFFFF);
+        return WindowColours.opaque(rgb);
     }
 
     /** A slot count past three digits, written short so it stays inside the slot: "1.2k", "16k". */
@@ -356,15 +534,12 @@ final class Chrome {
         int r = ((colour >> 16) & 0xFF) / 2 + 0x20;
         int g = ((colour >> 8) & 0xFF) / 2 + 0x20;
         int b = (colour & 0xFF) / 2 + 0x20;
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
+        return WindowColours.opaque(r << 16 | g << 8 | b);
     }
 
     /** Dark ink on a light colour, light ink on a dark one, so yellow and black both read. */
     static int inkFor(int colour) {
-        int r = (colour >> 16) & 0xFF;
-        int g = (colour >> 8) & 0xFF;
-        int b = colour & 0xFF;
-        return (r * 299 + g * 587 + b * 114) / 1000 > 128 ? INK_DARK : INK_LIGHT;
+        return WindowColours.inkFor(colour);
     }
 
     /** A redstone mode's name. */
@@ -394,9 +569,9 @@ final class Chrome {
 
     static int redstoneColour(RedstoneMode mode) {
         return switch (mode) {
-            case ALWAYS -> 0xFF8B8B8B;
-            case WITH_SIGNAL -> 0xFFC03030;
-            case WITHOUT_SIGNAL -> 0xFF50A050;
+            case ALWAYS -> WindowColours.MODE_ALWAYS;
+            case WITH_SIGNAL -> WindowColours.MODE_WITH_SIGNAL;
+            case WITHOUT_SIGNAL -> WindowColours.MODE_WITHOUT_SIGNAL;
         };
     }
 
@@ -440,7 +615,7 @@ final class Chrome {
         graphics.pose().pushPose();
         graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
         graphics.pose().scale(scale, scale, 1);
-        graphics.drawString(font, text, 0, 0, 0xFFFFFFFF, true);
+        graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
         graphics.pose().popPose();
     }
 
