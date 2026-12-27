@@ -115,6 +115,7 @@ public final class RandomWorldMachineTests {
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " places went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
+            helper.assertTrue(did[1] > 0, "a claim refused some of it");
             helper.assertTrue(did[0] > 20L * rounds, "the machines worked: " + did[0] + " blocks in " + rounds + " rounds");
         }).thenSucceed();
     }
@@ -157,7 +158,8 @@ public final class RandomWorldMachineTests {
             this.far = BlockPos.max(one, other);
             this.blocks = world == World.SHIFTERS ? BUILT : FIREPROOF;
             // Seeds that lie side by side begin alike.
-            int turn = round / World.values().length;
+            // Each kind of place begins at another turn, so the first round already has a claim and a faster mod in it.
+            int turn = round / World.values().length + world.ordinal();
             this.refusing = turn % 3 == 1 ? 4 : 0;
             this.faster = turn % 3 == 2 ? 6 : 0;
             this.player = LogicPadTests.testPlayer(helper, "ag-random-digger");
