@@ -163,6 +163,17 @@ public final class FilterTermsLayout {
         return next == null ? null : entry.withTerms(next);
     }
 
+    /** What a term's box takes, said while a text in it does not fit. */
+    public static WhatFits whatFits(Term term) {
+        return switch (term) {
+            case SLOTS -> WhatFits.SLOTS;
+            case MOD -> WhatFits.MOD;
+            case NAME -> WhatFits.NAME;
+            case FROM, TO -> WhatFits.PERCENT;
+            case KEEP, AMOUNT, ENCHANTED -> WhatFits.NUMBER;
+        };
+    }
+
     /** The entry after a click on its Enchanted button, one state on or one back. */
     public static FilterContents.Entry turned(FilterContents.Entry entry, boolean back) {
         FilterTerms.Enchanted now = entry.terms().enchanted();

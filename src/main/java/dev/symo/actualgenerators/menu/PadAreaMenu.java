@@ -274,6 +274,11 @@ public class PadAreaMenu extends AbstractContainerMenu {
         return !state.running() && state.found.standing() > 0;
     }
 
+    /** A side the pads go on, blue in a white edge as a picked row is; or one they do not. */
+    public static WindowColours.Look sideLook(boolean lit) {
+        return lit ? new WindowColours.Look(WindowColours.PICKED_EDGE, WindowColours.ACCENT) : WindowColours.Look.plain(WindowColours.VALUE);
+    }
+
     /** What the button wears: two arrows past each other for "set up too", a barred spot for "left alone". */
     public static Icons.Icon alsoIcon(boolean also) {
         return also ? Icons.SWAP : Icons.LEFT_ALONE;

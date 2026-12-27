@@ -60,7 +60,7 @@ public final class PickerWindowText {
     }
 
     private static Line hint(MachineLayout.Box field, String key) {
-        return PadWindowText.line(field.grow(-3), Tone.MUTED, Component.translatable(key));
+        return PadWindowText.line(field.grow(-3), Tone.HINT, Component.translatable(key));
     }
 
     /** What the list says while a search leaves nothing in it, in its first row under the search box. */

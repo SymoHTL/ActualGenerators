@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -357,8 +358,10 @@ public final class PadAreaTests {
         helper.assertTrue(heard(player).contains(PadSnapshot.TOO_BIG_MESSAGE), "it says why, and said " + heard(player));
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         rightClick(helper, player, SOURCE_PAD, false);
-        padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_EXPORT);
-        helper.assertValueEqual(Collections.frequency(heard(player), PadSnapshot.TOO_BIG_MESSAGE), 2, "how often it was said, with Export");
+        LogicPadMenu window = padWindow(helper, player);
+        window.clickMenuButton(player, LogicPadMenu.BUTTON_EXPORT);
+        helper.assertValueEqual(window.answer(), WindowAnswer.TOO_BIG, "what the window says to Export");
+        helper.assertValueEqual(Collections.frequency(heard(player), PadSnapshot.TOO_BIG_MESSAGE), 1, "how often it was said over the hotbar");
         helper.succeed();
     }
 
@@ -458,7 +461,7 @@ public final class PadAreaTests {
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left of six");
                     helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 2, "filters left of seven");
                     helper.assertValueEqual(ended(player).done(), 5, "pads the window says were placed");
-                    helper.assertValueEqual(saidLast(player), List.of(WINDOW + "placed"), "what the action bar says");
+                    helper.assertTrue(!saidLast(player).contains(WINDOW + "placed"), "the window says it, and the line over the hotbar behind it says it too");
                     helper.assertValueEqual(window(player).state().found().own(), 5, "pads there afterwards");
                 })
                 .thenSucceed();
@@ -490,7 +493,6 @@ public final class PadAreaTests {
                     helper.assertTrue(player.getInventory().contains(stack -> ItemStack.matches(stack, set)), "the filter set for diamonds is still there");
                     helper.assertTrue(ended(player).end() == PadRun.End.SHORT && ended(player).lacked().is(ModItems.FILTER.get()),
                             "it says what ran out: " + ended(player));
-                    helper.assertValueEqual(saidLast(player), List.of(WINDOW + "placed", WINDOW + "ended.short"), "what the action bar says");
                     helper.assertTrue(!window(player).canPlace(), "with nothing to pay with there is no Place");
                 })
                 .thenSucceed();

@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.logistics.PadOverlayLayout;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.Util;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -43,6 +44,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.DoubleFunction;
+import java.util.stream.IntStream;
 
 /**
  * What a held linking tool shows: a box round every pad and injector in view with the name of its
@@ -72,8 +74,8 @@ import java.util.function.DoubleFunction;
 public final class LinkOverlayRenderer {
     /** How far out pads are drawn. Past this a label is unreadable anyway. */
     private static final double DRAW_DISTANCE = 64;
-    private static final int UNLINKED = 0xFF9A9A9A;
-    private static final int PAD_LABEL = 0xFFF0E68C;
+    private static final int UNLINKED = WindowColours.INK_UNLIT;
+    private static final int PAD_LABEL = WindowColours.TEXT_NAME;
     private static final int SEGMENTS = 64;
     /** How long a block found from the overview flashes, and how fast. */
     private static final long HIGHLIGHT_MILLIS = 7_500;
@@ -121,6 +123,8 @@ public final class LinkOverlayRenderer {
     private static final class Seen {
         final String name;
         final int colour;
+        /** The colour its name is written in: a dark one is taken towards white. */
+        final int ink;
         final Vec3 center;
         final boolean centerIsHere;
         final List<Vec3> pads = new ArrayList<>();
@@ -133,6 +137,7 @@ public final class LinkOverlayRenderer {
         Seen(PadFace face, Level level) {
             name = face.networkName();
             colour = Chrome.networkColour(face.networkColour());
+            ink = nameInk(colour);
             center = face.networkCenter();
             centerIsHere = level.dimension().equals(face.networkHome());
         }
@@ -253,7 +258,7 @@ public final class LinkOverlayRenderer {
                 int line = 0;
                 if (seen != null) {
                     Vec3 nameAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
-                    labels.add(plates -> label(pose, text, font, camera, cam, nameAt, Component.literal(seen.name), colour, mode, plates));
+                    labels.add(plates -> label(pose, text, font, camera, cam, nameAt, Component.literal(seen.name), seen.ink, mode, plates));
                 }
                 if (does) {
                     Vec3 arrowsAt = PadOverlayLayout.line(plate, face.direction(), line++, count);
@@ -279,7 +284,7 @@ public final class LinkOverlayRenderer {
                 if (linked) {
                     Vec3 labelAt = box.getCenter().add(0, 0.8, 0);
                     labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
-                            Component.literal(injector.networkName()), colour, mode, plates));
+                            Component.literal(injector.networkName()), nameInk(colour), mode, plates));
                 }
             }
         }
@@ -297,14 +302,14 @@ public final class LinkOverlayRenderer {
                 }
                 Vec3 labelAt = center.add(0, 0.4, 0);
                 labels.add(plates -> label(pose, text, font, camera, cam, labelAt,
-                        Component.translatable("gui.actualgenerators.link.overlay.center", seen.name), colour, mode, plates));
+                        Component.translatable("gui.actualgenerators.link.overlay.center", seen.name), seen.ink, mode, plates));
             }
             if (showReach) {
                 for (int range : seen.ranges) {
                     sphere(pose, solid, center, range, colour);
                     Vec3 reachAt = center.add(0, range, 0);
                     reachLabels.add(plates -> label(pose, SOLID_TEXT, font, camera, cam, reachAt,
-                            Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, Numbers.grouped(range)), colour,
+                            Component.translatable("gui.actualgenerators.link.overlay.reach", seen.name, Numbers.grouped(range)), seen.ink,
                             Font.DisplayMode.NORMAL, plates));
                 }
             }
@@ -433,8 +438,15 @@ public final class LinkOverlayRenderer {
     private static final int TRIANGLE_ROWS = 3;
     /** From one channel's column to the next. */
     private static final int COLUMN_STEP = TRIANGLE_WIDTH + 2;
-    /** A dye darker than this is lifted towards white, so it reads on a name tag's dark plate. */
-    private static final float READABLE = 110.0F;
+    /** A channel's colour as it reads on a name tag's dark plate, and a network's as its name is written there. */
+    private static final int[] MARKS = IntStream.range(0, PadFace.CHANNELS)
+            .map(channel -> WindowColours.markInTheWorld(Chrome.channelColour(channel))).toArray();
+    private static final Map<Integer, Integer> NAMES = new HashMap<>();
+
+    private static int nameInk(int colour) {
+        return NAMES.computeIfAbsent(colour, WindowColours::nameInTheWorld);
+    }
+
     /** How much of its colour a triangle keeps on a pad that is paused or on no network yet. */
     private static final int DIM_ALPHA = 0x60;
 
@@ -466,7 +478,7 @@ public final class LinkOverlayRenderer {
             if (!look.sends(channel) && !look.receives(channel)) {
                 continue;
             }
-            int colour = (dim ? DIM_ALPHA : 0xFF) << 24 | readable(Chrome.channelColour(channel)) & 0xFFFFFF;
+            int colour = (dim ? DIM_ALPHA : 0xFF) << 24 | WindowColours.rgb(MARKS[channel]);
             for (int row = 0; row < TRIANGLE_ROWS; row++) {
                 // Row 0 is a triangle's point: one pixel, then three, then five.
                 float inset = TRIANGLE_ROWS - 1 - row;
@@ -490,19 +502,6 @@ public final class LinkOverlayRenderer {
         quads.addVertex(matrix, maxX, maxY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
         quads.addVertex(matrix, maxX, minY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
         quads.addVertex(matrix, minX, minY, depth).setColor(colour).setLight(LightTexture.FULL_BRIGHT);
-    }
-
-    /** A channel's colour as it reads over the world: a dark dye taken towards white. */
-    private static int readable(int colour) {
-        float light = 0.299F * (colour >> 16 & 0xFF) + 0.587F * (colour >> 8 & 0xFF) + 0.114F * (colour & 0xFF);
-        if (light >= READABLE) {
-            return colour;
-        }
-        float lift = (READABLE - light) / (255.0F - light);
-        int red = Math.round((colour >> 16 & 0xFF) + (255 - (colour >> 16 & 0xFF)) * lift);
-        int green = Math.round((colour >> 8 & 0xFF) + (255 - (colour >> 8 & 0xFF)) * lift);
-        int blue = Math.round((colour & 0xFF) + (255 - (colour & 0xFF)) * lift);
-        return red << 16 | green << 8 | blue;
     }
 
     private static float red(int colour) {

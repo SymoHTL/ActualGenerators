@@ -27,16 +27,20 @@ goes on by clicking along the row; a builder's wand or gadget from another mod l
 A pad has no inventory, no tank and no buffer. It reads and writes the block it is on through that
 block's own sided capability, so a machine's face rules still apply and a pad never gets round them.
 
-## Two clicks to a working link
+## A working link
 
 1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
 2. Open a pad's window. Pick a channel on the palette along the top, open the tab of the kind you
    want to move and tick its box so the channel carries it, then press **Out** on the sending pad
    and **In** on the receiving one.
+3. A fresh Out waits for a redstone signal, and the window says so: *Waits for a redstone signal*.
+   Give the pad a signal, or click the redstone button under Out until it says *Ignored*.
 
-That is the whole price. Nothing is set up for you: a fresh network carries nothing until a channel
-is told what, and a pad does nothing until In or Out is on. Filters, priorities, keep, amount and
-delay are all optional.
+Nothing else is set up for you: a fresh network carries nothing until a channel is told what, and a
+pad does nothing until In or Out is on. Filters, priorities, keep, amount and delay are all optional.
+
+What cannot be taken back asks for a second click within three seconds: leaving a network, Reset,
+and Import on a pad that is already set up. The button turns red and its tooltip says what is lost.
 
 A pad can be set up completely before it is on any network. The network line reads red until it
 is on one, and the first network the pad joins takes what its channels were told to carry.

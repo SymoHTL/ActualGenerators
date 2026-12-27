@@ -66,6 +66,11 @@ public final class FilterWindowText {
         return PadWindowText.onButton(FilterMenu.ADD_NAME_BUTTON, Tone.LIGHT, tr("add.name"));
     }
 
+    /** Back to the window of the pad the Filter lies in. */
+    public static Line toThePad() {
+        return PadWindowText.onButton(FilterMenu.PAD_BUTTON, Tone.LIGHT, tr("pad"));
+    }
+
     /** Where Add stood, once the list holds no more. */
     public static Line full() {
         return PadWindowText.line(FilterMenu.FULL_LINE, Tone.MUTED, tr("full", Numbers.sent(FilterContents.MAX_ENTRIES)));
@@ -92,8 +97,10 @@ public final class FilterWindowText {
                 mark(PadWindowText.part(marks, "push", 70, 0, 28, 9), entry, PadAction.PUSH));
     }
 
+    /** Green where the entry counts; grey and struck out where it does not, so the two are told apart without the green. */
     private static Line mark(MachineLayout.Box box, FilterContents.Entry entry, PadAction action) {
-        return PadWindowText.line(box, entry.on(action) ? Tone.ON : Tone.MUTED, word(action));
+        return entry.on(action) ? PadWindowText.line(box, Tone.ON, word(action))
+                : PadWindowText.line(box, Tone.MUTED, word(action).withStyle(ChatFormatting.STRIKETHROUGH));
     }
 
     /** In, Out or Push: the words the pad's own window has on its three buttons. */
@@ -279,7 +286,7 @@ public final class FilterWindowText {
     /** What stands in a box nothing is typed into: whose word counts then. */
     public static Line hint(FilterTermsLayout.Placed placed) {
         MachineLayout.Box box = placed.control();
-        return PadWindowText.line(PadWindowText.part(box, "text", 3, 2, box.width() - 6, 9), Tone.MUTED, tr(switch (placed.term()) {
+        return PadWindowText.line(PadWindowText.part(box, "text", 3, 2, box.width() - 6, 9), Tone.HINT, tr(switch (placed.term()) {
             case KEEP, AMOUNT -> "term.hint.pad";
             case SLOTS -> "term.hint.slots";
             case MOD, NAME, ENCHANTED -> "term.hint.any";

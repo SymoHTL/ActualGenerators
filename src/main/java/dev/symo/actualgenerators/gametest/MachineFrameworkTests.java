@@ -807,6 +807,7 @@ public final class MachineFrameworkTests {
             Map.entry("block.actualgenerators.logic_pad.face", "a face's name"),
             Map.entry("gui.actualgenerators.picker.title.pad", "a face's name"),
             Map.entry("jade.actualgenerators.link.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.more", "how many more lines"),
             Map.entry("jade.actualgenerators.link.pad.unlinked", "a face's name"),
             Map.entry("gui.actualgenerators.ebf.preview.label", "a stop and two sizes"),
             Map.entry("gui.actualgenerators.multiblock.preview.label", "two sizes"),
@@ -1134,6 +1135,10 @@ public final class MachineFrameworkTests {
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_empty", FilterMenu.emptyChrome(), filter.slots,
                 FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome())) {
+            assertNothingOverlaps(helper, "filter_in_a_pad", FilterMenu.inAPad(page), filter.slots,
+                    FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        }
         assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
                 FilterMenu.WIDTH, FilterMenu.HEIGHT);
         assertNothingOverlaps(helper, "filter_full", FilterMenu.fullChrome(), filter.slots,
@@ -2861,9 +2866,10 @@ public final class MachineFrameworkTests {
                 for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
                     PadWindowTests.LineCheck button = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
                             List.of(EnergyInjectorMenu.NETWORK_BUTTON), failures, measured);
-                    button.fits("the network button with no network", EnergyInjectorMenu.networkLine(false, ""));
+                    button.fits("the network button with no network", EnergyInjectorMenu.networkLine(false, "", 0));
+                    button.fits("the network button that asks whether to leave", EnergyInjectorMenu.leaveLine());
                     for (String network : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
-                        button.fits("the network button with a name", EnergyInjectorMenu.networkLine(true, network));
+                        button.fits("the network button with a name", EnergyInjectorMenu.networkLine(true, network, 0xFFFFFF));
                     }
                 }
             }

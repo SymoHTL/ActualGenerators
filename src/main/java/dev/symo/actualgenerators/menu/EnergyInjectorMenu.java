@@ -29,7 +29,7 @@ import java.util.List;
  * network line that picks or leaves a network, same as on a pad, and the network's reach with
  * the two slots that make it (range upgrades, the Unbound Link Card) in the bottom row.
  */
-public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
+public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> implements SecondPress.Asks {
     public static final int DATA_LINKED = BASE_DATA_SIZE;
     public static final int DATA_PADS = BASE_DATA_SIZE + 1;
     /** The reach of the network the injector is on, or of its own slots while it is on none. */
@@ -220,17 +220,39 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         return List.of(NETWORK_BUTTON, REACH_LINE);
     }
 
-    /** What the network button says: the network's name, cut where the button ends, or that there is none. */
-    public PadWindowText.Line networkLine() {
-        return networkLine(isLinked(), machine.networkName());
+    /** A right click on the network button: the injector off its network. */
+    @Override
+    public boolean asksTwice(int button) {
+        return button == BUTTON_NETWORK_LEAVE && isLinked();
     }
 
-    public static PadWindowText.Line networkLine(boolean linked, String name) {
+    @Override
+    public List<Component> askedAgain(int button) {
+        return List.of(Component.translatable("gui.actualgenerators.link.network.leave.armed"),
+                Component.translatable("gui.actualgenerators.injector.network.leave.armed.hint"));
+    }
+
+    /** What the network button says while a second press takes the injector off. */
+    public static PadWindowText.Line leaveLine() {
+        return PadWindowText.leaving(PadWindowText.part(NETWORK_BUTTON, "text", 3, 2, NETWORK_BUTTON.width() - 6, 8));
+    }
+
+    /** What the network button says: the network's name, cut where the button ends, or that there is none. */
+    public PadWindowText.Line networkLine() {
+        return networkLine(isLinked(), machine.networkName(), machine.networkColour());
+    }
+
+    /** The same look as the pad's window has. */
+    public WindowColours.Look networkLook() {
+        return PadWindowText.networkLook(isLinked(), true, machine.networkColour());
+    }
+
+    public static PadWindowText.Line networkLine(boolean linked, String name, int colour) {
         MachineLayout.Box text = PadWindowText.part(NETWORK_BUTTON, "text", 3, 2, NETWORK_BUTTON.width() - 6, 8);
         if (!linked) {
-            return PadWindowText.line(text, PadWindowText.Tone.LIGHT, Component.translatable("gui.actualgenerators.link.unlinked"));
+            return PadWindowText.line(text, PadWindowText.Tone.BAD, Component.translatable("gui.actualgenerators.link.unlinked"));
         }
-        return PadWindowText.named(text, PadWindowText.Tone.LIGHT, name, shown -> shown);
+        return PadWindowText.named(text, PadWindowText.inkOn(PadWindowText.networkLook(true, true, colour).fill()), name, shown -> shown);
     }
 
     @Override

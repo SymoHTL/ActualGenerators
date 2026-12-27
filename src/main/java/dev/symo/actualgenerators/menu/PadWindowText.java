@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -42,45 +43,54 @@ public final class PadWindowText {
 
     /** A line's colour, and whether it is drawn with vanilla's shadow (white on a coloured button). */
     public enum Tone {
-        TEXT(0x404040, false),
-        MUTED(0x707070, false),
-        LIGHT(0xFFFFFF, true),
+        TEXT(WindowColours.TEXT, false, WindowColours.PANEL),
+        MUTED(WindowColours.TEXT_MUTED, false, WindowColours.PANEL),
+        /** White with vanilla's shadow, on a button's colour or a dark row. */
+        LIGHT(WindowColours.INK_WHITE, true, WindowColours.ROW),
         /** A count beside a name on a dark row. */
-        SOFT(0xCCCCCC, true),
-        BAD(0xA02020, false),
-        /** Red on the dark label box: the banner. */
-        ALERT(0xFF5050, false),
+        SOFT(WindowColours.TEXT_SOFT, true, WindowColours.ROW),
+        BAD(WindowColours.TEXT_BAD, false, WindowColours.PANEL),
+        /** Red in a box or a row that has trouble: that one is dark all over, red on grey is not read. */
+        ALERT(WindowColours.TEXT_ALERT, false, WindowColours.WELL),
         /** A name a player typed, on a dark box. */
-        NAME(0xF0E68C, false),
+        NAME(WindowColours.TEXT_NAME, false, WindowColours.ROW),
         /** A number that is the tier's or switched off, on a light value box. */
-        FADED(0x3A3A3A, false),
-        /** A channel's dye name where the network has not named it. */
-        QUIET(0xA0A0A0, false),
+        FADED(WindowColours.TEXT_FADED, false, WindowColours.VALUE),
+        /** Quieter than a name on the same dark box: a channel's dye, a box with nothing in it. */
+        QUIET(WindowColours.TEXT_QUIET, false, WindowColours.ROW),
         /** An unpicked segment's letters. */
-        DIM(0x9A9A9A, false),
+        DIM(WindowColours.TEXT_DIM, false, WindowColours.WELL),
+        /** What a box to type in says while it is empty. */
+        HINT(WindowColours.HINT, false, WindowColours.WELL),
         /** A caption whose number means nothing for the open kind. */
-        NA(0xA8A8A8, false),
-        /** A mark of something switched on, on the light panel. */
-        ON(0x4CA86B, false),
-        /** A mark of something set to refuse, on the light panel. */
-        WARN(0xA05050, false),
+        NA(WindowColours.TEXT_NOT_HERE, false, WindowColours.PANEL),
+        /** A mark of something switched on. */
+        ON(WindowColours.TEXT_GOOD, false, WindowColours.PANEL),
+        /** A mark of something set to refuse. */
+        WARN(WindowColours.TEXT_WARN, false, WindowColours.PANEL),
         /** A letter on a dark box, beside the number it names. */
-        INK(0xF4F4F4, false),
+        INK(WindowColours.INK_LIGHT, false, WindowColours.ROW),
         /** White with no shadow: a row of a dark list. */
-        PLAIN(0xFFFFFF, false),
-        /** A face's letter on its mode's colour. */
-        DARK(0x202020, false),
+        PLAIN(WindowColours.INK_WHITE, false, WindowColours.ROW),
+        /** Dark on a light colour: a face's letter on its mode's, a network's name on the network's. */
+        DARK(WindowColours.INK_DARK, false, WindowColours.PANEL),
         /** A figure that is better than usual: the weather over a Tesla Array. */
-        ACCENT(0x6FA8DC, false),
+        ACCENT(WindowColours.TEXT_GOOD, false, WindowColours.PANEL),
         /** A figure that pays: what flows into a vault. */
-        GOOD(0x1E7A34, false);
+        GOOD(WindowColours.TEXT_GOOD, false, WindowColours.PANEL);
 
         public final int colour;
         public final boolean shadow;
+        /**
+         * What a line in this tone stands on, opaque. A box whose words can be of two kinds (a label or its banner,
+         * a pad that works or one in trouble) is filled with this, so the ground goes with the words.
+         */
+        public final int ground;
 
-        Tone(int colour, boolean shadow) {
-            this.colour = colour;
+        Tone(int colour, boolean shadow, int ground) {
+            this.colour = WindowColours.rgb(colour);
             this.shadow = shadow;
+            this.ground = ground;
         }
     }
 
@@ -256,7 +266,12 @@ public final class PadWindowText {
     }
 
     public static Line labelEmpty(MachineLayout.Box box) {
-        return line(box, Tone.MUTED, tr("label.empty"));
+        return line(box, Tone.QUIET, tr("label.empty"));
+    }
+
+    /** The same words in the box while a label is typed. */
+    public static Line labelHint() {
+        return line(LogicPadMenu.LABEL_TEXT, Tone.HINT, tr("label.empty"));
     }
 
     /** Pads wearing this label that were not given a filter. */
@@ -356,8 +371,8 @@ public final class PadWindowText {
     }
 
     /** What the open link does, for the rate line: the state words, or the flow it moves. */
-    public record Flow(boolean linked, boolean carried, boolean paused, boolean insert, boolean extract,
-                       boolean push, SignalSource source, int amount, int delay) {
+    public record Flow(boolean linked, boolean carried, boolean paused, @Nullable RedstoneMode waits, boolean insert,
+                       boolean extract, boolean push, SignalSource source, int amount, int delay) {
         public boolean participates() {
             return insert || extract || push;
         }
@@ -377,6 +392,9 @@ public final class PadWindowText {
             state = "none";
         } else if (flow.paused()) {
             state = "paused";
+        } else if (flow.waits() != null) {
+            // Every Out of a fresh pad is here until it has a signal, and nothing else in the window says so.
+            return line(box, Tone.BAD, tr(flow.waits() == RedstoneMode.WITHOUT_SIGNAL ? "rate.waits.off" : "rate.waits"));
         } else if (kind == TransferKind.REDSTONE) {
             state = flow.extract() ? flow.source().name().toLowerCase(Locale.ROOT) : "gives";
         } else if (flow.push() && !flow.insert() && !flow.extract()) {
@@ -393,8 +411,28 @@ public final class PadWindowText {
 
     // ------------------------------------------------------------------ the network line
 
-    /** The network as the line sees it; null for a pad on none. */
-    public record Network(String name, int pads, int injectors, boolean inReach) {
+    /** The network as the line sees it, its colour RGB; null for a pad on none. */
+    public record Network(String name, int pads, int injectors, boolean inReach, int colour) {
+    }
+
+    /**
+     * The button under a network line, in every window: filled with the network's colour, red out of its reach; on no
+     * network the bare panel in a red frame.
+     */
+    public static WindowColours.Look networkLook(boolean linked, boolean inReach, int colour) {
+        return !linked ? new WindowColours.Look(WindowColours.WARN, WindowColours.PANEL)
+                : new WindowColours.Look(WindowColours.EDGE, inReach ? WindowColours.opaque(colour) : WindowColours.WARN);
+    }
+
+    /** White or dark, whichever is further from the fill: the player picks the colour, not whether the name on it reads. */
+    public static Tone inkOn(int fill) {
+        return WindowColours.contrast(Tone.DARK.colour, fill) > WindowColours.contrast(Tone.LIGHT.colour, fill)
+                ? Tone.DARK : Tone.LIGHT;
+    }
+
+    /** What the network line says while a second press leaves the network. */
+    public static Line leaving(MachineLayout.Box box) {
+        return line(box, Tone.LIGHT, tr("network.leave.armed"), tr("network.leave.armed.short"));
     }
 
     /**
@@ -408,13 +446,14 @@ public final class PadWindowText {
         Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
                 literal(count(network.injectors())));
         Component away = tr("out_of_reach");
+        Tone ink = inkOn(networkLook(true, network.inReach(), network.colour()).fill());
         if (network.inReach()) {
-            return named(box, Tone.LIGHT, network.name(),
+            return named(box, ink, network.name(),
                     name -> joined(name, pads, injectors),
                     name -> joined(name, pads),
                     name -> name);
         }
-        return named(box, Tone.LIGHT, network.name(),
+        return named(box, ink, network.name(),
                 name -> joined(name, pads, away),
                 name -> joined(name, away));
     }

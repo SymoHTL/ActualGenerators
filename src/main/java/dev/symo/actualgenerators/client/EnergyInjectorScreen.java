@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
-import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -16,6 +16,8 @@ import java.util.List;
  * network's reach over the two slots that make it.
  */
 public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
+    /** Leaving the network asks before it does it. */
+    private final SecondPress asked = new SecondPress();
 
     public EnergyInjectorScreen(EnergyInjectorMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -24,12 +26,9 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         super.renderBg(graphics, partialTick, mouseX, mouseY);
-        EnergyInjectorBlockEntity injector = menu.machine();
-        MachineLayout.Box box = EnergyInjectorMenu.NETWORK_BUTTON;
-        boolean linked = menu.isLinked();
-        Chrome.box(graphics, leftPos, topPos, box, linked ? Chrome.BUTTON_EDGE : Chrome.WARN,
-                linked ? Chrome.networkColour(injector.networkColour()) : Chrome.WARN, mouseX, mouseY);
-        Chrome.drawLine(graphics, font, leftPos, topPos, menu.networkLine());
+        Chrome.box(graphics, leftPos, topPos, EnergyInjectorMenu.NETWORK_BUTTON,
+                isLeaving() ? WindowColours.Look.ARMED : menu.networkLook(), mouseX, mouseY);
+        Chrome.drawLine(graphics, font, leftPos, topPos, isLeaving() ? EnergyInjectorMenu.leaveLine() : menu.networkLine());
         // An empty reach slot shows a faded copy of what goes in it, as the pad's slots do.
         for (Slot slot : menu.slots) {
             if (slot instanceof EnergyInjectorMenu.LinkUpgradeSlot reachSlot && !slot.hasItem()) {
@@ -38,6 +37,11 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
                 graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
             }
         }
+    }
+
+    /** Whether a right click on the network button asked a moment ago, and the next one takes the injector off. */
+    private boolean isLeaving() {
+        return menu.isLinked() && Chrome.isArmed(asked, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
     }
 
     private Component networkText() {
@@ -50,8 +54,9 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
     @Override
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, EnergyInjectorMenu.NETWORK_BUTTON)) {
-            Chrome.tooltip(graphics, font, List.of(networkText(),
-                    Component.translatable("gui.actualgenerators.link.network.hint").withStyle(ChatFormatting.DARK_GRAY)),
+            Chrome.tooltip(graphics, font, isLeaving() ? Chrome.askedAgain(menu, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE)
+                    : List.of(networkText(), Component.translatable(menu.isLinked() ? "gui.actualgenerators.link.network.hint"
+                            : "gui.actualgenerators.injector.network.pick.hint").withStyle(ChatFormatting.DARK_GRAY)),
                     mouseX, mouseY);
             return true;
         }
@@ -68,8 +73,11 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if ((button == 0 || button == 1) && minecraft != null
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, EnergyInjectorMenu.NETWORK_BUTTON)) {
-            Chrome.press(minecraft, menu.containerId,
-                    button == 1 ? EnergyInjectorMenu.BUTTON_NETWORK_LEAVE : EnergyInjectorMenu.BUTTON_NETWORK_PICK);
+            if (button == 0) {
+                Chrome.press(minecraft, menu.containerId, EnergyInjectorMenu.BUTTON_NETWORK_PICK);
+            } else if (menu.isLinked() && !Chrome.onlyAsks(minecraft, asked, menu, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE)) {
+                Chrome.press(minecraft, menu.containerId, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
+            }
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

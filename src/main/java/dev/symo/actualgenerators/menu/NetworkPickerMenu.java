@@ -12,7 +12,6 @@ import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -26,6 +25,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -59,7 +59,7 @@ import java.util.UUID;
  * it already; the screen frames that row and Enter picks it. Every pick and every new network is
  * remembered by the tool in hand.
  */
-public class NetworkPickerMenu extends AbstractContainerMenu {
+public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
     /**
      * The ids each list's buttons have to themselves. The networks a player may use and the
      * players a network lets on grow with the world, so a list's rows start at a multiple of this
@@ -110,8 +110,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box OWNER_LINE = new MachineLayout.Box("owner line", 8, 140, 100, 12);
     public static final MachineLayout.Box SHARED_BUTTON = new MachineLayout.Box("shared button", 112, 140, 56, 12);
     /** The owner's invite box and button; the invited are listed under them. */
-    public static final MachineLayout.Box INVITE_FIELD = new MachineLayout.Box("invite field", 8, 156, 116, 14);
-    public static final MachineLayout.Box INVITE_BUTTON = new MachineLayout.Box("invite button", 128, 156, 40, 14);
+    public static final MachineLayout.Box INVITE_FIELD = new MachineLayout.Box("invite field", 8, 156, 110, 14);
+    public static final MachineLayout.Box INVITE_BUTTON = new MachineLayout.Box("invite button", 122, 156, 46, 14);
     public static final MachineLayout.Box LEAVE_BUTTON = new MachineLayout.Box("leave button", 8, 214, 60, 14);
 
     /**
@@ -168,7 +168,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /** The RGB a dye paints a network. */
     public static int dyeColour(int dye) {
-        return DyeColor.byId(dye).getTextureDiffuseColor() & 0xFFFFFF;
+        return WindowColours.rgb(DyeColor.byId(dye).getTextureDiffuseColor());
     }
 
     /**
@@ -251,6 +251,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Opened from the block's own window, which is reopened once the choice is made. */
     private final boolean returnToBlock;
     private Snapshot snapshot;
+    private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
+    private final DataSlot answer;
     /** Counts the snapshots this window has been given, so the screen can tell a new one. */
     private int version;
 
@@ -265,6 +267,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         this.place = place;
         this.snapshot = snapshot;
         this.returnToBlock = returnToBlock;
+        this.answer = addDataSlot(answers.slot(playerInventory.player));
     }
 
     /** Client side: the snapshot arrives in the opening packet. */
@@ -392,6 +395,36 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Whether there is a network to leave: the Leave button is there only then. */
     public boolean canLeave() {
         return current() != null;
+    }
+
+    /** What the server answered a moment ago, shown for a while where the title is. */
+    public WindowAnswer answer() {
+        return WindowAnswer.byOrdinal(answer.get());
+    }
+
+    @Override
+    public WindowAnswer.Shown answers() {
+        return answers;
+    }
+
+    /**
+     */
+    @Override
+    public boolean asksTwice(int button) {
+        return button == BUTTON_LEAVE ? canLeave()
+                : row(button, BUTTON_MEMBER_BASE, members().size()) >= 0 || row(button, BUTTON_TRANSFER_BASE, members().size()) >= 0;
+    }
+
+    @Override
+    public List<Component> askedAgain(int button) {
+        if (button == BUTTON_LEAVE) {
+            return List.of(Component.translatable("gui.actualgenerators.picker.leave.armed"),
+                    Component.translatable("gui.actualgenerators.picker.leave.armed.hint"));
+        }
+        int heir = row(button, BUTTON_TRANSFER_BASE, members().size());
+        int member = heir >= 0 ? heir : row(button, BUTTON_MEMBER_BASE, members().size());
+        String key = heir >= 0 ? "gui.actualgenerators.picker.member.transfer.armed" : "gui.actualgenerators.picker.member.remove.armed";
+        return List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint"));
     }
 
     /** Who is invited onto the current network, as of the last snapshot. */
@@ -532,8 +565,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
             if (manager.hasTooManyEmpty(player)) {
-                player.displayClientMessage(Component.translatable("message.actualgenerators.network.too_many_empty",
-                        Numbers.sent(LinkNetworkManager.MOST_EMPTY_NETWORKS)).withStyle(ChatFormatting.RED), true);
+                WindowAnswer.tell(player, WindowAnswer.TOO_MANY_EMPTY);
                 return;
             }
             UUID made = manager.create(name, level.dimension(), player);

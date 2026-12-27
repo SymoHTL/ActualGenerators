@@ -823,8 +823,11 @@ public class ModLanguageProvider extends LanguageProvider {
 
         add("gui.actualgenerators.link.unlinked", "No network");
         add("gui.actualgenerators.link.out_of_reach", "out of reach");
-        add("gui.actualgenerators.link.network.hint", "Left: pick a network \u00b7 Right: leave it");
-        add("gui.actualgenerators.link.network.afar.hint", "Left: back to the overview \u00b7 Right: leave it");
+        add("gui.actualgenerators.link.network.hint", "Left: pick a network \u00b7 Right twice: leave it");
+        add("gui.actualgenerators.link.network.afar.hint", "Left: back to the overview \u00b7 Right twice: leave it");
+        add("gui.actualgenerators.link.network.leave.armed", "Right-click again to leave");
+        add("gui.actualgenerators.link.network.leave.armed.short", "Right-click again");
+        add("gui.actualgenerators.link.network.leave.armed.hint", "Without a network this pad moves nothing \u00b7 Its settings stay");
         add("gui.actualgenerators.link.range", "Reach: %s");
         add("gui.actualgenerators.link.reach.blocks", "%s blocks");
         add("gui.actualgenerators.link.reach.blocks.one", "%s block");
@@ -874,6 +877,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.stepper.hint", "Left: 1 \u00b7 Shift or right: 8 \u00b7 Ctrl: 64");
         add("gui.actualgenerators.link.filter.slot", "Filter for this kind on this channel");
         add("gui.actualgenerators.link.filter.slot.hint", "Drop a Filter item here");
+        add("gui.actualgenerators.link.filter.slot.open", "Right-click with an empty hand: open it");
+        add("gui.actualgenerators.link.filter.busy", "Somebody else has this Filter open");
         add("gui.actualgenerators.link.filter.slot.stock", "Stock filter for this channel");
         add("gui.actualgenerators.link.filter.slot.stock.hint", "The stock source counts what it lets through \u00b7 Drop a Filter item here");
         add("gui.actualgenerators.link.caption.full", "Full");
@@ -915,6 +920,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.rate.none", "Off on this channel");
         add("gui.actualgenerators.link.rate.uncarried", "Not carried on this channel");
         add("gui.actualgenerators.link.rate.paused", "Paused: moves nothing");
+        add("gui.actualgenerators.link.rate.waits", "Waits for a redstone signal");
+        add("gui.actualgenerators.link.rate.waits.off", "Waits: signal must be off");
         add("gui.actualgenerators.link.rate.signal", "Sends the block's signal");
         add("gui.actualgenerators.link.rate.comparator", "Sends the comparator level");
         add("gui.actualgenerators.link.rate.stock", "Sends the stock level");
@@ -959,8 +966,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.pause.running.hint", "Click: pause this pad, keep its setup");
         add("gui.actualgenerators.link.reset", "Reset this pad");
         add("gui.actualgenerators.link.reset.hint", "Click twice: blank it, filters and upgrades to you");
-        add("gui.actualgenerators.link.reset.armed", "Reset: armed");
-        add("gui.actualgenerators.link.reset.armed.hint", "Click again: blank this pad, filters and upgrades to you");
+        add("gui.actualgenerators.link.reset.armed", "Click again to reset");
+        add("gui.actualgenerators.link.reset.armed.hint", "This pad goes blank \u00b7 Its filters and upgrades go to you");
         add("gui.actualgenerators.filter.mode.allow", "Allow");
         add("gui.actualgenerators.filter.mode.block", "Block");
         add("gui.actualgenerators.filter.mode.allow.tip", "Allow: only what the allowed entries match passes (none: anything)");
@@ -1000,10 +1007,22 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.push.off", "Not counted for a push");
         add("gui.actualgenerators.filter.switch.hint", "Click: toggle");
         add("gui.actualgenerators.filter.remove", "Remove this entry");
+        add("gui.actualgenerators.filter.remove.armed", "Click again to remove");
+        add("gui.actualgenerators.filter.remove.armed.hint", "Its data and what is set under More go with it");
         add("gui.actualgenerators.filter.reset", "Reset this filter");
         add("gui.actualgenerators.filter.reset.hint", "Click twice: every entry comes off");
-        add("gui.actualgenerators.filter.reset.armed", "Reset: armed");
-        add("gui.actualgenerators.filter.reset.armed.hint", "Click again: every entry comes off");
+        add("gui.actualgenerators.filter.reset.armed", "Click again to reset");
+        add("gui.actualgenerators.filter.reset.armed.hint", "Every entry comes off");
+        add("gui.actualgenerators.filter.pad", "To the pad");
+        add("gui.actualgenerators.filter.pad.tip", "Click or Esc: back to the pad");
+        add("gui.actualgenerators.fits.number", "Fits: %s \u00b7 %s \u00b7 %s");
+        add("gui.actualgenerators.fits.whole", "A whole number: %s \u00b7 %s");
+        add("gui.actualgenerators.fits.ticks", "Ticks: %s \u00b7 %s");
+        add("gui.actualgenerators.fits.percent", "Percent, 0 to 100: %s \u00b7 %s");
+        add("gui.actualgenerators.fits.slots", "Slot numbers from 1: %s \u00b7 %s");
+        add("gui.actualgenerators.fits.mod", "The id of a mod: %s");
+        add("gui.actualgenerators.fits.tag", "A tag: %s");
+        add("gui.actualgenerators.fits.name", "Words, * for anything: %s");
         add("gui.actualgenerators.filter.row.hint", "Click: edit");
         add("gui.actualgenerators.filter.nbt", "NBT");
         add("gui.actualgenerators.filter.damaged", "Any damaged item");
@@ -1084,6 +1103,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.name", "Name");
         add("gui.actualgenerators.picker.create", "Create");
         add("gui.actualgenerators.picker.leave", "Leave");
+        add("gui.actualgenerators.picker.leave.tip", "Click twice: take this block off the network");
+        add("gui.actualgenerators.picker.leave.armed", "Click again to leave");
+        add("gui.actualgenerators.picker.leave.armed.hint", "Off the network this block does nothing \u00b7 Its settings stay");
         add("gui.actualgenerators.picker.row", "%s pads \u00b7 %s inj");
         add("gui.actualgenerators.picker.row.one", "%s pad \u00b7 %s inj");
         add("gui.actualgenerators.picker.empty", "No networks yet");
@@ -1166,12 +1188,21 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.hint", "Click: apply the setup on the clipboard to this pad");
+        add("gui.actualgenerators.link.import.armed", "Click again to import");
+        add("gui.actualgenerators.link.import.armed.hint", "Everything this pad is set to is overwritten");
         add("gui.actualgenerators.link.export.done", "Pad setup copied to the clipboard");
         add("gui.actualgenerators.link.labels_full", "The filters under your labels are too big: this pad no longer wears its label");
         add("gui.actualgenerators.link.too_big", "This pad's filters are too big to copy");
         add("gui.actualgenerators.link.import.bad", "The clipboard does not hold a pad setup");
         add("gui.actualgenerators.link.import.done", "Pad setup applied");
         add("gui.actualgenerators.link.settings_locked", "Settings from a network that is not yours: nothing changed");
+        add("gui.actualgenerators.link.answer.exported", "Pad setup copied");
+        add("gui.actualgenerators.link.answer.imported", "Pad setup applied");
+        add("gui.actualgenerators.link.answer.import_bad", "No pad setup to import");
+        add("gui.actualgenerators.link.answer.too_big", "Filters too big to copy");
+        add("gui.actualgenerators.link.answer.locked", "That network is not yours");
+        add("gui.actualgenerators.link.answer.labels_full", "Filters too big: label off");
+        add("gui.actualgenerators.link.answer.filter_busy", "Somebody else has it open");
         add("gui.actualgenerators.facing.short.north", "N");
         add("gui.actualgenerators.facing.short.south", "S");
         add("gui.actualgenerators.facing.short.east", "E");
@@ -1196,14 +1227,20 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.invite.hint", "Type a name \u00b7 Enter or click");
         add("gui.actualgenerators.picker.members.none", "Nobody invited");
         add("gui.actualgenerators.picker.member.remove", "Remove %s");
-        add("gui.actualgenerators.picker.member.remove.hint", "Click: off the network \u00b7 Their pads come off with them");
+        add("gui.actualgenerators.picker.member.remove.hint", "Click twice: off the network \u00b7 Their pads come off with them");
+        add("gui.actualgenerators.picker.member.remove.armed", "Click again to remove %s");
+        add("gui.actualgenerators.picker.member.remove.armed.hint", "Their pads and injectors come off the network too");
         add("gui.actualgenerators.picker.member.transfer", "Make %s the owner");
-        add("gui.actualgenerators.picker.member.transfer.hint", "Click: hand the network over \u00b7 You stay invited");
+        add("gui.actualgenerators.picker.member.transfer.hint", "Click twice: hand the network over \u00b7 You stay invited");
+        add("gui.actualgenerators.picker.member.transfer.armed", "Click again to hand it to %s");
+        add("gui.actualgenerators.picker.member.transfer.armed.hint", "Only the new owner can give it back");
+        add("gui.actualgenerators.picker.answer.too_many_empty", "Too many empty networks");
         add("jade.actualgenerators.link.pad", "%s pad: %s");
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");
         add("jade.actualgenerators.link.channel", "  %s: %s %s");
         add("jade.actualgenerators.link.signal", "  Redstone out: %s");
         add("jade.actualgenerators.link.paused", "  Paused: moves nothing");
+        add("jade.actualgenerators.link.more", "  and %s more");
 
         add("block.actualgenerators.logic_pad.face", "%s pad");
         add("gui.actualgenerators.facing.north", "North");
@@ -1217,6 +1254,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.injector.usage", "Usage: %s FE/t");
         add("gui.actualgenerators.injector.serving", "Paying for %s pads");
         add("gui.actualgenerators.injector.serving.one", "Paying for %s pad");
+        add("gui.actualgenerators.injector.network.leave.armed.hint", "The network loses this injector's power and reach");
+        add("gui.actualgenerators.injector.network.pick.hint", "Left: pick a network");
 
         // Jade, when it is installed. The category name is what its own settings screen shows.
         add("config.jade.plugin_actualgenerators.machine", "Machine status");

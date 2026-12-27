@@ -19,7 +19,7 @@ item_ids:
 The **Linking Tool** does one thing: it puts pads and injectors on networks. Use it on an unlinked
 pad or injector and the **network picker** opens: type a name and press Create, or pick a network
 from the list. Use it on a linked one and the block's own window opens; its network line picks
-(left click) or leaves (right click).
+(left click) or leaves (right click, twice within three seconds).
 
 The tool remembers the last network it put a block on. The picker lists that one first, framed in
 white, and **Enter** puts the block on it, so linking a row of pads is a click and Enter each. Type

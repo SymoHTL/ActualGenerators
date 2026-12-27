@@ -4,8 +4,8 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -116,7 +116,6 @@ public class LinkNetworkManager extends SavedData {
     public static final int MOST_LABELS = 256;
     /** What the labels on all of one player's networks may weigh together: a few hundred with the largest Filters there are. */
     public static final int MOST_LABELLED = 16 << 20;
-    private static final String LABELS_FULL_MESSAGE = "gui.actualgenerators.link.labels_full";
     /** How many networks with nothing on them one player may have. */
     public static final int MOST_EMPTY_NETWORKS = 100;
 
@@ -1324,7 +1323,7 @@ public class LinkNetworkManager extends SavedData {
         forgetLacking(network, face.ref());
         face.setLabel("");
         if (source != null) {
-            source.displayClientMessage(Component.translatable(LABELS_FULL_MESSAGE).withStyle(ChatFormatting.RED), true);
+            WindowAnswer.tell(source, WindowAnswer.LABELS_FULL);
         }
     }
 

@@ -945,6 +945,59 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
 
+// A window's colours stand in menu/WindowColours and its frames, rows, buttons and boxes are drawn by Chrome, so
+// that a new look is one change (.claude/rules/windows.md, "Colours and drawing"). The pads' windows hold to it; the
+// machines' join when their files are clean: a name more in PARTS.
+def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroughChrome') {
+    def base = 'src/main/java/dev/symo/actualgenerators'
+    def parts = ['LogicPad', 'Filter', 'Network', 'Pad', 'Overview', 'Picker', 'EnergyInjector']
+    def windows = fileTree(base) {
+        parts.each { include "client/${it}*.java", "menu/${it}*.java" }
+        include 'client/Chrome.java'
+    }
+    def boxes = fileTree("${base}/client") { include '*.java' }
+    def menus = fileTree("${base}/menu") { include '*.java' }
+    // The machines' own two boxes to type in, not dressed yet.
+    def undressed = ['DepotScreen.java', 'RateScreen.java']
+    inputs.files(windows, boxes, menus)
+    doLast {
+        def code = { file -> file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, { it.replaceAll(/[^\n]/, '') }).replaceAll(~/\/\/[^\n]*/, '') }
+        def offenders = []
+        def typed = 0
+        windows.files.sort { it.name }.each { file ->
+            code(file).readLines().eachWithIndex { line, i ->
+                if (line =~ /\b0x[0-9A-Fa-f]{6,8}\b/) {
+                    offenders << "${file.name}:${i + 1}: a colour of its own, not one of WindowColours: ${line.trim()}"
+                }
+                if (file.name != 'Chrome.java' && line =~ /\bgraphics\s*\.\s*(fill\w*|hLine|vLine|renderOutline)\s*\(/) {
+                    offenders << "${file.name}:${i + 1}: drawn by hand, not by a helper of Chrome: ${line.trim()}"
+                }
+            }
+        }
+        boxes.files.findAll { it.name != 'Chrome.java' && !(it.name in undressed) }.each { file ->
+            def text = code(file)
+            def made = (text =~ /\bnew\s+EditBox\s*\(/).size()
+            typed += made
+            if (made > (text =~ /\bChrome\s*\.\s*dressTextBox\s*\(/).size() || text =~ /\.\s*setHint\s*\(/) {
+                offenders << "${file.name}: a box to type in without Chrome.dressTextBox, its hint is the game's dark grey"
+            }
+        }
+        menus.files.findAll { it.name != 'WindowAnswer.java' }.each { file ->
+            if (code(file) =~ /\bdisplayClientMessage\s*\(/) {
+                offenders << "${file.name}: an answer over the hotbar, behind the window it is meant for, not a WindowAnswer"
+            }
+        }
+        if (windows.files.size() < 18 || typed < 6 || menus.files.size() < 40) {
+            throw new GradleException("checkPadWindowsDrawThroughChrome: ${windows.files.size()} files, ${typed} boxes to type in and ${menus.files.size()} menus found; too few to have checked anything")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPadWindowsDrawThroughChrome: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPadWindowsDrawThroughChrome: ${windows.files.size()} files with no colour and no fill of their own, ${typed} boxes to type in dressed one way")
+    }
+}
+tasks.named('check') { dependsOn checkPadWindowsDrawThroughChrome }
+
 // Every item of ours is named in some guide page's item_ids (.claude/rules/words.md: every
 // feature gets a page), and every structure a page imports is one runData wrote. The list of
 // items is datagen's item models, since every item we register gets one.

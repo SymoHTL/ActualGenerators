@@ -1028,6 +1028,28 @@ public class PadFace {
         return out;
     }
 
+    /** Whether {@link #blank} or another pad's settings would take anything off this pad. */
+    public boolean hasAnythingSet() {
+        if (!label.isEmpty()) {
+            return true;
+        }
+        for (ItemStackHandler handler : List.of(filters, upgrades)) {
+            for (int slot = 0; slot < handler.getSlots(); slot++) {
+                if (!handler.getStackInSlot(slot).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        for (PadChannel[] perKind : links) {
+            for (PadChannel link : perKind) {
+                if (!link.isBlank()) {
+                    return true;
+                }
+            }
+        }
+        return !isLinked() && Arrays.stream(localKinds).anyMatch(kinds -> kinds != 0);
+    }
+
     public void setPlacer(@Nullable UUID placer) {
         this.placer = placer;
         changed();

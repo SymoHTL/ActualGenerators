@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
@@ -11,10 +10,13 @@ import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.WhatFits;
+import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.network.SetFilterPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -65,8 +67,6 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     /** Which page is up. */
     public enum Page { LIST, ITEM, TAG, MOD, NAME, MORE }
 
-    static final int EDITOR_INK = 0xFFE0E0E0;
-    private static final int EDITOR_BAD = 0xFFFF5050;
     private static final int DATA_TEXT_LIMIT = 1 << 14;
 
     private Page page = Page.LIST;
@@ -89,8 +89,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     /** What became of the last Apply. */
     private Component dataStatus = Component.empty();
     private boolean dataStatusBad;
-    /** Until when the Reset tab waits for its second click; nought when it is not armed. */
-    private long resetArmedUntil;
+    /** Reset, and taking an entry with something of its own off, ask before they do it. */
+    private final SecondPress asked = new SecondPress();
+    /** The list as it stood when something was asked last. */
+    private FilterContents asking = FilterContents.EMPTY;
+    /** The box whose text was refused, red until something else is typed. */
+    private @Nullable EditBox refused;
 
     public FilterScreen(FilterMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -102,7 +106,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     @Override
     protected void init() {
         super.init();
-        resetArmedUntil = 0;
+        asked.forget();
         refreshEditors();
     }
 
@@ -122,6 +126,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             lineEditor = null;
         }
         terms.boxes().forEach(this::removeWidget);
+        refused = null;
         dataStatus = Component.empty();
         FilterContents.Entry entry = menu.entry(index);
         switch (page) {
@@ -131,7 +136,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 }
             }
             case TAG, MOD, NAME -> openLineEditor(entry);
-            case MORE -> terms.open(font, leftPos, topPos, entry).forEach(this::addRenderableWidget);
+            case MORE -> terms.open(font, leftPos, topPos, entry, () -> refused = null).forEach(this::addRenderableWidget);
             case LIST -> {
             }
         }
@@ -156,13 +161,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             default -> "gui.actualgenerators.filter.entry.tag.box";
         });
         EditBox editor = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9, hint);
-        editor.setBordered(false);
+        Chrome.dressTextBox(editor, hint);
         editor.setMaxLength(page == Page.NAME ? NamePattern.LONGEST : 128);
-        editor.setTextColor(EDITOR_INK);
-        editor.setHint(hint.copy().withStyle(ChatFormatting.DARK_GRAY));
         editor.setValue(lineText(entry));
         editor.setResponder(text -> {
-            editor.setTextColor(EDITOR_INK);
+            editor.setTextColor(Chrome.TYPED);
+            refused = null;
             scroll = 0;
         });
         lineEditor = addRenderableWidget(editor);
@@ -178,6 +182,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     @Override
     protected void containerTick() {
         super.containerTick();
+        FilterContents contents = menu.contents();
+        if (contents != asking && !contents.equals(asking)) {
+            // The entry that was asked about may stand somewhere else now.
+            asked.forget();
+        }
+        asking = contents;
         FilterContents.Entry entry = menu.entry(index);
         if (page == Page.MORE && entry.isEmpty()) {
             open(Page.LIST, -1);
@@ -225,7 +235,8 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             next = firstRow(entry);
         }
         if (next == null) {
-            box.setTextColor(EDITOR_BAD);
+            box.setTextColor(Chrome.TYPED_BAD);
+            refused = box;
             return false;
         }
         if (!next.equals(entry)) {
@@ -239,7 +250,8 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         EditBox box = typing();
         if (box != null && (page == Page.NAME || page == Page.MORE)) {
             take(box);
-            box.setTextColor(EDITOR_INK);
+            box.setTextColor(Chrome.TYPED);
+            refused = null;
         }
         setFocused(null);
     }
@@ -321,8 +333,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             return;
         }
         List<Component> lines = page == Page.LIST ? listTooltip(mouseX, mouseY) : pageTooltip(mouseX, mouseY);
-        if (!lines.isEmpty()) {
-            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+        if (refused != null) {
+            Chrome.sayWhatFits(graphics, font, refused, whatFits(refused));
+        } else if (!lines.isEmpty()) {
+            Chrome.tooltip(graphics, font, lines, mouseX, mouseY);
         } else {
             renderTooltip(graphics, mouseX, mouseY);
         }
@@ -332,14 +346,14 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         // Labels are drawn from the window's own corner, so the lines' boxes are their places as they are.
         Chrome.drawLine(graphics, font, 0, 0, switch (page) {
-            case LIST -> FilterWindowText.title(title.getString());
+            case LIST -> menu.answer() == WindowAnswer.NONE ? FilterWindowText.title(title.getString()) : menu.answer().line(FilterMenu.TITLE);
             case ITEM -> FilterWindowText.entryTitle(FilterContents.Kind.EXACT);
             case TAG -> FilterWindowText.entryTitle(FilterContents.Kind.TAG);
             case MOD -> FilterWindowText.entryTitle(FilterContents.Kind.MOD);
             case NAME -> FilterWindowText.entryTitle(FilterContents.Kind.NAME);
             case MORE -> FilterWindowText.moreTitle();
         });
-        if (page == Page.LIST) {
+        if (page == Page.LIST && !menu.isInAPad()) {
             Chrome.drawLine(graphics, font, 0, 0, FilterWindowText.inventory(playerInventoryTitle));
         }
     }
@@ -348,6 +362,9 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         Chrome.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
         for (Slot slot : menu.slots) {
+            if (!slot.isActive()) {
+                continue;
+            }
             Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
         }
         switch (page) {
@@ -384,15 +401,25 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             for (PadWindowText.Line mark : FilterWindowText.rowMarks(row, entry)) {
                 Chrome.drawLine(graphics, font, leftPos, topPos, mark);
             }
-            button(graphics, FilterMenu.rowRemove(row), Chrome.DARK, FilterWindowText.rowRemove(row), mouseX, mouseY);
+            removeButton(graphics, FilterMenu.rowRemove(row), first + row, Chrome.DARK, FilterWindowText.rowRemove(row), mouseX, mouseY);
         }
         if (contents.size() > FilterMenu.ROWS) {
             Chrome.scrollbar(graphics, leftPos, topPos, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS);
         }
         if (canReset()) {
             Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Chrome.RESET_GLYPH,
-                    resetArmed() ? Chrome.WARN : 0, over(mouseX, mouseY, FilterMenu.RESET_TAB));
+                    Chrome.isArmed(asked, FilterMenu.BUTTON_RESET) ? WindowColours.ARMED : 0, over(mouseX, mouseY, FilterMenu.RESET_TAB));
         }
+        if (menu.isInAPad()) {
+            button(graphics, FilterMenu.PAD_BUTTON, Chrome.DARK, FilterWindowText.toThePad(), mouseX, mouseY);
+        }
+    }
+
+    /** What takes an entry off the list, red once it has asked. */
+    private void removeButton(GuiGraphics graphics, MachineLayout.Box box, int at, int fill, PadWindowText.Line word, int mouseX, int mouseY) {
+        boolean armed = Chrome.isArmed(asked, FilterMenu.entryButton(at, FilterMenu.ENTRY_REMOVE));
+        Chrome.box(graphics, leftPos, topPos, box, armed ? WindowColours.Look.ARMED : new WindowColours.Look(Chrome.BUTTON_EDGE, fill), mouseX, mouseY);
+        Chrome.drawLine(graphics, font, leftPos, topPos, word);
     }
 
     /** An entry in a slot's place: whatever it stands for right now, and its own stock in the corner. */
@@ -428,6 +455,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         Chrome.drawLine(graphics, font, leftPos, topPos, word);
     }
 
+    /** A button that is on or off, the same on every page. */
+    private void switched(GuiGraphics graphics, MachineLayout.Box box, boolean on, PadWindowText.Line word, int mouseX, int mouseY) {
+        Chrome.box(graphics, leftPos, topPos, box, WindowColours.Look.switched(on), mouseX, mouseY);
+        Chrome.drawLine(graphics, font, leftPos, topPos, word);
+    }
+
     /** Whether Reset has anything to clear: the tab is there only then. */
     private boolean canReset() {
         return menu.contents().size() > 0;
@@ -447,10 +480,6 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         return !entry.isEmpty() && !entry.isChemical();
     }
 
-    private boolean resetArmed() {
-        return Util.getMillis() < resetArmedUntil;
-    }
-
     private void drawEntryPage(GuiGraphics graphics, int mouseX, int mouseY) {
         FilterContents.Entry entry = menu.entry(index);
         Chrome.slotFrame(graphics, leftPos + FilterMenu.ENTRY_SLOT.x() + 1, topPos + FilterMenu.ENTRY_SLOT.y() + 1);
@@ -464,17 +493,14 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
         boolean set = !entry.isEmpty();
         if (page == Page.ITEM && canMatch(entry)) {
-            button(graphics, FilterMenu.ENTRY_MATCH_BUTTON, entry.matchComponents() ? Chrome.ACCENT : Chrome.OFF,
-                    FilterWindowText.match(), mouseX, mouseY);
+            switched(graphics, FilterMenu.ENTRY_MATCH_BUTTON, entry.matchComponents(), FilterWindowText.match(), mouseX, mouseY);
         }
         if (canLookElsewhere(entry)) {
-            button(graphics, FilterMenu.ENTRY_WRITTEN_BUTTON, entry.terms().written() ? Chrome.ACCENT : Chrome.OFF,
-                    FilterWindowText.written(), mouseX, mouseY);
+            switched(graphics, FilterMenu.ENTRY_WRITTEN_BUTTON, entry.terms().written(), FilterWindowText.written(), mouseX, mouseY);
         }
         if (set) {
             for (PadAction action : PadAction.values()) {
-                button(graphics, FilterWindowText.button(action), entry.on(action) ? Chrome.ON : Chrome.OFF,
-                        FilterWindowText.counts(action), mouseX, mouseY);
+                switched(graphics, FilterWindowText.button(action), entry.on(action), FilterWindowText.counts(action), mouseX, mouseY);
             }
             button(graphics, FilterMenu.ENTRY_MODE_BUTTON, entry.blacklist() ? Chrome.WARN : Chrome.ON,
                     FilterWindowText.mode(entry.blacklist()), mouseX, mouseY);
@@ -491,22 +517,18 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         } else if (page == Page.MORE) {
             terms.draw(graphics, font, leftPos, topPos, entry, mouseX, mouseY);
         } else {
-            Chrome.box(graphics, leftPos, topPos, FilterMenu.ENTRY_TEXT_BOX, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
+            Chrome.typingGround(graphics, leftPos, topPos, FilterMenu.ENTRY_TEXT_BOX);
             drawRows(graphics, entry, mouseX, mouseY);
         }
 
         if (set && page != Page.MORE) {
-            button(graphics, FilterMenu.ENTRY_MORE_BUTTON, entry.terms().equals(ownTerms(entry)) ? Chrome.DARK : Chrome.ACCENT,
+            button(graphics, FilterMenu.ENTRY_MORE_BUTTON, FilterMenu.hasConditions(entry) ? Chrome.ACCENT : Chrome.DARK,
                     FilterWindowText.more(), mouseX, mouseY);
         }
         button(graphics, FilterMenu.ENTRY_BACK_BUTTON, Chrome.DARK, FilterWindowText.back(), mouseX, mouseY);
-        button(graphics, FilterMenu.ENTRY_REMOVE_BUTTON, set ? Chrome.WARN : Chrome.DARK, FilterWindowText.remove(), mouseX, mouseY);
-    }
-
-    /** What an entry says without More having been touched: a name entry its name and where it is looked for. */
-    private static FilterTerms ownTerms(FilterContents.Entry entry) {
-        return entry.kind() == FilterContents.Kind.NAME
-                ? FilterTerms.NONE.withName(entry.terms().name()).withWritten(entry.terms().written()) : FilterTerms.NONE;
+        if (set) {
+            removeButton(graphics, FilterMenu.ENTRY_REMOVE_BUTTON, index, Chrome.WARN, FilterWindowText.remove(), mouseX, mouseY);
+        }
     }
 
     /** Whether the page has the switch for looking a name up in what is written on an item. */
@@ -686,9 +708,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
 
     private List<Component> listTooltip(int mouseX, int mouseY) {
         if (canReset() && over(mouseX, mouseY, FilterMenu.RESET_TAB)) {
-            return resetArmed()
-                    ? List.of(Component.translatable("gui.actualgenerators.filter.reset.armed").withStyle(ChatFormatting.RED),
-                    Component.translatable("gui.actualgenerators.filter.reset.armed.hint").withStyle(ChatFormatting.DARK_GRAY))
+            return Chrome.isArmed(asked, FilterMenu.BUTTON_RESET) ? Chrome.askedAgain(menu, FilterMenu.BUTTON_RESET)
                     : List.of(Component.translatable("gui.actualgenerators.filter.reset"),
                     Component.translatable("gui.actualgenerators.filter.reset.hint").withStyle(ChatFormatting.DARK_GRAY));
         }
@@ -728,10 +748,31 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                         Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.DARK_GRAY));
             }
             if (over(mouseX, mouseY, FilterMenu.rowRemove(row))) {
-                return List.of(Component.translatable("gui.actualgenerators.filter.remove"));
+                return removeTooltip(first + row);
             }
         }
+        if (menu.isInAPad() && over(mouseX, mouseY, FilterMenu.PAD_BUTTON)) {
+            return List.of(Component.translatable("gui.actualgenerators.filter.pad.tip"));
+        }
+        if (menu.answer() != WindowAnswer.NONE && over(mouseX, mouseY, FilterMenu.TITLE)) {
+            return List.of(menu.answer().whole());
+        }
         return List.of();
+    }
+
+    private List<Component> removeTooltip(int at) {
+        int button = FilterMenu.entryButton(at, FilterMenu.ENTRY_REMOVE);
+        return Chrome.isArmed(asked, button) ? Chrome.askedAgain(menu, button)
+                : List.of(Component.translatable("gui.actualgenerators.filter.remove"));
+    }
+
+    private WhatFits whatFits(EditBox box) {
+        return switch (page) {
+            case NAME -> WhatFits.NAME;
+            case MOD -> WhatFits.MOD;
+            case MORE -> terms.whatFits(box);
+            case LIST, ITEM, TAG -> WhatFits.TAG;
+        };
     }
 
     private List<Component> lineTooltip() {
@@ -796,7 +837,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                     Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_REMOVE_BUTTON) && !entry.isEmpty()) {
-            return List.of(Component.translatable("gui.actualgenerators.filter.remove"));
+            return removeTooltip(index);
         }
         return List.of();
     }
@@ -828,34 +869,39 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             return false;
         }
         if (canReset() && over(mouseX, mouseY, FilterMenu.RESET_TAB)) {
-            if (resetArmed()) {
-                resetArmedUntil = 0;
+            if (pressAsked(FilterMenu.BUTTON_RESET)) {
                 first = 0;
-                press(FilterMenu.BUTTON_RESET);
-            } else {
-                resetArmedUntil = Util.getMillis() + Chrome.RESET_ARMED_MILLIS;
             }
+            return true;
+        }
+        if (menu.isInAPad() && over(mouseX, mouseY, FilterMenu.PAD_BUTTON)) {
+            press(FilterMenu.BUTTON_PAD);
             return true;
         }
         if (adding) {
             if (over(mouseX, mouseY, FilterMenu.ADD_ITEM_BUTTON)) {
+                click();
                 open(Page.ITEM, -1);
                 return true;
             }
             if (over(mouseX, mouseY, FilterMenu.ADD_TAG_BUTTON)) {
+                click();
                 open(Page.TAG, -1);
                 return true;
             }
             if (over(mouseX, mouseY, FilterMenu.ADD_MOD_BUTTON)) {
+                click();
                 open(Page.MOD, -1);
                 return true;
             }
             if (over(mouseX, mouseY, FilterMenu.ADD_NAME_BUTTON)) {
+                click();
                 open(Page.NAME, -1);
                 return true;
             }
             adding = false;
         } else if (!menu.isFull() && over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
+            click();
             adding = true;
             return true;
         }
@@ -867,11 +913,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
             if (over(mouseX, mouseY, FilterMenu.rowIcon(row)) || over(mouseX, mouseY, FilterMenu.rowLabel(row))
                     || over(mouseX, mouseY, FilterMenu.rowMarks(row))) {
+                click();
                 open(pageOf(entry), at);
                 return true;
             }
             if (over(mouseX, mouseY, FilterMenu.rowRemove(row))) {
-                press(FilterMenu.entryButton(at, FilterMenu.ENTRY_REMOVE));
+                pressAsked(FilterMenu.entryButton(at, FilterMenu.ENTRY_REMOVE));
                 return true;
             }
         }
@@ -895,14 +942,14 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             return false;
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_BACK_BUTTON)) {
+            click();
             back();
             return true;
         }
-        if (over(mouseX, mouseY, FilterMenu.ENTRY_REMOVE_BUTTON)) {
-            if (!entry.isEmpty()) {
-                press(FilterMenu.entryButton(index, FilterMenu.ENTRY_REMOVE));
+        if (!entry.isEmpty() && over(mouseX, mouseY, FilterMenu.ENTRY_REMOVE_BUTTON)) {
+            if (pressAsked(FilterMenu.entryButton(index, FilterMenu.ENTRY_REMOVE))) {
+                open(Page.LIST, -1);
             }
-            open(Page.LIST, -1);
             return true;
         }
         int picked = rowAt(entry, mouseX, mouseY);
@@ -915,6 +962,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             return false;
         }
         if (page != Page.MORE && over(mouseX, mouseY, FilterMenu.ENTRY_MORE_BUTTON)) {
+            click();
             open(Page.MORE, index);
             return true;
         }
@@ -1038,6 +1086,10 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             back();
             return true;
         }
+        if (menu.isInAPad() && key == GLFW.GLFW_KEY_ESCAPE) {
+            press(FilterMenu.BUTTON_PAD);
+            return true;
+        }
         return super.keyPressed(key, scanCode, modifiers);
     }
 
@@ -1064,6 +1116,22 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (page != Page.LIST && menu.contents().size() > size) {
             index = size;
         }
+    }
+
+    /** The click a button makes, for one that only turns to another page. */
+    private void click() {
+        if (minecraft != null) {
+            Chrome.click(minecraft);
+        }
+    }
+
+    /** A press the menu may ask about first; whether it went through. */
+    private boolean pressAsked(int button) {
+        if (minecraft == null || Chrome.onlyAsks(minecraft, asked, menu, button)) {
+            return false;
+        }
+        press(button);
+        return true;
     }
 
     private void press(int button) {
