@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.machine.TransferKind;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.IntFunction;
+import java.util.function.Predicate;
 import java.util.function.ToIntBiFunction;
 
 /**
@@ -337,21 +338,26 @@ final class PatternPlan {
      * it are two ways into one store: planned as two, the one free slot was promised twice
      * and half a pattern went in. So two handlers of one block are one store where each
      * shows as many slots as the block does when it is asked for no side; a furnace, whose
-     * top and side each show a slot of their own, stays two. The same for a store's tanks.
+     * top and side each show a slot of their own, stays two. The same for a store's tanks, and
+     * for two blocks that end in one store, as the halves of a double chest do.
      *
      * @param places          how many slots or tanks the handler shows
      * @param ofTheWholeBlock how many the block shows for no side, or -1 where it shows none
+     * @param isOne           whether another handler, seen on another block, ends in the store of this one
      */
     private static <P extends StorePlan> P behind(Map<Object, P> plans, Object handler, PadFace receiver, int places,
-                                                  ToIntBiFunction<Level, BlockPos> ofTheWholeBlock, BiFunction<BlockPos, Integer, P> made) {
+                                                  ToIntBiFunction<Level, BlockPos> ofTheWholeBlock, Predicate<Object> isOne,
+                                                  BiFunction<BlockPos, Integer, P> made) {
         Object key = handler instanceof WholeSystem whole ? whole.system().identity()
                 : handler instanceof ChemicalStore tanks ? tanks.handler() : handler;
         P plan = plans.get(key);
         if (plan == null) {
             BlockPos store = WholePush.storeBehind(receiver);
-            for (P other : plans.values()) {
-                if (other.store().equals(store) && other.places() == places) {
-                    plan = ofTheWholeBlock.applyAsInt(receiver.level(), store) == places ? other : null;
+            for (Map.Entry<Object, P> known : plans.entrySet()) {
+                P other = known.getValue();
+                if (other.places() == places && (other.store().equals(store)
+                        ? ofTheWholeBlock.applyAsInt(receiver.level(), store) == places : isOne.test(known.getKey()))) {
+                    plan = other;
                     break;
                 }
             }
@@ -365,21 +371,21 @@ final class PatternPlan {
         return behind(slots, handler, receiver, handler.getSlots(), (level, store) -> {
             IItemHandler whole = level.getCapability(Capabilities.ItemHandler.BLOCK, store, null);
             return whole == null ? -1 : whole.getSlots();
-        }, SlotPlan::new);
+        }, other -> other instanceof IItemHandler items && OneStore.areOne(items, handler), SlotPlan::new);
     }
 
     TankPlan tanksBehind(PadFace receiver, IFluidHandler handler) {
         return behind(fluidTanks, handler, receiver, handler.getTanks(), (level, store) -> {
             IFluidHandler whole = level.getCapability(Capabilities.FluidHandler.BLOCK, store, null);
             return whole == null ? -1 : whole.getTanks();
-        }, TankPlan::new);
+        }, other -> other instanceof IFluidHandler tanks && OneStore.areOne(tanks, handler), TankPlan::new);
     }
 
     TankPlan tanksBehind(PadFace receiver, ChemicalStore handler) {
         return behind(chemicalTanks, handler, receiver, handler.tanks(), (level, store) -> {
             ChemicalStore whole = Chemicals.whole(level, store);
             return whole == null ? -1 : whole.tanks();
-        }, TankPlan::new);
+        }, other -> false, TankPlan::new);
     }
 
     // ------------------------------------------------------------------ carrying it out

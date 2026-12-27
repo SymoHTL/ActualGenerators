@@ -2016,15 +2016,30 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * A box that stands still while a hatch it has no other of works for its neighbour says so before
-     * anything else that is wrong inside: the coils and the ore a player can see, the neighbour's hatch not.
+     * A box that stands still while a hatch it has no other of works for its neighbour says so, when that
+     * hatch could be why it stands.
      */
     @Override
     public Halt halt() {
         Halt why = super.halt();
+        return takenHatches.stream().anyMatch(hatch -> !hasHatch(hatch.kind(), hatch.direction()) && couldEndWith(why, hatch.kind(), hatch.direction()))
+                ? Halt.HATCH_TAKEN : why;
+    }
+
+    /**
+     * Whether a box could stand still for this reason because it has no hatch of this kind. It never works without a
+     * hatch for its power, whatever else is wrong. An input hatch could hold what it waits for. An output hatch is
+     * missed only by what has just been made, and that reason names the hatch.
+     */
+    public static boolean couldEndWith(Halt why, HatchKind kind, HatchDirection direction) {
+        boolean in = direction == HatchDirection.INPUT;
         return switch (why) {
-            case NONE, REDSTONE, NOT_FORMED -> why;
-            default -> takenHatches.stream().anyMatch(hatch -> !hasHatch(hatch.kind(), hatch.direction())) ? Halt.HATCH_TAKEN : why;
+            case NONE, REDSTONE, NOT_FORMED, HATCH_TAKEN -> false;
+            case NO_INPUT, NO_RECIPE, TOO_LITTLE, NO_FUEL, NO_MUD, NO_ITEM_INPUT_HATCH, NO_FLUID_INPUT_HATCH ->
+                    kind == HatchKind.ENERGY || in && kind != HatchKind.REDSTONE;
+            case NO_ITEM_OUTPUT_HATCH -> kind == HatchKind.ENERGY || !in && kind == HatchKind.ITEM;
+            case NO_FLUID_OUTPUT_HATCH -> kind == HatchKind.ENERGY || !in && kind == HatchKind.FLUID;
+            default -> kind == HatchKind.ENERGY;
         };
     }
 

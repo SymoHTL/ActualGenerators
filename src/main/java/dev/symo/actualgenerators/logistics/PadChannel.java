@@ -111,7 +111,7 @@ public class PadChannel {
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
     /** What is known of the slots of that block, for a pad on the same block that sends here. Not saved. */
-    private OneStore.@Nullable Shelves shelves;
+    private @Nullable Shelves shelves;
 
     PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -527,9 +527,14 @@ public class PadChannel {
         return pad.targetSystem();
     }
 
-    OneStore.Shelves shelves() {
+    /** Whether both pads work on one block. */
+    boolean isOnTheBlockOf(PadFace other) {
+        return OneStore.areOnOneBlock(pad, other);
+    }
+
+    Shelves shelves() {
         if (shelves == null) {
-            shelves = new OneStore.Shelves();
+            shelves = new Shelves();
         }
         return shelves;
     }
@@ -554,7 +559,7 @@ public class PadChannel {
         return held;
     }
 
-    private static long amountOf(FluidStack fluid, IFluidHandler handler) {
+    static long amountOf(FluidStack fluid, IFluidHandler handler) {
         if (handler instanceof SystemFluids whole) {
             return whole.system().held(fluid);
         }

@@ -137,7 +137,7 @@ public final class TreeFeller {
         }
         BoundingBox reach = new BoundingBox(trunk.minX() - MOST_ROOTS_ASIDE, level.getMinBuildHeight(), trunk.minZ() - MOST_ROOTS_ASIDE,
                 trunk.maxX() + MOST_ROOTS_ASIDE, trunk.maxY(), trunk.maxZ() + MOST_ROOTS_ASIDE);
-        Long2IntOpenHashMap near = steps(feet, at -> reach.isInside(at) && LiveChunks.isThere(level, at) && isFreeRoot(level, at), most);
+        Long2IntOpenHashMap near = steps(feet, at -> reach.isInside(at) && LiveChunks.isThereAround(level, at) && isFreeRoot(level, at), most);
         feet.forEach(foot -> near.remove(foot.asLong()));
         Set<BlockPos> own = new HashSet<>(tree.logs());
         List<BlockPos> others = near.keySet().longStream().mapToObj(root -> BlockPos.of(root).above())

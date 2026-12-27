@@ -78,8 +78,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -387,20 +389,14 @@ public final class HardeningTests {
      */
     @GameTest(template = "arena", timeoutTicks = 200)
     public static void aHatchInASharedWallGoesOnForTheOther(GameTestHelper helper) {
-        BlockPos corner = new BlockPos(2, 2, 0);
-        BlockPos large = MultiblockRigs.controllerPos(corner, 5);
-        BlockPos small = new BlockPos(0, 3, 2);
+        BlockPos large = LARGE_BOX;
+        BlockPos small = SMALL_BOX;
         BlockPos shared = small.offset(2, 2, 0);
         BlockPos alsoShared = shared.above();
         BlockPos[] owner = new BlockPos[1];
         helper.startSequence()
                 .thenExecute(() -> {
-                    Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
-                    BlockPos.betweenClosed(small.north(), small.offset(2, 6, 1))
-                            .forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
-                    BlockPos.betweenClosed(small.offset(1, 1, 0), small.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
-                    MultiblockRigs.buildBox(helper, corner, furnace, 5, 7, 5, pos -> true);
-                    helper.setBlock(small, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+                    twoBoxesWithOneWall(helper);
                     helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
                     helper.setBlock(alsoShared, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
@@ -426,6 +422,64 @@ public final class HardeningTests {
                     helper.assertTrue(serves.halt() != Halt.HATCH_TAKEN, "the box that is left says its hatch is taken");
                 })
                 .thenSucceed();
+    }
+
+    private static final BlockPos LARGE_CORNER = new BlockPos(2, 2, 0);
+    private static final BlockPos LARGE_BOX = MultiblockRigs.controllerPos(LARGE_CORNER, 5);
+    private static final BlockPos SMALL_BOX = new BlockPos(0, 3, 2);
+
+    /** Two Annihilation Furnaces, their controllers at the two places, whose boxes have a part of a wall in common. */
+    private static void twoBoxesWithOneWall(GameTestHelper helper) {
+        Block furnace = ModBlocks.ANNIHILATION_FURNACE.get();
+        BlockPos.betweenClosed(SMALL_BOX.north(), SMALL_BOX.offset(2, 6, 1)).forEach(pos -> helper.setBlock(pos, MultiblockRigs.shellOf(furnace)));
+        BlockPos.betweenClosed(SMALL_BOX.offset(1, 1, 0), SMALL_BOX.offset(1, 5, 0)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+        MultiblockRigs.buildBox(helper, LARGE_CORNER, furnace, 5, 7, 5, pos -> true);
+        helper.setBlock(SMALL_BOX, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
+    }
+
+    /** A box that stands still for another reason names that one, though a hatch it could use as well works for its neighbour. */
+    @GameTest(template = "arena", timeoutTicks = 200)
+    public static void aTakenHatchIsNotBlamedForSomethingElse(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    twoBoxesWithOneWall(helper);
+                    BlockState energy = ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get().defaultBlockState();
+                    helper.setBlock(SMALL_BOX.above(2), energy);
+                    helper.setBlock(LARGE_CORNER.offset(4, 3, 2), energy);
+                    helper.setBlock(SMALL_BOX.offset(2, 2, 0), ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(25, () -> {
+                    int taken = 0;
+                    for (BlockPos controller : List.of(LARGE_BOX, SMALL_BOX)) {
+                        var box = EnergyBalanceTests.at(helper, controller, MultiblockControllerBlockEntity.class);
+                        helper.assertTrue(box.isFormed() && box.hatchEnergyBonus() > 0, "the rig: both boxes stand, each with an energy hatch of its own");
+                        helper.assertValueEqual(box.halt(), Halt.NO_HEAT, "why the box without a coil and with " + box.takenHatches() + " hatches of its neighbour's stands still");
+                        taken += box.takenHatches();
+                    }
+                    helper.assertValueEqual(taken, 1, "the rig: hatches in the wall between them that work for the other");
+                })
+                .thenSucceed();
+    }
+
+    /** Which reasons a hatch can be to blame for: one the machine cannot be without, and one that would bring what is missing. */
+    @GameTest(template = PLATFORM)
+    public static void onlyAReasonAHatchCouldEndIsPutOnATakenOne(GameTestHelper helper) {
+        Map<String, Set<Halt>> expected = Map.of(
+                "ENERGY OUTPUT", EnumSet.complementOf(EnumSet.of(Halt.NONE, Halt.REDSTONE, Halt.NOT_FORMED, Halt.HATCH_TAKEN)),
+                "ITEM INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
+                "FLUID INPUT", EnumSet.of(Halt.NO_INPUT, Halt.NO_RECIPE, Halt.TOO_LITTLE, Halt.NO_FUEL, Halt.NO_MUD, Halt.NO_ITEM_INPUT_HATCH, Halt.NO_FLUID_INPUT_HATCH),
+                "ITEM OUTPUT", EnumSet.of(Halt.NO_ITEM_OUTPUT_HATCH),
+                "FLUID OUTPUT", EnumSet.of(Halt.NO_FLUID_OUTPUT_HATCH));
+        expected.forEach((hatch, reasons) -> {
+            String[] of = hatch.split(" ");
+            for (Halt why : Halt.values()) {
+                if (why != Halt.HATCH_TAKEN) {
+                    helper.assertValueEqual(MultiblockControllerBlockEntity.couldEndWith(why, HatchKind.valueOf(of[0]), HatchDirection.valueOf(of[1])), reasons.contains(why),
+                            "whether " + why + " can end with a hatch of the kind " + hatch);
+                }
+            }
+        });
+        helper.succeed();
     }
 
     /** The player is shown that one multiblock does not work while the other has the hatch. */

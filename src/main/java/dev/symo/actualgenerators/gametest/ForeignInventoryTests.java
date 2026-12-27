@@ -956,7 +956,7 @@ public final class ForeignInventoryTests {
     /** A pad on the top of the source block, beside the one on its south side. */
     private static final BlockPos TOP_PAD = SOURCE.above();
 
-    private static PadFace topPad(GameTestHelper helper) {
+    static PadFace topPad(GameTestHelper helper) {
         LogicPadTests.pad(helper, TOP_PAD, Direction.DOWN);
         return face(helper, TOP_PAD, Direction.DOWN);
     }

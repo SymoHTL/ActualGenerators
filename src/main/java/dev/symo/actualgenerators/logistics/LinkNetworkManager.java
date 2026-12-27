@@ -2034,7 +2034,7 @@ public class LinkNetworkManager extends SavedData {
             if (face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()) {
                 continue;
             }
-            boolean own = sameTarget(sender, face);
+            boolean own = OneStore.areOnOneBlock(sender, face);
             // One block's energy is one number, and out of it into itself changes nothing.
             if (!own || kind != TransferKind.ENERGY) {
                 ranked.add(new Ranked(face, link.priority(), own, distanceBetween(sender, face)));
@@ -2056,12 +2056,6 @@ public class LinkNetworkManager extends SavedData {
             runs[index] = index == 0 ? 0 : runs[index - 1] + (goesOn ? 0 : 1);
         }
         return new Receivers(faces, runs, forPushes);
-    }
-
-    /**
-     */
-    private static boolean sameTarget(PadFace a, PadFace b) {
-        return a.level() == b.level() && a.targetPos().equals(b.targetPos());
     }
 
     private static double distanceBetween(PadFace from, PadFace to) {

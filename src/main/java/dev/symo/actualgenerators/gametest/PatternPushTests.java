@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.compat.StructurePorts;
 import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PatternParts;
@@ -24,6 +25,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -433,6 +437,40 @@ public final class PatternPushTests {
         helper.assertValueEqual(tank.tank().getFluidAmount(), 0, "and nothing of it moved");
         helper.assertTrue(pushAll(door, List.of(), List.of(water)), "one fluid goes");
         helper.assertValueEqual(tank.tank().getFluidAmount(), 1_000, "whole");
+        helper.succeed();
+    }
+
+    /**
+     * The two halves of a double chest are two blocks and one store. With a pad on each, one for the iron
+     * and one for the coal, and one slot free, both parts of a pattern were promised that slot: the first
+     * went in and the second came back.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void theHalvesOfADoubleChestAreOneStoreToAPattern(GameTestHelper helper) {
+        List<BlockPos> halves = List.of(new BlockPos(4, 2, 2), new BlockPos(5, 2, 2));
+        BlockState chest = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+        helper.setBlock(halves.get(0), chest.setValue(ChestBlock.TYPE, ChestType.LEFT));
+        helper.setBlock(halves.get(1), chest.setValue(ChestBlock.TYPE, ChestType.RIGHT));
+        halves.forEach(half -> LogicPadTests.pad(helper, half.south(), Direction.NORTH));
+        helper.setBlock(PUSHER, Blocks.BARREL);
+        LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
+        PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+        network(helper, door, halves.stream().map(half -> LogicPadTests.face(helper, half.south(), Direction.NORTH)).toList(), FIRST_INJECTOR);
+        SystemStoreTests.filter(helper, halves.get(0).south(), TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.RAW_IRON)));
+        SystemStoreTests.filter(helper, halves.get(1).south(), TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COAL)));
+        IItemHandler store = storeOf(helper, halves.get(0));
+        helper.assertValueEqual(store.getSlots(), 54, "the rig: slots of a double chest");
+        for (int slot = 0; slot < store.getSlots() - 1; slot++) {
+            helper.assertTrue(store.insertItem(slot, new ItemStack(Items.COBBLESTONE), false).isEmpty(), "the rig: slot " + slot + " is taken");
+        }
+        List<ItemStack> ironAndCoal = List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL));
+        boolean went = pushAll(door, ironAndCoal, List.of());
+        helper.assertValueEqual(countIn(store, Items.RAW_IRON) + countIn(store, Items.COAL), 0,
+                "parts of a pattern of two in a double chest with one slot free");
+        helper.assertTrue(!went, "a pattern of two items does not go into one free slot");
+        container(helper, halves.get(1)).setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(pushAll(door, ironAndCoal, List.of()), "with a second slot free it goes");
+        helper.assertValueEqual(countIn(store, Items.RAW_IRON) + "/" + countIn(store, Items.COAL), "1/1", "iron and coal in the chest");
         helper.succeed();
     }
 

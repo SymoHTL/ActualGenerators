@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -10,7 +11,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.BitSet;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -18,8 +18,7 @@ import java.util.Set;
  * Two ways in that end in one store: the two halves of a double chest, a block that hands on what
  * another block offers, two doors of one storage system. What one of them says it takes is the other's
  * room as well, and what lies in the store where the receiving door would put it is left there: it would
- * go round for ever, for a fee. A machine's output goes on into its own input, and a chest's stack to the
- * slots a filter names.
+ * go round for ever, for a fee ({@link OwnBlock}, for the pads on one block as well).
  *
  * <p>No block is known by name here. The two are one when they are the same object, or when they show
  * the very same stack, the object and not one like it, in the same slot: a chest makes a new view of
@@ -45,43 +44,13 @@ final class OneStore {
         return !held.isEmpty() && held == to.getStackInSlot(slot);
     }
 
-    /**
-     * What a receiving pad has learnt of its block while another pad on that block sends to it. A thing whose own
-     * slot takes it lies where it belongs. A machine's output slot does not take back what it gives, and the
-     * thing goes on into the machine's input. A full slot takes nothing either way and does not say which of the two
-     * it is, so one thing is moved out of it and the slot is asked again; a shelf gets it back at once.
-     */
-    static final class Shelves {
-        private @Nullable IItemHandler store;
-        private final BitSet known = new BitSet();
-
-        /** Whether the receiver could name the slot for this thing at all: one its filter leaves out, or that is not for the thing, is no shelf. */
-        static boolean mayBe(IItemHandler to, int slot, ItemStack thing, FilterRule taking) {
-            return taking.slot(slot) && to.isItemValid(slot, thing);
+    /** The same for two stores nothing is taken out of: the first thing they show tells. */
+    static boolean areOne(IItemHandler one, IItemHandler other) {
+        if (one == other) {
+            return true;
         }
-
-        boolean has(IItemHandler to, int slot, ItemStack thing) {
-            if (store != to) {
-                store = to;
-                known.clear();
-            }
-            if (!known.get(slot) && takesOne(to, slot, thing)) {
-                known.set(slot);
-            }
-            return known.get(slot);
-        }
-
-        /** After one thing went out of the full slot into another: puts it back if that slot is a shelf. */
-        boolean takesBack(IItemHandler from, IItemHandler to, int slot, int landed, ItemStack thing) {
-            if (!has(to, slot, thing) || !ItemStack.isSameItemSameComponents(from.extractItem(landed, 1, true), thing)) {
-                return false;
-            }
-            return to.insertItem(slot, from.extractItem(landed, 1, false), false).isEmpty();
-        }
-
-        private static boolean takesOne(IItemHandler to, int slot, ItemStack thing) {
-            return to.insertItem(slot, thing.copyWithCount(1), true).isEmpty();
-        }
+        ItemStack held = one.getSlots() == other.getSlots() ? heldBy(one) : null;
+        return held != null && held == heldBy(other);
     }
 
     /**
@@ -94,21 +63,26 @@ final class OneStore {
         return of != null && of.identity() == into.identity();
     }
 
-    /** What a store of several tanks holds in each: the same before and after a send into itself, and the send did nothing. */
-    static long[] amounts(IFluidHandler store) {
-        long[] amounts = new long[store.getTanks()];
-        for (int tank = 0; tank < amounts.length; tank++) {
-            amounts[tank] = store.getFluidInTank(tank).getAmount();
+    /**
+     * How a pad finds the fluid or chemical of the store it sends out of: how much of it is shown, and how much would come out.
+     * A send into the same store has done something only when one of the two is less afterwards. What went out of a tank and into
+     * the same one, or into another it can be taken out of just as well, would go round for ever.
+     */
+    record Level(long held, long given) {
+        static Level of(IFluidHandler store, FluidStack fluid) {
+            long held = PadChannel.amountOf(fluid, store);
+            int most = LinkTransfer.clampToInt(Math.max(held, fluid.getAmount()));
+            return new Level(held, store.drain(fluid.copyWithAmount(most), IFluidHandler.FluidAction.SIMULATE).getAmount());
         }
-        return amounts;
-    }
 
-    static long[] amounts(ChemicalStore store) {
-        long[] amounts = new long[store.tanks()];
-        for (int tank = 0; tank < amounts.length; tank++) {
-            amounts[tank] = store.amountIn(tank);
+        static Level of(ChemicalStore store, ResourceLocation chemical) {
+            long held = PadChannel.amountOf(chemical, store);
+            return new Level(held, store.extract(chemical, Math.max(1, held), true));
         }
-        return amounts;
+
+        boolean isBelow(Level before) {
+            return held < before.held || given < before.given;
+        }
     }
 
     /** Whether what is in the one is in the other, slot by slot: two sides of one block need not show the same slots. */
@@ -142,6 +116,13 @@ final class OneStore {
 
     static boolean areOne(IEnergyStorage from, IEnergyStorage to) {
         return from == to;
+    }
+
+    /**
+     */
+    static boolean areOnOneBlock(PadFace a, PadFace b) {
+        // Asked for every receiver of a send: most stand too far apart, and that needs no new position to see.
+        return a.level() == b.level() && a.hostPos().distManhattan(b.hostPos()) <= 2 && a.targetPos().equals(b.targetPos());
     }
 
     /** The block a pad serves, told apart from the one at the same place in another dimension. */

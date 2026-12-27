@@ -18,7 +18,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -55,7 +54,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class LinkTransfer {
     /** {@link #hand}'s answer when a receiver has no slot that takes any of what it is offered. */
-    private static final int REFUSED = -1;
+    static final int REFUSED = -1;
     private static final Logger LOGGER = LogUtils.getLogger();
     /** The stores {@link #lost} has named. */
     private static final Set<Class<?>> BROKE_ITS_WORD = ConcurrentHashMap.newKeySet();
@@ -167,6 +166,8 @@ public final class LinkTransfer {
         TargetStocks targetStocks = null;
         // What this send has carried of the items whose filter entry holds a send to an Amount.
         Stock sent = null;
+        // The pads on the sender's own block, as soon as one of them is reached.
+        OwnBlock within = null;
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
@@ -215,15 +216,15 @@ public final class LinkTransfer {
                         // carries, up to its filter and its Keep.
                         int room = 0;
                         FilterRule taking = link.itemRule(probe, PadAction.IN);
-                        boolean perhapsAShelf = false;
-                        if (taking.passes()) {
-                            if (OneStore.areOne(source, handler, slot) && OneStore.Shelves.mayBe(handler, slot, probe, taking)) {
-                                if (link.shelves().has(handler, slot, probe)) {
-                                    // No refusal of the item: the same one in another slot may have somewhere to go.
-                                    continue;
-                                }
-                                perhapsAShelf = true;
+                        boolean itself = taking.passes() && OwnBlock.isOne(sender, source, slot, receiver, handler);
+                        if (itself) {
+                            within = within == null ? new OwnBlock(sender, source, slot, receivers, channel) : within;
+                            if (within.keeps(slot, probe, link, handler)) {
+                                // No refusal of the item: the same one in another slot may have somewhere to go.
+                                continue;
                             }
+                        }
+                        if (taking.passes()) {
                             room = Integer.MAX_VALUE;
                             int keep = link.keepUnder(taking);
                             if (keep > 0) {
@@ -243,14 +244,10 @@ public final class LinkTransfer {
                             if (offered <= 0) {
                                 continue;
                             }
-                            arrived = hand(sender, source, slot, probe, perhapsAShelf ? 1 : offered, link, handler, at(handler, taking));
-                            if (perhapsAShelf && arrived == 1) {
-                                if (link.shelves().takesBack(source, handler, slot, link.slotHint(), probe)) {
-                                    continue;
-                                }
-                                if (offered > 1) {
-                                    arrived += Math.max(0, hand(sender, source, slot, probe, offered - 1, link, handler, at(handler, taking)));
-                                }
+                            arrived = itself ? within.move(slot, probe, offered, link, handler)
+                                    : hand(sender, source, slot, probe, offered, link, handler, at(handler, taking));
+                            if (arrived == OwnBlock.STAYS) {
+                                continue;
                             }
                             if (arrived != REFUSED) {
                                 turns.offered(due, arrived);
@@ -421,7 +418,7 @@ public final class LinkTransfer {
      *
      * @return how many arrived, or {@link #REFUSED} when no slot of the receiver would take any
      */
-    private static int hand(PadChannel sender,
+    static int hand(PadChannel sender,
                             IItemHandler source,
                             int from,
                             ItemStack probe,
@@ -481,7 +478,7 @@ public final class LinkTransfer {
      * anywhere in that block, and if the block gives and takes nothing back (a machine's output
      * face), on the floor at the sending pad. Never nowhere.
      */
-    private static void giveBack(PadChannel sender, IItemHandler source, int slot, ItemStack refused) {
+    static void giveBack(PadChannel sender, IItemHandler source, int slot, ItemStack refused) {
         ItemStack left = source.insertItem(slot, refused, false);
         if (!left.isEmpty()) {
             left = ItemHandlerHelper.insertItem(source, left, false);
@@ -640,8 +637,8 @@ public final class LinkTransfer {
             if (handler == null || OneStore.isItsOwnSystem(sender, handler)) {
                 continue;
             }
-            boolean itself = OneStore.areOne(source, handler);
-            if (itself && handler.getTanks() < 2) {
+            boolean one = OneStore.areOne(source, handler);
+            if (one && handler.getTanks() < 2) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -658,7 +655,11 @@ public final class LinkTransfer {
             if (fits <= 0) {
                 continue;
             }
-            long[] before = itself ? OneStore.amounts(handler) : null;
+            OneStore.Level before = one || sender.isOnTheBlockOf(receiver) ? OneStore.Level.of(source, available) : null;
+            Object fluid = before == null ? null : List.of(available.getFluid(), available.getComponentsPatch());
+            if (before != null && link.shelves().cameBack(handler, fluid, before.held())) {
+                continue;
+            }
             FluidStack taken = source.drain(available.copyWithAmount(fits), IFluidHandler.FluidAction.EXECUTE);
             if (taken.isEmpty()) {
                 // The source will not give what it showed; the next receiver would find the same.
@@ -672,8 +673,9 @@ public final class LinkTransfer {
                 lost(over - source.fill(taken.copyWithAmount(over), IFluidHandler.FluidAction.EXECUTE),
                         BuiltInRegistries.FLUID.getKey(taken.getFluid()), handler);
             }
-            if (itself && Arrays.equals(before, OneStore.amounts(handler))) {
+            if (before != null && !OneStore.Level.of(source, available).isBelow(before)) {
                 // Out of a tank and into the same one: nothing was moved, and nothing is paid.
+                link.shelves().rememberItCameBack(handler, fluid, before.held());
                 continue;
             }
             if (accepted > 0) {
@@ -767,8 +769,8 @@ public final class LinkTransfer {
             if (store == null || OneStore.isItsOwnSystem(sender, store)) {
                 continue;
             }
-            boolean itself = OneStore.areOne(source, store);
-            if (itself && store.tanks() < 2) {
+            boolean one = OneStore.areOne(source, store);
+            if (one && store.tanks() < 2) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
@@ -781,7 +783,10 @@ public final class LinkTransfer {
             if (turns.took() > 0) {
                 left = Math.min(left, callsLeft(store.insert(chemical, Long.MAX_VALUE, true), calls, turns.took()));
             }
-            long[] before = itself ? OneStore.amounts(store) : null;
+            OneStore.Level before = one || sender.isOnTheBlockOf(receiver) ? OneStore.Level.of(source, chemical) : null;
+            if (before != null && link.shelves().cameBack(store.handler(), chemical, before.held())) {
+                continue;
+            }
             long arrived = 0;
             for (int call = 0; call < calls && left > 0; call++) {
                 long accepted = handOver(source, store, chemical, left);
@@ -791,7 +796,8 @@ public final class LinkTransfer {
                 left -= accepted;
                 arrived += accepted;
             }
-            if (itself && Arrays.equals(before, OneStore.amounts(store))) {
+            if (before != null && !OneStore.Level.of(source, chemical).isBelow(before)) {
+                link.shelves().rememberItCameBack(store.handler(), chemical, before.held());
                 continue;
             }
             budget -= arrived;

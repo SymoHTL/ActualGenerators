@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.TreeFeller;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -838,6 +839,28 @@ public final class HarvesterTests {
                     helper.assertBlockPresent(Blocks.WATER, wet);
                 })
                 .thenSucceed();
+    }
+
+    /** At the edge of what is loaded: a root with nothing loaded beside it cannot be taken, and a tree that counts it is never done. */
+    @GameTest(template = "platform", batch = "roots_at_the_edge")
+    public static void rootsStopWhereTheLoadedWorldDoes(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -71_500, -71_100);
+        chunk.hold(HeldChunks.ALONE);
+        helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the rig: a chunk that is there, and none to the east of it");
+        BlockPos foot = chunk.of(10, 120, 8);
+        for (int up = 0; up < 5; up++) {
+            helper.setBlock(foot.above(up), Blocks.MANGROVE_LOG);
+        }
+        helper.setBlock(foot.above(5), Blocks.MANGROVE_LEAVES);
+        for (int east = 0; east <= 5; east++) {
+            helper.getLevel().setBlock(chunk.at(10 + east, 119, 8), Blocks.MANGROVE_ROOTS.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
+        TreeFeller.Tree tree = TreeFeller.treeAt(helper.getLevel(), chunk.at(10, 120, 8), 1024);
+        helper.assertTrue(tree != null, "the rig: a tree on roots");
+        List<BlockPos> roots = TreeFeller.rootsOf(helper.getLevel(), tree, 1024);
+        chunk.letGo();
+        helper.assertValueEqual(roots.stream().map(root -> root.getX() & 15).sorted().toList(), List.of(10, 11, 12, 13, 14), "the columns whose roots fall with the tree, of 10 to 15");
+        helper.succeed();
     }
 
     /** Where the roots of two trees touch, the one in this tree's sapling place can be the other tree's. It goes, or nothing is ever planted there. */
