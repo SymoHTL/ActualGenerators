@@ -134,7 +134,12 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
     /** The same, for a recipe already in hand — a calibration takes several times as long. */
     private int baseTicksFor(RecipeHolder<CrushingRecipe> holder, boolean known) {
         int ticks = knownTicks(holder.value());
-        return known ? ticks : ticks * calibrationMultiplier();
+        return known ? ticks : calibrationTicks(ticks);
+    }
+
+    /** What the first operation of a recipe takes that takes {@code ticks} from then on. */
+    public static int calibrationTicks(int ticks) {
+        return (int) Math.clamp((long) ticks * calibrationMultiplier(), 1, Integer.MAX_VALUE);
     }
 
     /** Ticks one operation of a recipe the crusher has calibrated takes at base speed. */

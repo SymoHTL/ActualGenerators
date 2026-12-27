@@ -239,9 +239,10 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             // Charged, and nobody left to strike: it holds the charge for the next one.
             return paid || stop(whyNobody(level));
         }
-        strike(level, mobs, placer, arc);
-        arcs = 0;
-        progress = 0;
+        arcs = strike(level, mobs, placer, arc);
+        if (arcs == 0) {
+            progress = 0;
+        }
         setChanged();
         return true;
     }
@@ -310,12 +311,14 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     // ------------------------------------------------------------------ the arcs
 
-    private void strike(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
+    /** As many arcs as the tick has room for, each to its end; how many of them wait for the next one. */
+    private int strike(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
         List<List<Vector3f>> shown = new ArrayList<>();
         List<LivingEntity> left = new ArrayList<>(mobs);
+        int thrown = 0;
         striking = this;
         try {
-            for (int thrown = 0; thrown < arcs && !left.isEmpty(); thrown++) {
+            for (; thrown < arcs && !left.isEmpty() && hasWorkLeft(level); thrown++) {
                 List<Vector3f> path = throwOne(level, left, thrown, placer, arc);
                 if (path.size() > 1 && shown.size() < ARCS_SHOWN) {
                     shown.add(path);
@@ -328,6 +331,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             nextFlash = level.getGameTime() + TICKS_BETWEEN_FLASHES;
             PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(worldPosition), new ArcPayload(shown));
         }
+        return left.isEmpty() ? 0 : arcs - thrown;
     }
 
     /**
@@ -344,6 +348,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         float kept = ServerConfig.valueOr(ServerConfig.PYLON_KEPT_PER_JUMP, 800) / 1000.0F;
         for (int struck = 0; next != null && struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8); ) {
             open.remove(next);
+            worked();
             Vec3 at = next.getBoundingBox().getCenter();
             boolean may = CommonHooks.onPlayerAttackTarget(placer, next);
             if (may && hits(level, next, arc, damage)) {

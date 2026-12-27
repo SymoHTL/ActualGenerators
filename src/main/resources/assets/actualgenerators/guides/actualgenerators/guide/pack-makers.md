@@ -45,7 +45,8 @@ group, gives the unit. The server file's sections:
   number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV,
   `climbTicks` and `fallFactor`.
 - `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
-  (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`) and the waits.
+  (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`), how many blocks or mobs one may
+  work in a tick (`maxWorkPerTick`, 128) and all of them together (`maxWorkPerTickOfAll`, 512), and the waits.
   `block_shifter`, `pump`, `harvester` and `arc_pylon`: the ticks of one operation, the energy tier
   (1, 1, 1 and 2) and what each has of its own, such as `blocksPerBook`, `endlessPoolSources`,
   `mostLogs`, `damage`, `mobsPerArc` and `experienceMillibuckets`.
@@ -62,7 +63,7 @@ group, gives the unit. The server file's sections:
   `casterJumps`, `casterReach`, `suitArmour`, `suitToughness`, `suitStandsFirm`. What things cost: `energyPerBlock`
   (200), `casterEnergy` (2,000), `suitEnergyPerDamage` (5,000), `flightEnergy` (500), `moduleEnergy` (20) and
   `damperEnergy` (1,000). The rest is one number each, explained in the file: how often drill and cutter hit, how much
-  of a vein or a tree one cut takes, the drill's tuning, the arc's jumps, the Servo Module and `enchantability`.
+  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, the Servo Module and `enchantability`.
 - `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy

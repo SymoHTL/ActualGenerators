@@ -1,10 +1,12 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.mojang.authlib.GameProfile;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.FallingTrees;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearPower;
@@ -15,7 +17,6 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
-import dev.symo.actualgenerators.world.TreeFeller;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -60,8 +61,11 @@ import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -79,6 +83,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 
@@ -479,7 +484,7 @@ public final class GearTests {
 
             tree(helper, trunk);
             player.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
-            breakBlock(helper, player, trunk);
+            cut(helper, player, trunk);
             helper.assertBlockPresent(Blocks.OAK_LOG, trunk.above(2));
             helper.assertValueEqual(lying(helper, Items.OAK_LOG), 3, "logs of the four that are not the claim's");
         } finally {
@@ -555,6 +560,7 @@ public final class GearTests {
             player.setShiftKeyDown(crouched);
             player.gameMode.handleBlockBreakAction(helper.absolutePos(foot), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
                     Direction.SOUTH, 320, 0);
+            fall(helper);
             int left = gone(helper, foot.offset(-1, 0, -1), foot.offset(1, 4, 1));
             helper.assertValueEqual(45 - left, crouched ? 12 : 0, "logs and leaves left of thirteen, " + (crouched ? "crouched" : "standing"));
         }
@@ -659,6 +665,23 @@ public final class GearTests {
         return found;
     }
 
+    /** Cuts, and lets all of it fall at once: most tests ask what goes and not when. */
+    private static void cut(GameTestHelper helper, ServerPlayer player, BlockPos at) {
+        breakBlock(helper, player, at);
+        fall(helper);
+    }
+
+    /** What the ticks after a cut do, one after the other in this one; how long each took, in ms. */
+    private static List<Double> fall(GameTestHelper helper) {
+        List<Double> took = new ArrayList<>();
+        while (FallingTrees.isAnyFalling() && took.size() < 1_000) {
+            long start = System.nanoTime();
+            FallingTrees.onServerTick(new ServerTickEvent.Post(() -> true, helper.getLevel().getServer()));
+            took.add((System.nanoTime() - start) / 1.0E6);
+        }
+        return took;
+    }
+
     /** Leaves that hang on something, as the game counts it: a tree may have some of its own that fall by themselves. */
     private static int hanging(GameTestHelper helper) {
         return (int) standing(helper, false).stream().filter(pos -> helper.getBlockState(pos).getOptionalValue(LeavesBlock.DISTANCE)
@@ -681,7 +704,7 @@ public final class GearTests {
                     helper.assertValueEqual(roots > 0, tree.sapling() == Blocks.MANGROVE_PROPAGULE, "the rig: " + name + " stands on roots");
                     ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
                     long before = charge(player);
-                    breakBlock(helper, player, lowestLog(helper));
+                    cut(helper, player, lowestLog(helper));
                     helper.assertValueEqual(standing(helper, true).size(), 0, name + ": logs of " + logs + " that still stand");
                     helper.assertValueEqual(hanging(helper), 0, name + ": leaves that still hang");
                     standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
@@ -740,7 +763,7 @@ public final class GearTests {
             }
             leavesOn(helper, top);
             ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
-            breakBlock(helper, player, top);
+            cut(helper, player, top);
             helper.assertValueEqual(standing(helper, true).size(), 0, name + ": logs of " + logs.size() + " that still stand");
             helper.assertValueEqual(hanging(helper), 0, name + ": leaves that still hang");
             sweep(helper);
@@ -782,7 +805,7 @@ public final class GearTests {
                     builds.get(build).run();
                 }
                 int others = standing(helper, true).size() - 5;
-                breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
+                cut(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
                 helper.assertValueEqual(standing(helper, true).size(), build < builds.size() ? others : 0,
                         "logs that stand with " + (build < builds.size() ? "build " + build : "nothing built") + " at the log beside the trunk");
                 for (BlockPos pos : BlockPos.betweenClosed(FOOT.offset(-1, 0, -1), FOOT.offset(2, 5, 2))) {
@@ -818,14 +841,14 @@ public final class GearTests {
                 if (house.stream().noneMatch(pos -> isInLeaves(helper, pos))) {
                     trees[0]++;
                     ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
-                    breakBlock(helper, player, FOOT);
+                    cut(helper, player, FOOT);
                     List<BlockPos> left = standing(helper, true);
                     helper.assertTrue(left.containsAll(house) && left.size() == house.size(),
                             "seed " + seed + ": of a house of " + house.size() + " logs and a tree stand " + left);
                     helper.assertValueEqual(hanging(helper), 0, "seed " + seed + ": leaves that still hang");
 
                     // And a log of the house by itself is one log.
-                    breakBlock(helper, player, FOOT.east(3));
+                    cut(helper, player, FOOT.east(3));
                     helper.assertValueEqual(standing(helper, true).size(), house.size() - 1, "seed " + seed + ": logs of the house after one cut");
                 }
                 standing(helper, true).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
@@ -864,7 +887,7 @@ public final class GearTests {
             beam.stream().filter(pos -> pos.getX() > last + 4).forEach(stays::add);
             helper.assertTrue(height[0] >= 4 && stays.size() >= 5, "the rig: a beam at " + height[0] + " with " + stays.size() + " logs in the open");
         }).thenExecuteAfter(3, () -> {
-            breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
+            cut(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
             List<BlockPos> left = standing(helper, true);
             helper.assertTrue(left.containsAll(stays) && left.size() == stays.size(), "of a beam on two posts stand " + left + " and not " + stays);
             sweep(helper);
@@ -890,7 +913,7 @@ public final class GearTests {
                 int last = beam.stream().filter(pos -> isInLeaves(helper, pos)).mapToInt(BlockPos::getX).max().orElseThrow();
                 List<BlockPos> behind = beam.stream().filter(pos -> pos.getX() > last + aside).toList();
                 helper.assertTrue(behind.size() >= 3, "the rig: seed " + seed + " leaves " + behind.size() + " logs of the beam in the open");
-                breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
+                cut(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), FOOT);
                 List<BlockPos> left = standing(helper, true);
                 helper.assertTrue(left.containsAll(behind) && left.size() == behind.size(), "seed " + seed + ": of a beam with leaves on it up to "
                         + last + " stand " + left + " and not " + behind);
@@ -945,7 +968,7 @@ public final class GearTests {
                     int last = house.stream().filter(pos -> isInLeaves(helper, pos)).mapToInt(BlockPos::getX).max().orElseThrow();
                     List<BlockPos> behind = house.stream().filter(pos -> pos.getX() > last + aside).toList();
                     helper.assertTrue(behind.size() >= 2, "the rig: seed " + seed + " leaves " + behind.size() + " logs of " + name + " in the open");
-                    breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM))), FOOT);
+                    cut(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM))), FOOT);
                     List<BlockPos> left = standing(helper, true);
                     long gone = behind.stream().filter(pos -> !helper.getBlockState(pos).is(Blocks.JUNGLE_LOG)).count();
                     if (gone > 0) {
@@ -986,7 +1009,7 @@ public final class GearTests {
                 house.forEach(pos -> helper.setBlock(pos, wood));
             }).thenExecuteAfter(3, () -> {
                 helper.assertTrue(house.stream().noneMatch(pos -> isInLeaves(helper, pos)), "the rig: the house keeps clear of the leaves");
-                breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM))), FOOT);
+                cut(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM))), FOOT);
                 long gone = house.stream().filter(pos -> !helper.getBlockState(pos).is(wood)).count();
                 if (gone > 0) {
                     wrong.add((tree.wide() ? "a wall at a trunk of four" : "a floor around the foot") + ": " + gone + " of " + house.size() + " logs went with the tree");
@@ -1008,7 +1031,7 @@ public final class GearTests {
         tree(helper, foot);
         // Cut in the middle: that log, and then two from the top.
         ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), crystal(LEAD, 3 * A_BLOCK)));
-        breakBlock(helper, player, foot.above(1));
+        cut(helper, player, foot.above(1));
         helper.assertValueEqual(lying(helper, Items.OAK_LOG), 3, "logs three logs' FE pay for");
         helper.assertBlockPresent(Blocks.OAK_LOG, foot);
         helper.assertValueEqual(charge(player), 0L, "FE left");
@@ -1180,9 +1203,9 @@ public final class GearTests {
         return took.stream().map(ms -> String.format(Locale.ROOT, "%.1f", ms)).toList();
     }
 
-    /** What the largest tree the game grows costs in the one tick it falls in. */
+    /** What the largest tree the game grows costs in the slowest of the ticks it falls in. */
     @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
-    public static void theLargestTreeIsFelledWithinATick(GameTestHelper helper) {
+    public static void whatTheLargestTreeCostsATick(GameTestHelper helper) {
         List<Double> took = new ArrayList<>();
         int[] most = new int[2];
         var sequence = helper.startSequence();
@@ -1196,8 +1219,10 @@ public final class GearTests {
                 long start = System.nanoTime();
                 breakBlock(helper, player, FOOT);
                 double ms = (System.nanoTime() - start) / 1.0E6;
+                double after = fall(helper).stream().mapToDouble(Double::doubleValue).max().orElse(0);
+                helper.assertValueEqual(standing(helper, true).size(), 0, "logs that still stand");
                 if (seed > SEEDS) {
-                    took.add(ms);
+                    took.add(Math.max(ms, after));
                     most[0] = Math.max(most[0], logs);
                     most[1] = Math.max(most[1], leaves);
                 }
@@ -1205,7 +1230,7 @@ public final class GearTests {
             });
         }
         sequence.thenExecute(() -> {
-            ActualGenerators.LOGGER.info("[perf] an Arc Cutter through a jungle tree four trunks wide, up to {} logs and {} leaves: {} ms",
+            ActualGenerators.LOGGER.info("[perf] an Arc Cutter through a jungle tree four trunks wide, up to {} logs and {} leaves: {} ms in the slowest tick",
                     most[0], most[1], inMs(took));
         }).thenSucceed();
     }
@@ -1491,12 +1516,12 @@ public final class GearTests {
         BlockPos.betweenClosed(west.below(), east.below()).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_ROOTS));
         ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
         long before = charge(player);
-        breakBlock(helper, player, west);
+        cut(helper, player, west);
         helper.assertValueEqual(IntStream.rangeClosed(8, 13).filter(x -> helper.getBlockState(new BlockPos(x, 3, 8)).is(Blocks.MANGROVE_ROOTS)).boxed().toList(),
                 List.of(11, 12, 13), "where the roots of the other tree stand once the first is felled");
         helper.assertBlockPresent(Blocks.MANGROVE_LOG, east);
         helper.assertValueEqual(before - charge(player), 6L * A_BLOCK, "FE for three logs and three roots");
-        breakBlock(helper, player, east);
+        cut(helper, player, east);
         helper.assertValueEqual(roots(helper), 0, "roots that stand after both");
         helper.succeed();
     }
@@ -1515,7 +1540,7 @@ public final class GearTests {
         helper.setBlock(buried, Blocks.MANGROVE_ROOTS);
         helper.setBlock(muddy, Blocks.MUDDY_MANGROVE_ROOTS);
         helper.setBlock(open, Blocks.MANGROVE_ROOTS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
-        breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), foot);
+        cut(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), foot);
         helper.assertValueEqual(standing(helper, true).size(), 0, "logs that still stand");
         helper.assertBlockPresent(Blocks.WATER, open);
         helper.assertBlockPresent(Blocks.MUDDY_MANGROVE_ROOTS, muddy);
@@ -1523,77 +1548,209 @@ public final class GearTests {
         helper.succeed();
     }
 
-    /**
-     * A tree at the limit of the config, on as many roots: what one cut costs in the tick it falls in, and the slowest tick
-     * after it, with all of it on the ground. The bound is only there to catch a walk that got worse by an order of magnitude.
-     */
-    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true, batch = "largest_tree")
-    public static void aTreeAtTheLimitFallsWholeInOneTick(GameTestHelper helper) {
-        int most = ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_MOST_LOGS, 1024);
-        helper.assertValueEqual(most % 256, 0, "the rig: logs over a whole number of layers");
-        int rooted = most / 256;
-        BlockPos corner = new BlockPos(3, 2, 3);
+    private static final BlockPos CORNER = new BlockPos(3, 2, 3);
+
+    /** A trunk eight logs wide on a floor of roots, with leaves over its last eight courses. The foot of it. */
+    private static BlockPos wideTree(GameTestHelper helper, int logs) {
+        int rooted = logs / 256;
+        int high = logs / 64;
         BlockPos foot = new BlockPos(7, 2 + rooted, 7);
-        int high = most / 64;
-        List<Double> cuts = new ArrayList<>();
-        List<Double> reads = new ArrayList<>();
-        List<Double> after = new ArrayList<>();
-        long[] began = new long[1];
-        Consumer<ServerTickEvent.Pre> starts = tick -> began[0] = System.nanoTime();
+        BlockState leaf = Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, false);
+        BlockPos.betweenClosed(CORNER, CORNER.offset(15, rooted - 1, 15)).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_ROOTS));
+        BlockPos.betweenClosed(foot, foot.offset(7, high - 1, 7)).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_LOG));
+        for (BlockPos pos : BlockPos.betweenClosed(foot.offset(-2, high - 8, -2), foot.offset(9, high, 9))) {
+            if (helper.getBlockState(pos).isAir()) {
+                helper.setBlock(pos, leaf.setValue(LeavesBlock.DISTANCE, 1));
+            }
+        }
+        return foot;
+    }
+
+    /**
+     * A tree at the limit of the config, on as many roots: no tick takes more of it than the config says, and what falls lies
+     * there in whole stacks. The figures are the slowest tick from the cut to a second after the last leaf, with all of it on the ground.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 800, skyAccess = true, batch = "largest_tree")
+    public static void aTreeAtTheLimitFallsOverManyTicks(GameTestHelper helper) {
+        int most = ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_MOST_LOGS, 1024);
+        int each = GearStats.cutterBlocksPerTick();
+        helper.assertTrue(most % 256 == 0 && most > 2 * each, "the rig: " + most + " logs are whole layers and many ticks of " + each);
         List<Double> slowest = new ArrayList<>();
+        List<Double> ticks = new ArrayList<>();
+        List<Integer> broken = new ArrayList<>();
+        ServerPlayer[] player = new ServerPlayer[1];
+        long[] began = new long[1];
+        int[] now = new int[1];
+        int[] leaves = new int[1];
+        long[] before = new long[1];
+        Consumer<BlockEvent.BreakEvent> breaks = event -> now[0] += event.getPlayer() == player[0] ? 1 : 0;
+        Consumer<ServerTickEvent.Pre> starts = tick -> began[0] = System.nanoTime();
         Consumer<ServerTickEvent.Post> ends = tick -> {
+            broken.add(now[0]);
+            now[0] = 0;
             if (began[0] != 0) {
-                after.add((System.nanoTime() - began[0]) / 1.0E6);
+                ticks.add((System.nanoTime() - began[0]) / 1.0E6);
             }
         };
+        int wait = Math.ceilDiv(4 * most, each) + 20;
         var sequence = helper.startSequence();
         for (int round = 0; round < 4; round++) {
-            sequence.thenExecute(() -> {
-                        BlockState leaf = Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, false);
-                        BlockPos.betweenClosed(corner, corner.offset(15, rooted - 1, 15)).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_ROOTS));
-                        BlockPos.betweenClosed(foot, foot.offset(7, high - 1, 7)).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_LOG));
-                        for (BlockPos pos : BlockPos.betweenClosed(foot.offset(-2, high - 8, -2), foot.offset(9, high, 9))) {
-                            if (helper.getBlockState(pos).isAir()) {
-                                helper.setBlock(pos, leaf.setValue(LeavesBlock.DISTANCE, 1));
-                            }
-                        }
-                    })
+            BlockPos[] foot = new BlockPos[1];
+            sequence.thenExecute(() -> foot[0] = wideTree(helper, most))
                     .thenIdle(10)
                     .thenExecute(() -> {
                         helper.assertValueEqual(standing(helper, true).size(), most, "the rig: logs that stand");
                         helper.assertValueEqual(roots(helper), most, "the rig: roots that stand");
-                        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
-                        long before = charge(player);
-                        long start = System.nanoTime();
-                        TreeFeller.Tree tree = TreeFeller.treeAt(helper.getLevel(), helper.absolutePos(foot), most);
-                        int below = TreeFeller.rootsOf(helper.getLevel(), tree, most).size();
-                        reads.add((System.nanoTime() - start) / 1.0E6);
-                        helper.assertValueEqual(below, most, "roots that are the tree's");
-                        start = System.nanoTime();
-                        breakBlock(helper, player, foot);
-                        cuts.add((System.nanoTime() - start) / 1.0E6);
-                        helper.assertValueEqual(standing(helper, true).size(), 0, "logs left standing");
-                        helper.assertValueEqual(roots(helper), 0, "roots left standing");
-                        helper.assertValueEqual(before - charge(player), 2L * most * A_BLOCK, "FE for the tree");
-                        after.clear();
+                        leaves[0] = standing(helper, false).size();
+                        player[0] = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
+                        before[0] = charge(player[0]);
+                        broken.clear();
+                        ticks.clear();
                         began[0] = 0;
+                        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, breaks);
                         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, starts);
-                        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, ends);
+                        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ServerTickEvent.Post.class, ends);
+                        long start = System.nanoTime();
+                        breakBlock(helper, player[0], foot[0]);
+                        ticks.add((System.nanoTime() - start) / 1.0E6);
                     })
-                    .thenIdle(20)
+                    .thenIdle(wait)
                     .thenExecute(() -> {
+                        NeoForge.EVENT_BUS.unregister(breaks);
                         NeoForge.EVENT_BUS.unregister(starts);
                         NeoForge.EVENT_BUS.unregister(ends);
-                        slowest.add(Collections.max(after));
-                        BlockPos.betweenClosed(corner, corner.offset(15, rooted + high, 15)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                        // The log that was hit is the game's own.
+                        helper.assertTrue(Collections.max(broken) <= each + 1, "blocks of the tree gone in each tick: " + broken);
+                        int took = broken.size() - broken.reversed().stream().takeWhile(none -> none == 0).toList().size();
+                        helper.assertTrue(took <= Math.ceilDiv(2 * most + leaves[0], each) + 1, "ticks it took to fall: " + took);
+                        helper.assertValueEqual(standing(helper, true).size(), 0, "logs left standing");
+                        helper.assertValueEqual(roots(helper), 0, "roots left standing");
+                        helper.assertValueEqual(standing(helper, false).size(), 0, "leaves left hanging");
+                        helper.assertValueEqual(before[0] - charge(player[0]), 2L * most * A_BLOCK, "FE for the tree");
+                        helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), most, "logs on the ground");
+                        helper.assertValueEqual(lying(helper, Items.MANGROVE_ROOTS), most, "roots on the ground");
+                        int stacks = GearRigs.drops(helper).size();
+                        helper.assertTrue(stacks <= 2 * most / 64 + 4 * took, "stacks on the ground: " + stacks);
+                        slowest.add(Collections.max(ticks));
                         sweep(helper);
                     })
                     .thenIdle(2);
         }
-        sequence.thenExecute(() -> {
-            ActualGenerators.LOGGER.info("[perf] an Arc Cutter through a tree of {} logs on {} roots: {} ms, reading it alone {} ms, the slowest of the 20 ticks after it {} ms",
-                    most, most, inMs(cuts), inMs(reads), inMs(slowest));
-            helper.assertTrue(Collections.min(cuts) < 500, "one tree took " + inMs(cuts) + " ms to fall");
-        }).thenSucceed();
+        sequence.thenExecute(() -> ActualGenerators.LOGGER.info(
+                "[perf] an Arc Cutter through a tree of {} logs on {} roots with {} leaves, {} blocks a tick: {} ms in the slowest tick",
+                most, most, leaves[0], each, inMs(slowest))).thenSucceed();
+    }
+
+    /** What goes over several ticks can be stopped: another tool in the hand and the rest stands, on its foot, and the next cut takes it. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true, batch = "cutter_put_away")
+    public static void aCutterPutAwayLeavesTheRestOfTheTree(GameTestHelper helper) {
+        putAway(helper, 3);
+    }
+
+    /** The same once every log that had a leaf is gone: a bare trunk is no tree to look at, and the next cut still takes all of it. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true, batch = "cutter_put_away_late")
+    public static void aBareTrunkIsFelledOnWith(GameTestHelper helper) {
+        putAway(helper, 5);
+    }
+
+    /** Another mod's machine holds the cutter for one call only: all of the tree falls in it, and lies there when the call is over. */
+    @GameTest(template = FIELD, timeoutTicks = 100, skyAccess = true, batch = "cutter_of_a_machine")
+    public static void aMachineWithACutterTakesTheTreeInOneGo(GameTestHelper helper) {
+        int logs = 2 * GearStats.cutterBlocksPerTick() / 64 * 64;
+        BlockPos[] foot = new BlockPos[1];
+        helper.startSequence()
+                .thenExecute(() -> foot[0] = wideTree(helper, Math.max(logs, 256)))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    int stood = standing(helper, true).size();
+                    helper.assertTrue(stood > GearStats.cutterBlocksPerTick(), "the rig: more than one tick of a player's, " + stood);
+                    FakePlayer machine = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "[breaker]"));
+                    machine.setPos(helper.absolutePos(foot[0].north(3)).getCenter());
+                    machine.setItemInHand(InteractionHand.MAIN_HAND, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
+                    breakBlock(helper, machine, foot[0]);
+                    machine.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                    helper.assertValueEqual(standing(helper, true).size(), 0, "logs that stand when the machine is done");
+                    helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), stood, "logs on the ground when the machine is done");
+                    helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls after it");
+                    sweep(helper);
+                })
+                .thenSucceed();
+    }
+
+    private static void putAway(GameTestHelper helper, int ticks) {
+        int logs = 1024;
+        BlockPos[] foot = new BlockPos[1];
+        ServerPlayer[] player = new ServerPlayer[1];
+        ItemStack cutter = fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM));
+        List<BlockPos> rest = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> foot[0] = wideTree(helper, logs))
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    player[0] = holding(helper, cutter);
+                    breakBlock(helper, player[0], foot[0]);
+                })
+                .thenIdle(ticks)
+                .thenExecute(() -> {
+                    player[0].setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+                    rest.addAll(standing(helper, true));
+                    helper.assertTrue(rest.size() > logs / 4 && rest.size() < logs, "the rig: it is half down, " + rest.size() + " logs stand");
+                    int top = rest.stream().mapToInt(BlockPos::getY).max().orElseThrow();
+                    helper.assertTrue(top < foot[0].getY() + logs / 64 - 1, "it goes from the top down, but there are logs at " + top);
+                    // The leaves hang round the upper eight courses.
+                    helper.assertValueEqual(top < foot[0].getY() + logs / 64 - 8, ticks > 4, "the rig: the trunk is bare, its top at " + top);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true), rest, "logs that stand a second after the cutter was put away");
+                    helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls any more");
+                    helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), logs - rest.size(), "logs on the ground");
+                    player[0].setItemInHand(InteractionHand.MAIN_HAND, cutter);
+                    breakBlock(helper, player[0], rest.getFirst());
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true).size(), 0, "logs that stand after another cut");
+                    helper.assertValueEqual(roots(helper) + standing(helper, false).size(), 0, "roots and leaves that stand after it");
+                    helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), logs, "logs on the ground after it");
+                    sweep(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** One small tree is gone in the tick it is cut in, and two in one tick share what one tick may take. */
+    @GameTest(template = FIELD, timeoutTicks = 100, skyAccess = true, batch = "two_trees")
+    public static void treesCutInOneTickShareIt(GameTestHelper helper) {
+        int each = GearStats.cutterBlocksPerTick();
+        int high = 6;
+        List<BlockPos> feet = List.of(new BlockPos(3, 2, 3), new BlockPos(13, 2, 13));
+        int[] left = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos foot : feet) {
+                        BlockPos.betweenClosed(foot.below(), foot.offset(3, -1, 3)).forEach(pos -> helper.setBlock(pos, Blocks.DIRT));
+                        BlockPos.betweenClosed(foot, foot.offset(3, high - 1, 3)).forEach(pos -> helper.setBlock(pos, Blocks.OAK_LOG));
+                        BlockPos.betweenClosed(foot.above(high), foot.offset(3, high, 3)).forEach(pos ->
+                                helper.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1)));
+                    }
+                    left[0] = standing(helper, true).size() + standing(helper, false).size();
+                    helper.assertTrue(left[0] / 2 <= each && left[0] > each + 2, "the rig: one of the trees fits into a tick and both do not, " + left[0]);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
+                    breakBlock(helper, player, feet.getFirst());
+                    helper.assertValueEqual(standing(helper, true).stream().filter(pos -> pos.getX() < 10).toList(), List.of(), "logs of the first tree, right away");
+                    breakBlock(helper, player, feet.getLast());
+                    int stand = standing(helper, true).size() + standing(helper, false).size();
+                    helper.assertTrue(left[0] - stand <= each + 2, "blocks gone in one tick: " + (left[0] - stand));
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true).size() + standing(helper, false).size(), 0, "blocks of both trees two ticks later");
+                    helper.assertValueEqual(lying(helper, Items.OAK_LOG), 2 * 16 * high, "logs on the ground");
+                    sweep(helper);
+                })
+                .thenSucceed();
     }
 }

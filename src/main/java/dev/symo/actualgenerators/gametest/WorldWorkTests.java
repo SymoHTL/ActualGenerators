@@ -1,0 +1,337 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
+import dev.symo.actualgenerators.world.HarvesterBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
+import dev.symo.actualgenerators.world.WorldWork;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
+/**
+ * How much of the world a machine changes in one tick, counted in the world itself: what stood there after the tick before and
+ * does not any more. Every machine that works an area is walked in every way it has of changing something, as fast as the best
+ * upgrades make it, once with the server to itself and once among so many that each may do a single thing a tick. A machine that
+ * asks for no share is red. In batches of their own: every machine on the server asks for the same share.
+ */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public final class WorldWorkTests {
+    private static final String FIELD = "field";
+    private static final BlockPos AT = new BlockPos(11, 3, 11);
+    /** More than the most all of them may do together, so that a share is less than one. */
+    private static final int OTHERS = 600;
+    private static final int TICKS = 40;
+
+    private WorldWorkTests() {
+    }
+
+    /**
+     * @param build  the world and the machine, both fresh
+     * @param left   what there is to do, counted in the world
+     * @param upkeep puts back what a tick took, for work that never ends
+     * @param single the most that goes with one thing it does: an arc goes on to its end
+     */
+    private record Way(String name, Runnable build, Supplier<? extends MachineBlockEntity> machine, IntSupplier left, Runnable upkeep, int single) {
+    }
+
+    private static Way of(String name, EnergyBalanceTests.Rig rig, IntSupplier left, int single) {
+        return new Way(name, () -> {
+            rig.surround().run();
+            rig.place().run();
+        }, rig.machine(), left, rig.upkeep(), single);
+    }
+
+    private static List<Way> ways(GameTestHelper helper) {
+        List<Way> ways = new ArrayList<>();
+        Supplier<BlockShifterBlockEntity> shifter = () -> EnergyBalanceTests.at(helper, AT, BlockShifterBlockEntity.class);
+        IntSupplier stones = () -> count(helper, state -> state.is(Blocks.STONE));
+        ways.add(of("a Block Shifter that breaks", WorldMachineRigs.blockShifter(helper, AT), stones, 1));
+        EnergyBalanceTests.Rig swapping = WorldMachineRigs.swappingShifter(helper, AT, Blocks.BRICKS);
+        ways.add(new Way("a Block Shifter that swaps", swapping.place(), swapping.machine(), stones, () -> {
+            swapping.upkeep().run();
+            EnergyBalanceTests.empty(shifter.get().outputHandler());
+            EnergyBalanceTests.fill(shifter.get().inputHandler(), Items.BRICKS);
+        }, 1));
+        Runnable refill = () -> {
+            sheet().forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+            EnergyBalanceTests.fill(shifter.get().inputHandler(), Items.BRICKS);
+        };
+        ways.add(new Way("a Block Shifter that places", () -> {
+            WorldMachineRigs.put(helper, AT, ModBlocks.BLOCK_SHIFTER.get());
+            WorldMachineRigs.setMode(shifter.get(), "place");
+            shifter.get().setArea(WorldMachineRigs.sheet(2));
+        }, shifter, () -> count(helper, BlockState::isAir), refill, 1));
+
+        Supplier<HarvesterBlockEntity> harvester = () -> EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class);
+        Runnable emptied = () -> EnergyBalanceTests.empty(harvester.get().outputHandler());
+        ways.add(of("a Harvester on wheat", WorldMachineRigs.harvester(helper, AT, true),
+                () -> count(helper, state -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)), 1));
+        ways.add(new Way("a Harvester on bamboo", () -> {
+            bamboo(helper, AT);
+            WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
+        }, harvester, () -> count(helper, state -> state.is(Blocks.BAMBOO)), emptied, 1));
+        ways.add(new Way("a Harvester on a tree", () -> {
+            HarvesterTests.smallTree(helper, AT.offset(2, 0, 2), Blocks.OAK_LOG, Blocks.OAK_LEAVES);
+            WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
+        }, harvester, () -> count(helper, state -> state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)), emptied, 1));
+
+        Supplier<PumpBlockEntity> pump = () -> EnergyBalanceTests.at(helper, AT, PumpBlockEntity.class);
+        ways.add(new Way("a Pump that drains", () -> {
+            WorldMachineRigs.pool(helper, AT, WorldMachineRigs.around(AT), Blocks.LAVA);
+            WorldMachineRigs.put(helper, AT, ModBlocks.PUMP.get());
+            WorldMachineRigs.setMode(pump.get(), "drain");
+            pump.get().setArea(WorldMachineRigs.sheet(0));
+        }, pump, () -> count(helper, state -> state.is(Blocks.LAVA) && state.getFluidState().isSource()),
+                () -> pump.get().tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE), 1));
+        ways.add(of("an Arc Pylon", WorldMachineRigs.arcPylon(helper, AT), () -> (int) helper.getEntities(EntityType.CREEPER)
+                .stream().filter(mob -> mob.getHealth() >= mob.getMaxHealth()).count(), ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)));
+        return ways;
+    }
+
+    private static List<BlockPos> sheet() {
+        List<BlockPos> sheet = new ArrayList<>();
+        BlockPos.betweenClosed(AT.offset(-2, 2, -2), AT.offset(2, 2, 2)).forEach(pos -> sheet.add(pos.immutable()));
+        return sheet;
+    }
+
+    /** In the sheet a Block Shifter works, which for the others is as good a place to look as any, and in all the rest the rigs use. */
+    private static int count(GameTestHelper helper, Predicate<BlockState> of) {
+        boolean sheetOnly = helper.getBlockState(AT).is(ModBlocks.BLOCK_SHIFTER.get());
+        int found = 0;
+        for (BlockPos pos : sheetOnly ? sheet() : BlockPos.betweenClosed(AT.offset(-3, -1, -3), AT.offset(3, TALL + 1, 3))) {
+            found += of.test(helper.getBlockState(pos)) ? 1 : 0;
+        }
+        return found;
+    }
+
+    private static final int TALL = 17;
+
+    /** Nine columns beside the machine, as many as it cuts in one go. */
+    private static void bamboo(GameTestHelper helper, BlockPos machine) {
+        for (BlockPos foot : WorldMachineRigs.around(machine).subList(0, 9)) {
+            helper.setBlock(foot.below(), Blocks.DIRT);
+            for (int up = 0; up < TALL; up++) {
+                helper.setBlock(foot.above(up), Blocks.BAMBOO);
+            }
+        }
+    }
+
+    private static void clear(GameTestHelper helper) {
+        BlockPos.betweenClosed(AT.offset(-4, -2, -4), AT.offset(4, TALL + 1, 4)).forEach(pos -> helper.setBlock(pos.immutable(), Blocks.AIR));
+        helper.getLevel().getEntitiesOfClass(Entity.class, AABB.encapsulatingFullBlocks(helper.absolutePos(AT.offset(-8, -4, -8)),
+                helper.absolutePos(AT.offset(8, TALL + 4, 8))), one -> !(one instanceof Player)).forEach(Entity::discard);
+    }
+
+    /** What a tick did, and what the level needed for it. */
+    private static final class Seen {
+        int before;
+        int most;
+        int sum;
+        long worked;
+        int workedTicks;
+        long rested;
+        int restedTicks;
+    }
+
+    @GameTest(template = FIELD, timeoutTicks = 4_000, batch = "world_work")
+    public static void noMachineTakesMoreThanItsShareOfATick(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        boolean[] crowded = new boolean[1];
+        long[] began = new long[1];
+        long[] took = new long[1];
+        Consumer<ServerTickEvent.Pre> others = tick -> {
+            for (int other = 0; crowded[0] && other < OTHERS; other++) {
+                WorldWork.share(helper.getLevel().getServer().getTickCount());
+            }
+        };
+        Consumer<LevelTickEvent.Pre> starts = tick -> began[0] = tick.getLevel() == helper.getLevel() ? System.nanoTime() : began[0];
+        Consumer<LevelTickEvent.Post> ends = tick -> took[0] = tick.getLevel() == helper.getLevel() ? System.nanoTime() - began[0] : took[0];
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, others);
+        NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, starts);
+        NeoForge.EVENT_BUS.addListener(LevelTickEvent.Post.class, ends);
+        var sequence = helper.startSequence();
+        for (Way way : ways(helper)) {
+            // The code of the first rounds is cold: the last one with the server to itself is the one that is timed.
+            for (int round = 0; round < 5; round++) {
+                boolean among = round == 4;
+                boolean timed = round == 3;
+                Seen seen = new Seen();
+                sequence.thenExecute(() -> {
+                    clear(helper);
+                    crowded[0] = among;
+                    way.build().run();
+                    EnergyBalanceTests.fit(way.machine().get(), true);
+                    way.upkeep().run();
+                    EnergyBalanceTests.prime(way.machine().get());
+                    seen.before = way.left().getAsInt();
+                }).thenExecuteFor(TICKS, () -> {
+                    int did = seen.before - way.left().getAsInt();
+                    seen.most = Math.max(seen.most, did);
+                    seen.sum += did;
+                    if (did > 0) {
+                        seen.worked += took[0];
+                        seen.workedTicks++;
+                    } else {
+                        seen.rested += took[0];
+                        seen.restedTicks++;
+                    }
+                    way.upkeep().run();
+                    EnergyBalanceTests.prime(way.machine().get());
+                    seen.before = way.left().getAsInt();
+                }).thenExecute(() -> {
+                    if (among && seen.most > way.single()) {
+                        wrong.add(way.name() + " did " + seen.most + " in a tick that had " + way.single() + " for it");
+                    } else if (among && seen.sum == 0) {
+                        wrong.add(way.name() + " did nothing at all among many");
+                    } else if (!among && seen.most <= way.single()) {
+                        wrong.add("the rig: with the server to itself " + way.name() + " did only " + seen.most + " in a tick");
+                    }
+                    if (timed && seen.workedTicks > 0 && seen.restedTicks > 0) {
+                        double each = (seen.worked - (double) seen.rested / seen.restedTicks * seen.workedTicks) / 1_000 / seen.sum;
+                        ActualGenerators.LOGGER.info("[perf] {}: up to {} blocks or mobs in a tick, {} us for each", way.name(), seen.most, String.format(Locale.ROOT, "%.0f", each));
+                    }
+                });
+            }
+        }
+        sequence.thenExecute(() -> {
+            crowded[0] = false;
+            NeoForge.EVENT_BUS.unregister(others);
+            NeoForge.EVENT_BUS.unregister(starts);
+            NeoForge.EVENT_BUS.unregister(ends);
+            clear(helper);
+            String all = String.join("; ", wrong);
+            // A longer message does not fit into the book the framework writes it in.
+            helper.assertTrue(wrong.isEmpty(), all.substring(0, Math.min(all.length(), 800)));
+        }).thenSucceed();
+    }
+
+    /**
+     * Six Harvesters with 144 blocks of bamboo each to cut in one go: more than one may do in a tick and more than all of them
+     * may. Nobody is over either, and by the second tick each has had its part.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, batch = "world_work_together")
+    public static void manyMachinesShareATick(GameTestHelper helper) {
+        int one = ServerConfig.valueOr(ServerConfig.AREA_MAX_WORK_PER_TICK, 128);
+        int all = ServerConfig.valueOr(ServerConfig.AREA_MAX_WORK_OF_ALL, 512);
+        List<BlockPos> machines = new ArrayList<>();
+        for (int x = 3; x <= 19; x += 8) {
+            machines.add(new BlockPos(x, 2, 4));
+            machines.add(new BlockPos(x, 2, 14));
+        }
+        int due = 9 * (TALL - 1);
+        helper.assertTrue(due > one && due * machines.size() > all, "the rig: there is more to do than one and than all of them may, " + due);
+        int[] stood = new int[machines.size()];
+        int[] firstAt = new int[machines.size()];
+        int[] tick = new int[1];
+        int[] busiest = new int[1];
+        long[] began = new long[1];
+        double[] took = new double[1];
+        // The code of a first round is cold, which a server sees once.
+        List<String> slowest = new ArrayList<>();
+        Consumer<LevelTickEvent.Pre> starts = event -> began[0] = event.getLevel() == helper.getLevel() ? System.nanoTime() : began[0];
+        Consumer<LevelTickEvent.Post> ends = event -> took[0] = event.getLevel() == helper.getLevel()
+                ? Math.max(took[0], (System.nanoTime() - began[0]) / 1.0E6) : took[0];
+        var sequence = helper.startSequence();
+        for (int round = 0; round < 4; round++) {
+            sequence.thenExecute(() -> {
+                for (int index = 0; index < machines.size(); index++) {
+                    helper.setBlock(machines.get(index), Blocks.AIR);
+                    bamboo(helper, machines.get(index));
+                    stood[index] = columns(helper, machines.get(index));
+                    helper.assertValueEqual(stood[index], 9 * TALL, "the rig: blocks of bamboo");
+                }
+            }).thenIdle(5).thenExecute(() -> {
+                for (BlockPos at : machines) {
+                    EnergyBalanceTests.fit(WorldMachineRigs.stand(helper, at, ModBlocks.HARVESTER.get(), HarvesterBlockEntity.class), true);
+                }
+                Arrays.fill(firstAt, -1);
+                tick[0] = 0;
+                busiest[0] = 0;
+                took[0] = 0;
+                NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, starts);
+                NeoForge.EVENT_BUS.addListener(LevelTickEvent.Post.class, ends);
+            }).thenExecuteFor(60, () -> {
+                int together = 0;
+                for (int index = 0; index < machines.size(); index++) {
+                    HarvesterBlockEntity machine = EnergyBalanceTests.at(helper, machines.get(index), HarvesterBlockEntity.class);
+                    EnergyBalanceTests.empty(machine.outputHandler());
+                    EnergyBalanceTests.prime(machine);
+                    int stand = columns(helper, machines.get(index));
+                    int did = stood[index] - stand;
+                    stood[index] = stand;
+                    together += did;
+                    firstAt[index] = did > 0 && firstAt[index] < 0 ? tick[0] : firstAt[index];
+                    helper.assertTrue(did <= one, "one Harvester cut " + did + " blocks in a tick, and may " + one);
+                }
+                helper.assertTrue(together <= all, "all of them cut " + together + " blocks in a tick, and may " + all);
+                busiest[0] = Math.max(busiest[0], together);
+                tick[0]++;
+            }).thenExecute(() -> {
+                NeoForge.EVENT_BUS.unregister(starts);
+                NeoForge.EVENT_BUS.unregister(ends);
+                slowest.add(String.format(Locale.ROOT, "%.1f", took[0]));
+                helper.assertValueEqual(Arrays.stream(stood).sum(), 9 * machines.size(), "bamboo that stands, the lowest block of each");
+                helper.assertTrue(busiest[0] > all / 2, "the rig: they were busy together, at most " + busiest[0] + " blocks in a tick");
+                int first = Arrays.stream(firstAt).min().orElseThrow();
+                int last = Arrays.stream(firstAt).max().orElseThrow();
+                helper.assertTrue(last - first <= 1, "the first of them began in tick " + first + " and the last in " + last);
+            });
+        }
+        sequence.thenExecute(() -> ActualGenerators.LOGGER.info(
+                "[perf] six Harvesters in bamboo, {} blocks in the busiest tick: {} ms in the slowest", busiest[0], slowest)).thenSucceed();
+    }
+
+    /** Where there is too little for all, all get as much, and nobody nothing: the ones that tick last would wait for ever. */
+    @GameTest(template = "empty")
+    public static void nobodyIsServedFirst(GameTestHelper helper) {
+        for (int machines : new int[] {1, 3, 5, 100, 512, 5_000}) {
+            int left = 512;
+            for (int machine = 1; machine <= machines; machine++) {
+                int share = WorldWork.shareOf(128, 512, machines, left);
+                helper.assertValueEqual(share, Math.max(1, Math.min(128, 512 / machines)), "the share of number " + machine + " of " + machines);
+                left -= share;
+            }
+        }
+        helper.succeed();
+    }
+
+    private static int columns(GameTestHelper helper, BlockPos machine) {
+        int stand = 0;
+        for (BlockPos foot : WorldMachineRigs.around(machine).subList(0, 9)) {
+            for (int up = 0; up < TALL; up++) {
+                stand += helper.getBlockState(foot.above(up)).is(Blocks.BAMBOO) ? 1 : 0;
+            }
+        }
+        return stand;
+    }
+}

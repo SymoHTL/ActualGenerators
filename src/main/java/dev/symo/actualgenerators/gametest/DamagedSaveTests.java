@@ -32,15 +32,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -87,6 +90,10 @@ public final class DamagedSaveTests {
     private static final int TICKS = 12;
     private static final long SLICE_NANOS = 40_000_000L;
     private static final long SLOW_NANOS = 1_000_000_000L;
+    /** A save with one number wrong stands for one slot too full: more on the ground is a server that stands still. */
+    private static final int MOST_STACKS_LYING = 2_000;
+    /** Nobody beside it hears that the block went, or a door would lose its other half. */
+    private static final int QUIETLY = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
     private static final int FAR_Z = 160_000;
     /** Written on what a pylon hit and not into its own save. */
     private static final Set<String> ON_A_MOB = Set.of("ArcPylonBlockEntity.actualgenerators:dies_for", "ArcPylonBlockEntity.actualgenerators:fell_for");
@@ -360,6 +367,10 @@ public final class DamagedSaveTests {
         return new IntArrayTag(numbers);
     }
 
+    private static List<ItemEntity> around(ServerLevel level, BlockPos at) {
+        return level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(3));
+    }
+
     /** Loads the block from its damaged save and has it live a little: what went wrong, or null. The block is whole again afterwards. */
     private static String bear(Patient patient, Damage damage, ServerPlayer player) {
         ServerLevel level = patient.level();
@@ -400,10 +411,19 @@ public final class DamagedSaveTests {
             when = "saved";
             entity.saveWithFullMetadata(level.registryAccess());
             entity.getUpdateTag(level.registryAccess());
+            when = "broken";
+            level.setBlock(at, Blocks.AIR.defaultBlockState(), QUIETLY);
+            int lies = around(level, at).size();
+            if (lies > MOST_STACKS_LYING) {
+                return "a broken block leaves more than " + MOST_STACKS_LYING + " stacks on the ground";
+            }
         } catch (Throwable thrown) {
             return when + ": " + told(thrown);
         } finally {
             player.getInventory().clearContent();
+            around(level, at).forEach(ItemEntity::discard);
+            level.removeBlockEntity(at);
+            level.setBlock(at, state, QUIETLY);
             level.removeBlockEntity(at);
             BlockEntity whole = BlockEntity.loadStatic(at, state, patient.saved(), level.registryAccess());
             if (whole != null) {

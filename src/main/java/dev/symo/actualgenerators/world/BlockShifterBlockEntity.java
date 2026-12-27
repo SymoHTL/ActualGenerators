@@ -321,6 +321,9 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             }
             return Outcome.GONE;
         }
+        if (!swapping) {
+            worked();
+        }
         Runnable rest = () -> LaidByAMachine.rest(level, placer, pos, stack);
         if (!(swapping ? AsPlayer.swap(level, placer, pos, wanted, rest) : AsPlayer.place(level, placer, pos, wanted, rest))) {
             return Outcome.REFUSED;

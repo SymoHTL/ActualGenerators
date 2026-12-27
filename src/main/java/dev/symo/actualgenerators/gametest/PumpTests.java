@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -218,6 +219,25 @@ public final class PumpTests {
                     upper.forEach(pos -> helper.assertBlockPresent(Blocks.AIR, pos));
                     lower.forEach(pos -> helper.assertBlockPresent(Blocks.TORCH, pos));
                     helper.assertValueEqual(pump(helper, at).fillHandler().getStackInSlot(0).getCount(), 9, "the torches it has left");
+                })
+                .thenSucceed();
+    }
+
+    /** Whoever stands in the pool does not keep a hole open: the pool shrinks and nothing would come back for it. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aHoleIsFilledWhoeverSwimsInIt(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, RAISED, List.of(MACHINE), Blocks.WATER);
+                    stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2))
+                            .fillHandler().insertItem(0, new ItemStack(Items.BRICKS, 12), false);
+                    helper.spawnWithNoFreeWill(EntityType.COW, MACHINE);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertBlockPresent(Blocks.BRICKS, MACHINE);
+                    assertHolds(helper, pump(helper, RAISED), Fluids.WATER, 1_000);
+                    helper.killAllEntities();
                 })
                 .thenSucceed();
     }

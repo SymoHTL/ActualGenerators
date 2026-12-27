@@ -49,6 +49,9 @@ Everything they do to the world they do as the player who placed them, so in a c
 you out they stand still and say "A claim says no". The **Config Card** carries the area, the
 setting and the kinds of block a Block Shifter knows.
 
+A server can limit how many blocks they work in a tick, one machine and all together. What does not fit into one tick
+follows in the next.
+
 What they take goes into their own slots or tank. With those full they stand still and leave what
 is left where it is.
 

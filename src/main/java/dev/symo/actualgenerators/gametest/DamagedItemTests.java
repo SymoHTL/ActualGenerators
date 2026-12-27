@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.PadArea;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -31,6 +32,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ArmorItem;
@@ -212,7 +214,8 @@ public final class DamagedItemTests {
             ItemStack.OPTIONAL_STREAM_CODEC.decode(wire);
             wire.release();
             when = "saved";
-            ItemStack.parseOptional(level.registryAccess(), (CompoundTag) odd.save(level.registryAccess()));
+            // As a chest does it.
+            new SimpleContainer(1).fromTag(new SimpleContainer(odd.copy()).createTag(level.registryAccess()), level.registryAccess());
             when = "read";
             odd.getTooltipLines(Item.TooltipContext.of(level), player, TooltipFlag.ADVANCED);
             odd.getHoverName().getString();
@@ -238,6 +241,13 @@ public final class DamagedItemTests {
                 player.setItemSlot(slot, carried);
                 carried.inventoryTick(level, player, 36 + slot.getIndex(), false);
                 player.setItemSlot(slot, ItemStack.EMPTY);
+            }
+            // A Wrench used crouched took them away.
+            if (!helper.getBlockState(MACHINE).is(ModBlocks.RESONANCE_CRUSHER.get())) {
+                helper.setBlock(MACHINE, ModBlocks.RESONANCE_CRUSHER.get());
+            }
+            if (!(helper.getLevel().getBlockEntity(helper.absolutePos(LogicPadTests.SOURCE_PAD)) instanceof LogicPadBlockEntity)) {
+                LogicPadTests.pad(helper, LogicPadTests.SOURCE_PAD, Direction.NORTH);
             }
             for (boolean crouching : new boolean[] {false, true}) {
                 when = crouching ? "used crouched" : "used";

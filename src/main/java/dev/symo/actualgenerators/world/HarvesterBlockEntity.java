@@ -398,6 +398,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             top.move(Direction.UP);
         }
         for (; top.getY() >= second.getY(); top.move(Direction.DOWN)) {
+            if (!hasWorkLeft(level)) {
+                return Outcome.MORE;
+            }
             Outcome cut = take(level, top.immutable(), level.getBlockState(top), Blocks.AIR.defaultBlockState(), null);
             if (cut != Outcome.DONE) {
                 return cut;
@@ -428,7 +431,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             blocksLeft = ServerConfig.valueOr(ServerConfig.HARVESTER_TREE_BLOCKS_PER_TICK, 64);
         }
         while (!felling.isEmpty()) {
-            if (blocksLeft-- <= 0) {
+            if (blocksLeft-- <= 0 || !hasWorkLeft(level)) {
                 return Outcome.MORE;
             }
             BlockPos at = felling.getFirst();

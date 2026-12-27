@@ -166,6 +166,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue AREA_LOOK_AGAIN_TICKS;
     public static final ModConfigSpec.IntValue AREA_REFUSED_TICKS;
     public static final ModConfigSpec.IntValue AREA_COLLECT_TICKS;
+    public static final ModConfigSpec.IntValue AREA_MAX_WORK_PER_TICK;
+    public static final ModConfigSpec.IntValue AREA_MAX_WORK_OF_ALL;
 
     public static final ModConfigSpec.IntValue SHIFTER_ENERGY_TIER;
     public static final ModConfigSpec.IntValue SHIFTER_TICKS;
@@ -259,6 +261,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_TUNING_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_TUNING_GAIN;
     public static final ModConfigSpec.IntValue GEAR_CUTTER_MOST_LOGS;
+    public static final ModConfigSpec.IntValue GEAR_CUTTER_BLOCKS_PER_TICK;
     public static final ModConfigSpec.IntValue GEAR_CASTER_ENERGY;
     public static final ModConfigSpec.IntValue GEAR_CASTER_TICKS;
     public static final ModConfigSpec.IntValue GEAR_CASTER_JUMP_KEEPS;
@@ -946,6 +949,18 @@ public final class ServerConfig {
         BUILDER.comment("Ticks between two looks of an Arc Pylon for what its dead dropped while its slots were full.");
         AREA_COLLECT_TICKS = BUILDER.defineInRange("collectTicks", 20, 1, 1200);
 
+        BUILDER.comment(
+                "Blocks one machine may take or set in one tick, and mobs a pylon may strike, whatever its",
+                "upgrades; the rest of what it is at follows in the next ticks. The best upgrades come to 9",
+                "blocks a tick, or 72 mobs, so as shipped this only spreads tall plants. Lower it for a",
+                "server that lags, raise it with the upgrades.");
+        AREA_MAX_WORK_PER_TICK = BUILDER.defineInRange("maxWorkPerTick", 128, 1, 65_536);
+
+        BUILDER.comment(
+                "The same for all of these machines on the server together. When it is too little for them,",
+                "each gets the same share, and at least one block.");
+        AREA_MAX_WORK_OF_ALL = BUILDER.defineInRange("maxWorkPerTickOfAll", 512, 1, 1_048_576);
+
         BUILDER.pop();
 
         BUILDER.push("block_shifter");
@@ -978,7 +993,9 @@ public final class ServerConfig {
         BUILDER.comment("Ticks one plant takes at base speed, a whole tree as much as a carrot.");
         HARVESTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
 
-        BUILDER.comment("Blocks of a tree that come down in one tick, so a large one is spread over several.");
+        BUILDER.comment(
+                "Blocks of a tree that come down in one tick, so a large one is spread over several. Never",
+                "more than maxWorkPerTick.");
         HARVESTER_TREE_BLOCKS_PER_TICK = BUILDER.defineInRange("treeBlocksPerTick", 64, 1, 4096);
 
         BUILDER.comment("Logs one tree may have. Of trees grown into each other it takes this many at a time.");
@@ -1272,6 +1289,10 @@ public final class ServerConfig {
         BUILDER.comment(
                 "The most logs one cut takes down.");
         GEAR_CUTTER_MOST_LOGS = BUILDER.defineInRange("cutterMostLogs", 1024, 1, 4096);
+
+        BUILDER.comment(
+                "Logs, roots and leaves that all falling trees together lose in one tick. A tree of no more falls at once.");
+        GEAR_CUTTER_BLOCKS_PER_TICK = BUILDER.defineInRange("cutterBlocksPerTick", 128, 1, 16_384);
 
         BUILDER.comment(
                 "Damage the Arc Caster does to what it hits first.");

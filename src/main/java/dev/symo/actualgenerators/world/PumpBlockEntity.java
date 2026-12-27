@@ -350,7 +350,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (!(filling.getItem() instanceof BlockItem)) {
             return;
         }
-        BlockState wanted = LaidByAMachine.state(level, placer, pos, facing(getBlockState()), filling, true);
+        BlockState wanted = LaidByAMachine.stateInAHole(level, placer, pos, facing(getBlockState()), filling);
         if (wanted != null && AsPlayer.place(level, placer, pos, wanted, () -> LaidByAMachine.rest(level, placer, pos, filling))) {
             fill.extractItem(0, 1, false);
         }

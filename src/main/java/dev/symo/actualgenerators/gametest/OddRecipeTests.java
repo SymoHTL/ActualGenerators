@@ -191,6 +191,8 @@ public final class OddRecipeTests {
     @GameTest(template = "empty")
     public static void aRecipeThatTakesForEverIsNeverQuick(GameTestHelper helper) {
         for (int forEver : new int[] {800_000_000, Integer.MAX_VALUE}) {
+            int first = ResonanceCrusherBlockEntity.calibrationTicks(forEver);
+            helper.assertTrue(first >= forEver, "a Resonance Crusher takes " + first + " of " + forEver + " for a recipe it does not know");
             for (int high = 1; high <= 24; high++) {
                 int ticks = CrudeBlastFurnaceBlockEntity.ticksAtHeight(forEver, high);
                 helper.assertTrue(ticks > forEver / 25, "a Crude Blast Furnace " + high + " high takes " + ticks + " of " + forEver);
