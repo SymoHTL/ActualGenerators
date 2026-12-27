@@ -66,6 +66,7 @@ public final class RandomClickTests {
         players.forEach(player -> player.setPos(Vec3.atCenterOf(helper.absolutePos(MachineFrameworkTests.WINDOW_SPOT.above(2)))));
         List<String> windows = new ArrayList<>();
         List<String> wrong = new ArrayList<>();
+        int[] did = {0};
         int clicks = MachineFrameworkTests.everyWindow(helper, players.getFirst(), windows, entity -> {
         }, (entity, name) -> {
             BlockPos clicked = name.startsWith("logic_pad") ? MachineFrameworkTests.WINDOW_SPOT.above() : MachineFrameworkTests.WINDOW_SPOT;
@@ -87,6 +88,7 @@ public final class RandomClickTests {
                 play.reload = () -> Saves.reload(helper, clicked);
                 String what = play.run(CLICKS);
                 made += play.made;
+                did[0] += play.did;
                 if (what != null) {
                     wrong.add(what);
                     break;
@@ -95,7 +97,7 @@ public final class RandomClickTests {
             }
             return made;
         });
-        report(helper, "every window", windows, clicks, wrong);
+        report(helper, "every window", windows, clicks, did[0], wrong);
         helper.assertTrue(windows.size() > 20, "the walk opened the windows: " + windows.size());
         helper.succeed();
     }
@@ -106,6 +108,7 @@ public final class RandomClickTests {
         List<String> windows = new ArrayList<>();
         List<String> wrong = new ArrayList<>();
         int clicks = 0;
+        int did = 0;
         for (var entry : ModItems.ITEMS.getEntries()) {
             for (boolean crouching : new boolean[] {false, true}) {
                 ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-holder");
@@ -137,6 +140,7 @@ public final class RandomClickTests {
                     play.held = new ItemStack(entry.get());
                     String what = play.run(CLICKS);
                     clicks += play.made;
+                    did += play.did;
                     if (what != null) {
                         wrong.add(what);
                         break;
@@ -145,16 +149,18 @@ public final class RandomClickTests {
                 player.closeContainer();
             }
         }
-        report(helper, "every item's window", windows, clicks, wrong);
+        report(helper, "every item's window", windows, clicks, did, wrong);
         helper.assertTrue(windows.size() >= 9, "the Filter, the Flux Coupler and the seven tools and pieces have windows: " + windows);
         helper.succeed();
     }
 
-    private static void report(GameTestHelper helper, String what, List<String> windows, int clicks, List<String> wrong) {
-        ActualGenerators.LOGGER.info("[random] {}: {} clicks in {} windows, {} went wrong", what, clicks, windows.size(), wrong.size());
+    private static void report(GameTestHelper helper, String what, List<String> windows, int clicks, int did, List<String> wrong) {
+        ActualGenerators.LOGGER.info("[random] {}: {} clicks in {} windows, {} of them moved something, {} went wrong", what, clicks, windows.size(),
+                did, wrong.size());
         wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " of " + windows.size() + " windows make or lose something, each in the log as [random]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
+        helper.assertTrue(did > clicks / 8, "clicks move things: " + did + " of " + clicks);
     }
 
     /** One window, played for a while. */
@@ -177,6 +183,8 @@ public final class RandomClickTests {
         /** The thing whose window this is, for a window without a block. */
         private ItemStack held = ItemStack.EMPTY;
         private int made;
+        /** Clicks after which something lay elsewhere. */
+        private int did;
         /** What a face said it would hand out and did not. */
         private String brokenWord;
         /** The window the block's things are counted by, and the block entity it was made for. */
@@ -259,6 +267,21 @@ public final class RandomClickTests {
             return name + ", seed " + seed + ", click " + click + ": " + what + "; the last: " + String.join(" | ", last);
         }
 
+        /** A click of the game, and whether anything lies elsewhere in the window or in the hand after it. */
+        private void click(AbstractContainerMenu window, int slot, int button, ClickType type, ServerPlayer player) {
+            int before = look(window);
+            window.clicked(slot, button, type, player);
+            did += look(window) != before ? 1 : 0;
+        }
+
+        private static int look(AbstractContainerMenu window) {
+            int seen = window.getCarried().getItem().hashCode() * 31 + window.getCarried().getCount();
+            for (Slot slot : window.slots) {
+                seen = (seen * 31 + slot.getItem().getItem().hashCode()) * 31 + slot.getItem().getCount();
+            }
+            return seen;
+        }
+
         private String step(ServerPlayer player, AbstractContainerMenu window) {
             String who = players.indexOf(player) + " ";
             int slot = somewhere(player, window);
@@ -267,52 +290,52 @@ public final class RandomClickTests {
             if (chance < 30) {
                 int button = random.nextInt(2);
                 if (random.nextInt(25) == 0) {
-                    window.clicked(OUTSIDE, button, ClickType.PICKUP, player);
+                    click(window, OUTSIDE, button, ClickType.PICKUP, player);
                     return who + (button == 0 ? "left" : "right") + " outside";
                 }
-                window.clicked(slot, button, ClickType.PICKUP, player);
+                click(window, slot, button, ClickType.PICKUP, player);
                 return who + (button == 0 ? "left" : "right") + at;
             }
             if (chance < 45) {
-                window.clicked(slot, random.nextInt(2), ClickType.QUICK_MOVE, player);
+                click(window, slot, random.nextInt(2), ClickType.QUICK_MOVE, player);
                 return who + "shift" + at;
             }
             if (chance < 57) {
                 int key = random.nextInt(5) == 0 ? Inventory.SLOT_OFFHAND : random.nextInt(9);
-                window.clicked(slot, key, ClickType.SWAP, player);
+                click(window, slot, key, ClickType.SWAP, player);
                 return who + "key " + key + at;
             }
             if (chance < 62) {
                 int button = random.nextInt(2);
-                window.clicked(slot, button, ClickType.THROW, player);
+                click(window, slot, button, ClickType.THROW, player);
                 return who + (button == 0 ? "Q" : "ctrl Q") + at;
             }
             if (chance < 68) {
-                window.clicked(slot, random.nextInt(2), ClickType.PICKUP_ALL, player);
+                click(window, slot, random.nextInt(2), ClickType.PICKUP_ALL, player);
                 return who + "double" + at;
             }
             if (chance < 76) {
                 int kind = random.nextInt(2);
-                window.clicked(OUTSIDE, AbstractContainerMenu.getQuickcraftMask(0, kind), ClickType.QUICK_CRAFT, player);
+                click(window, OUTSIDE, AbstractContainerMenu.getQuickcraftMask(0, kind), ClickType.QUICK_CRAFT, player);
                 StringBuilder over = new StringBuilder();
                 for (int touched = 0; touched < 1 + random.nextInt(6); touched++) {
                     int next = somewhere(player, window);
                     over.append(' ').append(next);
-                    window.clicked(next, AbstractContainerMenu.getQuickcraftMask(1, kind), ClickType.QUICK_CRAFT, player);
+                    click(window, next, AbstractContainerMenu.getQuickcraftMask(1, kind), ClickType.QUICK_CRAFT, player);
                 }
-                window.clicked(OUTSIDE, AbstractContainerMenu.getQuickcraftMask(2, kind), ClickType.QUICK_CRAFT, player);
+                click(window, OUTSIDE, AbstractContainerMenu.getQuickcraftMask(2, kind), ClickType.QUICK_CRAFT, player);
                 return who + (kind == 0 ? "drag over" : "right drag over") + over;
             }
             if (chance < 79) {
                 // Half a drag, or one no client sends. In its middle the game itself looks for the slot, so there is one.
                 int button = random.nextInt(12);
                 int over = AbstractContainerMenu.getQuickcraftHeader(button) != 1 && random.nextInt(3) == 0 ? OUTSIDE : slot;
-                window.clicked(over, button, ClickType.QUICK_CRAFT, player);
+                click(window, over, button, ClickType.QUICK_CRAFT, player);
                 return who + "drag " + button + " on " + over;
             }
             if (chance < 81) {
                 ClickType type = List.of(ClickType.PICKUP, ClickType.QUICK_MOVE, ClickType.PICKUP_ALL).get(random.nextInt(3));
-                window.clicked(-1, random.nextInt(2), type, player);
+                click(window, -1, random.nextInt(2), type, player);
                 return who + type + " on -1";
             }
             if (chance < 85) {

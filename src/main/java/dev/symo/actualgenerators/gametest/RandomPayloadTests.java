@@ -28,6 +28,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.FriendlyByteBuf;
@@ -97,10 +98,13 @@ public final class RandomPayloadTests {
     public static void aClientThatSendsAnythingChangesOnlyWhatIsItsOwn(GameTestHelper helper) {
         Rig rig = new Rig(helper);
         helper.startSequence().thenExecuteFor(TICKS, rig::tick).thenExecute(() -> {
-            ActualGenerators.LOGGER.info("[random] payloads: {} sent, {} of them read, {} buttons, {} windows opened, the heaviest pad {} bytes",
-                    rig.sent, rig.read, rig.pressed, rig.opened, rig.heaviest);
+            ActualGenerators.LOGGER.info("[random] payloads: {} sent, {} of them read, {} of these changed something, {} buttons, {} of them "
+                    + "changed something, {} windows opened in {} tries, the heaviest pad {} bytes",
+                    rig.sent, rig.read, rig.heeded, rig.pressed, rig.answered, rig.opened, rig.tried, rig.heaviest);
+            helper.assertTrue(rig.opened > TICKS / 4, "windows are open: " + rig.opened + " in " + rig.tried + " tries");
             helper.assertTrue(rig.read * 3 > rig.sent, "most packets are read: " + rig.read + " of " + rig.sent);
-            helper.assertTrue(rig.opened > TICKS / 4, "windows are open: " + rig.opened);
+            helper.assertTrue(rig.heeded > TICKS, "packets change what is the player's own: " + rig.heeded + " of " + rig.read);
+            helper.assertTrue(rig.answered > TICKS / 4, "buttons change what is the player's own: " + rig.answered + " of " + rig.pressed);
         }).thenSucceed();
     }
 
@@ -182,11 +186,16 @@ public final class RandomPayloadTests {
         private UUID theirs;
         private String theirsBefore = "";
         private Tally expected = new Tally();
+        private List<Tag> own = List.of();
         private String theirText = "";
         private int waited;
         private int sent;
         private int read;
+        /** Packets and buttons after which something of the guest's own is another than before. */
+        private int heeded;
+        private int answered;
         private int pressed;
+        private int tried;
         private int opened;
         private int heaviest;
 
@@ -243,6 +252,7 @@ public final class RandomPayloadTests {
                 theirsBefore = theirState();
                 return;
             }
+            own = ownState();
             for (int act = 0; act < A_TICK; act++) {
                 String done = "?";
                 try {
@@ -280,6 +290,7 @@ public final class RandomPayloadTests {
                 if (guest.containerMenu.stillValid(guest) && guest.containerMenu.clickMenuButton(guest, button)) {
                     guest.containerMenu.broadcastChanges();
                 }
+                answered += somethingChanged() ? 1 : 0;
                 return "button " + button;
             }
             return send(kinds.get(random.nextInt(kinds.size())));
@@ -308,6 +319,7 @@ public final class RandomPayloadTests {
             what = what.length() > 160 ? what.substring(0, 160) : what;
             last.addLast(what);
             kind.handle(got, new ServerPayloadContext(guest.connection, id));
+            heeded += somethingChanged() ? 1 : 0;
             if (!there && isThere(far)) {
                 fail("a place far away is loaded for the asking", what);
             }
@@ -328,9 +340,18 @@ public final class RandomPayloadTests {
         }
 
         private String open() {
-            opened++;
-            BlockPos at = List.of(MINE, MINE_TOO, THEIRS).get(random.nextInt(3));
             guest.closeContainer();
+            tried++;
+            String how = tryToOpen();
+            if (guest.containerMenu != guest.inventoryMenu) {
+                opened++;
+            }
+            own = ownState();
+            return how;
+        }
+
+        private String tryToOpen() {
+            BlockPos at = List.of(MINE, MINE_TOO, THEIRS).get(random.nextInt(3));
             switch (random.nextInt(4)) {
                 case 0 -> {
                     PadFace pad = pad(random.nextBoolean() ? MINE : MINE_TOO);
@@ -433,6 +454,19 @@ public final class RandomPayloadTests {
         }
 
         // ------------------------------------------------------------------ what has to hold
+
+        /** What the guest may change: its two pads, what it carries, and the networks (the other's is watched apart). */
+        private List<Tag> ownState() {
+            HolderLookup.Provider registries = helper.getLevel().registryAccess();
+            return List.of(pad(MINE).host().saveWithoutMetadata(registries), pad(MINE_TOO).host().saveWithoutMetadata(registries),
+                    guest.getInventory().save(new ListTag()), LogicPadTests.manager(helper).save(new CompoundTag(), registries));
+        }
+
+        private boolean somethingChanged() {
+            List<Tag> before = own;
+            own = ownState();
+            return !own.equals(before);
+        }
 
         private String theirState() {
             HolderLookup.Provider registries = helper.getLevel().registryAccess();
