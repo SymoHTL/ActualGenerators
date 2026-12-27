@@ -561,7 +561,6 @@ public final class ChemicalPlantTests {
         return CORNER.offset(5 * (index % 4), 0, 5 * (index / 4));
     }
 
-    /** The room every test here builds in, as large as the largest Refinery. */
     private static List<RecipeHolder<ChemicalRecipe>> recipesOfBothPlants(GameTestHelper helper) {
         List<RecipeHolder<ChemicalRecipe>> recipes = new ArrayList<>();
         for (ChemicalRecipe.Kind kind : List.of(REFINING, REACTING)) {
@@ -617,6 +616,7 @@ public final class ChemicalPlantTests {
         return lot;
     }
 
+    /** The room every test here builds in, as large as the largest Refinery. */
     private static void clear(GameTestHelper helper) {
         int across = MultiblockRigs.plantSide(REFINING, MAX_STOP);
         int tall = MultiblockRigs.plantTall(REFINING, MAX_STOP);

@@ -188,7 +188,8 @@ public final class RandomPowerTests {
 
         private void tick(int now) {
             sweep();
-            check("tick " + now, leak());
+            // What the rig's own hand has done since is looked at below, so this is what went by itself.
+            moved += check("tick " + now, leak()) ? 1 : 0;
             if (wrong != null) {
                 return;
             }
@@ -296,7 +297,8 @@ public final class RandomPowerTests {
             return false;
         }
 
-        private void check(String when, long mayFall) {
+        /** Fails the rig when FE was made or lost; true when some of it lies elsewhere than at the last look. */
+        private boolean check(String when, long mayFall) {
             long now = total();
             if (now > all || now < all - mayFall) {
                 fail(when + ": there were " + all + " FE and there are " + now + ", with at most " + mayFall + " to leak");
@@ -307,8 +309,9 @@ public final class RandomPowerTests {
             for (BlockPos at : places) {
                 there = 31 * there + (level.getBlockEntity(at) instanceof MachineBlockEntity machine ? machine.energyStorage().stored() + inCrystals(machine) : 0);
             }
-            moved += there != stood ? 1 : 0;
+            boolean went = there != stood;
             stood = there;
+            return went;
         }
 
         // -------------------------------------------------------------- what is done
