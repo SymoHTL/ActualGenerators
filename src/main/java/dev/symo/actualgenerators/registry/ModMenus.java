@@ -30,6 +30,7 @@ import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
+import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
@@ -159,6 +160,10 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<NetworkOverviewMenu>> NETWORK_OVERVIEW =
             MENUS.register("network_overview", () -> IMenuTypeExtension.create(NetworkOverviewMenu::new));
+
+    /** One window for every source: a network, an Energy Injector, the three stores. */
+    public static final DeferredHolder<MenuType<?>, MenuType<StatisticsMenu>> STATISTICS =
+            MENUS.register("statistics", () -> IMenuTypeExtension.create(StatisticsMenu::new));
 
     private ModMenus() {
     }

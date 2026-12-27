@@ -1,7 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Tab;
@@ -123,11 +123,11 @@ public final class OverviewWindowText {
         return PadWindowText.aligned(PadWindowText.part(chart, "text", 3, 15, chart.width() - 6, 8), Align.CENTRE, 0, Tone.NAME, tr("chart.empty"));
     }
 
-    /** A channel's name: what the network calls it, or its colour; the whole network for {@link NetworkTraffic#EVERY_CHANNEL}. */
+    /** A channel's name: what the network calls it, or its colour; the whole network for {@link NetworkLedger#EVERY_CHANNEL}. */
     public static Line channelName(int index, int channel, String name) {
         MachineLayout.Box row = NetworkOverviewMenu.channel(index);
         MachineLayout.Box box = PadWindowText.part(row, "name", 11, 2, 77, 8);
-        if (channel == NetworkTraffic.EVERY_CHANNEL) {
+        if (channel == NetworkLedger.EVERY_CHANNEL) {
             return PadWindowText.line(box, Tone.LIGHT, tr("channel.all"));
         }
         return name.isEmpty() ? PadWindowText.line(box, Tone.QUIET, PadWindowText.colourName(channel))
@@ -230,7 +230,7 @@ public final class OverviewWindowText {
         }
         String stored = PadWindowText.compact(injector.stored());
         String capacity = PadWindowText.compact(injector.capacity());
-        Component pays = tr("injector.pays", PadWindowText.rate(injector.paid() / (double) NetworkTraffic.SECOND));
+        Component pays = tr("injector.pays", PadWindowText.rate(injector.paid() / (double) NetworkLedger.SECOND));
         return PadWindowText.line(box, injector.stored() <= 0 ? Tone.ALERT : Tone.SOFT,
                 tr("injector.energy", stored, capacity).append(DOT).append(pays),
                 Component.literal(stored + " / " + capacity).append(DOT).append(pays),

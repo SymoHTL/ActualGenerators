@@ -51,6 +51,8 @@ a store that stands, take a block out of the wall, set them down inside and clos
   [Logic Pad](logic-pads.md) or an AE2 Storage Bus there reaches everything. No other controller has one.
 - A **Redstone Hatch** tells how full the store is: on Energy for a vault, on Items for a tank or a
   Depot.
+- The tab on the side of the window opens the store's [statistics](injector-and-tool.md): what
+  went in and out over the last minute, ten minutes, hour or ten hours, by item or fluid, and how much was in it.
 
 What a vault and a tank hold leaves on the controller's item and is there again when you put it
 down. Made smaller than what is in it, a store keeps it all and takes nothing more until there is room.

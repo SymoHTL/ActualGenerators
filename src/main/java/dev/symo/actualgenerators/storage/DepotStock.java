@@ -2,6 +2,9 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.StoreItems;
+import dev.symo.actualgenerators.stats.Book;
+import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -15,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Every Crate of a Depot as one inventory: what its hatches, its front and its window work on.
@@ -35,10 +39,23 @@ public final class DepotStock implements StoreItems {
         private final List<CrateBlockEntity> crates = new ArrayList<>();
         private final ItemStack[] shown;
         private long count;
+        /** For each form the lines it is counted on, coming in and going out, so no item is looked up by name. */
+        @NotSaved("statistics are never saved")
+        private final Book.@Nullable Line<?>[] in;
+        @NotSaved("statistics are never saved")
+        private final Book.@Nullable Line<?>[] out;
 
         private Holding(ItemFamily family) {
             this.family = family;
-            this.shown = new ItemStack[family.forms().size()];
+            int forms = family.forms().size();
+            this.shown = new ItemStack[forms];
+            this.in = new Book.Line<?>[forms];
+            this.out = new Book.Line<?>[forms];
+        }
+
+        /** How many it is in the form everybody counts it in: ingots, not nuggets. */
+        private long inMain() {
+            return count / family.unit(family.main());
         }
 
         public ItemFamily family() {
@@ -59,8 +76,9 @@ public final class DepotStock implements StoreItems {
 
     private final Consumer<Consumer<CrateBlockEntity>> inside;
     private final LongSupplier chunksThere;
-    private final java.util.function.Supplier<@Nullable Level> level;
+    private final Supplier<@Nullable Level> level;
     private final Runnable onChanged;
+    private final Supplier<@Nullable Ledger> ledger;
 
     private @Nullable Object recipes;
     private final Map<ItemFamily, Holding> holdings = new LinkedHashMap<>();
@@ -68,6 +86,8 @@ public final class DepotStock implements StoreItems {
     private final List<Slot> slots = new ArrayList<>();
     @NotSaved("counted again by the first look at the inside")
     private int crates;
+    @NotSaved("counted again by the first look at the inside")
+    private long items;
     /** Game time a kind ran out at, -1 for none: its slots go with the next tick. */
     @NotSaved("a note for the next tick: the first look after a load lists only what there is")
     private long ranOutAt = -1;
@@ -78,11 +98,13 @@ public final class DepotStock implements StoreItems {
     private long askedAt = -1;
 
     /** {@code inside} hands every Crate that stands in the Depot, in a chunk that is there, to whoever asks. */
-    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksThere, java.util.function.Supplier<@Nullable Level> level, Runnable onChanged) {
+    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksThere, Supplier<@Nullable Level> level, Runnable onChanged,
+               Supplier<@Nullable Ledger> ledger) {
         this.inside = inside;
         this.chunksThere = chunksThere;
         this.level = level;
         this.onChanged = onChanged;
+        this.ledger = ledger;
     }
 
     /** The table is no longer true: the next question writes it again. */
@@ -111,6 +133,8 @@ public final class DepotStock implements StoreItems {
             empties.clear();
             crates = 0;
             inside.accept(this::count);
+            items = 0;
+            holdings.values().forEach(holding -> items += holding.inMain());
             laySlots();
         } else if (ranOutAt >= 0 && ranOutAt != server.getGameTime()) {
             holdings.values().removeIf(holding -> holding.count <= 0);
@@ -154,6 +178,11 @@ public final class DepotStock implements StoreItems {
     /** What there is of one kind; null for none. */
     public @Nullable Holding holding(ItemFamily family) {
         return look() ? holdings.get(family) : null;
+    }
+
+    /** How many items there are, a metal's in ingots. */
+    public long items() {
+        return look() ? items : 0;
     }
 
     public int crateCount() {
@@ -213,8 +242,9 @@ public final class DepotStock implements StoreItems {
         }
         int put = amount - left;
         if (put > 0 && !simulate) {
-            holding.count += put * family.unit(form);
+            changeBy(holding, put * family.unit(form));
             onChanged.run();
+            count(Subject.ITEMS_IN, holding, holding.in, form, put);
         }
         return put;
     }
@@ -238,7 +268,7 @@ public final class DepotStock implements StoreItems {
             left -= gather(holding, form, left);
         }
         int taken = wanted - left;
-        holding.count -= taken * unit;
+        changeBy(holding, -taken * unit);
         for (int index = holding.crates.size() - 1; index >= 0; index--) {
             if (holding.crates.get(index).isEmpty()) {
                 empties.add(holding.crates.remove(index));
@@ -248,7 +278,23 @@ public final class DepotStock implements StoreItems {
             ranOutAt = level.get().getGameTime();
         }
         onChanged.run();
+        count(Subject.ITEMS_OUT, holding, holding.out, form, taken);
         return taken;
+    }
+
+    private void changeBy(Holding holding, long smallest) {
+        items -= holding.inMain();
+        holding.count += smallest;
+        items += holding.inMain();
+    }
+
+    /** What went in or out by a door or the window. A Crate that comes or goes with what is in it never passes here. */
+    private void count(Subject<ItemStack> which, Holding holding, Book.@Nullable Line<?>[] lines, int form, int amount) {
+        Ledger open = ledger.get();
+        if (open != null) {
+            lines[form] = open.book(which).add(lines[form], holding.family.forms().get(form), -1, amount);
+            open.holds(items);
+        }
     }
 
     /** Blocks made of what several Crates hold of a kind, none of which holds a whole one by itself. */

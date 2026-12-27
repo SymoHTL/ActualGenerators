@@ -79,6 +79,7 @@ public final class ModClientEvents {
         event.register(ModMenus.NETWORK_PICKER.get(), NetworkPickerScreen::new);
         event.register(ModMenus.NETWORK_OVERVIEW.get(), NetworkOverviewScreen::new);
         event.register(ModMenus.PAD_AREA.get(), PadAreaScreen::new);
+        event.register(ModMenus.STATISTICS.get(), StatisticsScreen::new);
     }
 
     /** Corium's look: its own still and flowing sprites, untinted. The chemicals: water's, tinted. */

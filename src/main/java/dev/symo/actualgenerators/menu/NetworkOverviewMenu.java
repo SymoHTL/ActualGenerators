@@ -1,12 +1,11 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -46,7 +45,7 @@ import java.util.Set;
  * LogicPadMenu#openFromAfar}), and what is set there is set under that window's rules.
  *
  * <p><b>What it costs.</b> While it is open the network writes down what it moves ({@link
- * NetworkTraffic}); nobody looking, nothing is counted. The window is told once a second. The pads
+ * NetworkLedger}); nobody looking, nothing is counted. The window is told once a second. The pads
  * go over {@link #PADS_A_LOOK} a tick until all are there, then as many are looked at again every
  * {@link #LOOK_EVERY} ticks and only those that changed are sent.
  */
@@ -233,7 +232,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     private NetworkOverview overview;
     private Tab tab;
     private TransferKind kind = TransferKind.ITEM;
-    private int channel = NetworkTraffic.EVERY_CHANNEL;
+    private int channel = NetworkLedger.EVERY_CHANNEL;
     private boolean refused;
 
     /** The pads by their place in the list; null where one has gone. */
@@ -321,7 +320,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Keeps the network counting; and what the window has to be told, once a second and at once after a click. */
     public Optional<Live> lookAtTraffic() {
-        NetworkTraffic traffic = manager == null ? null : manager.watch(overview.id());
+        NetworkLedger traffic = manager == null ? null : manager.watch(overview.id());
         if (traffic == null || traffic.seconds() == toldSecond) {
             return Optional.empty();
         }
@@ -365,7 +364,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return Collections.unmodifiableList(places);
     }
 
-    private Live live(NetworkTraffic traffic) {
+    private Live live(NetworkLedger traffic) {
         List<Flow> flows = new ArrayList<>();
         for (int each = 0; each < PadFace.CHANNELS; each++) {
             for (TransferKind moved : KINDS) {
@@ -378,9 +377,9 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         List<FilterContents.Entry> named = List.of();
         List<Long> counts = List.of();
         if (tab == Tab.LIVE) {
-            List<NetworkTraffic.Moved> busiest = traffic.busiest(channel, kind, CELLS);
-            named = busiest.stream().map(NetworkTraffic.Moved::what).toList();
-            counts = busiest.stream().map(NetworkTraffic.Moved::amount).toList();
+            List<NetworkLedger.Moved> busiest = traffic.busiest(channel, kind, CELLS);
+            named = busiest.stream().map(NetworkLedger.Moved::what).toList();
+            counts = busiest.stream().map(NetworkLedger.Moved::amount).toList();
         }
         boolean news = !named.equals(toldThings);
         toldThings = named;
@@ -422,19 +421,9 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return true;
     }
 
-    /**
-     * Opens a pad's own window from here. The pad has to be loaded, still on this network and in
-     * the player's own dimension, and the claim it stands in has to let them use it as if they
-     * stood before it.
-     */
+    /** Opens a pad's own window from here. */
     private boolean openPad(ServerPlayer player, PadRef ref) {
-        PadFace pad = manager == null || !ref.at().dimension().equals(player.level().dimension()) ? null : manager.loadedPad(ref);
-        if (pad == null || !overview.id().equals(pad.networkId())
-                || !ConfigCardItem.mayTouch(player, ref.at().pos(), ref.face())) {
-            return false;
-        }
-        LogicPadMenu.openFromAfar(player, pad, new LogicPadMenu.Afar(place, returnToBlock, overview.id()));
-        return true;
+        return LogicPadMenu.openFromAfar(player, ref, new LogicPadMenu.Afar(place, returnToBlock, overview.id()));
     }
 
     // ------------------------------------------------------------------ the client's side
@@ -486,7 +475,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         if (column == null) {
             return 0;
         }
-        if (channel != NetworkTraffic.EVERY_CHANNEL) {
+        if (channel != NetworkLedger.EVERY_CHANNEL) {
             return column[at(channel, kind)];
         }
         long all = 0;
@@ -498,12 +487,12 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** What a channel moves of the picked kind a tick: the middle of the last ten seconds, so a pad on a long Delay does not blink. */
     public double perTick(int channel) {
-        int over = Math.min(seconds(), NetworkTraffic.KEPT);
+        int over = Math.min(seconds(), NetworkLedger.KEPT);
         long sum = 0;
         for (int ago = 0; ago < over; ago++) {
             sum += second(channel, ago);
         }
-        return over == 0 ? 0 : sum / (double) (over * NetworkTraffic.SECOND);
+        return over == 0 ? 0 : sum / (double) (over * NetworkLedger.SECOND);
     }
 
     /** Over how many seconds the busiest things are counted. */
@@ -518,7 +507,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** How much of one of them arrives a tick. */
     public double thingPerTick(int index) {
-        return kept == 0 || index >= amounts.size() ? 0 : amounts.get(index) / (double) (kept * NetworkTraffic.SECOND);
+        return kept == 0 || index >= amounts.size() ? 0 : amounts.get(index) / (double) (kept * NetworkLedger.SECOND);
     }
 
     /** Goes up whenever something was told, so the screen writes its lines again only then. */
@@ -541,7 +530,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return kind;
     }
 
-    /** The channel the Live tab is about, or {@link NetworkTraffic#EVERY_CHANNEL}. */
+    /** The channel the Live tab is about, or {@link NetworkLedger#EVERY_CHANNEL}. */
     public int channel() {
         return channel;
     }

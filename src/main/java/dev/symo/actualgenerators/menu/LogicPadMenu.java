@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Chemicals;
@@ -13,6 +14,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadLook;
+import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.LiveChunks;
@@ -110,6 +112,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final int BUTTON_NETWORK_LEAVE = 8;
     /** Export: the pad's settings, as text, onto the player's clipboard. Import comes up as a payload with the text. */
     public static final int BUTTON_EXPORT = 11;
+    /** Opens what the pad's network moved over time. */
+    public static final int BUTTON_STATISTICS = 12;
     /** {@code BUTTON_CHANNEL_BASE + n} picks channel n, straight off the palette. */
     public static final int BUTTON_CHANNEL_BASE = 16;
     /** See {@link #nudgeButton}: which number, how far, and which way. */
@@ -173,6 +177,8 @@ public class LogicPadMenu extends AbstractContainerMenu {
     public static final MachineLayout.Box RESET_TAB = new MachineLayout.Box("reset tab", WIDTH, 78, BAY_WIDTH, 22);
     /** Its place is kept in every game; the screen draws it only where GuideME is loaded. */
     public static final MachineLayout.Box GUIDE_TAB = new MachineLayout.Box("guide tab", WIDTH, 102, BAY_WIDTH, 22);
+    /** Its place is kept on every pad; the screen draws it only on one with a network. */
+    public static final MachineLayout.Box STATISTICS_TAB = new MachineLayout.Box("statistics tab", WIDTH, 126, BAY_WIDTH, 22);
     /** The page of the guide the Guide tab opens, a file of the guide's folder. */
     public static final String GUIDE_PAGE = "logic-pads.md";
     private static final int UPGRADE_SLOT_Y = 5;
@@ -400,6 +406,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
         boxes.add(PAUSE_TAB);
         boxes.add(RESET_TAB);
         boxes.add(GUIDE_TAB);
+        boxes.add(STATISTICS_TAB);
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             boxes.add(channelCell(channel));
         }
@@ -582,6 +589,34 @@ public class LogicPadMenu extends AbstractContainerMenu {
                     Afar.STREAM_CODEC.encode(buffer, afar);
                     ByteBufCodecs.TRUSTED_COMPOUND_TAG.encode(buffer, padBlock.tagOf(facing, level.registryAccess()));
                 });
+    }
+
+    /**
+     * The same for a pad known by its place, where it may be: it has to be loaded, still on that network and in the
+     * player's own dimension, and the claim it stands in has to let them use it as if they stood before it.
+     */
+    static boolean openFromAfar(ServerPlayer player, PadRef ref, Afar afar) {
+        PadFace pad = !ref.at().dimension().equals(player.level().dimension()) ? null
+                : LinkNetworkManager.get(player.serverLevel().getServer()).loadedPad(ref);
+        if (pad == null || !afar.network.equals(pad.networkId()) || !ConfigCardItem.mayTouch(player, ref.at().pos(), ref.face())) {
+            return false;
+        }
+        openFromAfar(player, pad, afar);
+        return true;
+    }
+
+    /** The statistics of the pad's network; their back key opens this window again, from where this one was opened. */
+    private void openStatistics(ServerPlayer player, PadFace face) {
+        LinkedPlace place = afar == null ? new LinkedPlace(padBlock.getBlockPos(), facing) : afar.place;
+        PadRef ref = face.ref();
+        Afar from = afar;
+        StatisticsMenu.openNetwork(player, face.networkId(), place, back -> {
+            if (from == null) {
+                NetworkPickerMenu.reopen(back, place);
+            } else if (!openFromAfar(back, ref, from)) {
+                back.closeContainer();
+            }
+        });
     }
 
     /** Whether the window was opened from a network's overview and not at the pad. */
@@ -1234,6 +1269,13 @@ public class LogicPadMenu extends AbstractContainerMenu {
                 PacketDistributor.sendToPlayer(serverPlayer, new ClipboardPayload(text));
                 serverPlayer.displayClientMessage(Component.translatable("gui.actualgenerators.link.export.done"), true);
             }
+            return true;
+        }
+        if (id == BUTTON_STATISTICS) {
+            if (!face.isLinked() || !(player instanceof ServerPlayer serverPlayer)) {
+                return false;
+            }
+            openStatistics(serverPlayer, face);
             return true;
         }
         if (id == BUTTON_NETWORK_PICK) {

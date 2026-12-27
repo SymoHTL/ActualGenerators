@@ -58,6 +58,7 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
+import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowText;
@@ -813,7 +814,8 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
-            Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
+            Map.entry("gui.actualgenerators.time.min", "a time"),
+            Map.entry("gui.actualgenerators.statistics.ago", "a time"),
             Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
             Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
             Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
@@ -1159,6 +1161,12 @@ public final class MachineFrameworkTests {
             }
         }
         assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
+        for (TransferKind counted : new TransferKind[]{null, TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY}) {
+            for (boolean back : new boolean[]{false, true}) {
+                assertNothingOverlaps(helper, "statistics of " + (counted == null ? "a network" : "a block that counts " + counted),
+                        StatisticsMenu.chrome(StatisticsMenu.pages(counted), back), List.of(), StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
+            }
+        }
         assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
                 RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
 

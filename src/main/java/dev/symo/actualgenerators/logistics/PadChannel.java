@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.stats.Book;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -112,6 +113,8 @@ public class PadChannel {
     private int slotHint;
     /** What is known of the slots of that block, for a pad on the same block that sends here. Not saved. */
     private @Nullable Shelves shelves;
+    /** The line of what this link sent last in its network's ledger, handed in again with the next send. Not saved. */
+    @Nullable Book.Line<?> counted;
 
     PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -124,6 +127,10 @@ public class PadChannel {
         redstoneIn = PadAction.IN.startsWith(kind);
         redstoneOut = PadAction.OUT.startsWith(kind);
         redstonePush = PadAction.PUSH.startsWith(kind);
+    }
+
+    PadFace pad() {
+        return pad;
     }
 
     public int index() {

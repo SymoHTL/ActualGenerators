@@ -10,8 +10,8 @@ import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -618,7 +618,7 @@ public final class PadWindowTests {
     private static final long[][] CHARGES = {{0, 1_000_000}, {1, 1}, {999_999, 2_000_000}, {1_500_000, 2_000_000},
             {123_456_789_012L, 999_999_999_999L}, {Long.MAX_VALUE, Long.MAX_VALUE}};
     /** What moves a tick: nothing, a trickle, a hopper's worth, and up to what no network has. */
-    private static final double[] RATES = {0, 0.004, 0.05, 0.4, 3.2, 9.96, 64, 999.9, 1_000, 12_345.6, 999_999.9, 1_500_000, 2.1e9, 9e15};
+    static final double[] RATES = {0, 0.004, 0.05, 0.4, 3.2, 9.96, 64, 999.9, 1_000, 12_345.6, 999_999.9, 1_500_000, 2.1e9, 9e15};
 
     /**
      * Every line the network overview draws, in every shipped language: the head (the name and
@@ -737,7 +737,7 @@ public final class PadWindowTests {
                 check.fitsAsWritten("the chart's top", OverviewWindowText.peak(kind, rate));
             }
             for (int row = 0; row < (energy ? NetworkOverviewMenu.ENERGY_CHANNEL_ROWS : NetworkOverviewMenu.CHANNEL_ROWS); row++) {
-                for (int channel = NetworkTraffic.EVERY_CHANNEL; channel < 16; channel++) {
+                for (int channel = NetworkLedger.EVERY_CHANNEL; channel < 16; channel++) {
                     check.fits("a channel's colour", OverviewWindowText.channelName(row, channel, ""));
                 }
                 for (String name : names) {
@@ -748,7 +748,7 @@ public final class PadWindowTests {
                 }
             }
             if (!energy) {
-                for (int seconds = 0; seconds <= NetworkTraffic.KEPT; seconds++) {
+                for (int seconds = 0; seconds <= NetworkLedger.KEPT; seconds++) {
                     check.fitsAsWritten("the busiest things", OverviewWindowText.busiest(true, 1, seconds, true));
                     check.fitsAsWritten("nothing moved", OverviewWindowText.busiest(true, 1, seconds, false));
                     check.fits("no injector", OverviewWindowText.busiest(false, 0, seconds, false));

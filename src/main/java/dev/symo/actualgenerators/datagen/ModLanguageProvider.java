@@ -171,6 +171,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModOres.SALT_BLOCK.get(), "Block of Salt");
         add(ModItems.LINKING_TOOL.get(), "Linking Tool");
         add("item.actualgenerators.linking_tool.hint", "Use on a pad or injector to pick its network");
+        add("item.actualgenerators.linking_tool.hint.air", "Use in the air: the statistics of the network it last picked");
         add("item.actualgenerators.thermal_probe.hint", "Use: reads the heat pocket and the ores under this chunk");
         add("item.actualgenerators.thermal_probe.ores", "For a Drilling Rig here: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
@@ -1099,6 +1100,54 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.open", "Open this pad's window");
         add("gui.actualgenerators.overview.row.hint", "Click: flash it in the world for 7.5 s");
         add("gui.actualgenerators.overview.row.flashing", "Flashing in the world now");
+
+        // The statistics window. A row's words have 137 pixels at the most, a tab's fewer.
+        add("gui.actualgenerators.statistics.title", "Statistics");
+        add("gui.actualgenerators.statistics.hint", "What went through, over time");
+        add("gui.actualgenerators.statistics.page.pads", "Pads");
+        add("gui.actualgenerators.statistics.page.stored", "Stored");
+        add("gui.actualgenerators.statistics.unit.item", "/t");
+        add("gui.actualgenerators.statistics.unit.fluid", "mB/t");
+        add("gui.actualgenerators.statistics.unit.energy", "FE/t");
+        add("gui.actualgenerators.statistics.unit.held.fluid", "mB");
+        add("gui.actualgenerators.statistics.unit.held.energy", "FE");
+        add("gui.actualgenerators.statistics.now", "now");
+        add("gui.actualgenerators.statistics.ago", "%s ago");
+        add("gui.actualgenerators.statistics.empty.new", "Counting from now");
+        add("gui.actualgenerators.statistics.empty.quiet", "Nothing moved in this time");
+        add("gui.actualgenerators.statistics.empty.picks", "Click a row to draw its line");
+        add("gui.actualgenerators.statistics.total.in", "Total in");
+        add("gui.actualgenerators.statistics.total.out", "Total out");
+        add("gui.actualgenerators.statistics.all_pads", "All pads");
+        add("gui.actualgenerators.statistics.all_pads.tip", "What it gave and took. An item, a bucket and %s FE count as one");
+        add("gui.actualgenerators.statistics.others", "Others");
+        add("gui.actualgenerators.statistics.others.tip", "What moved less than the ones with a line of their own");
+        add("gui.actualgenerators.statistics.standing", "%s stand still");
+        add("gui.actualgenerators.statistics.standing.one", "%s stands still");
+        add("gui.actualgenerators.statistics.standing.none", "None stands still");
+        add("gui.actualgenerators.statistics.standing.looking", "Looking...");
+        add("gui.actualgenerators.statistics.why.no_power", "No power to send");
+        add("gui.actualgenerators.statistics.why.no_power.tip", "Everything but FE travels on an Energy Injector's FE, and this network's are empty or missing");
+        add("gui.actualgenerators.statistics.why.not_carried", "Not on its channel");
+        add("gui.actualgenerators.statistics.why.not_carried.tip", "The channel it is set to is not switched to this kind");
+        add("gui.actualgenerators.statistics.why.no_receiver", "Nobody receives");
+        add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel");
+        add("gui.actualgenerators.statistics.why.no_room", "Nobody takes it");
+        add("gui.actualgenerators.statistics.why.no_room.tip", "It has something to send, and every receiver is full or its rules refuse it");
+        add("gui.actualgenerators.statistics.why.no_sender", "Nobody sends");
+        add("gui.actualgenerators.statistics.why.no_sender.tip", "No pad sends on its channel");
+        add("gui.actualgenerators.statistics.why.redstone", "Held by redstone");
+        add("gui.actualgenerators.statistics.why.empty", "Nothing to send");
+        add("gui.actualgenerators.statistics.why.empty.tip", "The block behind it has nothing its rules let it send");
+        add("gui.actualgenerators.statistics.why.waiting", "Waits for something");
+        add("gui.actualgenerators.statistics.why.waiting.tip", "Nothing came its way lately");
+        add("gui.actualgenerators.statistics.why.unclear", "Moved nothing lately");
+        add("gui.actualgenerators.statistics.why.unclear.tip", "The block behind it has too many slots to look through for a reason");
+        add("gui.actualgenerators.statistics.row.on", "Click: draw its line");
+        add("gui.actualgenerators.statistics.row.off", "Click: take its line off");
+        add("gui.actualgenerators.statistics.held.item", "Items: %s");
+        add("gui.actualgenerators.statistics.held.fluid", "%s mB");
+        add("gui.actualgenerators.statistics.held.energy", "%s FE");
         add("gui.actualgenerators.link.label", "Label");
         add("gui.actualgenerators.link.label.empty", "Label\u2026");
         add("gui.actualgenerators.link.label.hint", "Click: type one, or pick one the network knows \u00b7 Same label, same settings");
@@ -1190,7 +1239,8 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "so energy can be crafted, stored on a shelf, or piped around as an item.");
         add("jei.actualgenerators.linking_tool",
                 "Use on a Logic Pad or an Energy Injector to put it on a network: name a new one or pick "
-                        + "one from the list. Held, it shows every pad in view, its network, and the network's centre.");
+                        + "one from the list. Used in the air it opens the statistics of the network it last picked. Held, "
+                        + "it shows every pad in view, its network, and the network's centre.");
         add("jei.actualgenerators.filter",
                 "Two lists: what passes, and what never does. Set it up by using it, then drop it into a "
                         + "pad's filter slot. Craft it with a blank Filter to copy it, alone to blank it.");

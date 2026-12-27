@@ -207,6 +207,8 @@ public final class MachineLayout {
     public static final Box MODE_BUTTON_BY_THE_RAMP = new Box("mode button", 62, 77, 18, 18);
     /** Off the right edge, under where the side panel ends: opens the area a world machine works in. */
     public static final Box AREA_TAB = new Box("area tab", 176, 132, 24, 24);
+    /** The tab that opens a block's statistics, last in the bay: under a store's Resize tab and under where the side panel ends. */
+    public static final Box STATISTICS_TAB = new Box("statistics tab", WIDTH, BUILD_TAB.y() + BUILD_TAB.height() + 2, BAY_WIDTH, 22);
 
     /**
      * Everything every machine window draws, whatever machine it belongs to; a window with no

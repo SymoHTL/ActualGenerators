@@ -9,8 +9,8 @@ import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
@@ -112,7 +112,7 @@ public final class PadOverviewTests {
         barrel(helper, NEAR);
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
-        NetworkTraffic[] first = new NetworkTraffic[1];
+        NetworkLedger[] first = new NetworkLedger[1];
         helper.startSequence()
                 .thenExecute(() -> {
                     send(helper, TransferKind.ITEM);
@@ -125,7 +125,7 @@ public final class PadOverviewTests {
                 })
                 .thenIdle(45)
                 .thenExecute(() -> {
-                    NetworkTraffic second = watched(helper);
+                    NetworkLedger second = watched(helper);
                     helper.assertTrue(second != first[0] && second.seconds() == 0 && second.kept() == 0,
                             "two seconds after the last look the count is dropped, and a new look begins at nought, but "
                                     + second.seconds() + " seconds are there");
@@ -149,7 +149,7 @@ public final class PadOverviewTests {
                     seen[0] = watched(helper).seconds();
                 })
                 .thenWaitUntil(() -> {
-                    NetworkTraffic traffic = watched(helper);
+                    NetworkLedger traffic = watched(helper);
                     if (traffic.seconds() != seen[0]) {
                         seen[0] = traffic.seconds();
                         seen[1] += traffic.lastSecond(ITEMS, TransferKind.ITEM);
@@ -157,9 +157,9 @@ public final class PadOverviewTests {
                     helper.assertTrue(from.isEmpty() && seen[1] == 25, "the seconds add up to every item sent, but to " + seen[1] + " of 25");
                 })
                 .thenExecute(() -> {
-                    NetworkTraffic traffic = watched(helper);
+                    NetworkLedger traffic = watched(helper);
                     helper.assertValueEqual(counted(traffic, ITEMS, TransferKind.ITEM), "20 iron_ingot, 5 gold_ingot", "the busiest on the channel");
-                    helper.assertValueEqual(counted(traffic, NetworkTraffic.EVERY_CHANNEL, TransferKind.ITEM), "20 iron_ingot, 5 gold_ingot",
+                    helper.assertValueEqual(counted(traffic, NetworkLedger.EVERY_CHANNEL, TransferKind.ITEM), "20 iron_ingot, 5 gold_ingot",
                             "the busiest of the whole network");
                     helper.assertValueEqual(traffic.busiest(ITEMS, TransferKind.ITEM, 1).size(), 1, "how many things are named when one is asked for");
                     helper.assertValueEqual(counted(traffic, ITEMS + 1, TransferKind.ITEM), "", "the busiest on a channel that moved nothing");
@@ -182,13 +182,13 @@ public final class PadOverviewTests {
                     send(helper, TransferKind.ITEM);
                     watched(helper);
                 })
-                .thenExecuteFor(5 * NetworkTraffic.SECOND, () -> watched(helper))
+                .thenExecuteFor(5 * NetworkLedger.SECOND, () -> watched(helper))
                 .thenExecute(() -> helper.assertValueEqual(counted(watched(helper), ITEMS, TransferKind.ITEM), "4 iron_ingot", "after five seconds"))
-                .thenExecuteFor(8 * NetworkTraffic.SECOND, () -> watched(helper))
+                .thenExecuteFor(8 * NetworkLedger.SECOND, () -> watched(helper))
                 .thenExecute(() -> {
-                    NetworkTraffic traffic = watched(helper);
+                    NetworkLedger traffic = watched(helper);
                     helper.assertTrue(traffic.seconds() >= 12, "thirteen seconds were counted, but " + traffic.seconds());
-                    helper.assertValueEqual(traffic.kept(), NetworkTraffic.KEPT, "seconds that are kept");
+                    helper.assertValueEqual(traffic.kept(), NetworkLedger.KEPT, "seconds that are kept");
                     helper.assertValueEqual(counted(traffic, ITEMS, TransferKind.ITEM), "", "after thirteen seconds");
                 })
                 .thenSucceed();
@@ -276,7 +276,7 @@ public final class PadOverviewTests {
         long[] sum = new long[2];
         int[] second = {0};
         helper.startSequence().thenWaitUntil(() -> {
-            NetworkTraffic traffic = watched(helper);
+            NetworkLedger traffic = watched(helper);
             if (traffic.seconds() != second[0]) {
                 second[0] = traffic.seconds();
                 sum[0] += traffic.lastSecond(ITEMS, TransferKind.ITEM);
@@ -464,7 +464,7 @@ public final class PadOverviewTests {
         helper.assertTrue(window.tab() == Tab.LIVE && window.kind() == TransferKind.FLUID && window.channel() == 15, "with what was picked");
         menu.clickMenuButton(player, NetworkOverviewMenu.BUTTON_CHANNEL_BASE);
         window.accept(menu.lookAtTraffic().orElseThrow(() -> new GameTestAssertException("and so is one on the whole network")));
-        helper.assertValueEqual(window.channel(), NetworkTraffic.EVERY_CHANNEL, "the whole network's button");
+        helper.assertValueEqual(window.channel(), NetworkLedger.EVERY_CHANNEL, "the whole network's button");
         helper.assertTrue(!menu.clickMenuButton(player, NetworkOverviewMenu.BUTTON_CHANNEL_BASE + 17), "there is no seventeenth channel");
 
         int[] told = {0};
@@ -488,15 +488,15 @@ public final class PadOverviewTests {
         window.accept(news(0, 0, 0));
         helper.assertValueEqual(window.seconds(), 0, "columns before anything was counted");
         for (int second = 1; second <= 130; second++) {
-            window.accept(news(second, Math.min(second, NetworkTraffic.KEPT), second));
+            window.accept(news(second, Math.min(second, NetworkLedger.KEPT), second));
         }
-        window.accept(news(130, NetworkTraffic.KEPT, 9_999));
+        window.accept(news(130, NetworkLedger.KEPT, 9_999));
         helper.assertValueEqual(window.seconds(), NetworkOverviewMenu.CHART_SECONDS, "columns after 130 seconds");
         helper.assertValueEqual(window.second(3, 0), 130L, "the last second, told twice and counted once");
         helper.assertValueEqual(window.second(3, 119), 11L, "the oldest column");
         helper.assertValueEqual(window.second(3, 120), 0L, "a column past the chart");
         helper.assertValueEqual(window.second(4, 0), 1L, "the other channel's");
-        helper.assertValueEqual(window.second(NetworkTraffic.EVERY_CHANNEL, 0), 131L, "the whole network's");
+        helper.assertValueEqual(window.second(NetworkLedger.EVERY_CHANNEL, 0), 131L, "the whole network's");
         // 121 to 130 are 1,255 over ten seconds of twenty ticks.
         helper.assertTrue(Math.abs(window.perTick(3) - 1_255 / 200.0) < 1e-9, "a channel's rate a tick: " + window.perTick(3));
         helper.assertTrue(Math.abs(window.thingPerTick(0) - 1_255 / 200.0) < 1e-9, "a thing's rate a tick: " + window.thingPerTick(0));
@@ -520,7 +520,7 @@ public final class PadOverviewTests {
                 new Row(5, Optional.of(new NetworkOverview.Pad(ref.at(), Direction.UP, true, false, true, false, Blocks.BARREL, pad.links(), ""))),
                 new Row(6, Optional.of(new NetworkOverview.Pad(ref.at(), Direction.UP, true, false, false, true, Blocks.BARREL, List.of(), ""))),
                 new Row(4, Optional.of(NetworkOverview.Pad.away(ref))))));
-        Live live = new Live(Tab.INJECTORS, TransferKind.CHEMICAL, NetworkTraffic.EVERY_CHANNEL, 700, 10,
+        Live live = new Live(Tab.INJECTORS, TransferKind.CHEMICAL, NetworkLedger.EVERY_CHANNEL, 700, 10,
                 List.of(new Flow(15, TransferKind.ENERGY, Long.MAX_VALUE), new Flow(0, TransferKind.ITEM, 1)), true,
                 Optional.of(List.of(FilterContents.Entry.ofItem(IRON), FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1)),
                         FilterContents.Entry.ofChemical(GAS))), List.of(5L, 6_000_000_000L, 7L),
@@ -685,7 +685,7 @@ public final class PadOverviewTests {
         out.setRole(false, true);
         receiver.link(ITEMS, TransferKind.ITEM).setRole(true, false);
         NetworkOverviewMenu menu = overview(helper, player, network, helper.absolutePos(BlockPos.ZERO), Tab.PADS);
-        NetworkTraffic traffic = manager(helper).watch(network);
+        NetworkLedger traffic = manager(helper).watch(network);
         IItemHandler source = new InvWrapper(from);
         int sends = 2_000;
         helper.runAfterDelay(5, () -> {
@@ -729,17 +729,17 @@ public final class PadOverviewTests {
     // ------------------------------------------------------------------ helpers
 
     /** Asks for the source pad's network's count, as an open window does every tick. */
-    private static NetworkTraffic watched(GameTestHelper helper) {
-        NetworkTraffic traffic = manager(helper).watch(face(helper, SOURCE_PAD).networkId());
+    private static NetworkLedger watched(GameTestHelper helper) {
+        NetworkLedger traffic = manager(helper).watch(face(helper, SOURCE_PAD).networkId());
         if (traffic == null) {
             throw new GameTestAssertException("the rig: the source pad's network is there to be watched");
         }
         return traffic;
     }
 
-    private static String counted(NetworkTraffic traffic, int channel, TransferKind kind) {
+    private static String counted(NetworkLedger traffic, int channel, TransferKind kind) {
         List<String> things = new ArrayList<>();
-        for (NetworkTraffic.Moved moved : traffic.busiest(channel, kind, 16)) {
+        for (NetworkLedger.Moved moved : traffic.busiest(channel, kind, 16)) {
             FilterContents.Entry what = moved.what();
             things.add(moved.amount() + " " + (what.isFluid() ? what.fluid().getFluidHolder().getKey().location().getPath()
                     : what.isChemical() ? what.chemical().orElseThrow().getPath()
@@ -754,7 +754,7 @@ public final class PadOverviewTests {
         int[] second = {0};
         long[] sum = {0};
         Runnable look = () -> {
-            NetworkTraffic traffic = watched(helper);
+            NetworkLedger traffic = watched(helper);
             if (traffic.seconds() != second[0]) {
                 second[0] = traffic.seconds();
                 sum[0] += traffic.lastSecond(ITEMS, kind);
@@ -765,7 +765,7 @@ public final class PadOverviewTests {
                     look.run();
                     helper.assertTrue(sum[0] >= amount, "the seconds add up to " + amount + ", but to " + sum[0]);
                 })
-                .thenExecuteFor(NetworkTraffic.SECOND + 2, look)
+                .thenExecuteFor(NetworkLedger.SECOND + 2, look)
                 .thenExecute(() -> {
                     helper.assertValueEqual(sum[0], amount, "what the seconds add up to");
                     helper.assertValueEqual(counted(watched(helper), ITEMS, kind), things, "and by name");
@@ -782,7 +782,7 @@ public final class PadOverviewTests {
         return rows;
     }
 
-    private static NetworkOverviewMenu overview(GameTestHelper helper, ServerPlayer player, UUID network, BlockPos at, Tab tab) {
+    static NetworkOverviewMenu overview(GameTestHelper helper, ServerPlayer player, UUID network, BlockPos at, Tab tab) {
         NetworkOverview overview = manager(helper).overview(network);
         if (overview == null) {
             throw new GameTestAssertException("the rig: the network has an overview");
@@ -796,7 +796,7 @@ public final class PadOverviewTests {
     }
 
     /** Presses the open button of the pad at this place, once the list has it. */
-    private static void press(GameTestHelper helper, ServerPlayer player, NetworkOverviewMenu menu, BlockPos pad) {
+    static void press(GameTestHelper helper, ServerPlayer player, NetworkOverviewMenu menu, BlockPos pad) {
         looks(menu);
         List<PadRef> places = new ArrayList<>(menu.places());
         for (int index = 0; index < places.size(); index++) {
@@ -809,7 +809,7 @@ public final class PadOverviewTests {
     }
 
     /** A pad on a barrel beside the player and one on a barrel over the hill, on the player's network. */
-    private static ServerPlayer besideTheSource(GameTestHelper helper, BlockPos afar) {
+    static ServerPlayer besideTheSource(GameTestHelper helper, BlockPos afar) {
         barrel(helper, SOURCE);
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         barrel(helper, afar);

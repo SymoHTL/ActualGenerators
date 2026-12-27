@@ -245,6 +245,9 @@ public final class ServerConfig {
     public static final ModConfigSpec.LongValue LINK_INJECTOR_CAPACITY;
     public static final ModConfigSpec.IntValue LINK_INJECTOR_TRANSFER;
 
+    public static final ModConfigSpec.BooleanValue STATISTICS_ALWAYS;
+    public static final ModConfigSpec.IntValue STATISTICS_THINGS;
+
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SPEED;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_CASTER_DAMAGE;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_CASTER_JUMPS;
@@ -1452,6 +1455,23 @@ public final class ServerConfig {
         LINK_INJECTOR_TRANSFER = BUILDER.defineInRange("injectorTransferRate", Integer.MAX_VALUE, 0, Integer.MAX_VALUE);
 
         BUILDER.pop();
+
+        BUILDER.comment("What a network, an Energy Injector or a storage multiblock moves over time: the Statistics window.").push("statistics");
+
+        BUILDER.comment(
+                "false: something is counted only while somebody has its Statistics window (or a network's",
+                "overview) open. true: everything is counted all the time, so the window shows up to ten hours",
+                "at once. That costs a little on every send, and memory for every network and store there is.",
+                "Nothing of it is saved: all of it is gone after a restart.");
+        STATISTICS_ALWAYS = BUILDER.define("alwaysCount", false);
+
+        BUILDER.comment(
+                "How many different items one network or one Depot counts by name, and as many fluids and",
+                "chemicals; pads eight times as many. What moved least is let go for another and counted",
+                "among the others. One of them takes about 2 KB while it is counted.");
+        STATISTICS_THINGS = BUILDER.defineInRange("thingsPerKind", 64, 8, 1024);
+
+        BUILDER.pop();
         SPEC = BUILDER.build();
     }
 
@@ -1503,7 +1523,9 @@ public final class ServerConfig {
                     GENERATOR_SPEED_PENALTY.get(),
                     GENERATOR_WARMUP_FLOOR.get(),
                     OVERCLOCK_RAMP_TICKS.get(),
-                    OVERCLOCK_DECAY_TICKS.get());
+                    OVERCLOCK_DECAY_TICKS.get(),
+                    STATISTICS_ALWAYS.get(),
+                    STATISTICS_THINGS.get());
         } catch (IllegalStateException notLoadedYet) {
             return MachineTuning.DEFAULT;
         }

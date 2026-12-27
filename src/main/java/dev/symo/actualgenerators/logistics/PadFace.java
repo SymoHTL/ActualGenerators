@@ -12,6 +12,8 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModTags;
+import dev.symo.actualgenerators.stats.Book;
+import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -172,6 +174,17 @@ public class PadFace {
      */
     @NotSaved("told to clients with every update of the pad, and worked out from the settings on the server")
     private @Nullable PadLook told;
+    /** This pad's lines in its network's ledger, handed in again with the next move ({@link NetworkLedger}). */
+    @NotSaved("found again by the first move that is counted")
+    @Nullable Book.Line<Subject.Place> worked;
+    @NotSaved("found again by the first move that is counted")
+    @Nullable Book.Line<Subject.Place> fed;
+    @NotSaved("found again by the first move that is counted")
+    @Nullable Book.Line<Subject.Place> drew;
+    /** Game time of the last move of it that was counted. */
+    @NotSaved("nothing is counted before somebody looks")
+    long workedAt;
+
     /**
      * The game tick in which this pad was made for a plate that arrived with nobody's hand on it
      * ({@link LogicPadBlockEntity#matchState}), or -1. {@link LogicPadBlock#setPlacedBy} asks it:
@@ -537,7 +550,7 @@ public class PadFace {
     }
 
     /** The block it is on, for whoever only looks: while that chunk is away the one it was last seen on, and nothing loads it. */
-    Block standsOn() {
+    public Block standsOn() {
         Level level = level();
         if (level != null && hostIsThere()) {
             return level.getBlockState(targetPos()).getBlock();
@@ -606,10 +619,10 @@ public class PadFace {
                 : null;
     }
 
-    /** Where what this pad's pushes carry is written down, while somebody has its network's overview open; null otherwise. */
-    @Nullable NetworkTraffic traffic() {
+    /** Where what this pad's pushes carry is written down, while somebody has its network's overview or its statistics open; null otherwise. */
+    @Nullable NetworkLedger ledger() {
         LinkNetworkManager manager = manager();
-        return manager == null ? null : manager.traffic(networkId);
+        return manager == null ? null : manager.ledger(networkId);
     }
 
     /**
@@ -624,7 +637,7 @@ public class PadFace {
 
     /** What one channel does with what is left of a push: sends on what it can, and says how much that was. */
     private interface ChannelPush {
-        long send(int channel, PadChannel link, List<PadFace> receivers, long left, @Nullable NetworkTraffic traffic);
+        long send(int channel, PadChannel link, List<PadFace> receivers, long left, @Nullable NetworkLedger ledger);
     }
 
     /**
@@ -638,7 +651,7 @@ public class PadFace {
         if (manager == null || amount <= 0 || pushing > 0 || !inReach()) {
             return 0;
         }
-        NetworkTraffic traffic = simulate ? null : manager.traffic(networkId);
+        NetworkLedger ledger = simulate ? null : manager.ledger(networkId);
         long carried = 0;
         pushing++;
         try {
@@ -648,7 +661,7 @@ public class PadFace {
                 if (receivers.isEmpty()) {
                     continue;
                 }
-                carried += push.send(channel, link, receivers, amount - carried, traffic);
+                carried += push.send(channel, link, receivers, amount - carried, ledger);
                 // A promise is one channel's: the next may lead to the same block, and its room is there once.
                 if (simulate && carried > 0) {
                     break;
@@ -662,12 +675,12 @@ public class PadFace {
 
     /** @return what of the pushed items nobody took */
     public ItemStack pushItems(ItemStack stack, boolean simulate) {
-        int went = (int) pushOverChannels(TransferKind.ITEM, stack.getCount(), simulate, (channel, link, receivers, left, traffic) -> {
+        int went = (int) pushOverChannels(TransferKind.ITEM, stack.getCount(), simulate, (channel, link, receivers, left, ledger) -> {
             ItemStack pushed = left == stack.getCount() ? stack : stack.copyWithCount((int) left);
-            ItemStack rest = LinkTransfer.pushItems(link, link.distribution(), pushed, receivers, channel, simulate);
+            ItemStack rest = LinkTransfer.pushItems(link, link.distribution(), pushed, receivers, channel, simulate, ledger);
             int sent = (int) left - rest.getCount();
-            if (traffic != null) {
-                traffic.item(channel, stack, sent);
+            if (ledger != null) {
+                ledger.sent(link, stack, sent);
             }
             return sent;
         });
@@ -720,10 +733,10 @@ public class PadFace {
 
     /** @return how much of the pushed fluid went somewhere, in millibuckets */
     public int pushFluid(FluidStack fluid, IFluidHandler.FluidAction action) {
-        return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, traffic) -> {
-            int sent = LinkTransfer.pushFluid(link, link.distribution(), fluid.copyWithAmount((int) left), receivers, channel, action);
-            if (traffic != null) {
-                traffic.fluid(channel, fluid, sent);
+        return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, ledger) -> {
+            int sent = LinkTransfer.pushFluid(link, link.distribution(), fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
+            if (ledger != null) {
+                ledger.sent(link, fluid, sent);
             }
             return sent;
         });
@@ -731,10 +744,10 @@ public class PadFace {
 
     /** @return how much of the pushed chemical went somewhere, in millibuckets */
     public long pushChemical(ResourceLocation chemical, long amount, boolean simulate) {
-        return pushOverChannels(TransferKind.CHEMICAL, amount, simulate, (channel, link, receivers, left, traffic) -> {
-            long sent = LinkTransfer.pushChemical(link, link.distribution(), chemical, left, receivers, channel, simulate);
-            if (traffic != null) {
-                traffic.chemical(channel, chemical, sent);
+        return pushOverChannels(TransferKind.CHEMICAL, amount, simulate, (channel, link, receivers, left, ledger) -> {
+            long sent = LinkTransfer.pushChemical(link, link.distribution(), chemical, left, receivers, channel, simulate, ledger);
+            if (ledger != null) {
+                ledger.sent(link, chemical, sent);
             }
             return sent;
         });
@@ -742,10 +755,13 @@ public class PadFace {
 
     /** @return how much of the pushed FE went somewhere */
     public int pushEnergy(int amount, boolean simulate) {
-        return (int) pushOverChannels(TransferKind.ENERGY, amount, simulate, (channel, link, receivers, left, traffic) -> {
-            int sent = LinkTransfer.pushEnergy(link.distribution(), (int) left, receivers, simulate);
-            if (traffic != null) {
-                traffic.energy(channel, sent);
+        return (int) pushOverChannels(TransferKind.ENERGY, amount, simulate, (channel, link, receivers, left, ledger) -> {
+            if (ledger != null) {
+                ledger.energyLeaves();
+            }
+            int sent = LinkTransfer.pushEnergy(link.distribution(), (int) left, receivers, simulate, ledger);
+            if (ledger != null) {
+                ledger.energySent(link, sent);
             }
             return sent;
         });

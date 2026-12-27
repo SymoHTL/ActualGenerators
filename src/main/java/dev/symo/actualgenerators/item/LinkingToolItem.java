@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -22,8 +23,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.List;
 import java.util.UUID;
@@ -36,7 +39,8 @@ import java.util.UUID;
  * the block's own window, where the network line does the rest. Holding it draws every pad and
  * injector in view with its network's name, the network's centre, a line from the centre to
  * each pad and the reach, so a base can be read without opening anything; crouching and using
- * it opens the switches for what it draws (client side only, nothing reaches the server).
+ * it opens the switches for what it draws (client side only, nothing reaches the server). Used
+ * on nothing at all it opens the statistics of the network it remembers, from anywhere.
  *
  * <p>The tool remembers the network it last put a block on ({@link ModDataComponents#LAST_NETWORK});
  * its picker offers that one first, framed, and Enter joins it.
@@ -106,7 +110,18 @@ public class LinkingToolItem extends Item {
             }
             return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
         }
-        return super.use(level, player, hand);
+        if (getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() != HitResult.Type.MISS) {
+            // A click on a block that does nothing with it: nobody asked for a window.
+            return super.use(level, player, hand);
+        }
+        UUID network = player.getItemInHand(hand).get(ModDataComponents.LAST_NETWORK.get());
+        if (network == null) {
+            return super.use(level, player, hand);
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            StatisticsMenu.openNetwork(serverPlayer, network, null, null);
+        }
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
 
     /** The network the Linking Tool in the player's hands last put a block on, main hand first; null without one. */
@@ -134,6 +149,7 @@ public class LinkingToolItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint.air").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint.held").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

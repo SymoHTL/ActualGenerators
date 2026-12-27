@@ -9,6 +9,9 @@ import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.stats.Book;
+import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +23,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +41,16 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
     /** What the network's passes took out of this buffer in the last second, a long in four slices. */
     public static final int DATA_PAID = BASE_DATA_SIZE + 4;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 8;
+    /**
+     * What came into this buffer and what went out of it in the last whole second, each a long in four slices, and a number
+     * that is another one with every second. That one is last: when it arrives the other two are there.
+     */
+    public static final int DATA_FLOW_IN = BASE_DATA_SIZE + 8;
+    public static final int DATA_FLOW_OUT = BASE_DATA_SIZE + 12;
+    public static final int DATA_FLOW_SECOND = BASE_DATA_SIZE + 16;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 17;
+    /** How far back the open window remembers them, in seconds. */
+    public static final int FLOW_SECONDS = 120;
 
     /** The range upgrades and the card, first in the bottom row: the energy upgrade is in the upgrade panel. */
     public static final int RANGE_SLOT_X = UPGRADE_SLOT_X;
@@ -52,6 +65,11 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     /** The reach, under the readout's third line and over the slot row. */
     public static final MachineLayout.Box REACH_LINE = new MachineLayout.Box("reach line", MachineLayout.TEXT_X, 65,
             MachineLayout.ENERGY_FILL.x() - 1 - MachineLayout.TEXT_X, MachineLayout.LINE_HEIGHT);
+
+    // The client's side: the seconds since the window was opened, in a ring.
+    private final long[] flowIn = new long[FLOW_SECONDS];
+    private final long[] flowOut = new long[FLOW_SECONDS];
+    private int flowSeconds;
 
     /** Server side: reads live values straight off the injector. */
     public EnergyInjectorMenu(int containerId, Inventory playerInventory, EnergyInjectorBlockEntity machine) {
@@ -144,6 +162,61 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         return new LinkReach(data.get(DATA_REACH_UPGRADES), data.get(DATA_REACH_UNBOUND) != 0);
     }
 
+    // ------------------------------------------------------------------ the last two minutes
+
+    /** While the window is open the injector counts what comes and goes. */
+    @Override
+    public void broadcastChanges() {
+        if (data instanceof MachineData live) {
+            live.look();
+        }
+        super.broadcastChanges();
+    }
+
+    /** Client side: another second is over. */
+    @Override
+    public void setData(int index, int value) {
+        boolean another = index == DATA_FLOW_SECOND && value != data.get(DATA_FLOW_SECOND);
+        super.setData(index, value);
+        if (another) {
+            flowIn[flowSeconds % FLOW_SECONDS] = huge(DATA_FLOW_IN);
+            flowOut[flowSeconds % FLOW_SECONDS] = huge(DATA_FLOW_OUT);
+            flowSeconds++;
+        }
+    }
+
+    /** How many seconds {@link #flowIn} and {@link #flowOut} know of: none before the window was opened. */
+    public int flowSeconds() {
+        return Math.min(flowSeconds, FLOW_SECONDS);
+    }
+
+    /** What came into the buffer in one second: the last one for nought, the one before it for one. */
+    public long flowIn(int ago) {
+        return flow(flowIn, ago);
+    }
+
+    /** What went out of it. */
+    public long flowOut(int ago) {
+        return flow(flowOut, ago);
+    }
+
+    private long flow(long[] ring, int ago) {
+        return ago < 0 || ago >= flowSeconds() ? 0 : ring[Math.floorMod(flowSeconds - 1 - ago, FLOW_SECONDS)];
+    }
+
+    // ------------------------------------------------------------------ statistics
+
+    /** Its network's, the injector among them; its own while it is on none. */
+    @Override
+    protected void openStatistics(ServerPlayer player) {
+        if (machine.isLinked()) {
+            LinkedPlace place = new LinkedPlace(machine.getBlockPos(), null);
+            StatisticsMenu.openNetwork(player, machine.networkId(), place, back -> NetworkPickerMenu.reopen(back, place));
+        } else {
+            super.openStatistics(player);
+        }
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (!machine.mayBeSetBy(player)) {
@@ -171,8 +244,19 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     /** Live view of the injector, read by the server and mirrored to the client each tick. */
     private static class MachineData extends MachineMenu.MachineData<EnergyInjectorBlockEntity> {
+        private @Nullable Ledger ledger;
+
         MachineData(EnergyInjectorBlockEntity machine) {
             super(machine, DATA_SIZE);
+        }
+
+        void look() {
+            ledger = machine.getLevel() instanceof ServerLevel level ? machine.watch(level) : null;
+        }
+
+        private long lastSecond(Subject<?> way) {
+            Book<?> book = ledger == null ? null : ledger.written(way);
+            return book == null ? 0 : book.total().last(1, ledger.now());
         }
 
         @Override
@@ -184,6 +268,11 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
                 case DATA_PAID, DATA_PAID + 1, DATA_PAID + 2, DATA_PAID + 3 ->
                         pieceOf(machine.paidOverTheLastSecond(), DATA_PAID, index);
+                case DATA_FLOW_IN, DATA_FLOW_IN + 1, DATA_FLOW_IN + 2, DATA_FLOW_IN + 3 ->
+                        pieceOf(lastSecond(Subject.ENERGY_IN), DATA_FLOW_IN, index);
+                case DATA_FLOW_OUT, DATA_FLOW_OUT + 1, DATA_FLOW_OUT + 2, DATA_FLOW_OUT + 3 ->
+                        pieceOf(lastSecond(Subject.ENERGY_OUT), DATA_FLOW_OUT, index);
+                case DATA_FLOW_SECOND -> ledger == null ? 0 : (int) (ledger.now() & Short.MAX_VALUE);
                 default -> 0;
             };
         }
@@ -217,7 +306,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return List.of(NETWORK_BUTTON, REACH_LINE);
+        return List.of(NETWORK_BUTTON, REACH_LINE, MachineLayout.STATISTICS_TAB);
     }
 
     /** What the network button says: the network's name, cut where the button ends, or that there is none. */
