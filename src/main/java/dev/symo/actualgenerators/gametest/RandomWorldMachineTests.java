@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
@@ -37,7 +36,6 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -550,7 +548,7 @@ public final class RandomWorldMachineTests {
 
         private Tally count() {
             Tally all = new Tally();
-            bag.forEach(stack -> add(all, stack));
+            bag.forEach(stack -> all.add(stack));
             for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
                 BlockState there = level.getBlockState(at);
                 if (there.isAir()) {
@@ -560,18 +558,18 @@ public final class RandomWorldMachineTests {
                     all.add(new FluidStack(there.getFluidState().getType(), FluidType.BUCKET_VOLUME));
                 }
                 if (level.getBlockEntity(at) instanceof MachineBlockEntity machine) {
-                    add(all, MultiblockControllerBlockEntity.asItem(there, machine));
+                    all.add(MultiblockControllerBlockEntity.asItem(there, machine));
                     slotsOf(machine).forEach(slots -> {
                         for (int slot = 0; slot < slots.getSlots(); slot++) {
-                            add(all, slots.getStackInSlot(slot));
+                            all.add(slots.getStackInSlot(slot));
                         }
                     });
                 } else {
-                    dropsOf(there).forEach(stack -> add(all, stack));
+                    dropsOf(there).forEach(stack -> all.add(stack));
                 }
             }
             level.getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(corner, far).inflate(4))
-                    .forEach(falling -> dropsOf(falling.getBlockState()).forEach(stack -> add(all, stack)));
+                    .forEach(falling -> dropsOf(falling.getBlockState()).forEach(stack -> all.add(stack)));
             return all;
         }
 
@@ -590,15 +588,6 @@ public final class RandomWorldMachineTests {
                 slots.add(pump.fillHandler());
             }
             return slots;
-        }
-
-        private static void add(Tally all, ItemStack stack) {
-            all.add(stack);
-            for (SimpleFluidContent fluid : stack.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of())) {
-                if (!fluid.isEmpty()) {
-                    all.add(new FluidStack(fluid.getFluid(), fluid.getAmount() * stack.getCount()));
-                }
-            }
         }
 
         private void check(String when) {

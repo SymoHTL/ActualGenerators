@@ -1,5 +1,10 @@
 package dev.symo.actualgenerators.gametest;
 
+import org.jetbrains.annotations.Nullable;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.minecraft.server.level.ServerLevel;
+import dev.symo.actualgenerators.storage.ItemFamily;
+import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -24,16 +29,29 @@ import java.util.TreeMap;
  */
 final class Tally {
     private final Map<String, Long> all;
+    /** The world whose recipes say what is a piece of what; null where every item counts as itself. */
+    private final @Nullable ServerLevel recipes;
     /** The first stack past what one stack of it may hold, where nothing may be larger. */
     private String tooLarge;
 
     Tally() {
-        all = new TreeMap<>();
+        this((ServerLevel) null);
+    }
+
+    private Tally(@Nullable ServerLevel recipes) {
+        this.all = new TreeMap<>();
+        this.recipes = recipes;
     }
 
     Tally(Tally from) {
         all = new TreeMap<>(from.all);
+        recipes = from.recipes;
         tooLarge = from.tooLarge;
+    }
+
+    /** One that counts a metal in its smallest piece: a Crate hands out ingots where a block went in. */
+    static Tally inSmallestPieces(ServerLevel level) {
+        return new Tally(level);
     }
 
     void add(ItemStack stack) {
@@ -58,11 +76,31 @@ final class Tally {
             merge(fluid(new FluidStack(bucket.content, 1)), many * FluidType.BUCKET_VOLUME);
             return;
         }
-        merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), many);
+        addPieces(stack, many);
+        CrateContents crate = stack.get(ModDataComponents.CRATE.get());
+        if (crate != null) {
+            // A filled bucket or a tank in there counts like one anywhere else.
+            add(crate.item().copyWithCount(1), many * crate.count());
+        }
+        for (SimpleFluidContent fluid : stack.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of())) {
+            if (!fluid.isEmpty()) {
+                add(fluid(fluid.copy()), many * fluid.getAmount());
+            }
+        }
         for (var part : List.of(ModDataComponents.SLOTS.get(), DataComponents.CONTAINER)) {
             stack.getOrDefault(part, ItemContainerContents.EMPTY).nonEmptyItems().forEach(inside -> add(inside, many));
         }
         stack.getOrDefault(DataComponents.BUNDLE_CONTENTS, BundleContents.EMPTY).items().forEach(inside -> add(inside, many));
+    }
+
+    private void addPieces(ItemStack stack, long many) {
+        ItemFamily family = recipes == null || stack.isEmpty() ? null : ItemFamily.of(recipes, stack);
+        if (family == null || family.forms().size() == 1) {
+            add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), many);
+        } else {
+            add("the smallest of " + family.forms().stream().map(form -> BuiltInRegistries.ITEM.getKey(form.getItem()).getPath()).sorted().toList(),
+                    many * family.unit(family.formOf(stack)));
+        }
     }
 
     void add(FluidStack fluid) {
@@ -80,6 +118,11 @@ final class Tally {
 
     void addAll(Tally more) {
         more.all.forEach(this::merge);
+    }
+
+    /** What was piped out of the place that is counted. */
+    void take(ItemStack stack) {
+        add(stack, -1);
     }
 
     /** What went out of the world on purpose: a tank's block broken with something in it. */

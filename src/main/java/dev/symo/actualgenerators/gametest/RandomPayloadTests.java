@@ -52,8 +52,11 @@ import net.neoforged.neoforge.network.handling.ServerPayloadContext;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -104,25 +107,69 @@ public final class RandomPayloadTests {
     /** Every packet of ours the server takes is one the test above sends. */
     @GameTest(template = "empty")
     public static void everyPacketAClientMaySendIsSentAtRandom(GameTestHelper helper) {
-        Set<String> taken = new TreeSet<>();
+        Set<String> played = new TreeSet<>();
+        new Rig(helper, false).kinds.forEach(kind -> played.add(kind.type().id().getPath()));
+        helper.assertValueEqual(played, Set.copyOf(taken().values()), "the packets sent at random");
+        helper.succeed();
+    }
+
+    /**
+     * A packet that belongs to an open window is heard while that window may be open; any other says no more than that a
+     * changed client wants something done somewhere, and the server asks how far away its player stands. Every one of
+     * those has its line here, as a pad and a player walked off.
+     */
+    @GameTest(template = "platform")
+    public static void aPacketWithoutAWindowIsHeardOnlyWithinReach(GameTestHelper helper) {
+        Set<String> anywhere = new TreeSet<>();
+        taken().forEach((packet, id) -> {
+            if (Arrays.stream(packet.getRecordComponents()).noneMatch(part -> part.getName().equals("containerId"))) {
+                anywhere.add(id);
+            }
+        });
+        helper.assertValueEqual(anywhere, Set.of(ApplyPadConfigPayload.TYPE.id().getPath()), "the packets that name no window");
+
+        ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-reach");
+        LogicPadTests.barrel(helper, MINE);
+        LogicPadTests.barrel(helper, THEIRS);
+        PadFace from = LogicPadTests.face(helper, MINE.south());
+        PadFace to = LogicPadTests.face(helper, THEIRS.south());
+        BlockPos at = helper.absolutePos(THEIRS.south());
+        from.setLabel("copied");
+        ItemStack card = ModItems.CONFIG_CARD.toStack();
+        card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(from));
+        player.setItemInHand(InteractionHand.MAIN_HAND, card);
+        Vec3 beside = Vec3.atCenterOf(at);
+        ApplyPadConfigPayload paste = new ApplyPadConfigPayload(at, Direction.NORTH, false);
+        player.setPos(beside.add(24, 0, 0));
+        ApplyPadConfigPayload.handle(paste, new ServerPayloadContext(player.connection, ApplyPadConfigPayload.TYPE.id()));
+        helper.assertValueEqual(to.label(), "", "the label of a pad 24 blocks away");
+        player.setPos(beside.add(2, 0, 0));
+        ApplyPadConfigPayload.handle(paste, new ServerPayloadContext(player.connection, ApplyPadConfigPayload.TYPE.id()));
+        helper.assertValueEqual(to.label(), "copied", "the label of a pad beside the player");
+        helper.succeed();
+    }
+
+    /** What the server takes from a client: each packet's class, and its id. */
+    private static Map<Class<?>, String> taken() {
+        Map<Class<?>, String> taken = new HashMap<>();
         for (var scanned : ModList.get().getModFileById(ActualGenerators.MODID).getFile().getScanResult().getClasses()) {
             if (scanned.interfaces().stream().noneMatch(each -> each.getClassName().equals(CustomPacketPayload.class.getName()))) {
                 continue;
             }
             try {
-                CustomPacketPayload.Type<?> type = (CustomPacketPayload.Type<?>) Class.forName(scanned.clazz().getClassName()).getField("TYPE").get(null);
+                Class<?> packet = Class.forName(scanned.clazz().getClassName());
+                CustomPacketPayload.Type<?> type = (CustomPacketPayload.Type<?>) packet.getField("TYPE").get(null);
                 if (NetworkRegistry.getCodec(type.id(), ConnectionProtocol.PLAY, PacketFlow.SERVERBOUND) != null) {
-                    taken.add(type.id().getPath());
+                    taken.put(packet, type.id().getPath());
                 }
             } catch (ReflectiveOperationException unreadable) {
                 throw new GameTestAssertException("a packet without a TYPE to read: " + scanned.clazz().getClassName());
             }
         }
-        Set<String> played = new TreeSet<>();
-        new Rig(helper, false).kinds.forEach(kind -> played.add(kind.type().id().getPath()));
-        helper.assertTrue(taken.size() > 5, "the rig: packets are found, " + taken.size());
-        helper.assertValueEqual(played, taken, "the packets sent at random");
-        helper.succeed();
+        if (taken.size() <= 5) {
+            throw new GameTestAssertException("the rig: packets are found, " + taken.size());
+        }
+        return taken;
     }
 
     private static final class Rig {

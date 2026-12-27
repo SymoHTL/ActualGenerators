@@ -9,13 +9,9 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModFluids;
-import dev.symo.actualgenerators.storage.CrateContents;
-import dev.symo.actualgenerators.storage.ItemFamily;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -27,7 +23,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -37,7 +32,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -287,11 +281,11 @@ public final class RandomMultiblockTests {
             if (random.nextInt(3) != 0) {
                 ItemStack put = new ItemStack(PIPED.get(random.nextInt(PIPED.size())), 1 + random.nextInt(64));
                 ItemStack left = ItemHandlerHelper.insertItem(slots, put.copy(), false);
-                add(expected, put.copyWithCount(put.getCount() - left.getCount()), 1);
+                expected.add(put.copyWithCount(put.getCount() - left.getCount()));
                 return "pipes " + put + " in at " + short_(at) + " but " + left.getCount();
             }
             ItemStack out = slots.extractItem(random.nextInt(slots.getSlots()), 1 + random.nextInt(64), false);
-            add(expected, out, -1);
+            expected.take(out);
             return "pipes " + out + " out at " + short_(at);
         }
 
@@ -472,54 +466,24 @@ public final class RandomMultiblockTests {
         }
 
         private Tally count() {
-            Tally all = new Tally();
-            bag.forEach(stack -> add(all, stack, 1));
+            Tally all = Tally.inSmallestPieces(level);
+            bag.forEach(all::add);
             for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-                add(all, player.getInventory().getItem(slot), 1);
+                all.add(player.getInventory().getItem(slot));
             }
             for (BlockPos at : BlockPos.betweenClosed(corner, far)) {
                 BlockState there = level.getBlockState(at);
                 if (!there.isAir()) {
                     BlockEntity inside = level.getBlockEntity(at);
-                    add(all, MultiblockControllerBlockEntity.asItem(there, inside), 1);
+                    all.add(MultiblockControllerBlockEntity.asItem(there, inside));
                     if (inside instanceof HatchBlockEntity hatch) {
                         for (int slot = 0; slot < hatch.items().getSlots(); slot++) {
-                            add(all, hatch.items().getStackInSlot(slot), 1);
+                            all.add(hatch.items().getStackInSlot(slot));
                         }
                     }
                 }
             }
             return all;
-        }
-
-        /** A stack and what is in it, a metal counted in nuggets: a Crate hands out an ingot where a block went in. */
-        private void add(Tally all, ItemStack stack, int times) {
-            if (stack.isEmpty()) {
-                return;
-            }
-            long many = (long) times * stack.getCount();
-            ItemFamily family = PIPED.contains(stack.getItem()) ? ItemFamily.of(level, stack) : null;
-            if (family == null) {
-                all.add(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), many);
-            } else {
-                all.add(nameOf(family), many * family.unit(family.formOf(stack)));
-            }
-            CrateContents crate = stack.get(ModDataComponents.CRATE.get());
-            if (crate != null && crate.count() > 0) {
-                all.add(nameOf(ItemFamily.of(level, crate.item())), many * crate.count());
-            }
-            for (SimpleFluidContent fluid : stack.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of())) {
-                if (!fluid.isEmpty()) {
-                    all.add("mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid()), many * fluid.getAmount());
-                }
-            }
-            for (var slots : List.of(ModDataComponents.SLOTS.get(), DataComponents.CONTAINER)) {
-                stack.getOrDefault(slots, ItemContainerContents.EMPTY).nonEmptyItems().forEach(inside -> add(all, inside, (int) many));
-            }
-        }
-
-        private static String nameOf(ItemFamily family) {
-            return "the smallest of " + family.forms().stream().map(form -> BuiltInRegistries.ITEM.getKey(form.getItem()).getPath()).sorted().toList();
         }
 
         private void check(String when) {

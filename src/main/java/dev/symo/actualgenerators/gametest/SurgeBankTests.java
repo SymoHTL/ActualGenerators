@@ -332,9 +332,10 @@ public final class SurgeBankTests {
     }
 
     /**
-     * However two of them stand to each other, beside or on top: a bank whose front looked at the other pushed out at once
-     * what that one had just shared with it. The two traded the same FE for good, never went quiet and so never leaked. With
-     * little in them the one in front stood empty between two passes, and a machine on its other output got nothing.
+     * However two of them stand to each other, beside or on top: a bank whose front (its output) looks at the other pushed
+     * back at once what that one had just shared with it. The two traded the same FE for good, never went quiet and so never
+     * leaked. With little in them the bank that pushed stood empty between two passes, and a machine on its other output got
+     * nothing.
      */
     @GameTest(template = "field", timeoutTicks = 800)
     public static void twoBanksArePooledHoweverTheyFace(GameTestHelper helper) {

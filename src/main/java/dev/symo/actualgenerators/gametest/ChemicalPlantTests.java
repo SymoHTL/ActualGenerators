@@ -158,6 +158,37 @@ public final class ChemicalPlantTests {
     }
 
     /**
+     * What comes into a hatch starts the plant behind it on the tick after, not when it next looks by itself, a second
+     * later: every recipe fed at another tick of that second.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void whatComesIntoAHatchStartsThePlantAtOnce(GameTestHelper helper) {
+        List<RecipeHolder<ChemicalRecipe>> recipes = recipesOfBothPlants(helper);
+        List<String> late = new ArrayList<>();
+        GameTestSequence sequence = helper.startSequence()
+                .thenExecute(() -> buildAPlantForEach(helper, recipes))
+                .thenExecuteAfter(2, () -> {
+                    for (int index = 0; index < recipes.size(); index++) {
+                        ChemicalPlantBlockEntity plant = plantOf(helper, recipes, index);
+                        plant.energyStorage().setEnergy(plant.energyStorage().capacity());
+                    }
+                })
+                .thenIdle(40);
+        for (int turn = 0; turn < recipes.size(); turn++) {
+            int index = turn;
+            sequence.thenExecuteAfter(1, () -> feed(helper, recipes.get(index), slot(index)))
+                    .thenExecuteAfter(2, () -> {
+                        if (plantOf(helper, recipes, index).lot() == 0) {
+                            late.add(recipes.get(index).id().getPath());
+                        }
+                    });
+        }
+        sequence.thenExecute(() -> helper.assertTrue(late.isEmpty(), late.size() + " of " + recipes.size()
+                        + " plants do nothing two ticks after their hatches were filled: " + late))
+                .thenSucceed();
+    }
+
+    /**
      * Every recipe of both kinds, each in a plant of its own at stop 1 with plain hatches, the
      * way a player first builds one: the hatches are given as many operations' worth as the
      * plant's lot and a plain tank allow, and what comes out is every result that many times,
@@ -167,55 +198,15 @@ public final class ChemicalPlantTests {
      */
     @GameTest(template = FIELD, timeoutTicks = 1000)
     public static void everyRecipeRunsThroughTheHatchesAndGivesExactlyItsResults(GameTestHelper helper) {
-        List<RecipeHolder<ChemicalRecipe>> recipes = new ArrayList<>();
-        for (ChemicalRecipe.Kind kind : List.of(REFINING, REACTING)) {
-            recipes.addAll(helper.getLevel().getRecipeManager().getAllRecipesFor(kind.type()));
-        }
-        helper.assertTrue(recipes.size() >= 7, "every recipe of ours was found, " + recipes.size());
-        helper.assertTrue(recipes.size() <= 16, "and the field holds them all, " + recipes.size());
+        List<RecipeHolder<ChemicalRecipe>> recipes = recipesOfBothPlants(helper);
         int[] lots = new int[recipes.size()];
         // Each window is measured while its lot runs, so "Making ..." is read with every product's name.
         boolean[] measured = new boolean[recipes.size()];
         helper.startSequence()
-                .thenExecute(() -> {
-                    for (int index = 0; index < recipes.size(); index++) {
-                        ChemicalRecipe recipe = recipes.get(index).value();
-                        BlockPos corner = slot(index);
-                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, recipe.kind(), MIN_STOP);
-                        MultiblockRigs.buildPlant(helper, corner, recipe.kind(), MIN_STOP, pos -> true);
-                        helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
-                        helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
-                        helper.setBlock(hatches.itemOut(), ModBlocks.ITEM_OUTPUT_HATCH.get());
-                        helper.setBlock(hatches.fluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
-                        helper.setBlock(hatches.secondFluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
-                        helper.setBlock(hatches.power(), ModBlocks.ENERGY_INPUT_HATCH.get());
-                    }
-                })
+                .thenExecute(() -> buildAPlantForEach(helper, recipes))
                 .thenExecuteAfter(2, () -> {
                     for (int index = 0; index < recipes.size(); index++) {
-                        RecipeHolder<ChemicalRecipe> holder = recipes.get(index);
-                        ChemicalRecipe recipe = holder.value();
-                        BlockPos corner = slot(index);
-                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, recipe.kind(), MIN_STOP);
-                        ChemicalPlantBlockEntity plant = at(helper, MultiblockRigs.controllerPos(corner,
-                                MultiblockRigs.plantSide(recipe.kind(), MIN_STOP)));
-                        helper.assertTrue(plant.isFormed(), holder.id() + ": its plant stands with six hatches in the casing");
-                        int lot = plant.maxBatch();
-                        for (SizedFluidIngredient fluid : recipe.fluidIngredients()) {
-                            lot = Math.min(lot, HATCH_TANK / fluid.amount());
-                        }
-                        helper.assertTrue(lot > 0, holder.id() + ": a plain tank holds one operation");
-                        lots[index] = lot;
-                        for (SizedIngredient ingredient : recipe.ingredients()) {
-                            put(helper, hatches.itemIn(), ingredient.getItems()[0].getItem(), ingredient.count() * lot);
-                        }
-                        for (SizedFluidIngredient ingredient : recipe.fluidIngredients()) {
-                            Fluid fluid = source(ingredient);
-                            int took = tank(helper, hatches.fluidIn())
-                                    .fill(new FluidStack(fluid, ingredient.amount() * lot), IFluidHandler.FluidAction.EXECUTE);
-                            helper.assertValueEqual(took, ingredient.amount() * lot, holder.id() + ": the input tank takes the "
-                                    + BuiltInRegistries.FLUID.getKey(fluid));
-                        }
+                        lots[index] = feed(helper, recipes.get(index), slot(index));
                     }
                 })
                 .thenWaitUntil(() -> {
@@ -571,6 +562,61 @@ public final class ChemicalPlantTests {
     }
 
     /** The room every test here builds in, as large as the largest Refinery. */
+    private static List<RecipeHolder<ChemicalRecipe>> recipesOfBothPlants(GameTestHelper helper) {
+        List<RecipeHolder<ChemicalRecipe>> recipes = new ArrayList<>();
+        for (ChemicalRecipe.Kind kind : List.of(REFINING, REACTING)) {
+            recipes.addAll(helper.getLevel().getRecipeManager().getAllRecipesFor(kind.type()));
+        }
+        helper.assertTrue(recipes.size() >= 7, "every recipe of ours was found, " + recipes.size());
+        helper.assertTrue(recipes.size() <= 16, "and the field holds them all, " + recipes.size());
+        return recipes;
+    }
+
+    /** The smallest plant with its six hatches for each recipe, each in a slot of its own. */
+    private static void buildAPlantForEach(GameTestHelper helper, List<RecipeHolder<ChemicalRecipe>> recipes) {
+        for (int index = 0; index < recipes.size(); index++) {
+            ChemicalRecipe recipe = recipes.get(index).value();
+            BlockPos corner = slot(index);
+            MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, recipe.kind(), MIN_STOP);
+            MultiblockRigs.buildPlant(helper, corner, recipe.kind(), MIN_STOP, pos -> true);
+            helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
+            helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+            helper.setBlock(hatches.itemOut(), ModBlocks.ITEM_OUTPUT_HATCH.get());
+            helper.setBlock(hatches.fluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
+            helper.setBlock(hatches.secondFluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
+            helper.setBlock(hatches.power(), ModBlocks.ENERGY_INPUT_HATCH.get());
+        }
+    }
+
+    private static ChemicalPlantBlockEntity plantOf(GameTestHelper helper, List<RecipeHolder<ChemicalRecipe>> recipes, int index) {
+        return at(helper, MultiblockRigs.controllerPos(slot(index), MultiblockRigs.plantSide(recipes.get(index).value().kind(), MIN_STOP)));
+    }
+
+    /** As much as one plain tank holds the fluids for goes into the hatches; how many operations that is. */
+    private static int feed(GameTestHelper helper, RecipeHolder<ChemicalRecipe> holder, BlockPos corner) {
+        ChemicalRecipe recipe = holder.value();
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, recipe.kind(), MIN_STOP);
+        ChemicalPlantBlockEntity plant = at(helper, MultiblockRigs.controllerPos(corner,
+                MultiblockRigs.plantSide(recipe.kind(), MIN_STOP)));
+        helper.assertTrue(plant.isFormed(), holder.id() + ": its plant stands with six hatches in the casing");
+        int lot = plant.maxBatch();
+        for (SizedFluidIngredient fluid : recipe.fluidIngredients()) {
+            lot = Math.min(lot, HATCH_TANK / fluid.amount());
+        }
+        helper.assertTrue(lot > 0, holder.id() + ": a plain tank holds one operation");
+        for (SizedIngredient ingredient : recipe.ingredients()) {
+            put(helper, hatches.itemIn(), ingredient.getItems()[0].getItem(), ingredient.count() * lot);
+        }
+        for (SizedFluidIngredient ingredient : recipe.fluidIngredients()) {
+            Fluid fluid = source(ingredient);
+            int took = tank(helper, hatches.fluidIn())
+                    .fill(new FluidStack(fluid, ingredient.amount() * lot), IFluidHandler.FluidAction.EXECUTE);
+            helper.assertValueEqual(took, ingredient.amount() * lot, holder.id() + ": the input tank takes the "
+                    + BuiltInRegistries.FLUID.getKey(fluid));
+        }
+        return lot;
+    }
+
     private static void clear(GameTestHelper helper) {
         int across = MultiblockRigs.plantSide(REFINING, MAX_STOP);
         int tall = MultiblockRigs.plantTall(REFINING, MAX_STOP);
