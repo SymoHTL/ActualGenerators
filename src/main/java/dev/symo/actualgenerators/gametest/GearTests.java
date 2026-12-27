@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
@@ -14,6 +15,7 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.TreeFeller;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -64,6 +66,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -1173,7 +1176,11 @@ public final class GearTests {
         helper.succeed();
     }
 
-    /** What the largest tree costs in the one tick it falls in. */
+    private static List<String> inMs(List<Double> took) {
+        return took.stream().map(ms -> String.format(Locale.ROOT, "%.1f", ms)).toList();
+    }
+
+    /** What the largest tree the game grows costs in the one tick it falls in. */
     @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true)
     public static void theLargestTreeIsFelledWithinATick(GameTestHelper helper) {
         List<Double> took = new ArrayList<>();
@@ -1199,7 +1206,7 @@ public final class GearTests {
         }
         sequence.thenExecute(() -> {
             ActualGenerators.LOGGER.info("[perf] an Arc Cutter through a jungle tree four trunks wide, up to {} logs and {} leaves: {} ms",
-                    most[0], most[1], took.stream().map(ms -> String.format(Locale.ROOT, "%.1f", ms)).toList());
+                    most[0], most[1], inMs(took));
         }).thenSucceed();
     }
 
@@ -1514,5 +1521,79 @@ public final class GearTests {
         helper.assertBlockPresent(Blocks.MUDDY_MANGROVE_ROOTS, muddy);
         helper.assertBlockPresent(Blocks.MANGROVE_ROOTS, buried);
         helper.succeed();
+    }
+
+    /**
+     * A tree at the limit of the config, on as many roots: what one cut costs in the tick it falls in, and the slowest tick
+     * after it, with all of it on the ground. The bound is only there to catch a walk that got worse by an order of magnitude.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true, batch = "largest_tree")
+    public static void aTreeAtTheLimitFallsWholeInOneTick(GameTestHelper helper) {
+        int most = ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_MOST_LOGS, 1024);
+        helper.assertValueEqual(most % 256, 0, "the rig: logs over a whole number of layers");
+        int rooted = most / 256;
+        BlockPos corner = new BlockPos(3, 2, 3);
+        BlockPos foot = new BlockPos(7, 2 + rooted, 7);
+        int high = most / 64;
+        List<Double> cuts = new ArrayList<>();
+        List<Double> reads = new ArrayList<>();
+        List<Double> after = new ArrayList<>();
+        long[] began = new long[1];
+        Consumer<ServerTickEvent.Pre> starts = tick -> began[0] = System.nanoTime();
+        List<Double> slowest = new ArrayList<>();
+        Consumer<ServerTickEvent.Post> ends = tick -> {
+            if (began[0] != 0) {
+                after.add((System.nanoTime() - began[0]) / 1.0E6);
+            }
+        };
+        var sequence = helper.startSequence();
+        for (int round = 0; round < 4; round++) {
+            sequence.thenExecute(() -> {
+                        BlockState leaf = Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, false);
+                        BlockPos.betweenClosed(corner, corner.offset(15, rooted - 1, 15)).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_ROOTS));
+                        BlockPos.betweenClosed(foot, foot.offset(7, high - 1, 7)).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_LOG));
+                        for (BlockPos pos : BlockPos.betweenClosed(foot.offset(-2, high - 8, -2), foot.offset(9, high, 9))) {
+                            if (helper.getBlockState(pos).isAir()) {
+                                helper.setBlock(pos, leaf.setValue(LeavesBlock.DISTANCE, 1));
+                            }
+                        }
+                    })
+                    .thenIdle(10)
+                    .thenExecute(() -> {
+                        helper.assertValueEqual(standing(helper, true).size(), most, "the rig: logs that stand");
+                        helper.assertValueEqual(roots(helper), most, "the rig: roots that stand");
+                        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
+                        long before = charge(player);
+                        long start = System.nanoTime();
+                        TreeFeller.Tree tree = TreeFeller.treeAt(helper.getLevel(), helper.absolutePos(foot), most);
+                        int below = TreeFeller.rootsOf(helper.getLevel(), tree, most).size();
+                        reads.add((System.nanoTime() - start) / 1.0E6);
+                        helper.assertValueEqual(below, most, "roots that are the tree's");
+                        start = System.nanoTime();
+                        breakBlock(helper, player, foot);
+                        cuts.add((System.nanoTime() - start) / 1.0E6);
+                        helper.assertValueEqual(standing(helper, true).size(), 0, "logs left standing");
+                        helper.assertValueEqual(roots(helper), 0, "roots left standing");
+                        helper.assertValueEqual(before - charge(player), 2L * most * A_BLOCK, "FE for the tree");
+                        after.clear();
+                        began[0] = 0;
+                        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, starts);
+                        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, ends);
+                    })
+                    .thenIdle(20)
+                    .thenExecute(() -> {
+                        NeoForge.EVENT_BUS.unregister(starts);
+                        NeoForge.EVENT_BUS.unregister(ends);
+                        slowest.add(Collections.max(after));
+                        BlockPos.betweenClosed(corner, corner.offset(15, rooted + high, 15)).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                        sweep(helper);
+                    })
+                    .thenIdle(2);
+        }
+        sequence.thenExecute(() -> {
+            ActualGenerators.LOGGER.info("[perf] an Arc Cutter through a tree of {} logs on {} roots: {} ms, reading it alone {} ms, the slowest of the 20 ticks after it {} ms",
+                    most, most, inMs(cuts), inMs(reads), inMs(slowest));
+            helper.assertTrue(Collections.min(cuts) < 500, "one tree took " + inMs(cuts) + " ms to fall");
+        }).thenSucceed();
     }
 }

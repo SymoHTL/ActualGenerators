@@ -423,4 +423,37 @@ public final class OwnBlockTests {
         helper.assertValueEqual(order.stream().skip(1).distinct().count(), 1L, "orders of the two layers after the first send: " + order);
         helper.succeed();
     }
+
+    /**
+     * [perf] What a send costs that finds all of a full double chest where it belongs, beside one that finds the other chest full.
+     * It is the send a machine with In and Out on one channel makes while it has nothing to give.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aSendThatLeavesAllOfItWhereItIsStaysCheap(GameTestHelper helper) {
+        ItemStackHandler full = new ItemStackHandler(54);
+        ItemStackHandler other = new ItemStackHandler(54);
+        for (int slot = 0; slot < full.getSlots(); slot++) {
+            full.setStackInSlot(slot, new ItemStack(Items.TUFF, 32));
+            other.setStackInSlot(slot, new ItemStack(Items.DIRT, 64));
+        }
+        behindAPad(helper, SOURCE, full);
+        behindAPad(helper, NEAR, other);
+        PadFace own = eastPad(helper);
+        fastest(helper, face(helper, SOURCE_PAD));
+        String before = contents(full);
+        long[] best = {Long.MAX_VALUE, Long.MAX_VALUE};
+        for (int round = 0; round < 2_000; round++) {
+            for (int which = 0; which < 2; which++) {
+                List<PadFace> receivers = List.of(which == 0 ? own : face(helper, NEAR_PAD));
+                long started = System.nanoTime();
+                int moved = sendItems(helper, full, receivers);
+                best[which] = Math.min(best[which], System.nanoTime() - started);
+                helper.assertValueEqual(moved, 0, "moved by send " + round + (which == 0 ? " into its own block" : " into the full chest"));
+            }
+        }
+        helper.assertValueEqual(contents(full), before, "what lies in the chest");
+        ActualGenerators.LOGGER.info("[perf] a send of 54 slots that all stay in their own block: {} us, into another chest that is full: {} us",
+                best[0] / 1_000.0, best[1] / 1_000.0);
+        helper.succeed();
+    }
 }
