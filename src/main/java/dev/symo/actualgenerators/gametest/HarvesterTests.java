@@ -483,7 +483,7 @@ public final class HarvesterTests {
     }
 
     /** Three logs high, with five leaves at its top. */
-    private static void smallTree(GameTestHelper helper, BlockPos foot, Block log, Block leaves) {
+    static void smallTree(GameTestHelper helper, BlockPos foot, Block log, Block leaves) {
         plant(helper, foot, Blocks.DIRT, log.defaultBlockState());
         helper.setBlock(foot.above(), log);
         BlockPos top = foot.above(2);
@@ -800,7 +800,7 @@ public final class HarvesterTests {
                 })
                 .thenIdle(60)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(held(helper, Items.MANGROVE_ROOTS), 1, "the root out of the sapling's place");
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_ROOTS), 2, "the roots it stood on, one of them in the sapling's place");
                     helper.assertValueEqual(held(helper, Items.MANGROVE_LOG), 34, "the logs it has");
                     helper.assertBlockPresent(Blocks.MANGROVE_PROPAGULE, planted);
                 })
@@ -810,5 +810,82 @@ public final class HarvesterTests {
     private static List<BlockPos> remembered(GameTestHelper helper) {
         CompoundTag saved = harvester(helper, MACHINE).saveWithoutMetadata(helper.getLevel().registryAccess()).getCompound("Planted");
         return saved.getAllKeys().stream().flatMapToLong(kind -> Arrays.stream(saved.getLongArray(kind))).mapToObj(BlockPos::of).toList();
+    }
+
+    /**
+     * A mangrove the machine never saw as a sapling comes down with its roots, and the propagule the machine
+     * holds is sown on the ground under it and not in the air where its lowest log was. Water a root stood in stays.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aTreeOnRootsIsSownOnTheGroundUnderIt(GameTestHelper helper) {
+        BlockPos ground = MACHINE.offset(2, 0, -2);
+        BlockPos wet = ground.west();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    smallTree(helper, ground.above(2), Blocks.MANGROVE_LOG, Blocks.MANGROVE_LEAVES);
+                    plant(helper, ground, Blocks.DIRT, Blocks.MANGROVE_ROOTS.defaultBlockState());
+                    helper.setBlock(ground.above(), Blocks.MANGROVE_ROOTS);
+                    helper.setBlock(wet, Blocks.MANGROVE_ROOTS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+                    HarvesterBlockEntity harvester = stand(helper, MACHINE);
+                    harvester.setArea(new WorkArea(5, 5, 5, 0, 2, 0));
+                    harvester.outputHandler().insertItem(0, new ItemStack(Items.MANGROVE_PROPAGULE), false);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_LOG) + "/" + held(helper, Items.MANGROVE_ROOTS) + "/" + held(helper, Items.MANGROVE_PROPAGULE), "3/3/0",
+                            "the logs, the roots and the propagules it holds");
+                    helper.assertBlockPresent(Blocks.MANGROVE_PROPAGULE, ground);
+                    helper.assertBlockPresent(Blocks.WATER, wet);
+                })
+                .thenSucceed();
+    }
+
+    /** Where the roots of two trees touch, the one in this tree's sapling place can be the other tree's. It goes, or nothing is ever planted there. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void aNeighboursRootInTheSaplingsPlaceMakesRoom(GameTestHelper helper) {
+        BlockPos planted = MACHINE.offset(2, 0, -2);
+        BlockPos neighbour = planted.east(2).above();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    plant(helper, planted, Blocks.DIRT, Blocks.MANGROVE_PROPAGULE.defaultBlockState());
+                    stand(helper, MACHINE).setArea(new WorkArea(5, 5, 5, 0, 2, 0));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(remembered(helper), List.of(helper.absolutePos(planted)), "the rig: the saplings it saw");
+                    var slots = harvester(helper, MACHINE).outputHandler();
+                    slots.insertItem(0, new ItemStack(Items.MANGROVE_LOG, 32), false);
+                    slots.insertItem(1, new ItemStack(Items.STICK, 32), false);
+                    slots.insertItem(2, new ItemStack(Items.MANGROVE_ROOTS, 63), false);
+                    for (int slot = 3; slot < slots.getSlots(); slot++) {
+                        slots.insertItem(slot, new ItemStack(Items.COBBLESTONE, 64), false);
+                    }
+                    BlockPos.betweenClosed(planted, planted.east(2)).forEach(at -> helper.setBlock(at, Blocks.MANGROVE_ROOTS));
+                    helper.setBlock(neighbour, Blocks.OAK_LOG);
+                    helper.setBlock(planted.above(), Blocks.MANGROVE_ROOTS);
+                    helper.setBlock(planted.above(2), Blocks.MANGROVE_ROOTS);
+                    helper.setBlock(planted.above(3), Blocks.MANGROVE_LOG);
+                    helper.setBlock(planted.above(4), Blocks.MANGROVE_LOG);
+                    BlockState leaf = Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+                    for (Direction side : Direction.values()) {
+                        if (side != Direction.DOWN) {
+                            helper.setBlock(planted.above(4).relative(side), leaf);
+                        }
+                    }
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_ROOTS), 64, "roots it has: its tree's own, and no room for the neighbour's");
+                    WorldMachineRigs.assertHalt(helper, harvester(helper, MACHINE), Halt.NO_ROOM, "with a neighbour's root in the sapling's place and no room for it");
+                    harvester(helper, MACHINE).outputHandler().extractItem(3, 64, false);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(held(helper, Items.MANGROVE_ROOTS), 65, "roots it has: the one in the sapling's place as well");
+                    helper.assertBlockPresent(Blocks.MANGROVE_PROPAGULE, planted);
+                    helper.assertBlockPresent(Blocks.MANGROVE_ROOTS, planted.east());
+                    helper.assertBlockPresent(Blocks.OAK_LOG, neighbour);
+                })
+                .thenSucceed();
     }
 }

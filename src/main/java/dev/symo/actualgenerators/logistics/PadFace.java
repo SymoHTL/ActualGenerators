@@ -368,12 +368,11 @@ public class PadFace {
     }
 
     /**
+     * What this pad takes items out of: the slots of the block behind its face. Of a way into a system too, what
+     * its own slots have in stock and nothing else of the system.
      */
-    @Nullable IItemHandler sourceItems(int channel) {
-        SystemViews system = system();
-        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.ITEM));
-        return filter == null || !filter.namesItemsForOut() || isEverybodys()
-                ? blockItems() : seen(system.itemsOut(channel, filter));
+    @Nullable IItemHandler sourceItems() {
+        return blockItems();
     }
 
     private boolean isEverybodys() {
@@ -435,11 +434,8 @@ public class PadFace {
     }
 
     /** {@link #sourceItems} for fluids. */
-    @Nullable IFluidHandler sourceFluids(int channel) {
-        SystemViews system = system();
-        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.FLUID));
-        return filter == null || !filter.namesFluidsForOut() || isEverybodys()
-                ? blockFluids() : seen(system.fluidsOut(channel, filter));
+    @Nullable IFluidHandler sourceFluids() {
+        return blockFluids();
     }
 
     private @Nullable IFluidHandler blockFluids() {
@@ -472,12 +468,15 @@ public class PadFace {
         return system == null ? blockChemicals() : seen(system.chemicalsIn());
     }
 
-    /** {@link #sourceItems} for chemicals. */
-    @Nullable ChemicalStore sourceChemicals(int channel) {
+    /** {@link #targetItemsForAPattern} for chemicals. */
+    @Nullable ChemicalStore targetChemicalsForAPattern() {
         SystemViews system = systemWithChemicals();
-        FilterContents filter = system == null ? null : FilterItem.contents(filter(channel, TransferKind.CHEMICAL));
-        return filter == null || !filter.namesChemicalsForOut() || isEverybodys()
-                ? blockChemicals() : seen(system.chemicalsOut(channel, filter));
+        return system == null ? blockChemicals() : seen(system.chemicalsForAPattern());
+    }
+
+    /** {@link #sourceItems} for chemicals. */
+    @Nullable ChemicalStore sourceChemicals() {
+        return blockChemicals();
     }
 
     private @Nullable SystemViews systemWithChemicals() {
@@ -684,16 +683,15 @@ public class PadFace {
      *
      * @return whether the whole pattern went
      */
-    public boolean pushWhole(List<ItemStack> items, List<FluidStack> fluids, Set<Direction> pusherSides,
-                             @Nullable WholePush.Busy busy) {
+    public boolean pushWhole(PatternParts parts, Set<Direction> pusherSides, @Nullable WholePush.Busy busy) {
         LinkNetworkManager manager = manager();
-        List<PadFace> doors = manager == null || pushing > 0 || items.isEmpty() && fluids.isEmpty() ? List.of() : doors(pusherSides);
+        List<PadFace> doors = manager == null || pushing > 0 || parts.isEmpty() ? List.of() : doors(pusherSides);
         if (doors.isEmpty()) {
             return false;
         }
         pushing++;
         try {
-            return WholePush.push(manager, doors, items, fluids, busy);
+            return WholePush.push(manager, doors, parts, busy);
         } finally {
             pushing--;
         }

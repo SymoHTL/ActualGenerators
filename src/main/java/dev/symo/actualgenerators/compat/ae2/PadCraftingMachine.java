@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.compat.ae2;
 
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -19,6 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -90,9 +92,8 @@ final class PadCraftingMachine implements ICraftingMachine {
                 && level.dimension().equals(refusedIn)) {
             return false;
         }
-        List<ItemStack> items = new ArrayList<>();
-        List<FluidStack> fluids = new ArrayList<>();
-        boolean went = partsOf(pattern, inputs, items, fluids) && pushThrough(level, pusherPos, items, fluids);
+        PatternParts parts = partsOf(pattern, inputs);
+        boolean went = parts != null && pushThrough(level, pusherPos, parts);
         if (!went) {
             refusedIn = level.dimension();
             refusedAt = pusherPos.asLong();
@@ -103,29 +104,32 @@ final class PadCraftingMachine implements ICraftingMachine {
         return went;
     }
 
-    private boolean pushThrough(Level level, BlockPos pusherPos, List<ItemStack> items, List<FluidStack> fluids) {
+    private boolean pushThrough(Level level, BlockPos pusherPos, PatternParts parts) {
         Direction towardsThePad = pad.direction().getOpposite();
         BlockEntity pusher = level.getBlockEntity(pusherPos);
         PatternProviderLogicHost host = null;
         if (pusher instanceof PatternProviderLogicHost block) {
             host = block;
-        } else if (pusher instanceof IPartHost parts && parts.getPart(towardsThePad) instanceof PatternProviderLogicHost part) {
+        } else if (pusher instanceof IPartHost cable && cable.getPart(towardsThePad) instanceof PatternProviderLogicHost part) {
             host = part;
         }
         if (host == null) {
             // something else that pushes patterns: this pad alone, and no switch to read
-            return pad.pushWhole(items, fluids, EnumSet.of(towardsThePad), null);
+            return pad.pushWhole(parts, EnumSet.of(towardsThePad), null);
         }
         PatternProviderLogic logic = host.getLogic();
-        return pad.pushWhole(items, fluids, host.getTargets(), logic.isBlocking() ? busyWith(logic.getAvailablePatterns()) : null);
+        return pad.pushWhole(parts, host.getTargets(), logic.isBlocking() ? busyWith(logic.getAvailablePatterns()) : null);
     }
 
     /**
-     * The pattern's inputs as stacks, one per kind of item or fluid, in the order the pattern
-     * lists them. False for anything a pad does not carry (another mod's chemical) and for an
-     * amount past an int, which no machine takes in one go.
+     * The pattern's inputs, one part per kind of item, fluid or chemical, in the order the pattern
+     * lists them. Null for anything a pad does not carry (energy, or whatever else an add-on has
+     * AE2 store) and for an amount past an int, which no machine takes in one go.
      */
-    private static boolean partsOf(IPatternDetails pattern, KeyCounter[] inputs, List<ItemStack> items, List<FluidStack> fluids) {
+    private static @Nullable PatternParts partsOf(IPatternDetails pattern, KeyCounter[] inputs) {
+        List<ItemStack> items = new ArrayList<>();
+        List<FluidStack> fluids = new ArrayList<>();
+        List<PatternParts.Dose> chemicals = new ArrayList<>();
         Map<AEKey, Long> merged = new LinkedHashMap<>();
         pattern.pushInputsToExternalInventory(inputs, (what, amount) -> merged.merge(what, amount, Long::sum));
         for (Map.Entry<AEKey, Long> part : merged.entrySet()) {
@@ -134,17 +138,19 @@ final class PadCraftingMachine implements ICraftingMachine {
                 continue;
             }
             if (amount > Integer.MAX_VALUE) {
-                return false;
+                return null;
             }
             if (part.getKey() instanceof AEItemKey item) {
                 items.add(item.toStack((int) amount));
             } else if (part.getKey() instanceof AEFluidKey fluid) {
                 fluids.add(fluid.toStack((int) amount));
+            } else if (MeChemicals.isOne(part.getKey())) {
+                chemicals.add(new PatternParts.Dose(part.getKey().getId(), (int) amount));
             } else {
-                return false;
+                return null;
             }
         }
-        return !items.isEmpty() || !fluids.isEmpty();
+        return new PatternParts(items, fluids, chemicals);
     }
 
     /** AE2's reading of its blocking switch: a machine holding an input of any of the provider's patterns is busy. */
@@ -170,12 +176,18 @@ final class PadCraftingMachine implements ICraftingMachine {
                 return key != null && wanted.contains(key.dropSecondary());
             }
 
+            @Override
+            public boolean holds(ResourceLocation chemical) {
+                return wanted.stream().anyMatch(key -> MeChemicals.isOne(key) && key.getId().equals(chemical));
+            }
+
             /** By name and as it is now: a system's list is a moment old, and the pattern before this one went in since. */
             @Override
             public boolean isIn(SystemStore system) {
                 for (AEKey key : wanted) {
                     if (key instanceof AEItemKey item && system.held(item.toStack()) > 0
-                            || key instanceof AEFluidKey fluid && system.held(fluid.toStack(1)) > 0) {
+                            || key instanceof AEFluidKey fluid && system.held(fluid.toStack(1)) > 0
+                            || MeChemicals.isOne(key) && system.heldOfChemical(key.getId()) > 0) {
                         return true;
                     }
                 }

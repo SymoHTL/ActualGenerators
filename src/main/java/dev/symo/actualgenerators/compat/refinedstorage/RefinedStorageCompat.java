@@ -161,11 +161,6 @@ public final class RefinedStorageCompat implements SystemStores.Source {
         }
 
         @Override
-        public long extract(FluidStack fluid, long amount, boolean simulate) {
-            return extract(of(fluid), amount, simulate);
-        }
-
-        @Override
         public long held(FluidStack fluid) {
             return held(of(fluid));
         }

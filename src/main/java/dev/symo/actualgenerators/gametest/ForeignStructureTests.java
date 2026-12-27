@@ -1,13 +1,14 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
+import dev.symo.actualgenerators.logistics.WholePush;
 import advRocketry.processing.BlueprintPlacer;
 import advRocketry.processing.MultiblockMachine;
 import advRocketry.processing.ProjectorBlueprint;
 import blusunrize.immersiveengineering.api.multiblocks.MultiblockHandler;
 import com.mojang.logging.LogUtils;
-import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.logistics.WholePush;
 import igentuman.nc.block_entity.MultiblockControllerBE;
 import igentuman.nc.block_entity.MultiblockPortBE;
 import net.minecraft.core.BlockPos;
@@ -238,12 +239,12 @@ public final class ForeignStructureTests {
             }
         };
         for (int pattern = 1; pattern <= structures.size(); pattern++) {
-            helper.assertTrue(door.pushWhole(List.of(item.copy()), List.of(fluid.copy()), EnumSet.of(Direction.SOUTH), busy),
+            helper.assertTrue(door.pushWhole(new PatternParts(List.of(item.copy()), List.of(fluid.copy()), List.of()), EnumSet.of(Direction.SOUTH), busy),
                     "pattern " + pattern + " goes whole into " + name + ": " + held(helper, itemPorts, fluidPorts, item, fluid));
         }
         String one = item.getCount() + "/" + fluid.getAmount();
         helper.assertValueEqual(held(helper, itemPorts, fluidPorts, item, fluid), one + ", " + one, "each of the two holds one whole pattern");
-        helper.assertTrue(!door.pushWhole(List.of(item.copy()), List.of(fluid.copy()), EnumSet.of(Direction.SOUTH), busy),
+        helper.assertTrue(!door.pushWhole(new PatternParts(List.of(item.copy()), List.of(fluid.copy()), List.of()), EnumSet.of(Direction.SOUTH), busy),
                 "a third waits while both hold one");
         LOGGER.info("[compat] a pattern of {} and {} mB of {} into two of {}, a pad on each item and each fluid port: {}",
                 item, fluid.getAmount(), BuiltInRegistries.FLUID.getKey(fluid.getFluid()), name, held(helper, itemPorts, fluidPorts, item, fluid));
@@ -305,7 +306,7 @@ public final class ForeignStructureTests {
         LogicPadTests.barrel(helper, SOURCE);
         ModernIndustrializationTests.link(helper, List.of(padOn(helper, inTheRig(helper, first.pos), first.side),
                 padOn(helper, inTheRig(helper, second.pos), second.side)));
-        boolean went = face(helper, SOURCE_PAD).pushWhole(pattern.stream().map(ItemStack::copy).toList(), List.of(), EnumSet.of(Direction.SOUTH), null);
+        boolean went = face(helper, SOURCE_PAD).pushWhole(new PatternParts(pattern.stream().map(ItemStack::copy).toList(), List.of(), List.of()), EnumSet.of(Direction.SOUTH), null);
         List<String> holds = new ArrayList<>();
         for (int slot = 0; slot < store.getSlots(); slot++) {
             if (store.getStackInSlot(slot).is(Items.RAW_IRON) || store.getStackInSlot(slot).is(Items.COAL)) {

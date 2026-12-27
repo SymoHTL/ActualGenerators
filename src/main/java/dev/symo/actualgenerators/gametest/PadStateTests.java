@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -327,7 +328,7 @@ public final class PadStateTests {
         manager.join(away, far);
         helper.assertTrue(door.inReach() && !away.inReach() && away.isLinked(), "the rig: one pad in reach of its network and one out of it");
         List<ItemStack> pattern = List.of(new ItemStack(Items.IRON_INGOT, 4));
-        helper.assertTrue(away.pushWhole(pattern, List.of(), EnumSet.of(Direction.NORTH, Direction.SOUTH), null),
+        helper.assertTrue(away.pushWhole(new PatternParts(pattern, List.of(), List.of()), EnumSet.of(Direction.NORTH, Direction.SOUTH), null),
                 "a pattern shown to the pad out of reach goes through the other one");
         helper.assertValueEqual(iron(into), 4, "iron that arrived");
         helper.succeed();

@@ -178,11 +178,6 @@ final class MeSystems implements SystemStores.Source {
         }
 
         @Override
-        public long extract(FluidStack fluid, long amount, boolean simulate) {
-            return extract(AEFluidKey.of(fluid), amount, simulate);
-        }
-
-        @Override
         public long held(FluidStack fluid) {
             return held(AEFluidKey.of(fluid));
         }
@@ -195,11 +190,6 @@ final class MeSystems implements SystemStores.Source {
         @Override
         public long insertChemical(ResourceLocation chemical, long amount, boolean simulate) {
             return insert(key(chemical), amount, simulate);
-        }
-
-        @Override
-        public long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
-            return extract(key(chemical), amount, simulate);
         }
 
         @Override

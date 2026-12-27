@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -385,7 +386,8 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             return whyNot;
         }
         outputs.putAll(harvest);
-        level.setBlock(pos, after, Block.UPDATE_ALL);
+        // Roots, leaves and kelp stand in water, which stays.
+        level.setBlock(pos, after.isAir() ? state.getFluidState().createLegacyBlock() : after, Block.UPDATE_ALL);
         return Outcome.DONE;
     }
 
@@ -414,9 +416,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             if (!tree.isGrown()) {
                 return Outcome.GONE;
             }
-            felling.addAll(tree.inOrder());
+            List<BlockPos> roots = TreeFeller.rootsOf(level, tree, mostLogs());
+            felling.addAll(tree.inOrder(roots));
             fellingFrom = foot;
-            sowing.addAll(sownUnder(level, tree));
+            sowing.addAll(sownUnder(level, tree, roots));
             Block grows = TreeFeller.saplingOf(tree.leaf());
             sapling = grows == null ? null : BuiltInRegistries.BLOCK.getKey(grows);
         }
@@ -439,13 +442,15 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             }
             BlockState state = level.getBlockState(at);
             Outcome cut = Outcome.GONE;
-            if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) {
-                boolean isFoot = TreeFeller.isFoot(level, at, state);
+            boolean isRoot = TreeFeller.isRoot(state);
+            if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || isRoot) {
+                boolean isFoot = felling.size() == 1 || TreeFeller.isFoot(level, at, state);
                 cut = take(level, at, state, Blocks.AIR.defaultBlockState(), null);
                 if (cut == Outcome.NO_ROOM) {
                     return cut;
                 }
-                if (cut == Outcome.REFUSED) {
+                // A root in somebody's claim stays there, and the rest of the tree falls.
+                if (cut == Outcome.REFUSED && !isRoot) {
                     if (isFoot) {
                         sow(level);
                     }
@@ -485,9 +490,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     /**
      * Where it saw saplings under this tree. As many places as its feet say when it saw none, or when its
      * area ends among them and the feet say one it saw: the rest of a square stood outside. The same for two
-     * or three of a square, since a tree that grows from one sapling has one.
+     * or three of a square, since a tree that grows from one sapling has one. A trunk on roots says the
+     * ground under them: that is where it was planted.
      */
-    private List<BlockPos> sownUnder(ServerLevel level, TreeFeller.Tree tree) {
+    private List<BlockPos> sownUnder(ServerLevel level, TreeFeller.Tree tree, List<BlockPos> roots) {
         BoundingBox feet = BoundingBox.encapsulatingPositions(tree.feet()).orElseThrow();
         // One that stands on the earth stands where it was planted, and what is deeper is a tree on the floor below.
         boolean onRoots = tree.feet().stream().anyMatch(foot -> TreeFeller.isRoot(level.getBlockState(foot.below())));
@@ -497,6 +503,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         boolean sawAll = !seen.isEmpty() && box().isInside(feet.minX(), seen.getFirst().getY(), feet.minZ())
                 && box().isInside(feet.maxX(), seen.getFirst().getY(), feet.maxZ());
         List<BlockPos> said = TreeFeller.sownAt(tree.feet());
+        if (onRoots) {
+            said = said.stream().map(foot -> groundUnder(level, foot, roots)).toList();
+        }
         boolean partOfSquare = seen.size() > 1 && seen.size() < said.size() && said.containsAll(seen);
         if (sawAll && !partOfSquare) {
             return seen;
@@ -504,7 +513,19 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return seen.isEmpty() || seen.stream().anyMatch(said::contains) ? said : seen;
     }
 
-    /** A mangrove grew its roots through the place it was planted in. The machine takes them, or says why not. */
+    /** Down from a trunk, through the roots that fall with it and the air or water between them. */
+    private static BlockPos groundUnder(ServerLevel level, BlockPos foot, List<BlockPos> roots) {
+        BlockPos place = foot;
+        for (int down = 0; down < DEEPEST_SAPLING; down++) {
+            if (!roots.contains(place.below()) && !level.getBlockState(place.below()).canBeReplaced()) {
+                return place;
+            }
+            place = place.below();
+        }
+        return foot;
+    }
+
+    /** Another tree's roots may have grown through the place this one was planted in. The machine takes them, or says why not. */
     private Outcome clearRoots(ServerLevel level) {
         for (BlockPos at : sowing) {
             if (planted.containsKey(at) && LiveChunks.isThereAround(level, at)) {
@@ -542,6 +563,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             return;
         }
         BlockState young = grows.defaultBlockState();
+        if (young.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            young = young.setValue(BlockStateProperties.WATERLOGGED, level.getFluidState(foot).is(Fluids.WATER));
+        }
         if (young.canSurvive(level, foot) && AsPlayer.place(level, standIn(level), foot, young) && slot >= 0) {
             outputs.extractItem(slot, 1, false);
         }

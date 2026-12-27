@@ -56,6 +56,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
@@ -672,19 +673,21 @@ public final class GearTests {
                     String name = (tree.wide() ? "four " : "one ") + tree.sapling() + ", seed " + seed;
                     grow(helper, tree, seed);
                     int logs = standing(helper, true).size();
+                    int roots = roots(helper);
                     helper.assertTrue(logs >= 4 && standing(helper, false).size() >= 10, "the rig: " + name + " is a tree of " + logs + " logs");
+                    helper.assertValueEqual(roots > 0, tree.sapling() == Blocks.MANGROVE_PROPAGULE, "the rig: " + name + " stands on roots");
                     ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
                     long before = charge(player);
                     breakBlock(helper, player, lowestLog(helper));
                     helper.assertValueEqual(standing(helper, true).size(), 0, name + ": logs of " + logs + " that still stand");
                     helper.assertValueEqual(hanging(helper), 0, name + ": leaves that still hang");
                     standing(helper, false).forEach(pos -> helper.setBlock(pos, Blocks.AIR));
-                    helper.assertValueEqual(before - charge(player), (long) logs * A_BLOCK, name + ": FE for " + logs + " logs");
+                    helper.assertValueEqual(roots(helper), 0, name + ": roots of " + roots + " that still stand");
+                    helper.assertValueEqual(before - charge(player), (long) (logs + roots) * A_BLOCK, name + ": FE for " + logs + " logs and " + roots + " roots");
                     int got = GearRigs.drops(helper).stream().filter(drop -> drop.getItem().is(ItemTags.LOGS))
                             .mapToInt(drop -> drop.getItem().getCount()).sum();
                     helper.assertValueEqual(got, logs, name + ": logs it dropped");
-                    boolean rooted = clear(helper);
-                    helper.assertValueEqual(rooted, tree.sapling() == Blocks.MANGROVE_PROPAGULE, name + ": roots it stood on, left standing");
+                    clear(helper);
                     sweep(helper);
                 });
             }
@@ -692,17 +695,19 @@ public final class GearTests {
         sequence.thenSucceed();
     }
 
-    /** Takes away what a tree leaves, its roots and what hangs on them; whether there were roots. */
-    private static boolean clear(GameTestHelper helper) {
-        boolean rooted = false;
+    private static int roots(GameTestHelper helper) {
+        return (int) BlockPos.betweenClosedStream(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))
+                .filter(pos -> helper.getBlockState(pos).is(Blocks.MANGROVE_ROOTS)).count();
+    }
+
+    /** Takes away what a tree leaves: what hung on it. */
+    private static void clear(GameTestHelper helper) {
         for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))) {
             BlockState state = helper.getBlockState(pos);
             if (!state.isAir()) {
-                rooted |= state.is(Blocks.MANGROVE_ROOTS) || state.is(Blocks.MUDDY_MANGROVE_ROOTS);
                 helper.setBlock(pos, Blocks.AIR);
             }
         }
-        return rooted;
     }
 
     /** The foot of the trunk: a mangrove's stands on its roots, above the place it was planted in. */
@@ -1465,6 +1470,49 @@ public final class GearTests {
         GearPower.pay(player, drill, 5_000);
         player.closeContainer();
         helper.assertValueEqual(GearPower.energy(drill), before - 15_000, "the charge after the window closed");
+        helper.succeed();
+    }
+
+    /** Two mangroves on one thicket: each falls with the roots that are nearer to it, and none are left after the second. */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void twoTreesOnOneThicketTakeTheRootsNearerToThem(GameTestHelper helper) {
+        BlockPos west = new BlockPos(8, 4, 8);
+        BlockPos east = west.east(5);
+        for (BlockPos foot : List.of(west, east)) {
+            HarvesterTests.smallTree(helper, foot, Blocks.MANGROVE_LOG, Blocks.MANGROVE_LEAVES);
+        }
+        BlockPos.betweenClosed(west.below(), east.below()).forEach(pos -> helper.setBlock(pos, Blocks.MANGROVE_ROOTS));
+        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL)));
+        long before = charge(player);
+        breakBlock(helper, player, west);
+        helper.assertValueEqual(IntStream.rangeClosed(8, 13).filter(x -> helper.getBlockState(new BlockPos(x, 3, 8)).is(Blocks.MANGROVE_ROOTS)).boxed().toList(),
+                List.of(11, 12, 13), "where the roots of the other tree stand once the first is felled");
+        helper.assertBlockPresent(Blocks.MANGROVE_LOG, east);
+        helper.assertValueEqual(before - charge(player), 6L * A_BLOCK, "FE for three logs and three roots");
+        breakBlock(helper, player, east);
+        helper.assertValueEqual(roots(helper), 0, "roots that stand after both");
+        helper.succeed();
+    }
+
+    /** Roots in the ground stay, or the ground would have holes: the game counts muddy ones as earth, and others have earth around them. Water a root stood in stays too. */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void rootsInTheGroundStay(GameTestHelper helper) {
+        BlockPos foot = new BlockPos(8, 5, 8);
+        HarvesterTests.smallTree(helper, foot, Blocks.MANGROVE_LOG, Blocks.MANGROVE_LEAVES);
+        BlockPos open = foot.below();
+        BlockPos muddy = open.east();
+        BlockPos buried = open.below();
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            helper.setBlock(buried.relative(side), Blocks.DIRT);
+        }
+        helper.setBlock(buried, Blocks.MANGROVE_ROOTS);
+        helper.setBlock(muddy, Blocks.MUDDY_MANGROVE_ROOTS);
+        helper.setBlock(open, Blocks.MANGROVE_ROOTS.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
+        breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(NICKEL))), foot);
+        helper.assertValueEqual(standing(helper, true).size(), 0, "logs that still stand");
+        helper.assertBlockPresent(Blocks.WATER, open);
+        helper.assertBlockPresent(Blocks.MUDDY_MANGROVE_ROOTS, muddy);
+        helper.assertBlockPresent(Blocks.MANGROVE_ROOTS, buried);
         helper.succeed();
     }
 }

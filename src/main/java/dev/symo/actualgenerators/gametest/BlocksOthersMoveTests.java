@@ -77,6 +77,32 @@ public final class BlocksOthersMoveTests {
         }, () -> helper.assertTrue(held[0] >= KEPT_AT_LEAST, "the rig: " + held[0] + " blocks held something"));
     }
 
+    /**
+     * The other two ways past a hand: {@code /fill}, and a building with a block that has data of its own in that place.
+     * Neither spills what it takes away. Where a building has a plain block the game empties nobody, and a chest spills as well.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void whatABlockHoldsIsGoneWithItUnderAFillOrABuilding(GameTestHelper helper) {
+        int[] held = new int[1];
+        forEachOfOurs(helper, (block, name) -> {
+            BlockState state = helper.getBlockState(FROM);
+            fill(helper, FROM);
+            held[0] += stones(helper, FROM) > 0 ? 1 : 0;
+            command(helper, "fill " + at(helper, FROM) + " " + at(helper, FROM) + " minecraft:glass");
+            helper.assertBlockPresent(Blocks.GLASS, FROM);
+            helper.assertValueEqual(lying(helper), List.of(), name + ": on the floor after /fill put glass in its place");
+            StructureTemplate barrel = new StructureTemplate();
+            helper.setBlock(FROM, Blocks.BARREL);
+            barrel.fillFromWorld(helper.getLevel(), helper.absolutePos(FROM), new BlockPos(1, 1, 1), false, null);
+            helper.setBlock(FROM, state);
+            fill(helper, FROM);
+            barrel.placeInWorld(helper.getLevel(), helper.absolutePos(FROM), helper.absolutePos(FROM), new StructurePlaceSettings(), RandomSource.create(1),
+                    Block.UPDATE_CLIENTS);
+            helper.assertBlockPresent(Blocks.BARREL, FROM);
+            helper.assertValueEqual(lying(helper), List.of(), name + ": on the floor after a building with a barrel in its place");
+        }, () -> helper.assertTrue(held[0] >= KEPT_AT_LEAST, "the rig: " + held[0] + " blocks held something"));
+    }
+
     /** Data with fewer slots than the block has, out of {@code /data} or another mod's hands, was a crash at the block's next tick. */
     @GameTest(template = ARENA, timeoutTicks = 400)
     public static void aBlockKeepsItsSlotsWhateverItsDataSays(GameTestHelper helper) {

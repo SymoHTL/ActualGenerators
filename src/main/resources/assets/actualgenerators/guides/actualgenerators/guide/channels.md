@@ -52,6 +52,10 @@ send cobblestone on white and receive iron on lime, or send and receive on the s
 face that can only be one or the other is the most common complaint about wired logistics, and
 a pad is a face.
 
+Two pads on one block can send to each other: a machine's output goes back into its input, and a chest's items go into the slots
+the other pad's filter names. The block itself comes last, after every other receiver of the same priority. To keep what
+a machine makes out of its own input, give the pad on In a filter or a channel of its own.
+
 ## Spread
 
 Every sending pad has its own spread for each kind on each channel, shown on the spread button

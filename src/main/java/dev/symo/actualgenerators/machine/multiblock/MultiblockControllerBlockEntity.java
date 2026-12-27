@@ -214,6 +214,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private final List<HatchBlockEntity> itemOutputHatches = new ArrayList<>();
     private final List<HatchBlockEntity> fluidInputHatches = new ArrayList<>();
     private final List<HatchBlockEntity> fluidOutputHatches = new ArrayList<>();
+    /** The hatches in its walls that work for the machine on the other side of a shared wall. */
+    @NotSaved("found again by the validation every load starts")
+    private final List<HatchBlockEntity> takenHatches = new ArrayList<>();
     /** How many energy hatches stand in the wall: a machine with none says so instead of "no energy". */
     @NotSaved("counted again by the validation every load starts")
     private int energyHatches;
@@ -1931,7 +1934,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private void attach(Level level, Structure found) {
         clearHatches();
         for (BlockPos pos : found.hatches()) {
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch && !worksForAnother(hatch)) {
+            if (!(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch)) {
+                continue;
+            }
+            if (worksForAnother(hatch)) {
+                takenHatches.add(hatch);
+            } else {
                 hatch.attach(worldPosition);
                 sortHatch(hatch);
             }
@@ -1996,6 +2004,28 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         fluidInputHatches.clear();
         fluidOutputHatches.clear();
         energyHatches = 0;
+        takenHatches.clear();
+    }
+
+    /**
+     * How many hatches in its walls work for the machine on the other side: in a wall two boxes share, a hatch
+     * is the first one's, and the player has to be shown that the other multiblock does not work because of it.
+     */
+    public int takenHatches() {
+        return takenHatches.size();
+    }
+
+    /**
+     * A box that stands still while a hatch it has no other of works for its neighbour says so before
+     * anything else that is wrong inside: the coils and the ore a player can see, the neighbour's hatch not.
+     */
+    @Override
+    public Halt halt() {
+        Halt why = super.halt();
+        return switch (why) {
+            case NONE, REDSTONE, NOT_FORMED -> why;
+            default -> takenHatches.stream().anyMatch(hatch -> !hasHatch(hatch.kind(), hatch.direction())) ? Halt.HATCH_TAKEN : why;
+        };
     }
 
     /** Whether an item or fluid hatch going this way stands in the wall now. */

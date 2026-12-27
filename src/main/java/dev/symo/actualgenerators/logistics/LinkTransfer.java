@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -73,7 +74,7 @@ public final class LinkTransfer {
         PadChannel link = sender.link(channel, kind);
         return switch (kind) {
             case ITEM -> {
-                IItemHandler items = sender.sourceItems(channel);
+                IItemHandler items = sender.sourceItems();
                 if (items == null) {
                     yield false;
                 }
@@ -84,7 +85,7 @@ public final class LinkTransfer {
                 yield carried > 0;
             }
             case FLUID -> {
-                IFluidHandler fluids = sender.sourceFluids(channel);
+                IFluidHandler fluids = sender.sourceFluids();
                 if (fluids == null) {
                     yield false;
                 }
@@ -98,7 +99,7 @@ public final class LinkTransfer {
                 yield carried > 0;
             }
             case CHEMICAL -> {
-                ChemicalStore chemicals = sender.sourceChemicals(channel);
+                ChemicalStore chemicals = sender.sourceChemicals();
                 if (chemicals == null) {
                     yield false;
                 }
@@ -172,7 +173,7 @@ public final class LinkTransfer {
             // call, so the slot is asked again for as long as the receivers took all it gave.
             while (budget > 0) {
                 ItemStack probe = source.extractItem(slot, budget, true);
-                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, PadAction.OUT));
+                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : sender.itemRule(probe, PadAction.OUT);
                 if (!rule.passes() || !rule.slot(slot)) {
                     break;
                 }
@@ -208,13 +209,21 @@ public final class LinkTransfer {
                     IItemHandler handler = receiver.targetItems();
                     int arrived = REFUSED;
                     PadChannel link = null;
-                    if (handler != null && !OneStore.areOne(source, handler, slot)) {
+                    if (handler != null && !OneStore.isItsOwnSystem(sender, handler)) {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // Only Out is held to an Amount and a tier: a receiver takes what the send
                         // carries, up to its filter and its Keep.
                         int room = 0;
                         FilterRule taking = link.itemRule(probe, PadAction.IN);
+                        boolean perhapsAShelf = false;
                         if (taking.passes()) {
+                            if (OneStore.areOne(source, handler, slot) && OneStore.Shelves.mayBe(handler, slot, probe, taking)) {
+                                if (link.shelves().has(handler, slot, probe)) {
+                                    // No refusal of the item: the same one in another slot may have somewhere to go.
+                                    continue;
+                                }
+                                perhapsAShelf = true;
+                            }
                             room = Integer.MAX_VALUE;
                             int keep = link.keepUnder(taking);
                             if (keep > 0) {
@@ -234,7 +243,15 @@ public final class LinkTransfer {
                             if (offered <= 0) {
                                 continue;
                             }
-                            arrived = hand(sender, source, slot, probe, offered, link, handler, at(handler, taking));
+                            arrived = hand(sender, source, slot, probe, perhapsAShelf ? 1 : offered, link, handler, at(handler, taking));
+                            if (perhapsAShelf && arrived == 1) {
+                                if (link.shelves().takesBack(source, handler, slot, link.slotHint(), probe)) {
+                                    continue;
+                                }
+                                if (offered > 1) {
+                                    arrived += Math.max(0, hand(sender, source, slot, probe, offered - 1, link, handler, at(handler, taking)));
+                                }
+                            }
                             if (arrived != REFUSED) {
                                 turns.offered(due, arrived);
                             }
@@ -562,7 +579,7 @@ public final class LinkTransfer {
                 continue;
             }
             shown = true;
-            if (!(source instanceof SystemFluids) && heldEarlier(source, tank, held)) {
+            if (heldEarlier(source, tank, held)) {
                 continue;
             }
             int moved = sendFluid(sender, distribution, source,
@@ -620,7 +637,11 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
-            if (handler == null || OneStore.areOne(source, handler)) {
+            if (handler == null || OneStore.isItsOwnSystem(sender, handler)) {
+                continue;
+            }
+            boolean itself = OneStore.areOne(source, handler);
+            if (itself && handler.getTanks() < 2) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -637,6 +658,7 @@ public final class LinkTransfer {
             if (fits <= 0) {
                 continue;
             }
+            long[] before = itself ? OneStore.amounts(handler) : null;
             FluidStack taken = source.drain(available.copyWithAmount(fits), IFluidHandler.FluidAction.EXECUTE);
             if (taken.isEmpty()) {
                 // The source will not give what it showed; the next receiver would find the same.
@@ -649,6 +671,10 @@ public final class LinkTransfer {
                 int over = taken.getAmount() - accepted;
                 lost(over - source.fill(taken.copyWithAmount(over), IFluidHandler.FluidAction.EXECUTE),
                         BuiltInRegistries.FLUID.getKey(taken.getFluid()), handler);
+            }
+            if (itself && Arrays.equals(before, OneStore.amounts(handler))) {
+                // Out of a tank and into the same one: nothing was moved, and nothing is paid.
+                continue;
             }
             if (accepted > 0) {
                 budget -= accepted;
@@ -687,7 +713,7 @@ public final class LinkTransfer {
         long carried = 0;
         for (int tank = 0; tank < source.tanks() && budget > 0; tank++) {
             ResourceLocation chemical = source.chemicalIn(tank);
-            if (chemical == null || !(source instanceof SystemChemicals) && heldEarlier(source, tank, chemical)) {
+            if (chemical == null || heldEarlier(source, tank, chemical)) {
                 continue;
             }
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
@@ -738,7 +764,11 @@ public final class LinkTransfer {
         for (int index = turns.next(budget); index >= 0; index = turns.next(budget)) {
             PadFace receiver = receivers.get(index);
             ChemicalStore store = receiver.targetChemicals();
-            if (store == null || OneStore.areOne(source, store)) {
+            if (store == null || OneStore.isItsOwnSystem(sender, store)) {
+                continue;
+            }
+            boolean itself = OneStore.areOne(source, store);
+            if (itself && store.tanks() < 2) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.CHEMICAL);
@@ -751,6 +781,7 @@ public final class LinkTransfer {
             if (turns.took() > 0) {
                 left = Math.min(left, callsLeft(store.insert(chemical, Long.MAX_VALUE, true), calls, turns.took()));
             }
+            long[] before = itself ? OneStore.amounts(store) : null;
             long arrived = 0;
             for (int call = 0; call < calls && left > 0; call++) {
                 long accepted = handOver(source, store, chemical, left);
@@ -759,6 +790,9 @@ public final class LinkTransfer {
                 }
                 left -= accepted;
                 arrived += accepted;
+            }
+            if (itself && Arrays.equals(before, OneStore.amounts(store))) {
+                continue;
             }
             budget -= arrived;
             carried += arrived;

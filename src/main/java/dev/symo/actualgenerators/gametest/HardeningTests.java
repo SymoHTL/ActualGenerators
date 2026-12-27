@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.SystemStores;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
@@ -390,6 +391,7 @@ public final class HardeningTests {
         BlockPos large = MultiblockRigs.controllerPos(corner, 5);
         BlockPos small = new BlockPos(0, 3, 2);
         BlockPos shared = small.offset(2, 2, 0);
+        BlockPos alsoShared = shared.above();
         BlockPos[] owner = new BlockPos[1];
         helper.startSequence()
                 .thenExecute(() -> {
@@ -400,6 +402,7 @@ public final class HardeningTests {
                     MultiblockRigs.buildBox(helper, corner, furnace, 5, 7, 5, pos -> true);
                     helper.setBlock(small, furnace.defaultBlockState().setValue(MultiblockControllerBlock.FACING, Direction.WEST));
                     helper.setBlock(shared, ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NETHERITE).get());
+                    helper.setBlock(alsoShared, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.NETHERITE).get());
                 })
                 .thenExecuteAfter(20, () -> {
                     for (BlockPos controller : List.of(large, small)) {
@@ -411,6 +414,7 @@ public final class HardeningTests {
                 })
                 .thenExecuteAfter(5, () -> {
                     helper.assertValueEqual(ownerOf(helper, shared, large, small), owner[0], "the box the hatch works for once the other has looked at its walls");
+                    assertSaysTheHatchIsTaken(helper, owner[0], owner[0].equals(large) ? small : large);
                     var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
                     helper.setBlock(serves.getBlockPos().equals(helper.absolutePos(large)) ? large : small, Blocks.AIR);
                 })
@@ -418,8 +422,20 @@ public final class HardeningTests {
                     var serves = EnergyBalanceTests.at(helper, shared, HatchBlockEntity.class).controller();
                     helper.assertTrue(serves != null, "the hatch in the shared wall serves nobody since the other box is gone");
                     helper.assertTrue(serves.hatchEnergyBonus() > 0, "the box that has the hatch now is lent nothing by it");
+                    helper.assertValueEqual(serves.takenHatches(), 0, "hatches the box that is left calls taken");
+                    helper.assertTrue(serves.halt() != Halt.HATCH_TAKEN, "the box that is left says its hatch is taken");
                 })
                 .thenSucceed();
+    }
+
+    /** The player is shown that one multiblock does not work while the other has the hatch. */
+    private static void assertSaysTheHatchIsTaken(GameTestHelper helper, BlockPos owner, BlockPos other) {
+        var works = EnergyBalanceTests.at(helper, owner, MultiblockControllerBlockEntity.class);
+        var waits = EnergyBalanceTests.at(helper, other, MultiblockControllerBlockEntity.class);
+        helper.assertValueEqual(waits.takenHatches(), 2, "hatches in its wall that work for the other box, as the box without them counts them");
+        helper.assertValueEqual(waits.halt(), Halt.HATCH_TAKEN, "why the box without the hatches stands still");
+        helper.assertValueEqual(works.takenHatches(), 0, "the same of the box they work for");
+        helper.assertTrue(works.halt() != Halt.HATCH_TAKEN, "the box the hatches work for says they are taken");
     }
 
     /** Which of two standing boxes the hatch in their wall works for; that one is lent its buffer, and the other nothing. */

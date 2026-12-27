@@ -143,9 +143,9 @@ public final class SystemStoreCompatTests {
                 .thenSucceed();
     }
 
-    /** Out of the network by the filter's Allow entry, with nothing set to be stocked in the interface. */
+    /** Only what the interface is set to stock comes out, and nothing else a filter names. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
-    public static void aFilterTakesThingsOutOfAnAe2NetworkThroughAnInterfaceThatStocksNothing(GameTestHelper helper) {
+    public static void anAe2InterfaceGivesWhatItStocksAndNothingElseOfItsNetwork(GameTestHelper helper) {
         LogicPadTests.barrel(helper, SOURCE);
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         helper.startSequence()
@@ -163,17 +163,50 @@ public final class SystemStoreCompatTests {
                     topTier(helper, NEAR_PAD);
                     send(helper, TransferKind.ITEM);
                     turn(helper, TransferKind.ITEM);
+                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)),
+                            FilterContents.Entry.ofItem(new ItemStack(Items.DIAMOND)));
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0, "what comes out while no filter names anything");
-                    filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE) + count(helper, SOURCE, Items.DIAMOND), 0,
+                            "what comes out of an interface that stocks nothing");
+                    Object stocked = call("appeng.helpers.InterfaceLogicHost", helper.getBlockEntity(NEAR), "getConfig");
+                    call("appeng.util.ConfigInventory", stocked, "addFilter", Items.COBBLESTONE);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 192, "the cobblestone in the barrel"))
+                .thenWaitUntil(() -> helper.assertTrue(count(helper, SOURCE, Items.COBBLESTONE) >= 5, "the cobblestone the interface stocks, one at a time"))
                 .thenExecute(() -> {
-                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.COBBLESTONE), 0L, "the cobblestone in the network");
-                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIAMOND), 5L, "the diamonds the filter does not name");
+                    helper.assertValueEqual(count(helper, SOURCE, Items.DIAMOND), 0, "the diamonds it does not stock");
+                    helper.assertValueEqual(inTheNetwork(gridOf(helper, NEAR), Items.DIAMOND), 5L, "the diamonds in the network");
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
+                })
+                .thenSucceed();
+    }
+
+    /** A network that is full takes nothing, and nothing leaves the chest for it: neither lost nor lying in the interface. */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 600)
+    public static void aSendIntoAFullAe2NetworkStaysWhereItIs(GameTestHelper helper) {
+        fill(LogicPadTests.barrel(helper, SOURCE));
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    anAe2Network(helper, NEAR);
+                    LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
+                })
+                .thenIdle(5)
+                .thenExecute(() -> cell(helper, BESIDE, "ae2:item_storage_cell_1k"))
+                .thenIdle(80)
+                .thenExecute(() -> {
+                    Object grid = gridOf(helper, NEAR);
+                    long all = intoTheNetwork(grid, Items.COBBLESTONE, 1_000_000);
+                    helper.assertTrue(all > 0 && intoTheNetwork(grid, Items.COBBLESTONE, 1) == 0, "the rig: a cell that is full, of " + all);
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.ITEM);
+                })
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 192, "the cobblestone in the barrel");
+                    helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "cobblestone in the interface's own slots");
+                    helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "cobblestone on the floor");
                 })
                 .thenSucceed();
     }
@@ -208,10 +241,10 @@ public final class SystemStoreCompatTests {
                 .thenSucceed();
     }
 
-    /** A fluid both ways, with AE2. */
+    /** A fluid goes in, and stays: a filter that names it takes nothing out of the network. With AE2. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
-    public static void aFluidGoesIntoAnAe2NetworkAndComesOutByItsName(GameTestHelper helper) {
-        aFluidThereAndBack(helper, () -> {
+    public static void aFluidGoesIntoAnAe2NetworkAndStaysThere(GameTestHelper helper) {
+        aFluidStaysThere(helper, () -> {
             anAe2Network(helper, NEAR);
             helper.runAfterDelay(5, () -> cell(helper, BESIDE, "ae2:fluid_storage_cell_1k"));
         });
@@ -219,11 +252,11 @@ public final class SystemStoreCompatTests {
 
     /** And with Refined Storage. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
-    public static void aFluidGoesIntoARefinedStorageNetworkAndComesOutByItsName(GameTestHelper helper) {
-        aFluidThereAndBack(helper, () -> aRefinedStorageNetwork(helper, "refinedstorage:64b_fluid_storage_block"));
+    public static void aFluidGoesIntoARefinedStorageNetworkAndStaysThere(GameTestHelper helper) {
+        aFluidStaysThere(helper, () -> aRefinedStorageNetwork(helper, "refinedstorage:64b_fluid_storage_block"));
     }
 
-    private static void aFluidThereAndBack(GameTestHelper helper, Runnable network) {
+    private static void aFluidStaysThere(GameTestHelper helper, Runnable network) {
         Tanks tanks = behindAPad(helper, SOURCE, new Tanks(16_000, new FluidStack(Fluids.WATER, 3_000)));
         helper.startSequence()
                 .thenExecute(network)
@@ -236,22 +269,21 @@ public final class SystemStoreCompatTests {
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(tanks.total(), 0L, "the water left in the tank, in mB"))
                 .thenIdle(5)
-                .thenExecute(() -> turn(helper, TransferKind.FLUID))
-                .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(tanks.total(), 0L, "what comes out while no filter names anything, in mB");
                     filter(helper, NEAR_PAD, TransferKind.FLUID, FilterContents.Entry.ofFluid(new FluidStack(Fluids.WATER, 1_000)));
+                    turn(helper, TransferKind.FLUID);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(tanks.amountOf(Fluids.WATER), 3_000, "the water back in the tank, in mB"))
+                .thenIdle(60)
+                .thenExecute(() -> helper.assertValueEqual(tanks.total(), 0L, "what comes out of an interface that stocks none, in mB"))
                 .thenSucceed();
     }
 
     /**
-     * A chemical both ways with AE2, whose networks keep them once its add-on for Mekanism is there: out of one tank into
-     * the network's chemical cell, and out of the network into another tank as soon as a filter names it.
+     * A chemical with AE2, whose networks keep them once its add-on for Mekanism is there: out of a tank into the
+     * network's chemical cell, and there it stays, for the interface stocks none.
      */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
-    public static void aChemicalGoesIntoAnAe2NetworkAndComesOutByItsName(GameTestHelper helper) {
+    public static void aChemicalGoesIntoAnAe2NetworkAndStaysThere(GameTestHelper helper) {
         BlockPos abovePad = ABOVE.south();
         helper.startSequence()
                 .thenExecute(() -> {
@@ -279,15 +311,11 @@ public final class SystemStoreCompatTests {
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
                     face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
                     sends(helper, NEAR_PAD);
-                })
-                .thenIdle(60)
-                .thenExecute(() -> {
-                    helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN), 0L,
-                            "what comes out while no filter names anything, in mB");
                     filter(helper, NEAR_PAD, TransferKind.CHEMICAL, FilterContents.Entry.ofChemical(MekanismChemicalTests.HYDROGEN));
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN),
-                        MekanismChemicalTests.FILL, "the hydrogen in the other tank, in mB"))
+                .thenIdle(60)
+                .thenExecute(() -> helper.assertValueEqual(MekanismChemicalTests.held(helper, ABOVE, MekanismChemicalTests.HYDROGEN), 0L,
+                        "what comes out of an interface that stocks none, in mB"))
                 .thenSucceed();
     }
 
@@ -296,9 +324,9 @@ public final class SystemStoreCompatTests {
         face(helper, pad).link(ITEMS, TransferKind.CHEMICAL).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
     }
 
-    /** Refined Storage's Interface the same, both ways, with items. */
+    /** Refined Storage's Interface the same, with items. */
     @GameTest(templateNamespace = ActualGenerators.MODID, template = PLATFORM, timeoutTicks = 900)
-    public static void aRefinedStorageNetworkTakesASendAndGivesBackWhatAFilterNames(GameTestHelper helper) {
+    public static void aRefinedStorageNetworkTakesASendAndGivesOnlyWhatIsInStock(GameTestHelper helper) {
         Container barrel = LogicPadTests.barrel(helper, SOURCE);
         fill(barrel);
         barrel.setItem(3, new ItemStack(Items.DIAMOND, 5));
@@ -316,16 +344,13 @@ public final class SystemStoreCompatTests {
                     helper.assertValueEqual(held(helper, NEAR, Items.COBBLESTONE), 0L, "cobblestone in the interface's own slots, at any time");
                     helper.assertTrue(barrel.isEmpty(), "the barrel is emptied into the network");
                 })
-                .thenExecute(() -> turn(helper, TransferKind.ITEM))
-                .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertTrue(barrel.isEmpty(), "nothing comes out while no filter names anything");
                     filter(helper, NEAR_PAD, TransferKind.ITEM, FilterContents.Entry.ofItem(new ItemStack(Items.COBBLESTONE)));
+                    turn(helper, TransferKind.ITEM);
                 })
-                .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 192, "the cobblestone back in the barrel"))
-                .thenIdle(20)
+                .thenIdle(60)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, SOURCE, Items.DIAMOND), 0, "the diamonds the filter does not name");
+                    helper.assertTrue(barrel.isEmpty(), "nothing comes out of an interface that stocks nothing");
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
                 })
                 .thenSucceed();

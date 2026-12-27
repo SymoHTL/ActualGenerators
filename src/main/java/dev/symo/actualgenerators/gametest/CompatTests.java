@@ -2193,7 +2193,7 @@ public final class CompatTests {
     private static final List<Direction> PADDED = List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST,
             Direction.EAST, Direction.UP, Direction.DOWN);
     /** The provider's second door, on its top, for the infusing network. */
-    private static final BlockPos ABOVE_THE_PROVIDER = SOURCE.above();
+    static final BlockPos ABOVE_THE_PROVIDER = SOURCE.above();
 
     /**
      * Four Metallurgic Infusers fed by pads: an AE2 crafting network around a pattern provider that
@@ -2398,7 +2398,7 @@ public final class CompatTests {
      * pushes into everything beside it that takes items. The cell goes in as the drive's window
      * puts it in, into the drive's own inventory.
      */
-    private static void aCraftingNetworkAroundAProvider(GameTestHelper helper) {
+    static void aCraftingNetworkAroundAProvider(GameTestHelper helper) {
         BlockPos drive = SOURCE.north().west();
         place(helper, SOURCE, "ae2:pattern_provider", Direction.SOUTH);
         place(helper, SOURCE.north(), "ae2:creative_energy_cell", Direction.SOUTH);
@@ -3405,6 +3405,14 @@ public final class CompatTests {
     /** A fluid as AE2 lists it in a pattern. */
     static Object ae2Fluid(FluidStack fluid) {
         return make(AE2_STACK, call(AE2_FLUID_KEY, null, "of", fluid.getFluid()), (long) fluid.getAmount());
+    }
+
+    /** So many millibuckets of a chemical as AE2 has them with Applied Mekanistics. */
+    static Object ae2Chemical(GameTestHelper helper, ResourceLocation chemical, long amount) {
+        Object kind = call("appeng.api.stacks.AEKeyTypes", null, "get", ResourceLocation.parse("appmek:chemical"));
+        CompoundTag saved = new CompoundTag();
+        saved.putString("id", chemical.toString());
+        return make(AE2_STACK, call("appeng.api.stacks.AEKeyType", kind, "loadKeyFromTag", helper.getLevel().registryAccess(), saved), amount);
     }
 
     static List<Object> ae2Stacks(List<ItemStack> stacks) {

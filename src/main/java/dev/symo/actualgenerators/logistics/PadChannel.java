@@ -110,6 +110,8 @@ public class PadChannel {
     private @Nullable Receivers receivers;
     /** The slot of the block behind this pad that took the last item in, tried first for the next. Not saved. */
     private int slotHint;
+    /** What is known of the slots of that block, for a pad on the same block that sends here. Not saved. */
+    private OneStore.@Nullable Shelves shelves;
 
     PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
@@ -518,6 +520,18 @@ public class PadChannel {
     public long surplusAmount(ResourceLocation chemical, ChemicalStore source) {
         int keep = keepUnder(chemicalRule(chemical, PadAction.OUT));
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
+    }
+
+    /** The system the block behind this pad is a way into, or null. */
+    @Nullable SystemStore system() {
+        return pad.targetSystem();
+    }
+
+    OneStore.Shelves shelves() {
+        if (shelves == null) {
+            shelves = new OneStore.Shelves();
+        }
+        return shelves;
     }
 
     /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */

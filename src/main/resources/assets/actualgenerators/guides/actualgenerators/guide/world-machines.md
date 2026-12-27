@@ -111,7 +111,7 @@ It cuts what is ripe and sows it again in the same tick, with a seed out of the 
 - Melons and pumpkins are taken and the stem stays. The stem has to be in the box, and so has the fruit.
 - Sugar cane, cactus and bamboo are cut down to their lowest block.
 - **A tree comes down whole**, leaves and all, and the sapling that stood there is planted again, four
-  for a trunk of 2×2. Only the lowest log has to be in the box. A mangrove's is up to seven blocks above its sapling, and its roots stay. A tree has leaves that grew there:
+  for a trunk of 2×2. Only the lowest log has to be in the box. A mangrove's is up to seven blocks above its sapling, and its roots go with it. A tree has leaves that grew there:
   the wall of a log house is none, and a house that only touches the trunk stays. Logs of the same wood that
   touch the leaves look like branches: they go with the tree, and so do up to four logs on from them and what
   stands straight under or over those.

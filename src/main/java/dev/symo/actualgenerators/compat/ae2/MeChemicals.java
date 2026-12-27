@@ -35,6 +35,11 @@ final class MeChemicals {
         return kind.orElse(null);
     }
 
+    /** Whether a key is a chemical's; its id is the chemical's own then. */
+    static boolean isOne(AEKey key) {
+        return key.getType() == kind();
+    }
+
     /** The key of a chemical, or null for one the add-on does not know. */
     static @Nullable AEKey of(ResourceLocation chemical, HolderLookup.Provider registries) {
         AEKeyType type = kind();

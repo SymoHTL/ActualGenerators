@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.compat.StructurePorts;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.WholePush;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -56,7 +57,7 @@ public final class PatternPushTests {
     private static final String ARENA = "arena";
     private static final String FIELD = "field";
 
-    private static final BlockPos PUSHER = new BlockPos(1, 2, 1);
+    static final BlockPos PUSHER = new BlockPos(1, 2, 1);
     private static final BlockPos SOUTH_DOOR = PUSHER.south();
     private static final BlockPos TOP_DOOR = PUSHER.above();
     private static final List<BlockPos> FURNACES = List.of(new BlockPos(4, 2, 2), new BlockPos(6, 2, 2), new BlockPos(8, 2, 2));
@@ -154,7 +155,7 @@ public final class PatternPushTests {
         for (BlockPos furnace : FURNACES) {
             container(helper, furnace).setItem(INPUT, new ItemStack(Items.RAW_IRON, 63));
         }
-        helper.assertTrue(!door.pushWhole(List.of(new ItemStack(Items.RAW_IRON, 2)), List.of(), BOTH_DOORS, null),
+        helper.assertTrue(!door.pushWhole(new PatternParts(List.of(new ItemStack(Items.RAW_IRON, 2)), List.of(), List.of()), BOTH_DOORS, null),
                 "two irons that fit one to a furnace are refused: " + furnaces(helper));
         for (BlockPos furnace : FURNACES) {
             helper.assertValueEqual(container(helper, furnace).getItem(INPUT).getCount(), 63, "nothing went into " + furnace);
@@ -436,7 +437,7 @@ public final class PatternPushTests {
     }
 
     private static boolean pushAll(PadFace door, List<ItemStack> items, List<FluidStack> fluids) {
-        return door.pushWhole(items.stream().map(ItemStack::copy).toList(), fluids.stream().map(FluidStack::copy).toList(),
+        return door.pushWhole(new PatternParts(items.stream().map(ItemStack::copy).toList(), fluids.stream().map(FluidStack::copy).toList(), List.of()),
                 EnumSet.of(Direction.SOUTH), null);
     }
 
@@ -502,8 +503,33 @@ public final class PatternPushTests {
         helper.succeed();
     }
 
+    /**
+     * A block whose item slots and tanks are one object, as many mods' machines are, is asked for both by
+     * a blocking pusher: five millibuckets left of the pattern's fluid keep it waiting though its slots are empty.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aBlockingPusherSeesTheFluidOfABlockThatIsSlotsAndTanksInOne(GameTestHelper helper) {
+        BlockPos machine = new BlockPos(4, 2, 2);
+        ForeignInventories.Vat vat = ForeignInventories.install(helper, machine, new ForeignInventories.Vat(1,
+                new ForeignInventories.Tanks(4_000, new FluidStack(Fluids.WATER, 5)), 0, null));
+        mixedRig(helper, List.of(machine));
+        PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+        FluidStack water = new FluidStack(Fluids.WATER, 1_000);
+        helper.assertTrue(!pushMixed(door, busyWith(Items.RAW_IRON, Fluids.WATER), new ItemStack(Items.RAW_IRON), water),
+                "water of the pattern is left in the machine: the pusher waits");
+        helper.assertValueEqual(vat.inputs.total() + vat.count(Items.RAW_IRON), 5L, "and nothing of the pattern moved");
+        helper.assertTrue(pushMixed(door, busyWith(Items.RAW_IRON, Fluids.LAVA), new ItemStack(Items.RAW_IRON), water),
+                "water no pattern of the pusher names keeps nothing waiting");
+        helper.succeed();
+    }
+
     /** A barrel with the south door, and a pad on the south face of each machine, items and fluids on one network. */
     private static void mixedRig(GameTestHelper helper, List<BlockPos> machines) {
+        mixedRig(helper, machines, TransferKind.ITEM, TransferKind.FLUID);
+    }
+
+    /** The same for these kinds; returns the door. */
+    static PadFace mixedRig(GameTestHelper helper, List<BlockPos> machines, TransferKind... kinds) {
         helper.setBlock(PUSHER, Blocks.BARREL);
         LogicPadTests.pad(helper, SOUTH_DOOR, Direction.NORTH);
         List<PadFace> pads = new ArrayList<>();
@@ -511,8 +537,9 @@ public final class PatternPushTests {
             LogicPadTests.pad(helper, machine.south(), Direction.NORTH);
             pads.add(LogicPadTests.face(helper, machine.south(), Direction.NORTH));
         }
-        network(helper, LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH), pads, FIRST_INJECTOR,
-                TransferKind.ITEM, TransferKind.FLUID);
+        PadFace door = LogicPadTests.face(helper, SOUTH_DOOR, Direction.NORTH);
+        network(helper, door, pads, FIRST_INJECTOR, kinds);
+        return door;
     }
 
     private static boolean pushMixed(PadFace door, WholePush.@Nullable Busy busy, ItemStack item, FluidStack... fluids) {
@@ -520,7 +547,7 @@ public final class PatternPushTests {
         for (FluidStack fluid : fluids) {
             parts.add(fluid.copy());
         }
-        return door.pushWhole(List.of(item.copy()), parts, EnumSet.of(Direction.SOUTH), busy);
+        return door.pushWhole(new PatternParts(List.of(item.copy()), parts, List.of()), EnumSet.of(Direction.SOUTH), busy);
     }
 
     private static WholePush.Busy busyWith(Item item, Fluid fluid) {
@@ -567,7 +594,7 @@ public final class PatternPushTests {
     }
 
     private static boolean push(PadFace door, WholePush.Busy busy) {
-        return door.pushWhole(List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL)), List.of(), BOTH_DOORS, busy);
+        return door.pushWhole(new PatternParts(List.of(new ItemStack(Items.RAW_IRON), new ItemStack(Items.COAL)), List.of(), List.of()), BOTH_DOORS, busy);
     }
 
     /** The barrel and the three furnaces, a pad on each furnace's top and south face; returns the top pads, then the fuel pads. */

@@ -28,6 +28,7 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -117,16 +118,19 @@ public class ArcCutterItem extends ArcToolItem {
     }
 
     private static void fell(ServerLevel level, ServerPlayer player, ItemStack cutter, TreeFeller.Tree tree, BlockPos cut) {
+        List<BlockPos> wood = new ArrayList<>(tree.logsFromTheTop());
+        wood.addAll(TreeFeller.rootsOf(level, tree, GearStats.cutterMostLogs()));
         felling = true;
         try {
-            for (BlockPos pos : tree.logsFromTheTop()) {
+            for (BlockPos pos : wood) {
                 if (pos.equals(cut)) {
                     continue;
                 }
                 if (player.getMainHandItem() != cutter || !GearPower.canPay(player, cutter, GearStats.energyPerBlock())) {
                     return;
                 }
-                if (level.getBlockState(pos).is(BlockTags.LOGS) && level.mayInteract(player, pos)) {
+                BlockState state = level.getBlockState(pos);
+                if ((state.is(BlockTags.LOGS) || TreeFeller.isRoot(state)) && level.mayInteract(player, pos)) {
                     player.gameMode.destroyBlock(pos);
                 }
             }

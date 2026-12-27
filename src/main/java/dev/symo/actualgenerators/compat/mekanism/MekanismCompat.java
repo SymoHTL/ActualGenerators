@@ -119,6 +119,18 @@ public final class MekanismCompat implements Chemicals.Source {
         }
 
         @Override
+        public boolean isFor(int tank, ResourceLocation chemical) {
+            ChemicalStack stack = stackOf(chemical, 1);
+            return !stack.isEmpty() && handler.isValid(tank, stack);
+        }
+
+        @Override
+        public boolean takes(int tank, ResourceLocation chemical) {
+            ChemicalStack stack = stackOf(chemical, 1);
+            return !stack.isEmpty() && handler.insertChemical(tank, stack, Action.SIMULATE).isEmpty();
+        }
+
+        @Override
         public long insert(ResourceLocation chemical, long amount, boolean simulate) {
             ChemicalStack stack = stackOf(chemical, amount);
             return stack.isEmpty() ? 0 : amount - handler.insertChemical(stack, Action.get(!simulate)).getAmount();

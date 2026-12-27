@@ -310,6 +310,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.nothing_ripe", "Nothing is ripe");
         add("gui.actualgenerators.halt.no_target", "Nothing to strike");
         add("gui.actualgenerators.halt.pvp_off", "PvP is off");
+        add("gui.actualgenerators.halt.hatch_taken", "Hatch already in use");
         add("gui.actualgenerators.halt.filtered", "Filter keeps it in");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");
@@ -577,6 +578,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.tank", "%s / %s mB");
         add("gui.actualgenerators.hatch.lends", "Lends %s FE");
         add("jade.actualgenerators.hatch.auto", "auto");
+        add("jade.actualgenerators.hatch.serves", "Works for: %s");
         add("gui.actualgenerators.hatch.input", "input");
         add("gui.actualgenerators.hatch.output", "output");
         add("message.actualgenerators.wrench.on", "Auto %s on");
@@ -1178,6 +1180,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.structure", "%s box, %s items at a time");
         add("jade.actualgenerators.structure.one", "%s box, %s item at a time");
         add("jade.actualgenerators.structure.plain", "%s built");
+        add("jade.actualgenerators.taken", "%s hatches in its walls work for the other machine");
+        add("jade.actualgenerators.taken.one", "%s hatch in its walls works for the other machine");
         add("jade.actualgenerators.unformed", "Not formed");
 
         // JEI, likewise.

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.LinkTransfer;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
@@ -256,7 +257,7 @@ public final class EntangledTests {
         pad(helper, OTHER_PAD, Direction.NORTH);
         PadFace door = aDoorOverTo(helper, face(helper, onTop, Direction.DOWN), face(helper, OTHER_PAD));
         List<ItemStack> pattern = List.of(new ItemStack(Items.RAW_IRON, 2), new ItemStack(Items.COAL));
-        helper.assertTrue(door.pushWhole(pattern, List.of(), EnumSet.of(Direction.SOUTH), null), "the pattern goes in");
+        helper.assertTrue(door.pushWhole(new PatternParts(pattern, List.of(), List.of()), EnumSet.of(Direction.SOUTH), null), "the pattern goes in");
         helper.assertValueEqual(count(helper, APART, Items.RAW_IRON), 2, "raw iron in the furnace");
         helper.assertValueEqual(count(helper, APART, Items.COAL), 1, "coal in the furnace");
         helper.assertValueEqual(count(helper, SOURCE, Items.RAW_IRON) + count(helper, SOURCE, Items.COAL), 0, "come back to the pusher");

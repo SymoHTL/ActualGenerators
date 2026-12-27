@@ -24,7 +24,7 @@ public interface SystemStore {
     /** @return how many of it went in */
     long insert(ItemStack item, long count, boolean simulate);
 
-    /** @return how many of it came out */
+    /** For who pays out of the system, as a run of pads laid with a card does. @return how many of it came out */
     long extract(ItemStack item, long count, boolean simulate);
 
     /**
@@ -35,9 +35,6 @@ public interface SystemStore {
 
     /** @return how many millibuckets of it went in */
     long insert(FluidStack fluid, long amount, boolean simulate);
-
-    /** @return how many millibuckets of it came out */
-    long extract(FluidStack fluid, long amount, boolean simulate);
 
     /** How many millibuckets of exactly this fluid are in it, as {@link #held(ItemStack)}. */
     long held(FluidStack fluid);
@@ -52,11 +49,6 @@ public interface SystemStore {
 
     /** @return how many millibuckets of it went in */
     default long insertChemical(ResourceLocation chemical, long amount, boolean simulate) {
-        return 0;
-    }
-
-    /** @return how many millibuckets of it came out */
-    default long extractChemical(ResourceLocation chemical, long amount, boolean simulate) {
         return 0;
     }
 

@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
+import org.jetbrains.annotations.Nullable;
+
 import java.util.AbstractList;
 import java.util.List;
 import java.util.RandomAccess;
@@ -23,15 +25,21 @@ final class Receivers extends AbstractList<PadFace> implements RandomAccess {
     private final int[] starts;
     private final int[] ends;
     private final boolean oneRun;
+    /** The same list for what a block pushes into the pad: without the pads on that block. */
+    private final @Nullable Receivers forPushes;
 
-    /** @param priorities the priority of every face, in the faces' order, which is highest first */
-    Receivers(PadFace[] faces, int[] priorities) {
+    /**
+     * @param runs      a number for every face, in the faces' order: faces that stand side by side with the same one take turns
+     * @param forPushes null when it is this list
+     */
+    Receivers(PadFace[] faces, int[] runs, @Nullable Receivers forPushes) {
         this.faces = faces;
+        this.forPushes = forPushes;
         this.starts = new int[faces.length];
         this.ends = new int[faces.length];
         int start = 0;
         for (int index = 1; index <= faces.length; index++) {
-            if (index == faces.length || priorities[index] != priorities[start]) {
+            if (index == faces.length || runs[index] != runs[start]) {
                 for (int at = start; at < index; at++) {
                     starts[at] = start;
                     ends[at] = index;
@@ -40,6 +48,10 @@ final class Receivers extends AbstractList<PadFace> implements RandomAccess {
             }
         }
         this.oneRun = faces.length == 0 || ends[0] == faces.length;
+    }
+
+    Receivers forPushes() {
+        return forPushes == null ? this : forPushes;
     }
 
     @Override

@@ -767,30 +767,14 @@ public final class FilterContents {
         return found;
     }
 
-    /** Whether an Allow entry for Out names items at all: only then may a pad take from a whole system ({@link SystemStore}). */
+    /** Whether an Allow entry for Out names items at all: only then is a stock reading about a whole system ({@link SystemStore}). */
     public boolean namesItemsForOut() {
         return lookup(PadAction.OUT).allowsSome(TransferKind.ITEM);
-    }
-
-    public boolean namesFluidsForOut() {
-        return lookup(PadAction.OUT).allowsSome(TransferKind.FLUID);
-    }
-
-    public boolean namesChemicalsForOut() {
-        return lookup(PadAction.OUT).allowsSome(TransferKind.CHEMICAL);
     }
 
     /** Whether an item may leave because an Allow entry for Out names it, and not for want of one. */
     public boolean namesForOut(ItemStack stack) {
         return namesItemsForOut() && allowsItem(stack, PadAction.OUT);
-    }
-
-    public boolean namesForOut(FluidStack fluid) {
-        return namesFluidsForOut() && allowsFluid(fluid, PadAction.OUT);
-    }
-
-    public boolean namesForOut(ResourceLocation chemical) {
-        return namesChemicalsForOut() && allowsChemical(chemical, PadAction.OUT);
     }
 
     /** What all entries that count for this together say about an item. */

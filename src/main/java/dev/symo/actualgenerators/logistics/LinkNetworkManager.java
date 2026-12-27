@@ -1701,7 +1701,7 @@ public class LinkNetworkManager extends SavedData {
                     // promised, and a pass that comes early for it leaves it alone.
                     if (link.dueAt(time, network.woken)) {
                         link.sentAt(time);
-                        List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true);
+                        List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true, false);
                         if (!receivers.isEmpty()
                                 && LinkTransfer.run(kind, channel, distribution, sender, receivers, power,
                                         network.traffic)) {
@@ -1966,7 +1966,7 @@ public class LinkNetworkManager extends SavedData {
             return List.of();
         }
         followChunks(network);
-        return receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), !simulate);
+        return receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), !simulate, true);
     }
 
     /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
@@ -1992,9 +1992,11 @@ public class LinkNetworkManager extends SavedData {
      * the spreads that take turns read it through a view that turns every run of equal priority
      * for itself, so the kept order stays put and no pad is reached before one of a higher
      * priority ({@link Receivers}). Callers read the list and never change it.
+     *
+     * @param pushed whether the block behind the sender pushes it: what a block gives away does not come back to it
      */
     private List<PadFace> receiversFor(Network network, PadFace sender, int channel, TransferKind kind,
-                                        Distribution distribution, boolean advance) {
+                                        Distribution distribution, boolean advance, boolean pushed) {
         PadChannel link = sender.link(channel, kind);
         Receivers sorted = link.receivers();
         if (sorted == null) {
@@ -2002,6 +2004,7 @@ public class LinkNetworkManager extends SavedData {
             link.setReceivers(sorted);
             network.cachers.add(link);
         }
+        sorted = pushed ? sorted.forPushes() : sorted;
         if (!distribution.rotates() || sorted.size() < 2) {
             return sorted;
         }
@@ -2016,10 +2019,11 @@ public class LinkNetworkManager extends SavedData {
         return sorted.turned(turn);
     }
 
-    /** A receiver with the two numbers it is sorted by, computed once each rather than once per comparison. */
-    private record Ranked(PadFace face, int priority, double distance) {
+    /** A receiver with what it is sorted by, computed once each rather than once per comparison. */
+    private record Ranked(PadFace face, int priority, boolean own, double distance) {
         private static final Comparator<Ranked> ORDER = Comparator
                 .comparingInt((Ranked ranked) -> -ranked.priority())
+                .thenComparing(Ranked::own)
                 .thenComparingDouble(Ranked::distance);
     }
 
@@ -2027,23 +2031,35 @@ public class LinkNetworkManager extends SavedData {
         List<Ranked> ranked = new ArrayList<>(pads.size());
         for (PadFace face : pads) {
             PadChannel link = face.link(channel, kind);
-            if (face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()
-                    || sameTarget(sender, face)) {
+            if (face == sender || !link.insertEnabled() || !link.canRun(PadAction.IN) || !face.inReach()) {
                 continue;
             }
-            ranked.add(new Ranked(face, link.priority(), distanceBetween(sender, face)));
+            boolean own = sameTarget(sender, face);
+            // One block's energy is one number, and out of it into itself changes nothing.
+            if (!own || kind != TransferKind.ENERGY) {
+                ranked.add(new Ranked(face, link.priority(), own, distanceBetween(sender, face)));
+            }
         }
         ranked.sort(Ranked.ORDER);
-        PadFace[] faces = new PadFace[ranked.size()];
-        int[] priorities = new int[faces.length];
-        for (int index = 0; index < faces.length; index++) {
-            faces[index] = ranked.get(index).face();
-            priorities[index] = ranked.get(index).priority();
-        }
-        return new Receivers(faces, priorities);
+        List<Ranked> others = ranked.stream().filter(receiver -> !receiver.own()).toList();
+        return inRuns(ranked, others.size() == ranked.size() ? null : inRuns(others, null));
     }
 
-    /** Two pads pointing at one chest are not a route from that chest to itself. */
+    private static Receivers inRuns(List<Ranked> ranked, @Nullable Receivers forPushes) {
+        PadFace[] faces = new PadFace[ranked.size()];
+        int[] runs = new int[faces.length];
+        for (int index = 0; index < faces.length; index++) {
+            Ranked receiver = ranked.get(index);
+            faces[index] = receiver.face();
+            Ranked before = index == 0 ? receiver : ranked.get(index - 1);
+            boolean goesOn = receiver.priority() == before.priority() && receiver.own() == before.own();
+            runs[index] = index == 0 ? 0 : runs[index - 1] + (goesOn ? 0 : 1);
+        }
+        return new Receivers(faces, runs, forPushes);
+    }
+
+    /**
+     */
     private static boolean sameTarget(PadFace a, PadFace b) {
         return a.level() == b.level() && a.targetPos().equals(b.targetPos());
     }
