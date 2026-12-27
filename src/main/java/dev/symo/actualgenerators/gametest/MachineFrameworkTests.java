@@ -3551,9 +3551,14 @@ public final class MachineFrameworkTests {
             }
             // A block that opens nothing would be walked with the window of the one before it.
             player.closeContainer();
+            // With an empty hand: what the walk before this one left in it (a bucket, an upgrade) goes first at some blocks.
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             LogicPadTests.rightClick(helper, player, spot, false);
+            String name = entry.getId().getPath();
+            if (player.containerMenu == player.inventoryMenu && state.getMenuProvider(helper.getLevel(), helper.absolutePos(spot)) != null) {
+                throw new GameTestAssertException("the rig: a click on " + name + " does not open its window");
+            }
             if (player.containerMenu != player.inventoryMenu && entity != null) {
-                String name = entry.getId().getPath();
                 windows.add(name);
                 clicks += walk.in(entity, name);
             }
