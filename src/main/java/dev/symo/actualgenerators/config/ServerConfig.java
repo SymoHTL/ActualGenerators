@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.config;
 
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -165,6 +166,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue AREA_LOOK_AGAIN_TICKS;
     public static final ModConfigSpec.IntValue AREA_REFUSED_TICKS;
     public static final ModConfigSpec.IntValue AREA_COLLECT_TICKS;
+    public static final ModConfigSpec.IntValue AREA_MAX_WORK_PER_TICK;
+    public static final ModConfigSpec.IntValue AREA_MAX_WORK_OF_ALL;
 
     public static final ModConfigSpec.IntValue SHIFTER_ENERGY_TIER;
     public static final ModConfigSpec.IntValue SHIFTER_TICKS;
@@ -258,6 +261,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_TUNING_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_TUNING_GAIN;
     public static final ModConfigSpec.IntValue GEAR_CUTTER_MOST_LOGS;
+    public static final ModConfigSpec.IntValue GEAR_CUTTER_BLOCKS_PER_TICK;
     public static final ModConfigSpec.IntValue GEAR_CASTER_ENERGY;
     public static final ModConfigSpec.IntValue GEAR_CASTER_TICKS;
     public static final ModConfigSpec.IntValue GEAR_CASTER_JUMP_KEEPS;
@@ -575,8 +579,8 @@ public final class ServerConfig {
         BUILDER.comment(
                 "What a hatch of each grade is, one entry per tier: plain, iron, gold, diamond, netherite,",
                 "ultimate.",
-                "An item hatch has this many slots holding this many items each; a fluid hatch's tank holds",
-                "this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
+                "An item hatch has this many slots (18 at most, what its window has room for) holding this many",
+                "items each (8,192 at most); a fluid hatch's tank holds this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
                 "plain one nothing: the box is the grade and a hatch is a door). What is in the buffer",
                 "stays when a hatch goes, so a rebuild or a broken hatch loses nothing.");
         HATCH_ENERGY_CAPACITY = BUILDER.<Number>defineList("hatchEnergyCapacity",
@@ -945,6 +949,21 @@ public final class ServerConfig {
         BUILDER.comment("Ticks between two looks of an Arc Pylon for what its dead dropped while its slots were full.");
         AREA_COLLECT_TICKS = BUILDER.defineInRange("collectTicks", 20, 1, 1200);
 
+        BUILDER.comment(
+                "Places one machine may change in one tick, and mobs a pylon may strike, whatever its",
+                "upgrades; the rest of what it is at follows in the next ticks. A block taken, set or swapped,",
+                "a crop cut and sown, a sapling, a source drained and its hole filled: one place each. The best",
+                "upgrades come to 9 places a tick, 64 blocks of a tree or 72 mobs, so as shipped this only",
+                "spreads tall plants.",
+                "Lower it for a server that lags, raise it with the upgrades.");
+        AREA_MAX_WORK_PER_TICK = BUILDER.defineInRange("maxWorkPerTick", 128, 1, 65_536);
+
+        BUILDER.comment(
+                "The same for all of these machines on the server together. One machine gets no more of it than",
+                "its even share among those that had something to do in the tick before, and at least one block:",
+                "with more machines at work than this number they do more than it says.");
+        AREA_MAX_WORK_OF_ALL = BUILDER.defineInRange("maxWorkPerTickOfAll", 512, 1, 1_048_576);
+
         BUILDER.pop();
 
         BUILDER.push("block_shifter");
@@ -977,7 +996,9 @@ public final class ServerConfig {
         BUILDER.comment("Ticks one plant takes at base speed, a whole tree as much as a carrot.");
         HARVESTER_TICKS = BUILDER.defineInRange("ticksPerOperation", 10, 1, 72_000);
 
-        BUILDER.comment("Blocks of a tree that come down in one tick, so a large one is spread over several.");
+        BUILDER.comment(
+                "Blocks of a tree that come down in one tick, so a large one is spread over several. Never",
+                "more than maxWorkPerTick.");
         HARVESTER_TREE_BLOCKS_PER_TICK = BUILDER.defineInRange("treeBlocksPerTick", 64, 1, 4096);
 
         BUILDER.comment("Logs one tree may have. Of trees grown into each other it takes this many at a time.");
@@ -1273,6 +1294,10 @@ public final class ServerConfig {
         GEAR_CUTTER_MOST_LOGS = BUILDER.defineInRange("cutterMostLogs", 1024, 1, 4096);
 
         BUILDER.comment(
+                "Logs, roots and leaves that all falling trees together lose in one tick. A tree of no more falls at once.");
+        GEAR_CUTTER_BLOCKS_PER_TICK = BUILDER.defineInRange("cutterBlocksPerTick", 128, 1, 16_384);
+
+        BUILDER.comment(
                 "Damage the Arc Caster does to what it hits first.");
         GEAR_CASTER_DAMAGE = BUILDER.<Number>defineList("casterDamage",
                 List.of(8.0, 12.0, 16.0, 20.0, 26.0), entry -> entry instanceof Number);
@@ -1379,10 +1404,10 @@ public final class ServerConfig {
         BUILDER.comment(
                 "The wait between item sends a pad starts with, in ticks, per tier of the pad.",
                 "Fewer, bigger sends cost the server less than many small ones, so this is the",
-                "default; a player who needs a send every tick sets it in the pad's window.");
+                "default; a player who needs a send every tick sets it in the pad's window. 1 to 1,200.");
         LINK_TIER_ITEM_DELAY_TICKS = BUILDER.<Number>defineList("itemDelayTicks",
                 List.of(10, 5, 5, 5, 5, 5), entry -> entry instanceof Number);
-        BUILDER.comment("The wait between fluid and energy sends a pad starts with, in ticks, per tier of the pad.");
+        BUILDER.comment("The wait between fluid and energy sends a pad starts with, in ticks, per tier of the pad (1 to 1,200, as above).");
         LINK_TIER_DELAY_TICKS = BUILDER.<Number>defineList("delayTicks",
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
 
@@ -1429,6 +1454,9 @@ public final class ServerConfig {
         BUILDER.pop();
         SPEC = BUILDER.build();
     }
+
+    /** Three rows of six: what stands between a hatch's controller line and the player's inventory. */
+    public static final int MOST_HATCH_SLOTS = 18;
 
     private ServerConfig() {
     }
@@ -1521,7 +1549,7 @@ public final class ServerConfig {
      */
     public static int tierValue(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier, int[] fallback) {
         Number found = tierEntry(value, tier);
-        return found != null ? found.intValue() : fallback[Math.clamp(tier, 0, fallback.length - 1)];
+        return found != null ? whole(found) : fallback[Math.clamp(tier, 0, fallback.length - 1)];
     }
 
     public static double tierValue(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier, double[] fallback) {
@@ -1534,19 +1562,24 @@ public final class ServerConfig {
         return found != null ? found.longValue() : fallback[Math.clamp(tier, 0, fallback.length - 1)];
     }
 
+    /** A number of a list as an int: one too large for it is the largest there is, not a negative one. */
+    private static int whole(Number number) {
+        return Math.clamp(number.longValue(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
     /** FE an energy hatch of this grade lends the controller's buffer. */
     public static long hatchEnergyCapacity(MachineTier tier) {
         return Math.max(0, tierValue(HATCH_ENERGY_CAPACITY, tier.ordinal(), HATCH_ENERGY));
     }
 
-    /** Slots an item hatch of this grade has. */
+    /** Slots an item hatch of this grade has: no more than its window has room for. */
     public static int hatchItemSlots(MachineTier tier) {
-        return Math.max(1, tierValue(HATCH_ITEM_SLOTS, tier.ordinal(), HATCH_SLOTS));
+        return Math.clamp(tierValue(HATCH_ITEM_SLOTS, tier.ordinal(), HATCH_SLOTS), 1, MOST_HATCH_SLOTS);
     }
 
     /** Items every slot of an item hatch of this grade holds. */
     public static int hatchItemsPerSlot(MachineTier tier) {
-        return Math.max(1, tierValue(HATCH_ITEMS_PER_SLOT, tier.ordinal(), HATCH_PER_SLOT));
+        return Math.clamp(tierValue(HATCH_ITEMS_PER_SLOT, tier.ordinal(), HATCH_PER_SLOT), 1, MachineItemHandler.MOST_PER_SLOT);
     }
 
     /** Millibuckets a fluid hatch of this grade holds. */
@@ -1557,7 +1590,7 @@ public final class ServerConfig {
     /** A whole list of numbers as ints, falling back before the config has loaded. */
     public static List<Integer> listOr(ModConfigSpec.ConfigValue<List<? extends Number>> value, List<Integer> fallback) {
         try {
-            return value.get().stream().map(Number::intValue).toList();
+            return value.get().stream().map(ServerConfig::whole).toList();
         } catch (IllegalStateException notLoadedYet) {
             return fallback;
         }

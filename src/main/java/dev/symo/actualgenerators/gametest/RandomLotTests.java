@@ -121,7 +121,7 @@ public final class RandomLotTests {
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " machines went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
             helper.assertTrue(all.size() >= 7, "every machine that runs recipes in batches: " + all.size());
-            helper.assertTrue(made.values().stream().mapToInt(Integer::intValue).sum() > rounds, "they work: " + made);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || made.values().stream().mapToInt(Integer::intValue).sum() > rounds, "they work: " + made);
         }).thenSucceed();
     }
 
@@ -208,7 +208,8 @@ public final class RandomLotTests {
                     ? ((ChemicalPlantBlockEntity) standing).reaches(chemical.beam())
                     : ((BlastSmeltingRecipe) recipe).runsAt(standing instanceof CrudeBlastFurnaceBlockEntity ? CrudeBlastFurnaceBlockEntity.heat() : 2)).toList();
             for (int left = 1 + random.nextInt(3); left > 0; left--) {
-                recipes.add(runs.get(random.nextInt(runs.size())));
+                // With a config at its edge none may be in reach: then the machine is fed all the same, and runs nothing.
+                recipes.add(runs.isEmpty() ? known.get(random.nextInt(known.size())) : runs.get(random.nextInt(runs.size())));
             }
             for (var upgrade : List.of(ModItems.SPEED_UPGRADE, ModItems.STACK_UPGRADE, ModItems.OVERCLOCK_UPGRADE, ModItems.ENERGY_UPGRADE)) {
                 bag.add(upgrade.toStack(16));
@@ -609,17 +610,83 @@ public final class RandomLotTests {
             if (aTick && !held.done() && (before.done() || !same(before, held))) {
                 started(when, held);
             }
+            // At the top of a server's config a batch is begun and done in one tick, and no look meets it.
+            boolean atOnce = ConfigAtItsEdge.inUse() && aTick && !before.working() && !now.equals(expected) && isDoneAtOnce(now);
             if (wrong == null && !now.equals(expected)) {
                 fail(when + ": " + now.since(expected) + "; the batch was " + before + " and is " + held);
             }
             if (wrong == null && standing() instanceof LotMachineBlockEntity machine) {
                 long has = machine.energyStorage().stored();
-                if (aTick && (has > energy || has < energy && !before.working() && !held.working() && !(machine instanceof DrillingRigBlockEntity))) {
+                if (aTick && (has > energy || has < energy && !atOnce && !before.working() && !held.working() && !(machine instanceof DrillingRigBlockEntity))) {
                     fail(when + ": the FE went from " + energy + " to " + has + " with the batch " + before + " and then " + held);
                 }
                 energy = has;
             }
             before = held;
+        }
+
+        /** Whether what lies elsewhere now is a recipe's two sides, the same number of times; it is what is expected from here on. */
+        private boolean isDoneAtOnce(Tally now) {
+            for (LotRecipe recipe : known) {
+                int times = timesMade(recipe, now);
+                if (times <= 0) {
+                    continue;
+                }
+                Tally then = new Tally(expected);
+                recipe.results().forEach(stack -> add(then, stack, times));
+                recipe.fluidResults().forEach(fluid -> add(then, fluid, (long) fluid.getAmount() * times));
+                if (standing() instanceof CrudeBlastFurnaceBlockEntity) {
+                    then.add(BURN, -(long) CrudeBlastFurnaceBlockEntity.fuelTicksPerItem() * times);
+                }
+                for (SizedIngredient part : recipe.ingredients()) {
+                    takeWhatIsGone(then, now, List.of(part.ingredient().getItems()), (long) part.count() * times);
+                }
+                for (SizedFluidIngredient part : recipe.fluidIngredients()) {
+                    long left = (long) part.amount() * times;
+                    for (FluidStack fluid : part.getFluids()) {
+                        String what = "mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid());
+                        long gone = Math.clamp(then.many(what) - now.many(what), 0, left);
+                        then.add(what, -gone);
+                        left -= gone;
+                    }
+                }
+                if (then.equals(now)) {
+                    expected = then;
+                    operations += times;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void takeWhatIsGone(Tally then, Tally now, List<ItemStack> any, long many) {
+            long left = many;
+            for (ItemStack one : any) {
+                boolean fuel = CrudeBlastFurnaceBlockEntity.isFuel(one);
+                String what = fuel ? BURN : BuiltInRegistries.ITEM.getKey(one.getItem()).toString();
+                int each = fuel ? one.getBurnTime(null) : 1;
+                long gone = Math.clamp((then.many(what) - now.many(what)) / each, 0, left);
+                then.add(what, -gone * each);
+                left -= gone;
+            }
+        }
+
+        /** How often the recipe was made, by the first of its products there is more of than it takes itself. */
+        private int timesMade(LotRecipe recipe, Tally now) {
+            for (ItemStack made : recipe.results()) {
+                int net = made.getCount() - recipe.ingredients().stream().filter(part -> part.ingredient().test(made)).mapToInt(SizedIngredient::count).sum();
+                Tally one = new Tally();
+                add(one, made.copyWithCount(1), 1);
+                String what = CrudeBlastFurnaceBlockEntity.isFuel(made) ? BURN : BuiltInRegistries.ITEM.getKey(made.getItem()).toString();
+                if (net > 0) {
+                    return (int) ((now.many(what) - expected.many(what)) / (net * one.many(what)));
+                }
+            }
+            for (FluidStack made : recipe.fluidResults()) {
+                String what = "mB of " + BuiltInRegistries.FLUID.getKey(made.getFluid());
+                return (int) ((now.many(what) - expected.many(what)) / made.getAmount());
+            }
+            return 0;
         }
 
         /** The same batch still, further on. */

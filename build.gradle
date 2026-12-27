@@ -129,6 +129,8 @@ neoForge {
             }
             // How often each window and each network is played at random (gametest/RandomClickTests).
             systemProperty 'actualgenerators.rounds', providers.gradleProperty('rounds').getOrElse('1')
+            // The server config at the ends of what it allows (gametest/ConfigAtItsEdge): lowest, highest or a seed.
+            systemProperty 'actualgenerators.edges', providers.gradleProperty('edges').getOrElse('')
             // Every id a world keeps by name, checked by gametest/FrozenIdTests.
             systemProperty 'actualgenerators.frozenIds', file('frozen-ids.txt').absolutePath
             if (writeIds) {

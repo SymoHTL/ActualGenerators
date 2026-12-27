@@ -27,6 +27,8 @@ public final class OversizedStacks {
     /** NeoForge's own name for the number of slots. */
     private static final String KEY_SIZE = "Size";
     private static final int MOST_SLOTS = 256;
+    /** The most stacks a saved count stands for: a damaged one was 33 million of them on the floor when its block broke. */
+    public static final int MOST_STACKS = 1_024;
     private static final String KEY_ITEM = "Item";
     private static final String KEY_COUNT = "Count";
     /** The shape vanilla writes carries the item's own id inline. */
@@ -56,7 +58,7 @@ public final class OversizedStacks {
         }
         ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound(KEY_ITEM));
         if (!stack.isEmpty()) {
-            stack.setCount(Math.max(1, entry.getInt(KEY_COUNT)));
+            stack.setCount(Math.clamp(entry.getInt(KEY_COUNT), 1, MOST_STACKS * stack.getMaxStackSize()));
         }
         return stack;
     }

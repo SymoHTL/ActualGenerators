@@ -90,11 +90,6 @@ public abstract class HeldItemMenu extends AbstractContainerMenu {
         if (!(index < ownSlots ? moveItemStackTo(stack, ownSlots, slots.size(), true) : moveItemStackTo(stack, 0, ownSlots, false))) {
             return ItemStack.EMPTY;
         }
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        return original;
+        return BlockSlot.movedByAShiftClick(slot, stack, original);
     }
 }

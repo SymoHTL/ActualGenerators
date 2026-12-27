@@ -66,6 +66,15 @@ jobs:
       - name: GameTests without the optional mods
         run: ./gradlew runGameTestServer -Pbare
 
+      # The random tests on a server config with every number at the least it allows, at the most, and mixed by a seed:
+      # a loop without an end or a sum past what fits shows there and nowhere else (knowledge/config-at-its-edges.md).
+      - name: Random play on a config at its edges
+        timeout-minutes: 15
+        run: |
+          ./gradlew runGameTestServer -Pedges=lowest
+          ./gradlew runGameTestServer -Pedges=highest
+          ./gradlew runGameTestServer -Pedges=2
+
       - name: Upload jar
         uses: actions/upload-artifact@v4
         with:

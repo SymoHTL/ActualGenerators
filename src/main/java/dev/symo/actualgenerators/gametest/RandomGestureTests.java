@@ -100,7 +100,7 @@ public final class RandomGestureTests {
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " players went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
-            helper.assertTrue(did[0] > 30L * rounds && did[1] > 20L * rounds && did[3] > 10L * rounds,
+            helper.assertTrue(ConfigAtItsEdge.inUse() || did[0] > 30L * rounds && did[1] > 20L * rounds && did[3] > 10L * rounds,
                     "the players did something: " + did[0] + " laid, " + did[1] + " broken, " + did[3] + " windows in " + rounds + " rounds");
         }).thenSucceed();
     }

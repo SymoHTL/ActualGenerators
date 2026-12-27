@@ -98,6 +98,10 @@ public final class GearStats {
         return ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_MOST_LOGS, 1024);
     }
 
+    public static int cutterBlocksPerTick() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_BLOCKS_PER_TICK, 128);
+    }
+
     public static float casterDamage(int grade) {
         return (float) ServerConfig.tierValue(ServerConfig.GEAR_CASTER_DAMAGE, grade, CASTER_DAMAGE);
     }

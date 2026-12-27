@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.world.TreeFeller;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -19,7 +18,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -28,21 +26,14 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Axe and shears in one. A log of a tree that has its foot on earth and leaves of its own brings the
- * whole tree down ({@link TreeFeller}, the way the Harvester finds one); any other log is one log.
- *
- * <p>The logs go through the player's hands and are paid for one by one, from the top down, so a
- * crystal that runs dry leaves the trunk standing. The leaves go with the last log and drop what
- * they drop when they decay.
+ * whole tree down ({@link TreeFeller}, the way the Harvester finds one; {@link FallingTrees}, how it goes); any other log
+ * is one log.
  */
 public class ArcCutterItem extends ArcToolItem {
-    /** Set while a cutter takes the rest of a tree: those logs fell no trees of their own. Server thread only. */
-    private static boolean felling;
-
     /** As the game's shears. */
     private static final float SHEARS_ON_LEAVES = 15.0F;
     private static final float SHEARS_ON_WOOL = 5.0F;
@@ -88,12 +79,14 @@ public class ArcCutterItem extends ArcToolItem {
         if (!(miner instanceof ServerPlayer player) || !(level instanceof ServerLevel server) || GearPower.liveGrade(stack) < 0) {
             return true;
         }
-        TreeFeller.Tree tree = felling ? null : treeOf(server, player, pos, state);
+        TreeFeller.Tree tree = FallingTrees.isTaking() ? null : treeOf(server, player, pos, state);
         if (state.getDestroySpeed(level, pos) != 0 && !state.is(BlockTags.LEAVES)) {
             GearPower.pay(player, stack, GearStats.energyPerBlock());
         }
         if (tree != null) {
-            fell(server, player, stack, tree, pos);
+            FallingTrees.fell(server, player, tree, pos);
+        } else if (!FallingTrees.isTaking() && mayBeHalfATree(player, state)) {
+            FallingTrees.goOnWith(server, player, pos);
         }
         return true;
     }
@@ -104,8 +97,14 @@ public class ArcCutterItem extends ArcToolItem {
         ServerLevel level = player.serverLevel();
         TreeFeller.Tree tree = treeOf(level, player, pos, level.getBlockState(pos));
         if (tree != null) {
-            fell(level, player, cutter, tree, pos);
+            FallingTrees.fell(level, player, tree, pos);
+        } else if (mayBeHalfATree(player, level.getBlockState(pos))) {
+            FallingTrees.goOnWith(level, player, pos);
         }
+    }
+
+    private static boolean mayBeHalfATree(ServerPlayer player, BlockState state) {
+        return !player.isSecondaryUseActive() && (state.is(BlockTags.LOGS) || TreeFeller.isRoot(state));
     }
 
     /** The tree this log is of, or nothing: it is no tree's, or the player wants the one log. */
@@ -115,37 +114,6 @@ public class ArcCutterItem extends ArcToolItem {
         }
         TreeFeller.Tree tree = TreeFeller.treeAt(level, pos, GearStats.cutterMostLogs());
         return tree.isGrown() && tree.logs().contains(pos) ? tree : null;
-    }
-
-    private static void fell(ServerLevel level, ServerPlayer player, ItemStack cutter, TreeFeller.Tree tree, BlockPos cut) {
-        List<BlockPos> wood = new ArrayList<>(tree.logsFromTheTop());
-        wood.addAll(TreeFeller.rootsOf(level, tree, GearStats.cutterMostLogs()));
-        felling = true;
-        try {
-            for (BlockPos pos : wood) {
-                if (pos.equals(cut)) {
-                    continue;
-                }
-                if (player.getMainHandItem() != cutter || !GearPower.canPay(player, cutter, GearStats.energyPerBlock())) {
-                    return;
-                }
-                BlockState state = level.getBlockState(pos);
-                if ((state.is(BlockTags.LOGS) || TreeFeller.isRoot(state)) && level.mayInteract(player, pos)) {
-                    player.gameMode.destroyBlock(pos);
-                }
-            }
-        } finally {
-            felling = false;
-        }
-        for (BlockPos pos : tree.leaves()) {
-            BlockState leaf = level.getBlockState(pos);
-            if (leaf.is(BlockTags.LEAVES) && AsPlayer.breaking(level, player, pos, leaf) == AsPlayer.Break.MINE) {
-                if (!player.hasInfiniteMaterials()) {
-                    Block.dropResources(leaf, level, pos);
-                }
-                level.removeBlock(pos, false);
-            }
-        }
     }
 
     // ---- a click with it
