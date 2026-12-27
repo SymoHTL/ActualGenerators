@@ -2,11 +2,8 @@ package dev.symo.actualgenerators.bench;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.BenchStations;
-import dev.symo.actualgenerators.gametest.ShowroomMods;
-import dev.symo.actualgenerators.gametest.ShowroomPlants;
+import dev.symo.actualgenerators.gametest.ShowroomFactory;
 import dev.symo.actualgenerators.gametest.ShowroomStations;
-import dev.symo.actualgenerators.gametest.ShowroomStores;
-import dev.symo.actualgenerators.gametest.ShowroomWorld;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -55,9 +52,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -69,14 +68,13 @@ import java.util.concurrent.CompletableFuture;
  * chests and emptied into one through ONE pad network, every multiblock with a hatch of every
  * kind it takes ({@link ShowroomStations.Base}), and the Geothermal Tap in a room at the bottom
  * of the world on a chunk's heat pocket, its power on the same network
- * ({@link ShowroomStations.Tap}). South-east of the base the five plants run on its power
- * ({@link ShowroomPlants}), and west of it stand the machines that work an area ({@link ShowroomWorld});
- * east of it stand the three stores ({@link ShowroomStores}).
- * The gametest {@code theShowroomRunsOnItsOwn} builds the same five and
- * sees every machine of them work with nothing of ours helping. South of the base, the other
- * mods' rigs of the click list stand on the base's power and stock ({@link ShowroomMods}); the
- * {@code -Pcompat} gametest {@code theShowroomsModsRunOnTheirOwn} builds all three and also pulls
- * the Create rig's lever and runs both AE2 jobs.
+ * ({@link ShowroomStations.Tap}). Round the base stand the other sites, each on a place of its own
+ * ({@link ShowroomStations#sites}): the five plants, the machines that work an area, the three
+ * stores and the other mods' rigs on the base's power, and south of all of them the Factory
+ * ({@link ShowroomFactory}), a second base in five halls that feed each other, with a path to it.
+ * The gametest {@code theShowroomRunsOnItsOwn} builds the same sites and sees every machine work
+ * with nothing of ours helping; {@code theShowroomsModsRunOnTheirOwn} ({@code -Pcompat}) builds
+ * those that need other mods as well.
  *
  * <p>Everything is laid while the server starts, before the first tick and so before the client
  * joins, and every chunk the build changed is held loaded until the light engine has worked it
@@ -90,11 +88,12 @@ import java.util.concurrent.CompletableFuture;
  * without asking anybody, which is why it builds only in a level the client made for it that same
  * launch and marked ({@link #MARKER}); in any other world its command refuses.
  *
- * <p>Cost: nothing a tick of its own once the mods area is finished; the machines cost what they
- * cost in any base. Until then, a look a tick at whether its few chunks tick, which they do once
- * the player is in the world, and five ticks later its last step ({@link ShowroomMods#finish}).
- * Once a launch the ground is flattened (every column of the area cleared down to the floor) and
- * the room cut, a few seconds of the "loading" screen.
+ * <p>Cost: nothing a tick of its own once the sites that need other mods are finished; the machines
+ * cost what they cost in any base. Until then, a look a tick at whether the few chunks of each of
+ * the two tick, which they do once the player is in the world, and five ticks later its last step
+ * ({@link BenchStations.Station#finish}). Once a launch the ground is flattened (every column of the
+ * area cleared down to the floor, some 16,000 of them) and the tap's room cut, a few seconds of the
+ * "loading" screen.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class Showroom {
@@ -107,12 +106,7 @@ public final class Showroom {
 
     private static final String BASE = "base";
     private static final String TAP = "tap";
-    private static final String PLANTS = "plants";
-    private static final String WORLD = "world";
-    private static final String STORES = "stores";
-    private static final String MODS = "mods";
-    private static final List<String> PLACES = List.of(BASE, TAP, PLANTS, WORLD, STORES, MODS);
-    /** Ticks the mods area's chunks tick before its last step: the other mods' blocks have ticked once. */
+    /** Ticks the chunks of a site tick before its last step: the other mods' blocks have ticked once. */
     private static final int FINISH_AFTER = 5;
     /** From the spawn to the base's front. */
     private static final int FRONT = 10;
@@ -121,6 +115,8 @@ public final class Showroom {
     /** Flattened ground round the base, and the ring beyond it where no fluid is left standing. */
     private static final int BORDER = 6;
     private static final int RING = 3;
+    /** One stone of the path in so many is a lamp. */
+    private static final int PATH_LAMPS = 11;
     /** Solid soil kept under the floor. */
     private static final int SOIL = 4;
     /** The floor never lies higher than this above the sea, whatever the ground at the spawn. */
@@ -142,10 +138,8 @@ public final class Showroom {
     /** Said to the first player who joins: what stands, where, and what could not be built. */
     private static final List<String> NEWS = new ArrayList<>();
     private static @Nullable Place landing;
-    /** The mods area, built and waiting for its last step; its chunks, and the ticks still to wait. */
-    private static @Nullable ShowroomMods unfinished;
-    private static List<ChunkPos> unfinishedChunks = List.of();
-    private static int finishIn;
+    /** The sites of other mods' blocks, built and waiting for their last step. */
+    private static final List<Unfinished> UNFINISHED = new ArrayList<>();
 
     private Showroom() {
     }
@@ -164,8 +158,52 @@ public final class Showroom {
             return new Area(Math.min(minX, x), Math.min(minZ, z), Math.max(maxX, x), Math.max(maxZ, z));
         }
 
+        Area moved(int x, int z) {
+            return new Area(minX + x, minZ + z, maxX + x, maxZ + z);
+        }
+
         boolean holds(int x, int z) {
             return x >= minX && x <= maxX && z >= minZ && z <= maxZ;
+        }
+
+        boolean meets(Area other) {
+            return minX <= other.maxX && maxX >= other.minX && minZ <= other.maxZ && maxZ >= other.minZ;
+        }
+    }
+
+    /** The path's legs, from the base's corner: along its front, between it and the stores, between the mods area and the plants. */
+    private static final List<Area> PATH = List.of(new Area(20, -5, 42, -4), new Area(41, -3, 42, 22), new Area(28, 21, 40, 22),
+            new Area(28, 23, 30, 61));
+
+    /** A site waiting for its last step: its chunks, and the ticks they still have to tick. */
+    private static final class Unfinished {
+        private final ShowroomStations.Site site;
+        private final List<ChunkPos> chunks;
+        private int in = FINISH_AFTER;
+
+        private Unfinished(ShowroomStations.Site site, List<ChunkPos> chunks) {
+            this.site = site;
+            this.chunks = chunks;
+        }
+
+        /** Counts a tick of its chunks; whether it is done with, for better or worse. */
+        private boolean tick(MinecraftServer server) {
+            if (BenchStations.notTicking(server.overworld(), chunks) != null) {
+                in = FINISH_AFTER;
+                return false;
+            }
+            if (--in > 0) {
+                return false;
+            }
+            try {
+                site.station().finish();
+                LOGGER.info("[showroom] finished: {}", site.name());
+            } catch (RuntimeException thrown) {
+                LOGGER.error("[showroom] NOT_RUN {} could not be finished", site.name(), thrown);
+                server.getPlayerList().broadcastSystemMessage(Component.literal(
+                        "showroom: " + site.name() + " could not be finished: " + thrown.getMessage()), false);
+            }
+            return true;
         }
     }
 
@@ -210,7 +248,7 @@ public final class Showroom {
         event.getDispatcher().register(Commands.literal("showroom")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("go").then(Commands.argument("place", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(PLACES, builder))
+                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(places(), builder))
                         .executes(context -> go(context, StringArgumentType.getString(context, "place"))))));
     }
 
@@ -246,7 +284,16 @@ public final class Showroom {
             return;
         }
         fresh = false;
-        build(event.getServer());
+        ServerLevel level = event.getServer().overworld();
+        BlockPos spawn = level.getSharedSpawnPos();
+        level.setDefaultSpawnPos(new BlockPos(spawn.getX(), build(level, spawn).floor() + 1, spawn.getZ()), 0);
+    }
+
+    /** The build as a launch does it, for the gametest that wants every site to stand; the test takes the stations down again. */
+    public static Laid lay(ServerLevel level, BlockPos spawn) {
+        Laid laid = build(level, spawn);
+        forget();
+        return laid;
     }
 
     @SubscribeEvent
@@ -268,35 +315,16 @@ public final class Showroom {
         }
     }
 
-    /** The mods area's last step, once its chunks tick: then nothing more is looked at. */
+    /** The last step of the sites that wait for it, once their chunks tick: then nothing more is looked at. */
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
-        ShowroomMods mods = unfinished;
-        if (!ON || mods == null) {
-            return;
-        }
-        if (BenchStations.notTicking(event.getServer().overworld(), unfinishedChunks) != null) {
-            finishIn = FINISH_AFTER;
-            return;
-        }
-        if (--finishIn > 0) {
-            return;
-        }
-        unfinished = null;
-        unfinishedChunks = List.of();
-        try {
-            mods.finish();
-            LOGGER.info("[showroom] the mods area is finished");
-        } catch (RuntimeException thrown) {
-            LOGGER.error("[showroom] NOT_RUN the mods area could not be finished", thrown);
-            event.getServer().getPlayerList().broadcastSystemMessage(
-                    Component.literal("showroom: the mods area could not be finished: " + thrown.getMessage()), false);
+        if (ON && !UNFINISHED.isEmpty()) {
+            UNFINISHED.removeIf(waiting -> waiting.tick(event.getServer()));
         }
     }
 
     private static void forget() {
-        unfinished = null;
-        unfinishedChunks = List.of();
+        UNFINISHED.clear();
         ours = false;
         fresh = false;
         markerFile = null;
@@ -306,35 +334,32 @@ public final class Showroom {
 
     // ------------------------------------------------------------------ the build
 
+    /** What a build laid, what of it does not stand and why, and the y of the ground it was laid on. */
+    public record Laid(ShowroomStations.Base base, ShowroomStations.Tap tap, List<ShowroomStations.Site> sites,
+                       List<String> missing, int floor) {
+    }
+
     /**
      * Flattens the ground south of the spawn and builds the base on it, finds the nearest chunk
      * with a heat pocket, cuts the tap's room at the bottom of the world in it, builds the tap and
-     * a ladder up to the ground, and builds the mods area south of the base.
+     * a ladder up to the ground, then every other site and the path to the Factory.
      */
-    private static void build(MinecraftServer server) {
-        ServerLevel level = server.overworld();
+    private static Laid build(ServerLevel level, BlockPos spawn) {
         long started = System.nanoTime();
         ShowroomStations.Base base = new ShowroomStations.Base();
         ShowroomStations.Tap tap = new ShowroomStations.Tap(base);
-        BlockPos spawn = level.getSharedSpawnPos();
+        List<ShowroomStations.Site> sites = ShowroomStations.sites(base, new ShowroomFactory());
         Vec3i baseSize = base.claim();
         int left = spawn.getX() - baseSize.getX() / 2;
         int front = spawn.getZ() + FRONT;
-        Area baseArea = Area.of(new BlockPos(left, 0, front), baseSize);
-        ShowroomPlants plants = new ShowroomPlants(base);
-        Area plantsArea = Area.of(ShowroomPlants.originBeside(new BlockPos(left, 0, front), baseSize), plants.claim());
-        ShowroomMods mods = new ShowroomMods(base);
-        String modsMissing = mods.unavailable();
-        Area modsArea = Area.of(ShowroomMods.originBeside(new BlockPos(left, 0, front), baseSize), mods.claim());
-        ShowroomWorld world = new ShowroomWorld(base);
-        Area worldArea = Area.of(ShowroomWorld.originBeside(new BlockPos(left, 0, front)), world.claim());
-        ShowroomStores stores = new ShowroomStores(base);
-        Area storesArea = Area.of(ShowroomStores.originBeside(new BlockPos(left, 0, front), baseSize), stores.claim());
-        Area withPlants = baseArea.with(plantsArea.minX(), plantsArea.minZ()).with(plantsArea.maxX(), plantsArea.maxZ())
-                .with(worldArea.minX(), worldArea.minZ()).with(worldArea.maxX(), worldArea.maxZ())
-                .with(storesArea.minX(), storesArea.minZ()).with(storesArea.maxX(), storesArea.maxZ());
-        Area built = modsMissing != null ? withPlants
-                : withPlants.with(modsArea.minX(), modsArea.minZ()).with(modsArea.maxX(), modsArea.maxZ());
+        BlockPos baseColumn = new BlockPos(left, 0, front);
+        Area built = Area.of(baseColumn, baseSize);
+        for (ShowroomStations.Site site : sites) {
+            if (site.station().unavailable() == null) {
+                Area area = areaOf(site, baseColumn);
+                built = built.with(area.minX(), area.minZ()).with(area.maxX(), area.maxZ());
+            }
+        }
 
         int bottom = level.getMinBuildHeight() + 3;
         ChunkPos pocket = pocket(level, built, spawn);
@@ -349,11 +374,11 @@ public final class Showroom {
         load(level, ground.grown(RING));
         int floor = measure(level, ground);
         long changed = flatten(level, ground, floor);
-        level.setDefaultSpawnPos(new BlockPos(spawn.getX(), floor + 1, spawn.getZ()), 0);
         landing = new Place(spawn.getX() + 0.5, floor + 1, spawn.getZ() + 0.5, 0, 15, false);
 
         Properties places = new Properties();
         BlockPos baseOrigin = new BlockPos(left, floor - 1, front);
+        List<String> missing = new ArrayList<>(crossings(base, sites, baseOrigin));
         try {
             base.build(level, baseOrigin);
             BlockPos view = baseOrigin.offset(base.viewpoint());
@@ -363,11 +388,13 @@ public final class Showroom {
         } catch (RuntimeException thrown) {
             LOGGER.error("[showroom] NOT_RUN the base could not be built", thrown);
             NEWS.add("showroom: the base could not be built: " + thrown.getMessage());
+            missing.add("the base: " + thrown.getMessage());
         }
 
         if (tapOrigin == null) {
             LOGGER.error("[showroom] NOT_RUN no chunk within {} of the base has a heat pocket: no Geothermal Tap", SEARCH);
             NEWS.add("showroom: no chunk near the base has a heat pocket, so the Geothermal Tap is not built.");
+            missing.add("the Geothermal Tap: no heat pocket");
         } else if (base.network() == null) {
             NEWS.add("showroom: the Geothermal Tap is not built either: it sends its power to the base's network.");
         } else {
@@ -386,82 +413,98 @@ public final class Showroom {
             } catch (RuntimeException thrown) {
                 LOGGER.error("[showroom] NOT_RUN the Geothermal Tap could not be built", thrown);
                 NEWS.add("showroom: the Geothermal Tap could not be built: " + thrown.getMessage());
+                missing.add("the Geothermal Tap: " + thrown.getMessage());
             }
         }
-        if (base.network() == null) {
-            NEWS.add("showroom: the plants are not built either: they run on the base's power.");
-        } else {
-            BlockPos plantsOrigin = ShowroomPlants.originBeside(baseOrigin, baseSize);
-            try {
-                plants.build(level, plantsOrigin);
-                BlockPos view = plantsOrigin.offset(plants.viewpoint());
-                places.setProperty(PLANTS, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 180, 30, true).write());
-                NEWS.add("showroom: the five plants stand south-east of the base, the Growth Chamber, the Drilling Rig and the"
-                        + " Particle Collider among them (/showroom go plants).");
-            } catch (RuntimeException thrown) {
-                LOGGER.error("[showroom] NOT_RUN the plants could not be built", thrown);
-                NEWS.add("showroom: the plants could not be built: " + thrown.getMessage());
+        List<String> notBuilt = new ArrayList<>();
+        for (ShowroomStations.Site site : sites) {
+            String why = base.network() == null ? "it needs the base" : site.station().unavailable();
+            if (why == null) {
+                why = put(level, site, baseOrigin, places);
+            }
+            if (why != null) {
+                LOGGER.error("[showroom] NOT_RUN {} is not built: {}", site.name(), why);
+                NEWS.add("showroom: " + site.name() + " could not be built: " + why);
+                notBuilt.add(site.place());
+                missing.add(site.name() + ": " + why);
             }
         }
-        if (base.network() == null) {
-            NEWS.add("showroom: the machines that work an area are not built either: they stand on the base's network.");
-        } else {
-            BlockPos worldOrigin = ShowroomWorld.originBeside(baseOrigin);
-            try {
-                world.build(level, worldOrigin);
-                BlockPos view = worldOrigin.offset(world.viewpoint());
-                places.setProperty(WORLD, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0, 30, true).write());
-                NEWS.add("showroom: the Block Shifter, the Harvester and the Arc Pylon stand west of the base (/showroom go world);"
-                        + " the Pump is among the plants.");
-            } catch (RuntimeException thrown) {
-                LOGGER.error("[showroom] NOT_RUN the machines that work an area could not be built", thrown);
-                NEWS.add("showroom: the machines that work an area could not be built: " + thrown.getMessage());
-            }
-        }
-        if (base.network() == null) {
-            NEWS.add("showroom: the stores are not built either: they stand on the base's network.");
-        } else {
-            BlockPos storesOrigin = ShowroomStores.originBeside(baseOrigin, baseSize);
-            try {
-                stores.build(level, storesOrigin);
-                BlockPos view = storesOrigin.offset(stores.viewpoint());
-                places.setProperty(STORES, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0, 30, true).write());
-                NEWS.add("showroom: the Flux Vault, the Stratum Tank and the Depot stand east of the base (/showroom go stores).");
-            } catch (RuntimeException thrown) {
-                LOGGER.error("[showroom] NOT_RUN the stores could not be built", thrown);
-                NEWS.add("showroom: the stores could not be built: " + thrown.getMessage());
-            }
-        }
-        if (modsMissing != null) {
-            LOGGER.error("[showroom] NOT_RUN the mods area {}", modsMissing);
-            NEWS.add("showroom: the other mods' rigs are not built: the area " + modsMissing + ".");
-        } else if (base.network() == null) {
-            NEWS.add("showroom: the other mods' rigs are not built either: they run on the base's network.");
-        } else {
-            BlockPos modsOrigin = ShowroomMods.originBeside(baseOrigin, baseSize);
-            try {
-                mods.build(level, modsOrigin);
-                BlockPos view = modsOrigin.offset(mods.viewpoint());
-                places.setProperty(MODS, new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 180, 30, true).write());
-                unfinished = mods;
-                unfinishedChunks = List.copyOf(chunks(modsArea));
-                finishIn = FINISH_AFTER;
-                NEWS.add("showroom: the other mods' rigs stand south of the base, on its power and stock"
-                        + " (/showroom go mods); a sign at each says what to look at.");
-            } catch (RuntimeException thrown) {
-                LOGGER.error("[showroom] NOT_RUN the mods area could not be built", thrown);
-                NEWS.add("showroom: the other mods' rigs could not be built: " + thrown.getMessage());
-            }
-        }
+        path(level, baseOrigin);
+        NEWS.add("showroom: the Factory south of everything is a whole base in five halls that feed each other; follow the grey"
+                + " path, or /showroom go warehouse, ore, farm, workshop or power.");
         if (markerFile != null) {
             write(markerFile, places);
         }
         holdUntilLit(level, changedChunks, started);
-        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, plants {}, world machines {}, stores {}, mods area {}; floor y {}, {} blocks of ground changed; {} ms",
+        LOGGER.info("[showroom] built: base {} at {}, tap {} at {}, {} of {} other sites{}; floor y {}, {} blocks of ground changed; {} ms",
                 base.standing() ? "standing" : "NOT standing", baseOrigin.toShortString(),
                 tap.standing() ? "standing" : "NOT standing", tapOrigin == null ? "-" : tapOrigin.toShortString(),
-                plants.standing() ? "standing" : "NOT standing", world.standing() ? "standing" : "NOT standing",
-                stores.standing() ? "standing" : "NOT standing", mods.standing() ? "standing" : "NOT standing", floor, changed, (System.nanoTime() - started) / 1_000_000);
+                sites.size() - notBuilt.size(), sites.size(), notBuilt.isEmpty() ? "" : ", NOT standing: " + String.join(", ", notBuilt),
+                floor, changed, (System.nanoTime() - started) / 1_000_000);
+        return new Laid(base, tap, sites, missing, floor);
+    }
+
+    /** Every two sites that want one column, and every stone of the path that would lie in a site. */
+    private static List<String> crossings(ShowroomStations.Base base, List<ShowroomStations.Site> sites, BlockPos baseOrigin) {
+        Map<String, Area> areas = new LinkedHashMap<>();
+        areas.put("the base", Area.of(baseOrigin, base.claim()));
+        sites.forEach(site -> areas.put(site.name(), areaOf(site, baseOrigin)));
+        List<String> crossings = new ArrayList<>();
+        List<String> names = List.copyOf(areas.keySet());
+        for (int one = 0; one < names.size(); one++) {
+            Area area = areas.get(names.get(one));
+            for (String other : names.subList(one + 1, names.size())) {
+                if (area.meets(areas.get(other))) {
+                    crossings.add(names.get(one) + " and " + other + " stand on one piece of ground");
+                }
+            }
+            if (PATH.stream().anyMatch(leg -> leg.moved(baseOrigin.getX(), baseOrigin.getZ()).meets(area))) {
+                crossings.add("the path runs through " + names.get(one));
+            }
+        }
+        crossings.forEach(crossing -> LOGGER.error("[showroom] {}", crossing));
+        return crossings;
+    }
+
+    private static Area areaOf(ShowroomStations.Site site, BlockPos baseOrigin) {
+        return Area.of(site.beside().apply(baseOrigin), site.station().claim());
+    }
+
+    /** Builds a site, says so and keeps its place for the command; hands back why it could not be built, or null. */
+    private static @Nullable String put(ServerLevel level, ShowroomStations.Site site, BlockPos baseOrigin, Properties places) {
+        BlockPos origin = site.beside().apply(baseOrigin);
+        try {
+            site.station().build(level, origin);
+        } catch (RuntimeException thrown) {
+            LOGGER.error("[showroom] {} threw", site.name(), thrown);
+            return thrown.getMessage();
+        }
+        BlockPos view = origin.offset(site.station().viewpoint());
+        places.setProperty(site.place(), new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, site.yaw(), 30, true).write());
+        if (site.news() != null) {
+            NEWS.add("showroom: " + site.news() + " (/showroom go " + site.place() + ").");
+        }
+        if (site.amongMods()) {
+            UNFINISHED.add(new Unfinished(site, List.copyOf(chunks(areaOf(site, baseOrigin)))));
+        }
+        return null;
+    }
+
+    /**
+     * From where the player lands along the base's front, between the base and the stores, and between
+     * the mods area and the plants to the Factory's first street; a sign where it begins.
+     */
+    private static void path(ServerLevel level, BlockPos baseOrigin) {
+        int stone = 0;
+        for (Area leg : PATH) {
+            for (int x = leg.minX(); x <= leg.maxX(); x++) {
+                for (int z = leg.minZ(); z <= leg.maxZ(); z++) {
+                    level.setBlock(baseOrigin.offset(x, 1, z), (stone++ % PATH_LAMPS == 0 ? Blocks.SEA_LANTERN
+                            : Blocks.POLISHED_ANDESITE).defaultBlockState(), QUIET);
+                }
+            }
+        }
+        ShowroomStations.sign(level, baseOrigin.offset(20, 2, -3), 8, "The Factory:", "a whole base", "where all works", "together. Follow");
     }
 
     /**
@@ -655,6 +698,11 @@ public final class Showroom {
 
     // ------------------------------------------------------------------ the command
 
+    /** The places there are in this world, as the build wrote them down. */
+    private static List<String> places() {
+        return markerFile == null ? List.of() : read(markerFile).stringPropertyNames().stream().sorted().toList();
+    }
+
     private static int go(CommandContext<CommandSourceStack> context, String name) throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
         ServerPlayer player = source.getPlayerOrException();
@@ -665,7 +713,7 @@ public final class Showroom {
         Place place = Place.read(read(markerFile).getProperty(name));
         if (place == null) {
             source.sendFailure(Component.literal("showroom: there is no " + name + " in this world; "
-                    + String.join(" or ", PLACES)));
+                    + String.join(" or ", places())));
             return 0;
         }
         place.put(player, source.getServer().overworld());

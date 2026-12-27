@@ -1,10 +1,14 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.bench.Showroom;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.List;
 
 /**
  * The gate of the bench world's stations ({@link BenchStations}): each is built once on this
@@ -118,11 +122,31 @@ public final class BenchStationTests {
      * hatch of every kind it takes, steel, aluminium, oxidised copper and stripped books in the
      * product chest, every generator drawn from, every redstone hatch's lamp lit; and the five plants
      * on its power, a product of each that hands one on in their chest. The collider is the slowest:
-     * its beam climbs for a minute first.
+     * its beam climbs for a minute first. Then the Factory's four halls that need no other mod, their
+     * gold followed from the chest to the ingots in the Depot, and the lever of their Tesla Array.
      */
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 4000)
     public static void theShowroomRunsOnItsOwn(GameTestHelper helper) {
         ShowroomStations.prove(helper);
+    }
+
+    /**
+     * The showroom laid as a launch lays it, in one go round one spawn: the ground flattened, the
+     * tap's room cut, every site built, none of them on another or in the way of the path. What a
+     * site does once it stands is the test above; the deletion of the last level and the light on
+     * a client's screen are nobody's. A site of other mods' blocks may be missing where they are.
+     */
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH)
+    public static void theShowroomIsLaidWhole(GameTestHelper helper) {
+        Showroom.Laid laid = Showroom.lay(helper.getLevel(), new BlockPos((BenchStations.all().size() + 6) * BenchStations.FAR_STEP,
+                helper.absolutePos(BlockPos.ZERO).getY(), BenchStations.FAR_Z));
+        laid.sites().reversed().forEach(site -> site.station().remove());
+        laid.tap().remove();
+        laid.base().remove();
+        List<String> allowed = laid.sites().stream().filter(site -> site.station().unavailable() != null)
+                .map(site -> site.name() + ": " + site.station().unavailable()).toList();
+        helper.assertValueEqual(laid.missing(), allowed, "what of the showroom does not stand");
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH)
