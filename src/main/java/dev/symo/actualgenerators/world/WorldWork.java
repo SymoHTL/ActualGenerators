@@ -37,12 +37,12 @@ public final class WorldWork {
     /**
      * @param one  the most for one machine
      * @param all  the most for all of them
-     * @param asked how many had something to do in the tick before
+     * @param asked how many had something to do in the tick before: what each of them wanted is not known
      * @param left what this tick still has: more of them than in the tick before may ask
      */
     public static int shareOf(int one, int all, int asked, int left) {
         int each = all / Math.max(1, asked);
-        // More machines than work: one block each, or the last ones never get any.
+        // More machines than work: one block each, or the last ones never get any. So that many machines do more than all may.
         return each <= 1 ? 1 : Math.min(Math.min(one, each), left);
     }
 }

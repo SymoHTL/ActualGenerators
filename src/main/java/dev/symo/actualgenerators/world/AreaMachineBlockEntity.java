@@ -105,7 +105,7 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     // ------------------------------------------------------------------ how much of it in one tick
 
-    /** Asked before every block it takes or sets and every arc: false, and the rest of it waits for the next tick. */
+    /** Asked before every place it changes and every mob it strikes: false, and the rest of it waits for the next tick. */
     protected final boolean hasWorkLeft(ServerLevel level) {
         int now = level.getServer().getTickCount();
         if (workLeftAt != now) {
@@ -115,7 +115,10 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
         return workLeft > 0;
     }
 
-    /** One block or one mob, whatever became of it: to be refused costs a claim's answer too. */
+    /**
+     * One place or one mob, whatever became of it: to be refused costs a claim's answer too. A block swapped for another, a crop cut
+     * and sown again, a source drained and its hole filled are one place each.
+     */
     protected final void worked() {
         workLeft--;
         WorldWork.done();

@@ -53,6 +53,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -85,6 +86,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static dev.symo.actualgenerators.gametest.GearRigs.DARMSTADTIUM;
@@ -1673,6 +1676,94 @@ public final class GearTests {
                     helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), stood, "logs on the ground when the machine is done");
                     helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls after it");
                     sweep(helper);
+                })
+                .thenSucceed();
+    }
+
+    /** Whoever cut it dies, leaves the game or goes to another dimension: the rest stands, and somebody else's cut takes it. */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true, batch = "cutter_gone")
+    public static void aTreeWhoseCutterIsGoneStands(GameTestHelper helper) {
+        int logs = 512;
+        Map<String, Consumer<ServerPlayer>> ways = new LinkedHashMap<>();
+        ways.put("dead", player -> player.setHealth(0));
+        ways.put("logged out", player -> player.setRemoved(Entity.RemovalReason.UNLOADED_WITH_PLAYER));
+        ways.put("in the Nether", player -> player.setServerLevel(helper.getLevel().getServer().getLevel(Level.NETHER)));
+        var sequence = helper.startSequence();
+        ways.forEach((how, goes) -> {
+            BlockPos[] foot = new BlockPos[1];
+            List<BlockPos> rest = new ArrayList<>();
+            sequence.thenExecute(() -> foot[0] = wideTree(helper, logs))
+                    .thenIdle(5)
+                    .thenExecute(() -> {
+                        ServerPlayer player = holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM)));
+                        breakBlock(helper, player, foot[0]);
+                        goes.accept(player);
+                        rest.addAll(standing(helper, true));
+                        helper.assertTrue(!rest.isEmpty() && rest.size() < logs, "the rig: it is half down, " + rest.size() + " logs stand");
+                    })
+                    .thenIdle(10)
+                    .thenExecute(() -> {
+                        helper.assertValueEqual(standing(helper, true).size(), rest.size(), "logs that stand with the player " + how);
+                        helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls with the player " + how);
+                        breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM))), rest.getFirst());
+                    })
+                    .thenIdle(20)
+                    .thenExecute(() -> {
+                        helper.assertValueEqual(standing(helper, true).size() + roots(helper) + standing(helper, false).size(), 0,
+                                "logs, roots and leaves after another player's cut, the first one " + how);
+                        helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), logs, "logs on the ground, the first player " + how);
+                        sweep(helper);
+                    });
+        });
+        sequence.thenSucceed();
+    }
+
+    /**
+     * The chunk beside the trunk goes while the tree falls, as one does behind a player who walks away: the branch in it stands, the
+     * rest falls, and once the chunk is back a cut at one log of the branch takes all of it.
+     */
+    @GameTest(template = "platform", timeoutTicks = 400, batch = "cutter_at_the_edge")
+    public static void aBranchWhoseChunkWentFallsWithTheNextCut(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -72_000, -71_200);
+        BlockPos foot = chunk.of(4, 120, 4);
+        BlockPos branch = chunk.of(12, 120, 8);
+        IntSupplier trunk = () -> (int) BlockPos.betweenClosedStream(foot, foot.offset(7, 3, 7)).filter(at -> helper.getBlockState(at).is(Blocks.OAK_LOG)).count();
+        Supplier<List<Integer>> stand = () -> IntStream.range(0, 9).filter(east -> helper.getBlockState(branch.east(east)).is(Blocks.OAK_LOG)).mapToObj(east -> 12 + east).toList();
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "the rig: both chunks are there"))
+                .thenExecute(() -> {
+                    BlockPos.betweenClosed(foot.below(), foot.offset(7, -1, 7)).forEach(at -> helper.setBlock(at, Blocks.DIRT));
+                    BlockPos.betweenClosed(foot, foot.offset(7, 3, 7)).forEach(at -> helper.setBlock(at, Blocks.OAK_LOG));
+                    BlockPos.betweenClosed(branch, branch.east(8)).forEach(at -> helper.setBlock(at, Blocks.OAK_LOG));
+                    BlockState leaf = Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1);
+                    BlockPos.betweenClosed(foot.above(4), foot.offset(7, 4, 7)).forEach(at -> helper.setBlock(at, leaf));
+                    BlockPos.betweenClosed(branch.above(), branch.offset(8, 1, 0)).forEach(at -> helper.setBlock(at, leaf));
+                    breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM))), foot);
+                    helper.assertTrue(trunk.getAsInt() < 192 && stand.get().size() == 9, "the rig: the trunk falls and the branch stands after the first tick, "
+                            + trunk.getAsInt() + " and " + stand.get().size() + " logs");
+                    chunk.hold(HeldChunks.ALONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the rig: the chunk beside the trunk is gone");
+                    helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls any more");
+                    chunk.hold(HeldChunks.TICKED);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isNextThere(), "the rig: it is back"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(trunk.getAsInt(), 0, "logs of the trunk that stand");
+                    // The last column of the chunk that stayed has nothing beside it either.
+                    helper.assertValueEqual(stand.get(), List.of(15, 16, 17, 18, 19, 20), "the columns the branch stands in");
+                    breakBlock(helper, holding(helper, fitted(ModItems.ARC_CUTTER.toStack(), full(LITHIUM))), branch.east(6));
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    List<Integer> left = stand.get();
+                    long leaves = BlockPos.betweenClosedStream(branch.above(), branch.offset(8, 1, 0)).filter(at -> !helper.getBlockState(at).isAir()).count();
+                    chunk.letGo();
+                    helper.assertValueEqual(left, List.of(), "the columns it stands in after another cut");
+                    helper.assertValueEqual(leaves, 0L, "leaves that hang over it after another cut");
                 })
                 .thenSucceed();
     }

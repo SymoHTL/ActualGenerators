@@ -950,15 +950,17 @@ public final class ServerConfig {
         AREA_COLLECT_TICKS = BUILDER.defineInRange("collectTicks", 20, 1, 1200);
 
         BUILDER.comment(
-                "Blocks one machine may take or set in one tick, and mobs a pylon may strike, whatever its",
-                "upgrades; the rest of what it is at follows in the next ticks. The best upgrades come to 9",
-                "blocks a tick, or 72 mobs, so as shipped this only spreads tall plants. Lower it for a",
-                "server that lags, raise it with the upgrades.");
+                "Places one machine may change in one tick, and mobs a pylon may strike, whatever its",
+                "upgrades; the rest of what it is at follows in the next ticks. A block taken, set or swapped,",
+                "a crop cut and sown, a sapling, a source drained and its hole filled: one place each. The best",
+                "upgrades come to 9 places a tick, or 72 mobs, so as shipped this only spreads tall plants.",
+                "Lower it for a server that lags, raise it with the upgrades.");
         AREA_MAX_WORK_PER_TICK = BUILDER.defineInRange("maxWorkPerTick", 128, 1, 65_536);
 
         BUILDER.comment(
-                "The same for all of these machines on the server together. When it is too little for them,",
-                "each gets the same share, and at least one block.");
+                "The same for all of these machines on the server together. One machine gets no more of it than",
+                "its even share among those that had something to do in the tick before, and at least one block:",
+                "with more machines at work than this number they do more than it says.");
         AREA_MAX_WORK_OF_ALL = BUILDER.defineInRange("maxWorkPerTickOfAll", 512, 1, 1_048_576);
 
         BUILDER.pop();

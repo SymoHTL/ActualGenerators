@@ -19,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
@@ -59,29 +60,28 @@ public final class WorldWorkTests {
      * @param build  the world and the machine, both fresh
      * @param left   what there is to do, counted in the world
      * @param upkeep puts back what a tick took, for work that never ends
-     * @param single the most that goes with one thing it does: an arc goes on to its end
      */
-    private record Way(String name, Runnable build, Supplier<? extends MachineBlockEntity> machine, IntSupplier left, Runnable upkeep, int single) {
+    private record Way(String name, Runnable build, Supplier<? extends MachineBlockEntity> machine, IntSupplier left, Runnable upkeep) {
     }
 
-    private static Way of(String name, EnergyBalanceTests.Rig rig, IntSupplier left, int single) {
+    private static Way of(String name, EnergyBalanceTests.Rig rig, IntSupplier left) {
         return new Way(name, () -> {
             rig.surround().run();
             rig.place().run();
-        }, rig.machine(), left, rig.upkeep(), single);
+        }, rig.machine(), left, rig.upkeep());
     }
 
     private static List<Way> ways(GameTestHelper helper) {
         List<Way> ways = new ArrayList<>();
         Supplier<BlockShifterBlockEntity> shifter = () -> EnergyBalanceTests.at(helper, AT, BlockShifterBlockEntity.class);
         IntSupplier stones = () -> count(helper, state -> state.is(Blocks.STONE));
-        ways.add(of("a Block Shifter that breaks", WorldMachineRigs.blockShifter(helper, AT), stones, 1));
+        ways.add(of("a Block Shifter that breaks", WorldMachineRigs.blockShifter(helper, AT), stones));
         EnergyBalanceTests.Rig swapping = WorldMachineRigs.swappingShifter(helper, AT, Blocks.BRICKS);
         ways.add(new Way("a Block Shifter that swaps", swapping.place(), swapping.machine(), stones, () -> {
             swapping.upkeep().run();
             EnergyBalanceTests.empty(shifter.get().outputHandler());
             EnergyBalanceTests.fill(shifter.get().inputHandler(), Items.BRICKS);
-        }, 1));
+        }));
         Runnable refill = () -> {
             sheet().forEach(pos -> helper.setBlock(pos, Blocks.AIR));
             EnergyBalanceTests.fill(shifter.get().inputHandler(), Items.BRICKS);
@@ -90,20 +90,24 @@ public final class WorldWorkTests {
             WorldMachineRigs.put(helper, AT, ModBlocks.BLOCK_SHIFTER.get());
             WorldMachineRigs.setMode(shifter.get(), "place");
             shifter.get().setArea(WorldMachineRigs.sheet(2));
-        }, shifter, () -> count(helper, BlockState::isAir), refill, 1));
+        }, shifter, () -> count(helper, BlockState::isAir), refill));
 
         Supplier<HarvesterBlockEntity> harvester = () -> EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class);
         Runnable emptied = () -> EnergyBalanceTests.empty(harvester.get().outputHandler());
         ways.add(of("a Harvester on wheat", WorldMachineRigs.harvester(helper, AT, true),
-                () -> count(helper, state -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)), 1));
+                () -> count(helper, state -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))));
         ways.add(new Way("a Harvester on bamboo", () -> {
             bamboo(helper, AT);
             WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
-        }, harvester, () -> count(helper, state -> state.is(Blocks.BAMBOO)), emptied, 1));
+        }, harvester, () -> count(helper, state -> state.is(Blocks.BAMBOO)), emptied));
         ways.add(new Way("a Harvester on a tree", () -> {
             HarvesterTests.smallTree(helper, AT.offset(2, 0, 2), Blocks.OAK_LOG, Blocks.OAK_LEAVES);
             WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
-        }, harvester, () -> count(helper, state -> state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)), emptied, 1));
+        }, harvester, () -> count(helper, state -> state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)), emptied));
+        ways.add(new Way("a Harvester that sows", () -> {
+            squareTree(helper);
+            WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
+        }, harvester, () -> -count(helper, state -> state.is(BlockTags.SAPLINGS)), emptied));
 
         Supplier<PumpBlockEntity> pump = () -> EnergyBalanceTests.at(helper, AT, PumpBlockEntity.class);
         ways.add(new Way("a Pump that drains", () -> {
@@ -112,9 +116,9 @@ public final class WorldWorkTests {
             WorldMachineRigs.setMode(pump.get(), "drain");
             pump.get().setArea(WorldMachineRigs.sheet(0));
         }, pump, () -> count(helper, state -> state.is(Blocks.LAVA) && state.getFluidState().isSource()),
-                () -> pump.get().tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE), 1));
+                () -> pump.get().tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE)));
         ways.add(of("an Arc Pylon", WorldMachineRigs.arcPylon(helper, AT), () -> (int) helper.getEntities(EntityType.CREEPER)
-                .stream().filter(mob -> mob.getHealth() >= mob.getMaxHealth()).count(), ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)));
+                .stream().filter(mob -> mob.getHealth() >= mob.getMaxHealth()).count()));
         return ways;
     }
 
@@ -132,6 +136,18 @@ public final class WorldWorkTests {
             found += of.test(helper.getBlockState(pos)) ? 1 : 0;
         }
         return found;
+    }
+
+    /** Four trunks in a square, which four saplings make, and as few blocks as it takes to be a tree. */
+    private static final List<BlockPos> SQUARE = List.of(AT.offset(2, 0, 2), AT.offset(3, 0, 2), AT.offset(2, 0, 3), AT.offset(3, 0, 3));
+
+    private static void squareTree(GameTestHelper helper) {
+        for (BlockPos foot : SQUARE) {
+            helper.setBlock(foot.below(), Blocks.DIRT);
+            helper.setBlock(foot, Blocks.DARK_OAK_LOG);
+            helper.setBlock(foot.above(), Blocks.DARK_OAK_LOG);
+            helper.setBlock(foot.above(2), Blocks.DARK_OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+        }
     }
 
     private static final int TALL = 17;
@@ -209,11 +225,11 @@ public final class WorldWorkTests {
                     EnergyBalanceTests.prime(way.machine().get());
                     seen.before = way.left().getAsInt();
                 }).thenExecute(() -> {
-                    if (among && seen.most > way.single()) {
-                        wrong.add(way.name() + " did " + seen.most + " in a tick that had " + way.single() + " for it");
+                    if (among && seen.most > 1) {
+                        wrong.add(way.name() + " did " + seen.most + " in a tick that had 1 for it");
                     } else if (among && seen.sum == 0) {
                         wrong.add(way.name() + " did nothing at all among many");
-                    } else if (!among && seen.most <= way.single()) {
+                    } else if (!among && seen.most <= 1) {
                         wrong.add("the rig: with the server to itself " + way.name() + " did only " + seen.most + " in a tick");
                     }
                     if (timed && seen.workedTicks > 0 && seen.restedTicks > 0) {
@@ -233,6 +249,45 @@ public final class WorldWorkTests {
             // A longer message does not fit into the book the framework writes it in.
             helper.assertTrue(wrong.isEmpty(), all.substring(0, Math.min(all.length(), 800)));
         }).thenSucceed();
+    }
+
+    /**
+     * A tree of four trunks comes down where every tick has one block for the machine: its saplings go in one by one after it, though
+     * the machine is saved and loaded between two of them and its area is another one by then.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, batch = "world_work_saplings")
+    public static void saplingsThatWaitForATickAreAllSet(GameTestHelper helper) {
+        Consumer<ServerTickEvent.Pre> others = tick -> {
+            for (int other = 0; other < OTHERS; other++) {
+                WorldWork.share(helper.getLevel().getServer().getTickCount());
+            }
+        };
+        IntSupplier set = () -> (int) SQUARE.stream().filter(foot -> helper.getBlockState(foot).is(Blocks.DARK_OAK_SAPLING)).count();
+        List<Integer> each = new ArrayList<>(List.of(0));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    squareTree(helper);
+                    WorldMachineRigs.put(helper, AT, ModBlocks.HARVESTER.get());
+                    EnergyBalanceTests.fit(EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class), true);
+                    NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, others);
+                })
+                .thenExecuteFor(80, () -> {
+                    int now = set.getAsInt();
+                    int before = each.getLast();
+                    each.add(now);
+                    EnergyBalanceTests.prime(EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class));
+                    if (before == 0 && now == 1) {
+                        Saves.reload(helper, AT);
+                    } else if (before == 1 && now == 2) {
+                        EnergyBalanceTests.at(helper, AT, HarvesterBlockEntity.class).setArea(WorldMachineRigs.sheet(4));
+                    }
+                })
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(others);
+                    helper.assertValueEqual(each.stream().distinct().toList(), List.of(0, 1, 2, 3, 4), "saplings that stood, tick after tick");
+                    clear(helper);
+                })
+                .thenSucceed();
     }
 
     /**

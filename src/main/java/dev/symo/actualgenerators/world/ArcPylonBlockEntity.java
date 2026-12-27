@@ -311,7 +311,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     // ------------------------------------------------------------------ the arcs
 
-    /** As many arcs as the tick has room for, each to its end; how many of them wait for the next one. */
+    /** As many arcs as the tick has room for; how many of them wait for the next one. */
     private int strike(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
         List<List<Vector3f>> shown = new ArrayList<>();
         List<LivingEntity> left = new ArrayList<>(mobs);
@@ -337,7 +337,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     /**
      * One arc, from the ball to a mob no earlier arc began with and on to the nearest one it has
      * not struck yet; where it went, for the picture. The claim is asked for each of them, as its
-     * placer hitting it.
+     * placer hitting it. It ends early where the tick's work is used up.
      */
     private List<Vector3f> throwOne(ServerLevel level, List<LivingEntity> mobs, int first, FakePlayer placer, DamageSource arc) {
         List<Vector3f> path = new ArrayList<>();
@@ -346,7 +346,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         LivingEntity next = open.get(first % open.size());
         float damage = ServerConfig.valueOr(ServerConfig.PYLON_DAMAGE, 10);
         float kept = ServerConfig.valueOr(ServerConfig.PYLON_KEPT_PER_JUMP, 800) / 1000.0F;
-        for (int struck = 0; next != null && struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8); ) {
+        for (int struck = 0; next != null && struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8) && hasWorkLeft(level); ) {
             open.remove(next);
             worked();
             Vec3 at = next.getBoundingBox().getCenter();

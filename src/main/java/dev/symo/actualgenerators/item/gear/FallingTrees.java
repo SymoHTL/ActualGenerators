@@ -36,8 +36,9 @@ import java.util.Set;
  * which drop what they drop when they decay. What drops in one tick lies there in whole stacks: every item on the ground
  * looks at all the others beside it, every tick, and two thousand of them cost more than the cut.
  *
- * <p>A cutter that runs dry or is put away leaves the rest standing, and the next cut goes on with it: a trunk whose leaves
- * are gone is no tree to {@link TreeFeller} any more, so what was left of it is remembered for a while. Nothing is saved: a
+ * <p>A cutter that runs dry or is put away leaves the rest standing, and so does a chunk that goes while the tree falls. The next
+ * cut goes on with it: a trunk whose leaves are gone is no tree to {@link TreeFeller} any more, so what was left of it is
+ * remembered for a while. Nothing is saved: a
  * tree half felled when the server stops is a smaller tree. Server thread only.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
@@ -76,6 +77,8 @@ public final class FallingTrees {
         final ServerPlayer player;
         final List<BlockPos> wood;
         final List<BlockPos> leaves;
+        /** Wood whose chunk was not there when its turn came. */
+        final List<BlockPos> outOfReach = new ArrayList<>();
         int next;
 
         Falling(ServerLevel level, ServerPlayer player, List<BlockPos> wood, List<BlockPos> leaves) {
@@ -100,17 +103,18 @@ public final class FallingTrees {
 
     /** Begins with a tree right now, but for the block that was hit: the game takes that one itself. */
     static void fell(ServerLevel level, ServerPlayer player, TreeFeller.Tree tree, BlockPos hit) {
-        List<BlockPos> wood = new ArrayList<>(tree.logsFromTheTop());
+        Set<BlockPos> wood = new LinkedHashSet<>(tree.logsFromTheTop());
         wood.addAll(TreeFeller.rootsOf(level, tree, GearStats.cutterMostLogs()));
-        // Felled halfway before, it has leaves that hang from logs that are gone.
+        // Felled halfway before, it has branches and leaves that hang from logs that are gone.
         Set<BlockPos> leaves = new LinkedHashSet<>(tree.leaves());
         for (Half half : List.copyOf(HALF)) {
             if (half.isOf(level, hit)) {
+                wood.addAll(half.wood);
                 leaves.addAll(half.leaves);
                 HALF.remove(half);
             }
         }
-        begin(level, player, wood, List.copyOf(leaves), hit);
+        begin(level, player, new ArrayList<>(wood), List.copyOf(leaves), hit);
     }
 
     /** Goes on with a tree that stopped halfway, where this log is of one. */
@@ -138,13 +142,19 @@ public final class FallingTrees {
         }
     }
 
+    /** What stands of it, where something does. */
     private static void remember(Falling tree) {
+        List<BlockPos> wood = new ArrayList<>(tree.outOfReach);
+        wood.addAll(tree.wood.subList(Math.min(tree.next, tree.wood.size()), tree.wood.size()));
+        if (wood.isEmpty()) {
+            return;
+        }
         long now = tree.level.getGameTime();
         HALF.removeIf(half -> half.level == tree.level && now - half.since > REMEMBERED_TICKS);
         if (HALF.size() >= MOST_HALF) {
             HALF.removeFirst();
         }
-        HALF.add(new Half(tree.level, List.copyOf(tree.wood.subList(tree.next, tree.wood.size())), tree.leaves, now));
+        HALF.add(new Half(tree.level, wood, tree.leaves, now));
     }
 
     @SubscribeEvent
@@ -187,9 +197,7 @@ public final class FallingTrees {
         }
         ServerPlayer player = tree.player;
         if (player.isRemoved() || !player.isAlive() || player.serverLevel() != tree.level) {
-            if (tree.next < tree.wood.size()) {
-                remember(tree);
-            }
+            remember(tree);
             return true;
         }
         taking = true;
@@ -201,12 +209,21 @@ public final class FallingTrees {
                     remember(tree);
                     return true;
                 }
-                cut(tree.level, player, tree.wood.get(tree.next));
+                BlockPos at = tree.wood.get(tree.next);
+                if (LiveChunks.isThereAround(tree.level, at)) {
+                    cut(tree.level, player, at);
+                } else {
+                    tree.outOfReach.add(at);
+                }
             }
             for (; tree.next >= logs && tree.next < logs + tree.leaves.size() && left > 0; tree.next++) {
                 clear(tree.level, player, tree.leaves.get(tree.next - logs));
             }
-            return tree.next >= logs + tree.leaves.size();
+            if (tree.next < logs + tree.leaves.size()) {
+                return false;
+            }
+            remember(tree);
+            return true;
         } finally {
             taking = false;
             lay(tree.level);
@@ -215,7 +232,7 @@ public final class FallingTrees {
 
     /** What is gone by now costs nothing of the tick. */
     private static void cut(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        BlockState state = LiveChunks.isThereAround(level, pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
+        BlockState state = level.getBlockState(pos);
         if (state.is(BlockTags.LOGS) || TreeFeller.isRoot(state)) {
             left--;
             if (level.mayInteract(player, pos)) {
@@ -224,6 +241,7 @@ public final class FallingTrees {
         }
     }
 
+    /** Leaves in a chunk that is gone decay there: no log holds them any more. */
     private static void clear(ServerLevel level, ServerPlayer player, BlockPos pos) {
         BlockState leaf = LiveChunks.isThereAround(level, pos) ? level.getBlockState(pos) : Blocks.AIR.defaultBlockState();
         if (leaf.is(BlockTags.LEAVES)) {
