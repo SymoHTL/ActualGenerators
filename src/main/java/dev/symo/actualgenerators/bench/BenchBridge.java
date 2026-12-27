@@ -63,7 +63,7 @@ public final class BenchBridge {
      * @param intervalNanos from the start of the frame before to the start of this one
      * @param renderNanos   from this frame's start to its end
      */
-    static void frame(long intervalNanos, long renderNanos, boolean screen, boolean pause, boolean focused, int w, int h) {
+    public static void frame(long intervalNanos, long renderNanos, boolean screen, boolean pause, boolean focused, int w, int h) {
         synchronized (LOCK) {
             if (!open) {
                 return;

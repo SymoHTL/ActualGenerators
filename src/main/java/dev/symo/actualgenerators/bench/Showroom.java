@@ -59,6 +59,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -236,6 +237,10 @@ public final class Showroom {
             }
             player.teleportTo(level, x, y, z, yaw, pitch);
         }
+
+        ShowroomFrames.Stop stop(String name) {
+            return new ShowroomFrames.Stop(name, x, y, z, yaw, pitch);
+        }
     }
 
     // ------------------------------------------------------------------ the events
@@ -249,7 +254,8 @@ public final class Showroom {
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("go").then(Commands.argument("place", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(places(), builder))
-                        .executes(context -> go(context, StringArgumentType.getString(context, "place"))))));
+                        .executes(context -> go(context, StringArgumentType.getString(context, "place")))))
+                .then(Commands.literal("frames").executes(Showroom::frames)));
     }
 
     @SubscribeEvent
@@ -315,16 +321,21 @@ public final class Showroom {
         }
     }
 
-    /** The last step of the sites that wait for it, once their chunks tick: then nothing more is looked at. */
+    /** The last step of the sites that wait for it, once their chunks tick, and the frames a player asked for: else nothing is looked at. */
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post event) {
-        if (ON && !UNFINISHED.isEmpty()) {
+        if (!ON) {
+            return;
+        }
+        if (!UNFINISHED.isEmpty()) {
             UNFINISHED.removeIf(waiting -> waiting.tick(event.getServer()));
         }
+        ShowroomFrames.tick(event.getServer());
     }
 
     private static void forget() {
         UNFINISHED.clear();
+        ShowroomFrames.forget();
         ours = false;
         fresh = false;
         markerFile = null;
@@ -717,7 +728,31 @@ public final class Showroom {
             return 0;
         }
         place.put(player, source.getServer().overworld());
+        ShowroomFrames.at(player, place.stop(name));
         return 1;
+    }
+
+    /** Goes to every place in turn and says how many frames a second are drawn there. */
+    private static int frames(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = source.getPlayerOrException();
+        if (!ours || markerFile == null) {
+            source.sendFailure(Component.literal("showroom: this is not a world the showroom made"));
+            return 0;
+        }
+        Properties written = read(markerFile);
+        Map<String, Place> stops = new TreeMap<>();
+        for (String name : written.stringPropertyNames()) {
+            Place place = Place.read(written.getProperty(name));
+            if (place != null) {
+                stops.put(name, place);
+            }
+        }
+        source.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "showroom: %d places, %d seconds. Leave the mouse and the keys alone.",
+                stops.size(), stops.size() * (ShowroomFrames.SETTLE + ShowroomFrames.MEASURE) / 20)));
+        ShowroomFrames.everywhere(player, stops.entrySet().stream().map(stop -> stop.getValue().stop(stop.getKey())).toList(),
+                (who, name) -> stops.get(name).put(who, who.getServer().overworld()));
+        return stops.size();
     }
 
     // ------------------------------------------------------------------ the marker

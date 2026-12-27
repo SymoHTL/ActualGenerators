@@ -72,7 +72,7 @@ public final class ConnectedTextureTests {
     }
 
     /** The model files, each read once a test. */
-    private static final class Looks {
+    static final class Looks {
         private final Map<BlockState, String> names = new HashMap<>();
         private final Map<String, JsonObject> models = new HashMap<>();
 
@@ -374,7 +374,7 @@ public final class ConnectedTextureTests {
     }
 
     /** The walls a hatch's model has plates and edges for, in the client's order: its own texture's, then the joined ones. */
-    private static List<String> walls(Looks looks, BlockState hatch) {
+    static List<String> walls(Looks looks, BlockState hatch) {
         JsonObject model = looks.of(hatch);
         List<String> walls = new ArrayList<>();
         walls.add(model.get("wall").getAsString());
@@ -383,7 +383,7 @@ public final class ConnectedTextureTests {
     }
 
     /** The {@code panel} or {@code frame} a hatch wears for a wall, by the wall's place in the list, on its sides or its ends. */
-    private static @Nullable String ofWall(Looks looks, BlockState hatch, String part, int wall, boolean end) {
+    static @Nullable String ofWall(Looks looks, BlockState hatch, String part, int wall, boolean end) {
         if (wall == 0) {
             return looks.texture(hatch, part);
         }
@@ -393,7 +393,7 @@ public final class ConnectedTextureTests {
     }
 
     /** The {@code panel} or {@code frame} of a wall block itself, on its sides or its ends. */
-    private static @Nullable String ofItself(Looks looks, BlockState wall, String part, boolean end) {
+    static @Nullable String ofItself(Looks looks, BlockState wall, String part, boolean end) {
         String above = end ? looks.texture(wall, "end_" + part) : null;
         return above != null ? above : looks.texture(wall, part);
     }

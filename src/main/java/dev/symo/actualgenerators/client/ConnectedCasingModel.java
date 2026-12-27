@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.machine.multiblock.ShellFace;
 import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import com.google.gson.JsonDeserializationContext;
@@ -17,6 +18,7 @@ import net.minecraft.client.renderer.block.model.BlockFaceUV;
 import net.minecraft.client.renderer.block.model.FaceBakery;
 import net.minecraft.client.renderer.block.model.ItemOverrides;
 import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
@@ -46,9 +48,12 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Function;
@@ -57,8 +62,8 @@ import java.util.function.Function;
  * A formed shell block that joins up with the formed shell blocks round it, so a standing
  * structure reads as one machine rather than a heap of identical cubes.
  *
- * <p>Every face is nine flat quads: a rim two pixels wide along each edge, four corners, and the
- * middle. The middle is always the block's own {@code frame} texture, so a hatch keeps its door
+ * <p>Every face is nine parts: a rim two pixels wide along each edge, four corners, and the
+ * middle, drawn with the fewest quads that give the same picture ({@link ShellFace}). The middle is always the block's own {@code frame} texture, so a hatch keeps its door
  * and a casing its own face. Where a formed shell block stands past an edge, that edge's rim and
  * corners are drawn from the {@code panel} texture, the plain plate that runs on into the next
  * block; where nothing formed stands there, from the frame, the block's own rim. A block with
@@ -73,7 +78,7 @@ import java.util.function.Function;
  * many blocks in a hundred as {@code shares} gives it, the plain panel's share first; so a wall
  * is a wall and not a grid of one motif: connected-texture mods' random tiles, without the
  * resource pack. A block whose frame is its panel and that stands in no other surface (a coil, a
- * plate: no rim of its own) draws each face as ONE quad of its middle tile, not nine; a detail
+ * plate: no rim of its own) draws each face as its middle tile whatever stands round it; a detail
  * tile is its panel outside the middle, so the two are the same picture.
  *
  * <p>{@code glows} is for the heating coils: a coil {@link ShellPattern#glows} draws its four
@@ -148,7 +153,17 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
     private static final float RIM = 2.0F;
     /** How many ways a face's four edges can be, each with something formed past it or not. */
     private static final int WAYS = 16;
-    private static final float[] BANDS = {0.0F, RIM, 16.0F - RIM, 16.0F};
+    /**
+     * The widest tile whose pixels are compared: with a resource pack's bigger ones a face is one quad
+     * only where it is one and the same tile, and nine at most.
+     */
+    private static final int COMPARED = 64;
+    /**
+     * The pixels of each tile, read once for all the models it is on. Copied, and read while the
+     * models are baked: a resource reload closes the pictures, and a chunk of the world before it may
+     * still be being built then.
+     */
+    private static final Map<SpriteContents, int[]> PIXELS = Collections.synchronizedMap(new WeakHashMap<>());
     /** Per face, the neighbours past the texture's u-min, u-max, v-min and v-max edges. */
     private static final Direction[][] EDGES = new Direction[Direction.values().length][];
     private static final Material[] MARKER_MATERIALS = {
@@ -332,7 +347,10 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final TopMap topMap;
         private final @Nullable Direction front;
         private final @Nullable TextureAtlasSprite frontSprite;
-        private final Map<Cell, BakedQuad> cells = new ConcurrentHashMap<>();
+        /** Each of those sprites with its pixels, for {@link ShellFace} to compare. */
+        private final Map<TextureAtlasSprite, ShellFace.Tile<TextureAtlasSprite>> tiles = new IdentityHashMap<>();
+        /** The quads the faces are made of, each baked once however many ways of laying a face it is in. */
+        private final Map<Cut, BakedQuad> cuts = new ConcurrentHashMap<>();
         private final boolean seeThrough;
         private final boolean ownSurface;
         /** Per face and per mode, the marker quad; empty where there is nothing to mark. */
@@ -377,6 +395,15 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             this.quads = new AtomicReferenceArray<>(panels.length);
             this.transforms = transforms;
             this.overrides = contents.length == 0 ? ItemOverrides.EMPTY : new CellOverrides();
+            for (TextureAtlasSprite[] some : List.of(panels, frames, endPanels, endFrames, middleTiles)) {
+                for (TextureAtlasSprite sprite : some) {
+                    tiles.computeIfAbsent(sprite, this::tile);
+                }
+            }
+            tiles.computeIfAbsent(frame, this::tile);
+            if (frontSprite != null) {
+                tiles.computeIfAbsent(frontSprite, this::tile);
+            }
             FaceBakery bakery = new FaceBakery();
             if (contents.length > 0) {
                 for (Direction face : Direction.values()) {
@@ -384,7 +411,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                         float u = cell % 2 == 0 ? RIM : 8.0F;
                         float v = cell / 2 == 0 ? RIM : 8.0F;
                         for (TextureAtlasSprite content : contents) {
-                            cellQuads.add(region(bakery, face, content, u, v, u + 8.0F - RIM, v + 8.0F - RIM, 0.0F, 0.0F));
+                            cellQuads.add(region(bakery, face, content, u, v, u + 8.0F - RIM, v + 8.0F - RIM,
+                                    u, v, u + 8.0F - RIM, v + 8.0F - RIM));
                         }
                     }
                 }
@@ -428,8 +456,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                         : middles == 0 ? frame : middleTiles[middle];
                 laid = top != null && end ? laid(bakery, face, top, topMap)
                         : seamless && !ownEnd ? List.of(whole(bakery, face, centre, 0.0F))
-                        : bake(bakery, cells, face, combo, (end ? endPanels : panels)[wall], rim,
-                                cellQuads.isEmpty() ? centre : null);
+                        : bake(bakery, face, ShellFace.lay(combo, tiles.get((end ? endPanels : panels)[wall]), tiles.get(rim),
+                                cellQuads.isEmpty() ? tiles.get(centre) : null, seeThrough));
                 if (seeThrough) {
                     laid = andFromBehind(laid);
                 }
@@ -453,55 +481,33 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             return List.copyOf(both);
         }
 
-        /**
-         * The nine quads of a face whose edges are as {@code combo} says (a bit each for u-min,
-         * u-max, v-min and v-max): the {@code rim} along an edge with nothing formed past it, the
-         * wall's plate, {@code panel}, along one it runs on over.
-         * A corner with the rim along one edge only is the piece of that rim beside it once more, so
-         * the rim runs on into the next block's; the rim's own corner is for where two edges end.
-         * Eight quads where {@code centre} is null: the middle is a rack's cells, laid on their own.
-         */
-        private static List<BakedQuad> bake(FaceBakery bakery, Map<Cell, BakedQuad> cells, Direction face, int combo,
-                                            TextureAtlasSprite panel, TextureAtlasSprite rim,
-                                            @Nullable TextureAtlasSprite centre) {
-            int[] edge = new int[4];
-            for (int i = 0; i < 4; i++) {
-                edge[i] = combo >> i & 1;
-            }
-            List<BakedQuad> list = new ArrayList<>(9);
-            for (int bu = 0; bu < 3; bu++) {
-                for (int bv = 0; bv < 3; bv++) {
-                    int alongU = bu == 0 ? edge[0] : bu == 2 ? edge[1] : -1;
-                    int alongV = bv == 0 ? edge[2] : bv == 2 ? edge[3] : -1;
-                    if (centre == null && alongU < 0 && alongV < 0) {
-                        continue;
-                    }
-                    TextureAtlasSprite sprite = alongU == 0 || alongV == 0 ? rim
-                            : alongU < 0 && alongV < 0 ? centre
-                            : panel;
-                    int u = bu;
-                    int v = bv;
-                    // The rim of the u edge runs on along v, that of the v edge along u.
-                    float alongTheU = alongV == 0 && alongU > 0 ? bu == 0 ? RIM : -RIM : 0.0F;
-                    float alongTheV = alongU == 0 && alongV > 0 ? bv == 0 ? RIM : -RIM : 0.0F;
-                    list.add(cells.computeIfAbsent(new Cell(face, bu, bv, alongTheU != 0, alongTheV != 0, sprite),
-                            cell -> region(bakery, face, sprite, BANDS[u], BANDS[v], BANDS[u + 1], BANDS[v + 1], alongTheU, alongTheV)));
-                }
+        /** A sprite with its pixels, where they may be compared. */
+        private ShellFace.Tile<TextureAtlasSprite> tile(TextureAtlasSprite sprite) {
+            SpriteContents contents = sprite.contents();
+            int size = contents.width();
+            boolean compared = size <= COMPARED && size == contents.height() && contents.getUniqueFrames().count() == 1;
+            return new ShellFace.Tile<>(sprite, size, compared ? PIXELS.computeIfAbsent(contents, read -> read.getOriginalImage().getPixelsRGBA()) : null);
+        }
+
+        private List<BakedQuad> bake(FaceBakery bakery, Direction face, List<ShellFace.Piece<TextureAtlasSprite>> pieces) {
+            List<BakedQuad> list = new ArrayList<>(pieces.size());
+            for (ShellFace.Piece<TextureAtlasSprite> piece : pieces) {
+                list.add(cuts.computeIfAbsent(new Cut(face, piece), cut -> region(bakery, face, piece.tile().sprite(),
+                        piece.u0(), piece.v0(), piece.u1(), piece.v1(), piece.fromU(), piece.fromV(), piece.toU(), piece.toV())));
             }
             return List.copyOf(list);
         }
 
-        /** One quad over a part of a face, drawn with the part of {@code sprite} that lies {@code alongU} and {@code alongV} further. */
+        /** One quad over a part of a face, drawn with the part of {@code sprite} between the last four. */
         private static BakedQuad region(FaceBakery bakery, Direction face, TextureAtlasSprite sprite,
-                                        float u0, float v0, float u1, float v1, float alongU, float alongV) {
+                                        float u0, float v0, float u1, float v1, float fromU, float fromV, float toU, float toV) {
             Vector3f[] box = box(face, u0, u1, v0, v1);
-            BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{
-                    u0 + alongU, v0 + alongV, u1 + alongU, v1 + alongV}, 0));
+            BlockElementFace element = new BlockElementFace(face, -1, "", new BlockFaceUV(new float[]{fromU, fromV, toU, toV}, 0));
             return bakery.bakeQuad(box[0], box[1], element, sprite, face, BlockModelRotation.X0_Y0, null, true);
         }
 
-        /** A ninth of a face drawn with one sprite, a corner maybe as a rim running on: the key its quad is baked under once. */
-        private record Cell(Direction face, int u, int v, boolean onAlongU, boolean onAlongV, TextureAtlasSprite sprite) {
+        /** A piece on one of the six faces: the key its quad is baked under once. */
+        private record Cut(Direction face, ShellFace.Piece<TextureAtlasSprite> piece) {
         }
 
         /** One quad across a top or bottom face, its texture laid from the block's corners as {@code map} says. */
