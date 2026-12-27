@@ -109,6 +109,8 @@ public class LinkNetworkManager extends SavedData {
     public static final int MAX_LABEL_LENGTH = 24;
 
     public static final int MAX_NAME_LENGTH = 24;
+    /** A player's name out of a save. The game's own have 16 signs; one that fits into no packet would throw whoever is shown it off the server. */
+    private static final int LONGEST_PLAYER_NAME = 64;
 
     /** How many labels a network remembers before it forgets one that nothing wears ({@link #keepLabel}). */
     public static final int MOST_LABELS = 256;
@@ -2079,13 +2081,13 @@ public class LinkNetworkManager extends SavedData {
             if (networkTag.hasUUID(KEY_OWNER)) {
                 network.owner = networkTag.getUUID(KEY_OWNER);
             }
-            network.ownerName = networkTag.getString(KEY_OWNER_NAME);
+            network.ownerName = WrittenName.of(networkTag.getString(KEY_OWNER_NAME), LONGEST_PLAYER_NAME);
             network.sharing = networkTag.getBoolean(KEY_SHARED) ? Sharing.PUBLIC
                     : networkTag.getBoolean(KEY_TEAM) ? Sharing.TEAM : Sharing.PRIVATE;
             for (Tag memberEntry : networkTag.getList(KEY_MEMBERS, Tag.TAG_COMPOUND)) {
                 CompoundTag memberTag = (CompoundTag) memberEntry;
                 if (memberTag.hasUUID(KEY_ID)) {
-                    network.members.put(memberTag.getUUID(KEY_ID), memberTag.getString(KEY_NAME));
+                    network.members.put(memberTag.getUUID(KEY_ID), WrittenName.of(memberTag.getString(KEY_NAME), LONGEST_PLAYER_NAME));
                 }
             }
             CompoundTag labels = networkTag.getCompound(KEY_LABELS);

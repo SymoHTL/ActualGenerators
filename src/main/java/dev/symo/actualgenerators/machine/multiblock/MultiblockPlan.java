@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaShape;
+import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -504,20 +505,24 @@ public final class MultiblockPlan {
                 int bestCount = Integer.MAX_VALUE;
                 for (int speed = 0; speed <= maxUpgrades(UpgradeType.SPEED); speed++) {
                     for (int overclock = 0; overclock <= maxUpgrades(UpgradeType.OVERCLOCK); overclock++) {
-                        for (int stack = 0; stack <= maxUpgrades(UpgradeType.STACK); stack++) {
-                            size.fit(UpgradeType.SPEED, speed);
-                            size.fit(UpgradeType.OVERCLOCK, overclock);
-                            size.fit(UpgradeType.STACK, stack);
-                            if (size.rate(choice) < wanted) {
-                                continue;
-                            }
-                            long fe = generates() ? 0 : size.figures(choice).fe();
-                            int count = speed + overclock + stack;
-                            if (fe < bestFe || fe == bestFe && count < bestCount) {
-                                best = size.copy();
-                                bestFe = fe;
-                                bestCount = count;
-                            }
+                        size.fit(UpgradeType.SPEED, speed);
+                        size.fit(UpgradeType.OVERCLOCK, overclock);
+                        // One stack upgrade more is never less made nor less FE, so the first that reaches it is the one.
+                        int most = maxUpgrades(UpgradeType.STACK);
+                        int stack = Largest.thatFits(most + 1, tooFew -> {
+                            size.fit(UpgradeType.STACK, tooFew - 1);
+                            return size.rate(choice) < wanted;
+                        });
+                        if (stack > most) {
+                            continue;
+                        }
+                        size.fit(UpgradeType.STACK, stack);
+                        long fe = generates() ? 0 : size.figures(choice).fe();
+                        int count = speed + overclock + stack;
+                        if (fe < bestFe || fe == bestFe && count < bestCount) {
+                            best = size.copy();
+                            bestFe = fe;
+                            bestCount = count;
                         }
                     }
                 }

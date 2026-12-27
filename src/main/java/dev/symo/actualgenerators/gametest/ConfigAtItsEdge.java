@@ -126,14 +126,20 @@ public final class ConfigAtItsEdge {
             return turn == 1;
         }
         if (limits.getDefault() instanceof List<?> shipped && !shipped.isEmpty() && shipped.getFirst() instanceof Number) {
-            Object end = null;
-            for (Number fill : FILLS) {
-                List<Number> filled = shipped.stream().<Number>map(ignored -> fill).toList();
-                if (limits.test(filled) && (end == null || turn == 1)) {
-                    end = filled;
-                }
+            List<Number> fits = FILLS.stream().filter(fill -> limits.test(List.of(fill))).toList();
+            if (fits.isEmpty()) {
+                return null;
             }
-            return end;
+            if (random == null) {
+                Number fill = turn == 0 ? fits.getFirst() : fits.getLast();
+                return shipped.stream().<Number>map(ignored -> fill).toList();
+            }
+            // By a seed each number is at an end of its own, and the list may stop early: the last one then counts for the rest.
+            List<Number> mixed = new ArrayList<>();
+            for (int many = 1 + random.nextInt(shipped.size()); many > 0; many--) {
+                mixed.add(random.nextBoolean() ? fits.getFirst() : fits.getLast());
+            }
+            return mixed;
         }
         return null;
     }

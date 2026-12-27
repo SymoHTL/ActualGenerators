@@ -9,6 +9,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -42,6 +44,22 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
         }
         wanted = stack.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY).apply(wanted);
         return wanted.canSurvive(level, pos) && level.isUnobstructed(wanted, pos, CollisionContext.empty()) ? wanted : null;
+    }
+
+    /** What a hand's placing does after the block stands: what was in the item, and the block's own word on it (a door's upper half). */
+    public static void rest(ServerLevel level, FakePlayer placer, BlockPos pos, ItemStack stack) {
+        Block block = ((BlockItem) stack.getItem()).getBlock();
+        BlockState standing = level.getBlockState(pos);
+        if (!standing.is(block)) {
+            return;
+        }
+        BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
+        BlockEntity holder = level.getBlockEntity(pos);
+        if (holder != null) {
+            holder.applyComponentsFromItemStack(stack);
+            holder.setChanged();
+        }
+        block.setPlacedBy(level, pos, standing, placer, stack);
     }
 
     @Override

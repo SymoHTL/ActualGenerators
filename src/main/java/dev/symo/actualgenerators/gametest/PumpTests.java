@@ -10,6 +10,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -195,6 +196,65 @@ public final class PumpTests {
                     helper.assertValueEqual(pump(helper, RAISED).fillHandler().getStackInSlot(0).getCount(), 3, "the bricks it has left");
                 })
                 .thenSucceed();
+    }
+
+    /** A torch stands in the lowest holes and in none over another hole: there it stays in the slot, where a hand could not set it either. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void whatCannotStandInAHoleStaysInItsSlot(GameTestHelper helper) {
+        BlockPos at = MACHINE.above(4);
+        List<BlockPos> lower = puddle().subList(0, 3);
+        List<BlockPos> upper = lower.stream().map(BlockPos::above).toList();
+        List<BlockPos> both = new ArrayList<>(lower);
+        both.addAll(upper);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, at, both, Blocks.LAVA);
+                    stand(helper, at, "drain", new WorkArea(5, 2, 5, 0, -4, 0))
+                            .fillHandler().insertItem(0, new ItemStack(Items.TORCH, 12), false);
+                })
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    assertHolds(helper, pump(helper, at), Fluids.LAVA, 6_000);
+                    upper.forEach(pos -> helper.assertBlockPresent(Blocks.AIR, pos));
+                    lower.forEach(pos -> helper.assertBlockPresent(Blocks.TORCH, pos));
+                    helper.assertValueEqual(pump(helper, at).fillHandler().getStackInSlot(0).getCount(), 9, "the torches it has left");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A slab laid into water holds it: the hole is empty before its block goes in, or the bucket would be in the tank and in the
+     * slab, and out of the slab in the tank once more. One source alone, for among several the game itself wets the slab again.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aSlabInAHoleIsDry(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, RAISED, List.of(MACHINE), Blocks.WATER);
+                    stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2))
+                            .fillHandler().insertItem(0, new ItemStack(Items.STONE_SLAB, 12), false);
+                })
+                .thenIdle(100)
+                .thenExecute(() -> {
+                    helper.assertBlockState(MACHINE, state -> state.is(Blocks.STONE_SLAB) && !state.getValue(BlockStateProperties.WATERLOGGED),
+                            () -> "a dry slab, not " + helper.getBlockState(MACHINE));
+                    assertHolds(helper, pump(helper, RAISED), Fluids.WATER, 1_000);
+                    helper.assertValueEqual(pump(helper, RAISED).fillHandler().getStackInSlot(0).getCount(), 11, "the slabs it has left");
+                })
+                .thenSucceed();
+    }
+
+    /** A door, a bed and a sunflower are two blocks: one hole would take half of one, and its slot takes none. */
+    @GameTest(template = ARENA)
+    public static void itsSlotTakesNoBlockOfTwoParts(GameTestHelper helper) {
+        PumpBlockEntity pump = stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2));
+        for (Item two : List.of(Items.OAK_DOOR, Items.IRON_DOOR, Items.SUNFLOWER, Items.TALL_GRASS, Items.WHITE_BED)) {
+            helper.assertFalse(pump.fillHandler().isItemValid(0, new ItemStack(two)), "the Pump's slot takes a " + two);
+        }
+        for (Item one : List.of(Items.COBBLESTONE, Items.SAND, Items.TORCH, Items.STONE_SLAB, Items.OAK_FENCE)) {
+            helper.assertTrue(pump.fillHandler().isItemValid(0, new ItemStack(one)), "the Pump's slot refuses a " + one);
+        }
+        helper.succeed();
     }
 
     /** From the top: while there is a source in a layer none goes out of the one below, or the upper would run down. */

@@ -231,7 +231,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
 
     /** The same on a furnace of the given heat, before upgrades. */
     public static int ticksAtHeat(int recipeTicks, int recipeHeat, int heat) {
-        return (int) Math.max(1, (long) recipeTicks * recipeHeat / Math.max(1, heat));
+        return (int) Math.clamp((long) recipeTicks * recipeHeat / Math.max(1, heat), 1, Integer.MAX_VALUE);
     }
 
     @Override

@@ -52,7 +52,12 @@ public class ThermalProbeItem extends Item {
         long remaining = pockets.remaining(level, chunk, level.getGameTime());
         int fullBelow = level.getMinBuildHeight() + ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FULL_DEPTH, 8);
         return Component.translatable("item.actualgenerators.thermal_probe.pocket",
-                compact(remaining), compact(capacity), Numbers.sent(remaining * 100 / capacity), Numbers.sent(fullBelow));
+                compact(remaining), compact(capacity), Numbers.sent(share(remaining, capacity)), Numbers.sent(fullBelow));
+    }
+
+    /** Percent of a pocket that is left, rounded down. Not multiplied as a whole number: a pocket may be as big as a long. */
+    public static int share(long remaining, long capacity) {
+        return capacity <= 0 ? 0 : (int) (100.0 * remaining / capacity);
     }
 
     /** What a Drilling Rig over a chunk brings up, the most of one ore first, each with its share, or that there is nothing. */

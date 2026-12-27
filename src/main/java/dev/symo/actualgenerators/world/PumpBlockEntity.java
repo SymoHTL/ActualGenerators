@@ -32,6 +32,7 @@ import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.LiquidBlockContainer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
@@ -71,7 +72,8 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private final MachineItemHandler fill = new MachineItemHandler(1, this::inputSlotLimit, this::contentsChanged) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.getItem() instanceof BlockItem item && isPlain(item.getBlock().defaultBlockState());
+            return stack.getItem() instanceof BlockItem item && isPlain(item.getBlock().defaultBlockState())
+                    && fitsOneHole(item.getBlock().defaultBlockState());
         }
     };
 
@@ -163,6 +165,11 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     /** A block whose place a source may take turns with: nothing that holds something of its own. */
     private static boolean isPlain(BlockState state) {
         return !state.isAir() && !state.hasBlockEntity() && !(state.getBlock() instanceof LiquidBlock);
+    }
+
+    /** A door, a bed and a sunflower want two. */
+    private static boolean fitsOneHole(BlockState state) {
+        return !state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && !state.hasProperty(BlockStateProperties.BED_PART);
     }
 
     /** A source, in Drain only one that can be taken out of its block. */
@@ -328,15 +335,25 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             }
             Block.dropResources(state, level, pos);
         }
-        if (fill.getStackInSlot(0).getItem() instanceof BlockItem filling) {
-            if (AsPlayer.swap(level, placer, pos, filling.getBlock().defaultBlockState())) {
-                fill.extractItem(0, 1, false);
-            }
-            return true;
-        }
         // No neighbour hears of it, or the rest of the pool would run into the hole.
         level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        fillTheHole(level, placer, pos);
         return true;
+    }
+
+    /**
+     * The next block out of its slot, laid as a hand lays it: a torch over nothing stays in the slot. Asked with the hole
+     * empty already, or a slab would stand there with the water in it that is in the tank.
+     */
+    private void fillTheHole(ServerLevel level, FakePlayer placer, BlockPos pos) {
+        ItemStack filling = fill.getStackInSlot(0).copyWithCount(1);
+        if (!(filling.getItem() instanceof BlockItem)) {
+            return;
+        }
+        BlockState wanted = LaidByAMachine.state(level, placer, pos, facing(getBlockState()), filling, true);
+        if (wanted != null && AsPlayer.place(level, placer, pos, wanted, () -> LaidByAMachine.rest(level, placer, pos, filling))) {
+            fill.extractItem(0, 1, false);
+        }
     }
 
     /** An empty tank takes any fluid: sources passed over for the one that was in it are wanted now. */

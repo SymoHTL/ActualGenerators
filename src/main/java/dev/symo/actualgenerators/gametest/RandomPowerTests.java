@@ -184,6 +184,7 @@ public final class RandomPowerTests {
             bag.add(ModItems.ENERGY_UPGRADE.toStack(24));
             bag.add(ModItems.DIAMOND_TIER_UPGRADE.toStack(4));
             all = total();
+            stood = lies();
         }
 
         private void tick(int now) {
@@ -306,13 +307,19 @@ public final class RandomPowerTests {
             }
             mayLeak -= all - now;
             all = now;
+            long there = lies();
+            boolean went = there != stood;
+            stood = there;
+            return went;
+        }
+
+        /** One number for how much of it lies in which machine. */
+        private long lies() {
             long there = 0;
             for (BlockPos at : places) {
                 there = 31 * there + (level.getBlockEntity(at) instanceof MachineBlockEntity machine ? machine.energyStorage().stored() + inCrystals(machine) : 0);
             }
-            boolean went = there != stood;
-            stood = there;
-            return went;
+            return there;
         }
 
         // -------------------------------------------------------------- what is done

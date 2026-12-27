@@ -18,7 +18,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Clearable;
-import net.minecraft.world.Containers;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -420,7 +421,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** At least so many items, as whole stacks of sixty-four: a slot that stops at 72 looks like a mistake. */
     private static int wholeStacks(long items) {
-        return (int) Math.clamp(Math.ceilDiv(items, 64L), 1, Integer.MAX_VALUE / 64) * 64;
+        return (int) Math.clamp(Math.ceilDiv(items, 64L), 1, MachineItemHandler.MOST_PER_SLOT / 64) * 64;
     }
 
     /** Operations' worth a slot holds. */
@@ -1385,6 +1386,9 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * point of it, but vanilla's {@code ItemStack} codec refuses a count over 99 and an item
      * entity is saved through it: a broken machine holding 564 cobblestone dropped one entity of
      * 564 and the world would not save at all. Every spill goes through here.
+     *
+     * <p>The pieces lie as whole stacks where vanilla's own drop breaks them into tens and twenties: a full ultimate hatch is
+     * 384 items on the floor instead of some fourteen hundred.
      */
     public static void spill(Level level, BlockPos pos, ItemStack stack) {
         if (stack.isEmpty()) {
@@ -1396,10 +1400,24 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             if (taken != null && taken.level() == level && taken.pos().equals(pos)) {
                 taken.held().add(piece);
             } else {
-                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), piece);
+                lay(level, pos, piece);
             }
         }
     }
+
+    /** Throws one stack out of a block that broke, as vanilla's {@code Containers.dropItemStack} does but in one piece. */
+    private static void lay(Level level, BlockPos pos, ItemStack piece) {
+        double width = EntityType.ITEM.getWidth();
+        ItemEntity item = new ItemEntity(level,
+                pos.getX() + level.random.nextDouble() * (1 - width) + width / 2,
+                pos.getY() + level.random.nextDouble() * (1 - width),
+                pos.getZ() + level.random.nextDouble() * (1 - width) + width / 2, piece);
+        item.setDeltaMovement(level.random.triangle(0.0, THROWN), level.random.triangle(0.2, THROWN), level.random.triangle(0.0, THROWN));
+        level.addFreshEntity(item);
+    }
+
+    /** How far from straight up vanilla throws what falls out of a chest. */
+    private static final double THROWN = 0.11485000171139836;
 
     /** A block a wrench is taking down, and what it has given up so far. */
     private record Taken(Level level, BlockPos pos, List<ItemStack> held) {

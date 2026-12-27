@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.config;
 
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.MachineTuning;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -576,8 +577,7 @@ public final class ServerConfig {
                 "What a hatch of each grade is, one entry per tier: plain, iron, gold, diamond, netherite,",
                 "ultimate.",
                 "An item hatch has this many slots (18 at most, what its window has room for) holding this many",
-                "items each; a fluid hatch's tank holds",
-                "this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
+                "items each (8,192 at most); a fluid hatch's tank holds this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
                 "plain one nothing: the box is the grade and a hatch is a door). What is in the buffer",
                 "stays when a hatch goes, so a rebuild or a broken hatch loses nothing.");
         HATCH_ENERGY_CAPACITY = BUILDER.<Number>defineList("hatchEnergyCapacity",
@@ -1380,10 +1380,10 @@ public final class ServerConfig {
         BUILDER.comment(
                 "The wait between item sends a pad starts with, in ticks, per tier of the pad.",
                 "Fewer, bigger sends cost the server less than many small ones, so this is the",
-                "default; a player who needs a send every tick sets it in the pad's window.");
+                "default; a player who needs a send every tick sets it in the pad's window. 1 to 1,200.");
         LINK_TIER_ITEM_DELAY_TICKS = BUILDER.<Number>defineList("itemDelayTicks",
                 List.of(10, 5, 5, 5, 5, 5), entry -> entry instanceof Number);
-        BUILDER.comment("The wait between fluid and energy sends a pad starts with, in ticks, per tier of the pad.");
+        BUILDER.comment("The wait between fluid and energy sends a pad starts with, in ticks, per tier of the pad (1 to 1,200, as above).");
         LINK_TIER_DELAY_TICKS = BUILDER.<Number>defineList("delayTicks",
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
 
@@ -1555,7 +1555,7 @@ public final class ServerConfig {
 
     /** Items every slot of an item hatch of this grade holds. */
     public static int hatchItemsPerSlot(MachineTier tier) {
-        return Math.max(1, tierValue(HATCH_ITEMS_PER_SLOT, tier.ordinal(), HATCH_PER_SLOT));
+        return Math.clamp(tierValue(HATCH_ITEMS_PER_SLOT, tier.ordinal(), HATCH_PER_SLOT), 1, MachineItemHandler.MOST_PER_SLOT);
     }
 
     /** Millibuckets a fluid hatch of this grade holds. */

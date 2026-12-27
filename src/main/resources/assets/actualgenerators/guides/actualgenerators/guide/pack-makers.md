@@ -35,7 +35,8 @@ group, gives the unit. The server file's sections:
   `impact_dynamo`, `spawner_siphon`, `enchantment_combustor`, `tesla_array`, `geothermal_tap`,
   `annihilation_furnace`): what the world pays it, its buffer and its rate.
 - `multiblocks`: how fast a controller builds, and the four hatch lists (`hatchEnergyCapacity`,
-  `hatchItemSlots`, `hatchItemsPerSlot`, `hatchFluidCapacity`).
+  `hatchItemSlots`, `hatchItemsPerSlot`, `hatchFluidCapacity`). An item hatch has 18 slots at most, and
+  no slot of a machine or a hatch holds more than 8,192 items, whatever these say.
 - `crude_blast_furnace`, `electric_blast_furnace`, `refinery`, `chemical_reactor`,
   `resonance_crusher`: sizes, heat, FE per operation. The crusher's `tunedBonusPermille` is the
   bonus a tuned crusher gives.

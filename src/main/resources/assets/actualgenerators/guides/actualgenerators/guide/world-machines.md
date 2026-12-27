@@ -92,7 +92,9 @@ Two settings, for the two things a pool can be:
   10,000 sources of anything, like a lava sea of the Nether. Over any other pool it says "Pool would
   run dry" and does nothing.
 - **Drain** takes the pool away, from the top layer down. Put blocks into its slot and it sets one
-  wherever a source was; leave the slot empty and it leaves air. It dries waterlogged blocks too.
+  wherever a source was; leave the slot empty and it leaves air. A block that cannot stand there, like
+  a torch over another hole, stays in the slot, and a block of two parts, like a door, does not go in.
+  It dries waterlogged blocks too.
 
 Its box is the hole under it until you set another. The tank holds 16 buckets, more with
 [Stack upgrades](upgrades.md), and one fluid at a time. The fluid comes out of every face. A bare one

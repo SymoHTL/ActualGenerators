@@ -26,6 +26,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -240,7 +241,7 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
 
         int count = recipe.result().getCount() * batch;
         if (known) {
-            count += bonusRolls(level, batch);
+            count += bonusRolls(level.getRandom(), batch, bonusChance());
         }
 
         inputs.extractItem(0, recipe.inputCount() * batch, false);
@@ -256,12 +257,21 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         setChanged();
     }
 
-    /** One roll per item in the batch, so a bigger batch is not a better bonus per item. */
-    private int bonusRolls(ServerLevel level, int batch) {
-        double chance = bonusChance();
-        int extra = 0;
-        for (int roll = 0; roll < batch; roll++) {
-            if (level.getRandom().nextDouble() < chance) {
+    /** So many items of a batch are rolled for one by one. */
+    private static final int ROLLED = 256;
+
+    /**
+     * One roll per item in the batch, so a bigger batch is not a better bonus per item. What a config makes larger than
+     * {@link #ROLLED} gets the share the chance says for the rest: millions of rolls held the server's tick up.
+     */
+    public static int bonusRolls(RandomSource random, int batch, double chance) {
+        double sure = Math.max(0, batch - ROLLED) * Math.clamp(chance, 0.0, 1.0);
+        int extra = (int) sure;
+        if (random.nextDouble() < sure - extra) {
+            extra++;
+        }
+        for (int roll = 0; roll < Math.min(batch, ROLLED); roll++) {
+            if (random.nextDouble() < chance) {
                 extra++;
             }
         }

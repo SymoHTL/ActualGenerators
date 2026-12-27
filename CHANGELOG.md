@@ -121,7 +121,7 @@ guide is in English.
   whole system). Out takes only what the Interface has in stock. Chemicals too, in an ME system
   with Applied Mekanistics.
 - Two pads on one block can send to each other: a machine's output back into its input, or a chest's
-  items into the slots a filter names. The block itself comes after every other receiver of its priority.
+  items into the slots a filter names.
 - A Filter holds up to 270 entries. An entry is an item, a fluid, a chemical, a tag, a whole mod or
   a name (`iron`, `*_ingot`, `raw*|*ore`), and can ask for several things at once: this tag, from
   that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its
