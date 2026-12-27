@@ -1418,12 +1418,7 @@ public class LogicPadMenu extends AbstractContainerMenu {
             }
         }
 
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        return original;
+        return BlockSlot.movedByAShiftClick(slot, stack, original);
     }
 
     /** A slot past a stack gives a stack at a time, by a key and by a swap too. */

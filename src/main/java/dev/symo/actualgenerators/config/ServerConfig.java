@@ -575,7 +575,8 @@ public final class ServerConfig {
         BUILDER.comment(
                 "What a hatch of each grade is, one entry per tier: plain, iron, gold, diamond, netherite,",
                 "ultimate.",
-                "An item hatch has this many slots holding this many items each; a fluid hatch's tank holds",
+                "An item hatch has this many slots (18 at most, what its window has room for) holding this many",
+                "items each; a fluid hatch's tank holds",
                 "this many millibuckets; an energy hatch lends this much FE to the controller's buffer (the",
                 "plain one nothing: the box is the grade and a hatch is a door). What is in the buffer",
                 "stays when a hatch goes, so a rebuild or a broken hatch loses nothing.");
@@ -1430,6 +1431,9 @@ public final class ServerConfig {
         SPEC = BUILDER.build();
     }
 
+    /** Three rows of six: what stands between a hatch's controller line and the player's inventory. */
+    public static final int MOST_HATCH_SLOTS = 18;
+
     private ServerConfig() {
     }
 
@@ -1521,7 +1525,7 @@ public final class ServerConfig {
      */
     public static int tierValue(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier, int[] fallback) {
         Number found = tierEntry(value, tier);
-        return found != null ? found.intValue() : fallback[Math.clamp(tier, 0, fallback.length - 1)];
+        return found != null ? whole(found) : fallback[Math.clamp(tier, 0, fallback.length - 1)];
     }
 
     public static double tierValue(ModConfigSpec.ConfigValue<List<? extends Number>> value, int tier, double[] fallback) {
@@ -1534,14 +1538,19 @@ public final class ServerConfig {
         return found != null ? found.longValue() : fallback[Math.clamp(tier, 0, fallback.length - 1)];
     }
 
+    /** A number of a list as an int: one too large for it is the largest there is, not a negative one. */
+    private static int whole(Number number) {
+        return Math.clamp(number.longValue(), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    }
+
     /** FE an energy hatch of this grade lends the controller's buffer. */
     public static long hatchEnergyCapacity(MachineTier tier) {
         return Math.max(0, tierValue(HATCH_ENERGY_CAPACITY, tier.ordinal(), HATCH_ENERGY));
     }
 
-    /** Slots an item hatch of this grade has. */
+    /** Slots an item hatch of this grade has: no more than its window has room for. */
     public static int hatchItemSlots(MachineTier tier) {
-        return Math.max(1, tierValue(HATCH_ITEM_SLOTS, tier.ordinal(), HATCH_SLOTS));
+        return Math.clamp(tierValue(HATCH_ITEM_SLOTS, tier.ordinal(), HATCH_SLOTS), 1, MOST_HATCH_SLOTS);
     }
 
     /** Items every slot of an item hatch of this grade holds. */
@@ -1557,7 +1566,7 @@ public final class ServerConfig {
     /** A whole list of numbers as ints, falling back before the config has loaded. */
     public static List<Integer> listOr(ModConfigSpec.ConfigValue<List<? extends Number>> value, List<Integer> fallback) {
         try {
-            return value.get().stream().map(Number::intValue).toList();
+            return value.get().stream().map(ServerConfig::whole).toList();
         } catch (IllegalStateException notLoadedYet) {
             return fallback;
         }

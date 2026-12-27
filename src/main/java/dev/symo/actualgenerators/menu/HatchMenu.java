@@ -67,6 +67,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     /** The slots of an item hatch: a grid under the controller line, centred on the window's middle. */
     public static final int SLOT_Y = 36;
     private static final int SLOT_CENTRE_X = 80;
+    private static final int ROWS = 3;
     /** The Filter slot, left of them, and the line beside it where no slots of the hatch's stand. */
     public static final int FILTER_SLOT_X = 9;
     private static final MachineLayout.Box FILTER_LINE = new MachineLayout.Box("filter line", 30, SLOT_Y + 4,
@@ -90,7 +91,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     @Override
     protected void addMachineSlots() {
         int slots = machine.items().getSlots();
-        int columns = Math.max(1, (int) Math.ceil(Math.sqrt(slots)));
+        // As near to a square as three rows allow: a fourth would stand in the player's inventory.
+        int columns = Math.max(1, Math.max((int) Math.ceil(Math.sqrt(slots)), Math.ceilDiv(slots, ROWS)));
         int left = SLOT_CENTRE_X - columns * 9;
         for (int slot = 0; slot < slots; slot++) {
             int x = left + (slot % columns) * 18;

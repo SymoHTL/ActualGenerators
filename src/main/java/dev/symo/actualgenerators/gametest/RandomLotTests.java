@@ -121,7 +121,7 @@ public final class RandomLotTests {
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " machines went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
             helper.assertTrue(all.size() >= 7, "every machine that runs recipes in batches: " + all.size());
-            helper.assertTrue(made.values().stream().mapToInt(Integer::intValue).sum() > rounds, "they work: " + made);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || made.values().stream().mapToInt(Integer::intValue).sum() > rounds, "they work: " + made);
         }).thenSucceed();
     }
 
@@ -208,7 +208,8 @@ public final class RandomLotTests {
                     ? ((ChemicalPlantBlockEntity) standing).reaches(chemical.beam())
                     : ((BlastSmeltingRecipe) recipe).runsAt(standing instanceof CrudeBlastFurnaceBlockEntity ? CrudeBlastFurnaceBlockEntity.heat() : 2)).toList();
             for (int left = 1 + random.nextInt(3); left > 0; left--) {
-                recipes.add(runs.get(random.nextInt(runs.size())));
+                // With a config at its edge none may be in reach: then the machine is fed all the same, and runs nothing.
+                recipes.add(runs.isEmpty() ? known.get(random.nextInt(known.size())) : runs.get(random.nextInt(runs.size())));
             }
             for (var upgrade : List.of(ModItems.SPEED_UPGRADE, ModItems.STACK_UPGRADE, ModItems.OVERCLOCK_UPGRADE, ModItems.ENERGY_UPGRADE)) {
                 bag.add(upgrade.toStack(16));
