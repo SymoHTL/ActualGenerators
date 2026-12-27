@@ -116,6 +116,10 @@ final class Tally {
         }
     }
 
+    long many(String what) {
+        return all.getOrDefault(what, 0L);
+    }
+
     void addAll(Tally more) {
         more.all.forEach(this::merge);
     }

@@ -244,7 +244,8 @@ public final class RandomPowerTests {
             }
             long whole = Math.max(most, mostBefore);
             mostBefore = most;
-            mayLeak = Math.min(3 * whole, mayLeak + whole / 20 + 1);
+            // A config may let a bank leak a whole second's share the tick after it was used.
+            mayLeak = ConfigAtItsEdge.inUse() ? 3 * whole : Math.min(3 * whole, mayLeak + whole / 20 + 1);
             return mayLeak;
         }
 

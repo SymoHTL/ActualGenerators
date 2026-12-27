@@ -610,17 +610,83 @@ public final class RandomLotTests {
             if (aTick && !held.done() && (before.done() || !same(before, held))) {
                 started(when, held);
             }
+            // At the top of a server's config a batch is begun and done in one tick, and no look meets it.
+            boolean atOnce = ConfigAtItsEdge.inUse() && aTick && !before.working() && !now.equals(expected) && isDoneAtOnce(now);
             if (wrong == null && !now.equals(expected)) {
                 fail(when + ": " + now.since(expected) + "; the batch was " + before + " and is " + held);
             }
             if (wrong == null && standing() instanceof LotMachineBlockEntity machine) {
                 long has = machine.energyStorage().stored();
-                if (aTick && (has > energy || has < energy && !before.working() && !held.working() && !(machine instanceof DrillingRigBlockEntity))) {
+                if (aTick && (has > energy || has < energy && !atOnce && !before.working() && !held.working() && !(machine instanceof DrillingRigBlockEntity))) {
                     fail(when + ": the FE went from " + energy + " to " + has + " with the batch " + before + " and then " + held);
                 }
                 energy = has;
             }
             before = held;
+        }
+
+        /** Whether what lies elsewhere now is a recipe's two sides, the same number of times; it is what is expected from here on. */
+        private boolean isDoneAtOnce(Tally now) {
+            for (LotRecipe recipe : known) {
+                int times = timesMade(recipe, now);
+                if (times <= 0) {
+                    continue;
+                }
+                Tally then = new Tally(expected);
+                recipe.results().forEach(stack -> add(then, stack, times));
+                recipe.fluidResults().forEach(fluid -> add(then, fluid, (long) fluid.getAmount() * times));
+                if (standing() instanceof CrudeBlastFurnaceBlockEntity) {
+                    then.add(BURN, -(long) CrudeBlastFurnaceBlockEntity.fuelTicksPerItem() * times);
+                }
+                for (SizedIngredient part : recipe.ingredients()) {
+                    takeWhatIsGone(then, now, List.of(part.ingredient().getItems()), (long) part.count() * times);
+                }
+                for (SizedFluidIngredient part : recipe.fluidIngredients()) {
+                    long left = (long) part.amount() * times;
+                    for (FluidStack fluid : part.getFluids()) {
+                        String what = "mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid());
+                        long gone = Math.clamp(then.many(what) - now.many(what), 0, left);
+                        then.add(what, -gone);
+                        left -= gone;
+                    }
+                }
+                if (then.equals(now)) {
+                    expected = then;
+                    operations += times;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void takeWhatIsGone(Tally then, Tally now, List<ItemStack> any, long many) {
+            long left = many;
+            for (ItemStack one : any) {
+                boolean fuel = CrudeBlastFurnaceBlockEntity.isFuel(one);
+                String what = fuel ? BURN : BuiltInRegistries.ITEM.getKey(one.getItem()).toString();
+                int each = fuel ? one.getBurnTime(null) : 1;
+                long gone = Math.clamp((then.many(what) - now.many(what)) / each, 0, left);
+                then.add(what, -gone * each);
+                left -= gone;
+            }
+        }
+
+        /** How often the recipe was made, by the first of its products there is more of than it takes itself. */
+        private int timesMade(LotRecipe recipe, Tally now) {
+            for (ItemStack made : recipe.results()) {
+                int net = made.getCount() - recipe.ingredients().stream().filter(part -> part.ingredient().test(made)).mapToInt(SizedIngredient::count).sum();
+                Tally one = new Tally();
+                add(one, made.copyWithCount(1), 1);
+                String what = CrudeBlastFurnaceBlockEntity.isFuel(made) ? BURN : BuiltInRegistries.ITEM.getKey(made.getItem()).toString();
+                if (net > 0) {
+                    return (int) ((now.many(what) - expected.many(what)) / (net * one.many(what)));
+                }
+            }
+            for (FluidStack made : recipe.fluidResults()) {
+                String what = "mB of " + BuiltInRegistries.FLUID.getKey(made.getFluid());
+                return (int) ((now.many(what) - expected.many(what)) / made.getAmount());
+            }
+            return 0;
         }
 
         /** The same batch still, further on. */
