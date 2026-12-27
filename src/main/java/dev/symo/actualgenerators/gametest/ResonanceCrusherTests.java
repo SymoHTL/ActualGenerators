@@ -47,7 +47,7 @@ public final class ResonanceCrusherTests {
 
     /**
      * A batch as large as a server's config allows is over in no time and still gets its share: each item of four million
-     * rolled for one by one held the tick up for a tenth of a second.
+     * rolled for one by one held the tick up for some 30 ms.
      */
     @GameTest(template = PLATFORM)
     public static void theBonusOfAHugeBatchIsItsShare(GameTestHelper helper) {

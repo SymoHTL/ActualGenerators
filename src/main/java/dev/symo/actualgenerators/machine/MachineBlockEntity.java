@@ -1388,7 +1388,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * 564 and the world would not save at all. Every spill goes through here.
      *
      * <p>The pieces lie as whole stacks where vanilla's own drop breaks them into tens and twenties: a full ultimate hatch is
-     * 384 items on the floor instead of some fourteen hundred.
+     * 384 items on the floor instead of some 1,240.
      */
     public static void spill(Level level, BlockPos pos, ItemStack stack) {
         if (stack.isEmpty()) {
