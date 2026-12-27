@@ -953,7 +953,8 @@ public final class ServerConfig {
                 "Places one machine may change in one tick, and mobs a pylon may strike, whatever its",
                 "upgrades; the rest of what it is at follows in the next ticks. A block taken, set or swapped,",
                 "a crop cut and sown, a sapling, a source drained and its hole filled: one place each. The best",
-                "upgrades come to 9 places a tick, or 72 mobs, so as shipped this only spreads tall plants.",
+                "upgrades come to 9 places a tick, 64 blocks of a tree or 72 mobs, so as shipped this only",
+                "spreads tall plants.",
                 "Lower it for a server that lags, raise it with the upgrades.");
         AREA_MAX_WORK_PER_TICK = BUILDER.defineInRange("maxWorkPerTick", 128, 1, 65_536);
 

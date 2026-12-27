@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import com.mojang.authlib.GameProfile;
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -124,6 +125,11 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     private int arcs;
     private int progress;
 
+    @NotSaved("after a load the arc that was under way starts from the ball again")
+    private @Nullable ArcUnderWay underWay;
+    /** Arcs of this charge that are over: each begins with the next mob of those that stand there now. */
+    @NotSaved("after a load they begin with the nearest mob again")
+    private int over;
     @NotSaved("what does not fit lies in the area and is found there again")
     private boolean stuffed;
     @NotSaved("a second after a load it looks once for what it left lying")
@@ -183,6 +189,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     protected void startOver() {
         arcs = 0;
         progress = 0;
+        underWay = null;
+        over = 0;
         refused.clear();
         unharmed.clear();
     }
@@ -218,6 +226,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             }
             arcs = Math.min(maxBatch(), mobs.size());
             progress = 0;
+            over = 0;
             setChanged();
         }
         boolean paid = false;
@@ -236,14 +245,15 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             mobs = prey(level, arc);
         }
         if (mobs.isEmpty()) {
+            if (underWay != null) {
+                // An arc that has struck somebody waits for nobody.
+                arcIsOver();
+                return true;
+            }
             // Charged, and nobody left to strike: it holds the charge for the next one.
             return paid || stop(whyNobody(level));
         }
-        arcs = strike(level, mobs, placer, arc);
-        if (arcs == 0) {
-            progress = 0;
-        }
-        setChanged();
+        strike(level, mobs, placer, arc);
         return true;
     }
 
@@ -311,15 +321,36 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     // ------------------------------------------------------------------ the arcs
 
-    /** As many arcs as the tick has room for; how many of them wait for the next one. */
-    private int strike(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
+    /** An arc between two of its jumps: whom it met, where it is, and the harm it still does. */
+    private static final class ArcUnderWay {
+        private final IntOpenHashSet met = new IntOpenHashSet();
+        private Vec3 at;
+        private float damage = ServerConfig.valueOr(ServerConfig.PYLON_DAMAGE, 10);
+        private int struck;
+
+        private ArcUnderWay(Vec3 ball) {
+            at = ball;
+        }
+    }
+
+    private void arcIsOver() {
+        underWay = null;
+        over++;
+        arcs--;
+        if (arcs == 0) {
+            progress = 0;
+        }
+        setChanged();
+    }
+
+    /** As many arcs, and jumps of the last of them, as the tick has room for. The others wait for the next one. */
+    private void strike(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
         List<List<Vector3f>> shown = new ArrayList<>();
         List<LivingEntity> left = new ArrayList<>(mobs);
-        int thrown = 0;
         striking = this;
         try {
-            for (; thrown < arcs && !left.isEmpty() && hasWorkLeft(level); thrown++) {
-                List<Vector3f> path = throwOne(level, left, thrown, placer, arc);
+            while (arcs > 0 && !left.isEmpty() && hasWorkLeft(level)) {
+                List<Vector3f> path = throwOne(level, left, placer, arc);
                 if (path.size() > 1 && shown.size() < ARCS_SHOWN) {
                     shown.add(path);
                 }
@@ -331,30 +362,47 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             nextFlash = level.getGameTime() + TICKS_BETWEEN_FLASHES;
             PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(worldPosition), new ArcPayload(shown));
         }
-        return left.isEmpty() ? 0 : arcs - thrown;
+        if (left.isEmpty()) {
+            arcs = 0;
+            progress = 0;
+            underWay = null;
+            setChanged();
+        }
     }
 
     /**
-     * One arc, from the ball to a mob no earlier arc began with and on to the nearest one it has
+     * One arc, from the ball to the next mob after the one the last arc began with and on to the nearest one it has
      * not struck yet; where it went, for the picture. The claim is asked for each of them, as its
-     * placer hitting it. It ends early where the tick's work is used up.
+     * placer hitting it. Where the tick's work is used up it stays where it is, and the next tick
+     * takes it from there: its whole way is paid for.
      */
-    private List<Vector3f> throwOne(ServerLevel level, List<LivingEntity> mobs, int first, FakePlayer placer, DamageSource arc) {
-        List<Vector3f> path = new ArrayList<>();
-        path.add(ball().toVector3f());
+    private List<Vector3f> throwOne(ServerLevel level, List<LivingEntity> mobs, FakePlayer placer, DamageSource arc) {
         List<LivingEntity> open = new ArrayList<>(mobs);
-        LivingEntity next = open.get(first % open.size());
-        float damage = ServerConfig.valueOr(ServerConfig.PYLON_DAMAGE, 10);
+        LivingEntity next;
+        if (underWay == null) {
+            underWay = new ArcUnderWay(ball());
+            next = open.get(over % open.size());
+        } else {
+            open.removeIf(mob -> underWay.met.contains(mob.getId()));
+            next = nearest(open, underWay.at);
+        }
+        ArcUnderWay one = underWay;
+        List<Vector3f> path = new ArrayList<>();
+        path.add(one.at.toVector3f());
         float kept = ServerConfig.valueOr(ServerConfig.PYLON_KEPT_PER_JUMP, 800) / 1000.0F;
-        for (int struck = 0; next != null && struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8) && hasWorkLeft(level); ) {
+        while (next != null && one.struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)) {
+            if (!hasWorkLeft(level)) {
+                return path;
+            }
             open.remove(next);
+            one.met.add(next.getId());
             worked();
-            Vec3 at = next.getBoundingBox().getCenter();
+            one.at = next.getBoundingBox().getCenter();
             boolean may = CommonHooks.onPlayerAttackTarget(placer, next);
-            if (may && hits(level, next, arc, damage)) {
-                path.add(at.toVector3f());
-                damage *= kept;
-                struck++;
+            if (may && hits(level, next, arc, one.damage)) {
+                path.add(one.at.toVector3f());
+                one.damage *= kept;
+                one.struck++;
             } else {
                 if (may && next instanceof Mob) {
                     unharmed.addFor(UNHARMED_TICKS, level.getGameTime(), next.getId());
@@ -366,8 +414,9 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
             if (!next.isAlive()) {
                 mobs.remove(next);
             }
-            next = nearest(open, at);
+            next = nearest(open, one.at);
         }
+        arcIsOver();
         return path;
     }
 

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
@@ -14,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -23,6 +25,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -31,8 +34,10 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -288,6 +293,78 @@ public final class WorldWorkTests {
                     clear(helper);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * What a pylon charged for is struck whole: where every tick has one mob for it, an arc cut short goes on at the mobs it has not
+     * struck, with the harm it had left. Until 2026-12-27 its other jumps were gone, and the FE for them with it.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1_000, batch = "world_work_arcs")
+    public static void anArcCutShortGoesOnInTheNextTick(GameTestHelper helper) {
+        EnergyBalanceTests.Rig rig = WorldMachineRigs.arcPylon(helper, AT);
+        Supplier<ArcPylonBlockEntity> pylon = () -> EnergyBalanceTests.at(helper, AT, ArcPylonBlockEntity.class);
+        boolean[] crowded = new boolean[1];
+        Consumer<ServerTickEvent.Pre> others = tick -> {
+            for (int other = 0; crowded[0] && other < OTHERS; other++) {
+                WorldWork.share(helper.getLevel().getServer().getTickCount());
+            }
+        };
+        // How often each of the herd was struck in one charge, and how much harm came to all of them.
+        Map<Integer, Integer> strikes = new HashMap<>();
+        double[] harm = new double[1];
+        List<Map<Integer, Integer>> struck = new ArrayList<>();
+        List<Long> harmed = new ArrayList<>();
+        Consumer<LivingIncomingDamageEvent> count = event -> {
+            if (event.getEntity().level() == helper.getLevel() && event.getEntity() instanceof Creeper
+                    && event.getEntity().distanceToSqr(helper.absoluteVec(AT.getCenter())) < 100) {
+                strikes.merge(event.getEntity().getId(), 1, Integer::sum);
+                harm[0] += event.getOriginalAmount();
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Pre.class, others);
+        NeoForge.EVENT_BUS.addListener(LivingIncomingDamageEvent.class, count);
+        var sequence = helper.startSequence();
+        for (boolean among : new boolean[]{false, true}) {
+            int[] most = new int[1];
+            boolean[] struckAll = new boolean[1];
+            sequence.thenExecute(() -> {
+                clear(helper);
+                rig.place().run();
+                EnergyBalanceTests.fit(pylon.get(), true);
+                crowded[0] = among;
+                strikes.clear();
+                harm[0] = 0;
+            }).thenExecuteFor(200, () -> {
+                if (struckAll[0]) {
+                    return;
+                }
+                most[0] = Math.max(most[0], pylon.get().arcs());
+                if (most[0] > 0 && pylon.get().arcs() == 0) {
+                    // One charge and no other.
+                    struckAll[0] = true;
+                    struck.add(Map.copyOf(strikes));
+                    harmed.add(Math.round(harm[0]));
+                    helper.setBlock(AT, Blocks.AIR);
+                    return;
+                }
+                rig.upkeep().run();
+                EnergyBalanceTests.prime(pylon.get());
+            }).thenExecute(() -> {
+                helper.assertTrue(struckAll[0], "the rig: " + (among ? "among many" : "alone") + " no charge of " + most[0] + " arcs came to its end");
+                helper.assertTrue(most[0] > 1, "the rig: only " + most[0] + " arcs in a charge");
+            });
+        }
+        sequence.thenExecute(() -> {
+            crowded[0] = false;
+            NeoForge.EVENT_BUS.unregister(others);
+            NeoForge.EVENT_BUS.unregister(count);
+            clear(helper);
+            List<Integer> alone = struck.getFirst().values().stream().sorted().toList();
+            List<Integer> shared = struck.getLast().values().stream().sorted().toList();
+            helper.assertTrue(alone.stream().mapToInt(Integer::intValue).sum() > alone.size(), "the rig: alone a charge struck " + alone);
+            helper.assertValueEqual(shared, alone, "how often each mob was struck in one charge, with one strike a tick");
+            helper.assertValueEqual(harmed.getLast(), harmed.getFirst(), "the harm of one charge, with one strike a tick");
+        }).thenSucceed();
     }
 
     /**
