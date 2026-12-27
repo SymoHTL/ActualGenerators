@@ -127,7 +127,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
 
     @NotSaved("after a load the arc that was under way starts from the ball again")
     private @Nullable ArcUnderWay underWay;
-    /** Arcs of this charge that are over: each begins with another mob. */
+    /** Arcs of this charge that are over: each begins with the next mob of those that stand there now. */
     @NotSaved("after a load they begin with the nearest mob again")
     private int over;
     @NotSaved("what does not fit lies in the area and is found there again")
@@ -371,7 +371,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     }
 
     /**
-     * One arc, from the ball to a mob no earlier arc began with and on to the nearest one it has
+     * One arc, from the ball to the next mob after the one the last arc began with and on to the nearest one it has
      * not struck yet; where it went, for the picture. The claim is asked for each of them, as its
      * placer hitting it. Where the tick's work is used up it stays where it is, and the next tick
      * takes it from there: its whole way is paid for.
