@@ -41,7 +41,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -322,7 +321,10 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             }
             return Outcome.GONE;
         }
-        Runnable rest = () -> asItsItemLeavesIt(level, placer, pos, block, stack);
+        if (!swapping) {
+            worked();
+        }
+        Runnable rest = () -> LaidByAMachine.rest(level, placer, pos, stack);
         if (!(swapping ? AsPlayer.swap(level, placer, pos, wanted, rest) : AsPlayer.place(level, placer, pos, wanted, rest))) {
             return Outcome.REFUSED;
         }
@@ -333,21 +335,6 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             lastBlock = wanted;
         }
         return Outcome.DONE;
-    }
-
-    /** What a hand's placing does after the block stands: what was in the item, and the block's own word on it. */
-    private static void asItsItemLeavesIt(ServerLevel level, FakePlayer placer, BlockPos pos, Block block, ItemStack stack) {
-        BlockState standing = level.getBlockState(pos);
-        if (!standing.is(block)) {
-            return;
-        }
-        BlockItem.updateCustomBlockEntityTag(level, placer, pos, stack);
-        BlockEntity holder = level.getBlockEntity(pos);
-        if (holder != null) {
-            holder.applyComponentsFromItemStack(stack);
-            holder.setChanged();
-        }
-        block.setPlacedBy(level, pos, standing, placer, stack);
     }
 
     @Override

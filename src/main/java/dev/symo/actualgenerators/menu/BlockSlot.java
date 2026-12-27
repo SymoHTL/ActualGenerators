@@ -4,6 +4,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
@@ -73,6 +74,27 @@ public class BlockSlot extends SlotItemHandler {
         int offered = Math.max(stack.getMaxStackSize(), handler.getSlotLimit(slot));
         int refused = handler.insertItem(slot, stack.copyWithCount(offered), true).getCount();
         return held.getCount() + offered - refused;
+    }
+
+    /**
+     * The end of a menu's {@code quickMoveStack}: what is left goes back to the slot, and the answer says whether
+     * anything moved.
+     *
+     * <p>Vanilla shift-clicks the same slot again for as long as it is told that something moved. A slot that takes an
+     * item and has room for none of it (the upgrades of a kind the server config counts none of) made vanilla's
+     * {@code moveItemStackTo} say so every time, and the server never came out of the click (found 2026-12-27 with the
+     * config at its lowest). Gate: {@code MachineFrameworkTests.aShiftClickThatMovesNothingSaysSo}.
+     */
+    public static ItemStack movedByAShiftClick(Slot slot, ItemStack stack, ItemStack original) {
+        if (stack.getCount() == original.getCount()) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.set(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return original;
     }
 
     /** A hand takes a stack at a time, whatever the slot holds. */

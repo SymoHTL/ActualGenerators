@@ -997,12 +997,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             }
         }
 
-        if (stack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
-        } else {
-            slot.setChanged();
-        }
-        return original;
+        return BlockSlot.movedByAShiftClick(slot, stack, original);
     }
 
     /** How many slots {@link #addMachineSlots()} added. */

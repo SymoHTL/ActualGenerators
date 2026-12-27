@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
+import dev.symo.actualgenerators.item.ThermalProbeItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -370,6 +371,7 @@ public final class HardeningTests {
         long now = level.getGameTime();
         pockets.set(chunk, Long.MAX_VALUE - 5, Long.MAX_VALUE, now);
         helper.assertValueEqual(pockets.remaining(level, chunk, now + 100), Long.MAX_VALUE, "FE in it a hundred ticks later");
+        helper.assertValueEqual(ThermalProbeItem.share(Long.MAX_VALUE, Long.MAX_VALUE), 100, "percent of it a Thermal Probe says is left");
         pockets.set(chunk, 0, 0, now);
         helper.succeed();
     }

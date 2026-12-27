@@ -208,6 +208,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         int done = 0;
         boolean waits = false;
         while (done < job.size()) {
+            if (!hasWorkLeft(level)) {
+                job.removeElements(0, done);
+                setChanged();
+                return true;
+            }
             BlockPos at = BlockPos.of(job.getLong(done));
             Outcome outcome = LiveChunks.isThereAround(level, at) ? work(level, at, level.getBlockState(at)) : Outcome.GONE;
             if (outcome == Outcome.NO_ROOM) {
@@ -268,7 +273,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     }
 
     /** Asked for as its placer, right before a block goes: null where it is the machine's to take, or what the position came to. */
-    protected static @Nullable Outcome whyNotTake(ServerLevel level, FakePlayer placer, BlockPos pos, BlockState state) {
+    protected final @Nullable Outcome whyNotTake(ServerLevel level, FakePlayer placer, BlockPos pos, BlockState state) {
+        worked();
         return switch (AsPlayer.breaking(level, placer, GameType.SURVIVAL, pos, state)) {
             case REFUSED -> Outcome.REFUSED;
             case GONE -> Outcome.GONE;

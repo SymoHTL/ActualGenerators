@@ -72,6 +72,9 @@ Cut any log of a tree and the whole tree comes down, up to 1,024 logs, 200 FE a 
 nothing and drop what leaves drop. With too little charge for all of it the top comes down and the trunk stands.
 Crouched, it cuts one log.
 
+A big tree falls from the top and takes a moment. Put the cutter away meanwhile and the rest stays standing; cut any log of
+it within five minutes and it goes on.
+
 A tree stands on earth or on roots and has leaves of its own that you did not place. A house has none, so only the
 log you cut goes, and a house built against a trunk stays when the tree falls. Logs of the same wood
 within two steps of a trunk go with it, a ring of them on the grass as well, unless something else you built

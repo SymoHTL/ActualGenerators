@@ -118,8 +118,9 @@ public final class RandomWorldMachineTests {
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " places went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
-            helper.assertTrue(did[0] > 20L * rounds, "the machines worked: " + did[0] + " blocks in " + rounds + " rounds");
-            helper.assertTrue(did[1] > 0, "a claim refused a machine some of it");
+            helper.assertTrue(ConfigAtItsEdge.inUse() || did[0] > 20L * rounds,
+                    "the machines worked: " + did[0] + " blocks in " + rounds + " rounds");
+            helper.assertTrue(ConfigAtItsEdge.inUse() || did[1] > 0, "a claim refused a machine some of it");
         }).thenSucceed();
     }
 

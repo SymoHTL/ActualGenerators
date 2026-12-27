@@ -299,6 +299,19 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     // ------------------------------------------------------------------ the work
 
+    /** First the saplings of the tree that came down last, where a tick had no room for all of them. */
+    @Override
+    protected boolean tickWork(ServerLevel level, BlockPos pos, BlockState state) {
+        if (fellingFrom != null && felling.isEmpty()) {
+            sow(level);
+            setChanged();
+            if (!sowing.isEmpty()) {
+                return true;
+            }
+        }
+        return super.tickWork(level, pos, state);
+    }
+
     @Override
     protected Outcome work(ServerLevel level, BlockPos pos, BlockState state) {
         if (!isRipe(state)) {
@@ -398,6 +411,9 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             top.move(Direction.UP);
         }
         for (; top.getY() >= second.getY(); top.move(Direction.DOWN)) {
+            if (!hasWorkLeft(level)) {
+                return Outcome.MORE;
+            }
             Outcome cut = take(level, top.immutable(), level.getBlockState(top), Blocks.AIR.defaultBlockState(), null);
             if (cut != Outcome.DONE) {
                 return cut;
@@ -408,7 +424,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
 
     // ------------------------------------------------------------------ trees
 
-    /** As many blocks of the tree as the tick has left, and the saplings with the last of them. */
+    /** As many blocks of the tree as the tick has left, and the saplings after the last of them. */
     private Outcome fell(ServerLevel level, BlockPos foot) {
         if (!foot.equals(fellingFrom)) {
             stopFelling();
@@ -428,7 +444,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             blocksLeft = ServerConfig.valueOr(ServerConfig.HARVESTER_TREE_BLOCKS_PER_TICK, 64);
         }
         while (!felling.isEmpty()) {
-            if (blocksLeft-- <= 0) {
+            if (blocksLeft-- <= 0 || !hasWorkLeft(level)) {
                 return Outcome.MORE;
             }
             BlockPos at = felling.getFirst();
@@ -436,9 +452,12 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
                 // Its chunk went meanwhile. The rest when it is back, if no other tree was begun by then.
                 return Outcome.GONE;
             }
-            if (felling.size() == 1 && clearRoots(level) == Outcome.NO_ROOM) {
+            if (felling.size() == 1) {
                 // While its last foot stands it is still at this tree.
-                return Outcome.NO_ROOM;
+                Outcome cleared = clearRoots(level);
+                if (cleared != Outcome.DONE) {
+                    return cleared;
+                }
             }
             BlockState state = level.getBlockState(at);
             Outcome cut = Outcome.GONE;
@@ -452,9 +471,11 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
                 // A root in somebody's claim stays there, and the rest of the tree falls.
                 if (cut == Outcome.REFUSED && !isRoot) {
                     if (isFoot) {
+                        felling.clear();
                         sow(level);
+                    } else {
+                        stopFelling();
                     }
-                    stopFelling();
                     return cut;
                 }
             }
@@ -465,7 +486,6 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             felling.removeFirst();
         }
         sow(level);
-        stopFelling();
         return Outcome.DONE;
     }
 
@@ -525,26 +545,43 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         return foot;
     }
 
-    /** Another tree's roots may have grown through the place this one was planted in. The machine takes them, or says why not. */
+    /**
+     * Another tree's roots may have grown through the place this one was planted in. The machine takes them, or says why not;
+     * {@code DONE} when none is left and the tick has room for one block more.
+     */
     private Outcome clearRoots(ServerLevel level) {
-        for (BlockPos at : sowing) {
-            if (planted.containsKey(at) && LiveChunks.isThereAround(level, at)) {
-                BlockState there = level.getBlockState(at);
-                if (TreeFeller.isRoot(there) && take(level, at, there, Blocks.AIR.defaultBlockState(), null) == Outcome.NO_ROOM) {
-                    return Outcome.NO_ROOM;
+        for (BlockPos at : List.copyOf(sowing)) {
+            if (planted.containsKey(at) && LiveChunks.isThereAround(level, at) && TreeFeller.isRoot(level.getBlockState(at))) {
+                Outcome cut = take(level, at, level.getBlockState(at), Blocks.AIR.defaultBlockState(), null);
+                if (cut == Outcome.NO_ROOM) {
+                    return cut;
+                }
+                if (cut == Outcome.REFUSED) {
+                    // It stays, and no sapling fits beside it.
+                    sowing.remove(at);
+                }
+                if (!hasWorkLeft(level)) {
+                    return Outcome.MORE;
                 }
             }
         }
         return Outcome.DONE;
     }
 
-    /** The next tree, now that nothing of this one stands. */
+    /** The next tree, now that nothing of this one stands: as many saplings as the tick has left, the others in the next one. */
     private void sow(ServerLevel level) {
-        for (BlockPos at : sowing) {
+        while (!sowing.isEmpty()) {
+            if (!hasWorkLeft(level)) {
+                return;
+            }
+            BlockPos at = sowing.iterator().next();
+            sowing.remove(at);
             if (LiveChunks.isThereAround(level, at) && level.getBlockState(at).canBeReplaced()) {
+                worked();
                 replant(level, at);
             }
         }
+        stopFelling();
     }
 
     /**

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.GeothermalTapBlockEntity;
+import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -15,6 +16,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -85,6 +88,38 @@ public class HatchTierTests {
                     helper.assertValueEqual(furnace.energyStorage().consume(lent), lent, "but all of it comes out");
                 })
                 .thenSucceed();
+    }
+
+    /** What a broken hatch held lies there in whole stacks: vanilla's own drop made three items on the floor of each. */
+    @GameTest(template = ARENA)
+    public static void aFullHatchFallsInWholeStacks(GameTestHelper helper) {
+        helper.setBlock(CORNER, ModBlocks.hatch(HatchKind.ITEM, HatchDirection.INPUT, MachineTier.ULTIMATE).get());
+        var slots = hatch(helper, CORNER).items();
+        int held = 0;
+        for (int slot = 0; slot < slots.getSlots(); slot++) {
+            slots.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, slots.getSlotLimit(slot)));
+            held += slots.getSlotLimit(slot);
+        }
+        helper.assertTrue(held > 1_000, "the rig: a full ultimate hatch holds " + held);
+        LogicPadTests.testPlayer(helper).gameMode.destroyBlock(helper.absolutePos(CORNER));
+        helper.assertBlockPresent(Blocks.AIR, CORNER);
+        var fallen = helper.getEntities(EntityType.ITEM).stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.COBBLESTONE)).toList();
+        helper.assertValueEqual(fallen.stream().mapToInt(ItemStack::getCount).sum(), held, "cobblestone on the floor");
+        helper.assertValueEqual(fallen.size(), Math.ceilDiv(held, 64), "stacks on the floor");
+        helper.succeed();
+    }
+
+    /** A config may ask for two billion items a slot; all of them would have to fall when the block breaks. */
+    @GameTest(template = ARENA)
+    public static void noSlotHoldsMoreThanMayFall(GameTestHelper helper) {
+        for (int asked : new int[] {1, 64, 2_048, MachineItemHandler.MOST_PER_SLOT, Integer.MAX_VALUE}) {
+            MachineItemHandler slots = new MachineItemHandler(1, () -> asked, () -> { });
+            ItemStack left = slots.insertItem(0, new ItemStack(Items.COBBLESTONE, Integer.MAX_VALUE), false);
+            int fits = Math.clamp(asked, 64, MachineItemHandler.MOST_PER_SLOT);
+            helper.assertValueEqual(slots.getStackInSlot(0).getCount(), fits, "held by a slot that is to hold " + asked);
+            helper.assertValueEqual(left.getCount(), Integer.MAX_VALUE - fits, "given back by it");
+        }
+        helper.succeed();
     }
 
     @GameTest(template = ARENA, timeoutTicks = 200)

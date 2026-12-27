@@ -41,14 +41,14 @@ guide is in English.
   tick, fells whole trees, mangroves with their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
   mobs, everything or players only). A tier makes their area
-  larger, up to 33 blocks an edge; the upgrades make them faster.
+  larger, up to 33 blocks an edge; the upgrades make them faster, and the config limits how many blocks they work in a tick.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
   Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
   **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
   its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
-  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, and leaves a house beside them
+  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
   Breather, Flight, Servo and Damper.
 - Every item and fluid hatch has a slot for a Filter.
@@ -121,7 +121,7 @@ guide is in English.
   whole system). Out takes only what the Interface has in stock. Chemicals too, in an ME system
   with Applied Mekanistics.
 - Two pads on one block can send to each other: a machine's output back into its input, or a chest's
-  items into the slots a filter names. The block itself comes after every other receiver of its priority.
+  items into the slots a filter names.
 - A Filter holds up to 270 entries. An entry is an item, a fluid, a chemical, a tag, a whole mod or
   a name (`iron`, `*_ingot`, `raw*|*ore`), and can ask for several things at once: this tag, from
   that mod, enchanted or not, with this much durability left. Each entry can have its own Keep, its

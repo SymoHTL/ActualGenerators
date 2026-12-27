@@ -11,10 +11,10 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -44,6 +44,32 @@ public final class ResonanceCrusherTests {
     private static final BlockPos MACHINE = new BlockPos(2, 1, 2);
     private static final BlockPos SECOND_MACHINE = new BlockPos(0, 1, 0);
     private static final String IRON_RECIPE = "actualgenerators:crushing/iron_ore";
+
+    /**
+     * A batch as large as a server's config allows is over in no time and still gets its share: each item of four million
+     * rolled for one by one held the tick up for some 30 ms.
+     */
+    @GameTest(template = PLATFORM)
+    public static void theBonusOfAHugeBatchIsItsShare(GameTestHelper helper) {
+        RandomSource random = RandomSource.create(42);
+        for (int batch : new int[] {1, 54, 256, 257, 300, 4_097_000, Integer.MAX_VALUE}) {
+            for (double chance : new double[] {0, 0.35, 1}) {
+                int times = batch < 1_000 ? 4_000 : 40;
+                double had = 0;
+                long began = System.nanoTime();
+                for (int time = 0; time < times; time++) {
+                    int bonus = ResonanceCrusherBlockEntity.bonusRolls(random, batch, chance);
+                    helper.assertTrue(bonus >= 0 && bonus <= batch, "a bonus of " + bonus + " for a batch of " + batch);
+                    had += bonus;
+                }
+                long micros = (System.nanoTime() - began) / 1_000 / times;
+                double share = had / times / batch;
+                helper.assertTrue(Math.abs(share - chance) < 0.03, "a batch of " + batch + " at a chance of " + chance + " got " + share);
+                helper.assertTrue(micros < 2_000, "a batch of " + batch + " took " + micros + " microseconds");
+            }
+        }
+        helper.succeed();
+    }
 
     private ResonanceCrusherTests() {
     }

@@ -51,6 +51,7 @@ import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -2441,6 +2442,37 @@ public final class MachineFrameworkTests {
                 stack.getOrDefault(dev.symo.actualgenerators.registry.ModDataComponents.FLUIDS.get(), List.of());
         return fluids.isEmpty() ? "nothing" : String.join(", ", fluids.stream()
                 .map(fluid -> fluid.getAmount() + " mB of " + BuiltInRegistries.FLUID.getKey(fluid.getFluid())).toList());
+    }
+
+    /**
+     * A server config that counts no upgrades of a kind leaves that kind's slot in the window, taking the item and having
+     * room for none. A shift-click on such an upgrade moves nothing and has to say so: vanilla clicks again for as long as
+     * it is told that something moved, so the server never came out of it (found by the random clicks with the config at
+     * its lowest, 2026-12-27).
+     */
+    @GameTest(template = EMPTY)
+    public static void aShiftClickThatMovesNothingSaysSo(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.setBlock(WINDOW_SPOT, ModBlocks.RESONANCE_CRUSHER.get());
+        ResonanceCrusherBlockEntity crusher = new ResonanceCrusherBlockEntity(helper.absolutePos(WINDOW_SPOT),
+                helper.getBlockState(WINDOW_SPOT)) {
+            @Override
+            public int maxUpgrades(UpgradeType type) {
+                return 0;
+            }
+        };
+        helper.getLevel().setBlockEntity(crusher);
+        for (var upgrade : List.of(ModItems.ENERGY_UPGRADE, ModItems.SPEED_UPGRADE, ModItems.OVERCLOCK_UPGRADE, ModItems.STACK_UPGRADE)) {
+            player.getInventory().clearContent();
+            player.getInventory().setItem(0, upgrade.toStack(3));
+            AbstractContainerMenu window = new ResonanceCrusherMenu(1, player.getInventory(), crusher);
+            int inTheBag = window.slots.stream().filter(slot -> slot.container == player.getInventory() && slot.hasItem()).findFirst().orElseThrow().index;
+            helper.assertTrue(window.quickMoveStack(player, inTheBag).isEmpty(),
+                    "a shift-click that moved none of 3 " + upgrade.getId().getPath() + " says it moved some, and is made again for good");
+            window.clicked(inTheBag, 0, ClickType.QUICK_MOVE, player);
+            helper.assertValueEqual(player.getInventory().getItem(0).getCount(), 3, "upgrades still in the bag");
+        }
+        helper.succeed();
     }
 
     /**
