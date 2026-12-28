@@ -50,12 +50,6 @@ public class SurgeBankMenu extends MachineMenu<SurgeBankBlockEntity> {
     }
 
     @Override
-    public boolean hasRamp() {
-        // It converts nothing, so there is no speed to ramp and no bar that could ever move.
-        return false;
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.SURGE_BANK.get();
     }

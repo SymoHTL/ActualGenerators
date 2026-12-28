@@ -660,8 +660,17 @@ def geothermal_casing_ring_corner():
 
 
 def tesla_array_front(formed=False):
-    """The controller's face: the field gauge over a spark gap, and the seeding valve under it."""
+    """The controller's face. In a standing array it is let into the deck it stands in, rim and
+    all: Polymer Decking, whose textures are generate_tesla_textures.py's."""
     c = machine_casing()
+    if formed:
+        c.img.paste(Image.open(BLOCK_DIR / "polymer_decking_formed.png").convert(c.img.mode))
+    tesla_array_gauge(c, formed)
+    c.save("tesla_array_front_formed" if formed else "tesla_array_front", BLOCK_DIR)
+
+
+def tesla_array_gauge(c, formed):
+    """What is let into that face: the field gauge over a spark gap, and the seeding valve under it."""
     c.rect(3, 3, 12, 9, CASING[0])
     c.rect(4, 4, 11, 8, FLUX[0])
     # The gradient the array reads, drawn as a line climbing to the right.
@@ -675,7 +684,6 @@ def tesla_array_front(formed=False):
     if formed:
         for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
             c.dot(x, y, HEAT[3])
-    c.save("tesla_array_front_formed" if formed else "tesla_array_front", BLOCK_DIR)
 
 
 # Thermal's way: the colour of the panel's face buttons on the face itself.

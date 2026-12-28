@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.StoreMenu;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -611,11 +612,17 @@ public class StoreTests {
                                 }
                             }
                         }
-                        for (int crystals : new int[]{0, 1, 9, 99, 999, 1_372, most * FluxRackBlockEntity.CELLS}) {
-                            charge.setData(first + 4, crystals);
-                            drawn(charge, language, failures, measured);
-                            charge.setData(first + 4, 0);
+                        for (int kind = 0; kind < ModItems.fluxCrystals().size(); kind++) {
+                            for (int crystals : new int[]{0, 1, 9, 99, 999, 1_372, most * FluxRackBlockEntity.CELLS}) {
+                                charge.setData(first + 4 + kind, crystals);
+                                drawn(charge, language, failures, measured);
+                            }
+                            charge.setData(first + 4 + kind, 0);
                         }
+                        player.containerMenu = charge;
+                        WindowAnswer.tell(player, WindowAnswer.CLAIMED);
+                        drawn(charge, language, failures, measured);
+                        player.containerMenu = player.inventoryMenu;
                         for (long figure : figures(Integer.MAX_VALUE)) {
                             wide(layers, first, 2, figure);
                             for (int from = 0; from < fluids.size(); from += 8) {
@@ -649,7 +656,7 @@ public class StoreTests {
     }
 
     /** Every power of ten up to {@code most}, the number under it, and those that round to one digit more. */
-    private static List<Long> figures(long most) {
+    static List<Long> figures(long most) {
         List<Long> figures = new ArrayList<>(List.of(0L, most));
         for (long power = 1; power <= most / 10; power *= 10) {
             for (long figure : new long[]{power, power * 10 - 1, power / 10 * 99 + power / 100 * 96, power / 1_000 * 1_577}) {
@@ -660,7 +667,7 @@ public class StoreTests {
     }
 
     /** Puts a number over the data values it travels in, as the wire does. */
-    private static void wide(MachineMenu<?> menu, int first, int pieces, long value) {
+    static void wide(MachineMenu<?> menu, int first, int pieces, long value) {
         for (int piece = 0; piece < pieces; piece++) {
             menu.setData(first + piece, (int) (value >> 16 * piece & 0xFFFF));
         }

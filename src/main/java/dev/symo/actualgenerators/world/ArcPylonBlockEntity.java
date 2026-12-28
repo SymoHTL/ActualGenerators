@@ -606,8 +606,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return arcs;
     }
 
-    @Override
-    public double progressFraction() {
+    /** How far the pause between two arcs is, from 0 to 1. No arrow, as with the Photovore's graze: there is no work to be part of the way through. */
+    public double pauseDone() {
         return shareDone(progress);
     }
 

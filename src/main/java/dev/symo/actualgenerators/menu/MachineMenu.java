@@ -540,13 +540,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
-     * True when this machine's window draws the overclock ramp bar.
+     * True when this machine's window draws the overclock ramp bar: the machine's own answer.
      *
      * <p>False for a machine that converts nothing, where the bar could never move — a battery is
-     * not slow, it is just full.
+     * not slow, it is just full — and for a multiblock that does not stand.
      */
-    public boolean hasRamp() {
-        return true;
+    public final boolean hasRamp() {
+        return machine.hasRamp();
     }
 
     /**
@@ -829,8 +829,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         // should be writing somewhere else entirely (MachineLayout.belowSlots), and this makes
         // the test say so rather than letting the text run through the slot.
         for (Slot slot : slots) {
-            if (slot.x < 0) {
-                // In the upgrade panel, beside the window: nothing a line in the window can reach.
+            if (slot.x < 0 || !slot.isActive()) {
+                // In the upgrade panel, beside the window: nothing a line in the window can reach. Or
+                // not there: the slots of a hatch that is the door of a store.
                 continue;
             }
             if (slot.y - 1 < top + MachineLayout.LINE_HEIGHT && top < slot.y + 17) {

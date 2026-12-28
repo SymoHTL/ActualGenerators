@@ -168,6 +168,11 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
     // ------------------------------------------------------------------ no work
 
     @Override
+    public final boolean worksThingsOff() {
+        return false;
+    }
+
+    @Override
     public final boolean acceptsUpgrade(UpgradeType type) {
         return false;
     }

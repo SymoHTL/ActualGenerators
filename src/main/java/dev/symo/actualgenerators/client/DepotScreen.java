@@ -86,10 +86,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
                 graphics.renderItemDecorations(font, cell.stack(), x, y, cell.count() == 1 ? null : Chrome.compactCount(cell.count()));
             }
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, slot)) {
-                graphics.pose().pushPose();
-                graphics.pose().translate(0, 0, 250);
-                graphics.fill(x, y, x + 16, y + 16, 0x80FFFFFF);
-                graphics.pose().popPose();
+                lightUp(graphics, x, y);
             }
         }
 
@@ -119,16 +116,15 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         return -1;
     }
 
-    /** What JEI is told lies under the mouse: a recipe is a key press away, as on any slot. */
+    @Override
     public @Nullable ItemStack itemAt(double mouseX, double mouseY) {
         Cell cell = cellAt(mouseX, mouseY);
         return cell == null ? null : cell.stack();
     }
 
-    /** Where on the screen that item is. */
+    @Override
     public Rect2i areaAt(double mouseX, double mouseY) {
-        MachineLayout.Box slot = DepotMenu.cellBox(Math.max(0, indexAt(mouseX, mouseY)));
-        return new Rect2i(leftPos + slot.x() + 1, topPos + slot.y() + 1, 16, 16);
+        return inFrame(DepotMenu.cellBox(Math.max(0, indexAt(mouseX, mouseY))));
     }
 
     @Override

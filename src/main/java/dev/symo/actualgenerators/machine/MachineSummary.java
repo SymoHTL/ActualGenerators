@@ -1,0 +1,227 @@
+package dev.symo.actualgenerators.machine;
+
+import dev.symo.actualgenerators.Counted;
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What a look at a machine tells of it without its window: the server writes down what the machine
+ * is up to ({@link #tell}), the client makes lines of it ({@link #lines}).
+ *
+ * <p>A line is there only for what the machine can have: a battery has no speed to ramp and a store
+ * works nothing off, so neither says so. Here and not beside the mod that draws the lines, so that
+ * a test without that mod walks every block of ours for a line it can not have.
+ */
+public final class MachineSummary {
+    private static final String KEY_PROGRESS = "Progress";
+    private static final String KEY_RAMP = "Ramp";
+    /** What the ramp is currently worth: a speed multiplier, or a share of the rating. */
+    private static final String KEY_RAMP_VALUE = "RampValue";
+    private static final String KEY_WARMUP = "Warmup";
+    private static final String KEY_FREQUENCY = "Frequency";
+    private static final String KEY_TUNED = "Tuned";
+    private static final String KEY_FORMED = "Formed";
+    private static final String KEY_HALT = "Halt";
+    private static final String KEY_HALT_NUMBER = "HaltNumber";
+    private static final String KEY_NOTE = "Note";
+    private static final String KEY_STRUCTURE = "Structure";
+    /** How many hatches in its walls work for the machine on the other side. */
+    private static final String KEY_TAKEN = "Taken";
+    private static final String KEY_BATCH = "Batch";
+    private static final String KEY_EFFICIENCY = "Efficiency";
+    private static final String KEY_HEAT = "Heat";
+    /** The Electric Blast Furnace's heat: its worst coil, the number that decides what it can make. */
+    private static final String KEY_COIL_HEAT = "CoilHeat";
+    /** What a chemical plant works on, by registry id, and whether that id is a fluid's. */
+    private static final String KEY_MAKING = "Making";
+    private static final String KEY_MAKING_FLUID = "MakingFluid";
+
+    /** One line, how full its bar is in hundredths, {@link #NO_BAR} for one that is text alone, and whether that bar is the ramp's. */
+    public record Line(Component text, int percent, boolean ramp) {
+        public static final int NO_BAR = -1;
+
+        private Line(Component text) {
+            this(text, NO_BAR, false);
+        }
+    }
+
+    private MachineSummary() {
+    }
+
+    /** Writes down what a machine is up to. A hatch does nothing itself: there is nothing to say of one. */
+    public static void tell(CompoundTag data, MachineBlockEntity machine) {
+        if (machine instanceof HatchBlockEntity) {
+            return;
+        }
+        boolean ready = !(machine instanceof MultiblockControllerBlockEntity controller) || controller.isFormed();
+        double fraction = machine.progressFraction();
+        if (ready && fraction >= 0) {
+            data.putInt(KEY_PROGRESS, percent(fraction));
+        }
+        if (machine.halt() != Halt.NONE) {
+            data.putInt(KEY_HALT, machine.halt().ordinal());
+            data.putInt(KEY_HALT_NUMBER, machine.haltNumber());
+        }
+
+        if (machine.hasRamp()) {
+            boolean warmup = machine.usesWarmupRamp();
+            double ramp = machine.overclockState().progress(machine.tuning());
+            data.putInt(KEY_RAMP, percent(ramp));
+            data.putBoolean(KEY_WARMUP, warmup);
+            // A warming generator is worth a share of its rating; everything else is worth a speed
+            // multiplier. Both travel in hundredths so the lines do no arithmetic of their own.
+            data.putInt(KEY_RAMP_VALUE, warmup
+                    ? percent(machine.tuning().warmupMultiplier(ramp))
+                    : percent(machine.totalSpeedMultiplier()));
+        }
+
+        if (machine instanceof ResonanceCrusherBlockEntity crusher) {
+            int frequency = crusher.frequency();
+            if (frequency > 0) {
+                data.putInt(KEY_FREQUENCY, frequency);
+                data.putBoolean(KEY_TUNED, crusher.isTuned());
+            }
+        }
+        if (machine instanceof MultiblockControllerBlockEntity controller) {
+            tellOfTheBox(data, controller);
+        }
+    }
+
+    private static void tellOfTheBox(CompoundTag data, MultiblockControllerBlockEntity controller) {
+        // Whether the box stands is the first thing a player at a controller wants to know,
+        // and the blockstate alone does not say how big it came out.
+        data.putBoolean(KEY_FORMED, controller.isFormed());
+        if (controller.structure() == null) {
+            return;
+        }
+        data.putString(KEY_STRUCTURE, controller.structure().describe());
+        if (controller.takenHatches() > 0) {
+            data.putInt(KEY_TAKEN, controller.takenHatches());
+        }
+        if (controller.worksThingsOff()) {
+            data.putInt(KEY_BATCH, controller.maxBatch());
+        }
+        if (controller instanceof ElectricBlastFurnaceBlockEntity furnace) {
+            data.putInt(KEY_COIL_HEAT, furnace.heat());
+        }
+        if (controller instanceof ChemicalPlantBlockEntity plant) {
+            if (plant.note() != ChemicalPlantBlockEntity.Note.NONE) {
+                data.putIntArray(KEY_NOTE, new int[]{plant.note().ordinal(), plant.noteFirst(), plant.noteSecond()});
+            } else if (plant.making() != null) {
+                data.putString(KEY_MAKING, plant.making().toString());
+                data.putBoolean(KEY_MAKING_FLUID, plant.makingFluid());
+            }
+        }
+        if (controller instanceof AnnihilationFurnaceBlockEntity furnace) {
+            data.putInt(KEY_EFFICIENCY, (furnace.efficiencyPermille() + 5) / 10);
+            data.putInt(KEY_HEAT, (furnace.heatPermille() + 5) / 10);
+        }
+    }
+
+    /** The lines of what {@link #tell} wrote, from the top. */
+    public static List<Line> lines(CompoundTag data) {
+        List<Line> lines = new ArrayList<>();
+        if (data.contains(KEY_PROGRESS)) {
+            int progress = data.getInt(KEY_PROGRESS);
+            lines.add(new Line(Component.translatable("jade.actualgenerators.progress", Numbers.grouped(progress)), progress, false));
+        }
+        if (data.contains(KEY_RAMP)) {
+            // A generator warming up towards its rating is not overclocking past it.
+            int ramp = data.getInt(KEY_RAMP);
+            int value = data.getInt(KEY_RAMP_VALUE);
+            lines.add(new Line(data.getBoolean(KEY_WARMUP)
+                    ? Component.translatable("jade.actualgenerators.warmup", Numbers.grouped(ramp), Numbers.grouped(value))
+                    : Component.translatable("jade.actualgenerators.overclock", Numbers.grouped(ramp), Numbers.decimal(value / 100.0, 2)), ramp, true));
+        }
+        // The window's status line. "Not formed" is the structure's own line below.
+        Halt halt = Halt.byOrdinal(data.getInt(KEY_HALT));
+        if (halt != Halt.NONE && halt != Halt.NOT_FORMED) {
+            lines.add(new Line(halt.line(data.getInt(KEY_HALT_NUMBER)).withStyle(ChatFormatting.RED)));
+        }
+        if (data.contains(KEY_FORMED)) {
+            lines.add(box(data));
+        }
+        if (data.contains(KEY_TAKEN)) {
+            lines.add(new Line(Component.translatable(Counted.key("jade.actualgenerators.taken", data.getInt(KEY_TAKEN)),
+                    Numbers.grouped(data.getInt(KEY_TAKEN))).withStyle(ChatFormatting.GOLD)));
+        }
+        if (data.contains(KEY_COIL_HEAT)) {
+            lines.add(new Line(Component.translatable("jade.actualgenerators.coil_heat", Numbers.grouped(data.getInt(KEY_COIL_HEAT)))));
+        }
+        int[] note = data.getIntArray(KEY_NOTE);
+        if (note.length == 3) {
+            lines.add(new Line(ChemicalPlantBlockEntity.Note.byOrdinal(note[0]).line(note[1], note[2])));
+        }
+        Component making = making(data);
+        if (making != null) {
+            lines.add(new Line(making));
+        }
+        if (data.contains(KEY_EFFICIENCY)) {
+            int efficiency = data.getInt(KEY_EFFICIENCY);
+            lines.add(new Line(Component.translatable("jade.actualgenerators.efficiency", Numbers.grouped(efficiency),
+                    Numbers.grouped(data.getInt(KEY_HEAT))).withStyle(efficiency < 100 ? ChatFormatting.GOLD : ChatFormatting.GREEN)));
+        }
+        if (data.contains(KEY_FREQUENCY)) {
+            // Whether the crusher knows this material yet is the difference between a run that
+            // takes the usual time and one that takes several times as long.
+            lines.add(new Line(Component.translatable(
+                    data.getBoolean(KEY_TUNED) ? "jade.actualgenerators.tuned" : "jade.actualgenerators.calibrating",
+                    Numbers.grouped(data.getInt(KEY_FREQUENCY)))));
+        }
+        return lines;
+    }
+
+    private static Line box(CompoundTag data) {
+        if (!data.getBoolean(KEY_FORMED)) {
+            return new Line(Component.translatable("jade.actualgenerators.unformed").withStyle(ChatFormatting.RED));
+        }
+        return data.contains(KEY_BATCH)
+                ? new Line(Component.translatable(Counted.key("jade.actualgenerators.structure", data.getInt(KEY_BATCH)),
+                        data.getString(KEY_STRUCTURE), Numbers.grouped(data.getInt(KEY_BATCH))))
+                : new Line(Component.translatable("jade.actualgenerators.structure.plain", data.getString(KEY_STRUCTURE)));
+    }
+
+    /** The window's own line: a refinery refines one thing at a time, and which is not on the block. */
+    private static @Nullable Component making(CompoundTag data) {
+        ResourceLocation id = data.contains(KEY_MAKING) ? ResourceLocation.tryParse(data.getString(KEY_MAKING)) : null;
+        if (id == null) {
+            return null;
+        }
+        Component name = data.getBoolean(KEY_MAKING_FLUID)
+                ? BuiltInRegistries.FLUID.get(id).getFluidType().getDescription()
+                : BuiltInRegistries.ITEM.get(id).getDescription();
+        return Component.translatable("gui.actualgenerators.chemical.making", name);
+    }
+
+    /** The buffer behind what is looked at: a machine's own, or through an energy hatch its controller's. */
+    public static @Nullable MachineEnergyStorage bufferOf(@Nullable Object looked) {
+        if (looked instanceof HatchBlockEntity hatch) {
+            if (hatch.kind() != HatchKind.ENERGY) {
+                return null;
+            }
+            MultiblockControllerBlockEntity controller = hatch.controller();
+            return controller == null ? null : controller.energyStorage();
+        }
+        return looked instanceof MachineBlockEntity machine ? machine.energyStorage() : null;
+    }
+
+    private static int percent(double fraction) {
+        return (int) Math.round(fraction * 100);
+    }
+}

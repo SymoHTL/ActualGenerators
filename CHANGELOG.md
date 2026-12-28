@@ -46,7 +46,8 @@ guide is in English.
   Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
   **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
   its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
-  casing. A Crate on its own is a drawer.
+  casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
+  you carry with one key.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,

@@ -253,6 +253,14 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return false;
     }
 
+    /**
+     * Whether there is a ramp to climb: what warms up, and what takes overclock upgrades. The one
+     * answer for its window and for a look at it; everything else never leaves a single speed.
+     */
+    public boolean hasRamp() {
+        return usesWarmupRamp() || acceptsUpgrade(UpgradeType.OVERCLOCK);
+    }
+
     /** Output scale from the ramp: below one while warming up, exactly one for everything else. */
     public double warmupMultiplier() {
         MachineTuning tuning = tuning();

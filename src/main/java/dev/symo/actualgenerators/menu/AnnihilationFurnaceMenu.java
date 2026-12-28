@@ -77,13 +77,6 @@ public class AnnihilationFurnaceMenu extends MultiblockControllerMenu<Annihilati
     }
 
     @Override
-    public boolean hasRamp() {
-        // Nothing to ramp: no upgrades, no tier, and the box does not warm up. The efficiency bar
-        // stands where the ramp would.
-        return false;
-    }
-
-    @Override
     public double progress() {
         return share(DATA_PROGRESS_PERMILLE);
     }

@@ -65,11 +65,6 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     }
 
     @Override
-    public boolean hasRamp() {
-        return false;
-    }
-
-    @Override
     public boolean hasEnergyBar() {
         return false;
     }

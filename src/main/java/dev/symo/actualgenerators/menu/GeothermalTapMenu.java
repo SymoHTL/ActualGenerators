@@ -52,12 +52,6 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         return true;
     }
 
-    /** Nothing warms up before there is a bore; until then the preview row stands where the ramp goes. */
-    @Override
-    public boolean hasRamp() {
-        return machine.isFormed();
-    }
-
     @Override
     protected String haltWord(Halt why) {
         return why == Halt.NO_HEAT ? "depth" : super.haltWord(why);

@@ -130,15 +130,15 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 return areas;
             }
 
-            /** What a Depot's list shows is an item like one in a slot: its recipe is a key press away. */
+            /** What a store's cells show is an item like one in a slot: its recipe is a key press away. */
             @Override
             public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
                     IClickableIngredientFactory builder, T gui, double mouseX, double mouseY) {
-                if (!(gui instanceof dev.symo.actualgenerators.client.DepotScreen depot)) {
+                if (!(gui instanceof dev.symo.actualgenerators.client.StoreScreen<?> store)) {
                     return Optional.empty();
                 }
-                ItemStack shown = depot.itemAt(mouseX, mouseY);
-                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(depot.areaAt(mouseX, mouseY));
+                ItemStack shown = store.itemAt(mouseX, mouseY);
+                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(store.areaAt(mouseX, mouseY));
             }
 
             /** The arrow of a machine with pages opens them, as in the game's own furnace. */

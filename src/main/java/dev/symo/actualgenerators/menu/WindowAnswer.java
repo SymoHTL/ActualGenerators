@@ -11,7 +11,7 @@ import net.minecraft.world.inventory.DataSlot;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What the server answers to a press in a logistics window. It is said in the window, on a line that is there anyway,
+ * What the server answers to a press in a window. It is said in the window, on a line that is there anyway,
  * for {@link #TICKS}: the action bar lies behind the window. A player with no such window open hears it there.
  * The place in this list goes over as container data.
  */
@@ -24,7 +24,8 @@ public enum WindowAnswer {
     LOCKED("link.answer.locked", "gui.actualgenerators.link.settings_locked", true),
     LABELS_FULL("link.answer.labels_full", "gui.actualgenerators.link.labels_full", true),
     FILTER_BUSY("link.answer.filter_busy", "gui.actualgenerators.link.filter.busy", true),
-    TOO_MANY_EMPTY("picker.answer.too_many_empty", "message.actualgenerators.network.too_many_empty", true);
+    TOO_MANY_EMPTY("picker.answer.too_many_empty", "message.actualgenerators.network.too_many_empty", true),
+    CLAIMED("halt.claimed", "gui.actualgenerators.halt.claimed", true);
 
     /** Three seconds. */
     public static final int TICKS = 60;

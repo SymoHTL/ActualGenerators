@@ -36,11 +36,6 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     // ------------------------------------------------------------------ what it does not have
 
     @Override
-    public final boolean hasRamp() {
-        return false;
-    }
-
-    @Override
     public final boolean hasEnergyBar() {
         return false;
     }
