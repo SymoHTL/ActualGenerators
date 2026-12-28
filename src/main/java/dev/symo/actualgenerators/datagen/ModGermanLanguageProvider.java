@@ -551,7 +551,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.held.no_network", "kein Netz");
         add("gui.actualgenerators.link.held.no_network.hint", "Wähl oben in diesem Fenster eins");
         add("gui.actualgenerators.link.held.too_far", "zu weit");
-        add("gui.actualgenerators.link.held.too_far.hint", "Reichweiten-Upgrades in einem Energieinjektor reichen weiter");
+        add("gui.actualgenerators.link.held.too_far.hint", "Reichweiten-Upgrades in einem Energieinjektor reichen weiter, eine ungebundene Linkkarte in jede Dimension");
         add("gui.actualgenerators.link.held.paused", "Pause");
         add("gui.actualgenerators.link.held.paused.hint", "Der Pause-Reiter rechts lässt es weiterlaufen");
         add("gui.actualgenerators.link.held.no_signal", "wartet");
@@ -646,6 +646,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.guide", "Guide: Logik-Pads");
         add("gui.actualgenerators.link.guide.hint", "Klick: die Seite öffnen");
         add("gui.actualgenerators.link.takes.pad", "Was ihm an Filtern und Stufen-Upgrade fehlt, kommt aus deinem Inventar");
+        add("gui.actualgenerators.link.takes.label", "Was ihm und den Pads mit seinem Label an Filtern und Stufen-Upgrades fehlt, kommt aus deinem Inventar");
         add("gui.actualgenerators.link.takes.pads", "Was ihnen an Filtern und Stufen-Upgrades fehlt, kommt aus deinem Inventar");
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.bad", "Die Zwischenablage enthält kein Pad-Setup");
@@ -994,7 +995,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.unset.tip", "Schalte in seinem Fenster In, Out oder Push ein");
         add("gui.actualgenerators.statistics.why.unloaded.tip", "Es läuft weiter, sobald jemand in der Nähe ist");
         add("gui.actualgenerators.statistics.why.unclear", "Zuletzt nichts bewegt");
-        add("gui.actualgenerators.statistics.why.unclear.tip", "Der Block dahinter hat zu viele Slots, um nach dem Grund zu suchen");
+        add("gui.actualgenerators.statistics.why.unclear.tip", "Der Block dahinter hat zu viele Slots, um nach dem Grund zu suchen · Lässt sein Filter etwas daraus durch?");
         add("gui.actualgenerators.statistics.row.on", "Klick: ihre Linie zeichnen");
         add("gui.actualgenerators.statistics.row.off", "Klick: ihre Linie wegnehmen");
         add("gui.actualgenerators.statistics.held.item", "Items: %s");

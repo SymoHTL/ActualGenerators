@@ -78,6 +78,6 @@ public class PumpMenu extends AreaMachineMenu<PumpBlockEntity> {
 
     @Override
     public MachineLayout.Box progressBox() {
-        return MachineLayout.progressInTheMiddleRow(29, 109);
+        return MachineLayout.progressInTheMiddleRow(30, 110);
     }
 }

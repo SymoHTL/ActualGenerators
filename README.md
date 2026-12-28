@@ -465,7 +465,7 @@ while somebody has it open.
 The Statistics window (a tab on every pad, Energy Injector and store, or the
 Linking Tool used in the air) draws what moved over the last minute to the last
 ten hours, thing by thing, and lists the pads that stand still, each with the
-reason and what to do about it.
+reason and what to do about it, or what it waits for.
 A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
 of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams

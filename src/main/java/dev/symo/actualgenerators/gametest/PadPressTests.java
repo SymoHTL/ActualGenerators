@@ -57,6 +57,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -697,6 +698,10 @@ public final class PadPressTests {
     }
 
     /**
+     * Whatever hands a setup to one pad or to many says, in every language and before the press, that what they lack for it
+     * comes out of the inventory: both answers to a known label's question, the Import tab and both keys of the Config
+     * Card's question. "Push mine to it" fitted every pad of the label and said nothing before or after. An import fits the
+     * other pads of its label too, and says that as well.
      */
     @GameTest(template = "empty")
     public static void whatFitsPadsOutOfTheInventorySaysSoBefore(GameTestHelper helper) {
@@ -716,6 +721,9 @@ public final class PadPressTests {
             if (said.stream().anyMatch(line -> line.isBlank() || TextWidth.width(line) > StatusHelpTests.LONGEST)
                     || said.stream().noneMatch(line -> line.contains(inventory.getOrDefault(language, "?")))) {
                 wrong.add(language + ": \"" + press + "\" does not say what it takes: " + said);
+            }
+            if (press.equals("Import") && said.stream().noneMatch(line -> line.toLowerCase(Locale.ROOT).contains("label"))) {
+                wrong.add(language + ": \"Import\" does not say that it fits the other pads of its label: " + said);
             }
         }));
         helper.assertTrue(languages.size() >= 2, "both languages are read");

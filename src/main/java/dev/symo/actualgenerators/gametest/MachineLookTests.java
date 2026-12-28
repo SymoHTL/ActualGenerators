@@ -5,11 +5,13 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.menu.WindowText;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -103,6 +105,77 @@ public class MachineLookTests {
         none(wrong.values());
         helper.assertTrue(slots[0] > 60, "only " + slots[0] + " slots were looked at");
         helper.succeed();
+    }
+
+    /**
+     * The left edge of whatever else a machine's window draws beside its slots stands on a column too: bars, keys, tanks and
+     * gauges by their frame, a line by its first letter. What is not on one has the window's middle in its own, or stands
+     * between two slots, or a slot and the tank, with as much air before it as after it. The Energy Injector's window has a grid of its own.
+     *
+     * <p>Each window is the one of a block just placed: what a standing multiblock's or a store's window has beyond that is
+     * held apart by {@link MachineFrameworkTests#assertWindow}, and to no column.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyBarAndEveryLineStandsOnTheGrid(GameTestHelper helper) {
+        Map<String, String> wrong = new LinkedHashMap<>();
+        int[] looked = {0, 0};
+        everyMachineWindow(helper, (name, menu) -> {
+            if (menu instanceof EnergyInjectorMenu) {
+                return;
+            }
+            List<MachineLayout.Box> boxes = new ArrayList<>(menu.sharedChrome().stream()
+                    .filter(box -> !box.equals(WindowText.TITLE) && !box.equals(WindowText.inventoryBox(menu.windowHeight()))).toList());
+            boxes.addAll(menu.extraChrome());
+            if (menu.hasProgressArrow()) {
+                boxes.add(menu.progressBox().grow(1));
+            }
+            if (menu.hasModeButton()) {
+                boxes.add(menu.modeButton());
+            }
+            if (menu.hasRamp()) {
+                boxes.add(MachineLayout.ramp());
+            }
+            if (menu.hasGauge()) {
+                boxes.add(MachineLayout.gauge());
+            }
+            if (menu.hasTank()) {
+                boxes.add(MachineLayout.tank());
+            }
+            for (MachineLayout.Box box : boxes) {
+                boolean middle = Math.abs(2 * box.x() + box.width() - MachineLayout.WIDTH) <= 1;
+                if (box.x() < MachineLayout.WIDTH) {
+                    looked[0]++;
+                    if (!middle && (box.x() - MachineLayout.COLUMN_X) % MachineLayout.PITCH != 0 && !evenlyBetween(menu, box)) {
+                        wrong.putIfAbsent(name + box, name + ": " + box + " stands on no column, nor round a middle");
+                    }
+                }
+            }
+            MachineMenu.TextLine status = menu.statusLine();
+            for (MachineMenu.TextLine line : menu.textLines()) {
+                if (status == null || !line.box().equals(status.box())) {
+                    looked[1]++;
+                    if ((line.box().x() - MachineLayout.TEXT_X) % MachineLayout.PITCH != 0) {
+                        wrong.putIfAbsent(name + line.box(), name + ": " + line.box() + " begins on no column of text");
+                    }
+                }
+            }
+        });
+        none(wrong.values());
+        helper.assertTrue(looked[0] > 120 && looked[1] > 100, "only " + looked[0] + " boxes and " + looked[1] + " lines were looked at");
+        helper.succeed();
+    }
+
+    /** Whether a box is as far from what stands before it in its row as from what stands after it: slots, those of another mode too, and the tank. */
+    private static boolean evenlyBetween(MachineMenu<?> menu, MachineLayout.Box box) {
+        int before = Integer.MIN_VALUE;
+        int after = menu.hasTank() ? MachineLayout.tank().x() : Integer.MAX_VALUE;
+        for (Slot slot : menu.slots) {
+            if (slot.x >= 0 && slot.y < box.y() + box.height() && box.y() < slot.y + 16) {
+                before = slot.x < box.x() ? Math.max(before, slot.x + 17) : before;
+                after = slot.x > box.x() ? Math.min(after, slot.x - 1) : after;
+            }
+        }
+        return before != Integer.MIN_VALUE && after < MachineLayout.WIDTH && Math.abs(box.x() - before - (after - box.x() - box.width())) <= 1;
     }
 
     /** The line under a window's name tells the machines apart, and is seen on the header. Hatches share theirs by what goes through them. */

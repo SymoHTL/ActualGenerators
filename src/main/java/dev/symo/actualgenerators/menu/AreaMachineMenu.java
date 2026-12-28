@@ -260,7 +260,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     @Override
     public MachineLayout.Box progressBox() {
-        return MachineLayout.progressInTheMiddleRow(53, 89);
+        return MachineLayout.progressInTheMiddleRow(52, 88);
     }
 
     @Override

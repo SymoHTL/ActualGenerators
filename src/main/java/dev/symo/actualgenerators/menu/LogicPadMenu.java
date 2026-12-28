@@ -360,10 +360,11 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return List.of(Component.translatable("gui.actualgenerators.link.label." + (push ? "push" : "pull") + ".tip"), takes(push));
     }
 
-    /** What the Import tab does with a click, and what that takes. */
+    /** What the Import tab does with a click, and what that takes: a text that brings a label sets every pad wearing it. */
     public static List<Component> importTooltip() {
         return List.of(Component.translatable("gui.actualgenerators.link.import"),
-                Component.translatable("gui.actualgenerators.link.import.hint").withStyle(ChatFormatting.GRAY), takes(false));
+                Component.translatable("gui.actualgenerators.link.import.hint").withStyle(ChatFormatting.GRAY),
+                Component.translatable("gui.actualgenerators.link.takes.label").withStyle(ChatFormatting.GRAY));
     }
 
     /** Under whatever hands settings to one pad or to many: what they lack for it is the player's to give. */

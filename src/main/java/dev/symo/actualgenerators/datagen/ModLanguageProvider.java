@@ -1090,7 +1090,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.held.no_network", "no network");
         add("gui.actualgenerators.link.held.no_network.hint", "Pick one at the top of this window");
         add("gui.actualgenerators.link.held.too_far", "too far");
-        add("gui.actualgenerators.link.held.too_far.hint", "Range upgrades in an Energy Injector reach further");
+        add("gui.actualgenerators.link.held.too_far.hint", "Range upgrades in an Energy Injector reach further, an Unbound Link Card into every dimension");
         add("gui.actualgenerators.link.held.paused", "paused");
         add("gui.actualgenerators.link.held.paused.hint", "The Pause tab at the right lets it run");
         add("gui.actualgenerators.link.held.no_signal", "waits");
@@ -1446,7 +1446,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.unset.tip", "Switch In, Out or Push on in its window");
         add("gui.actualgenerators.statistics.why.unloaded.tip", "It goes on as soon as somebody is near it");
         add("gui.actualgenerators.statistics.why.unclear", "Moved nothing lately");
-        add("gui.actualgenerators.statistics.why.unclear.tip", "The block behind it has too many slots to look through for a reason");
+        add("gui.actualgenerators.statistics.why.unclear.tip", "Too many slots behind it to look through for a reason \u00b7 See whether its Filter lets anything pass");
         add("gui.actualgenerators.statistics.row.on", "Click: draw its line");
         add("gui.actualgenerators.statistics.row.off", "Click: take its line off");
         add("gui.actualgenerators.statistics.held.item", "Items: %s");
@@ -1484,6 +1484,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
         add("gui.actualgenerators.link.takes.pad", "The Filters and the tier upgrade it lacks come out of your inventory");
+        add("gui.actualgenerators.link.takes.label", "The Filters and tier upgrades it and the pads of its label lack come out of your inventory");
         add("gui.actualgenerators.link.takes.pads", "The Filters and tier upgrades they lack come out of your inventory");
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.hint", "Click: apply the setup on the clipboard to this pad");
