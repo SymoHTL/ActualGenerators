@@ -50,6 +50,7 @@ public final class ModNetwork {
         registrar.playToClient(PickerSnapshotPayload.TYPE, PickerSnapshotPayload.STREAM_CODEC, PickerSnapshotPayload::handle);
         registrar.playToServer(SetPadNumberPayload.TYPE, SetPadNumberPayload.STREAM_CODEC, SetPadNumberPayload::handle);
         registrar.playToServer(SetPadLabelPayload.TYPE, SetPadLabelPayload.STREAM_CODEC, SetPadLabelPayload::handle);
+        registrar.playToServer(DeletePadLabelPayload.TYPE, DeletePadLabelPayload.STREAM_CODEC, DeletePadLabelPayload::handle);
         registrar.playToServer(ImportPadConfigPayload.TYPE, ImportPadConfigPayload.STREAM_CODEC, ImportPadConfigPayload::handle);
         registrar.playToServer(ApplyPadConfigPayload.TYPE, ApplyPadConfigPayload.STREAM_CODEC, ApplyPadConfigPayload::handle);
         registrar.playToServer(OpenGearPayload.TYPE, OpenGearPayload.STREAM_CODEC, OpenGearPayload::handle);

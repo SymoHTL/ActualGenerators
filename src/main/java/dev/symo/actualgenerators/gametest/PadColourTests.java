@@ -61,7 +61,8 @@ public final class PadColourTests {
         below(wrong, "a button that asks a second time", WindowColours.inkFor(WindowColours.ARMED), WindowColours.ground(WindowColours.ARMED), WindowColours.WORDS);
         // The label's box is dark whatever it says: every line of it reads there.
         for (PadWindowText.Line label : List.of(PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT), PadWindowText.label(LogicPadMenu.LABEL_TEXT, "Smeltery"),
-                PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 3), PadWindowText.labelHint())) {
+                PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 3, 0), PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 0, 3),
+                PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 3, 3), PadWindowText.labelHint())) {
             below(wrong, "the label box in " + label.tone(), label.tone().colour, WindowColours.WELL, WindowColours.WORDS);
         }
         // A role in its own colour, a source that is picked, and either of them not.

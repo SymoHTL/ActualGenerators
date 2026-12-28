@@ -96,6 +96,7 @@ record network.ArcPayload arcs: java.util.List<java.util.List<org.joml.Vector3f>
 record network.ChannelNamesPayload containerId: int, names: java.util.List<java.lang.String>
 record network.ClipboardPayload text: java.lang.String
 record network.CreateNetworkPayload containerId: int, name: java.lang.String
+record network.DeletePadLabelPayload containerId: int, label: java.lang.String
 record network.DepotListPayload containerId: int, rows: java.util.List<menu.DepotMenu$Row>
 record network.ImportPadConfigPayload containerId: int, text: java.lang.String
 record network.InviteMemberPayload containerId: int, name: java.lang.String

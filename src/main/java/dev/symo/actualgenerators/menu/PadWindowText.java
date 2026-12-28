@@ -308,8 +308,20 @@ public final class PadWindowText {
         return aligned(box, Align.CENTRE, 0, Tone.LIGHT, Component.translatable(key));
     }
 
-    /** Pads wearing this label that were not given a filter: past the forms with the number one that says what is missing, the tooltip has the number. */
-    public static Line bannerInHeader(MachineLayout.Box box, int filters) {
+    /**
+     * Pads wearing this label that were not given a filter, or have another tier than it, or some of each: past the forms with
+     * the number one that says what is missing, the tooltip has the numbers.
+     */
+    public static Line bannerInHeader(MachineLayout.Box box, int filters, int tiers) {
+        if (filters > 0 && tiers > 0) {
+            return line(box, Tone.ALERT, tr("label.banner.both"));
+        }
+        if (tiers > 0) {
+            Component count = literal(compact(tiers));
+            return line(box, Tone.ALERT,
+                    Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.tiers", tiers), count),
+                    tr("label.banner.tiers.short", count), tr("label.banner.tiers.bare"));
+        }
         Component count = literal(compact(filters));
         return line(box, Tone.ALERT,
                 Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), count),

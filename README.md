@@ -482,8 +482,11 @@ with the same label on the same network has the same settings, and a change made
 by hand on one reaches all of them, filters included, out of your
 inventory; a red banner in every window of the label counts the pads that went
 without when you had none to give, until each has one, and a blank Filter put
-into such a pad becomes the label's. Taking a label the network knows asks which way round: take its settings,
-or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
+into such a pad becomes the label's. A tier upgrade put into one of them goes into all of them out of your
+inventory, and one taken out comes out of all of them and back to you; a pad there was none for keeps the tier
+it has and is counted the same way. Taking a label the network knows asks which way round: take its settings,
+or push this pad's onto it. The bin beside a label in the list, clicked twice, deletes it: it comes off every pad,
+and they keep what they have. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
 in the off hand it sets up every pad placed with the other; used at nothing it
@@ -513,8 +516,8 @@ Card** is every dimension at any distance, and a network takes exactly one.
 Both go into the injector's window, or in when crouched and used on the injector;
 with several injectors on a network the best one counts. A tier upgrade in the
 pad's slot raises what one send carries and lowers how few ticks it waits
-between sends; it goes in by hand or crouched and used on the pad, into that pad
-alone: a label hands on settings and filters, never an upgrade.
+between sends; it goes in by hand or crouched and used on the pad, and into every
+other pad with the same label.
 
 Three rules decide how it is built, and all three are about not costing
 anything when nothing is happening:

@@ -165,7 +165,9 @@ key LinkNetworkManager Face
 key LinkNetworkManager Home
 key LinkNetworkManager Id
 key LinkNetworkManager Injectors
+key LinkNetworkManager LabelTiers
 key LinkNetworkManager Labels
+key LinkNetworkManager LabelsDeleted
 key LinkNetworkManager Members
 key LinkNetworkManager Name
 key LinkNetworkManager Networks
@@ -225,6 +227,7 @@ key PadFace Host
 key PadFace KindMasks
 key PadFace Kinds
 key PadFace Label
+key PadFace LabelSince
 key PadFace Look
 key PadFace Network
 key PadFace NetworkColour
