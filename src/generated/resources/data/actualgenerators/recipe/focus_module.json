@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "G": {
+      "item": "actualgenerators:flux_glass"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "TBT",
+    "G G"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:focus_module"
+  }
+}

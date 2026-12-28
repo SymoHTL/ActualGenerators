@@ -130,6 +130,15 @@ public final class MachineLayout {
      * tabs hang off its window the same way.
      */
     public static final int BAY_WIDTH = 24;
+
+    /** The knob of a slider, whose middle goes from half of it inside the left end to half of it inside the right. */
+    public static final int SLIDER_KNOB = 6;
+
+    /** Which of {@code steps} steps after nothing a slider is at with its knob under the pointer. */
+    public static int sliderStep(Box slider, double x, int steps) {
+        double share = (x - slider.x() - SLIDER_KNOB / 2.0) / (slider.width() - SLIDER_KNOB);
+        return (int) Math.round(Math.clamp(share, 0, 1) * steps);
+    }
     /**
      * The side configuration panel, off the right edge: the kind tabs, the cross of faces, the two
      * auto toggles. Drawn beside the window, so it is a box here for the same reason the bay tabs

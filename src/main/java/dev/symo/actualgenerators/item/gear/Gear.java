@@ -15,36 +15,42 @@ import java.util.List;
  * has to be an {@code ArmorItem}, so what they share is here and in {@link GearPower}.
  */
 public interface Gear {
+    /** The key that opens its window, in the controls list. */
+    String OPENS = "key.actualgenerators.gear";
+
     /** A crystal goes into this one. Of the suit only the chestplate has it, for all four pieces. */
     default boolean takesCrystal() {
         return true;
     }
 
-    /** The modules it takes, each in its own slot behind the crystal's. */
+    /** What it is to a module. */
+    GearModule.Host host();
+
+    /** The modules it takes, into the slots behind the crystal's ({@link GearModules}). */
     default List<GearModule> modules() {
-        return List.of();
+        return GearModule.of(host());
     }
 
     /** The least FE it does anything with: a tool with less in it than one block or one shot is empty. */
-    default long least() {
+    default long least(ItemStack gear) {
         return 1;
     }
 
     /** What it takes out of the crystal and what for, in one line. */
-    Component costs();
+    Component costs(ItemStack gear);
 
-    /** How it is fitted and opened, in one line. */
-    default Component hint() {
-        return Component.translatable("gui.actualgenerators.gear.hint."
-                + (!takesCrystal() ? "module" : modules().isEmpty() ? "crystal" : "both"));
+    /** How it is fitted, and how it is opened, with the key as the player has it bound. */
+    default List<Component> hints() {
+        boolean worn = this instanceof ArcSuitItem;
+        return List.of(Component.translatable("gui.actualgenerators.gear.hint." + (takesCrystal() ? "both" : "module")),
+                Component.translatable("gui.actualgenerators.gear.opens." + (worn ? "worn" : "held"), Component.keybind(OPENS)));
     }
 
-    /** Its slot in {@link GearPower#slots} for this stack, or -1 for something that does not go in. */
-    default int slotFor(ItemStack stack) {
+    /** The slot in {@link GearPower#slots} of this one of its kind that the stack goes into now, or -1 for something that does not go in. */
+    default int slotFor(ItemStack gear, ItemStack stack) {
         if (stack.getItem() instanceof FluxCrystalItem) {
             return takesCrystal() ? GearPower.SLOT_CRYSTAL : -1;
         }
-        int module = stack.getItem() instanceof GearModuleItem item ? modules().indexOf(item.module()) : -1;
-        return module < 0 ? -1 : 1 + module;
+        return stack.getItem() instanceof GearModuleItem item ? GearModules.slotFor(gear, item.module()) : -1;
     }
 }

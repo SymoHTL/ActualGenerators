@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "N": {
+      "tag": "c:ingots/nickel"
+    },
+    "R": {
+      "item": "minecraft:lightning_rod"
+    }
+  },
+  "pattern": [
+    "R R",
+    "NBN"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:stun_module"
+  }
+}

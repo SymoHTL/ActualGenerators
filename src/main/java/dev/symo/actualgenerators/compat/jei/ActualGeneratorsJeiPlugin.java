@@ -105,6 +105,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         bay(registration, dev.symo.actualgenerators.client.MachineScreen.class);
         bay(registration, dev.symo.actualgenerators.client.LogicPadScreen.class);
         bay(registration, dev.symo.actualgenerators.client.FilterScreen.class);
+        bay(registration, dev.symo.actualgenerators.client.GearScreen.class);
     }
 
     private static <T extends AbstractContainerScreen<?>> void bay(
@@ -126,6 +127,11 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                     MachineLayout.Box panel = machine.getMenu().upgradePanel();
                     areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
                             panel.width() + 2, panel.height() + 2));
+                }
+                if (gui instanceof dev.symo.actualgenerators.client.GearScreen gear && gear.hasPanel()) {
+                    // A tool's modules stand in the same place.
+                    MachineLayout.Box panel = dev.symo.actualgenerators.menu.GearMenu.panel().grow(1);
+                    areas.add(new Rect2i(gui.getGuiLeft() + panel.x(), gui.getGuiTop() + panel.y(), panel.width(), panel.height()));
                 }
                 return areas;
             }

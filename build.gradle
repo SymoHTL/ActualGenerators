@@ -1009,8 +1009,7 @@ def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
         include '**/*.java'
         exclude 'gametest/**'
     }
-    // Asked over the world and not out of a window, or moved to WindowScreen with the tools' rework (GearScreen).
-    def alone = ['WindowScreen.java', 'SlotlessScreen.java', 'GearScreen.java']
+    def alone = ['WindowScreen.java', 'SlotlessScreen.java']
     inputs.files(sources)
     doLast {
         def offenders = []

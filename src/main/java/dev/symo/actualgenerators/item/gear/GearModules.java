@@ -1,0 +1,251 @@
+package dev.symo.actualgenerators.item.gear;
+
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The modules in a piece of {@link Gear}: where each one is, whether it is switched on, and whether it does anything.
+ *
+ */
+public final class GearModules {
+    /** Slots for modules a tool has with the best of crystals. */
+    public static final int TOOL_SLOTS = 5;
+    /** The bits below hold how the drill digs ({@link TuningDrillItem#mode}); a tool's switches come after them. */
+    private static final int TOOL_SWITCHES = 8;
+
+    private GearModules() {
+    }
+
+    private static @Nullable Gear kind(ItemStack gear) {
+        return gear.getItem() instanceof Gear kind ? kind : null;
+    }
+
+    /** The module in this slot, or null. */
+    public static @Nullable GearModule in(ItemStack gear, int slot) {
+        return GearPower.in(gear, slot).getItem() instanceof GearModuleItem item ? item.module() : null;
+    }
+
+    /** How many slots for modules are open at this grade: every one of the suit's, and of a tool's as many as the crystal is worth. */
+    public static int openSlots(Gear kind, int grade) {
+        if (!kind.host().isTool()) {
+            return kind.modules().size();
+        }
+        return grade < 0 ? 0 : Math.clamp(GearStats.toolSlots(grade), 0, TOOL_SLOTS);
+    }
+
+    /** The least grade at which this slot is open, or -1 when none opens it. */
+    public static int opensAt(Gear kind, int slot) {
+        for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
+            if (slot <= openSlots(kind, grade)) {
+                return grade;
+            }
+        }
+        return -1;
+    }
+
+    // ---- fitting one
+
+    /** The slot this module goes into now, or -1 ({@link #whyNotInto} says why). */
+    static int slotFor(ItemStack gear, GearModule module) {
+        Gear kind = kind(gear);
+        if (kind == null || !kind.modules().contains(module)) {
+            return -1;
+        }
+        if (!kind.host().isTool()) {
+            return 1 + kind.modules().indexOf(module);
+        }
+        for (int slot = 1; slot <= TOOL_SLOTS; slot++) {
+            if (GearPower.in(gear, slot).isEmpty() && whyNotInto(gear, module, slot) == null) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    /** Why this module does not go into this slot of a tool that takes it, or null where it does. */
+    public static @Nullable Component whyNotInto(ItemStack gear, GearModule module, int slot) {
+        Gear kind = kind(gear);
+        if (kind == null || !kind.modules().contains(module)) {
+            return Component.translatable("message.actualgenerators.gear.module.other", module.goesInto());
+        }
+        if (!kind.host().isTool()) {
+            return slot == 1 + kind.modules().indexOf(module) ? null : Component.translatable("gui.actualgenerators.gear.module.slot");
+        }
+        if (slot > openSlots(kind, GearPower.grade(gear))) {
+            return noSlot(gear, kind);
+        }
+        for (int other = 1; other <= TOOL_SLOTS; other++) {
+            GearModule there = other == slot ? null : in(gear, other);
+            if (there == module) {
+                return Component.translatable("message.actualgenerators.gear.module.twice", ModItems.gearModule(module).get().getDescription());
+            }
+            if (there != null && (there == GearModule.FOCUS && module == GearModule.WIDE_FIELD
+                    || there == GearModule.WIDE_FIELD && module == GearModule.FOCUS)) {
+                return Component.translatable("message.actualgenerators.gear.module.against", ModItems.gearModule(module).get().getDescription(),
+                        ModItems.gearModule(there).get().getDescription());
+            }
+        }
+        return null;
+    }
+
+    /** Why a click with this module onto the tool puts it nowhere. */
+    static Component whyNowhere(ItemStack gear, GearModule module) {
+        Gear kind = kind(gear);
+        if (kind != null) {
+            for (int slot = 1; slot <= openSlots(kind, GearPower.grade(gear)); slot++) {
+                // A reason that is the module's own comes before the slots that are taken.
+                Component why = whyNotInto(gear, module, slot);
+                if (why != null) {
+                    return why;
+                }
+            }
+        }
+        return noSlot(gear, kind);
+    }
+
+    private static Component noSlot(ItemStack gear, @Nullable Gear kind) {
+        int open = kind == null ? 0 : openSlots(kind, GearPower.grade(gear));
+        int next = kind == null || open >= TOOL_SLOTS ? -1 : opensAt(kind, open + 1);
+        return next < 0 ? Component.translatable("message.actualgenerators.gear.module.full", gear.getHoverName())
+                : Component.translatable("message.actualgenerators.gear.module.next_slot", gear.getHoverName(), crystalName(next));
+    }
+
+    /** The crystal of this grade by its name. */
+    public static Component crystalName(int grade) {
+        return ModItems.fluxCrystals().get(grade).get().getDescription();
+    }
+
+    // ---- its switches
+
+    private static int bit(Gear kind, GearModule module) {
+        return 1 << kind.modules().indexOf(module) + (kind.host().isTool() ? TOOL_SWITCHES : 0);
+    }
+
+    static int setting(ItemStack gear) {
+        return gear.getOrDefault(ModDataComponents.GEAR_SETTING.get(), 0);
+    }
+
+    /** Nought is not written down, so a tool that is set back is as it was made. */
+    static void set(ItemStack gear, int setting) {
+        if (setting == 0) {
+            gear.remove(ModDataComponents.GEAR_SETTING.get());
+        } else {
+            gear.set(ModDataComponents.GEAR_SETTING.get(), setting);
+        }
+    }
+
+    public static boolean isSwitchedOn(ItemStack gear, GearModule module) {
+        Gear kind = kind(gear);
+        return kind != null && kind.modules().contains(module) && (setting(gear) & bit(kind, module)) == 0;
+    }
+
+    public static void flip(ItemStack gear, GearModule module) {
+        Gear kind = kind(gear);
+        if (kind != null && kind.modules().contains(module)) {
+            set(gear, setting(gear) ^ bit(kind, module));
+        }
+    }
+
+    /** A line for each module in it: at work, switched off, or what it rests for. */
+    static void tooltip(ItemStack gear, List<Component> tooltip) {
+        for (int slot = 1; slot < GearPower.SLOT_COUNT; slot++) {
+            GearModule module = in(gear, slot);
+            if (module != null) {
+                tooltip.add(says(gear, slot, module).copy().withStyle(ChatFormatting.GRAY));
+            }
+        }
+    }
+
+    /** How the module in this slot is, in one line. */
+    public static Component says(ItemStack gear, int slot, GearModule module) {
+        Component name = GearPower.in(gear, slot).getHoverName();
+        Component rests = restsFor(gear, slot);
+        if (!isSwitchedOn(gear, module)) {
+            return Component.translatable("gui.actualgenerators.gear.module.off", name);
+        }
+        return rests == null ? Component.translatable("gui.actualgenerators.gear.module.on", name)
+                : Component.translatable("gui.actualgenerators.gear.module.rests", name, rests);
+    }
+
+    // ---- what they do
+
+    /** Whether the crystal that is in it opens this slot. */
+    public static boolean isOpen(ItemStack gear, int slot) {
+        Gear kind = kind(gear);
+        return kind != null && slot <= openSlots(kind, GearPower.grade(gear));
+    }
+
+    /** Why the module in this slot does nothing though it is switched on; null where it works. */
+    private static @Nullable Component restsFor(ItemStack gear, int slot) {
+        if (!isOpen(gear, slot)) {
+            Gear kind = kind(gear);
+            int opens = kind == null ? -1 : opensAt(kind, slot);
+            return opens < 0 ? Component.translatable("gui.actualgenerators.gear.module.closed")
+                    : Component.translatable("gui.actualgenerators.gear.module.needs", crystalName(opens));
+        }
+        return restsForSilkTouch(gear, slot) ? Component.translatable("gui.actualgenerators.gear.module.silk_touch") : null;
+    }
+
+    /** What comes out as itself is not smelted. */
+    public static boolean restsForSilkTouch(ItemStack gear, int slot) {
+        return in(gear, slot) == GearModule.INDUCTION && hasSilkTouch(gear);
+    }
+
+    private static boolean hasSilkTouch(ItemStack gear) {
+        for (Holder<Enchantment> enchantment : gear.getTagEnchantments().keySet()) {
+            if (enchantment.is(Enchantments.SILK_TOUCH)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The modules that work with a crystal of this grade: in an open slot, switched on, and nothing against them. */
+    public static Set<GearModule> on(ItemStack gear, int grade) {
+        EnumSet<GearModule> on = EnumSet.noneOf(GearModule.class);
+        Gear kind = kind(gear);
+        if (kind == null) {
+            return on;
+        }
+        for (int slot = 1; slot <= openSlots(kind, grade); slot++) {
+            GearModule module = in(gear, slot);
+            if (module != null && isSwitchedOn(gear, module) && !(module == GearModule.INDUCTION && hasSilkTouch(gear))) {
+                on.add(module);
+            }
+        }
+        return on;
+    }
+
+    /** Those that work now. */
+    public static Set<GearModule> on(ItemStack gear) {
+        return on(gear, GearPower.grade(gear));
+    }
+
+    public static boolean isOn(ItemStack gear, GearModule module) {
+        return on(gear).contains(module);
+    }
+
+    /** What one of these costs with these modules, in per cent of what it costs without. */
+    static int percent(Gear kind, GearCost what, Set<GearModule> on) {
+        int percent = 100;
+        if (on.contains(GearModule.BOOSTER) && (what == GearCost.BLOCK || what == GearCost.SHOT)) {
+            percent += GearStats.boosterCosts();
+        }
+        if (what == GearCost.SHOT && kind.host() == GearModule.Host.CASTER) {
+            percent += on.contains(GearModule.WIDE_FIELD) ? GearStats.wideFieldCosts() : 0;
+            percent += on.contains(GearModule.FOCUS) ? GearStats.focusCosts() : 0;
+        }
+        return percent;
+    }
+}

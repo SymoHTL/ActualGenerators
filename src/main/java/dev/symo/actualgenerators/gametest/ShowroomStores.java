@@ -239,7 +239,7 @@ public final class ShowroomStores extends BenchStations.Station {
         }
         for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
             ItemStack crystal = GearRigs.full(grade);
-            ShowroomStations.stock(chest, 18 + grade, 19 + grade, () -> crystal);
+            ShowroomStations.stock(chest, 27 + grade, 28 + grade, () -> crystal);
         }
     }
 

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.world;
 
+import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
@@ -10,6 +11,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Block;
@@ -18,6 +20,7 @@ import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.Fluids;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -61,6 +64,8 @@ public final class TreeFeller {
     private static final int MOST_STICKING_OUT = 2;
     /** The same for a piece that stands on the earth, where the tree has no other foot: a trunk that bends. */
     private static final int MOST_TO_A_FOOT = 6;
+    /** So far under a tree's lowest foot its sapling may have stood: a mangrove's trunk begins above its roots. */
+    static final int DEEPEST_SAPLING = 8;
     /** How far to the side of a trunk its roots go: a mangrove's go no farther in the game. */
     private static final int MOST_ROOTS_ASIDE = 8;
     /** {@code oak} out of {@code oak_log}, {@code oak_wood} and {@code oak_branch}, {@code stripped_oak} out of a wall's. */
@@ -414,6 +419,38 @@ public final class TreeFeller {
         return sown;
     }
 
+    /** The same for a tree that still stands: under a trunk on roots it is the ground below them, since that is where it was planted. */
+    public static List<BlockPos> sownUnder(ServerLevel level, Tree tree, List<BlockPos> roots) {
+        List<BlockPos> sown = sownAt(tree.feet());
+        return standsOnRoots(level, tree) ? sown.stream().map(foot -> groundUnder(level, foot, roots)).toList() : sown;
+    }
+
+    /** One that stands on the earth stands where it was planted, and what is deeper is a tree on the floor below. */
+    static boolean standsOnRoots(ServerLevel level, Tree tree) {
+        return tree.feet().stream().anyMatch(foot -> isRoot(level.getBlockState(foot.below())));
+    }
+
+    /** Down from a trunk, through the roots that fall with it and the air or water between them. */
+    private static BlockPos groundUnder(ServerLevel level, BlockPos foot, List<BlockPos> roots) {
+        BlockPos place = foot;
+        for (int down = 0; down < DEEPEST_SAPLING; down++) {
+            if (!roots.contains(place.below()) && !level.getBlockState(place.below()).canBeReplaced()) {
+                return place;
+            }
+            place = place.below();
+        }
+        return foot;
+    }
+
+    /** A young tree in this place as this player, who is asked about it. False where something stands, where it would not live, and where a claim says no. */
+    public static boolean plant(ServerLevel level, ServerPlayer player, BlockPos at, Block grows) {
+        BlockState young = grows.defaultBlockState();
+        if (young.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            young = young.setValue(BlockStateProperties.WATERLOGGED, level.getFluidState(at).is(Fluids.WATER));
+        }
+        return level.getBlockState(at).canBeReplaced() && young.canSurvive(level, at) && AsPlayer.place(level, player, at, young);
+    }
+
     /** How many of the four places from this corner on, east and south, are in the set. */
     private static int squareOf(LongSet set, BlockPos corner) {
         int there = 0;
@@ -465,7 +502,7 @@ public final class TreeFeller {
      * {@code oak_sapling}, {@code azalea_leaves} from {@code azalea}. No tag and no recipe ties
      * the two together, in the game or in any mod.
      */
-    static @Nullable Block saplingOf(@Nullable Block leaf) {
+    public static @Nullable Block saplingOf(@Nullable Block leaf) {
         if (leaf == null) {
             return null;
         }

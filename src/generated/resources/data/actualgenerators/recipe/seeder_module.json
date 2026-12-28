@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "D": {
+      "item": "minecraft:dispenser"
+    },
+    "M": {
+      "item": "minecraft:bone_meal"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "MDM",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:seeder_module"
+  }
+}

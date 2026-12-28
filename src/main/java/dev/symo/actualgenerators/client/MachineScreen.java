@@ -484,13 +484,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /** The upgrade panel's body, where the menu says: the side panel's look, a rule over every row. */
     private void renderUpgradePanel(GuiGraphics graphics) {
-        MachineLayout.Box panel = menu.upgradePanel();
-        int x = leftPos + panel.x();
-        int y = topPos + panel.y();
-        Chrome.panel(graphics, x, y, panel.width(), panel.height());
-        for (MachineMenu.UpgradeRow row : menu.upgradeRows()) {
-            Paint.fill(graphics, x + 4, topPos + row.slot().y - 7, panel.width() - 8, 1, WindowColours.PANEL_LINE);
-        }
+        Chrome.upgradePanel(graphics, leftPos, topPos, menu.upgradePanel(), menu.upgradeRows().size());
     }
 
     /** The panel's heading and every row's lines, each in the box the menu gave it. */

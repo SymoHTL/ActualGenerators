@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
@@ -815,8 +816,9 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.preview.label", "a size and two lengths"),
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
-            Map.entry("gui.actualgenerators.time.min", "a time"),
+            Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
             Map.entry("gui.actualgenerators.statistics.ago", "a time"),
+            Map.entry("gui.actualgenerators.gear.modules_draw", "a time"),
             Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
             Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
             Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
@@ -1101,11 +1103,12 @@ public final class MachineFrameworkTests {
         // about windows: two things in one place is a bug wherever it is drawn.
         player.getInventory().setItem(0, ModItems.FLUX_COUPLER.toStack());
         FluxCouplerMenu coupler = new FluxCouplerMenu(1, player.getInventory(), 0);
-        assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots);
+        assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots.stream().filter(slot -> slot.isActive()).toList());
         for (var gear : ModItems.gear()) {
             player.getInventory().setItem(0, gear.toStack());
             assertNothingOverlaps(helper, gear.getId().getPath(), GearMenu.chrome((Gear) gear.get()),
-                    new GearMenu(1, player.getInventory(), 0).slots);
+                    new GearMenu(1, player.getInventory(), 0).slots.stream().filter(slot -> slot.isActive()).toList(),
+                    MachineLayout.WIDTH + MachineLayout.BAY_WIDTH, MachineLayout.HEIGHT, ((Gear) gear.get()).host().isTool() ? GearMenu.panel() : null);
         }
 
         // And so does the logic pad, which is a block but not a machine. Its window has the most
@@ -1267,6 +1270,10 @@ public final class MachineFrameworkTests {
         List<MachineLayout.Box> boxes = new ArrayList<>(chrome);
         for (int index = 0; index < slots.size(); index++) {
             Slot slot = slots.get(index);
+            if (slot.container instanceof net.minecraft.world.entity.player.Inventory inventory && slot.getContainerSlot() >= inventory.items.size() && !slot.isActive()) {
+                // What is worn and what is in the other hand: there for the client to be told of it, and never drawn.
+                continue;
+            }
             boxes.add(MachineLayout.slotFrame("slot " + index, slot.x, slot.y));
         }
 
@@ -3324,7 +3331,8 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
-        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length + GearModule.values().length,
+        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length
+                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum(),
                 "buttons in the windows of the tools and the suit");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
@@ -3337,9 +3345,7 @@ public final class MachineFrameworkTests {
         Gear gear = (Gear) stack.getItem();
         PadWindowTests.LineCheck words = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), GearMenu.textBoxes(gear), failures, measured);
         words.fitsSqueezed("the title of " + stack, WindowText.title(stack.getHoverName()));
-        for (GearModule module : gear.modules()) {
-            GearPower.slots(stack).setStackInSlot(gear.slotFor(ModItems.gearModule(module).toStack()), ModItems.gearModule(module).toStack());
-        }
+        fillModules(stack, gear, 0);
         List<Block> kinds = List.of(Blocks.STONE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CHISELED_RED_SANDSTONE);
         for (int grade = -1; grade < (gear.takesCrystal() ? ModItems.fluxCrystals().size() : 0); grade++) {
             if (grade >= 0) {
@@ -3356,11 +3362,45 @@ public final class MachineFrameworkTests {
                     } else {
                         stack.remove(ModDataComponents.TUNING.get());
                     }
-                    for (PadWindowText.Line line : GearMenu.lines(stack)) {
-                        words.fitsAsWritten(stack.getItem() + " at grade " + grade + ", set to " + mode.id() + ": " + line.box().name(), line);
+                    // A piece without a crystal of its own is fed by the one in the chestplate: by each of them, and by none.
+                    for (int feeding = -1; feeding < (gear.takesCrystal() ? 0 : ModItems.fluxCrystals().size()); feeding++) {
+                        saidFits(words, stack, feeding, stack.getItem() + " at grade " + grade + ", fed by " + feeding + ", set to " + mode.id());
                     }
                 }
             }
+            if (gear.host().isTool()) {
+                // Each of its modules in each of its slots: at work, switched off, and beside Silk Touch; a slot the crystal does not open too.
+                for (int first = 0; first < gear.modules().size(); first++) {
+                    fillModules(stack, gear, first);
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + " with " + gear.modules().get(first) + " first");
+                    gear.modules().forEach(module -> GearModules.flip(stack, module));
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + ", all of its modules off");
+                    gear.modules().forEach(module -> GearModules.flip(stack, module));
+                    stack.enchant(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().registryAccess()
+                            .holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + " with Silk Touch");
+                    stack.remove(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+                }
+                for (int slot = 1; slot < GearPower.SLOT_COUNT; slot++) {
+                    GearPower.slots(stack).setStackInSlot(slot, ItemStack.EMPTY);
+                }
+                saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + " with no module");
+            }
+        }
+    }
+
+    /** Puts its modules into its slots whatever the crystal opens: the suit's each into its own, a tool's one after the other. */
+    private static void fillModules(ItemStack stack, Gear gear, int first) {
+        int slots = gear.host().isTool() ? GearModules.TOOL_SLOTS : gear.modules().size();
+        for (int slot = 0; slot < slots; slot++) {
+            GearModule module = gear.modules().get((first + slot) % gear.modules().size());
+            GearPower.slots(stack).setStackInSlot(1 + slot, ModItems.gearModule(module).toStack());
+        }
+    }
+
+    private static void saidFits(PadWindowTests.LineCheck words, ItemStack stack, int feeding, String where) {
+        for (GearMenu.Said said : GearMenu.said(stack, feeding)) {
+            words.fitsAsWritten(where + ": " + said.line().box().name(), said.line());
         }
     }
 

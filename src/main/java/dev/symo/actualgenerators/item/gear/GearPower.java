@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
@@ -28,9 +29,9 @@ import org.jetbrains.annotations.Nullable;
  * Nothing draws on the tool from outside; a charger fills it through the standard FE door.
  */
 public final class GearPower {
-    /** The crystal's slot. A module's is one more than its place in {@link Gear#modules}. */
+    /** The crystal's slot; the modules' come after it ({@link GearModules}). */
     public static final int SLOT_CRYSTAL = 0;
-    public static final int SLOT_COUNT = 3;
+    public static final int SLOT_COUNT = 1 + GearModules.TOOL_SLOTS;
     /** The player is told once a crystal falls below this share of itself. */
     private static final int LOW_PERCENT = 10;
 
@@ -72,7 +73,26 @@ public final class GearPower {
     }
 
     private static long least(ItemStack gear) {
-        return gear.getItem() instanceof Gear kind ? kind.least() : 1;
+        return gear.getItem() instanceof Gear kind ? kind.least(gear) : 1;
+    }
+
+    /** The FE one of these costs with the crystal and the modules that are in it; nothing without a crystal. */
+    public static long cost(ItemStack gear, GearCost what) {
+        long fe = what.fe(capacity(gear));
+        int extra = percent(gear, what) - 100;
+        // In two parts, as the share itself: a crystal can be as large as a number gets.
+        return extra <= 0 ? fe : fe + fe / 100 * extra + (fe % 100 * extra + 99) / 100;
+    }
+
+    private static int percent(ItemStack gear, GearCost what) {
+        return gear.getItem() instanceof Gear kind ? GearModules.percent(kind, what, GearModules.on(gear)) : 100;
+    }
+
+    /** A price as a line says it: what it is of any crystal, and the FE that makes of the one in it. */
+    public static Component saysPrice(ItemStack gear, GearCost what) {
+        String percent = Numbers.trimmed(GearCost.percent(what.share() * percent(gear, what) / 100.0), 4);
+        return crystal(gear).isEmpty() ? Component.translatable("gui.actualgenerators.gear.price.share", percent)
+                : Component.translatable("gui.actualgenerators.gear.price", Numbers.grouped(cost(gear, what)), percent);
     }
 
     public static long energy(ItemStack gear) {
@@ -190,9 +210,16 @@ public final class GearPower {
         if (action != ClickAction.SECONDARY || !slot.allowModification(player) || !(gear.getItem() instanceof Gear kind)) {
             return false;
         }
-        int into = kind.slotFor(carried);
+        int into = kind.slotFor(gear, carried);
         if (into < 0) {
-            return false;
+            if (!(carried.getItem() instanceof GearModuleItem item) || !kind.modules().contains(item.module())) {
+                return false;
+            }
+            // One of its own that finds no place: said, and the two are not swapped as if it had been anything.
+            if (player instanceof ServerPlayer) {
+                player.displayClientMessage(GearModules.whyNowhere(gear, item.module()), true);
+            }
+            return true;
         }
         IItemHandlerModifiable slots = slots(gear);
         ItemStack out = slots.getStackInSlot(into).copy();

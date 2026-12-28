@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "TBT",
+    "M M"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:booster_module"
+  }
+}

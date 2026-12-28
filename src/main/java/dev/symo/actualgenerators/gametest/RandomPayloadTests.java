@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.network.ApplyPadConfigPayload;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
 import dev.symo.actualgenerators.network.ImportPadConfigPayload;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
+import dev.symo.actualgenerators.network.OpenGearPayload;
 import dev.symo.actualgenerators.network.RenameNetworkPayload;
 import dev.symo.actualgenerators.network.SetChannelNamePayload;
 import dev.symo.actualgenerators.network.SetFilterPayload;
@@ -132,7 +133,9 @@ public final class RandomPayloadTests {
                 anywhere.add(id);
             }
         });
-        helper.assertValueEqual(anywhere, Set.of(ApplyPadConfigPayload.TYPE.id().getPath()), "the packets that name no window");
+        helper.assertValueEqual(anywhere, Set.of(ApplyPadConfigPayload.TYPE.id().getPath(), OpenGearPayload.TYPE.id().getPath()),
+                "the packets that name no window");
+        // open_gear says nothing at all: what it opens is in the hands of whoever sent it, or worn (ArcSuitTests.theKeyOpensWhatIsAtHandWithATabForEachPiece).
 
         ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-reach");
         LogicPadTests.barrel(helper, MINE);
@@ -245,6 +248,7 @@ public final class RandomPayloadTests {
                     new Sent<>(ImportPadConfigPayload.TYPE, () -> new ImportPadConfigPayload(window(), config()), ImportPadConfigPayload::handle),
                     new Sent<>(ApplyPadConfigPayload.TYPE, () -> new ApplyPadConfigPayload(place(), Direction.getRandom(random), random.nextBoolean()),
                             ApplyPadConfigPayload::handle),
+                    new Sent<>(OpenGearPayload.TYPE, OpenGearPayload::new, OpenGearPayload::handle),
                     new Sent<>(SetChannelNamePayload.TYPE, () -> new SetChannelNamePayload(window(), number(), text(64)), SetChannelNamePayload::handle),
                     new Sent<>(WindowBackPayload.TYPE, () -> new WindowBackPayload(window()), WindowBackPayload::handle));
         }

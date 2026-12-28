@@ -2,6 +2,9 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearModuleItem;
+import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.menu.Accents;
@@ -13,16 +16,18 @@ import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** The window of a tool or a piece of the Arc Suit: everything in it stands where {@link GearMenu} says. */
-public class GearScreen extends AbstractContainerScreen<GearMenu> {
+public class GearScreen extends WindowScreen<GearMenu> {
+    /** The step the Servo's knob is held at; -1 while nobody holds it. */
+    private int held = -1;
 
     public GearScreen(GearMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -31,8 +36,8 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderWindow(graphics, mouseX, mouseY, partialTick);
         List<Component> tooltip = tooltipAt(mouseX, mouseY);
         if (tooltip.isEmpty()) {
             renderTooltip(graphics, mouseX, mouseY);
@@ -44,22 +49,35 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         ItemStack stack = menu.gear();
-        Paint.together(graphics, () -> renderChrome(graphics, stack, mouseX, mouseY));
-        graphics.renderFakeItem(stack, leftPos + MachineLayout.HEADER_PICTURE.x(), topPos + MachineLayout.HEADER_PICTURE.y());
+        List<GearMenu.Tab> tabs = menu.tabs();
+        Paint.together(graphics, () -> renderChrome(graphics, stack, tabs, mouseX, mouseY));
+        renderFirstPlace(graphics, stack, mouseX, mouseY);
+        for (int index = 0; index < tabs.size(); index++) {
+            Chrome.earItem(graphics, leftPos, topPos, GearMenu.tab(index), tabs.get(index).stack());
+        }
         for (int index = 0; index < menu.ownSlots() && stack.getItem() instanceof Gear gear; index++) {
             Slot slot = menu.slots.get(index);
-            if (!slot.hasItem()) {
-                Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, takes(gear, slot));
+            ItemStack takes = takes(gear, slot);
+            if (!slot.hasItem() && !takes.isEmpty()) {
+                Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, takes);
             }
         }
     }
 
-    private void renderChrome(GuiGraphics graphics, ItemStack stack, int mouseX, int mouseY) {
+    private void renderChrome(GuiGraphics graphics, ItemStack stack, List<GearMenu.Tab> tabs, int mouseX, int mouseY) {
+        for (int index = 0; index < tabs.size(); index++) {
+            Chrome.bayEar(graphics, leftPos, topPos, GearMenu.tab(index), menu.isOpen(tabs.get(index)), Accents.GEAR, over(mouseX, mouseY, GearMenu.tab(index)));
+        }
         Chrome.window(graphics, leftPos, topPos, imageWidth, imageHeight, MachineLayout.HEADER_HEIGHT, Accents.GEAR);
+        if (hasPanel()) {
+            Chrome.upgradePanel(graphics, leftPos, topPos, GearMenu.panel(), GearModules.TOOL_SLOTS);
+        }
         Chrome.glass(graphics, leftPos, topPos, MachineLayout.CONTENT, Accents.GEAR);
         Chrome.glass(graphics, leftPos, topPos, MachineLayout.playerGlass(imageHeight), WindowColours.EDGE);
         for (Slot slot : menu.slots) {
-            Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+            if (slot.isActive()) {
+                Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+            }
         }
         if (!(stack.getItem() instanceof Gear gear)) {
             return;
@@ -73,13 +91,18 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
                         GearMenu.icon(mode), mouseX, mouseY);
             }
         }
-        for (int place = 0; place < gear.modules().size(); place++) {
-            if (GearMenu.hasModule(stack, place)) {
-                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.moduleButton(gear, place), ArcSuitItem.isSwitchedOn(stack, place) ? WindowColours.ON : WindowColours.OFF,
-                        GearMenu.icon(gear.modules().get(place)), mouseX, mouseY);
+        for (int place = 0; place < GearMenu.places(gear); place++) {
+            GearModule module = GearMenu.switchedAt(stack, place);
+            if (module != null) {
+                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.moduleButton(gear, place), GearModules.isSwitchedOn(stack, module) ? WindowColours.ON : WindowColours.OFF,
+                        GearMenu.icon(module), mouseX, mouseY);
             }
         }
-        for (PadWindowText.Line line : GearMenu.lines(stack)) {
+        if (GearMenu.hasServo(stack)) {
+            Chrome.slider(graphics, leftPos, topPos, GearMenu.servoSlider(), servoStep(stack) / (double) GearMenu.SERVO_STEPS,
+                    GearModules.isOn(stack, GearModule.SERVO) ? Accents.GEAR : WindowColours.OFF, held >= 0 || over(mouseX, mouseY, GearMenu.servoSlider()));
+        }
+        for (PadWindowText.Line line : menu.lines()) {
             Chrome.drawLine(graphics, font, leftPos, topPos, line);
         }
     }
@@ -90,69 +113,193 @@ public class GearScreen extends AbstractContainerScreen<GearMenu> {
         Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
     }
 
-    /** What an empty slot of the tool waits for. */
+    private boolean over(double mouseX, double mouseY, MachineLayout.Box box) {
+        return Chrome.isOver(mouseX, mouseY, leftPos, topPos, box);
+    }
+
+    /** What an empty slot waits for, where that is one thing: a slot of a tool's takes any of its modules. */
     private static ItemStack takes(Gear gear, Slot slot) {
-        return slot.getContainerSlot() == GearPower.SLOT_CRYSTAL ? ModItems.fluxCrystals().getFirst().toStack()
-                : ModItems.gearModule(gear.modules().get(slot.getContainerSlot() - 1)).toStack();
+        if (slot.getContainerSlot() == GearPower.SLOT_CRYSTAL) {
+            return ModItems.fluxCrystals().getFirst().toStack();
+        }
+        return gear.host().isTool() ? ItemStack.EMPTY : ModItems.gearModule(gear.modules().get(slot.getContainerSlot() - 1)).toStack();
+    }
+
+    /** Whether the window has the panel with a tool's modules off its left edge. */
+    public boolean hasPanel() {
+        return menu.gear().getItem() instanceof Gear gear && gear.host().isTool();
+    }
+
+    /** A click beside the window is a throw in vanilla, whatever is drawn there: not on the panel. */
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
+        return !(hasPanel() && over(mouseX, mouseY, GearMenu.panel().grow(1))) && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
     }
 
     private List<Component> tooltipAt(int mouseX, int mouseY) {
         ItemStack stack = menu.gear();
-        if (!(stack.getItem() instanceof Gear gear) || !menu.getCarried().isEmpty()) {
+        if (!(stack.getItem() instanceof Gear gear) || held >= 0) {
             return List.of();
         }
-        if (gear.takesCrystal() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.ENERGY_FILL)) {
-            return List.of(GearPower.saysCharge(stack),
-                    gear.costs().copy().withStyle(ChatFormatting.GRAY));
+        Slot own = hoveredSlot != null && menu.slots.indexOf(hoveredSlot) < menu.ownSlots() ? hoveredSlot : null;
+        if (!menu.getCarried().isEmpty()) {
+            // A module that does not go in there says why.
+            Component why = own != null && own.getContainerSlot() != GearPower.SLOT_CRYSTAL && menu.getCarried().getItem() instanceof GearModuleItem carried
+                    ? GearModules.whyNotInto(stack, carried.module(), own.getContainerSlot()) : null;
+            return why == null ? List.of() : List.of(why);
+        }
+        if (gear.takesCrystal() && over(mouseX, mouseY, MachineLayout.ENERGY_FILL)) {
+            return grey(menu.chargeTip());
+        }
+        List<GearMenu.Tab> tabs = menu.tabs();
+        for (int index = 0; index < tabs.size(); index++) {
+            if (over(mouseX, mouseY, GearMenu.tab(index))) {
+                return List.of(tabs.get(index).stack().getHoverName());
+            }
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
-                if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, GearMenu.modeButton(mode))) {
-                    return two(mode.label(), "gui.actualgenerators.gear.mode." + mode.id() + ".tip");
+                if (over(mouseX, mouseY, GearMenu.modeButton(mode))) {
+                    return two(mode.label(stack), "gui.actualgenerators.gear.mode." + mode.id() + ".tip");
                 }
             }
         }
-        for (int place = 0; place < gear.modules().size(); place++) {
-            if (GearMenu.hasModule(stack, place)
-                    && Chrome.isOver(mouseX, mouseY, leftPos, topPos, GearMenu.moduleButton(gear, place))) {
-                boolean on = ArcSuitItem.isSwitchedOn(stack, place);
+        for (int place = 0; place < GearMenu.places(gear); place++) {
+            GearModule module = GearMenu.switchedAt(stack, place);
+            if (module != null && over(mouseX, mouseY, GearMenu.moduleButton(gear, place))) {
+                boolean on = GearModules.isSwitchedOn(stack, module);
                 return two(Component.translatable("gui.actualgenerators.gear.module." + (on ? "on" : "off"),
                         GearPower.in(stack, 1 + place).getHoverName()).withStyle(on ? ChatFormatting.GREEN : ChatFormatting.RED),
                         "gui.actualgenerators.coupler.toggle");
             }
         }
-        if (hoveredSlot != null && !hoveredSlot.hasItem() && menu.slots.indexOf(hoveredSlot) < menu.ownSlots()) {
-            boolean crystal = hoveredSlot.getContainerSlot() == GearPower.SLOT_CRYSTAL;
-            return two(crystal ? Component.translatable("gui.actualgenerators.gear.crystal") : takes(gear, hoveredSlot).getHoverName(),
+        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
+            return grey(GearMenu.servoTip(stack));
+        }
+        for (PadWindowText.Line line : menu.lines()) {
+            if (over(mouseX, mouseY, line.box())) {
+                return grey(menu.tipOf(line.box()));
+            }
+        }
+        if (own != null && gear.host().isTool() && own.getContainerSlot() != GearPower.SLOT_CRYSTAL) {
+            return grey(GearMenu.slotTip(stack, own.getContainerSlot()));
+        }
+        if (own != null && !own.hasItem()) {
+            boolean crystal = own.getContainerSlot() == GearPower.SLOT_CRYSTAL;
+            return two(crystal ? Component.translatable("gui.actualgenerators.gear.crystal") : takes(gear, own).getHoverName(),
                     "gui.actualgenerators.gear." + (crystal ? "crystal.tip" : "module.slot"));
         }
         return List.of();
     }
 
     private static List<Component> two(Component fact, String hint) {
-        return List.of(fact, Component.translatable(hint)
-                .withStyle(ChatFormatting.GRAY));
+        return grey(List.of(fact, Component.translatable(hint)));
+    }
+
+    /** The first line as it is, what follows in grey. */
+    private static List<Component> grey(List<Component> lines) {
+        List<Component> tip = new ArrayList<>(lines);
+        for (int index = 1; index < tip.size(); index++) {
+            tip.set(index, tip.get(index).copy().withStyle(ChatFormatting.GRAY));
+        }
+        return tip;
+    }
+
+    // ---- what the mouse does
+
+    /** Where the knob stands: under the pointer that holds it, else where the leggings say. */
+    private int servoStep(ItemStack stack) {
+        return held >= 0 ? held : ArcSuitItem.servoLevel(stack) * GearMenu.SERVO_STEPS / 100;
+    }
+
+    private void setServo(int step) {
+        int to = Math.clamp(step, 0, GearMenu.SERVO_STEPS);
+        if (minecraft != null && to != servoStep(menu.gear())) {
+            Chrome.press(minecraft, menu.containerId, GearMenu.BUTTON_SERVO + to);
+        }
+    }
+
+    private int stepAt(double mouseX) {
+        return MachineLayout.sliderStep(GearMenu.servoSlider(), mouseX - leftPos, GearMenu.SERVO_STEPS);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ItemStack stack = menu.gear();
         if (button == 0 && minecraft != null && stack.getItem() instanceof Gear gear) {
-            if (stack.getItem() instanceof TuningDrillItem) {
-                for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
-                    if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, GearMenu.modeButton(mode))) {
-                        Chrome.press(minecraft, menu.containerId, GearMenu.BUTTON_MODE + mode.ordinal());
-                        return true;
-                    }
-                }
+            int pressed = buttonAt(stack, gear, mouseX, mouseY);
+            if (pressed >= 0) {
+                Chrome.press(minecraft, menu.containerId, pressed);
+                return true;
             }
-            for (int place = 0; place < gear.modules().size(); place++) {
-                if (GearMenu.hasModule(stack, place) && Chrome.isOver(mouseX, mouseY, leftPos, topPos, GearMenu.moduleButton(gear, place))) {
-                    Chrome.press(minecraft, menu.containerId, GearMenu.BUTTON_MODULE + place);
-                    return true;
-                }
+            if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
+                setServo(stepAt(mouseX));
+                held = stepAt(mouseX);
+                return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** The button of the menu's under the pointer, or -1. */
+    private int buttonAt(ItemStack stack, Gear gear, double mouseX, double mouseY) {
+        List<GearMenu.Tab> tabs = menu.tabs();
+        for (int index = 0; index < tabs.size(); index++) {
+            if (!menu.isOpen(tabs.get(index)) && over(mouseX, mouseY, GearMenu.tab(index))) {
+                return tabs.get(index).button();
+            }
+        }
+        if (stack.getItem() instanceof TuningDrillItem) {
+            for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
+                if (over(mouseX, mouseY, GearMenu.modeButton(mode))) {
+                    return GearMenu.BUTTON_MODE + mode.ordinal();
+                }
+            }
+        }
+        for (int place = 0; place < GearMenu.places(gear); place++) {
+            if (GearMenu.switchedAt(stack, place) != null && over(mouseX, mouseY, GearMenu.moduleButton(gear, place))) {
+                return GearMenu.BUTTON_MODULE + place;
+            }
+        }
+        return -1;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (held >= 0) {
+            setServo(stepAt(mouseX));
+            held = stepAt(mouseX);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (held >= 0 && button == 0) {
+            held = -1;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        ItemStack stack = menu.gear();
+        if (scrollY != 0 && held < 0 && GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
+            setServo(servoStep(stack) + (scrollY > 0 ? 1 : -1));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** The key that opened the window closes it, as the inventory's does. */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (ModKeys.GEAR.matches(keyCode, scanCode)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 }

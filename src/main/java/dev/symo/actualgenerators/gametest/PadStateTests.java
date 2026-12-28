@@ -26,6 +26,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -35,6 +36,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerSynchronizer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -472,7 +475,7 @@ public final class PadStateTests {
         helper.succeed();
     }
 
-    /** The other hand is no slot of the Filter's window: the answer to an entry that was turned down left it out. */
+    /** The other hand is no slot of the bag: the answer to an entry that was turned down left it out. The window has a locked one for it. */
     @GameTest(template = PLATFORM)
     public static void anEntryTurnedDownIsTakenBackInTheOtherHandToo(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper, "ag-other-hand");
@@ -481,9 +484,32 @@ public final class PadStateTests {
         if (!(player.containerMenu instanceof FilterMenu window)) {
             throw new GameTestAssertException("the rig: the Filter's window does not open");
         }
+        List<Integer> told = new ArrayList<>();
+        window.setSynchronizer(new ContainerSynchronizer() {
+            @Override
+            public void sendInitialData(AbstractContainerMenu open, NonNullList<ItemStack> items, ItemStack carried, int[] data) {
+                open.slots.stream().filter(slot -> slot.container == player.getInventory()).forEach(slot -> told.add(slot.getContainerSlot()));
+            }
+
+            @Override
+            public void sendSlotChange(AbstractContainerMenu open, int slot, ItemStack stack) {
+                if (open.getSlot(slot).container == player.getInventory()) {
+                    told.add(open.getSlot(slot).getContainerSlot());
+                }
+            }
+
+            @Override
+            public void sendCarriedChange(AbstractContainerMenu open, ItemStack stack) {
+            }
+
+            @Override
+            public void sendDataChange(AbstractContainerMenu open, int index, int value) {
+            }
+        });
         helper.startSequence()
                 .thenExecuteAfter(1, () -> {
-                    LogicPadTests.forgetSlots(player);
+                    window.broadcastChanges();
+                    told.clear();
                     // More entries in one tick than a player is let in with: the ones past that are turned down.
                     List<Item> things = List.of(Items.STONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.CLAY, Items.IRON_INGOT,
                             Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIAMOND, Items.EMERALD, Items.COAL, Items.FLINT);
@@ -495,8 +521,7 @@ public final class PadStateTests {
                 })
                 .thenExecuteAfter(2, () -> {
                     window.broadcastChanges();
-                    helper.assertTrue(LogicPadTests.slotsTold(player).contains(Inventory.SLOT_OFFHAND),
-                            "the client is not told what its other hand holds; told of " + LogicPadTests.slotsTold(player));
+                    helper.assertTrue(told.contains(Inventory.SLOT_OFFHAND), "the client is not told what its other hand holds; told of " + told);
                 })
                 .thenSucceed();
     }

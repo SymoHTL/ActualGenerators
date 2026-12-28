@@ -307,9 +307,14 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         int all = crystalCount();
         lines.add(PadWindowText.line(TOGETHER, all > 0 ? Tone.TEXT : Tone.MUTED, all > 0
                 ? Component.translatable(Counted.key("gui.actualgenerators.flux_vault.together", all), Numbers.grouped(all),
-                        Numbers.multiplier(Math.round(FluxVaultBlockEntity.together(all) * 100) / 100.0))
+                        factor(FluxVaultBlockEntity.together(all)))
                 : Component.translatable("gui.actualgenerators.flux_vault.no_crystals")));
         return lines;
+    }
+
+    /** Whole up to a million, then with a letter: the largest vault a config allows has a factor of fourteen digits. */
+    private static String factor(double together) {
+        return together < 1_000_000 ? Numbers.multiplier(Math.round(together * 100) / 100.0) : Numbers.scaled(Math.round(together));
     }
 
     /** How long what passes takes to fill the vault, or to empty it; nothing while nothing passes. */

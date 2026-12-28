@@ -81,6 +81,14 @@ final class Chrome {
     private Chrome() {
     }
 
+    /** The panel of upgrades or modules off a window's left edge, with a line above each of its rows. */
+    static void upgradePanel(GuiGraphics graphics, int left, int top, MachineLayout.Box panel, int rows) {
+        panel(graphics, left + panel.x(), top + panel.y(), panel.width(), panel.height());
+        for (int row = 0; row < rows; row++) {
+            Paint.fill(graphics, left + panel.x() + 4, top + MachineLayout.upgradeSlotY(row) - 7, panel.width() - 8, 1, WindowColours.PANEL_LINE);
+        }
+    }
+
     /** A plain vanilla-looking panel, so a window owes the machine sheet nothing. */
     static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
         Paint.hull(graphics, x, y, width, height);
@@ -365,6 +373,22 @@ final class Chrome {
             Paint.fill(graphics, x + 2, y + 3, tab.width() - 1, tab.height() - 6, WindowColours.at(accent, lit ? 60 : 30));
             Paint.ring(graphics, x + 1, y + 2, tab.width() + 1, tab.height() - 4, lit ? accent : WindowColours.EDGE_HOVERED);
         }
+    }
+
+    static void earItem(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, ItemStack picture) {
+        graphics.renderFakeItem(picture, left + tab.x() + (tab.width() - 16) / 2 - 1, top + tab.y() + (tab.height() - 16) / 2);
+    }
+
+    /** How far a thing is turned up, from nothing at the left to all of it at the right, with a knob to take hold of. */
+    static void slider(GuiGraphics graphics, int left, int top, MachineLayout.Box box, double share, int accent, boolean hovered) {
+        int x = left + box.x();
+        int y = top + box.y();
+        int knob = (int) Math.round((box.width() - MachineLayout.SLIDER_KNOB) * Math.clamp(share, 0, 1));
+        Paint.well(graphics, x, y + 2, box.width(), box.height() - 4);
+        if (knob > 0) {
+            Paint.fill(graphics, x + 1, y + 3, knob, box.height() - 6, accent);
+        }
+        Paint.key(graphics, x + knob, y, MachineLayout.SLIDER_KNOB, box.height(), accent, hovered);
     }
 
     /** A tab of a panel under it: shut it is grey and lights under the mouse, open it is the panel's own and runs into it. */

@@ -5,7 +5,10 @@
 protocol 10
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
-enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER
+enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, JUMP, STUN
+enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN
+enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTER, CASTER
+enum item.gear.Replanting$Tree FALLING, FELLED, STOPPED
 enum item.gear.TuningDrillItem$Mode SINGLE, FACE, VEIN
 enum logistics.Distribution NEAREST_FIRST, ROUND_ROBIN, RANDOM, EVEN_SPLIT
 enum logistics.FilterContents$Kind EXACT, TAG, MOD, DAMAGED, ENCHANTED, NAME
@@ -94,6 +97,7 @@ record network.CreateNetworkPayload containerId: int, name: java.lang.String
 record network.DepotListPayload containerId: int, rows: java.util.List<menu.DepotMenu$Row>
 record network.ImportPadConfigPayload containerId: int, text: java.lang.String
 record network.InviteMemberPayload containerId: int, name: java.lang.String
+record network.OpenGearPayload
 record network.OverviewLivePayload containerId: int, live: menu.NetworkOverviewMenu$Live
 record network.OverviewPadsPayload containerId: int, rows: java.util.List<menu.NetworkOverviewMenu$Row>
 record network.PadAreaPayload containerId: int, state: menu.PadAreaMenu$State
