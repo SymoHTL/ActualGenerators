@@ -769,10 +769,6 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
-     * Boxes this window draws beyond the shared chrome, so the layout test can see them. A
-     * screen with coordinates the test cannot see is a screen that will overlap sooner or later.
-     */
-    /**
      * The lines down the left of the window: "Name: value", the name at the left and the value at the right end.
      *
      * <p>They live here rather than in the screen because a line is a fact about the machine, and
@@ -893,6 +889,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Accents.of(machineBlock());
     }
 
+    /**
+     * Boxes this window draws beyond the shared chrome, so the layout test can see them. A
+     * screen with coordinates the test cannot see is a screen that will overlap sooner or later.
+     */
     public List<MachineLayout.Box> extraChrome() {
         return List.of();
     }

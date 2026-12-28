@@ -149,6 +149,19 @@ guide is in English.
   another name with the pencil in the network picker, and the picker has a search box once it lists
   more than eight networks.
 
+### Windows
+
+- One dark look for every window, with the colour of the machine it belongs to; what works is lit, and a line at the
+  bottom says why nothing happens. The tooltip of that line says what to do about it.
+- Esc goes back to the window before, and a key at the top left does the same; E closes them all. A hatch leads to its
+  controller by a tab.
+- The Filter, the network overview, the network picker and the pad area are as big as the Logic Pad's window. A Filter
+  shows its list and the open entry side by side, and each row says what its entry does. The overview shows each pad's
+  channels in their colours and how much of the busiest things came in during the last minute. The picker shows eight
+  networks with their owner and their pads.
+- What cannot be undone asks for a second click: leaving a network, handing it over, removing a member, pasting over a
+  pad that is set up. A text box keeps what was typed when you click beside it, and a red one says what fits.
+
 ### World
 
 - Lead, nickel, silver, wolframite, bauxite and Rock Salt in the overworld, each through a
