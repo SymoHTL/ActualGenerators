@@ -64,8 +64,9 @@ too: the hum gets higher and faster with the particle, then the insertion, then 
 runs down when nothing is left to collide.
 
 And you see it: two lights leave the detector, one each way, and the magnets light up as they pass. The faster
-the particle, the nearer they come to one ring of light. A collision bursts out of the detector, and close by
-the ground shakes a little; the game's own Distortion Effects slider takes that down or off.
+the particle, the nearer they come to one ring of light. A collision is a small flash in the detector with a
+few thin tracks flying out of it, and close by the ground shakes a little; the game's own Distortion Effects
+slider takes that down or off.
 
 How fast a particle can be is up to the magnets, and they take a minute of full power to warm up to the
 ring's fastest. The first batch waits for them. After that a particle needs no time of its own: it speeds up

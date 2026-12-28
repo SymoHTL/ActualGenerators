@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.processing.BeamNews;
 import dev.symo.actualgenerators.processing.BeamShow;
 import dev.symo.actualgenerators.processing.BeamShow.Moment;
 import dev.symo.actualgenerators.processing.CollisionLight;
+import dev.symo.actualgenerators.processing.CollisionLight.Track;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.PlantShape;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
@@ -295,6 +296,62 @@ public final class BeamLightTests {
         helper.succeed();
     }
 
+    /**
+     */
+    @GameTest(template = EMPTY)
+    public static void aCollisionIsCalm(GameTestHelper helper) {
+        int collisions = 2000;
+        int all = 0;
+        int near = 0;
+        int warm = 0;
+        int curled = 0;
+        for (int hit = 1; hit <= collisions; hit++) {
+            List<Track> tracks = CollisionLight.tracks(hit);
+            helper.assertTrue(tracks.size() >= 5 && tracks.size() <= 8, "collision " + hit + " has " + tracks.size() + " tracks");
+            helper.assertTrue(tracks.equals(CollisionLight.tracks(hit)), "collision " + hit + " is another one in the next frame");
+            for (Track track : tracks) {
+                helper.assertTrue(track.length() > 2 && track.length() <= 6, "collision " + hit + ": a track goes " + track.length() + " blocks");
+                near += track.length() <= 4 ? 1 : 0;
+            }
+            all += tracks.size();
+            long warmOnes = tracks.stream().filter(Track::warm).count();
+            long curls = tracks.stream().filter(track -> track.bend() > 2).count();
+            helper.assertTrue(warmOnes <= 1 && curls <= 1, "collision " + hit + " has " + warmOnes + " warm tracks and " + curls + " that curl");
+            warm += (int) warmOnes;
+            curled += (int) curls;
+        }
+        helper.assertTrue(near >= 0.6 * all, "of " + all + " tracks " + near + " end within 4 blocks");
+        helper.assertTrue(warm > 0 && warm < 0.4 * collisions, "of " + collisions + " collisions " + warm + " have a warm track");
+        helper.assertTrue(curled > 0 && curled < 0.3 * collisions, "of " + collisions + " collisions " + curled + " have a track that curls");
+        for (float ticks = 0; ticks < CollisionLight.TICKS; ticks += 0.25F) {
+            helper.assertTrue(CollisionLight.flash(ticks) < 1.5F, "the flash is " + CollisionLight.flash(ticks) + " blocks to every side after "
+                    + ticks + " ticks, and the detector 1.5");
+        }
+
+        // And the same of what is drawn: from the front, where a track lies as it is.
+        int across = PlantShape.ring(1).across();
+        RingLight ring = RingLight.of(1);
+        Vector3f middle = CollisionLight.middle(across);
+        int most = 0;
+        for (int hit = 1; hit <= 200; hit++) {
+            for (int ticks = 0; ticks < CollisionLight.TICKS; ticks++) {
+                Quads quads = new Quads();
+                Moment moment = new Moment(0, ring.round(), BeamLight.pace(top(1)), 1, true, LONG_AGO, ticks, 1, 1, hit);
+                CollisionLight.write(quads, new Vector3f(middle.x, middle.y, -40), across, ring, moment, LIFT);
+                most = Math.max(most, quads.all.size());
+                for (Quad quad : quads.all) {
+                    for (Vector3f corner : quad.corners()) {
+                        helper.assertTrue(Math.hypot(corner.x - middle.x, corner.y - middle.y) < 7.5 && corner.y > 0,
+                                "collision " + hit + " is seen at " + corner + " after " + ticks + " ticks");
+                    }
+                }
+            }
+        }
+        ActualGenerators.LOGGER.info("[light] quads at most of a collision by itself: {}", most);
+        helper.assertTrue(most <= 400, "a collision by itself is " + most + " quads");
+        helper.succeed();
+    }
+
     /** However many rings a client sees: at most two full flashes in any second, and what comes between is a quarter as bright. */
     @GameTest(template = EMPTY)
     public static void noMoreThanTwoFullFlashesASecond(GameTestHelper helper) {
@@ -375,7 +432,7 @@ public final class BeamLightTests {
                 }
             }
             ActualGenerators.LOGGER.info("[light] quads at most of a ring {} blocks across: {}", shape.across(), most);
-            helper.assertTrue(Math.max(most.get("one band"), most.get("two bunches")) <= 1600 && most.get("colliding") <= 3000,
+            helper.assertTrue(Math.max(most.get("one band"), most.get("two bunches")) <= 1600 && most.get("colliding") <= 1900,
                     "quads of a ring " + shape.across() + " across: " + most);
         }
         helper.succeed();
