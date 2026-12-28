@@ -113,7 +113,7 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
         if (place != null && WayBack.leads(menu)) {
             WayBack.draw(graphics, leftPos, topPos, place, mouseX, mouseY);
         } else if (place != null) {
-            graphics.renderFakeItem(picture, leftPos + place.x(), topPos + place.y());
+            graphics.renderItem(picture, leftPos + place.x(), topPos + place.y());
         }
     }
 

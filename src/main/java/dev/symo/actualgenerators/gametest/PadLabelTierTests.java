@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.Sharing;
@@ -59,6 +60,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import static dev.symo.actualgenerators.gametest.PadColourTests.none;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
@@ -90,6 +92,8 @@ import static dev.symo.actualgenerators.machine.MachineTier.NONE;
 @PrefixGameTestTemplate(false)
 public final class PadLabelTierTests {
     private static final String PLATFORM = "platform";
+    /** What is moved in sends of an Amount. */
+    private static final List<TransferKind> MOVED = List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY);
     private static final String LABEL = "feed";
     private static final BlockPos MIDDLE = new BlockPos(3, 1, 1);
     private static final BlockPos MIDDLE_PAD = new BlockPos(3, 1, 2);
@@ -888,6 +892,80 @@ public final class PadLabelTierTests {
                     "what is written of the tiers again: " + written.getCompound("LabelTiers"));
             helper.assertValueEqual(written.getCompound("LabelsDeleted").size(), 0, "the deletions written again");
         }
+        helper.succeed();
+    }
+
+    /**
+     * An Amount and a Delay arrive on every pad as they were set, whatever tier it has at that moment, and are what the pad
+     * does once it has the tier they were set for. Every pair of tiers, by a paste that brings its upgrade, by one that finds
+     * none in the player's pockets, and by a label. They used to be cut to the tier of the moment: 64 a send off a Netherite
+     * pad was "as much as I can" on a pad whose upgrade went in a line later, and that was 640.
+     */
+    @GameTest(template = PLATFORM)
+    public static void anAmountAndADelayArriveAsTheyWereSetWhateverTheTier(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        linkAll(helper, SOURCE_PAD, NEAR_PAD);
+        LinkNetworkManager manager = manager(helper);
+        List<String> wrong = new ArrayList<>();
+        int compared = 0;
+        for (MachineTier set : MachineTier.values()) {
+            for (MachineTier at : MachineTier.values()) {
+                for (int way = 0; way < 3; way++) {
+                    PadFace source = face(helper, SOURCE_PAD);
+                    PadFace near = face(helper, NEAR_PAD);
+                    source.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, stack(set, 1));
+                    near.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, stack(at, 1));
+                    for (TransferKind kind : MOVED) {
+                        for (int channel = 0; channel < 3; channel++) {
+                            PadChannel link = source.link(channel, kind);
+                            link.setRole(false, true);
+                            link.setDelay(channel == 0 ? source.delayFloor(kind) : channel == 1 ? source.delayStart(kind) + 7 : PadChannel.MAX_DELAY_TICKS);
+                            int most = source.amountCeiling(kind, link.delayTicks());
+                            link.setAmount(channel == 0 ? PadChannel.unitFor(kind) : channel == 1 ? most / 2 : most - PadChannel.unitFor(kind));
+                        }
+                    }
+                    String how = switch (way) {
+                        case 0 -> "a paste with its upgrade";
+                        case 1 -> "a paste without its upgrade";
+                        default -> "a label";
+                    };
+                    if (way < 2) {
+                        ServerPlayer player = testPlayer(helper, "tiers_" + set.ordinal() + "_" + at.ordinal() + "_" + way);
+                        if (way == 0 && set != NONE) {
+                            player.getInventory().add(stack(set, 1));
+                        }
+                        PadSnapshot.of(source).applyTo(near, player, true);
+                    } else {
+                        String label = "numbers " + set + " " + at;
+                        manager.relabel(source, label, true, null);
+                        manager.relabel(near, label, false, null);
+                    }
+                    for (int then = 0; then < 2; then++) {
+                        for (TransferKind kind : MOVED) {
+                            for (int channel = 0; channel < 3; channel++) {
+                                PadChannel was = source.link(channel, kind);
+                                PadChannel is = near.link(channel, kind);
+                                compared++;
+                                String said = how + " from " + set + " onto " + at + ", " + kind + " on channel " + channel;
+                                if (was.save().getInt("Amount") != is.save().getInt("Amount") || was.save().getInt("Delay") != is.save().getInt("Delay")) {
+                                    wrong.add(said + ": " + was.save().getInt("Amount") + " every " + was.save().getInt("Delay") + " was written as "
+                                            + is.save().getInt("Amount") + " every " + is.save().getInt("Delay"));
+                                } else if (near.tier() == set && (was.amount() != is.amount() || was.delayTicks() != is.delayTicks())) {
+                                    wrong.add(said + ": sends " + is.amount() + " every " + is.delayTicks() + " and not " + was.amount() + " every " + was.delayTicks());
+                                }
+                            }
+                        }
+                        near.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, stack(set, 1));
+                    }
+                    manager.relabel(source, "", false, null);
+                    manager.relabel(near, "", false, null);
+                    near.blank();
+                }
+            }
+        }
+        none(wrong);
+        helper.assertValueEqual(compared, 6 * 6 * 3 * 2 * MOVED.size() * 3, "numbers compared");
         helper.succeed();
     }
 

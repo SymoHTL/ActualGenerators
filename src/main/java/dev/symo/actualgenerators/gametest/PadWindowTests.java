@@ -970,7 +970,7 @@ public final class PadWindowTests {
             LogicPadMenu.aside(kind).forEach(fits);
             for (PadAction action : PadAction.values()) {
                 PadCards.Card card = cards.card(action);
-                helper(card != null, LogicPadMenu.hasAction(kind, action), action + "'s card on the " + kind + " tab");
+                helper(card != null, action.worksWith(kind), action + "'s card on the " + kind + " tab");
                 if (card == null) {
                     continue;
                 }

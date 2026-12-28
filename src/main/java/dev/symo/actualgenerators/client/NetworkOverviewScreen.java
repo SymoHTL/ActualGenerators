@@ -481,7 +481,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
 
     private void drawPicture(GuiGraphics graphics, int row, ItemStack picture) {
         MachineLayout.Box box = NetworkOverviewMenu.rowPicture(menu.tab(), row);
-        graphics.renderFakeItem(picture, left + box.x(), top + box.y());
+        graphics.renderItem(picture, left + box.x(), top + box.y());
     }
 
     private void drawBar(GuiGraphics graphics, MachineLayout.Box bar) {

@@ -152,15 +152,15 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
 
     private void drawPictures(GuiGraphics graphics) {
         if (!WayBack.leads(menu)) {
-            graphics.renderFakeItem(CARD, left + firstPlace().x(), top + firstPlace().y());
+            graphics.renderItem(CARD, left + firstPlace().x(), top + firstPlace().y());
         }
         for (int row = 0; row < rows(); row++) {
             MachineLayout.Box picture = PadAreaMenu.rowPicture(row);
-            graphics.renderFakeItem(new ItemStack(menu.head().kinds().get(scroll + row).block()), left + picture.x(), top + picture.y());
+            graphics.renderItem(new ItemStack(menu.head().kinds().get(scroll + row).block()), left + picture.x(), top + picture.y());
         }
         for (int index = 0; index < costs(); index++) {
             MachineLayout.Box picture = PadAreaMenu.costPicture(index);
-            graphics.renderFakeItem(menu.state().found().costs().get(index).item(), left + picture.x(), top + picture.y());
+            graphics.renderItem(menu.state().found().costs().get(index).item(), left + picture.x(), top + picture.y());
         }
     }
 

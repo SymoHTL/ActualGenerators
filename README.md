@@ -345,7 +345,8 @@ tick.
   is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
   whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
-  monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper). The tools take
+  monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
+  is worn in one of three looks, picked in its window. The tools take
   eight of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun), one for each step of the
   crystal. Nothing wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of

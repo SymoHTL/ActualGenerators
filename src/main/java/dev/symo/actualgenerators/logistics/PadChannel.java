@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -105,6 +106,16 @@ public class PadChannel {
     private long quietWake;
 
     /**
+     * The wait and the most a send carries, as last worked out from the pad's tier, its numbers and the config, with the
+     * {@link PadFace#changes} and the {@link ServerConfig#generation} they were worked out at: a network asks every sender of
+     * its when it is due on every pass, and going to the upgrade in the pad's slot for that was a sixth of what a pass took.
+     */
+    private int waits;
+    private int carries;
+    private int workedOutAt = -1;
+    private int workedOutUnder = -1;
+
+    /**
      * The turn each of the link's two spreads is at: one on with every send for round robin and even split,
      * rolled for random. Every run of receivers of one priority reads its own start off it
      * ({@link Receivers#turned}). Not worth saving.
@@ -202,7 +213,7 @@ public class PadChannel {
     }
 
     public void setPush(boolean push) {
-        this.push = push;
+        this.push = push && PadAction.PUSH.worksWith(kind);
         pad.changed();
     }
 
@@ -212,11 +223,19 @@ public class PadChannel {
         pad.changed();
     }
 
+    /** What this link worked out of itself is no longer so. A link of a label or a text that is only being read is on no pad. */
+    private void touched() {
+        if (pad != null) {
+            pad.touched();
+        }
+    }
+
     /** In, Out and Push off and every number as it was, without a word to the pad: for a pad being read. */
     void switchOff() {
         insert = false;
         extract = false;
         push = false;
+        touched();
     }
 
     /** Back to nothing at all: off the channel, middle of the queue, no numbers, redstone and spread as a fresh pad has them. */
@@ -250,22 +269,25 @@ public class PadChannel {
         spread = Distribution.NEAREST_FIRST;
         spreadPush = Distribution.NEAREST_FIRST;
         source = SignalSource.SIGNAL;
+        touched();
     }
 
-    /** Every number back inside its bounds, as the arrows keep them: what a link loaded off the clipboard needs. */
+    /**
+     * Every number back inside what any pad may be set to: what a link loaded off the clipboard needs. Never inside what THIS
+     * pad's tier allows, which {@link #workOut} sees to: its upgrade may be on the way with the same paste, or missing for
+     * now, and a number cut to a smaller tier is lost for the pad and, over its label, for all that wear it.
+     */
     void sanitize() {
         priority = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
         keepIn = Math.clamp(keepIn, 0, ceilingFor(kind));
         keepOut = Math.clamp(keepOut, 0, ceilingFor(kind));
         if (amount != 0) {
-            int ceiling = pad.amountCeiling(kind);
-            int next = Math.clamp(amount, unitFor(kind), ceiling);
-            amount = next >= ceiling ? 0 : next;
+            amount = Math.clamp(amount, unitFor(kind), ceilingFor(kind));
         }
         if (delay != 0) {
-            int next = Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
-            delay = next == pad.delayStart(kind) ? 0 : next;
+            delay = Math.clamp(delay, 1, MAX_DELAY_TICKS);
         }
+        touched();
     }
 
     // ------------------------------------------------------------------ numbers
@@ -330,8 +352,8 @@ public class PadChannel {
      * a shorter wait than it starts with sends a smaller lot, and its rate stays its tier's.
      */
     public int amount() {
-        int ceiling = pad.amountCeiling(kind, delayTicks());
-        return amount <= 0 ? ceiling : Math.min(amount, ceiling);
+        workOut();
+        return carries;
     }
 
     /** Whether the amount is following the pad's tier rather than a number the player set. */
@@ -357,7 +379,22 @@ public class PadChannel {
      * which is one tick wherever the tier moves a unit a tick, and longer.
      */
     public int delayTicks() {
-        return delay <= 0 ? pad.delayStart(kind) : Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
+        workOut();
+        return waits;
+    }
+
+    /** {@link #waits} and {@link #carries} anew, where the pad or the config is no longer what they were worked out from. */
+    private void workOut() {
+        int changes = pad.changes();
+        int generation = ServerConfig.generation();
+        if (workedOutAt == changes && workedOutUnder == generation) {
+            return;
+        }
+        waits = delay <= 0 ? pad.delayStart(kind) : Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
+        int ceiling = pad.amountCeiling(kind, waits);
+        carries = amount <= 0 ? ceiling : Math.min(amount, ceiling);
+        workedOutAt = changes;
+        workedOutUnder = generation;
     }
 
     /** Whether the wait is the one the pad's tier starts with rather than a number the player set. */
@@ -738,7 +775,7 @@ public class PadChannel {
     public void load(CompoundTag tag) {
         insert = tag.getBoolean(KEY_INSERT);
         extract = tag.getBoolean(KEY_EXTRACT);
-        push = tag.getBoolean(KEY_PUSH);
+        push = tag.getBoolean(KEY_PUSH) && PadAction.PUSH.worksWith(kind);
         priority = tag.getInt(KEY_PRIORITY);
         keepIn = tag.contains(KEY_KEEP, Tag.TAG_INT) ? tag.getInt(KEY_KEEP) : legacyCount(tag, KEY_LEGACY_KEEPS);
         keepOut = tag.contains(KEY_KEEP_OUT, Tag.TAG_INT) ? tag.getInt(KEY_KEEP_OUT) : keepIn;
@@ -750,6 +787,7 @@ public class PadChannel {
         spread = tag.contains(KEY_SPREAD, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD)) : Distribution.NEAREST_FIRST;
         spreadPush = tag.contains(KEY_SPREAD_PUSH, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD_PUSH)) : spread;
         source = SignalSource.byOrdinal(tag.getByte(KEY_SOURCE));
+        touched();
     }
 
     /** An action's mode out of an entry; one that says nothing has the mode a fresh pad starts with. */

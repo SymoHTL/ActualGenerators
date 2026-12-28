@@ -28,7 +28,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -260,6 +259,17 @@ public class PadFace {
     private @Nullable Block hostBlock;
     private boolean served;
 
+    /**
+     * {@link #changes()}, and the count {@link #sensesContents} was last worked out at: every change of what a block holds asks
+     * the pads beside it, a chest a pad fills as often as the pad fills it.
+     */
+    @NotSaved("counts from where the pad was loaded; only what is worked out since asks for it")
+    private int changes;
+    @NotSaved("a cache of sensesContents(): -1 works it out again")
+    private int sensedAt = -1;
+    @NotSaved("a cache of sensesContents(), worked out again at -1")
+    private boolean senses;
+
     /** What a block pushing into this pad talks to; made when first asked for. */
     private @Nullable PadPassthrough passthrough;
     /** A push that lands on another pad and would come straight back stops here instead. */
@@ -356,9 +366,13 @@ public class PadFace {
      */
     boolean hostIsThere() {
         Level level = level();
+        if (level == null) {
+            return false;
+        }
         BlockPos here = hostPos();
-        BlockPos there = targetPos();
-        return level != null && (new ChunkPos(here).equals(new ChunkPos(there)) || LiveChunks.isThere(level, there));
+        boolean sameChunk = here.getX() >> 4 == here.getX() + direction.getStepX() >> 4
+                && here.getZ() >> 4 == here.getZ() + direction.getStepZ() >> 4;
+        return sameChunk || LiveChunks.isThere(level, targetPos());
     }
 
     /** The server's level while {@link #hostIsThere}, else null: whatever is asked of the block behind this face asks this first. */
@@ -874,13 +888,25 @@ public class PadFace {
 
     /** Whether a redstone link here reads what the block holds, so a change in that is worth a look. */
     public boolean sensesContents() {
-        for (PadChannel[] perKind : links) {
-            PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
-            if (link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL) {
-                return true;
+        if (sensedAt != changes) {
+            senses = false;
+            for (PadChannel[] perKind : links) {
+                PadChannel link = perKind[TransferKind.REDSTONE.ordinal()];
+                senses |= link.extractEnabled() && link.signalSource() != SignalSource.SIGNAL;
             }
+            sensedAt = changes;
         }
-        return false;
+        return senses;
+    }
+
+    /** Counts what changed about this pad, its settings and what lies in its slots: an answer worked out from them is kept with the count. */
+    int changes() {
+        return changes;
+    }
+
+    /** Something about this pad is no longer what it was, and nobody is to be told of it yet. */
+    void touched() {
+        changes++;
     }
 
     /** Whether a redstone link here sends on the power that reaches the pad, so a change beside the block it is on is worth a look. */
@@ -1204,6 +1230,7 @@ public class PadFace {
 
     /** Anything on the pad changed: save it, show it, and give a sleeping network a reason to look. */
     void changed() {
+        touched();
         host.setChanged();
         host.syncToClients();
         padChanged();
@@ -1414,5 +1441,6 @@ public class PadFace {
         }
         OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
         OversizedStacks.loadNarrower(tag, KEY_FILTERS, filters, registries);
+        touched();
     }
 }

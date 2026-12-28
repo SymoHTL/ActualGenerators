@@ -229,6 +229,27 @@ public final class PadPressTests {
         helper.succeed();
     }
 
+    /**
+     * On a player's own game too: the pad it knows has no Filters ({@code saveForClients}), the window's slots do. A Filter
+     * alone in a pad was written over with the first press.
+     */
+    @GameTest(template = PLATFORM)
+    public static void anImportOverAFilterAsksInAPlayersOwnGame(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        barrel(helper, SOURCE);
+        linkAll(helper, SOURCE_PAD);
+        rightClick(helper, player, SOURCE_PAD, false);
+        LogicPadMenu theirs = new LogicPadMenu(player.containerMenu.containerId, player.getInventory(), LogicPadTests.openedWith(player));
+        helper.assertTrue(!theirs.asksTwice(LogicPadMenu.PRESS_IMPORT), "with nothing set, an import goes through at once");
+        int slot = PadFace.filterSlot(7, TransferKind.FLUID);
+        theirs.getSlot(slot).set(ModItems.FILTER.toStack());
+        LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getBlockEntity(SOURCE_PAD);
+        block.loadWithComponents(block.getUpdateTag(helper.getLevel().registryAccess()), helper.getLevel().registryAccess());
+        helper.assertTrue(theirs.getSlot(slot).hasItem() && !face(helper, SOURCE_PAD).hasAnythingSet(), "the rig: the window shows a Filter the pad does not have");
+        helper.assertTrue(theirs.asksTwice(LogicPadMenu.PRESS_IMPORT), "with a Filter in a slot, an import asks first");
+        helper.succeed();
+    }
+
     /** One thing that an import would write over. */
     private record Setting(String what, Runnable set) {
     }

@@ -86,7 +86,7 @@ abstract class DialogScreen extends Screen {
         if (picture.isEmpty()) {
             WayBack.draw(graphics, left, top, place, mouseX, mouseY);
         } else {
-            graphics.renderFakeItem(picture, left + place.x(), top + place.y());
+            graphics.renderItem(picture, left + place.x(), top + place.y());
         }
         renderInside(graphics, mouseX, mouseY);
     }

@@ -36,7 +36,7 @@ public class RedstoneHatchScreen extends SlotlessScreen<RedstoneHatchMenu> {
             }
         });
         MachineLayout.Box picture = MachineLayout.HEADER_PICTURE;
-        graphics.renderFakeItem(ModBlocks.REDSTONE_HATCH.toStack(), left + picture.x(), top + picture.y());
+        graphics.renderItem(ModBlocks.REDSTONE_HATCH.toStack(), left + picture.x(), top + picture.y());
         ControllerTab.drawPicture(graphics, left, top, menu);
     }
 

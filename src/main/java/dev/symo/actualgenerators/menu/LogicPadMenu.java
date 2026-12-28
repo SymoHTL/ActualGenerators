@@ -345,9 +345,14 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return switch (button) {
             case BUTTON_RESET -> true;
             case BUTTON_NETWORK_LEAVE -> isLinked();
-            case PRESS_IMPORT -> face() instanceof PadFace face && face.hasAnythingSet();
+            case PRESS_IMPORT -> face() instanceof PadFace face && (face.hasAnythingSet() || hasAFilter());
             default -> labelOfBin(button) != null;
         };
+    }
+
+    /** Whether a Filter is in the pad, by the window's own slots: the pad a client knows has none ({@link PadFace#saveForClients}). */
+    private boolean hasAFilter() {
+        return slots.stream().anyMatch(slot -> slot instanceof FilterSlot && slot.hasItem());
     }
 
     @Override
@@ -511,11 +516,6 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     /** What a kind's picture is drawn in: its colour, a lighter one on the open tab, which is lit. */
     public static int tabInk(TransferKind kind, boolean open) {
         return open ? WindowColours.towards(WindowColours.kindInk(kind), WindowColours.TEXT, 0.35F) : WindowColours.kindInk(kind);
-    }
-
-    /** Whether a kind's tab has an action at all: the redstone tab has no Push. */
-    public static boolean hasAction(TransferKind kind, PadAction action) {
-        return action != PadAction.PUSH || kind != TransferKind.REDSTONE;
     }
 
     /** The numbers on an action's card, from the top down. */
@@ -806,7 +806,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         NetworkLedger ledger = manager == null ? null : manager.watch(face.networkId());
         for (PadAction action : PadAction.values()) {
             moved[action.ordinal()] = ledger == null ? Float.NaN : tab != TransferKind.REDSTONE ? ledger.perTick(face.link(channel, tab), action)
-                    : !hasAction(tab, action) || !roleOn(action) ? Float.NaN : action == PadAction.IN ? face.signalOut() : face.readSignal(channel);
+                    : !action.worksWith(tab) || !roleOn(action) ? Float.NaN : action == PadAction.IN ? face.signalOut() : face.readSignal(channel);
         }
     }
 
@@ -1883,7 +1883,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         TransferKind kind = tab;
         if (id >= BUTTON_REDSTONE_BASE && id < BUTTON_SOURCE_BASE) {
             PadAction action = PadAction.byOrdinal((id - BUTTON_REDSTONE_BASE) / 2);
-            if (!hasAction(kind, action)) {
+            if (!action.worksWith(kind)) {
                 return false;
             }
             RedstoneMode now = link.redstoneMode(action);
@@ -1911,7 +1911,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             case BUTTON_INSERT -> link.toggleInsert();
             case BUTTON_EXTRACT -> link.toggleExtract();
             case BUTTON_PUSH -> {
-                if (kind == TransferKind.REDSTONE) {
+                if (!PadAction.PUSH.worksWith(kind)) {
                     return false;
                 }
                 link.togglePush();

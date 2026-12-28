@@ -83,7 +83,7 @@ public final class SystemStores {
         }
         return () -> {
             for (Supplier<@Nullable SystemStore> each : asked) {
-                SystemStore system = MOVED.contains(each) ? null : asked(each);
+                SystemStore system = !MOVED.isEmpty() && MOVED.contains(each) ? null : asked(each);
                 if (system != null) {
                     return system;
                 }

@@ -109,7 +109,7 @@ final class Chrome {
 
     /** A faded picture of what an empty slot takes. */
     static void slotHint(GuiGraphics graphics, int x, int y, ItemStack picture) {
-        graphics.renderFakeItem(picture, x, y);
+        graphics.renderItem(picture, x, y);
         graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
     }
 
@@ -368,7 +368,7 @@ final class Chrome {
     }
 
     static void earItem(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, ItemStack picture) {
-        graphics.renderFakeItem(picture, left + tab.x() + (tab.width() - 16) / 2 - 1, top + tab.y() + (tab.height() - 16) / 2);
+        graphics.renderItem(picture, left + tab.x() + (tab.width() - 16) / 2 - 1, top + tab.y() + (tab.height() - 16) / 2);
     }
 
     /** How far a thing is turned up, from nothing at the left to all of it at the right, with a knob to take hold of. */
@@ -668,7 +668,7 @@ final class Chrome {
         } else if (entry.isChemical()) {
             drawChemical(graphics, entry.chemical().orElseThrow(), x, y);
         } else if (!entry.item().isEmpty()) {
-            graphics.renderFakeItem(entry.item(), x, y);
+            graphics.renderItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
             // A tag, a mod or a name with nothing under it: a sign where the picture would be.
             graphics.drawString(Minecraft.getInstance().font, switch (entry.kind()) {

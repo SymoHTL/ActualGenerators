@@ -269,7 +269,7 @@ public class LogicPadBlockEntity extends BlockEntity implements Clearable {
     /** The block behind a pad changed what it holds: only a pad reading that is worth waking for. */
     public void wakeIfSensing(BlockPos neighbour) {
         for (PadFace face : faces.values()) {
-            if (face.targetPos().equals(neighbour) && face.sensesContents()) {
+            if (face.sensesContents() && face.targetPos().equals(neighbour)) {
                 face.wakeNetwork();
             }
         }

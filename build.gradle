@@ -1082,6 +1082,33 @@ def checkNoTooltipIsDarkGrey = tasks.register('checkNoTooltipIsDarkGrey') {
 }
 tasks.named('check') { dependsOn checkNoTooltipIsDarkGrey }
 
+// An item's picture may depend on whoever looks at it: a piece of the Arc Suit has the light of the crystal in the chestplate
+// they wear. The game's renderFakeItem asks for nobody, and the suit's own window drew three of its four pieces dark.
+def checkPicturesKnowWhoLooks = tasks.register('checkPicturesKnowWhoLooks') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def pictures = 0
+        sources.files.sort { it.name }.each { file ->
+            file.getText('UTF-8').readLines().eachWithIndex { line, i ->
+                pictures += (line =~ /\.renderItem\(/).size()
+                if (line.contains('renderFakeItem')) {
+                    offenders << "${file.name}:${i + 1}: ${line.trim()}"
+                }
+            }
+        }
+        if (pictures == 0) {
+            throw new GradleException("checkPicturesKnowWhoLooks: no item drawn at all in ${sources.files.size()} files; the check is not reading them")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPicturesKnowWhoLooks: drawn for nobody, use renderItem:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPicturesKnowWhoLooks: ${pictures} places draw an item, all for the player who looks")
+    }
+}
+tasks.named('check') { dependsOn checkPicturesKnowWhoLooks }
+
 // Every item of ours is named in some guide page's item_ids (.claude/rules/words.md: every
 // feature gets a page), and every structure a page imports is one runData wrote. The list of
 // items is datagen's item models, since every item we register gets one.

@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -43,7 +44,10 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
@@ -221,6 +225,58 @@ public final class PadLifecycleTests {
      * Everything a pad is told is in its save, and comes out of it: a field that is written and
      * not read, or read and not written, is a setting that is gone after the next restart.
      */
+    /**
+     * What a pad keeps worked out of itself, the wait and the most of each card and whether it reads the block behind it, against
+     * the same pad read anew from its save, which has nothing to go by but what the pad is; null while they say the same.
+     */
+    static @Nullable String wrongMemory(PadFace pad, HolderLookup.Provider registries) {
+        PadFace anew = LogicPadTests.detachedPad();
+        anew.load(pad.save(registries), registries);
+        if (pad.sensesContents() != anew.sensesContents()) {
+            return "the pad at " + pad.hostPos() + " says " + pad.sensesContents() + " to whether it reads the block behind it";
+        }
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            for (TransferKind kind : TransferKind.all()) {
+                PadChannel link = pad.link(channel, kind);
+                PadChannel should = anew.link(channel, kind);
+                if (link.delayTicks() != should.delayTicks() || link.amount() != should.amount()) {
+                    return "the pad at " + pad.hostPos() + " sends " + link.amount() + " of " + kind + " every " + link.delayTicks()
+                            + " ticks on channel " + channel + " and should send " + should.amount() + " every " + should.delayTicks();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A pad does not work its wait, its most and its reading out anew every tick: every way one of them changes is seen all the same. */
+    @GameTest(template = PLATFORM)
+    public static void whatAPadHasWorkedOutFollowsEveryChange(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        PadFace pad = face(helper, SOURCE_PAD);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        PadChannel items = pad.link(3, TransferKind.ITEM);
+        PadChannel signal = pad.link(3, TransferKind.REDSTONE);
+        CompoundTag fresh = pad.save(registries);
+        Map<String, Runnable> changes = new LinkedHashMap<>();
+        changes.put("a tier goes in", () -> pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, ModItems.NETHERITE_TIER_UPGRADE.toStack()));
+        changes.put("a shorter wait", () -> items.setDelay(2));
+        changes.put("a smaller lot", () -> items.setAmount(3));
+        changes.put("the tier comes out", () -> pad.upgradeHandler().extractItem(PadFace.SLOT_TIER, 1, false));
+        changes.put("redstone goes out", () -> signal.setRole(false, true));
+        changes.put("it reads what the block holds", () -> signal.setSignalSource(SignalSource.STOCK));
+        changes.put("the card goes off", () -> signal.setRole(false, false));
+        changes.put("the card comes back", () -> signal.setRole(false, true));
+        changes.put("the link is cleared", items::clear);
+        changes.put("it is read anew", () -> pad.load(fresh, registries));
+        changes.forEach((what, change) -> {
+            String before = items.amount() + " every " + items.delayTicks() + ", reads " + pad.sensesContents();
+            change.run();
+            String wrong = wrongMemory(pad, registries);
+            helper.assertTrue(wrong == null, what + " (before: " + before + "): " + wrong);
+        });
+        helper.succeed();
+    }
+
     @GameTest(template = PLATFORM)
     public static void aPadComesBackFromItsSaveAsItWas(GameTestHelper helper) {
         barrel(helper, SOURCE);

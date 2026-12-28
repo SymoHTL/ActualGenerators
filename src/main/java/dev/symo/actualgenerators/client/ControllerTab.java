@@ -27,7 +27,7 @@ final class ControllerTab {
     /** The block on it: a picture, so after the grounds. */
     static void drawPicture(GuiGraphics graphics, int left, int top, HatchWindow menu) {
         if (menu.formed()) {
-            graphics.renderFakeItem(new ItemStack(menu.controllerBlock()), left + TAB.x() + (TAB.width() - 16) / 2 - 1,
+            graphics.renderItem(new ItemStack(menu.controllerBlock()), left + TAB.x() + (TAB.width() - 16) / 2 - 1,
                     top + TAB.y() + (TAB.height() - 16) / 2);
         }
     }

@@ -239,7 +239,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
         });
         if (!WayBack.leads(menu)) {
-            graphics.renderFakeItem(menu.isInjector() ? INJECTOR : PAD, left + firstPlace().x(), top + firstPlace().y());
+            graphics.renderItem(menu.isInjector() ? INJECTOR : PAD, left + firstPlace().x(), top + firstPlace().y());
         }
         Paint.together(graphics, () -> words.forEach(line -> Chrome.drawLine(graphics, font, left, top, line)));
     }

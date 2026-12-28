@@ -212,6 +212,7 @@ public final class RandomPadTests {
                     note(now, act());
                     sweep();
                     check("tick " + now + ", at once");
+                    checkMemory("tick " + now + ", at once");
                     if (wrong != null) {
                         return;
                     }
@@ -608,6 +609,20 @@ public final class RandomPadTests {
             String sum = network == null ? null : PadKindTests.wrongSum(level, network);
             if (sum != null) {
                 fail(when, sum);
+            }
+        }
+
+        /** What the pads have worked out of themselves, after something about them was changed. */
+        private void checkMemory(String when) {
+            for (BlockPos at : lanes) {
+                if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pads) {
+                    for (PadFace face : pads.faces()) {
+                        String memory = PadLifecycleTests.wrongMemory(face, level.registryAccess());
+                        if (memory != null) {
+                            fail(when, memory);
+                        }
+                    }
+                }
             }
         }
 

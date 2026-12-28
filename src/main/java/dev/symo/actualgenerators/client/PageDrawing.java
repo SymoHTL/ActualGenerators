@@ -43,7 +43,7 @@ public final class PageDrawing {
     public static void draw(GuiGraphics graphics, RecipePage page, double mouseX, double mouseY) {
         Paint.together(graphics, () -> drawChrome(graphics, page, mouseX, mouseY));
         if (page.tool() != null) {
-            graphics.renderFakeItem(new ItemStack(page.tool().block()), page.tool().icon().x(), page.tool().icon().y());
+            graphics.renderItem(new ItemStack(page.tool().block()), page.tool().icon().x(), page.tool().icon().y());
         }
     }
 
@@ -117,7 +117,7 @@ public final class PageDrawing {
             Chrome.drawLine(graphics, font, 0, 0, button.line());
         }
         for (CalculatorPage.Icon icon : page.icons()) {
-            graphics.renderFakeItem(icon.stack(), icon.box().x(), icon.box().y());
+            graphics.renderItem(icon.stack(), icon.box().x(), icon.box().y());
         }
         for (CalculatorPage.Slot slot : page.slots()) {
             Chrome.slotFrame(graphics, slot.frame().x() + 1, slot.frame().y() + 1);

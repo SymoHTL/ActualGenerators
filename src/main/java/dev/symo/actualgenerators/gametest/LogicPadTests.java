@@ -51,6 +51,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.CompressionDecoder;
@@ -3218,7 +3219,16 @@ public final class LogicPadTests {
         helper.assertTrue(!wild.equals(text), "the number is in the text as written");
         window.importText(wild);
         helper.assertValueEqual(items(helper, NEAR_PAD).priority(), PadChannel.MAX_PRIORITY,
-                "a number off the clipboard is clamped as the arrows clamp it");
+                "a number off the clipboard is clamped to what a pad may be set to");
+        window.importText(text.replace("Amount:0", "Amount:2000000000").replace("Delay:0", "Delay:-7"));
+        CompoundTag held = items(helper, NEAR_PAD).save();
+        helper.assertValueEqual(held.getInt("Amount") + " every " + held.getInt("Delay"), PadChannel.MAX_ITEMS + " every 1", "and so are Amount and Delay");
+        face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).setRole(true, false);
+        String pushes = PadSnapshot.of(face(helper, SOURCE_PAD)).toText().replace("Insert:1b", "Insert:0b").replace("Push:0b", "Push:1b");
+        window.importText(pushes);
+        helper.assertTrue(items(helper, NEAR_PAD).pushEnabled() && !face(helper, NEAR_PAD).link(ITEMS, TransferKind.REDSTONE).participates(),
+                "redstone has no Push, whatever a text says of it");
+        window.importText(wild);
         window.importText("this is not a pad");
         helper.assertValueEqual(items(helper, NEAR_PAD).priority(), PadChannel.MAX_PRIORITY, "text that is not a pad changes nothing");
         helper.assertTrue(PadSnapshot.parse("{Label:\"x\"}").isEmpty(), "a compound without links is not a pad either");
