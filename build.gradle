@@ -143,6 +143,9 @@ neoForge {
             systemProperty 'actualgenerators.rounds', providers.gradleProperty('rounds').getOrElse('1')
             // The server config at the ends of what it allows (gametest/ConfigAtItsEdge): lowest, highest or a seed.
             systemProperty 'actualgenerators.edges', providers.gradleProperty('edges').getOrElse('')
+            // What this version saves, written down for later ones to read (gametest/SaveRecorder): -Precordsaves=<name>.
+            def recorded = providers.gradleProperty('recordsaves').getOrElse('')
+            systemProperty 'actualgenerators.recordSaves', recorded ? file("src/main/resources/data/actualgenerators/saves_of_before/${recorded}.nbt").absolutePath : ''
             // Every id a world keeps by name, checked by gametest/FrozenIdTests.
             systemProperty 'actualgenerators.frozenIds', file('frozen-ids.txt').absolutePath
             if (writeIds) {
@@ -202,7 +205,7 @@ def clientDirectory = bench ? 'run/bench-client' : compat ? 'run/compat-client' 
 // The jar is the mod and nothing else. What the tree holds for building and testing it stays out:
 // the bench world and the showroom (package bench, which builds in a world without asking
 // anybody), the gametests and their rigs (package gametest), the data providers (package
-// datagen), datagen's own cache, the gametests' structure templates and the bench hall. Nothing
+// datagen), datagen's own cache, the gametests' structure templates, the saves of older versions and the bench hall. Nothing
 // that is in the jar may name a class of those packages, and the jar carries the licence.
 // And the jar is ALL of the mod: every class and resource the build made that is not one of
 // those is an entry of it. Nothing loads the jar before the pack does (the gametests run from
@@ -235,7 +238,7 @@ def compatDoors = [
         'dev/symo/actualgenerators/client/LogicPadScreen.class'   : ['dev/symo/actualgenerators/compat/guideme/GuideCompat'],
 ]
 def devPackages = ['bench', 'gametest', 'datagen'].collect { "dev/symo/actualgenerators/${it}/".toString() }
-def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators_bench/']
+def devFiles = ['.cache/', 'data/actualgenerators/structure/', 'data/actualgenerators/saves_of_before/', 'data/actualgenerators_bench/']
 def licenceInJar = 'META-INF/LICENSE'
 tasks.named('jar') {
     (devPackages + devFiles).each { exclude "${it}**" }
