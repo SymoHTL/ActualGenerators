@@ -30,11 +30,11 @@ block's own sided capability, so a machine's face rules still apply and a pad ne
 ## A working link
 
 1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
-2. Open a pad's window. Pick a channel at the left, open the tab of the kind you
-   want to move and click the lamp on it so the channel carries it, then press **Out** on the sending pad
-   and **In** on the receiving one.
-3. A fresh Out waits for a redstone signal, and the window says so: *Waits for a redstone signal*.
-   Give the pad a signal, or click the redstone button under Out until it says *Ignored*.
+2. Open a pad's window. Pick a channel in the row of sixteen and open the tab of the kind you
+   want to move. Then switch **Out** on at the sending pad and **In** on at the receiving one: click the head of its card.
+   The channel carries that kind from then on.
+3. A fresh Out waits for a redstone signal, and its head says so: *waits*.
+   Give the pad a signal, or click the redstone button on Out's card until it says *Always*.
 
 Nothing else is set up for you: a fresh network carries nothing until a channel is told what, and a
 pad does nothing until In or Out is on. Filters, priorities, keep, amount and delay are all optional.
@@ -51,7 +51,7 @@ A placed pad wears what it does. Its ring takes the colour of every channel the 
 or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
 does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
 job that is switched on needs a signal, and while the pad is paused; dark red where
-one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs a
+one runs only without a signal; plain where every job ignores it. A fresh Out starts on With
 signal, so a sending pad wears bright red corners until that is changed.
 
 The corners follow the setting, never the signal: a lever beside a pad changes nothing about how it

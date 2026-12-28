@@ -11,7 +11,7 @@ item_ids:
 
 A **Filter** is an item. Set it up in its own window, then drop it into the pad's filter slot: one
 slot per channel and kind (items, fluids, Mekanism's chemicals, and the redstone tab's stock), shown
-on the tab you have open, beside In, Out and Push. No filter, or a blank one, lets everything through.
+on the tab you have open, below In, Out and Push. No filter, or a blank one, lets everything through.
 What the Filter in the slot holds is shown at the bottom right of the pad's window, the blocked entries with a
 red cross. Click there, or right-click the Filter in the slot with an empty hand, to open its window; Esc or **To the pad** leads
 back. One player at a time can have it open.
@@ -97,7 +97,7 @@ of its numbers.
 
 ## Four switches on every entry
 
-**In**, **Out** and **Push** are the three buttons of the pad's own window, and an entry counts for any of them
+**In**, **Out** and **Push** are the three cards of the pad's own window, and an entry counts for any of them
 (a fresh entry for all three):
 
 - **In**: what the pad puts into its block.

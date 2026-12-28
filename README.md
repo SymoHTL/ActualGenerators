@@ -370,14 +370,15 @@ colour-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
 per channel *and per kind* whether it sends, receives, or stays out. The pad's
 window is three levels: pick one of the sixteen channels, pick a kind on its
-tabs, and everything on the open tab is that one link. Nothing is set up for
+tabs, and the open tab is that one link: a card each for In, Out and Push, with what
+really goes through it a tick in its head, or why nothing does. Nothing is set up for
 you: a pad does nothing until you press In or Out on a kind, and that one click
-also switches the kind on for the channel if nobody had (the lamp on each tab
+also switches the kind on for the channel if nobody had (a green line on each tab
 says whether the channel carries it, for the whole network). A pad can be set up completely before it is on any
 network; the first network it joins takes what its channels carry. Per link,
 four quiet numbers: priority (steps both ways, goes negative), keep-N (In
 stops filling at its N, Out leaves its own N behind), amount (what one send
-carries) and delay (ticks between sends) — the rate under them is amount over
+carries) and delay (ticks between sends) — a pad sends amount over
 delay, per tick, and both follow the pad's tier until you set them. Every number is typeable, sums and
 suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). The spread is per link
 too and the sending pad's own, one for Out and one for Push, so two pads sending on one
@@ -500,7 +501,7 @@ Storage system (not that system on a Public network), up to 2,048 a press, every
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and
-upgrades back to you. A channel can be **named** in the band over the tabs, for
+upgrades back to you. A channel can be **named** at the end of the row of channels, for
 the whole network, by anyone who may change it.
 
 Moving things is not free. An **Energy Injector** is linked onto a network the
