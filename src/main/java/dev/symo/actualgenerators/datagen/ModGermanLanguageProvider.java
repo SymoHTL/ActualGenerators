@@ -962,6 +962,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.pads.one", "%s Pad");
         add("gui.actualgenerators.picker.injectors", "%s Injektoren");
         add("gui.actualgenerators.picker.injectors.one", "%s Injektor");
+        add("gui.actualgenerators.picker.row.empty", "Leer");
         add("gui.actualgenerators.picker.unlinked.0", "In keinem Netzwerk");
         add("gui.actualgenerators.picker.unlinked.1", "Klick eins an");
         add("gui.actualgenerators.picker.unlinked.2", "oder erstell eins");

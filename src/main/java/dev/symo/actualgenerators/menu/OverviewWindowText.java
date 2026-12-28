@@ -221,7 +221,7 @@ public final class OverviewWindowText {
 
     /** After a pad's links, when not all of them had room. */
     public static Line moreLinks(int index, List<MachineLayout.Box> shown, int more) {
-        return PadWindowText.line(NetworkOverviewMenu.moreLinks(index, shown), Tone.SOFT, Component.literal("+" + more));
+        return PadWindowText.line(NetworkOverviewMenu.moreLinks(index, shown), Tone.SOFT, Component.literal("+" + Numbers.grouped(more)));
     }
 
     /** Instead of the list of injectors: what a network without one still does, energy and redstone being free. */

@@ -57,13 +57,13 @@ public final class FilterWindowText {
 
     /** Whether it lets through or stops, at the front of a row's second line. */
     public static Line rowMode(int row, FilterContents.Entry entry) {
-        return PadWindowText.line(PadWindowText.part(FilterMenu.rowMarks(row), "mode", 0, 0, 31, 8), entry.blacklist() ? Tone.WARN : Tone.ON,
+        return PadWindowText.line(PadWindowText.part(FilterMenu.rowMarks(row), "mode", 0, 0, 30, 8), entry.blacklist() ? Tone.WARN : Tone.ON,
                 mode(entry));
     }
 
     /** Where a row has the arrow for one of the three things its entry counts for; null for one it does not. */
     public static @Nullable MachineLayout.Box rowArrow(int row, FilterContents.Entry entry, PadAction action) {
-        return !entry.on(action) ? null : PadWindowText.part(FilterMenu.rowMarks(row), "arrow " + action, 33 + 8 * action.ordinal(), 1, 7, 5);
+        return !entry.on(action) ? null : PadWindowText.part(FilterMenu.rowMarks(row), "arrow " + action, 31 + 8 * action.ordinal(), 1, 7, 5);
     }
 
     /** What else the entry says, as short as it goes; where not all of it fits, the first and how many more there are. */
@@ -75,9 +75,9 @@ public final class FilterWindowText {
         }
         MachineLayout.Box marks = FilterMenu.rowMarks(row);
         MachineLayout.Box box = PadWindowText.part(marks, "terms", 58, 0, marks.width() - 58, 8);
-        Component many = Component.literal("+" + said.size());
+        Component many = Component.literal("+" + Numbers.grouped(said.size()));
         return said.size() < 2 ? PadWindowText.line(box, Tone.QUIET, all, many)
-                : PadWindowText.line(box, Tone.QUIET, all, said.getFirst().copy().append(" +" + (said.size() - 1)), many);
+                : PadWindowText.line(box, Tone.QUIET, all, said.getFirst().copy().append(" +" + Numbers.grouped(said.size() - 1)), many);
     }
 
     /** The conditions of an open entry, a line each, under More. */

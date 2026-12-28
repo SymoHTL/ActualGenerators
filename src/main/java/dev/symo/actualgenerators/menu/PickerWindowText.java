@@ -53,10 +53,10 @@ public final class PickerWindowText {
         return PadWindowText.named(PadWindowText.part(box, "text", 11, 0, box.width() - 11, box.height()), Tone.TEXT, name, shown -> shown);
     }
 
-    /** In that place while the block is on none: the fact, and under it what to do. */
-    public static List<Line> unlinked() {
+    /** In that place while the block is on none: the fact, and under it what to do; the list says that itself while there is nothing in it. */
+    public static List<Line> unlinked(boolean any) {
         List<Line> lines = new ArrayList<>();
-        for (int line = 0; line < 3; line++) {
+        for (int line = 0; line < (any ? 3 : 1); line++) {
             lines.add(PadWindowText.line(NetworkPickerMenu.unlinkedLine(line), line == 0 ? Tone.TEXT : Tone.MUTED,
                     Component.translatable("gui.actualgenerators.picker.unlinked." + line)));
         }
@@ -121,7 +121,8 @@ public final class PickerWindowText {
         MachineLayout.Box end = PadWindowText.part(first, "owner", first.width() - ownerWidth, 0, ownerWidth, first.height());
         return new Row(PadWindowText.named(name, Tone.LIGHT, summary.name(), shown -> shown),
                 !said ? null : owner.isEmpty() ? PadWindowText.line(end, Tone.SOFT, whose) : PadWindowText.named(end, Tone.SOFT, owner, shown -> shown),
-                PadWindowText.line(NetworkPickerMenu.rowLine(index, summary, 1), Tone.SOFT, countForms(summary.pads(), summary.injectors())));
+                PadWindowText.line(NetworkPickerMenu.rowLine(index, summary, 1), Tone.SOFT, summary.pads() + summary.injectors() == 0
+                        ? new Component[] {Component.translatable("gui.actualgenerators.picker.row.empty")} : countForms(summary.pads(), summary.injectors())));
     }
 
     /** What an owner's name is said in at the least: a few letters and the cut mark. */

@@ -282,7 +282,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         }
         LinkNetworkManager.Summary current = currentSummary();
         if (current == null) {
-            words.addAll(PickerWindowText.unlinked());
+            words.addAll(PickerWindowText.unlinked(!menu.choices().isEmpty()));
         } else {
             wordCurrent(current);
         }

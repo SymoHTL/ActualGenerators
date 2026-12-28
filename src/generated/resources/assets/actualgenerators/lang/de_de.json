@@ -1011,6 +1011,7 @@
   "gui.actualgenerators.picker.rename.save": "Neuen Namen übernehmen",
   "gui.actualgenerators.picker.rename.save.hint": "Klick oder Enter · Esc: den alten behalten",
   "gui.actualgenerators.picker.row": "%s Pads · %s Inj",
+  "gui.actualgenerators.picker.row.empty": "Leer",
   "gui.actualgenerators.picker.row.hint": "Klick: diesem Netzwerk beitreten",
   "gui.actualgenerators.picker.row.one": "%s Pad · %s Inj",
   "gui.actualgenerators.picker.search": "Name oder Besitzer suchen",

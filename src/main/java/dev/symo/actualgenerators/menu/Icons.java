@@ -1041,12 +1041,13 @@ public final class Icons {
             "+++++++++++++",
             ".............");
 
-    public static final Icon PUSHED = new Icon("two arrowheads to the right",
-            "#...#..",
-            "##..##.",
+    /** {@link #PUSH} small, on a row and before a word. */
+    public static final Icon PUSHED = new Icon("a small arrow through a wall",
+            "..+.#..",
+            "..+.##.",
             "#######",
-            "##..##.",
-            "#...#..");
+            "..+.##.",
+            "..+.#..");
 
     /** The seed mode button's picture for a mode. */
     public static Icon seed(SeedMode mode) {

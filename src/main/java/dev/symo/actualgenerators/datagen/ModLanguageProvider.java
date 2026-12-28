@@ -1264,6 +1264,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.pads.one", "%s pad");
         add("gui.actualgenerators.picker.injectors", "%s injectors");
         add("gui.actualgenerators.picker.injectors.one", "%s injector");
+        add("gui.actualgenerators.picker.row.empty", "Empty");
         add("gui.actualgenerators.picker.unlinked.0", "On no network");
         add("gui.actualgenerators.picker.unlinked.1", "Click one to join it");
         add("gui.actualgenerators.picker.unlinked.2", "or make a new one");

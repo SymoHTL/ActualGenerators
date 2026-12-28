@@ -407,7 +407,7 @@ public final class PadWindowTests {
             check.fits("nothing found", PickerWindowText.nothingFound());
             check.fits("the invite box", PickerWindowText.inviteName());
             PickerWindowText.empty().forEach(line -> check.fits("no networks, " + line.box().name(), line));
-            PickerWindowText.unlinked().forEach(line -> check.fits(line.box().name(), line));
+            PickerWindowText.unlinked(true).forEach(line -> check.fits(line.box().name(), line));
             List<String> players = names(InviteMemberPayload.MAX_NAME_LENGTH);
             for (boolean owns : new boolean[] {false, true}) {
                 check.fits("the line over the invited", PickerWindowText.members(owns, true));
