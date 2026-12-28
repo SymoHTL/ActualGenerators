@@ -27,6 +27,7 @@ import java.util.function.Supplier;
 abstract class DialogScreen extends Screen {
     private final DialogText.Dialog dialog;
     private final ItemStack picture;
+    private final HeldMouse mouse = new HeldMouse();
     protected int left;
     protected int top;
 
@@ -112,6 +113,20 @@ abstract class DialogScreen extends Screen {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouse.drag(getFocused(), mouseX, mouseY, button) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mouse.release(getFocused(), button)) {
+            setDragging(false);
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

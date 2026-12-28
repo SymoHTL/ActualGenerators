@@ -649,9 +649,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             return;
         }
         MachineLayout.Box ground = number.typing();
-        EditBox box = new EditBox(font, leftPos + ground.x() + 3, topPos + ground.y() + 3, ground.width() - 6, 9,
-                PadWindowText.captionOf(field, menu.activeKind()));
-        Chrome.dressTextBox(box);
+        EditBox box = new TextBox(font, leftPos + ground.x() + 3, topPos + ground.y() + 3, ground.width() - 6, 9,
+                PadWindowText.captionOf(field, menu.activeKind()), null);
         box.setMaxLength(32);
         box.setValue(Numbers.unmarked(menu.fieldValueOf(field)));
         // Everything selected, so typing replaces the old number; the colour comes back on a change.
@@ -695,9 +694,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     private void openChannelEditor() {
         closeEditor();
         MachineLayout.Box text = LogicPadMenu.NAME_TYPED;
-        EditBox field = new EditBox(font, leftPos + text.x(), topPos + text.y(), text.width(), 9,
-                Component.translatable("gui.actualgenerators.link.band.unnamed", PadWindowText.colourName(menu.activeChannel())));
-        Chrome.dressTextBox(field);
+        EditBox field = new TextBox(font, leftPos + text.x(), topPos + text.y(), text.width(), 9,
+                Component.translatable("gui.actualgenerators.link.band.unnamed", PadWindowText.colourName(menu.activeChannel())), null);
         field.setMaxLength(ChannelSettings.MAX_NAME_LENGTH);
         field.setTextColor(WindowColours.TEXT_NAME);
         field.setValue(menu.channelName(menu.activeChannel()));
@@ -713,9 +711,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     private void openLabelEditor() {
         closeEditor();
         MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
-        EditBox field = new EditBox(font, leftPos + box.x() + 4, topPos + box.y() + 4, box.width() - 8, 9,
-                Component.translatable("gui.actualgenerators.link.label"));
-        Chrome.dressTextBox(field, PadWindowText.labelHint().fit(font::width));
+        EditBox field = new TextBox(font, leftPos + box.x() + 4, topPos + box.y() + 4, box.width() - 8, 9,
+                Component.translatable("gui.actualgenerators.link.label"), PadWindowText.labelHint().fit(font::width));
         field.setMaxLength(LinkNetworkManager.MAX_LABEL_LENGTH);
         field.setTextColor(WindowColours.TEXT_NAME);
         field.setValue(menu.label());

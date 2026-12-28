@@ -32,6 +32,9 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
 
     // ------------------------------------------------------------------ keys and clicks
 
+    /** This window's scrollbars, and what a held mouse goes on with. */
+    protected final HeldMouse mouse = new HeldMouse();
+
     /** The buttons that went down on nothing of ours, a bit each: the game throws what the cursor holds when one of them comes up beside the window. */
     private int pressed;
 
@@ -48,9 +51,20 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mouse.release(getFocused(), button)) {
+            setDragging(false);
+            pressed &= ~(1 << button);
+            return true;
+        }
         boolean taken = super.mouseReleased(mouseX, mouseY, button);
         pressed &= ~(1 << button);
         return taken;
+    }
+
+    /** The game's own hands a drag to its slots and to no box. */
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouse.drag(getFocused(), mouseX, mouseY, button) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
@@ -73,6 +87,9 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
             WayBack.press(menu);
             return true;
         }
+        if (mouse.press(mouseX, mouseY, button)) {
+            return true;
+        }
         pressed |= 1 << button;
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -81,6 +98,7 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
 
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        mouse.frame();
         renderWindow(graphics, mouseX, mouseY, partialTick);
     }
 

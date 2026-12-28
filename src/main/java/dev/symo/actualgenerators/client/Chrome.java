@@ -124,34 +124,6 @@ final class Chrome {
                 capacity <= 0 ? 0 : stored / (double) capacity, flows);
     }
 
-    /** Where in a list its window stands; nothing for a list that fits. */
-    static void scrollbar(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, int at, int total, int shown) {
-        int most = total - shown;
-        if (most <= 0) {
-            return;
-        }
-        int x = left + bar.x();
-        int y = top + bar.y();
-        Paint.well(graphics, x, y, bar.width(), bar.height());
-        int thumb = thumb(bar, total, shown);
-        int from = y + (bar.height() - thumb) * Math.min(at, most) / most;
-        Paint.key(graphics, x, from, bar.width(), thumb, ACCENT, false);
-    }
-
-    private static int thumb(MachineLayout.Box bar, int total, int shown) {
-        return Math.max(8, bar.height() * shown / total);
-    }
-
-    /** The first line a list shows with the pointer on its {@link #scrollbar} at this height. */
-    static int scrolledTo(int top, MachineLayout.Box bar, double mouseY, int total, int shown) {
-        int most = total - shown;
-        if (most <= 0) {
-            return 0;
-        }
-        int thumb = thumb(bar, total, shown);
-        return (int) Math.round(Math.clamp((mouseY - top - bar.y() - thumb / 2.0) / (bar.height() - thumb), 0.0, 1.0) * most);
-    }
-
     /**
      * How far a thing in work is: the bar with stripes that point the way, filled from the left. Every window and every
      * recipe page draws it here.
@@ -549,17 +521,14 @@ final class Chrome {
 
     /**
      * How every box to type in looks: no border of its own, light text, and a hint that reads. What it stands on
-     * is {@link #typingGround}. Gate {@code checkTextBoxesAreDressedOneWay} in {@code ./gradlew build}.
+     * is {@link #typingGround}. Only a {@link TextBox} calls it. Gate {@code checkPadWindowsDrawThroughChrome}.
      */
-    static void dressTextBox(EditBox box, Component hint) {
-        dressTextBox(box);
-        box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
-    }
-
-    /** A box that never stands empty for long says nothing while it is. */
-    static void dressTextBox(EditBox box) {
+    static void dressTextBox(EditBox box, @Nullable Component hint) {
         box.setBordered(false);
         box.setTextColor(TYPED);
+        if (hint != null) {
+            box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
+        }
     }
 
     /** The ink of what is typed, and the red it turns while it cannot be taken. */

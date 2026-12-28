@@ -38,6 +38,9 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
     private final double[] values = new double[StatisticsMenu.ROWS];
     /** Of all rows, the longest bar's value. */
     private double most;
+    /** Where the list's bar was pulled to last, shown until the server tells the next time. */
+    private int pulledTo;
+    private int pulledVersion = -1;
 
     public StatisticsScreen(StatisticsMenu menu, Inventory playerInventory, Component title) {
         super(menu, title, StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
@@ -108,7 +111,8 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
             Chrome.glass(graphics, left, top, StatisticsMenu.LIST, WindowColours.EDGE);
             drawChart(graphics, hovered);
             drawGrounds(graphics, hovered, mouseX, mouseY);
-            Chrome.scrollbar(graphics, left, top, StatisticsMenu.SCROLL_BAR, menu.scroll(), menu.scrolls() + 1, 1);
+            mouse.scrollbar(graphics, left, top, StatisticsMenu.SCROLL_BAR, pulledVersion == menu.version() ? pulledTo : menu.scroll(),
+                    menu.scrolls() + 1, 1, this::scrollTo);
         });
         drawPictures(graphics);
         Paint.together(graphics, () -> {
@@ -263,7 +267,7 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        return super.mouseClicked(mouseX, mouseY, button) || button == 0 && clicked(mouseX, mouseY);
+        return button == 0 && clicked(mouseX, mouseY) || super.mouseClicked(mouseX, mouseY, button);
     }
 
     private boolean clicked(double mouseX, double mouseY) {
@@ -284,6 +288,15 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
             }
         }
         return false;
+    }
+
+    /** Without the click a button makes: a bar has none. */
+    private void scrollTo(int place) {
+        if (minecraft != null && minecraft.gameMode != null) {
+            pulledTo = place;
+            pulledVersion = menu.version();
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, StatisticsMenu.BUTTON_SCROLL_TO_BASE + place);
+        }
     }
 
     private boolean press(int button) {
