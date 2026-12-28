@@ -89,11 +89,11 @@ guide is in English.
 
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
-  filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
+  filters, four spreads, a Keep for what comes in and one for what goes out, and an amount and a delay per pad. An Energy Injector
   pays for the items, fluids and chemicals a network moves (energy moves free), draws in its window what
   came in and went out over the last two minutes, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
-  the spread is the sending pad's. Priority decides before the spread, whichever it is: the
+  Out and Push each have a spread of their own. Priority decides before the spread, whichever it is: the
   receivers of the highest priority are served first, and a lower one gets what they have no
   room for. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
@@ -155,6 +155,9 @@ guide is in English.
   bottom says why nothing happens. The tooltip of that line says what to do about it.
 - Esc goes back to the window before, and a key at the top left does the same; E closes them all. A hatch leads to its
   controller by a tab.
+- The Logic Pad's window has a card each for In, Push and Out, with a switch and only that card's settings. The head of a
+  card says what goes through it per tick, or why nothing does, and a card that is off says what it would do. A right
+  click on a kind's tab puts that kind on the channel or takes it off.
 - The Filter, the network overview, the network picker and the pad area are as big as the Logic Pad's window. A Filter
   shows its list and the open entry side by side, and each row says what its entry does. The overview shows each pad's
   channels in their colours and how much of the busiest things came in during the last minute. The picker shows eight

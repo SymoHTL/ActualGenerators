@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.processing.ChemicalReactorBlockEntity;
+import dev.symo.actualgenerators.processing.DrillingRigBlockEntity;
 import dev.symo.actualgenerators.processing.GrowthChamberBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.RefineryBlockEntity;
@@ -49,6 +50,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -329,6 +331,17 @@ public final class SoundTests {
                 .thenSucceed();
     }
 
+    /** Puts the rig that many blocks above where it stands: no save says so, since less than no depth is damage. */
+    private static void above(DrillingRigBlockEntity rig, int blocks) {
+        try {
+            Field depth = DrillingRigBlockEntity.class.getDeclaredField("depth");
+            depth.setAccessible(true);
+            depth.setInt(rig, -blocks);
+        } catch (ReflectiveOperationException renamed) {
+            throw new GameTestAssertException("the rig's depth: " + renamed);
+        }
+    }
+
     /** A fitted rig drills a block faster than a strike lasts and is heard to strike once a second, not for every block. */
     @GameTest(template = FIELD, timeoutTicks = 400)
     public static void aFastRigIsHeardToStrikeOnceASecond(GameTestHelper helper) {
@@ -341,7 +354,7 @@ public final class SoundTests {
                     NewMachineTests.fill(helper, MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.DRILLING, 1).fluidIn(),
                             new FluidStack(ModFluids.DRILLING_MUD.source().get(), 1_000));
                     // A test's floor is five blocks above the bottom of the world: a rig that far up has a way to go.
-                    NewMachineTests.load(helper, controller, tag -> tag.putInt("Depth", -500));
+                    above(NewMachineTests.rig(helper, controller), 500);
                     EnergyBalanceTests.fit(NewMachineTests.rig(helper, controller), true);
                     NewMachineTests.power(helper, controller);
                     NewMachineTests.rig(helper, controller).wake();

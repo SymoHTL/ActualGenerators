@@ -419,7 +419,7 @@ public final class PadLabelTierTests {
         carry(helper, ITEMS, TransferKind.ITEM);
         hand.menu.clickMenuButton(hand.player, LogicPadMenu.BUTTON_CHANNEL_BASE + ITEMS);
         hand.menu.clickMenuButton(hand.player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
-        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP, 7);
+        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 7);
         helper.assertValueEqual(items(helper, FAR_PAD).keep(PadAction.IN), 7, "a number typed on one pad is on the others");
         hand.menu.clickMenuButton(hand.player, LogicPadMenu.BUTTON_INSERT);
         hand.open(FAR_PAD);
@@ -440,9 +440,9 @@ public final class PadLabelTierTests {
         hand.click(hand.slotOf(BAG + 1), 0, ClickType.QUICK_MOVE);
         helper.assertValueEqual(rig.pads(), "GOLD GOLD GOLD", "the pads once a hand put a gold one into the third");
         hand.open(SOURCE_PAD);
-        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP, 9);
+        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 9);
         face(helper, FAR_PAD).upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, ModItems.IRON_TIER_UPGRADE.toStack());
-        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP, 11);
+        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 11);
         helper.assertValueEqual(items(helper, FAR_PAD).keep(PadAction.IN), 11, "the last number is on the third pad");
         helper.assertValueEqual(rig.pads(), "GOLD GOLD IRON", "a number typed on a label that says gold leaves the pad with another tier alone");
         helper.succeed();
@@ -798,7 +798,7 @@ public final class PadLabelTierTests {
         for (BlockPos pad : LABELLED) {
             face(helper, pad).filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), ModItems.FILTER.toStack());
         }
-        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        hand.menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         manager.relabel(face(helper, MIDDLE_PAD), "other", true, null);
         hand.open(SOURCE_PAD);
         helper.assertTrue(hand.menu.mayDeleteLabels(), "whoever may use the network has the bins");
@@ -832,7 +832,7 @@ public final class PadLabelTierTests {
                 Runnable back = rig.asItIsSavedNow(FAR_PAD);
                 hand.menu.deleteLabel(LABEL);
                 if (again) {
-                    hand.menu.setNumber(LogicPadMenu.FIELD_KEEP, 3);
+                    hand.menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 3);
                     hand.menu.setLabel(LABEL, true);
                 }
                 String what = (again ? "with a label of that name again" : "with no label of that name") + (saved ? ", in the world read again" : "");

@@ -974,13 +974,14 @@ public final class LogicPadTests {
 
         // The spread and each action's redstone are the open tab's too: a button each, a left
         // click one on, a right click one back, on this pad and no other.
-        menu.clickMenuButton(player, LogicPadMenu.spreadPress(false));
+        menu.clickMenuButton(player, LogicPadMenu.spreadPress(PadAction.OUT, false));
         helper.assertValueEqual(whiteEnergy.distribution(PadAction.OUT), Distribution.NEAREST_FIRST.next(),
                 "the spread button puts this pad's energy one on");
-        helper.assertValueEqual(whiteItems.distribution(PadAction.OUT), Distribution.NEAREST_FIRST, "and leaves its items nearest-first");
+        helper.assertValueEqual(whiteEnergy.distribution(PadAction.PUSH), Distribution.NEAREST_FIRST, "and leaves what it pushes nearest-first");
+        helper.assertValueEqual(whiteItems.distribution(PadAction.OUT), Distribution.NEAREST_FIRST, "and its items");
         helper.assertValueEqual(face(helper, NEAR_PAD).link(0, TransferKind.ENERGY).distribution(PadAction.OUT), Distribution.NEAREST_FIRST,
                 "and the other pad's energy too: a spread is the sending pad's own");
-        menu.clickMenuButton(player, LogicPadMenu.spreadPress(true));
+        menu.clickMenuButton(player, LogicPadMenu.spreadPress(PadAction.OUT, true));
         helper.assertValueEqual(whiteEnergy.distribution(PadAction.OUT), Distribution.NEAREST_FIRST, "a right click puts it one back");
         RedstoneMode outWas = whiteEnergy.redstoneMode(PadAction.OUT);
         menu.clickMenuButton(player, LogicPadMenu.redstonePress(PadAction.OUT, false));
@@ -1020,7 +1021,7 @@ public final class LogicPadTests {
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_PRIORITY, 2, false));
         helper.assertValueEqual(whiteItems.priority(), -56, "the big one is sixty-four, and it goes negative");
         helper.assertValueEqual(whiteEnergy.priority(), 0, "and energy on the same channel keeps its own");
-        menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_KEEP, 0, true));
+        menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_KEEP_IN, 0, true));
         helper.assertValueEqual(whiteItems.keep(PadAction.IN), 1, "keep steps by one on the item tab");
         int ceiling = pad.amountCeiling(TransferKind.ITEM);
         helper.assertTrue(whiteItems.amountIsAuto() && whiteItems.amount() == ceiling,
@@ -1046,7 +1047,7 @@ public final class LogicPadTests {
         helper.assertTrue(whiteItems.delayIsAuto(), "set back to the tier's own wait, it follows the tier again");
 
         // A typed number lands where the arrows would have taken it, clamped the same way.
-        menu.setNumber(LogicPadMenu.FIELD_KEEP, 640);
+        menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 640);
         helper.assertValueEqual(whiteItems.keep(PadAction.IN), 640, "keep takes a typed number");
         menu.setNumber(LogicPadMenu.FIELD_PRIORITY, 1_000_000);
         helper.assertValueEqual(whiteItems.priority(), PadChannel.MAX_PRIORITY, "priority stops at its end");
@@ -1059,7 +1060,7 @@ public final class LogicPadTests {
         helper.assertValueEqual(whiteItems.delayTicks(), floor, "a delay under the shortest wait is the shortest wait");
         menu.setNumber(LogicPadMenu.FIELD_DELAY, start);
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
-        menu.setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         helper.assertValueEqual(whiteEnergy.keep(PadAction.IN), 0, "energy has no keep, typed or not");
 
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_LEAVE);
@@ -2065,7 +2066,7 @@ public final class LogicPadTests {
         helper.assertTrue(!first.isLinked(), "no network yet");
         helper.assertTrue(first.carriesLocally(0, TransferKind.ITEM), "but the pad remembers what white carries");
         helper.assertTrue(menu.channelCarries(0, TransferKind.ITEM), "and its window shows it");
-        helper.assertTrue(menu.clickMenuButton(player, LogicPadMenu.spreadPress(false)),
+        helper.assertTrue(menu.clickMenuButton(player, LogicPadMenu.spreadPress(PadAction.OUT, false)),
                 "the spread is the pad's own, so its button answers before the pad is on anything");
         Distribution picked = first.link(0, TransferKind.ITEM).distribution(PadAction.OUT);
         helper.assertValueEqual(picked, Distribution.NEAREST_FIRST.next(), "and the pad keeps what it was set to");
@@ -2747,7 +2748,7 @@ public final class LogicPadTests {
         rightClick(helper, player, NEAR_PAD, false);
         LogicPadMenu plain = padWindow(helper, player);
         plain.clickMenuButton(player, LogicPadMenu.BUTTON_INSERT);
-        plain.setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        plain.setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         helper.assertValueEqual(face(helper, NEAR_PAD).label(), "", "the pad set up by hand has no label");
         helper.assertTrue(!items(helper, NEAR_PAD).extractEnabled(), "and did not take the labelled pad's settings");
         helper.assertTrue(!items(helper, SOURCE_PAD).insertEnabled() && items(helper, SOURCE_PAD).keep(PadAction.IN) == 0,
@@ -2917,8 +2918,8 @@ public final class LogicPadTests {
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_SOURCE_BASE + SignalSource.COMPARATOR.ordinal());
         helper.assertValueEqual(link.signalSource(), SignalSource.COMPARATOR, "and back");
         helper.assertTrue(!menu.clickMenuButton(player, LogicPadMenu.BUTTON_PUSH) && !link.pushEnabled(), "a level has no door");
-        menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_KEEP, 1, true));
-        helper.assertValueEqual(link.keep(PadAction.IN), 8, "Full steps by one item: eight on the middle step");
+        menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_KEEP_OUT, 1, true));
+        helper.assertValueEqual(link.keep(PadAction.OUT), 8, "Full steps by one item: eight on the middle step");
         menu.setNumber(LogicPadMenu.FIELD_AMOUNT, 5);
         menu.clickMenuButton(player, LogicPadMenu.nudgeButton(LogicPadMenu.FIELD_DELAY, 0, true));
         helper.assertTrue(link.amountIsAuto() && link.delayIsAuto(), "and the other numbers are not there to set");
@@ -2986,7 +2987,7 @@ public final class LogicPadTests {
         rightClick(helper, player, SOURCE_PAD, false);
         LogicPadMenu first = padWindow(helper, player);
         first.clickMenuButton(player, LogicPadMenu.BUTTON_EXTRACT);
-        first.setNumber(LogicPadMenu.FIELD_KEEP, 7);
+        first.setNumber(LogicPadMenu.FIELD_KEEP_IN, 7);
         first.setLabel("feed", true);
         helper.assertValueEqual(face(helper, SOURCE_PAD).label(), "feed", "the label is on the pad");
         helper.assertTrue(manager.labels(network).equals(List.of("feed")), "and the network knows it");
@@ -2999,7 +3000,7 @@ public final class LogicPadTests {
                 "taking a label takes its settings");
 
         // From here a change by hand on either reaches the other.
-        second.setNumber(LogicPadMenu.FIELD_KEEP, 12);
+        second.setNumber(LogicPadMenu.FIELD_KEEP_IN, 12);
         helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 12, "a number typed on one pad is on the other");
         first.clickMenuButton(player, LogicPadMenu.BUTTON_INSERT);
         helper.assertTrue(items(helper, NEAR_PAD).insertEnabled(), "a switch flipped on one is flipped on the other");
@@ -3029,7 +3030,7 @@ public final class LogicPadTests {
 
         // Off the label, a pad hears nothing more.
         second.setLabel("", true);
-        first.setNumber(LogicPadMenu.FIELD_KEEP, 3);
+        first.setNumber(LogicPadMenu.FIELD_KEEP_IN, 3);
         helper.assertValueEqual(items(helper, NEAR_PAD).keep(PadAction.IN), 12, "a pad that took its label off keeps its own settings");
         helper.assertValueEqual(items(helper, FAR_PAD).keep(PadAction.IN), 3, "the one still wearing it follows");
         helper.succeed();

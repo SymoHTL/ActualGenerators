@@ -144,6 +144,7 @@ public class TierUpgradeItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip",
                 multiplier(tier.speedMultiplier()), Numbers.sent(tier.batchMultiplier()),
+                // Per tick, as the pad window says it and as is usual in the game.
                 PadWindowText.rate(tier.linkRate(TransferKind.ITEM) / 20.0),
                 PadWindowText.compact(tier.linkRate(TransferKind.FLUID)),
                 PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));

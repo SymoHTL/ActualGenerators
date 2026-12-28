@@ -25,6 +25,8 @@ import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadCards;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowAnswer;
@@ -91,6 +93,9 @@ public final class PadPressTests {
     // ------------------------------------------------------------------ what a pad waits for
 
     /**
+     * What stands still for want of a signal says so, each of In, Out and Push in the head of its own card. Every set
+     * of roles with every mode of each, with and without a signal at the pad: a card that is off says nothing, one
+     * that can run does not wait, and a redstone key is lit where the head says so.
      */
     @GameTest(template = PLATFORM)
     public static void aPadThatWaitsForASignalSaysSo(GameTestHelper helper) {
@@ -117,24 +122,20 @@ public final class PadPressTests {
                             link.setRedstoneMode(PadAction.IN, inMode);
                             link.setRedstoneMode(PadAction.OUT, outMode);
                             link.setRedstoneMode(PadAction.PUSH, pushMode);
-                            boolean inStops = in && !inMode.canRun(signal);
-                            boolean outStops = out && !outMode.canRun(signal);
-                            boolean pushStops = push && !pushMode.canRun(signal);
-                            boolean waits = out ? outStops : (!in || inStops) && (!push || pushStops);
-                            RedstoneMode mode = out ? outMode : in ? inMode : pushMode;
-                            String key = !waits ? null : mode == RedstoneMode.WITH_SIGNAL ? "waits" : "waits.off";
-                            String said = key(menu.rateLine().forms().getFirst().apply(Component.empty()));
                             String what = "In " + (in ? inMode : "off") + ", Out " + (out ? outMode : "off") + ", Push " + (push ? pushMode : "off")
                                     + (signal ? " with" : " without") + " a signal: ";
-                            boolean right = key == null ? !said.contains(".rate.waits") : said.endsWith(".rate." + key);
-                            if (!right) {
-                                wrong.add(what + "the line says " + said + " and not " + key);
-                            }
-                            waiting += waits ? 1 : 0;
-                            LogicPadMenu.Arrows arrows = menu.arrows(menu.activeChannel(), TransferKind.ITEM);
-                            boolean sendsHeld = (out || push) && (!out || outStops) && (!push || pushStops);
-                            if (arrows.sendsHeld() != sendsHeld || arrows.receivesHeld() != inStops) {
-                                wrong.add(what + "the triangles are " + arrows);
+                            for (PadAction action : PadAction.values()) {
+                                boolean on = action == PadAction.IN ? in : action == PadAction.OUT ? out : push;
+                                RedstoneMode mode = action == PadAction.IN ? inMode : action == PadAction.OUT ? outMode : pushMode;
+                                boolean waits = on && !mode.canRun(signal);
+                                LogicPadMenu.Held held = !waits ? null : signal ? LogicPadMenu.Held.A_SIGNAL : LogicPadMenu.Held.NO_SIGNAL;
+                                PadWindowText.Line note = menu.noteLine(PadCards.of(TransferKind.ITEM).card(action), action);
+                                String said = note == null ? "nothing" : key(note.forms().getFirst().apply(Component.empty()));
+                                if (menu.held(action) != held || said.endsWith("held.no_signal") != waits || !on && note != null || menu.isHeldByRedstone(action) != waits) {
+                                    wrong.add(what + action + " is held by " + menu.held(action) + " and not by " + held + ", its head says " + said
+                                            + ", its key is lit " + menu.isHeldByRedstone(action));
+                                }
+                                waiting += waits ? 1 : 0;
                             }
                         }
                     }
@@ -659,12 +660,6 @@ public final class PadPressTests {
                     boxes.add(target.box());
                 }
                 pressable(wrong, "the " + open + " tab", boxes);
-                for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
-                    MachineLayout.Box hit = LogicPadMenu.carryHit(kind, open, chemicals);
-                    if (!PadWindowTests.inside(LogicPadMenu.carryBox(kind, open, chemicals), hit) || overlap(hit, LogicPadMenu.tabPicture(kind, open, chemicals))) {
-                        wrong.add(hit + " is not all of the lamp, or lies on the picture that opens the tab, chemicals " + chemicals);
-                    }
-                }
             }
         }
         List<MachineLayout.Box> rows = new ArrayList<>();
@@ -764,7 +759,7 @@ public final class PadPressTests {
     // ------------------------------------------------------------------ helpers
 
     /** The key a line is asked for by, or its words where it is no line of a language file. */
-    private static String key(Component text) {
+    static String key(Component text) {
         return text.getContents() instanceof TranslatableContents said ? said.getKey() : text.getString();
     }
 }

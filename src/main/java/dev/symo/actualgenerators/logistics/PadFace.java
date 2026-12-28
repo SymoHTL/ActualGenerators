@@ -683,7 +683,7 @@ public class PadFace {
             ItemStack rest = LinkTransfer.pushItems(link, link.distribution(PadAction.PUSH), pushed, receivers, channel, simulate, ledger);
             int sent = (int) left - rest.getCount();
             if (ledger != null) {
-                ledger.sent(link, stack, sent);
+                ledger.sent(link, PadAction.PUSH, stack, sent);
             }
             return sent;
         });
@@ -739,7 +739,7 @@ public class PadFace {
         return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, ledger) -> {
             int sent = LinkTransfer.pushFluid(link, link.distribution(PadAction.PUSH), fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
             if (ledger != null) {
-                ledger.sent(link, fluid, sent);
+                ledger.sent(link, PadAction.PUSH, fluid, sent);
             }
             return sent;
         });
@@ -750,7 +750,7 @@ public class PadFace {
         return pushOverChannels(TransferKind.CHEMICAL, amount, simulate, (channel, link, receivers, left, ledger) -> {
             long sent = LinkTransfer.pushChemical(link, link.distribution(PadAction.PUSH), chemical, left, receivers, channel, simulate, ledger);
             if (ledger != null) {
-                ledger.sent(link, chemical, sent);
+                ledger.sent(link, PadAction.PUSH, chemical, sent);
             }
             return sent;
         });
@@ -762,9 +762,9 @@ public class PadFace {
             if (ledger != null) {
                 ledger.energyLeaves();
             }
-            int sent = LinkTransfer.pushEnergy(link.distribution(PadAction.PUSH), (int) left, receivers, simulate, ledger);
+            int sent = LinkTransfer.pushEnergy(link.distribution(PadAction.PUSH), (int) left, receivers, channel, simulate, ledger);
             if (ledger != null) {
-                ledger.energySent(link, sent);
+                ledger.energySent(link, PadAction.PUSH, sent);
             }
             return sent;
         });

@@ -340,20 +340,17 @@ public final class PadChemicalTests {
             List<TransferKind> tabs = LogicPadMenu.tabs(chemicals);
             helper.assertValueEqual(tabs.size(), chemicals ? 5 : 4, "tabs with" + (chemicals ? "" : "out") + " a mod that has chemicals");
             helper.assertValueEqual(tabs.contains(TransferKind.CHEMICAL), chemicals, "the chemicals tab is there");
-            for (TransferKind open : tabs) {
-                int end = LogicPadMenu.LINK_PANEL.x();
-                for (TransferKind kind : tabs) {
-                    MachineLayout.Box tab = LogicPadMenu.tabButton(kind, open, chemicals);
-                    helper.assertTrue(tab.x() >= end && tab.x() + tab.width() <= LogicPadMenu.LINK_PANEL.x() + LogicPadMenu.LINK_PANEL.width(),
-                            kind + "'s tab lies over the panel and beside the one before, " + open + "'s open: " + tab);
-                    end = tab.x() + tab.width();
-                    MachineLayout.Box lamp = LogicPadMenu.carryBox(kind, open, chemicals);
-                    MachineLayout.Box picture = LogicPadMenu.tabPicture(kind, open, chemicals);
-                    int words = kind == open ? LogicPadMenu.tabLine(open, chemicals).box().x() : end;
-                    helper.assertTrue(lamp.x() > tab.x() && lamp.x() + lamp.width() < picture.x() && picture.x() + picture.width() < words && words <= end,
-                            "on a tab " + tab.width() + " wide the lamp, the picture and the word stand clear of one another");
-                }
+            int end = 0;
+            for (TransferKind kind : tabs) {
+                LogicPadMenu.Tab tab = LogicPadMenu.tab(kind, chemicals);
+                MachineLayout.Box box = tab.box();
+                helper.assertTrue(box.x() >= end && box.x() + box.width() <= LogicPadMenu.WIDTH, kind + "'s tab lies in the window and beside the one before: " + box);
+                end = box.x() + box.width();
+                helper.assertTrue(PadWindowTests.inside(tab.text(), box) && PadWindowTests.inside(tab.line(), box)
+                                && tab.text().y() + tab.text().height() <= tab.line().y(),
+                        "on a tab " + box.width() + " wide the word stands clear of the line under it");
             }
+            helper.assertTrue(chemicals || LogicPadMenu.tab(TransferKind.CHEMICAL, false) == null, "no tab for what the game has not");
         }
         helper.succeed();
     }

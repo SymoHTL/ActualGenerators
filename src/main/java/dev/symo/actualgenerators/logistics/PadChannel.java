@@ -120,6 +120,8 @@ public class PadChannel {
     private @Nullable Shelves shelves;
     /** The line of what this link sent last in its network's ledger, handed in again with the next send. Not saved. */
     @Nullable Book.Line<?> counted;
+    /** What went through this link each way lately, while its network's ledger is kept. Not saved. */
+    @Nullable NetworkLedger.Ways ways;
 
     PadChannel(PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
