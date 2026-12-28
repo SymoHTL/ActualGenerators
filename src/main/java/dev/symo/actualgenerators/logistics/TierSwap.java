@@ -34,13 +34,9 @@ final class TierSwap {
         this.tier = tier;
     }
 
-    /**
-     * Whether somebody is there to pay and to be paid. Whoever left was saved with what they carried
-     * before their window closed, and whoever is dead has dropped it: what is taken from them is there
-     * twice, and what they are given is gone. A machine that plays a player is nobody.
-     */
+    /** Whether somebody is there to pay and to be paid ({@link PadSupply#isThere}). A machine that plays a player is nobody. */
     static boolean isThere(@Nullable Player player) {
-        return player instanceof ServerPlayer there && there.isAlive() && !there.isRemoved() && !there.hasDisconnected() && !there.isFakePlayer();
+        return player instanceof ServerPlayer there && PadSupply.isThere(there) && !there.isFakePlayer();
     }
 
     /** The pad gets the tier, or keeps what it has when the player has none for it. */

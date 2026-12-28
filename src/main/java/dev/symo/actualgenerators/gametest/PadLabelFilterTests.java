@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -112,6 +113,37 @@ public final class PadLabelFilterTests {
         helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()), "the pad that lacked the filter has it now");
         helper.assertValueEqual(changing.missingFilters(), 0, "and the count is nought in the window that handed it out");
         helper.assertValueEqual(later.missingFilters(), 0, "and in every other window of the label");
+        helper.succeed();
+    }
+
+    /**
+     * Whoever leaves is saved with what they carry before their window shuts. A change that was still to go out to
+     * the label's pads goes out then and is paid with nothing: a Filter taken from them would be there twice.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aLabelTakesNoFilterFromSomebodyWhoIsNotThere(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelWithOnePadLacking(helper, player);
+        player.getInventory().clearContent();
+        player.getInventory().setItem(0, ModItems.FILTER.toStack());
+        for (int click = 0; click < Costly.A_TICK; click++) {
+            Costly.allows(player);
+        }
+        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_PRIORITY, 7);
+        helper.assertTrue(items(helper, NEAR_PAD).priority() != 7, "the rig: the change is still to go out");
+        player.disconnect();
+        player.closeContainer();
+        helper.assertValueEqual(items(helper, NEAR_PAD).priority(), 7, "the change of somebody who left goes out to the label's pads");
+        helper.assertValueEqual(player.getInventory().countItem(ModItems.FILTER.get()), 1,
+                "the blank Filters in the bag of somebody who was saved with one");
+        helper.assertTrue(filterOf(helper, FAR_PAD).isBlank(), "and the pad that lacks one got it from them, which makes two of it");
+
+        ServerPlayer next = testPlayer(helper);
+        next.getInventory().setItem(0, ModItems.FILTER.toStack());
+        LogicPadMenu window = window(helper, next, SOURCE_PAD);
+        helper.assertValueEqual(window.missingFilters(), 1, "the pads counted until somebody who is there pays");
+        window.setNumber(LogicPadMenu.FIELD_PRIORITY, 8);
+        helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()), "and the next one who changes the label pays for it");
         helper.succeed();
     }
 
