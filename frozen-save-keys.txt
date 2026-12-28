@@ -253,7 +253,9 @@ key PadSnapshot Slot
 key PadSnapshot Upgrades
 key ParticleColliderBlockEntity Beam
 key ParticleColliderBlockEntity DrivenAt
+key ParticleColliderBlockEntity Inserted
 key ParticleColliderBlockEntity LotBeam
+key ParticleColliderBlockEntity Speed
 key PhotovoreBlockEntity Placer
 key PhotovoreBlockEntity Progress
 key PumpBlockEntity Fill

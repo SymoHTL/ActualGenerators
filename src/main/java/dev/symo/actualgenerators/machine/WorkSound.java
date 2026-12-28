@@ -24,7 +24,12 @@ public record WorkSound(Supplier<SoundEvent> sound, float volume, float pitch) {
 
     /** The same sound at a pitch that stands {@code share} (0 to 1) of the way from {@code low} to {@code high}, as an ear counts it. */
     public WorkSound at(double share, float low, float high) {
-        return new WorkSound(sound, volume, pitchAt(share, low, high));
+        return pitched(pitchAt(share, low, high));
+    }
+
+    /** The same sound at this pitch. */
+    public WorkSound pitched(float pitch) {
+        return new WorkSound(sound, volume, pitch);
     }
 
     public static float pitchAt(double share, float low, float high) {

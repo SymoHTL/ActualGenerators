@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.recipe;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
@@ -139,13 +140,13 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         MultiblockPlan.Choice choice = MultiblockPlan.choice(recipe);
         plan.sizeFor(choice);
         MultiblockPlan.Figures figures = plan.figures(choice);
-        // What only this recipe asks for, beside the block it is asked of: the beam of the ring's
-        // magnets, the dimension the pipe has to go down in.
+        // What only this recipe asks for, beside the block it is asked of: the speed the ring's
+        // magnets have to give the particle, the dimension the pipe has to go down in.
         Block tool = null;
         List<Component> needs = List.of();
         if (recipe.beam() > 0) {
             tool = ModBlocks.BEAM_MAGNET.get();
-            needs = List.of(Component.translatable("jei.actualgenerators.beam", Numbers.grouped(recipe.beam())));
+            needs = List.of(BeamSpeed.insertionLine(BeamSpeed.thousandths(BeamSpeed.ofLight(recipe.beam()))));
         } else if (recipe.vein() != null) {
             tool = ModBlocks.DRILL_PIPE.get();
             Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);

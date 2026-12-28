@@ -156,7 +156,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return MachineLayout.PROGRESS_UNDER_THE_LINES;
     }
 
-    /** Beside the bar: how long the running operation still takes. */
+    /** Beside the bar: how long the running operation still takes, or what else {@link #besideTheBar} says. */
     protected MachineLayout.Box timeBox() {
         MachineLayout.Box bar = progressBox();
         MachineLayout.Box line = readoutBox(0);
@@ -167,11 +167,21 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     @Override
     public List<TextLine> textLines() {
         List<TextLine> lines = super.textLines();
-        int ticks = hasProgressArrow() ? wide(DATA_TICKS_LEFT) : 0;
-        if (ticks > 0) {
-            lines.add(new TextLine(timeBox(), timeLeft(ticks), true));
+        Component beside = hasProgressArrow() ? besideTheBar() : null;
+        if (beside != null) {
+            lines.add(new TextLine(timeBox(), beside, true));
         }
         return lines;
+    }
+
+    /** The figure beside the bar, or null for none. */
+    protected @Nullable Component besideTheBar() {
+        int ticks = ticksLeft();
+        return ticks > 0 ? timeLeft(ticks) : null;
+    }
+
+    protected final int ticksLeft() {
+        return wide(DATA_TICKS_LEFT);
     }
 
     private static final int TICKS_A_SECOND = 20;

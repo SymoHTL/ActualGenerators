@@ -42,7 +42,7 @@ group, gives the unit. The server file's sections:
   bonus a tuned crusher gives.
 - `growth_chamber`: how far it hears (`quietRadius`), what a shake costs (`shakePercent`) and how
   often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down and `oreShares`, one
-  number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV,
+  number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV (the game shows n TeV as n/(n+1) of the speed of light: 14 are 0.933 c),
   `climbTicks` and `fallFactor`.
 - `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
   (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`), how many blocks or mobs one may

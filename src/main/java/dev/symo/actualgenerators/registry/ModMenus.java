@@ -25,6 +25,7 @@ import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.ParticleColliderMenu;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
@@ -100,9 +101,8 @@ public final class ModMenus {
             MENUS.register("drilling_rig", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.DRILLING_RIG.get(), id, inventory, data)));
 
-    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> PARTICLE_COLLIDER =
-            MENUS.register("particle_collider", () -> IMenuTypeExtension.create(
-                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.PARTICLE_COLLIDER.get(), id, inventory, data)));
+    public static final DeferredHolder<MenuType<?>, MenuType<ParticleColliderMenu>> PARTICLE_COLLIDER =
+            MENUS.register("particle_collider", () -> IMenuTypeExtension.create(ParticleColliderMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<StratumTankMenu>> STRATUM_TANK =
             MENUS.register("stratum_tank", () -> IMenuTypeExtension.create(StratumTankMenu::new));

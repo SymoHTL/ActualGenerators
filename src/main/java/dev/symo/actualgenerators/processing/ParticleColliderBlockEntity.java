@@ -1,24 +1,25 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
+import dev.symo.actualgenerators.menu.ParticleColliderMenu;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -37,26 +38,45 @@ import java.util.List;
  * faster ring than it asks for finishes it sooner by as much and draws as much more a tick, as a
  * hotter coil does in the Electric Blast Furnace, so a collision costs the same on any ring.
  *
- * <p>The beam climbs while it is driven, a minute from nothing to the ring's top at full power.
- * A tick it is not paid for it slows down five times as fast, and below the speed the lot asks
- * for nothing collides until it is back; the lot waits in the machine and loses nothing. With
- * nothing to collide it coasts down for free, and nobody counts along: its speed is worked out
- * from the tick it was last driven.
+ * <p><b>The magnets</b>: the beam they can hold climbs while they are driven, a minute from nothing to
+ * the ring's top at full power. A tick it is not paid for it falls five times as fast, and below
+ * what the lot asks for nothing collides until it is back; the lot waits in the machine and loses
+ * nothing. With nothing to collide it falls for free, and nobody counts along: it is worked out
+ * from the tick the magnets were last driven. This alone decides how long a lot takes.
+ *
+ * <p><b>The particle</b>, whose speed and the speed it is let in at are shown instead of a progress: a lot
+ * of {@link #RIDE_TICKS} and more starts with a particle at
+ * rest. It gains its speed over the first half of the lot's own time, never past what the magnets hold,
+ * and the moment it has the speed its recipe asks for it is let in ({@link #inserted}); the rest of the
+ * time is its way into the collision. It costs a lot no tick and no FE. After the last collision it
+ * slows down as the magnets do. {@link #particle} is the window's gauge, Jade's and the pitch of the hum.
  */
 public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     private static final String KEY_BEAM = "Beam";
     private static final String KEY_DRIVEN_AT = "DrivenAt";
     private static final String KEY_LOT_BEAM = "LotBeam";
+    private static final String KEY_SPEED = "Speed";
+    private static final String KEY_INSERTED = "Inserted";
     private static final int[] TOPS = {2, 7, 14};
-    /** What a beam that has just started sounds at, and one at the ring's top: two octaves. */
+    /** What a particle at rest sounds at, and what one at the speed of light would: the whole range the game plays. */
     public static final float SLOWEST_PITCH = 0.5F;
     public static final float FASTEST_PITCH = 2.0F;
+    /**
+     * The shortest lot whose particle starts from rest, in ticks: its insertion and its collision are then as far apart as
+     * two strikes of one machine have to be. Shorter lots follow one another at full speed. No balance number, since the
+     * ride takes no time of its own.
+     */
+    public static final int RIDE_TICKS = 2 * WorkSound.STRIKE_TICKS;
 
     /** Ticks of driving that are in the beam, up to the whole climb, as of {@link #drivenAt}. */
     private int beam;
     private long drivenAt;
     /** The beam the running lot asks for, in TeV. */
     private int lotBeam;
+    /** The particle's speed as a share of light's, as of {@link #drivenAt}; what it has now is {@link #speedAt}. */
+    private double speed;
+    /** Whether the running lot's particle has had the speed its recipe asks for. */
+    private boolean inserted;
 
     public ParticleColliderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PARTICLE_COLLIDER.get(), pos, state,
@@ -147,26 +167,82 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         return ServerConfig.valueOr(ServerConfig.COLLIDER_CLIMB_TICKS, 1200);
     }
 
+    /** How many times as fast the beam slows down as it climbs. */
+    private static int fallFactor() {
+        return ServerConfig.valueOr(ServerConfig.COLLIDER_FALL_FACTOR, 5);
+    }
+
     /** Ticks of driving in the beam at a game time, what it lost since it was last driven taken off. */
     private int beamAt(long now) {
         long idle = Math.max(0, now - drivenAt - 1);
-        return (int) Math.max(0, Math.min(beam, climb()) - idle * ServerConfig.valueOr(ServerConfig.COLLIDER_FALL_FACTOR, 5));
+        return (int) Math.max(0, Math.min(beam, climb()) - idle * fallFactor());
     }
 
-    /** How fast the beam is now, in whole TeV. */
-    public int beam() {
-        return level == null ? 0 : (int) ((long) beamAt(level.getGameTime()) * topAt(stop()) / climb());
+    /** The fastest beam this ring gives, in TeV. */
+    public int top() {
+        return topAt(stop());
     }
 
+    // ------------------------------------------------------------------ the particle
+
+    /** The speed a beam of this many ticks of driving holds. */
+    private double held(int beamTicks) {
+        return BeamSpeed.ofLight((double) beamTicks * topAt(stop()) / climb());
+    }
+
+    /** What is left of its speed at a game time once nothing is on its way into a collision: it runs out with the beam. */
+    private double coastedTo(long now) {
+        double lost = Math.max(0, now - drivenAt - 1) * (double) fallFactor() / climb();
+        return Math.min(speed * Math.max(0, 1 - lost), held(beamAt(now)));
+    }
+
+    /** The particle's speed at a game time, if nothing drives it until then. */
+    private double speedAt(long now) {
+        return atWork() ? Math.min(speed, held(beamAt(now))) : coastedTo(now);
+    }
+
+    /** What the particle gains in a paid tick: from rest to the speed the lot asks for in half the lot's own time. */
+    private double gain() {
+        return 2.0 * BeamSpeed.ofLight(lotBeam) * tickOf(lotTicks) / WHOLE_OPERATION;
+    }
+
+    /** The particle's speed that many paid ticks after the last one. */
+    private double speedAfter(int ticks) {
+        double most = Math.min(BeamSpeed.ofLight(lotBeam), held(Math.min(climb(), beam + ticks)));
+        return inserted ? most : Math.min(most, speed + ticks * gain());
+    }
+
+    /** How fast the particle is, and how fast it has to be to be let in. */
+    public BeamSpeed particle() {
+        double now = level == null ? 0 : speedAt(level.getGameTime());
+        return new BeamSpeed(BeamSpeed.thousandths(now), atWork() ? BeamSpeed.thousandths(BeamSpeed.ofLight(lotBeam)) : 0,
+                atWork() && inserted);
+    }
+
+    /**
+     * Higher and faster the faster the particle is. The clip has a swell for every pass of it, so the pitch is its pace too. A
+     * beat says the speed of the beat after it, since the client takes about that long to glide there: what is heard is what
+     * the gauge shows.
+     */
     @Override
     public WorkSound workSound() {
-        double share = level == null ? 0 : beamAt(level.getGameTime()) / (double) climb();
-        return WorkSound.of(ModSounds.COLLIDER_BEAM, 0.8F).at(share, SLOWEST_PITCH, FASTEST_PITCH);
+        double soon = 0;
+        if (level != null) {
+            long now = level.getGameTime();
+            soon = drivenAt != now ? speedAt(now + WorkSound.BEAT_TICKS) : atWork() ? speedAfter(WorkSound.BEAT_TICKS) : speed;
+        }
+        return WorkSound.of(ModSounds.COLLIDER_BEAM, 0.5F).pitched((float) Mth.lerp(soon, SLOWEST_PITCH, FASTEST_PITCH));
+    }
+
+    /** It is heard slowing down: with nothing to collide, without power, or held by a signal. One that never slows down is not. */
+    @Override
+    protected boolean runsOn() {
+        return isFormed() && level != null && fallFactor() > 0 && speedAt(level.getGameTime()) > 0;
     }
 
     @Override
     protected void delivered(ServerLevel level) {
-        strike(ModSounds.COLLIDER_STRIKE, 0.8F, 1.0F);
+        strike(ModSounds.COLLIDER_STRIKE, 1.0F, 1.0F);
     }
 
     private boolean fastEnough(int beamTicks) {
@@ -188,8 +264,14 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     @Override
     protected boolean driven(ServerLevel level) {
         long now = level.getGameTime();
-        beam = Math.min(climb(), beamAt(now) + 1);
+        beam = beamAt(now);
+        speed = speedAfter(1);
+        beam = Math.min(climb(), beam + 1);
         drivenAt = now;
+        if (!inserted && speed >= BeamSpeed.ofLight(lotBeam)) {
+            inserted = true;
+            strike(ModSounds.COLLIDER_INSERT, 1.0F, 1.0F);
+        }
         return fastEnough(beam);
     }
 
@@ -205,7 +287,16 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
 
     @Override
     protected void started(ChemicalRecipe recipe) {
+        // Asked before the lot is in hand: what the last lot's particle has left.
+        double left = level == null ? 0 : coastedTo(level.getGameTime());
         lotBeam = recipe.beam();
+        boolean ride = duration() >= RIDE_TICKS;
+        speed = ride ? 0 : left;
+        // Handed on at full speed, lot after lot: nothing happens that could be heard.
+        inserted = !ride && left >= BeamSpeed.ofLight(lotBeam);
+        if (ride) {
+            soundAnew();
+        }
     }
 
     @Override
@@ -219,19 +310,16 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         return least > 0 ? about(Halt.RING_TOO_SMALL, least) : super.whyNothingToRun(level, input);
     }
 
+    /** As long as the particle is slower than its recipe lets it in at: on its way up, or because the power was short. */
     @Override
     public Note note() {
-        return atWork() && reaches(lotBeam) && level != null && !fastEnough(beamAt(level.getGameTime())) ? Note.BEAM_TOO_SLOW : Note.NONE;
+        BeamSpeed particle = particle();
+        return particle.insertion() > 0 && reaches(lotBeam) && particle.now() < particle.insertion() ? Note.BEAM_TOO_SLOW : Note.NONE;
     }
 
     @Override
     public int noteFirst() {
-        return beam();
-    }
-
-    @Override
-    public int noteSecond() {
-        return lotBeam;
+        return particle().insertion();
     }
 
     // ------------------------------------------------------------------ persistence and window
@@ -242,6 +330,8 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         tag.putInt(KEY_BEAM, beam);
         tag.putLong(KEY_DRIVEN_AT, drivenAt);
         tag.putInt(KEY_LOT_BEAM, lotBeam);
+        tag.putDouble(KEY_SPEED, speed);
+        tag.putBoolean(KEY_INSERTED, inserted);
     }
 
     @Override
@@ -250,10 +340,15 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         beam = tag.getInt(KEY_BEAM);
         drivenAt = tag.getLong(KEY_DRIVEN_AT);
         lotBeam = tag.getInt(KEY_LOT_BEAM);
+        double saved = tag.getDouble(KEY_SPEED);
+        speed = saved > 0 ? Math.min(saved, 1) : 0;
+        // A ring saved before 2026-12-28 knew no particle. A batch under way in it was on its way into the collision, and a
+        // particle let in has what the magnets hold on the next tick they drive it.
+        inserted = tag.contains(KEY_INSERTED) ? tag.getBoolean(KEY_INSERTED) : progress > 0;
     }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new ChemicalPlantMenu(ModMenus.PARTICLE_COLLIDER.get(), containerId, playerInventory, this);
+        return new ParticleColliderMenu(containerId, playerInventory, this);
     }
 }

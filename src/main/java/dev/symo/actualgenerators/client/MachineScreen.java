@@ -162,7 +162,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             renderOverclockBar(graphics);
         }
         if (menu.hasProgressArrow()) {
-            Chrome.progress(graphics, leftPos, topPos, menu.progressBox(), menu.progress(), menu.isWorking());
+            renderProgress(graphics, menu.progressBox());
         }
         renderReadoutLines(graphics);
         if (isUpgradePanelOpen()) {
@@ -181,6 +181,11 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             Chrome.iconButton(graphics, leftPos, topPos, menu.modeButton(), modeColour(),
                     menu.icon(menu.modeButton()), mouseX, mouseY);
         }
+    }
+
+    /** How far the work is, in the box the menu gives it. A machine that says it in another way draws that in the same box. */
+    protected void renderProgress(GuiGraphics graphics, MachineLayout.Box box) {
+        Chrome.progress(graphics, leftPos, topPos, box, menu.progress(), menu.isWorking());
     }
 
     /** The sheet's window; a taller one is its top, one plain row of its middle drawn out, and its bottom. */
@@ -312,11 +317,16 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             lines.add(Component.translatable("gui.actualgenerators.progress.idle")
                     .withStyle(ChatFormatting.GRAY));
         }
+        addRecipesHint(lines);
+        return lines;
+    }
+
+    /** That a click on the bar opens the recipes, where one does. */
+    protected final void addRecipesHint(List<Component> lines) {
         if (menu.arrowOpensRecipes() && ModList.get().isLoaded("jei")) {
             lines.add(Component.translatable("gui.actualgenerators.progress.recipes")
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
-        return lines;
     }
 
     /** Stored, capacity, and what the machine is doing to that number right now. */

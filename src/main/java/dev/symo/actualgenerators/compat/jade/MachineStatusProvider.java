@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.compat.jade;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -12,6 +13,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -34,7 +36,8 @@ import net.minecraft.ChatFormatting;
  * <p>Every machine has a ramp, so every machine gets that bar — a generator warming up towards its
  * rating reads exactly like a crusher overclocking past its speed ceiling, which is the point: one
  * mechanic, one readout, whether or not the thing in front of you makes power or spends it. The
- * work bar only appears on machines that have work to be part of the way through.
+ * work bar only appears on machines that have work to be part of the way through; a Particle
+ * Collider has its particle's speed there, as its window has.
  *
  * <p>Everything here is fetched from the server on the tick Jade asks for it: a ramp is not part of
  * what a machine syncs to clients on its own, and a tooltip lagging seconds behind the bar in the
@@ -51,6 +54,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "machine");
 
     private static final String KEY_PROGRESS = "Progress";
+    /** The particle in a collider, in thousandths of the speed of light. */
+    private static final String KEY_SPEED = "Speed";
     private static final String KEY_RAMP = "Ramp";
     /** What the ramp is currently worth: a speed multiplier, or a share of the rating. */
     private static final String KEY_RAMP_VALUE = "RampValue";
@@ -78,6 +83,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     // window draws would be a second thing to learn.
     private static final int PROGRESS_COLOUR = 0xFFB8693D;
     private static final int PROGRESS_COLOUR_DARK = 0xFF8A4729;
+    private static final int SPEED_COLOUR = 0xFF5468C8;
+    private static final int SPEED_COLOUR_DARK = 0xFF3A4A9A;
     private static final int RAMP_COLOUR = 0xFF8458AC;
     private static final int RAMP_COLOUR_DARK = 0xFF603884;
 
@@ -97,7 +104,11 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
         }
 
         double fraction = machine.progressFraction();
-        if (fraction >= 0) {
+        if (machine instanceof ParticleColliderBlockEntity ring) {
+            if (ring.isFormed()) {
+                data.putInt(KEY_SPEED, ring.particle().now());
+            }
+        } else if (fraction >= 0) {
             data.putInt(KEY_PROGRESS, percent(fraction));
         }
         if (machine.halt() != Halt.NONE) {
@@ -163,6 +174,11 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
             int progress = data.getInt(KEY_PROGRESS);
             tooltip.add(bar(elements, progress, PROGRESS_COLOUR, PROGRESS_COLOUR_DARK,
                     Component.translatable("jade.actualgenerators.progress", Numbers.grouped(progress))));
+        }
+
+        if (data.contains(KEY_SPEED)) {
+            BeamSpeed particle = new BeamSpeed(data.getInt(KEY_SPEED), 0, false);
+            tooltip.add(bar(elements, percent(particle.share()), SPEED_COLOUR, SPEED_COLOUR_DARK, particle.speedLine()));
         }
 
         if (data.contains(KEY_RAMP)) {

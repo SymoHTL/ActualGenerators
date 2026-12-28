@@ -50,7 +50,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("subtitles.actualgenerators.chamber.crack", "Crystal cracks");
         add("subtitles.actualgenerators.rig.work", "Drilling Rig drills");
         add("subtitles.actualgenerators.rig.clank", "Drill pipe clanks");
-        add("subtitles.actualgenerators.collider.beam", "Particle beam sings");
+        add("subtitles.actualgenerators.collider.beam", "Particle races round");
+        add("subtitles.actualgenerators.collider.insert", "Particle let in");
         add("subtitles.actualgenerators.collider.strike", "Particles collide");
         add("subtitles.actualgenerators.tesla.work", "Tesla Array crackles");
         add("subtitles.actualgenerators.multiblock.forms", "Multiblock forms");
@@ -301,7 +302,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_crystal", "No crystal");
         add("gui.actualgenerators.halt.no_ore", "Nothing to drill here");
         add("gui.actualgenerators.halt.no_mud", "No Drilling Mud");
-        add("gui.actualgenerators.halt.ring_too_small", "Needs %s TeV");
+        add("gui.actualgenerators.halt.ring_too_small", "Needs %s");
         add("gui.actualgenerators.halt.looking", "Looking around");
         add("gui.actualgenerators.halt.claimed", "A claim says no");
         add("gui.actualgenerators.halt.nothing_to_break", "Nothing to break");
@@ -351,7 +352,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_crystal.help", "Put a Flux Crystal into it.");
         add("gui.actualgenerators.halt.no_ore.help", "There is no ore to drill in this dimension. Build it in another one.");
         add("gui.actualgenerators.halt.no_mud.help", "Put Drilling Mud into a Fluid Input Hatch.");
-        add("gui.actualgenerators.halt.ring_too_small.help", "This recipe needs a faster beam. Build a larger ring.");
+        add("gui.actualgenerators.halt.ring_too_small.help", "This recipe needs a faster particle. Build a larger ring.");
         add("gui.actualgenerators.halt.looking.help", "It searches its area for work. This takes a moment.");
         add("gui.actualgenerators.halt.claimed.help", "What it could work on is in somebody else's claim. Use it elsewhere, or ask the owner.");
         add("gui.actualgenerators.halt.nothing_to_break.help", "No block in its area is one it can break. Move the area or make it larger.");
@@ -537,12 +538,16 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.plant.shaken", "Shaken: growth set back");
         add("gui.actualgenerators.plant.drilling_down", "Drilling: %s of %s");
         add("gui.actualgenerators.plant.shared", "Shared by %s rigs");
-        add("gui.actualgenerators.plant.beam_too_slow", "Beam: %s of %s TeV");
+        add("gui.actualgenerators.collider.of_light", "%s c");
+        add("gui.actualgenerators.collider.speed", "Speed: %s");
+        add("gui.actualgenerators.collider.insertion", "Insertion %s");
+        add("gui.actualgenerators.collider.collides_in", "Collides in %s s");
+        add("gui.actualgenerators.collider.top", "This ring reaches %s");
+        add("gui.actualgenerators.collider.unit", "c is the speed of light");
         add("jei.actualgenerators.reacting", "Reacting");
         add("jei.actualgenerators.growing", "Growing");
         add("jei.actualgenerators.drilling", "Drilling");
         add("jei.actualgenerators.colliding", "Colliding");
-        add("jei.actualgenerators.beam", "Beam of %s TeV");
         add("jei.actualgenerators.under", "Under: %s");
         add("jei.actualgenerators.dimension.minecraft.overworld", "Overworld");
         add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");
@@ -576,7 +581,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.count", "%s in all");
         add("jei.actualgenerators.calculator.no_recipe", "No recipe");
         add("jei.actualgenerators.calculator.needs_heat", "Needs heat %s");
-        add("jei.actualgenerators.calculator.needs_beam", "Needs %s TeV");
+        add("jei.actualgenerators.calculator.needs_beam", "Needs %s");
         add("jei.actualgenerators.calculator.batch", "Batch of %s");
         add("jei.actualgenerators.calculator.every", "Every %s");
         add("jei.actualgenerators.calculator.coal", "%s coal/min");

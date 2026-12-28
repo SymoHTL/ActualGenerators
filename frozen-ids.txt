@@ -658,6 +658,7 @@ minecraft:sound_event actualgenerators:annihilation.roar
 minecraft:sound_event actualgenerators:chamber.crack
 minecraft:sound_event actualgenerators:chamber.work
 minecraft:sound_event actualgenerators:collider.beam
+minecraft:sound_event actualgenerators:collider.insert
 minecraft:sound_event actualgenerators:collider.strike
 minecraft:sound_event actualgenerators:crusher.work
 minecraft:sound_event actualgenerators:electric_furnace.work
