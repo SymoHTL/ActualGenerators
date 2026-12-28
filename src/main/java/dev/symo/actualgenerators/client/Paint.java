@@ -215,9 +215,6 @@ final class Paint {
                 fill(graphics, x + 2, top, width - 4, lit, WindowColours.at(WindowColours.INK_WHITE, (int) (120 * near)));
             }
         }
-        if (filled > 0) {
-            fill(graphics, x, bottom - filled, width, 1, WindowColours.ENERGY_LINE);
-        }
     }
 
     /** The same lying down, filled from the left. */
@@ -240,9 +237,6 @@ final class Paint {
             if (near > 0) {
                 fill(graphics, from, y + 2, lit, height - 4, WindowColours.at(WindowColours.INK_WHITE, (int) (120 * near)));
             }
-        }
-        if (filled > 0) {
-            fill(graphics, x + 1 + filled, y, 1, height, WindowColours.ENERGY_LINE);
         }
     }
 

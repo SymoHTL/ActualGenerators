@@ -16,8 +16,6 @@ import org.lwjgl.glfw.GLFW;
  * {@link SlotlessScreen}, which does the same.
  */
 abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractContainerScreen<M> {
-    private final Arrival arrival = new Arrival();
-
     protected WindowScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -82,30 +80,13 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void added() {
-        super.added();
-        arrival.comes();
-    }
-
-    @Override
-    public void removed() {
-        super.removed();
-        Arrival.leaves();
-    }
-
-    @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.draw(graphics, () -> renderWindow(graphics, mouseX, mouseY, partialTick));
+        renderWindow(graphics, mouseX, mouseY, partialTick);
     }
 
     /** What vanilla calls render. */
     protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public void renderTransparentBackground(GuiGraphics graphics) {
-        arrival.still(graphics, () -> super.renderTransparentBackground(graphics));
     }
 
     protected final void renderFirstPlace(GuiGraphics graphics, ItemStack picture, int mouseX, int mouseY) {

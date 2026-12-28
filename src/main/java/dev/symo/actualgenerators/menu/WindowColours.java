@@ -79,10 +79,9 @@ public final class WindowColours {
     public static final int WAY_OUT = 0xFFF2994A;
     public static final int WAY_PUSH = 0xFFB78CF2;
 
-    /** Energy from the bottom of its bar to the top, the line it stands at, and the steps that are empty. */
+    /** Energy from the bottom of its bar to the top, and the steps that are empty. */
     public static final int ENERGY_LOW = 0xFF1470B8;
     public static final int ENERGY_HIGH = 0xFF6FE0FF;
-    public static final int ENERGY_LINE = 0xE6C8F4FF;
     public static final int UNLIT = 0xFF1A2027;
     /** What stands in a generator's gauge, at its foot and at its top: heat, water, a fall, light, the field. */
     public static final int HEAT_LOW = 0xFFA82C1C;

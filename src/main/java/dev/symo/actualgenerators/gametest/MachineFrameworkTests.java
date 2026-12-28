@@ -38,6 +38,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
@@ -3240,7 +3241,7 @@ public final class MachineFrameworkTests {
         List<String> windows = new ArrayList<>();
         Map<String, Integer> seen = new java.util.TreeMap<>();
         int presses = everyWindow(helper, player, windows, entity -> {
-        }, (entity, name) -> pictureWalk(player, name, seen, wrong));
+        }, (entity, name) -> pictureWalk(player, name, seen, wrong) + standingPictureWalk(helper, player, entity, name, seen, wrong));
 
         // The coupler's window belongs to an item and its switch stands where a machine's redstone button does.
         if (pictureFits("flux_coupler", FluxCouplerMenu.TOGGLE_BUTTON, FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON),
@@ -3306,7 +3307,7 @@ public final class MachineFrameworkTests {
                     throw new GameTestAssertException("cannot read " + holder.getSimpleName() + "." + field.getName()
                             + ": " + failed);
                 }
-                if (box != null && isSquareButton(box) && !seen.containsKey(box.name())) {
+                if (box != null && isSquareButton(box) && !seen.containsKey(box.name()) && !seen.containsKey(STANDING + box.name())) {
                     wrong.add(holder.getSimpleName() + "." + field.getName() + " is a square button (" + box.name()
                             + ") the walk saw in no window, so nothing says it wears a picture");
                 }
@@ -3322,6 +3323,7 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("mode button", 0), 4,
                 "mode buttons the walk found (the Crystal Charger's, the Block Shifter's, the Pump's and the Arc Pylon's)");
         helper.assertTrue(seen.getOrDefault("preview button", 0) >= 5, "the walk found the controllers' eyes: " + seen);
+        helper.assertTrue(seen.getOrDefault(STANDING + "preview button", 0) >= 5, "the walk found the eyes of standing structures: " + seen);
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
@@ -3461,6 +3463,37 @@ public final class MachineFrameworkTests {
 
     private static boolean isSquareButton(MachineLayout.Box box) {
         return box.name().endsWith(" button") && box.width() == box.height();
+    }
+
+    private static final String STANDING = "standing: ";
+
+    /**
+     * The same window once its structure stands: the eye is in the popover of its Resize tab then,
+     * over whatever the machine shows, and was a bare square there. The menu gave its picture only
+     * while it listed the row, and the popover is in no list.
+     */
+    private static int standingPictureWalk(GameTestHelper helper, ServerPlayer player, BlockEntity entity, String name, Map<String, Integer> seen,
+                                           List<String> wrong) {
+        if (!(entity instanceof MultiblockControllerBlockEntity machine) || !(player.containerMenu instanceof MultiblockControllerMenu<?> menu)) {
+            return 0;
+        }
+        var registries = helper.getLevel().registryAccess();
+        var before = machine.saveCustomOnly(registries);
+        var standing = before.copy();
+        BlockPos at = machine.getBlockPos();
+        standing.put("Structure", new MultiblockControllerBlockEntity.Structure(at.offset(-2, 0, -2), at.offset(2, 4, 2), List.of(), List.of()).save());
+        machine.loadCustomOnly(standing, registries);
+        if (!menu.formed()) {
+            throw new GameTestAssertException("the rig: " + name + " does not stand");
+        }
+        Set<MachineLayout.Box> buttons = new java.util.LinkedHashSet<>(List.of(MachineLayout.PREVIEW_BUTTON));
+        menu.extraChrome().stream().filter(MachineFrameworkTests::isSquareButton).forEach(buttons::add);
+        for (MachineLayout.Box box : buttons) {
+            seen.merge(STANDING + box.name(), 1, Integer::sum);
+            pictureFits(name + ", standing", box, menu.icon(box), wrong);
+        }
+        machine.loadCustomOnly(before, registries);
+        return 0;
     }
 
     /** Every square button of the open machine window, and its cycling ones through every setting. */

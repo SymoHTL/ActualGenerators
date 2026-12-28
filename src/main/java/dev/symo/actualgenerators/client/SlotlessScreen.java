@@ -21,7 +21,6 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
     protected final M menu;
     private final int windowWidth;
     private final int windowHeight;
-    private final Arrival arrival = new Arrival();
     protected int left;
     protected int top;
 
@@ -60,31 +59,17 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
     /** The tooltip goes over the widgets, so it comes last. */
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.draw(graphics, () -> {
-            super.render(graphics, mouseX, mouseY, partialTick);
-            List<Component> tooltip = WayBack.isOver(menu, left, top, firstPlace(), mouseX, mouseY) ? WayBack.tooltip() : tooltip(mouseX, mouseY);
-            if (!tooltip.isEmpty()) {
-                Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
-            }
-        });
+        super.render(graphics, mouseX, mouseY, partialTick);
+        List<Component> tooltip = WayBack.isOver(menu, left, top, firstPlace(), mouseX, mouseY) ? WayBack.tooltip() : tooltip(mouseX, mouseY);
+        if (!tooltip.isEmpty()) {
+            Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
+        }
     }
 
     /** The world behind it is dimmed as behind a window with slots, and not blurred. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.still(graphics, () -> renderTransparentBackground(graphics));
-    }
-
-    @Override
-    public void added() {
-        super.added();
-        arrival.comes();
-    }
-
-    @Override
-    public void removed() {
-        super.removed();
-        Arrival.leaves();
+        renderTransparentBackground(graphics);
     }
 
     @Override

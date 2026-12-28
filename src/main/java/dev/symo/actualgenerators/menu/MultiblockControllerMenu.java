@@ -399,10 +399,8 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     @Override
     @Nullable
     public Icons.Icon icon(MachineLayout.Box button) {
-        if (button.equals(MachineLayout.PREVIEW_BUTTON)) {
-            return showsPreviewRow() ? Icons.EYE : null;
-        }
-        return super.icon(button);
+        // In the row while nothing stands, in the Resize tab's popover once something does.
+        return button.equals(MachineLayout.PREVIEW_BUTTON) ? Icons.EYE : super.icon(button);
     }
 
     /**
