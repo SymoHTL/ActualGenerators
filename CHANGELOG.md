@@ -145,7 +145,7 @@ guide is in English.
   list of its own; an entry from before does for Push what it does for Out.
 - A network is private, public or, with FTB Teams installed, its owner's team's. Its owner can give it
   another name with the pencil in the network picker, and the picker has a search box once it lists
-  more than six networks.
+  more than eight networks.
 
 ### World
 

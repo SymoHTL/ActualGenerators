@@ -387,11 +387,12 @@ what they have no room for. In, Out and Push each have a redstone mode of their 
 (on a fresh pad Out needs a signal, In and Push ignore it), and
 every button that cycles goes on with a left click and back with a right. The
 **Filter** item in the link's slot is per link as well. A Filter is set
-up in its own window: one list of up to 270 entries, an Add button, which offers
-an item (or the fluid in it), a tag, a mod or a name, and a Reset tab that clears
-the list on a second click. An item entry's page is a slot (click with an
+up in its own window: one list of up to 270 entries, each saying what it does, beside
+it the entry you click, or the ways to add one (an item or the fluid in it, a tag, a
+mod or a name), and a Reset tab that clears
+the list on a second click. An item entry has a slot (click with an
 item for the item, right click for the fluid inside it, or drag from JEI), its
-NBT as text to edit with a button beside it that makes it count (Pipez's rule:
+NBT as text to edit and a button that makes it count (Pipez's rule:
 the stack carries what the entry carries and may carry more), In, Out and Push for
 which of the pad's three jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list; a name entry takes a part of
@@ -464,7 +465,7 @@ A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
 of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams
 installed, to their team (Team). The owner can rename it, and a search box finds a
-network by its name or its owner's once there are more than six. The owner can hand
+network by its name or its owner's once there are more than eight. The owner can hand
 the network to an invited player, and a player taken off takes their pads with
 them. Operators own every network. Breaking is never refused: that is a claim
 mod's job. The picker paints the

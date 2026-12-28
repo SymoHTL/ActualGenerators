@@ -1,11 +1,15 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.logistics.PadSurvey;
+import org.jetbrains.annotations.Nullable;
 import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.Direction;
@@ -19,12 +23,18 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The window a Config Card opens on its box: the kinds of block in it on the left, the sides beside them, what
- * the pads take and what is to say about them under that. Everything it shows is the menu's; a plain screen,
+ * The window a Config Card opens on its box: the kinds of block in it with what there is to say about them under
+ * that, and at the right the sides and what the pads take. Everything it shows is the menu's; a plain screen,
  * since nothing here is a slot.
  */
 public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
+    private static final ItemStack CARD = new ItemStack(ModItems.CONFIG_CARD.get());
+
     private int scroll;
+    /** What stands in the window, written again only when the server or the wheel changed it. */
+    private final List<PadWindowText.Line> words = new ArrayList<>();
+    private PadAreaMenu.@Nullable State worded;
+    private int wordedScroll;
 
     public PadAreaScreen(PadAreaMenu menu, Inventory playerInventory, Component title) {
         super(menu, title, PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
@@ -33,80 +43,138 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
     // ------------------------------------------------------------------ drawing
 
     @Override
+    protected MachineLayout.Box firstPlace() {
+        return MachineLayout.WIDE_HEADER_PICTURE;
+    }
+
+    /** The grounds in one draw, then the pictures, then the words. */
+    @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        word();
+        Paint.together(graphics, () -> {
+            Chrome.window(graphics, left, top, PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT, MachineLayout.WIDE_HEADER_HEIGHT, Accents.PADS);
+            ground(graphics, mouseX, mouseY);
+        });
+        drawPictures(graphics);
+        Paint.together(graphics, () -> words.forEach(line -> Chrome.drawLine(graphics, font, left, top, line)));
+    }
+
+    private void word() {
         PadAreaMenu.Head head = menu.head();
         PadAreaMenu.State state = menu.state();
-        Chrome.panel(graphics, left, top, PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
-        Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.title(head));
-        if (PadAreaWindowText.named(head)) {
-            int x = left + PadAreaMenu.NETWORK.x();
-            int y = top + PadAreaMenu.NETWORK.y();
-            Chrome.swatch(graphics, x, y, 8, 8, Chrome.networkColour(head.colour()));
+        if (state == worded && scroll == wordedScroll) {
+            return;
         }
-        Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.network(head));
-
-        drawKinds(graphics, head, state, mouseX, mouseY);
+        worded = state;
+        wordedScroll = scroll;
+        words.clear();
+        words.add(PadAreaWindowText.title(head));
+        words.add(PadAreaWindowText.network(head));
+        if (!head.label().isEmpty()) {
+            words.add(PadAreaWindowText.label(head.label()));
+        }
+        for (int row = 0; row < rows(); row++) {
+            words.add(PadAreaWindowText.kind(row, head.kinds().get(scroll + row)));
+            words.add(PadAreaWindowText.count(row, head.kinds().get(scroll + row)));
+        }
         for (RelativeSide side : RelativeSide.all()) {
-            MachineLayout.Box cell = PadAreaMenu.side(side);
-            MachineLayout.Box face = new MachineLayout.Box(cell.name(), cell.x(), cell.y(), cell.width() - 1, cell.height() - 1);
-            Chrome.box(graphics, left, top, face, PadAreaMenu.sideLook(state.lit(side.toDirection(head.front()))), mouseX, mouseY);
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.sideLetter(side));
+            words.add(PadAreaWindowText.sideLetter(side));
         }
-
-        List<PadSurvey.Cost> costs = state.found().costs();
-        for (int index = 0; index < PadAreaMenu.COSTS && index < costs.size(); index++) {
-            MachineLayout.Box cell = PadAreaMenu.cost(index);
-            graphics.renderItem(costs.get(index).item(), left + cell.x() + (cell.width() - 16) / 2, top + cell.y() + 1);
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.cost(index, costs.get(index), state.found().endless()));
+        for (int index = 0; index < costs(); index++) {
+            words.add(PadAreaWindowText.cost(index, state.found().costs().get(index), state.found().endless()));
         }
         List<PadAreaWindowText.Fact> facts = PadAreaWindowText.facts(head, state);
         for (int index = 0; index < facts.size(); index++) {
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.fact(index, facts.get(index)));
+            words.add(PadAreaWindowText.fact(index, facts.get(index)));
         }
-
         if (state.running()) {
-            Chrome.box(graphics, left, top, PadAreaMenu.PLACE_BUTTON, Chrome.BUTTON_EDGE, Chrome.WARN, mouseX, mouseY);
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.stop());
+            words.add(PadAreaWindowText.stop());
         }
         if (menu.canPlace()) {
-            Chrome.box(graphics, left, top, PadAreaMenu.PLACE_BUTTON, Chrome.BUTTON_EDGE, Chrome.ON, mouseX, mouseY);
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.place());
+            words.add(PadAreaWindowText.place());
         }
         if (menu.canTakeOff()) {
-            Chrome.box(graphics, left, top, PadAreaMenu.TAKE_OFF_BUTTON, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.takeOff());
+            words.add(PadAreaWindowText.takeOff());
+        }
+    }
+
+    /** How many kinds are in sight, and how many things to pay. */
+    private int rows() {
+        return Math.min(PadAreaMenu.ROWS, menu.head().kinds().size() - scroll);
+    }
+
+    private int costs() {
+        return Math.min(PadAreaMenu.COSTS, menu.state().found().costs().size());
+    }
+
+    private void ground(GuiGraphics graphics, int mouseX, int mouseY) {
+        PadAreaMenu.Head head = menu.head();
+        PadAreaMenu.State state = menu.state();
+        if (WayBack.leads(menu)) {
+            WayBack.draw(graphics, left, top, firstPlace(), mouseX, mouseY);
+        }
+        if (PadAreaWindowText.named(head)) {
+            Chrome.swatch(graphics, left + PadAreaMenu.NETWORK.x(), top + PadAreaMenu.NETWORK.y(), 8, 8, Chrome.networkColour(head.colour()));
+        }
+        Chrome.glass(graphics, left, top, PadAreaMenu.KINDS_GLASS, Accents.PADS);
+        Chrome.glass(graphics, left, top, PadAreaMenu.FACTS_GLASS, WindowColours.EDGE);
+        Chrome.glass(graphics, left, top, PadAreaMenu.SIDES_GLASS, WindowColours.EDGE);
+        Chrome.glass(graphics, left, top, PadAreaMenu.COSTS_GLASS, WindowColours.EDGE);
+        // While a run goes on there is only Stop, so nothing else lights up under the mouse.
+        int choiceX = state.running() ? -1 : mouseX;
+        for (int row = 0; row < rows(); row++) {
+            Chrome.box(graphics, left, top, PadAreaMenu.row(row), WindowColours.Look.picked(scroll + row == state.kind()), choiceX, mouseY);
+        }
+        Chrome.scrollbar(graphics, left, top, PadAreaMenu.SCROLLBAR, scroll, head.kinds().size(), PadAreaMenu.ROWS);
+        for (RelativeSide side : RelativeSide.all()) {
+            Chrome.box(graphics, left, top, PadAreaMenu.side(side), PadAreaMenu.sideLook(state.lit(side.toDirection(head.front()))), choiceX, mouseY);
+        }
+        if (state.running()) {
+            key(graphics, PadAreaMenu.PLACE_BUTTON, WindowColours.WARN, mouseX, mouseY);
+        }
+        if (menu.canPlace()) {
+            key(graphics, PadAreaMenu.PLACE_BUTTON, WindowColours.ON, mouseX, mouseY);
+        }
+        if (menu.canTakeOff()) {
+            key(graphics, PadAreaMenu.TAKE_OFF_BUTTON, WindowColours.KEY, mouseX, mouseY);
         }
         if (menu.showsAlso()) {
             WindowColours.Look look = WindowColours.Look.switched(state.also());
             Chrome.box(graphics, left, top, PadAreaMenu.ALSO_BUTTON, look, mouseX, mouseY);
-            Chrome.icon(graphics, left, top, PadAreaMenu.ALSO_BUTTON, PadAreaMenu.alsoIcon(state.also()), Chrome.inkFor(look.fill()));
+            Chrome.icon(graphics, left, top, PadAreaMenu.ALSO_BUTTON, PadAreaMenu.alsoIcon(state.also()), look.fill());
         }
     }
 
-    private void drawKinds(GuiGraphics graphics, PadAreaMenu.Head head, PadAreaMenu.State state, int mouseX, int mouseY) {
-        List<PadAreaMenu.Kind> kinds = head.kinds();
-        for (int row = 0; row < PadAreaMenu.ROWS && scroll + row < kinds.size(); row++) {
-            PadAreaMenu.Kind kind = kinds.get(scroll + row);
-            MachineLayout.Box box = PadAreaMenu.row(row);
-            boolean chosen = scroll + row == state.kind();
-            Chrome.box(graphics, left, top, box, chosen ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, chosen ? Chrome.OFF : Chrome.DARK,
-                    mouseX, mouseY);
-            graphics.renderItem(new ItemStack(kind.block()), left + box.x() + 1, top + box.y());
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.kind(row, kind));
-            Chrome.drawLine(graphics, font, left, top, PadAreaWindowText.count(row, kind));
+    private void key(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
+        Chrome.box(graphics, left, top, box, WindowColours.Look.plain(fill), mouseX, mouseY);
+    }
+
+    private void drawPictures(GuiGraphics graphics) {
+        if (!WayBack.leads(menu)) {
+            graphics.renderFakeItem(CARD, left + firstPlace().x(), top + firstPlace().y());
         }
-        Chrome.scrollbar(graphics, left, top, PadAreaMenu.SCROLLBAR, scroll, kinds.size(), PadAreaMenu.ROWS);
+        for (int row = 0; row < rows(); row++) {
+            MachineLayout.Box picture = PadAreaMenu.rowPicture(row);
+            graphics.renderFakeItem(new ItemStack(menu.head().kinds().get(scroll + row).block()), left + picture.x(), top + picture.y());
+        }
+        for (int index = 0; index < costs(); index++) {
+            MachineLayout.Box picture = PadAreaMenu.costPicture(index);
+            graphics.renderFakeItem(menu.state().found().costs().get(index).item(), left + picture.x(), top + picture.y());
+        }
     }
 
     @Override
     protected List<Component> tooltip(int mouseX, int mouseY) {
         PadAreaMenu.Head head = menu.head();
         PadAreaMenu.State state = menu.state();
-        if (over(mouseX, mouseY, PadAreaMenu.NETWORK) && !head.label().isEmpty()) {
+        if (over(mouseX, mouseY, PadAreaMenu.NETWORK) && PadAreaWindowText.named(head)) {
+            return List.of(Component.literal(head.network()));
+        }
+        if (over(mouseX, mouseY, PadAreaMenu.LABEL) && !head.label().isEmpty()) {
             return List.of(PadAreaWindowText.labelTip(head.label()));
         }
-        for (int row = 0; row < PadAreaMenu.ROWS && scroll + row < head.kinds().size(); row++) {
+        for (int row = 0; row < rows(); row++) {
             if (over(mouseX, mouseY, PadAreaMenu.row(row))) {
                 return List.of(head.kinds().get(scroll + row).block().getName());
             }
@@ -120,7 +188,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
             }
         }
         List<PadSurvey.Cost> costs = state.found().costs();
-        for (int index = 0; index < PadAreaMenu.COSTS && index < costs.size(); index++) {
+        for (int index = 0; index < costs(); index++) {
             if (over(mouseX, mouseY, PadAreaMenu.cost(index))) {
                 PadSurvey.Cost cost = costs.get(index);
                 List<Component> lines = new ArrayList<>();
@@ -173,7 +241,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
                 return PadAreaMenu.BUTTON_SIDE_BASE + side.toDirection(menu.head().front()).get3DDataValue();
             }
         }
-        for (int row = 0; row < PadAreaMenu.ROWS && scroll + row < menu.head().kinds().size(); row++) {
+        for (int row = 0; row < rows(); row++) {
             if (over(mouseX, mouseY, PadAreaMenu.row(row))) {
                 return PadAreaMenu.BUTTON_KIND_BASE + scroll + row;
             }

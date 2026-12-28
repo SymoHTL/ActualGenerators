@@ -994,6 +994,60 @@ public final class Icons {
             "..##.....",
             "...#.....");
 
+    // A Filter's entries: what one can stand for, and the arrow for what is pushed in.
+
+    public static final Icon TAG = new Icon("a label on a string",
+            ".......######",
+            "......#+++++#",
+            ".....#+++##+#",
+            "....#++++##+#",
+            "...#++++++++#",
+            "..#+++++++++#",
+            ".#+++++++++#.",
+            "#+++++++++#..",
+            "#++++++++#...",
+            ".#++++++#....",
+            "..#++++#.....",
+            "...#++#......",
+            "....##.......");
+
+    public static final Icon MOD = new Icon("a piece of a jigsaw",
+            "....###......",
+            "...#+++#.....",
+            "...#+++#.....",
+            "####+++####..",
+            "#+++++++++#..",
+            "#+++++++++##.",
+            "#+++++++++++#",
+            "#+++++++++++#",
+            "#+++++++++##.",
+            "#+++++++++#..",
+            "#+++++++++#..",
+            "#+++++++++#..",
+            "###########..");
+
+    public static final Icon NAME = new Icon("two letters on a line",
+            ".............",
+            "...##........",
+            "..#..#.......",
+            "..#..#.......",
+            ".#....#..##..",
+            ".#....#....#.",
+            ".######..###.",
+            "#......##..#.",
+            "#......##..#.",
+            "#......#.###.",
+            ".............",
+            "+++++++++++++",
+            ".............");
+
+    public static final Icon PUSHED = new Icon("two arrowheads to the right",
+            "#...#..",
+            "##..##.",
+            "#######",
+            "##..##.",
+            "#...#..");
+
     /** The seed mode button's picture for a mode. */
     public static Icon seed(SeedMode mode) {
         return switch (mode) {

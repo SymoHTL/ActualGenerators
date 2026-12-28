@@ -2,14 +2,21 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
+import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
+import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
+import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -26,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * What the logistics windows are drawn in, worked out as WCAG counts it: words 4.5 to 1 against what they stand on,
@@ -154,24 +162,80 @@ public final class PadColourTests {
         told(wrong, "a role on a kind the channel does not carry", WindowColours.Look.switched(true, WindowColours.ROW),
                 WindowColours.Look.switched(false, WindowColours.ROW));
         told(wrong, "a side in the window for many pads", PadAreaMenu.sideLook(true), PadAreaMenu.sideLook(false));
+        for (PadAction action : PadAction.values()) {
+            told(wrong, "the switch for " + action + " of a Filter's entry", FilterMenu.look(action, true), FilterMenu.look(action, false));
+        }
         rowMarks(wrong);
         none(wrong);
         helper.succeed();
     }
 
-    /** A row of a Filter says In, Out and Push in the same word either way: off is struck out, not only grey. */
+    /** A row of a Filter has an arrow for each of In, Out and Push its entry counts for, and none for the others. */
     private static void rowMarks(List<String> wrong) {
         FilterContents.Entry entry = FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT));
-        List<PadWindowText.Line> on = FilterWindowText.rowMarks(0, entry.withDirections(true, true, true));
-        List<PadWindowText.Line> off = FilterWindowText.rowMarks(0, entry.withDirections(false, false, false));
-        // The first is Allow or Block, two words.
-        for (int mark = 1; mark < on.size(); mark++) {
-            Component lit = on.get(mark).forms().getFirst().apply(Component.empty());
-            Component dark = off.get(mark).forms().getFirst().apply(Component.empty());
-            if (lit.getStyle().isStrikethrough() || !dark.getStyle().isStrikethrough()) {
-                wrong.add("the word " + on.get(mark).box().name() + " in a Filter's row: on and off are told apart by nothing but a colour");
+        for (PadAction action : PadAction.values()) {
+            if (FilterWindowText.rowArrow(0, entry.withDirections(true, true, true), action) == null
+                    || FilterWindowText.rowArrow(0, entry.withDirections(false, false, false), action) != null) {
+                wrong.add("the arrow for " + action + " in a Filter's row: on and off are told apart by nothing but a colour");
             }
         }
+    }
+
+    /** A row of a list is a key, and the one that is open is lit: the words and marks on it are read on both. */
+    @GameTest(template = "empty")
+    public static void everythingOnARowReadsWhileItsEntryIsOpen(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        FilterContents.Entry entry = FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT));
+        for (boolean open : new boolean[] {false, true}) {
+            int ground = WindowColours.ground(WindowColours.Look.picked(open).fill());
+            for (PadWindowText.Line line : List.of(FilterWindowText.rowLabel(0, Component.literal("Iron")), FilterWindowText.rowMode(0, entry),
+                    FilterWindowText.rowMode(0, entry.withBlacklist(true)), FilterWindowText.rowTerms(0, entry), FilterWindowText.tag(0, "c:ingots"))) {
+                below(wrong, line.box().name() + " on a Filter's row, open " + open, line.tone().colour, ground, WindowColours.WORDS);
+            }
+            for (PadAction action : PadAction.values()) {
+                below(wrong, "the arrow for " + action + " on a Filter's row, open " + open, FilterMenu.colour(action), ground, WindowColours.PICTURES);
+            }
+        }
+        none(wrong);
+        helper.succeed();
+    }
+
+    /** The network the block is on is lit in the picker: its name, its owner and what is on it are read there as on the other rows. */
+    @GameTest(template = "empty")
+    public static void everythingOnARowOfThePickerReads(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        LinkNetworkManager.Summary summary = new LinkNetworkManager.Summary(new UUID(0, 1), "Main", 0, 12, 1,
+                new LinkNetworkManager.Access("Alex", Sharing.TEAM, false));
+        for (boolean current : new boolean[] {false, true}) {
+            int ground = WindowColours.ground(WindowColours.Look.picked(current).fill());
+            List<PadWindowText.Line> lines = PickerWindowText.row(0, summary, text -> 6 * text.getString().length()).lines();
+            helper.assertValueEqual(lines.size(), 3, "lines on a row of the picker");
+            for (PadWindowText.Line line : lines) {
+                below(wrong, line.box().name() + ", the block on that network " + current, line.tone().colour, ground, WindowColours.WORDS);
+            }
+        }
+        none(wrong);
+        helper.succeed();
+    }
+
+    /** What a pad does stands on its channel's dye in the overview, and how it stands beside that: both are read on all sixteen. */
+    @GameTest(template = "empty")
+    public static void everythingOnARowOfTheOverviewReads(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int channel = 0; channel < 16; channel++) {
+            int ground = NetworkOverviewMenu.linkGround(channel);
+            for (PadAction action : PadAction.values()) {
+                below(wrong, "the arrow for " + action + " on channel " + channel, NetworkOverviewMenu.arrowInk(channel, action), ground,
+                        WindowColours.PICTURES);
+            }
+            below(wrong, "a kind's picture on channel " + channel, WindowColours.pictureInk(OverviewWindowText.channelColour(channel)), ground,
+                    WindowColours.PICTURES);
+        }
+        for (PadWindowText.Tone tone : List.of(PadWindowText.Tone.GOOD, PadWindowText.Tone.ALERT, PadWindowText.Tone.QUIET, PadWindowText.Tone.SOFT)) {
+            below(wrong, "how a pad stands, in " + tone, tone.colour, WindowColours.ROW, WindowColours.WORDS);
+        }
+        none(wrong);
+        helper.succeed();
     }
 
     /** On and off have edges that stay apart when all colour is taken away. */

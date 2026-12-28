@@ -897,6 +897,9 @@ public final class PadAreaTests {
                     line.fits("the network " + (gone ? "that is gone" : name.isEmpty() ? "that is none" : "by its name"), PadAreaWindowText.network(head));
                 }
             }
+            for (String label : PadWindowTests.names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
+                line.fits("the label", PadAreaWindowText.label(label));
+            }
             for (int row = 0; row < PadAreaMenu.ROWS; row++) {
                 for (int count : counts) {
                     PadAreaMenu.Kind kind = new PadAreaMenu.Kind(Blocks.WAXED_OXIDIZED_CUT_COPPER_STAIRS, count);

@@ -5,11 +5,13 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +29,7 @@ import java.util.List;
  */
 public final class FilterWindowText {
     private static final String KEY = "gui.actualgenerators.filter.";
+    private static final String DOT = " \u00b7 ";
 
     private FilterWindowText() {
     }
@@ -42,65 +45,75 @@ public final class FilterWindowText {
         return PadWindowText.named(FilterMenu.TITLE, Tone.TEXT, name, shown -> shown);
     }
 
-    public static Line inventory(Component label) {
-        return PadWindowText.line(FilterMenu.INVENTORY_LABEL, Tone.TEXT, label);
-    }
-
-    public static Line add() {
-        return PadWindowText.onButton(FilterMenu.ADD_BUTTON, Tone.LIGHT, tr("add"));
-    }
-
-    public static Line addItem() {
-        return PadWindowText.onButton(FilterMenu.ADD_ITEM_BUTTON, Tone.LIGHT, tr("add.item"));
-    }
-
-    public static Line addTag() {
-        return PadWindowText.onButton(FilterMenu.ADD_TAG_BUTTON, Tone.LIGHT, tr("add.tag"));
-    }
-
-    public static Line addMod() {
-        return PadWindowText.onButton(FilterMenu.ADD_MOD_BUTTON, Tone.LIGHT, tr("add.mod"));
-    }
-
-    public static Line addName() {
-        return PadWindowText.onButton(FilterMenu.ADD_NAME_BUTTON, Tone.LIGHT, tr("add.name"));
-    }
-
-    /** Back to the window of the pad the Filter lies in. */
-    public static Line toThePad() {
-        return PadWindowText.onButton(FilterMenu.PAD_BUTTON, Tone.LIGHT, tr("pad"));
-    }
-
-    /** Where Add stood, once the list holds no more. */
-    public static Line full() {
-        return PadWindowText.line(FilterMenu.FULL_LINE, Tone.MUTED, tr("full", Numbers.sent(FilterContents.MAX_ENTRIES)));
-    }
-
-    /** What a list with nothing in it says, across its first row. */
+    /** What a list with nothing in it says. */
     public static Line empty() {
-        return PadWindowText.line(FilterMenu.EMPTY_LINE, Tone.MUTED, tr("empty"));
+        return PadWindowText.aligned(FilterMenu.EMPTY_LINE, Align.CENTRE, 0, Tone.MUTED, tr("empty"));
     }
 
     /** What a row stands for: a thing's name or a tag, cut at the button that removes it. */
     public static Line rowLabel(int row, Component label) {
-        return PadWindowText.cut(FilterMenu.rowLabel(row), Tone.TEXT, label);
+        return PadWindowText.cut(FilterMenu.rowLabel(row), Tone.PLAIN, label);
     }
 
-    /** A row's second line, each word in its own part of the marks' box: Allow or Block, and what it counts for. */
-    public static List<Line> rowMarks(int row, FilterContents.Entry entry) {
+    /** Whether it lets through or stops, at the front of a row's second line. */
+    public static Line rowMode(int row, FilterContents.Entry entry) {
+        return PadWindowText.line(PadWindowText.part(FilterMenu.rowMarks(row), "mode", 0, 0, 31, 8), entry.blacklist() ? Tone.WARN : Tone.ON,
+                mode(entry));
+    }
+
+    /** Where a row has the arrow for one of the three things its entry counts for; null for one it does not. */
+    public static @Nullable MachineLayout.Box rowArrow(int row, FilterContents.Entry entry, PadAction action) {
+        return !entry.on(action) ? null : PadWindowText.part(FilterMenu.rowMarks(row), "arrow " + action, 33 + 8 * action.ordinal(), 1, 7, 5);
+    }
+
+    /** What else the entry says, as short as it goes; where not all of it fits, the first and how many more there are. */
+    public static Line rowTerms(int row, FilterContents.Entry entry) {
+        List<Component> said = said(entry, true);
+        MutableComponent all = Component.empty();
+        for (Component each : said) {
+            all.append(all.getSiblings().isEmpty() ? "" : DOT).append(each);
+        }
         MachineLayout.Box marks = FilterMenu.rowMarks(row);
-        return List.of(
-                PadWindowText.line(PadWindowText.part(marks, "mode", 0, 0, 32, 9), entry.blacklist() ? Tone.WARN : Tone.ON,
-                        mode(entry)),
-                mark(PadWindowText.part(marks, "in", 36, 0, 12, 9), entry, PadAction.IN),
-                mark(PadWindowText.part(marks, "out", 50, 0, 18, 9), entry, PadAction.OUT),
-                mark(PadWindowText.part(marks, "push", 70, 0, 28, 9), entry, PadAction.PUSH));
+        MachineLayout.Box box = PadWindowText.part(marks, "terms", 58, 0, marks.width() - 58, 8);
+        Component many = Component.literal("+" + said.size());
+        return said.size() < 2 ? PadWindowText.line(box, Tone.QUIET, all, many)
+                : PadWindowText.line(box, Tone.QUIET, all, said.getFirst().copy().append(" +" + (said.size() - 1)), many);
     }
 
-    /** Green where the entry counts; grey and struck out where it does not, so the two are told apart without the green. */
-    private static Line mark(MachineLayout.Box box, FilterContents.Entry entry, PadAction action) {
-        return entry.on(action) ? PadWindowText.line(box, Tone.ON, word(action))
-                : PadWindowText.line(box, Tone.MUTED, word(action).withStyle(ChatFormatting.STRIKETHROUGH));
+    /** The conditions of an open entry, a line each, under More. */
+    public static List<Line> said(FilterContents.Entry entry) {
+        List<Line> lines = new ArrayList<>();
+        for (Component each : said(entry, false)) {
+            if (lines.size() < FilterMenu.SAID_ROWS) {
+                lines.add(PadWindowText.cut(FilterMenu.said(lines.size()), Tone.MUTED, each));
+            }
+        }
+        return lines;
+    }
+
+    /** What an entry says, each as short as it can be said. {@code numbers}: its Amount too; its Keep stands in the corner of its picture. */
+    private static List<Component> said(FilterContents.Entry entry, boolean numbers) {
+        FilterTerms terms = entry.terms();
+        List<Component> said = new ArrayList<>();
+        if (numbers && terms.amount() > 0 && entry.saysAmount()) {
+            said.add(tr("row.amount", PadWindowText.compact(terms.amount())));
+        }
+        if (!terms.slots().isAll() && entry.saysSlots()) {
+            said.add(tr("row.slots", terms.slots().text()));
+        }
+        if (!terms.mod().isEmpty()) {
+            said.add(Component.literal(FilterThings.modName(terms.mod())));
+        }
+        if (!terms.name().isBlank() && entry.kind() != FilterContents.Kind.NAME) {
+            said.add(Component.literal("\"" + terms.name().text() + "\""));
+        }
+        if (terms.enchanted() != FilterTerms.Enchanted.ANY) {
+            said.add(tr("row.enchanted." + terms.enchanted().getSerializedName()));
+        }
+        if (terms.asksForWear()) {
+            said.add(tr("row.durability", Numbers.sent(terms.from()), Numbers.sent(terms.to())));
+        }
+        return said;
     }
 
     /** In, Out or Push: the words the pad's own window has on its three buttons. */
@@ -129,14 +142,57 @@ public final class FilterWindowText {
         return any ? tr("marks", mode(entry), on) : tr("marks.none");
     }
 
-    public static Line rowRemove(int row) {
-        return PadWindowText.onButton(FilterMenu.rowRemove(row), Tone.LIGHT, Component.literal("×"));
+    // ------------------------------------------------------------------ with no entry open
+
+    /** On the key in the header, which closes the open entry for the four ways to add one, and over those. */
+    public static Line add() {
+        return PadWindowText.onButton(FilterMenu.ADD_BUTTON, Tone.LIGHT, tr("add"));
     }
 
-    // ------------------------------------------------------------------ the entry pages
+    public static Line addTitle() {
+        return PadWindowText.line(FilterMenu.ADD_TITLE, Tone.MUTED, tr("add"));
+    }
+
+    /** One of the four, its picture before its word. */
+    public static Line addWord(FilterContents.Kind kind) {
+        MachineLayout.Box button = addButton(kind);
+        return PadWindowText.line(PadWindowText.part(button, "word", 26, 7, button.width() - 29, 8), Tone.LIGHT, tr(switch (kind) {
+            case TAG -> "add.tag";
+            case MOD -> "add.mod";
+            case NAME -> "add.name";
+            case EXACT, DAMAGED, ENCHANTED -> "add.item";
+        }));
+    }
+
+    public static MachineLayout.Box addButton(FilterContents.Kind kind) {
+        return switch (kind) {
+            case TAG -> FilterMenu.ADD_TAG_BUTTON;
+            case MOD -> FilterMenu.ADD_MOD_BUTTON;
+            case NAME -> FilterMenu.ADD_NAME_BUTTON;
+            case EXACT, DAMAGED, ENCHANTED -> FilterMenu.ADD_ITEM_BUTTON;
+        };
+    }
+
+    /** Where the picture on one of the four stands. */
+    public static MachineLayout.Box addPicture(FilterContents.Kind kind) {
+        return PadWindowText.part(addButton(kind), "picture", 4, 1, 20, 20);
+    }
+
+    /** Where the four stood, once the list holds no more. */
+    public static Line full() {
+        return PadWindowText.line(FilterMenu.FULL_LINE, Tone.TEXT, tr("full", Numbers.sent(FilterContents.MAX_ENTRIES)));
+    }
+
+    /** Under the four, while there is a row to click. */
+    public static List<Line> editHint() {
+        return List.of(PadWindowText.line(FilterMenu.hint(0, false), Tone.MUTED, tr("edit")),
+                PadWindowText.line(FilterMenu.hint(1, false), Tone.MUTED, tr("edit.more")));
+    }
+
+    // ------------------------------------------------------------------ the open entry
 
     public static Line entryTitle(FilterContents.Kind kind) {
-        return PadWindowText.line(FilterMenu.ENTRY_TITLE, Tone.TEXT, tr(switch (kind) {
+        return PadWindowText.line(FilterMenu.ENTRY_TITLE, Tone.MUTED, tr(switch (kind) {
             case TAG -> "entry.tag";
             case MOD -> "entry.mod";
             case NAME -> "entry.name";
@@ -144,13 +200,17 @@ public final class FilterWindowText {
         }));
     }
 
-    public static Line moreTitle() {
-        return PadWindowText.line(FilterMenu.ENTRY_TITLE, Tone.TEXT, tr("entry.terms"));
-    }
-
-    /** Beside the picture slot while it is empty. */
-    public static Line entrySlotEmpty() {
-        return PadWindowText.line(FilterMenu.ENTRY_NAME, Tone.MUTED, tr("entry.slot.empty"));
+    /** Under the picture slot while nothing stands there yet: what to do with it, or that something else does. */
+    public static List<Line> newEntry(FilterContents.Kind kind) {
+        String key = switch (kind) {
+            case TAG -> "entry.new.tag";
+            case MOD -> "entry.new.mod";
+            case NAME -> "entry.new.name";
+            case EXACT, DAMAGED, ENCHANTED -> "entry.new.item";
+        };
+        return List.of(PadWindowText.line(FilterMenu.hint(0, true), Tone.TEXT, tr(key)),
+                PadWindowText.line(FilterMenu.hint(1, true), Tone.TEXT, tr(key + ".two")),
+                PadWindowText.line(FilterMenu.hint(2, true), Tone.TEXT, tr(key + ".three")));
     }
 
     /** Beside the picture: what the entry stands for. */
@@ -171,10 +231,14 @@ public final class FilterWindowText {
         return PadWindowText.onButton(FilterMenu.ENTRY_MATCH_BUTTON, Tone.LIGHT, tr("entry.match"));
     }
 
-    /** The word on one of the three buttons that say what an entry counts for. */
+    /** The word on one of the three buttons that say what an entry counts for, after its arrow. */
     public static Line counts(PadAction action) {
-        return PadWindowText.onButton(button(action), Tone.LIGHT, word(action));
+        MachineLayout.Box button = button(action);
+        return PadWindowText.aligned(PadWindowText.part(button, "text", 2, 3, button.width() - 4, 8), Align.CENTRE, ARROW, Tone.LIGHT, word(action));
     }
+
+    /** Before the word on such a button. */
+    private static final int ARROW = 9;
 
     public static MachineLayout.Box button(PadAction action) {
         return switch (action) {
@@ -197,17 +261,26 @@ public final class FilterWindowText {
         return PadWindowText.onButton(FilterMenu.ENTRY_MODE_BUTTON, Tone.LIGHT, tr(block ? "mode.block" : "mode.allow"));
     }
 
-    public static Line apply() {
-        return PadWindowText.onButton(FilterMenu.ENTRY_APPLY_BUTTON, Tone.LIGHT, tr("entry.data.apply"));
+    /** The tag, the mod or the name an entry stands for, with a pencil behind it: another can be picked. */
+    public static Line key(FilterContents.Entry entry) {
+        MachineLayout.Box box = FilterMenu.ENTRY_KEY_BUTTON;
+        return PadWindowText.cut(PadWindowText.part(box, "text", 4, 3, box.width() - 16, 8), Tone.NAME, keyWhole(entry));
     }
 
-    /** What came of the last Apply: "Applied", or what the parser said. */
-    public static Line dataStatus(Component status, boolean bad) {
-        return PadWindowText.cut(FilterMenu.ENTRY_DATA_STATUS, bad ? Tone.BAD : Tone.TEXT, status);
+    /** The same however long it is, for the tooltip. */
+    public static Component keyWhole(FilterContents.Entry entry) {
+        return Component.literal(entry.tag().map(tag -> "#" + tag).or(() -> entry.mod().map(FilterThings::modName)).orElse(entry.terms().name().text()));
     }
 
-    public static Line back() {
-        return PadWindowText.onButton(FilterMenu.ENTRY_BACK_BUTTON, Tone.LIGHT, tr("entry.back"));
+    /** Where the pencil stands on that, and on the data's button. */
+    public static MachineLayout.Box pencil(MachineLayout.Box button) {
+        return PadWindowText.part(button, "pencil", button.width() - 11, 3, 7, 7);
+    }
+
+    public static Line data(boolean any) {
+        MachineLayout.Box box = FilterMenu.ENTRY_DATA_BUTTON;
+        return PadWindowText.line(PadWindowText.part(box, "text", 4, 3, box.width() - 16, 8), any ? Tone.NAME : Tone.DIM,
+                tr(any ? "entry.data" : "entry.data.none"));
     }
 
     public static Line more() {
@@ -218,17 +291,35 @@ public final class FilterWindowText {
         return PadWindowText.onButton(FilterMenu.ENTRY_REMOVE_BUTTON, Tone.LIGHT, tr("remove.short"));
     }
 
+    // ------------------------------------------------------------------ in the list's place
+
+    public static Line apply() {
+        return PadWindowText.onButton(FilterMenu.DATA_APPLY_BUTTON, Tone.LIGHT, tr("entry.data.apply"));
+    }
+
+    /** What came of the last Apply: "Applied", or what the parser said. */
+    public static Line dataStatus(Component status, boolean bad) {
+        return PadWindowText.cut(FilterMenu.DATA_STATUS, bad ? Tone.BAD : Tone.TEXT, status);
+    }
+
+    public static Line moreTitle() {
+        return PadWindowText.line(FilterMenu.TERMS_TITLE, Tone.MUTED, tr("entry.terms"));
+    }
+
     /**
-     * The tag page with no tag to list: the picture has none, or there is no picture yet and
-     * the page says the two ways to name a tag, over two rows.
+     * With no tag to list: the picture has none, or there is no picture yet and the two ways to name a tag are said,
+     * over two rows.
      */
     public static List<Line> noTags(boolean pictureless) {
         if (!pictureless) {
-            return List.of(PadWindowText.line(FilterMenu.entryRow(0), Tone.MUTED, tr("entry.tags.none")));
+            return List.of(said(0, "entry.tags.none"));
         }
-        return List.of(
-                PadWindowText.line(FilterMenu.entryRow(0), Tone.MUTED, tr("entry.tags.none.empty")),
-                PadWindowText.line(FilterMenu.entryRow(1), Tone.MUTED, tr("entry.tags.none.empty.more")));
+        return List.of(said(0, "entry.tags.none.empty"), said(1, "entry.tags.none.empty.more"));
+    }
+
+    private static Line said(int row, String key) {
+        MachineLayout.Box box = FilterMenu.pickRow(row);
+        return PadWindowText.line(PadWindowText.part(box, "text", 2, 2, box.width() - 4, 8), Tone.MUTED, tr(key));
     }
 
     /** One tag on its row; an id is as long as its mod made it. */
@@ -247,34 +338,30 @@ public final class FilterWindowText {
     }
 
     private static Line onRow(int row, Tone tone, String text) {
-        MachineLayout.Box box = FilterMenu.entryRow(row);
-        return PadWindowText.named(PadWindowText.part(box, "text", 3, 1, box.width() - 6, 8), tone, text, shown -> shown);
+        MachineLayout.Box box = FilterMenu.pickRow(row);
+        return PadWindowText.named(PadWindowText.part(box, "text", 3, 2, box.width() - 6, 8), tone, text, shown -> shown);
     }
 
-    /** The mod page with no mod of the typed name. */
+    /** With no mod of the typed name. */
     public static Line noMods() {
-        return PadWindowText.line(FilterMenu.entryRow(0), Tone.MUTED, tr("entry.mods.none"));
+        return said(0, "entry.mods.none");
     }
 
-    /** The name page before anything is typed: the three ways to write a name, a row each. */
+    /** Before a name is typed: the three ways to write one, a row each. */
     public static List<Line> namesExplained() {
-        return List.of(
-                PadWindowText.line(FilterMenu.entryRow(0), Tone.MUTED, tr("entry.name.part")),
-                PadWindowText.line(FilterMenu.entryRow(1), Tone.MUTED, tr("entry.name.star")),
-                PadWindowText.line(FilterMenu.entryRow(2), Tone.MUTED, tr("entry.name.either")));
+        return List.of(said(0, "entry.name.part"), said(1, "entry.name.star"), said(2, "entry.name.either"));
     }
 
     /**
-     * The name page with nothing the name fits. {@code written}: it may still be on an item. {@code elsewhere}: the
-     * server reads names in a language of its own, so this side cannot say that nothing fits.
+     * With nothing the name fits. {@code written}: it may still be on an item. {@code elsewhere}: the server reads
+     * names in a language of its own, so this side cannot say that nothing fits.
      */
     public static List<Line> nothingFound(boolean written, boolean elsewhere) {
         if (written || elsewhere) {
             String key = written ? "entry.name.written" : "entry.name.elsewhere";
-            return List.of(PadWindowText.line(FilterMenu.entryRow(0), Tone.MUTED, tr(key)),
-                    PadWindowText.line(FilterMenu.entryRow(1), Tone.MUTED, tr(key + ".more")));
+            return List.of(said(0, key), said(1, key + ".more"));
         }
-        return List.of(PadWindowText.line(FilterMenu.entryRow(0), Tone.MUTED, tr("entry.nothing")));
+        return List.of(said(0, "entry.nothing"));
     }
 
     // ------------------------------------------------------------------ the numbers and further conditions
@@ -286,7 +373,7 @@ public final class FilterWindowText {
     /** What stands in a box nothing is typed into: whose word counts then. */
     public static Line hint(FilterTermsLayout.Placed placed) {
         MachineLayout.Box box = placed.control();
-        return PadWindowText.line(PadWindowText.part(box, "text", 3, 2, box.width() - 6, 9), Tone.HINT, tr(switch (placed.term()) {
+        return PadWindowText.line(PadWindowText.part(box, "text", 3, 3, box.width() - 6, 8), Tone.HINT, tr(switch (placed.term()) {
             case KEEP, AMOUNT -> "term.hint.pad";
             case SLOTS -> "term.hint.slots";
             case MOD, NAME, ENCHANTED -> "term.hint.any";
@@ -342,12 +429,14 @@ public final class FilterWindowText {
 
     /** Every line whose words are ours, in every state it has: each has to fit its box whole. */
     public static List<Line> fixed() {
-        List<Line> lines = new ArrayList<>(List.of(add(), addItem(), addTag(), addMod(), addName(), full(), empty(), moreTitle(),
-                entrySlotEmpty(), entryNothing(), written(), more(), noMods(), match(), mode(false), mode(true), apply(), back(),
-                remove()));
+        List<Line> lines = new ArrayList<>(List.of(add(), addTitle(), full(), empty(), moreTitle(), entryNothing(), written(), more(),
+                noMods(), match(), mode(false), mode(true), apply(), data(true), data(false), remove()));
         for (FilterContents.Kind kind : FilterContents.Kind.values()) {
             lines.add(entryTitle(kind));
+            lines.add(addWord(kind));
+            lines.addAll(newEntry(kind));
         }
+        lines.addAll(editHint());
         for (PadAction action : PadAction.values()) {
             lines.add(counts(action));
         }
@@ -357,11 +446,10 @@ public final class FilterWindowText {
         lines.addAll(nothingFound(false, true));
         lines.addAll(noTags(true));
         lines.addAll(noTags(false));
+        FilterContents.Entry entry = FilterContents.Entry.ofMod("minecraft");
         for (int row = 0; row < FilterMenu.ROWS; row++) {
-            lines.add(rowRemove(row));
-            FilterContents.Entry entry = FilterContents.Entry.ofMod("minecraft");
-            lines.addAll(rowMarks(row, entry));
-            lines.addAll(rowMarks(row, entry.withBlacklist(true).withDirections(false, false, false)));
+            lines.add(rowMode(row, entry));
+            lines.add(rowMode(row, entry.withBlacklist(true)));
         }
         return lines;
     }

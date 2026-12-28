@@ -15,7 +15,8 @@ import java.util.List;
 import java.util.OptionalLong;
 
 /**
- * The filter window's last page: an entry's own numbers and its further conditions, a row each.
+ * An entry's own numbers, which stand beside the list while the entry is open, and its further conditions, which are
+ * opened with More: a row each.
  *
  * <p>Only what can mean something for the entry has a row: a Block entry keeps no stock, an entry for pushes alone
  * neither, a single item has no mod to narrow down, a fluid has no slots and wears nothing out. The rows close up, so a page
@@ -47,50 +48,73 @@ public final class FilterTermsLayout {
     public record Placed(Term term, MachineLayout.Box caption, MachineLayout.Box control) {
     }
 
-    private static final int ROW_Y = 44;
-    private static final int ROW_HEIGHT = 13;
-    private static final int CONTROL_HEIGHT = 12;
+    private static final int CONTROL_HEIGHT = 14;
+    // Beside the list.
+    private static final int NUMBER_X = 180;
+    private static final int NUMBER_Y = 106;
+    private static final int NUMBER_HEIGHT = 16;
+    // Over it.
+    private static final int ROW_X = 10;
+    private static final int ROW_Y = 46;
+    private static final int ROW_HEIGHT = 18;
 
     private FilterTermsLayout() {
     }
 
-    /** The rows an entry has, from the top. */
+    /** Everything an entry can say, from the top. */
     public static List<Placed> of(FilterContents.Entry entry) {
+        List<Placed> rows = new ArrayList<>(numbers(entry));
+        rows.addAll(further(entry));
+        return rows;
+    }
+
+    /** Its own Keep and Amount. */
+    public static List<Placed> numbers(FilterContents.Entry entry) {
         List<Placed> rows = new ArrayList<>();
-        if (entry.isEmpty()) {
-            return rows;
-        }
-        int row = 0;
-        if (entry.saysKeep()) {
+        if (!entry.isEmpty() && entry.saysKeep()) {
+            rows.add(placed(Term.KEEP, NUMBER_X, NUMBER_Y, 42, 44, 63));
             if (entry.saysAmount()) {
-                rows.add(placed(Term.AMOUNT, row, 90, 34, 124, 44));
+                rows.add(placed(Term.AMOUNT, NUMBER_X, NUMBER_Y + NUMBER_HEIGHT, 42, 44, 63));
             }
-            rows.add(placed(Term.KEEP, row++, 8, 32, 42, 44));
-        }
-        boolean ofItems = entry.isAbout(TransferKind.ITEM);
-        if (entry.saysSlots()) {
-            rows.add(placed(Term.SLOTS, row++, 8, 60, 70, 98));
-        }
-        if (entry.isGroup() && entry.kind() != FilterContents.Kind.MOD) {
-            rows.add(placed(Term.MOD, row++, 8, 60, 70, 98));
-        }
-        if (entry.isGroup() && entry.kind() != FilterContents.Kind.NAME) {
-            rows.add(placed(Term.NAME, row++, 8, 60, 70, 98));
-        }
-        if (ofItems) {
-            rows.add(placed(Term.ENCHANTED, row++, 8, 60, 70, 32));
-        }
-        if (ofItems && (entry.isGroup() || entry.item().isDamageableItem())) {
-            rows.add(placed(Term.FROM, row, 8, 60, 70, 32));
-            rows.add(placed(Term.TO, row, 104, 18, 124, 44));
         }
         return rows;
     }
 
-    private static Placed placed(Term term, int row, int captionX, int captionWidth, int x, int width) {
-        int y = ROW_Y + row * ROW_HEIGHT;
-        return new Placed(term, new MachineLayout.Box("term " + term.key + " caption", captionX, y + 2, captionWidth, 9),
-                new MachineLayout.Box("term " + term.key, x, y, width, CONTROL_HEIGHT));
+    /** What stands under More. */
+    public static List<Placed> further(FilterContents.Entry entry) {
+        List<Placed> rows = new ArrayList<>();
+        if (entry.isEmpty()) {
+            return rows;
+        }
+        int y = ROW_Y;
+        boolean ofItems = entry.isAbout(TransferKind.ITEM);
+        if (entry.saysSlots()) {
+            rows.add(placed(Term.SLOTS, ROW_X, y, 60, 62, 98));
+            y += ROW_HEIGHT;
+        }
+        if (entry.isGroup() && entry.kind() != FilterContents.Kind.MOD) {
+            rows.add(placed(Term.MOD, ROW_X, y, 60, 62, 98));
+            y += ROW_HEIGHT;
+        }
+        if (entry.isGroup() && entry.kind() != FilterContents.Kind.NAME) {
+            rows.add(placed(Term.NAME, ROW_X, y, 60, 62, 98));
+            y += ROW_HEIGHT;
+        }
+        if (ofItems) {
+            rows.add(placed(Term.ENCHANTED, ROW_X, y, 60, 62, 98));
+            y += ROW_HEIGHT;
+        }
+        if (ofItems && (entry.isGroup() || entry.item().isDamageableItem())) {
+            rows.add(placed(Term.FROM, ROW_X, y, 60, 62, 38));
+            rows.add(placed(Term.TO, ROW_X + 103, y, 16, 19, 38));
+        }
+        return rows;
+    }
+
+    /** @param dx where the control begins, from the caption's left edge */
+    private static Placed placed(Term term, int x, int y, int captionWidth, int dx, int width) {
+        return new Placed(term, new MachineLayout.Box("term " + term.key + " caption", x, y + 3, captionWidth, 9),
+                new MachineLayout.Box("term " + term.key, x + dx, y, width, CONTROL_HEIGHT));
     }
 
     /** Whether the entry has a name it asks for, so that where else to look for it is a question at all. */
@@ -184,20 +208,5 @@ public final class FilterTermsLayout {
     private static @Nullable TransferKind unitOf(FilterContents.Entry entry) {
         return entry.isFluid() ? TransferKind.FLUID : entry.isChemical() ? TransferKind.CHEMICAL
                 : entry.isItem() ? TransferKind.ITEM : null;
-    }
-
-    /** Every box the page has for an entry, for the layout check. */
-    public static List<MachineLayout.Box> chrome(FilterContents.Entry entry) {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(FilterMenu.ENTRY_TITLE, FilterMenu.ENTRY_SLOT, FilterMenu.ENTRY_NAME,
-                FilterMenu.ENTRY_RECEIVE_BUTTON, FilterMenu.ENTRY_SEND_BUTTON, FilterMenu.ENTRY_PUSH_BUTTON, FilterMenu.ENTRY_MODE_BUTTON,
-                FilterMenu.ENTRY_BACK_BUTTON, FilterMenu.ENTRY_REMOVE_BUTTON));
-        if (asksWhereToLook(entry)) {
-            boxes.add(FilterMenu.ENTRY_WRITTEN_BUTTON);
-        }
-        for (Placed placed : of(entry)) {
-            boxes.add(placed.caption());
-            boxes.add(placed.control());
-        }
-        return boxes;
     }
 }
