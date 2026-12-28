@@ -556,11 +556,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         Chrome.drawTitle(graphics, font, 0, 0, WindowText.title(title));
-        MachineLayout.Box label = WindowText.inventoryBox(imageHeight);
-        MachineMenu.TextLine status = menu.statusLine();
-        if (status == null || Chrome.pillStart(font, status) > label.x() + Math.min(label.width(), font.width(playerInventoryTitle)) + 2) {
-            Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle, imageHeight));
-        }
+        Chrome.inventoryLabel(graphics, font, playerInventoryTitle, imageHeight, menu.statusLine());
     }
 
     /** A machine slot can hold more than a stack; a count that would run out of the slot is written short. */

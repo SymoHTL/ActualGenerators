@@ -59,9 +59,10 @@ guide is in English.
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armour trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
+- Nine modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
   you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Live Edge** (a blow
-  of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
+  of the cutter jumps on), **Focus** (one target, twice the damage), **Stun** (holds what the arc hits) and **Uplink** (charges the tool in
+  your hand out of your networks' Energy Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
 - Every item and fluid hatch has a slot for a Filter.

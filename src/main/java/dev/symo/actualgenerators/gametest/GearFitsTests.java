@@ -268,16 +268,15 @@ public final class GearFitsTests {
     public static void aFreeSlotShowsWhatGoesInAndTheBagIsMarked(GameTestHelper helper) {
         record Case(ItemStack tool, int slot, List<GearModule> goIn) {
         }
-        List<GearModule> drill = ModItems.TUNING_DRILL.get().modules();
-        GearModule[] all = drill.toArray(GearModule[]::new);
+        GearModule[] others = ModItems.TUNING_DRILL.get().modules().stream().filter(module -> module != GearModule.UPLINK).toArray(GearModule[]::new);
         for (Case one : List.of(
-                new Case(drill(SILVER, GearModule.MAGNET), 2, List.of(GearModule.BOOSTER, GearModule.WIDE_FIELD, GearModule.INDUCTION)),
+                new Case(drill(SILVER, GearModule.MAGNET), 2, List.of(GearModule.BOOSTER, GearModule.WIDE_FIELD, GearModule.INDUCTION, GearModule.UPLINK)),
                 new Case(drill(SILVER, GearModule.MAGNET), 4, List.of()),
-                new Case(drill(DARMSTADTIUM, all), 5, List.of()),
+                new Case(drill(DARMSTADTIUM, others), 5, List.of(GearModule.UPLINK)),
                 new Case(fitted(ModItems.ARC_CASTER.toStack(), full(SILVER), module(GearModule.FOCUS)), 2,
-                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.STUN)),
+                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.STUN, GearModule.UPLINK)),
                 new Case(fitted(ModItems.ARC_CUTTER.toStack(), full(SILVER)), 1,
-                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.SEEDER, GearModule.LIVE_EDGE)),
+                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.SEEDER, GearModule.LIVE_EDGE, GearModule.UPLINK)),
                 new Case(ModItems.ARC_HELMET.toStack(), 1, List.of(GearModule.SIGHT, GearModule.BREATHER)),
                 new Case(fitted(ModItems.ARC_HELMET.toStack(), module(GearModule.SIGHT)), 2, List.of(GearModule.BREATHER)))) {
             ServerPlayer player = holding(helper, one.tool());
@@ -290,14 +289,14 @@ public final class GearFitsTests {
             List<Item> goIn = one.goIn().stream().<Item>map(module -> ModItems.gearModule(module).get()).toList();
             if (tool) {
                 helper.assertValueEqual(shown(GearMenu.slotPictures(one.tool(), one.slot())), goIn, "what slot " + one.slot() + " of " + one.tool() + " shows");
-                String says = GearModules.isOpen(one.tool(), one.slot()) ? goIn.isEmpty() ? "none" : "any" : "opens_with.tip";
+                String says = GearModules.isOpen(one.tool(), one.slot()) ? "any" : "opens_with.tip";
                 helper.assertTrue(has(GearMenu.slotTip(one.tool(), one.slot()).getFirst(), "gui.actualgenerators.gear.module." + says),
                         "slot " + one.slot() + " of " + one.tool() + " tells " + GearMenu.slotTip(one.tool(), one.slot()) + ", expected " + says);
             }
             // The slot that is asked about may be closed while another is open: the bag is marked for that one.
             List<Item> marked = menu.slots.stream().skip(menu.ownSlots()).map(Slot::getItem).filter(menu::goesInNow).map(ItemStack::getItem).toList();
             List<Item> find = !tool || GearModules.isOpen(one.tool(), one.slot()) ? goIn
-                    : List.of(ModItems.gearModule(GearModule.BOOSTER).get(), ModItems.gearModule(GearModule.WIDE_FIELD).get(), ModItems.gearModule(GearModule.INDUCTION).get());
+                    : Stream.of(GearModule.BOOSTER, GearModule.WIDE_FIELD, GearModule.INDUCTION, GearModule.UPLINK).<Item>map(module -> ModItems.gearModule(module).get()).toList();
             helper.assertValueEqual(marked, find, "what is marked in the bag while " + one.tool() + " with " + one.slot() + " asked is open");
         }
         helper.succeed();

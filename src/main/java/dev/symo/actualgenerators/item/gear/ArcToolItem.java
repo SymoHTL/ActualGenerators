@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SlotAccess;
@@ -85,6 +86,14 @@ public abstract class ArcToolItem extends Item implements Gear {
     static void onEquipmentChange(LivingEquipmentChangeEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && event.getTo().getItem() instanceof Gear) {
             GearModules.giveBackWhatIsNoneOfIts(player, player.getItemBySlot(event.getSlot()));
+        }
+    }
+
+    /** Nothing here goes on by itself but the Uplink. */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
+        if (entity instanceof ServerPlayer player) {
+            Uplink.tick(player, stack);
         }
     }
 

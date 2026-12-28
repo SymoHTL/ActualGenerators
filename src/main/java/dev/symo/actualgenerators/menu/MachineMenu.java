@@ -83,9 +83,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int DATA_HALT = DATA_AUTO + 1;
     public static final int BASE_DATA_SIZE = DATA_HALT + 1;
     /** The status line is bad news, in the red the furnace's cold line has. */
-    private static final int HALT_COLOUR = WindowColours.rgb(WindowColours.WRONG);
-    private static final int WAITS_COLOUR = WindowColours.rgb(WindowColours.WAITS);
-    private static final int WORKS_COLOUR = WindowColours.rgb(WindowColours.GOOD);
+    static final int HALT_COLOUR = WindowColours.rgb(WindowColours.WRONG);
+    static final int WAITS_COLOUR = WindowColours.rgb(WindowColours.WAITS);
+    static final int WORKS_COLOUR = WindowColours.rgb(WindowColours.GOOD);
 
     /** The scale fractions are sent on, since a fraction cannot ride a 16-bit integer. */
     public static final int PERMILLE = 1000;

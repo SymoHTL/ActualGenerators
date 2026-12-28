@@ -285,6 +285,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_FOCUS_DAMAGE;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_COSTS;
     public static final ModConfigSpec.IntValue GEAR_STUN_TICKS;
+    public static final ModConfigSpec.IntValue GEAR_UPLINK_LEAVES;
     public static final ModConfigSpec.IntValue GEAR_NEIGHBOUR_HARDNESS;
     public static final ModConfigSpec.IntValue GEAR_VEIN_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_TUNING_BLOCKS;
@@ -1255,7 +1256,8 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "Ticks between passes. It moves a whole interval's worth each time, so this is",
-                "how choppy the charging looks, not how fast it is. Raise it on a busy server.");
+                "how choppy the charging looks, not how fast it is. Raise it on a busy server.",
+                "The Uplink module of the tools goes by it too.");
         FLUX_COUPLER_INTERVAL = BUILDER.defineInRange("intervalTicks", 20, 1, 1200);
 
         BUILDER.pop();
@@ -1506,6 +1508,12 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Ticks the Stun module holds what the caster hits. Bosses and players are slowed for as long.");
         GEAR_STUN_TICKS = BUILDER.defineInRange("stunTicks", 40, 1, 1200);
+
+        BUILDER.comment(
+                "Per cent of its buffer an Energy Injector keeps for the pads of its network when an Uplink module",
+                "charges a tool out of it. At 100 it gives a tool nothing. How fast one charges is the transferRate",
+                "of the crystal in the tool, how often flux_coupler.intervalTicks.");
+        GEAR_UPLINK_LEAVES = BUILDER.defineInRange("uplinkLeaves", 10, 0, 100);
 
         BUILDER.comment(
                 "What a swing, a tree or a shot costs whose drops the Magnet brings, in millionths of the most the crystal holds.");

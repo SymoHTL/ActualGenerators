@@ -538,6 +538,22 @@ public final class Icons {
             ".....+++.....",
             "......+......");
 
+    /** A dish that is sent something: the Uplink, as on its item. */
+    public static final Icon DISH = new Icon("a dish and two waves",
+            "........+++..",
+            "...........+.",
+            "##......++..+",
+            "###.......+.+",
+            "####...##.+.+",
+            "#####.##.....",
+            "#######......",
+            "#######......",
+            ".#######.....",
+            ".########....",
+            "..########...",
+            "....######...",
+            ".............");
+
     /** A box round a block: the area a machine works. */
     public static final Icon AREA = new Icon("a box round a block",
             "+++.+++++.+++",

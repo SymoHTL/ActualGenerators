@@ -208,6 +208,11 @@ public final class GearStats {
         return ServerConfig.valueOr(ServerConfig.GEAR_STUN_TICKS, 40);
     }
 
+    /** Per cent of its buffer an Energy Injector keeps for its pads when an Uplink charges a tool out of it. */
+    public static int uplinkLeaves() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_UPLINK_LEAVES, 10);
+    }
+
     // ---- the suit
 
     public static double armour(int grade) {

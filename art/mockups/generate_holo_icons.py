@@ -560,6 +560,19 @@ dxxxxddddaaxxxxa
 ..dxxxxxxxxxxa..
 ...aaaaaaaaaa...
 ................"""),
+    "uplink": ("cyan", """
+..........ddda..
+.........aaadda.
+.dd......dda.dda
+.abd......dda.da
+.abbd...ee.da.da
+.axxxd.eee.da...
+.abbbbdee.......
+.axxxxxed.......
+..abbbbbbd......
+..aaxxxxxxd.....
+...aaabbbbbd....
+.....aaaaaa....."""),
 }
 
 
@@ -740,7 +753,7 @@ HANDHELD = (*WORKS_WITH, *TOOLS)
 
 def check(textures=None, light=None, parts=None, models=model):
     textures, light = textures or drawn(), light or holo.LIGHTS
-    assert len(textures) == 82, f"{len(textures)} textures instead of 82"
+    assert len(textures) == 83, f"{len(textures)} textures instead of 83"
     for name, image in textures.items():
         assert image.size == (holo.SIZE, holo.SIZE), f"{name} is {image.size}"
         clear = [colour for colour in holo.pixels(image).values() if colour[3] not in (0, 255)]
@@ -884,7 +897,7 @@ def selftest():
     white = (255, 255, 255, 255)
     cases = [
         ("the textures as they are", dict, None),
-        ("a texture missing", missing, "instead of 82"),
+        ("a texture missing", missing, "instead of 83"),
         ("a texture of the wrong size", put("item/filter", lambda t: Image.new("RGBA", (32, 16))), "is (32, 16)"),
         ("a half-clear pixel", put("item/filter", dot("item/filter", (5, 5), (255, 0, 0, 128))), "half-clear"),
         ("an icon lost on the game's slot", put("item/filter", lambda t: Image.new("RGBA", (16, 16), (0x80, 0x88, 0x90, 255))), "on the game's slot"),

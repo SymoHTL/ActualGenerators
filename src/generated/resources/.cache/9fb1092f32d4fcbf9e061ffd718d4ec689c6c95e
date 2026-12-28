@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-28T22:16:18.3970926	Recipes
+// 1.21.1	2026-12-28T23:57:21.4107284	Recipes
 e45c977fb899fd13059aa7d9b2722a850b3e72ff data/actualgenerators/advancement/recipes/building_blocks/aluminum_block.json
 fc10a82ada698c915a60dc16cd0353dd0cf1d42f data/actualgenerators/advancement/recipes/building_blocks/beam_magnet.json
 801c911e72d240698b8bb696c43b84abf80e70bb data/actualgenerators/advancement/recipes/building_blocks/beam_tube.json
@@ -226,6 +226,7 @@ d46718450452c3eec4ef5984f3489288f568d120 data/actualgenerators/advancement/recip
 8f006bfcbc7b3e9af4d491cf53faa381eec2ba23 data/actualgenerators/advancement/recipes/tools/seeder_module.json
 8c472023c888cc669801d6cf58511f7d01581e0c data/actualgenerators/advancement/recipes/tools/thermal_probe.json
 fd2f018832a543c7b4bb050f0b757149f5858f78 data/actualgenerators/advancement/recipes/tools/tuning_drill.json
+e27a4eb5bb94cb7951ca6b0e2570d2ac23340518 data/actualgenerators/advancement/recipes/tools/uplink_module.json
 77513b8a4257a9cee7c7e209d8e79afbe02b0918 data/actualgenerators/advancement/recipes/tools/wide_field_module.json
 a99add528dd86bdc46278190e02d5a19d7edffbb data/actualgenerators/advancement/recipes/tools/wrench.json
 c4082a613a295bd26dd08d986460addc44b842e2 data/actualgenerators/recipe/aluminum_block.json
@@ -524,5 +525,6 @@ f022e659243581ae275116739fca4bfb4f844380 data/actualgenerators/recipe/ultimate_e
 ce168c8b78292fb83b55f543eee8a9333c564d0c data/actualgenerators/recipe/ultimate_item_output_hatch.json
 263821fca50b0f363d132dc35755b136293ecb29 data/actualgenerators/recipe/ultimate_tier_upgrade.json
 8e1d3c7de82a1788a98f80c162e4dd2ad7f53dfb data/actualgenerators/recipe/unbound_link_card.json
+3b6ad9aa5c65ff98869f2ade2669b8ba666994e3 data/actualgenerators/recipe/uplink_module.json
 8dfff7d581272b0f41762e0fc8d5540472a7af35 data/actualgenerators/recipe/wide_field_module.json
 f8b92612d293e41861c6c2c63628aaf8e3638276 data/actualgenerators/recipe/wrench.json

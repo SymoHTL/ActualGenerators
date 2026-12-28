@@ -352,8 +352,8 @@ tick.
   whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
   monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
   is worn in one of three looks, picked in its window. The tools take
-  eight of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun), one for each step of the
-  crystal; Induction smelts what the drill brings up, not a tree. Each module says what it fits, and with Shift held a tool shows
+  nine of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun, Uplink), one for each step of the
+  crystal; Induction smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows
   what it takes. Nothing wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory

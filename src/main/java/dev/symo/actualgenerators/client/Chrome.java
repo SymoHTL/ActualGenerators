@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.menu.WindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -352,6 +353,14 @@ final class Chrome {
     /** Where the pill of that line begins, without drawing it. */
     static int pillStart(Font font, MachineMenu.TextLine line) {
         return line.box().x() + line.box().width() - Math.min(font.width(line.text()), line.box().width()) - PILL_LEAD;
+    }
+
+    /** "Inventory", unless the pill of the status line beside it lies on the word. */
+    static void inventoryLabel(GuiGraphics graphics, Font font, Component label, int windowHeight, @Nullable MachineMenu.TextLine status) {
+        MachineLayout.Box box = WindowText.inventoryBox(windowHeight);
+        if (status == null || pillStart(font, status) > box.x() + Math.min(box.width(), font.width(label)) + 2) {
+            drawLine(graphics, font, 0, 0, WindowText.inventory(label, windowHeight));
+        }
     }
 
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {
