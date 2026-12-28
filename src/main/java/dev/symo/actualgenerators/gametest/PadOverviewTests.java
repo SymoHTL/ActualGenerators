@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
@@ -694,7 +695,7 @@ public final class PadOverviewTests {
                 for (int counted = 0; counted < 2; counted++) {
                     long start = System.nanoTime();
                     for (int n = 0; n < sends; n++) {
-                        int moved = LinkTransfer.moveItems(out, out.distribution(), source, List.of(receiver), ITEMS, 64, counted == 1 ? traffic : null);
+                        int moved = LinkTransfer.moveItems(out, out.distribution(PadAction.OUT), source, List.of(receiver), ITEMS, 64, counted == 1 ? traffic : null);
                         if (moved > 0) {
                             // Back where it was, so every send is the same send.
                             to.clearContent();

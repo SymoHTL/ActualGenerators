@@ -666,8 +666,8 @@ public final class RandomPadTests {
             if (link.extractEnabled()) {
                 all.append(" Out ").append(link.redstoneMode(PadAction.OUT));
             }
-            all.append(" keep ").append(link.keepAmount()).append(" amount ").append(link.amount()).append(" prio ").append(link.priority())
-                    .append(" delay ").append(link.delayTicks()).append(' ').append(link.distribution());
+            all.append(" keep ").append(link.keep(PadAction.IN)).append(" amount ").append(link.amount()).append(" prio ").append(link.priority())
+                    .append(" delay ").append(link.delayTicks()).append(' ').append(link.distribution(PadAction.OUT));
             int slot = PadFace.filterSlot(channel, kind);
             for (FilterContents.Entry entry : slot < 0 ? List.<FilterContents.Entry>of() : FilterItem.contents(face.filterHandler().getStackInSlot(slot)).entries()) {
                 all.append(entry.blacklist() ? " deny " : " allow ").append(kind == TransferKind.ITEM ? entry.item() : entry.fluid())

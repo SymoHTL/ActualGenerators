@@ -141,7 +141,7 @@ public final class WholePush {
          */
         private static boolean keepsLessThanTheOnly(Route route, PatternParts pattern) {
             int only = pattern.amountOfTheOnly();
-            int keep = only == 0 ? 0 : route.receiving().keepUnder(PatternPlan.ruleOf(route.receiving(), pattern, 0, PadAction.IN));
+            int keep = only == 0 ? 0 : route.receiving().keepUnder(PatternPlan.ruleOf(route.receiving(), pattern, 0, PadAction.IN), PadAction.IN);
             return keep > 0 && keep < only;
         }
 
@@ -338,7 +338,7 @@ public final class WholePush {
                         continue;
                     }
                     if (spread == null) {
-                        spread = sending.distribution();
+                        spread = sending.distribution(PadAction.PUSH);
                     }
                     for (PadFace receiver : receivers) {
                         GlobalPos at = machineOf(receiver);

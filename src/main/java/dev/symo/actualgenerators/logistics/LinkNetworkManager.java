@@ -1684,12 +1684,12 @@ public class LinkNetworkManager extends SavedData {
                 for (PadFace sender : sendersFor(network, channel, kind, pads)) {
                     PadChannel link = sender.link(channel, kind);
                     // The spread is the sending pad's own: two senders on a channel may each go their way.
-                    Distribution distribution = link.distribution();
+                    Distribution distribution = link.distribution(PadAction.OUT);
                     // Each link keeps its own clock: Amount every Delay ticks is what it was
                     // promised, and a pass that comes early for it leaves it alone.
                     if (link.dueAt(time, network.woken)) {
                         link.sentAt(time);
-                        List<PadFace> receivers = receiversFor(network, sender, channel, kind, distribution, true, false);
+                        List<PadFace> receivers = receiversFor(network, sender, channel, kind, true, false);
                         if (!receivers.isEmpty()
                                 && LinkTransfer.run(kind, channel, distribution, sender, receivers, power,
                                         ledger)) {
@@ -1954,7 +1954,7 @@ public class LinkNetworkManager extends SavedData {
             return List.of();
         }
         followChunks(network);
-        return receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), !simulate, true);
+        return receiversFor(network, sender, channel, kind, !simulate, true);
     }
 
     /** Whether any pad sends on a channel by itself right now. */
@@ -1967,7 +1967,7 @@ public class LinkNetworkManager extends SavedData {
     List<PadFace> receiversSeenFrom(PadFace sender, int channel, TransferKind kind) {
         Network network = of(sender.networkId());
         return network == null ? List.of()
-                : receiversFor(network, sender, channel, kind, sender.link(channel, kind).distribution(), false, false);
+                : receiversFor(network, sender, channel, kind, false, false);
     }
 
     /** The pads sending on a channel and kind: Out on, Out's redstone allowing, in reach. Kept until a pad changes. */
@@ -1996,9 +1996,11 @@ public class LinkNetworkManager extends SavedData {
      *
      * @param pushed whether the block behind the sender pushes it: what a block gives away does not come back to it
      */
-    private List<PadFace> receiversFor(Network network, PadFace sender, int channel, TransferKind kind,
-                                        Distribution distribution, boolean advance, boolean pushed) {
+    private List<PadFace> receiversFor(Network network, PadFace sender, int channel, TransferKind kind, boolean advance,
+                                        boolean pushed) {
         PadChannel link = sender.link(channel, kind);
+        PadAction action = pushed ? PadAction.PUSH : PadAction.OUT;
+        Distribution distribution = link.distribution(action);
         Receivers sorted = link.receivers();
         if (sorted == null) {
             sorted = sortReceivers(sender, channel, kind, loadedPads(network));
@@ -2011,11 +2013,11 @@ public class LinkNetworkManager extends SavedData {
         }
         int turn;
         if (!advance) {
-            turn = link.peekTurn();
+            turn = link.peekTurn(action);
         } else if (distribution == Distribution.RANDOM && sender.level() != null) {
-            turn = link.takeRandomTurn(sender.level().random);
+            turn = link.takeRandomTurn(action, sender.level().random);
         } else {
-            turn = link.takeTurn();
+            turn = link.takeTurn(action);
         }
         return sorted.turned(turn);
     }

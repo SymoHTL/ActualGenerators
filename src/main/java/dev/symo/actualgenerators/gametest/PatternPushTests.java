@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.compat.StructurePorts;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.WholePush;
@@ -171,7 +172,7 @@ public final class PatternPushTests {
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void aRoundRobinDoorGoesOnFromTheMachineAfterTheLastOneServed(GameTestHelper helper) {
         PadFace door = oneNetwork(helper);
-        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.ROUND_ROBIN);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(PadAction.PUSH, Distribution.ROUND_ROBIN);
         for (int pattern = 0; pattern < FURNACES.size(); pattern++) {
             helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
         }
@@ -195,7 +196,7 @@ public final class PatternPushTests {
     public static void aRoundRobinDoorServesTheMachineOfTheHighestPriority(GameTestHelper helper) {
         PadFace door = oneNetwork(helper);
         BlockPos far = favourTheFarFurnace(helper);
-        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.ROUND_ROBIN);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(PadAction.PUSH, Distribution.ROUND_ROBIN);
         for (int pattern = 0; pattern < 3; pattern++) {
             helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
         }
@@ -211,7 +212,7 @@ public final class PatternPushTests {
     public static void aRandomDoorServesTheMachineOfTheHighestPriority(GameTestHelper helper) {
         PadFace door = oneNetwork(helper);
         BlockPos far = favourTheFarFurnace(helper);
-        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.RANDOM);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(PadAction.PUSH, Distribution.RANDOM);
         for (int pattern = 0; pattern < 12; pattern++) {
             helper.assertTrue(push(door, null), "pattern " + (pattern + 1) + " goes: " + furnaces(helper));
         }
@@ -225,7 +226,7 @@ public final class PatternPushTests {
     public static void aPatternGoesOnePriorityDownOnlyWhileEveryMachineAboveIsBusy(GameTestHelper helper) {
         PadFace door = oneNetwork(helper);
         BlockPos far = favourTheFarFurnace(helper);
-        door.link(CHANNEL, TransferKind.ITEM).setDistribution(Distribution.ROUND_ROBIN);
+        door.link(CHANNEL, TransferKind.ITEM).setDistribution(PadAction.PUSH, Distribution.ROUND_ROBIN);
         helper.assertTrue(push(door, BLOCKING), "the first pattern goes: " + furnaces(helper));
         assertHolds(helper, far, 1, 1);
         helper.assertTrue(push(door, BLOCKING), "the second goes while the furnace above is busy: " + furnaces(helper));

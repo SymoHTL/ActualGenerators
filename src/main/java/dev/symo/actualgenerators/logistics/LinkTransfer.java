@@ -188,7 +188,7 @@ public final class LinkTransfer {
                 // A sending pad that keeps a stock leaves that much of this item behind, counted
                 // across the whole block rather than this one slot.
                 int available = Math.min(budget, probe.getCount());
-                int kept = sender.keepUnder(rule);
+                int kept = sender.keepUnder(rule, PadAction.OUT);
                 if (kept > 0) {
                     sourceStock = sourceStock == null ? Stock.of(source) : sourceStock;
                     available = Math.min(available, PadChannel.surplusOver(kept, sourceStock.of(probe)));
@@ -229,7 +229,7 @@ public final class LinkTransfer {
                         }
                         if (taking.passes()) {
                             room = Integer.MAX_VALUE;
-                            int keep = link.keepUnder(taking);
+                            int keep = link.keepUnder(taking, PadAction.IN);
                             if (keep > 0) {
                                 if (targetStock == null) {
                                     targetStock = new Stock[receivers.size()];
@@ -405,7 +405,7 @@ public final class LinkTransfer {
             if (!rule.passes() || !rule.slot(slot)) {
                 continue;
             }
-            int keep = sender.keepUnder(rule);
+            int keep = sender.keepUnder(rule, PadAction.OUT);
             if (keep <= 0) {
                 return true;
             }

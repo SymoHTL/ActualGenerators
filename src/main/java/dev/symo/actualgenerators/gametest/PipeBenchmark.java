@@ -869,7 +869,7 @@ public final class PipeBenchmark {
             String tier = senders.getFirst().upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).isEmpty()
                     ? "no tier" : "ultimate tier";
             // Read off a sender: the bench world's station runs this rig in every spread.
-            String spread = link.distribution().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+            String spread = link.distribution(PadAction.OUT).name().toLowerCase(Locale.ROOT).replace('_', ' ');
             return link.amount() + " a send, a send every " + link.delayTicks() + " ticks, " + spread + ", " + tier;
         }
 

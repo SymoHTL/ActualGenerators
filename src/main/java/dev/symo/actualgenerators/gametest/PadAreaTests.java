@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
@@ -453,7 +454,7 @@ public final class PadAreaTests {
                     for (int index = 0; index < ROW.size(); index++) {
                         PadFace pad = rowPad(helper, index);
                         helper.assertValueEqual(pad.networkId(), face(helper, SOURCE_PAD).networkId(), "the network of pad " + index);
-                        helper.assertValueEqual(pad.link(ITEMS, TransferKind.ITEM).keepAmount(), 5, "the Keep of pad " + index);
+                        helper.assertValueEqual(pad.link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 5, "the Keep of pad " + index);
                         helper.assertValueEqual(pad.label(), "row", "the label of pad " + index);
                         helper.assertValueEqual(FilterItem.contents(pad.filterHandler().getStackInSlot(0)),
                                 FilterItem.contents(goldFilter()), "the filter of pad " + index);
@@ -657,7 +658,7 @@ public final class PadAreaTests {
                     whenOver(helper, player);
                     for (int index = 2; index < ROW.size(); index++) {
                         PadFace blank = rowPad(helper, index);
-                        helper.assertTrue(blank.networkId() == null && blank.link(ITEMS, TransferKind.ITEM).keepAmount() == 0
+                        helper.assertTrue(blank.networkId() == null && blank.link(ITEMS, TransferKind.ITEM).keep(PadAction.IN) == 0
                                 && blank.filterHandler().getStackInSlot(0).isEmpty(), "pad " + index + ", which stands there without a filter, is left as it is");
                     }
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left with the player");
@@ -754,7 +755,7 @@ public final class PadAreaTests {
                 .thenIdle(3)
                 .thenExecute(() -> {
                     whenOver(helper, player);
-                    helper.assertTrue(rowPad(helper, 0).networkId() == null && rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keepAmount() == 0,
+                    helper.assertTrue(rowPad(helper, 0).networkId() == null && rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN) == 0,
                             "with the switch off a pad that stands there is left as it is");
                     press(helper, player, PadAreaMenu.BUTTON_ALSO);
                     NeoForge.EVENT_BUS.addListener(claim);
@@ -764,9 +765,9 @@ public final class PadAreaTests {
                 .thenExecute(() -> {
                     NeoForge.EVENT_BUS.unregister(claim);
                     whenOver(helper, player);
-                    helper.assertValueEqual(rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keepAmount(), 5, "the Keep of the free pad");
-                    helper.assertValueEqual(rowPad(helper, 1).link(ITEMS, TransferKind.ITEM).keepAmount(), 0, "the Keep of the pad on another player's network");
-                    helper.assertValueEqual(rowPad(helper, 2).link(ITEMS, TransferKind.ITEM).keepAmount(), 0, "the Keep of the pad in a claim");
+                    helper.assertValueEqual(rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 5, "the Keep of the free pad");
+                    helper.assertValueEqual(rowPad(helper, 1).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 0, "the Keep of the pad on another player's network");
+                    helper.assertValueEqual(rowPad(helper, 2).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 0, "the Keep of the pad in a claim");
                     PadRun.Tally tally = ended(player);
                     helper.assertTrue(tally.setUp() == 3 && tally.foreign() == 1 && tally.refused() == 1, "each is counted for what it is: " + tally);
                 })

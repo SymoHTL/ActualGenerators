@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -83,7 +84,7 @@ public final class PadLabelFilterTests {
 
         window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
 
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the others");
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the others");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
                 "a pad that lacks the label's filter was changed by hand: the filter is still on the pad it was set on, but that pad holds "
                         + filterOf(helper, SOURCE_PAD));
@@ -223,7 +224,7 @@ public final class PadLabelFilterTests {
         helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
 
         window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad the card set up is on the others");
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad the card set up is on the others");
         theFirstTwoStillHaveTheFilter(helper, "a pad a card put the label on, with no blank Filter for it, was changed by hand");
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
                 "and the pad the card could give no filter is counted in the label's windows");
@@ -319,7 +320,7 @@ public final class PadLabelFilterTests {
         ConfigCardItem.applyPad(player, helper.absolutePos(NEAR_PAD), Direction.NORTH, false);
         helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()), "the rig: the second pad took the blank Filter");
         window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, NEAR_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the other");
+        helper.assertValueEqual(items(helper, NEAR_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the other");
         helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()),
                 "the pad the label came on by was changed by hand: the other pad still has the label's filter, but it holds "
                         + filterOf(helper, NEAR_PAD));
@@ -349,7 +350,7 @@ public final class PadLabelFilterTests {
                 "a pad a card brought onto a network under a label it had not seen, with no blank Filter for it, is counted");
 
         window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the other");
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the other");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
                 "the pad the card brought was changed by hand: the pad the card was taken off still has its filter, but it holds "
                         + filterOf(helper, SOURCE_PAD));
@@ -525,7 +526,7 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "and in the window of every pad wearing the label");
 
         window(helper, player, pad).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the others");
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the others");
         theFirstTwoStillHaveTheFilter(helper, what + " was changed by hand");
     }
 

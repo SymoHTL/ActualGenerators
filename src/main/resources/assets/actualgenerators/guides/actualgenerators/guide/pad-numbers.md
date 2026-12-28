@@ -37,13 +37,13 @@ Default 0.
 
 ## Keep
 
-A number of each item type, counted over the whole block behind the pad. The same number works both
-ways:
+A number of each item type, counted over the whole block behind the pad. In and Out each have their
+own:
 
-- A **receiving** pad stops filling its block once it holds this many of an item. This is what makes
+- With **In** on, the pad stops filling its block once it holds this many of an item. This is what makes
   a catalyst loop work: a crafter that uses a rune without consuming it needs exactly one rune and
   never a second.
-- A **sending** pad leaves this many of each item behind and ships only the surplus.
+- With **Out** on, it leaves this many of each item behind and ships only the surplus.
 
 Zero is off. Energy has no count and so no keep.
 

@@ -184,6 +184,41 @@ public final class PadLifecycleTests {
     // ------------------------------------------------------------------ saved
 
     /**
+     * Keep and spread were one word for both ways until 2026-12-28, when each got a word of its own. A pad that was
+     * set up before goes on as it was: its number In and Out, its spread for what it sends and what it passes on.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadFromBeforeHasItsNumberAndSpreadBothWays(GameTestHelper helper) {
+        PadChannel link = LogicPadTests.detachedPad().link(ITEMS, TransferKind.ITEM);
+        link.setKeep(40);
+        link.setDistribution(Distribution.EVEN_SPLIT);
+        CompoundTag before = link.save();
+        helper.assertTrue(before.contains("KeepOut") && before.contains("SpreadPush"), "the rig: the words a save has now: " + before);
+        before.remove("KeepOut");
+        before.remove("SpreadPush");
+        PadChannel back = LogicPadTests.detachedPad().link(ITEMS, TransferKind.ITEM);
+        back.load(before);
+        helper.assertTrue(back.keep(PadAction.IN) == 40 && back.keep(PadAction.OUT) == 40, "the number of a pad from before: In "
+                + back.keep(PadAction.IN) + ", Out " + back.keep(PadAction.OUT));
+        helper.assertTrue(back.distribution(PadAction.OUT) == Distribution.EVEN_SPLIT && back.distribution(PadAction.PUSH) == Distribution.EVEN_SPLIT,
+                "the spread of a pad from before: Out " + back.distribution(PadAction.OUT) + ", Push " + back.distribution(PadAction.PUSH));
+
+        // Older still: a number a kind on the channel.
+        CompoundTag oldest = new CompoundTag();
+        oldest.putIntArray("Keeps", new int[]{7, 0, 0});
+        back.load(oldest);
+        helper.assertTrue(back.keep(PadAction.IN) == 7 && back.keep(PadAction.OUT) == 7, "the number of a pad from before the kinds: In "
+                + back.keep(PadAction.IN) + ", Out " + back.keep(PadAction.OUT));
+
+        // And a number that is only one way's stays that way's.
+        link.setKeep(PadAction.OUT, 0);
+        back.load(link.save());
+        helper.assertTrue(back.keep(PadAction.IN) == 40 && back.keep(PadAction.OUT) == 0, "a Keep for In alone: In "
+                + back.keep(PadAction.IN) + ", Out " + back.keep(PadAction.OUT));
+        helper.succeed();
+    }
+
+    /**
      * Everything a pad is told is in its save, and comes out of it: a field that is written and
      * not read, or read and not written, is a setting that is gone after the next restart.
      */
@@ -201,20 +236,22 @@ public final class PadLifecycleTests {
         link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         link.setPush(true);
         link.setPriority(-5);
-        link.setKeep(3_000);
+        link.setKeep(PadAction.IN, 3_000);
+        link.setKeep(PadAction.OUT, 5_000);
         link.setAmount(1_000);
         link.setDelay(40);
         link.setRedstoneMode(PadAction.IN, RedstoneMode.WITHOUT_SIGNAL);
         link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITHOUT_SIGNAL);
         link.setRedstoneMode(PadAction.PUSH, RedstoneMode.WITHOUT_SIGNAL);
-        link.setDistribution(Distribution.ROUND_ROBIN);
+        link.setDistribution(PadAction.OUT, Distribution.ROUND_ROBIN);
+        link.setDistribution(PadAction.PUSH, Distribution.EVEN_SPLIT);
         pad.setPaused(true);
         for (PadAction action : PadAction.values()) {
             // A mode that is the default comes back "right" out of a save that never held it.
             helper.assertTrue(link.redstoneMode(action) != action.startsWith(TransferKind.FLUID),
                     "the rig: " + action + " is set to something other than a fresh pad's mode");
         }
-        helper.assertTrue(link.priority() == -5 && link.keepAmount() > 0 && link.delayTicks() == 40,
+        helper.assertTrue(link.priority() == -5 && link.keep(PadAction.IN) == 3_000 && link.keep(PadAction.OUT) == 5_000 && link.delayTicks() == 40,
                 "the rig: the link took its numbers");
 
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -228,13 +265,15 @@ public final class PadLifecycleTests {
         PadChannel again = back.link(5, TransferKind.FLUID);
         helper.assertTrue(again.insertEnabled() && again.extractEnabled() && again.pushEnabled(), "IN, EX and PU");
         helper.assertValueEqual(again.priority(), -5, "priority");
-        helper.assertValueEqual(again.keepAmount(), link.keepAmount(), "keep");
+        helper.assertValueEqual(again.keep(PadAction.IN), 3_000, "what In fills to");
+        helper.assertValueEqual(again.keep(PadAction.OUT), 5_000, "what Out leaves");
         helper.assertValueEqual(again.amount(), link.amount(), "amount");
         helper.assertValueEqual(again.delayTicks(), 40, "delay");
         helper.assertValueEqual(again.redstoneMode(PadAction.IN), RedstoneMode.WITHOUT_SIGNAL, "In's redstone mode");
         helper.assertValueEqual(again.redstoneMode(PadAction.OUT), RedstoneMode.WITHOUT_SIGNAL, "Out's redstone mode");
         helper.assertValueEqual(again.redstoneMode(PadAction.PUSH), RedstoneMode.WITHOUT_SIGNAL, "Push's redstone mode");
-        helper.assertValueEqual(again.distribution(), Distribution.ROUND_ROBIN, "its spread");
+        helper.assertValueEqual(again.distribution(PadAction.OUT), Distribution.ROUND_ROBIN, "Out's spread");
+        helper.assertValueEqual(again.distribution(PadAction.PUSH), Distribution.EVEN_SPLIT, "Push's spread");
         helper.assertValueEqual(back.networkId(), pad.networkId(), "its network");
         helper.assertValueEqual(back.placer(), pad.placer(), "who placed it");
         helper.assertTrue(back.paused(), "that it is paused");

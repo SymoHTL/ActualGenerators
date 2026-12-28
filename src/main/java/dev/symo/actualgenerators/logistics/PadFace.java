@@ -677,7 +677,7 @@ public class PadFace {
     public ItemStack pushItems(ItemStack stack, boolean simulate) {
         int went = (int) pushOverChannels(TransferKind.ITEM, stack.getCount(), simulate, (channel, link, receivers, left, ledger) -> {
             ItemStack pushed = left == stack.getCount() ? stack : stack.copyWithCount((int) left);
-            ItemStack rest = LinkTransfer.pushItems(link, link.distribution(), pushed, receivers, channel, simulate, ledger);
+            ItemStack rest = LinkTransfer.pushItems(link, link.distribution(PadAction.PUSH), pushed, receivers, channel, simulate, ledger);
             int sent = (int) left - rest.getCount();
             if (ledger != null) {
                 ledger.sent(link, stack, sent);
@@ -734,7 +734,7 @@ public class PadFace {
     /** @return how much of the pushed fluid went somewhere, in millibuckets */
     public int pushFluid(FluidStack fluid, IFluidHandler.FluidAction action) {
         return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, ledger) -> {
-            int sent = LinkTransfer.pushFluid(link, link.distribution(), fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
+            int sent = LinkTransfer.pushFluid(link, link.distribution(PadAction.PUSH), fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
             if (ledger != null) {
                 ledger.sent(link, fluid, sent);
             }
@@ -745,7 +745,7 @@ public class PadFace {
     /** @return how much of the pushed chemical went somewhere, in millibuckets */
     public long pushChemical(ResourceLocation chemical, long amount, boolean simulate) {
         return pushOverChannels(TransferKind.CHEMICAL, amount, simulate, (channel, link, receivers, left, ledger) -> {
-            long sent = LinkTransfer.pushChemical(link, link.distribution(), chemical, left, receivers, channel, simulate, ledger);
+            long sent = LinkTransfer.pushChemical(link, link.distribution(PadAction.PUSH), chemical, left, receivers, channel, simulate, ledger);
             if (ledger != null) {
                 ledger.sent(link, chemical, sent);
             }
@@ -759,7 +759,7 @@ public class PadFace {
             if (ledger != null) {
                 ledger.energyLeaves();
             }
-            int sent = LinkTransfer.pushEnergy(link.distribution(), (int) left, receivers, simulate, ledger);
+            int sent = LinkTransfer.pushEnergy(link.distribution(PadAction.PUSH), (int) left, receivers, simulate, ledger);
             if (ledger != null) {
                 ledger.energySent(link, sent);
             }
@@ -840,7 +840,7 @@ public class PadFace {
     /** A comparator's arithmetic over what the link's filter lets through: full at the link's number, one at the first. */
     private int stockLevel(int channel, PadChannel link) {
         ItemStack filter = link.filter();
-        int full = link.keepAmount();
+        int full = link.keep(PadAction.OUT);
         SystemViews system = system();
         long count = 0;
         if (system != null && FilterItem.contents(filter).namesItemsForOut() && !isEverybodys()) {

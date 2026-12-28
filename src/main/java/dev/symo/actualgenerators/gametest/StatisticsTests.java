@@ -589,9 +589,12 @@ public final class StatisticsTests {
         sender(helper, network, new BlockPos(9, 1, 1), 1).setItem(0, IRON.copyWithCount(3));
         pad(helper, new BlockPos(9, 1, 1)).link(1, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
         wanted.put(new BlockPos(9, 1, 1), StandingPads.Why.REDSTONE);
-        // Nothing to send, nobody to send to, nobody who sends, a channel that is not for items.
+        // Nothing to send, or no more than it leaves there, nobody to send to, nobody who sends, a channel that is not for items.
         sender(helper, network, new BlockPos(1, 1, 4), 2);
         wanted.put(new BlockPos(1, 1, 4), StandingPads.Why.EMPTY);
+        sender(helper, network, new BlockPos(5, 1, 7), 2).setItem(0, IRON.copyWithCount(3));
+        pad(helper, new BlockPos(5, 1, 7)).link(2, TransferKind.ITEM).setKeep(PadAction.OUT, 3);
+        wanted.put(new BlockPos(5, 1, 7), StandingPads.Why.EMPTY);
         receiver(helper, network, new BlockPos(3, 1, 4), 2);
         wanted.put(new BlockPos(3, 1, 4), StandingPads.Why.WAITING);
         sender(helper, network, new BlockPos(5, 1, 4), 3).setItem(0, IRON.copyWithCount(3));
@@ -825,7 +828,7 @@ public final class StatisticsTests {
                 NetworkLedger into = counted == 0 ? null : ledger;
                 long start = System.nanoTime();
                 for (int send = 0; send < 500; send++) {
-                    if (LinkTransfer.moveItems(out, out.distribution(), source, receivers, ITEMS, 4, into) != 4) {
+                    if (LinkTransfer.moveItems(out, out.distribution(PadAction.OUT), source, receivers, ITEMS, 4, into) != 4) {
                         throw new GameTestAssertException("the rig: a send of four moves four");
                     }
                     to.setItem(0, ItemStack.EMPTY);

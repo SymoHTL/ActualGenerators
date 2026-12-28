@@ -42,7 +42,6 @@ import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
@@ -2696,7 +2695,7 @@ public final class MachineFrameworkTests {
                             cycles, wrong);
                 }
                 presses += walkCycle(name + ", spread on the " + kind + " tab", "pad spread", Distribution.values().length,
-                        () -> menu.face().link(menu.activeChannel(), kind).distribution(),
+                        () -> menu.face().link(menu.activeChannel(), kind).distribution(PadAction.OUT),
                         back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(back)),
                         cycles, wrong);
             }

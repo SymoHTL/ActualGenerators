@@ -181,14 +181,14 @@ public final class PadChemicalTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     send(helper, TransferKind.CHEMICAL);
-                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setKeep(4_000);
-                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setKeep(2_000);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setKeep(PadAction.OUT, 4_000);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setKeep(PadAction.IN, 2_000);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(tank.amountOf(GAS), 2_000L, "the receiver fills to the two buckets it keeps"))
                 .thenIdle(60)
                 .thenExecute(() -> {
                     helper.assertValueEqual(tank.amountOf(GAS), 2_000L, "and no further");
-                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setKeep(0);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setKeep(PadAction.IN, 0);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(machine.amountOf(GAS), 4_000L, "the sender gives down to the four it keeps"))
                 .thenIdle(60)

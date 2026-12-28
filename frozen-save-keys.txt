@@ -209,6 +209,7 @@ key PadChannel Delay
 key PadChannel Extract
 key PadChannel Insert
 key PadChannel Keep
+key PadChannel KeepOut
 key PadChannel Keeps
 key PadChannel Kind
 key PadChannel Priority
@@ -218,6 +219,7 @@ key PadChannel RedstoneOut
 key PadChannel RedstonePush
 key PadChannel Source
 key PadChannel Spread
+key PadChannel SpreadPush
 key PadFace Channels
 key PadFace Face
 key PadFace Filters

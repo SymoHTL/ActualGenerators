@@ -1351,7 +1351,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     /** How the open link spreads what it sends. */
     public Distribution spread() {
         PadChannel link = link();
-        return link == null ? Distribution.NEAREST_FIRST : link.distribution();
+        return link == null ? Distribution.NEAREST_FIRST : link.distribution(PadAction.OUT);
     }
 
     /** The redstone mode one of In, Out and Push listens to on the open link. */
@@ -1397,7 +1397,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             return 0;
         }
         return switch (field) {
-            case FIELD_KEEP -> link.keepAmount();
+            case FIELD_KEEP -> link.keep(PadAction.IN);
             case FIELD_AMOUNT -> link.amount();
             case FIELD_PRIORITY -> link.priority();
             case FIELD_DELAY -> link.delayTicks();
@@ -1444,7 +1444,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
         PadChannel link = face.link(activeChannel(), tab);
         return switch (field) {
-            case FIELD_KEEP -> up ? link.keepAmount() < PadChannel.ceilingFor(tab) : link.keepAmount() > 0;
+            case FIELD_KEEP -> up ? link.keep(PadAction.IN) < PadChannel.ceilingFor(tab) : link.keep(PadAction.IN) > 0;
             case FIELD_AMOUNT -> up
                     ? link.amount() < face.amountCeiling(tab, link.delayTicks())
                     : link.amount() > PadChannel.unitFor(tab);
@@ -1833,7 +1833,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                 return false;
             }
             // The pad's own, like the rest of the link: set before the pad is on any network too.
-            Distribution now = link.distribution();
+            Distribution now = link.distribution(PadAction.OUT);
             link.setDistribution(id == BUTTON_SPREAD_BACK ? now.previous() : now.next());
             return true;
         }
@@ -1910,7 +1910,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         PadChannel link = face.link(channel, tab);
         int unit = PadChannel.unitFor(tab);
         switch (field) {
-            case FIELD_KEEP -> link.nudgeKeep(step * unit);
+            case FIELD_KEEP -> link.setKeep((long) link.keep(PadAction.IN) + step * unit);
             case FIELD_AMOUNT -> link.nudgeAmount(step * unit);
             case FIELD_PRIORITY -> link.nudgePriority(step);
             case FIELD_DELAY -> link.nudgeDelay(step);

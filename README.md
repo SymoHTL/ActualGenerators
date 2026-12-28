@@ -375,13 +375,13 @@ you: a pad does nothing until you press In or Out on a kind, and that one click
 also switches the kind on for the channel if nobody had (the lamp on each tab
 says whether the channel carries it, for the whole network). A pad can be set up completely before it is on any
 network; the first network it joins takes what its channels carry. Per link,
-four quiet numbers: priority (steps both ways, goes negative), keep-N (a
-receiver stops filling at N, a sender leaves N behind), amount (what one send
+four quiet numbers: priority (steps both ways, goes negative), keep-N (In
+stops filling at its N, Out leaves its own N behind), amount (what one send
 carries) and delay (ticks between sends) — the rate under them is amount over
 delay, per tick, and both follow the pad's tier until you set them. Every number is typeable, sums and
 suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). The spread is per link
-too and the sending pad's own, so two pads sending on one channel can each
-spread their own way. Priority decides before the spread, whichever it is: the
+too and the sending pad's own, one for Out and one for Push, so two pads sending on one
+channel can each spread their own way. Priority decides before the spread, whichever it is: the
 receivers of the highest priority are served first, and a lower one gets only
 what they have no room for. In, Out and Push each have a redstone mode of their own
 (on a fresh pad Out needs a signal, In and Push ignore it), and
