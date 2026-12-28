@@ -199,8 +199,9 @@ public final class BenchStationTests {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         List<ShowroomFrames.Stop> stops = List.of(new ShowroomFrames.Stop("gate", 10, 70, 10, 0, 30),
                 new ShowroomFrames.Stop("farm", 20, 70, 10, 180, 30), new ShowroomFrames.Stop("tap", 30, 70, 10, 0, 20));
+        int[] through = new int[1];
         ShowroomFrames.everywhere(player, stops, (who, name) -> stops.stream().filter(stop -> stop.name().equals(name))
-                .forEach(stop -> who.moveTo(stop.x(), stop.y(), stop.z(), stop.yaw(), stop.pitch())));
+                .forEach(stop -> who.moveTo(stop.x(), stop.y(), stop.z(), stop.yaw(), stop.pitch())), () -> through[0]++);
         List<String> rows = new ArrayList<>();
         int at = 0;
         for (int tick = 0; tick < 3 * (ShowroomFrames.SETTLE + ShowroomFrames.MEASURE) + 10; tick++, at++) {
@@ -219,6 +220,7 @@ public final class BenchStationTests {
             }
         }
         helper.assertTrue(rows.size() == 3, "rows of three places: " + rows);
+        helper.assertValueEqual(through[0], 1, "how often it says that every place is through");
         helper.assertTrue(rows.get(0).startsWith("[showroom] frames at=gate fps=476 frame_ms mean=2.10 worst1pct=12.00 max=12.00 render_ms mean=1.00 window=2560x1440 chunks=12"),
                 "the frames of a place one stood still at: " + rows.get(0));
         helper.assertValueEqual(rows.get(1), "[showroom] frames at=farm NOT_RUN you moved or turned", "the row of a place one turned away at");

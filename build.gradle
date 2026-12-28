@@ -48,8 +48,10 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // world with another mod's blocks in it is never opened without that mod.
 // `./gradlew runClient -Pshowroom` is that client opening the showroom (bench/Showroom): a normal
 // world of its own, made the first time, with every machine of the mod standing in it, set up and
-// running, laid new on every launch. It brings `-Pcompat` with it.
+// running, laid new on every launch. It brings `-Pcompat` with it. `-Pshowroom=frames` measures the
+// frames at every place of it by itself (bench/ShowroomFrames) and closes the client.
 def showroom = providers.gradleProperty('showroom').isPresent()
+def showroomFrames = providers.gradleProperty('showroom').getOrElse('') == 'frames'
 def compat = providers.gradleProperty('compat').isPresent() || showroom
 // `-Pnosodium` leaves Sodium, ImmediatelyFast and EntityCulling (client_mods) off that client: the
 // game's own renderer, for a comparison, or if one of them ever keeps the client from starting.
@@ -104,6 +106,9 @@ neoForge {
             if (showroom && !bench) {
                 // bench/Showroom and bench/ShowroomClient do nothing without this.
                 systemProperty 'actualgenerators.showroom', 'true'
+                if (showroomFrames) {
+                    systemProperty 'actualgenerators.showroom.frames', 'true'
+                }
             }
             if (bench) {
                 gameDirectory = file('run/bench-client')
@@ -1436,7 +1441,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 // 'localRuntime' deps are present when running the game but are not published as dependencies.
 configurations {
-    // The mods that draw the world, on the dev client's classpath and on nothing else's.
+    // The mods that draw the world: laid into the dev client's mods folder (layClientMods), on no classpath.
     clientMods
     runtimeClasspath.extendsFrom localRuntime
 }
@@ -1501,7 +1506,7 @@ dependencies {
     }
 }
 
-if (compat && !bench && !nosodium) {
+if (compat && !bench) {
     dependencies {
         project.client_mods.split(',').each { clientMods "maven.modrinth:${it.trim()}" }
     }
@@ -1510,15 +1515,31 @@ if (compat && !bench && !nosodium) {
     def built = project.neo_version.tokenize('.')*.toInteger()
     def asked = project.client_mods_neo.tokenize('.')*.toInteger()
     def tooOld = (0..2).findResult { built[it] == asked[it] ? null : built[it] < asked[it] } ?: false
-    def line = "client_mods are left off: they ask for NeoForge ${project.client_mods_neo}, this run is ${project.neo_version}" +
+    def line = nosodium ? "client_mods are left off: -Pnosodium." :
+            "client_mods are left off: they ask for NeoForge ${project.client_mods_neo}, this run is ${project.neo_version}" +
             " (the flags: knowledge/pack-compat-run.md). Its frames compare with no pack's."
-    tasks.named('runClient') {
-        if (tooOld) {
-            doFirst { println line }
-        } else {
-            classpathProvider.from(configurations.clientMods)
+    // Into the mods folder, where a launcher puts them, and never on the classpath: Sodium's jar is a small one with
+    // the mod inside it, and from the classpath the loader took the outer jar for the mod and dropped the inner one.
+    // The loader's table named Sodium, and the game's own renderer drew. Sodium draws from the
+    // folder and not from the classpath: both read off the loaded LevelRenderer, knowledge/showroom-frames.md.
+    def layClientMods = tasks.register('layClientMods') {
+        def folder = layout.projectDirectory.dir('run/compat-client/mods').asFile
+        def jars = nosodium || tooOld ? files() : files(configurations.clientMods)
+        inputs.files(jars)
+        outputs.upToDateWhen { false }
+        doLast {
+            folder.mkdirs()
+            // Only what an earlier launch laid is taken away: a jar somebody put there by hand stays.
+            def laid = new File(folder, 'laid-by-gradle.txt')
+            if (laid.exists()) {
+                laid.readLines().findAll { it }.each { new File(folder, it).delete() }
+            }
+            jars.each { jar -> java.nio.file.Files.copy(jar.toPath(), new File(folder, jar.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+            laid.text = jars.collect { it.name }.join('\n')
+            println jars.isEmpty() ? line : "client_mods in the mods folder: ${jars.collect { it.name }.join(', ')}"
         }
     }
+    tasks.named('runClient') { dependsOn layClientMods }
 }
 
 // Expands the properties below into everything under src/main/templates.

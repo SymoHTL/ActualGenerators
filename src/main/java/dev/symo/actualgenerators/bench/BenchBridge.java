@@ -30,6 +30,8 @@ public final class BenchBridge {
     static volatile @Nullable BenchStations.Hologram hologram;
     /** The client's answer: whether the preview of that controller is switched on. */
     static volatile boolean hologramShown;
+    /** Whether Sodium draws the world, set by the client as it starts: seen in the game's renderer, not read off the mod list. */
+    static volatile boolean sodiumDraws;
 
     private static final Object LOCK = new Object();
     private static boolean open;
