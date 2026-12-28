@@ -550,9 +550,12 @@ public final class StatisticsTests {
                         helper.assertTrue(ItemHandlerHelper.insertItem(in, new ItemStack(Items.IRON_BLOCK, 2), simulate).isEmpty(), "the rig: iron goes in");
                     }
                     helper.assertTrue(ItemHandlerHelper.insertItem(in, GOLD.copyWithCount(5), false).isEmpty(), "the rig: gold goes in");
-                    for (boolean simulate : new boolean[] {true, false}) {
-                        helper.assertValueEqual(out.extractItem(slotOf(out, Items.IRON_NUGGET), 4, simulate).getCount(), 4, "the rig: nuggets out");
-                        helper.assertValueEqual(out.extractItem(slotOf(out, Items.IRON_INGOT), 3, simulate).getCount(), 3, "the rig: ingots out");
+                    for (Item form : List.of(Items.IRON_NUGGET, Items.IRON_INGOT)) {
+                        rig.hatch(rig.floor()).filter().setStackInSlot(0, StoreRigs.only(form));
+                        int some = form == Items.IRON_NUGGET ? 4 : 3;
+                        for (boolean simulate : new boolean[] {true, false}) {
+                            helper.assertValueEqual(out.extractItem(slotOf(out, form), some, simulate).getCount(), some, "the rig: " + form + " out");
+                        }
                     }
                     depot.counting().watch(helper.getLevel().getGameTime() + Ledger.SECOND);
                     helper.assertValueEqual(byThing(ledger, Subject.ITEMS_IN, name), came, "what came in");

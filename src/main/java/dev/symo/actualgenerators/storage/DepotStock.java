@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.StoreItems;
 import dev.symo.actualgenerators.stats.Book;
@@ -18,14 +19,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
  * Every Crate of a Depot as one inventory: what its hatches, its front and its window work on.
  *
- * <p>A slot for every form of every kind that is in it, which takes and gives that one item, and
- * one empty slot at the end for a kind that is not there yet, while a Crate is empty. A kind fills
- * the Crates it has before it takes another, and gives from the last one first.
  *
  * <p>The table is written once, by a walk over the inside, and kept along from then on: every
  * change goes through here. It is thrown away when a Crate comes or goes (or its chunk does), and
@@ -71,9 +70,6 @@ public final class DepotStock implements StoreItems {
         }
     }
 
-    private record Slot(Holding holding, int form) {
-    }
-
     private final Consumer<Consumer<CrateBlockEntity>> inside;
     private final LongSupplier chunksThere;
     private final Supplier<@Nullable Level> level;
@@ -83,7 +79,10 @@ public final class DepotStock implements StoreItems {
     private @Nullable Object recipes;
     private final Map<ItemFamily, Holding> holdings = new LinkedHashMap<>();
     private final List<CrateBlockEntity> empties = new ArrayList<>();
-    private final List<Slot> slots = new ArrayList<>();
+    private final List<Holding> slots = new ArrayList<>();
+    /** Whether a kind is there in more than one form: the last slot takes those that no slot shows. */
+    @NotSaved("laid with the slots")
+    private boolean otherForms;
     @NotSaved("counted again by the first look at the inside")
     private int crates;
     @NotSaved("counted again by the first look at the inside")
@@ -159,13 +158,13 @@ public final class DepotStock implements StoreItems {
     private void laySlots() {
         ranOutAt = -1;
         slots.clear();
-        holdings.values().forEach(this::laySlots);
+        otherForms = false;
+        holdings.values().forEach(this::laySlot);
     }
 
-    private void laySlots(Holding holding) {
-        for (int slot = 0; slot < holding.family.forms().size(); slot++) {
-            slots.add(new Slot(holding, holding.family.formAt(slot)));
-        }
+    private void laySlot(Holding holding) {
+        slots.add(holding);
+        otherForms |= holding.family.forms().size() > 1;
     }
 
     // ------------------------------------------------------------------ what the window and a hatch ask
@@ -235,7 +234,7 @@ public final class DepotStock implements StoreItems {
                 if (holding == null) {
                     holding = new Holding(family);
                     holdings.put(family, holding);
-                    laySlots(holding);
+                    laySlot(holding);
                 }
                 holding.crates.add(crate);
             }
@@ -310,30 +309,51 @@ public final class DepotStock implements StoreItems {
 
     // ------------------------------------------------------------------ as slots
 
-    private @Nullable Slot slot(int slot) {
+    /** A door that asks for nothing special: every kind in the form people work with. */
+    private static final Predicate<ItemStack> ANY = stack -> true;
+
+    private @Nullable Holding slot(int slot) {
         return look() && slot >= 0 && slot < slots.size() ? slots.get(slot) : null;
+    }
+
+    /** The one form of a kind that shows at a door: see {@link StoreItems#getStackInSlot(int, Predicate)}. */
+    private static int formAt(Holding holding, Predicate<ItemStack> lets) {
+        List<ItemStack> forms = holding.family.forms();
+        for (int place = 0; place < forms.size(); place++) {
+            int form = holding.family.formAt(place);
+            if (lets.test(forms.get(form))) {
+                return form;
+            }
+        }
+        return -1;
     }
 
     @Override
     public int getSlots() {
-        return look() ? slots.size() + (empties.isEmpty() ? 0 : 1) : 0;
+        return look() ? slots.size() + (empties.isEmpty() && !otherForms ? 0 : 1) : 0;
     }
 
     @Override
     public ItemStack getStackInSlot(int slot) {
-        Slot at = slot(slot);
-        if (at == null) {
+        return getStackInSlot(slot, ANY);
+    }
+
+    @Override
+    public ItemStack getStackInSlot(int slot, Predicate<ItemStack> lets) {
+        Holding at = slot(slot);
+        int form = at == null ? -1 : formAt(at, lets);
+        if (form < 0) {
             return ItemStack.EMPTY;
         }
-        int count = (int) Math.min(Integer.MAX_VALUE, at.holding.count / at.holding.family.unit(at.form));
+        int count = (int) Math.min(Integer.MAX_VALUE, at.count / at.family.unit(form));
         if (count <= 0) {
             return ItemStack.EMPTY;
         }
         // The same stack until the number changes: a store asked every tick makes none anew.
-        ItemStack shown = at.holding.shown[at.form];
+        ItemStack shown = at.shown[form];
         if (shown == null || shown.getCount() != count) {
-            shown = at.holding.family.forms().get(at.form).copyWithCount(count);
-            at.holding.shown[at.form] = shown;
+            shown = at.family.forms().get(form).copyWithCount(count);
+            at.shown[form] = shown;
         }
         return shown;
     }
@@ -349,34 +369,52 @@ public final class DepotStock implements StoreItems {
 
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        Slot at = slot(slot);
+        return extractItem(slot, amount, simulate, ANY);
+    }
+
+    @Override
+    public ItemStack extractItem(int slot, int amount, boolean simulate, Predicate<ItemStack> lets) {
+        Holding at = slot(slot);
+        int form = at == null ? -1 : formAt(at, lets);
+        if (form < 0) {
+            return ItemStack.EMPTY;
+        }
         // A stack at a time, as every inventory gives: what asks may put it into a slot as it is.
-        int taken = at == null ? 0
-                : extract(at.holding, at.form, Math.min(amount, at.holding.family.forms().get(at.form).getMaxStackSize()), simulate);
-        return taken == 0 ? ItemStack.EMPTY : at.holding.family.forms().get(at.form).copyWithCount(taken);
+        ItemStack one = at.family.forms().get(form);
+        int taken = extract(at, form, Math.min(amount, one.getMaxStackSize()), simulate);
+        return taken == 0 ? ItemStack.EMPTY : one.copyWithCount(taken);
     }
 
     @Override
     public int getSlotLimit(int slot) {
-        Slot at = slot(slot);
-        if (at == null) {
-            return dev.symo.actualgenerators.config.ServerConfig.valueOr(dev.symo.actualgenerators.config.ServerConfig.CRATE_ITEMS, 65_536);
-        }
-        long each = CrateBlockEntity.capacityFor(at.holding.family) / at.holding.family.unit(at.form);
-        return (int) Math.min(Integer.MAX_VALUE, each * (at.holding.crates.size() + empties.size()));
+        return getSlotLimit(slot, ANY);
     }
 
-    /** A kind goes into its own slot; the empty one at the end takes only what is not there yet. */
+    @Override
+    public int getSlotLimit(int slot, Predicate<ItemStack> lets) {
+        Holding at = slot(slot);
+        int form = at == null ? -1 : formAt(at, lets);
+        if (form < 0) {
+            return ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536);
+        }
+        long each = CrateBlockEntity.capacityFor(at.family) / at.family.unit(form);
+        return (int) Math.min(Integer.MAX_VALUE, each * (at.crates.size() + empties.size()));
+    }
+
+    /** A kind's own slot takes the form it shows; the empty one at the end its other forms, and what is not there yet. */
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
         if (stack.isEmpty() || !look()) {
             return false;
         }
-        Slot at = slot(slot);
+        Holding at = slot(slot);
         if (at != null) {
-            return ItemStack.isSameItemSameComponents(at.holding.family.forms().get(at.form), stack);
+            return ItemStack.isSameItemSameComponents(at.family.forms().get(at.family.main()), stack);
         }
-        return slot == slots.size() && !empties.isEmpty()
-                && !holdings.containsKey(ItemFamily.of((ServerLevel) level.get(), stack));
+        if (slot != slots.size()) {
+            return false;
+        }
+        ItemFamily family = ItemFamily.of((ServerLevel) level.get(), stack);
+        return holdings.containsKey(family) ? family.formOf(stack) != family.main() : !empties.isEmpty();
     }
 }

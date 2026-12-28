@@ -82,10 +82,12 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** The Stratum Tank, the Flux Vault and the Depot, and the rack and the Crate that go inside. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -354,8 +356,9 @@ public class StoreTests {
         helper.assertTrue(pipe != null && ItemHandlerHelper.insertItem(pipe, new ItemStack(Items.IRON_BLOCK, 10), false).isEmpty(),
                 "a pipe puts ten blocks in");
         helper.assertValueEqual(crate.count(), 40L * 9 + 10L * 81, "nuggets' worth of iron in it");
-        helper.assertTrue(pipe.getStackInSlot(0).is(Items.IRON_INGOT), "a hopper that takes the first thing it sees gets ingots, but slot 0 shows "
-                + pipe.getStackInSlot(0));
+        helper.assertValueEqual(seen(pipe), Map.of(Items.IRON_INGOT, 130), "what a pipe sees in it: the iron once, as ingots");
+        helper.assertValueEqual(taken(pipe, Items.IRON_INGOT, 1), 1, "ingots a pipe takes");
+        helper.assertTrue(ItemHandlerHelper.insertItemStacked(pipe, new ItemStack(Items.IRON_NUGGET, 9), false).isEmpty(), "nine nuggets go in for it");
         helper.assertTrue(helper.getBlockState(SPOT).getValue(CrateBlock.FILL) > 0, "its window shows something in it");
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         LogicPadTests.rightClick(helper, player, SPOT, true);
@@ -428,7 +431,10 @@ public class StoreTests {
         helper.succeed();
     }
 
-    /** A metal is one amount in a Depot: a block put in comes out as ingots or nuggets, from the hatch too. */
+    /**
+     * A metal is one amount in a Depot, and every door shows it once, as ingots: what counts the slots would else
+     * have the same iron three times. A Filter in the hatch gives another form.
+     */
     @GameTest(template = ARENA)
     public static void aDepotCountsAMetalAsOneAmount(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.depot(helper, CORNER, 5);
@@ -442,22 +448,32 @@ public class StoreTests {
                     helper.assertTrue(ItemHandlerHelper.insertItem(items(helper, rig.crown(), Direction.UP), new ItemStack(Items.IRON_BLOCK, 2), false).isEmpty(),
                             "two blocks of iron go in at the top");
                     IItemHandler out = items(helper, rig.floor(), Direction.EAST);
-                    List<Item> order = new ArrayList<>();
-                    for (int slot = 0; slot < out.getSlots(); slot++) {
-                        Item shown = out.getStackInSlot(slot).getItem();
-                        if (List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK).contains(shown)) {
-                            order.add(shown);
-                        }
-                    }
-                    helper.assertValueEqual(order, List.of(Items.IRON_INGOT, Items.IRON_BLOCK, Items.IRON_NUGGET),
-                            "the forms of one metal as a pipe sees them, first the one that is worked with");
+                    Map<Item, Integer> dirtAndIngots = Map.of(Items.DIRT, 7, Items.IRON_INGOT, 18);
+                    helper.assertValueEqual(seen(out), dirtAndIngots, "what the hatch in the floor shows");
+                    helper.assertValueEqual(seen(items(helper, rig.crown(), Direction.UP)), dirtAndIngots, "what the hatch in the crown shows");
+                    IItemHandler front = items(helper, rig.controllerPos(), Direction.NORTH);
+                    helper.assertValueEqual(seen(front), dirtAndIngots, "what the controller's front shows");
+                    helper.assertTrue(ItemHandlerHelper.insertItemStacked(front, new ItemStack(Items.IRON_BLOCK), false).isEmpty()
+                            && ItemHandlerHelper.insertItem(front, new ItemStack(Items.IRON_NUGGET, 9), false).isEmpty(),
+                            "with no Crate empty another block of iron and nine nuggets go in all the same");
+                    helper.assertTrue(ItemHandlerHelper.insertItem(front, new ItemStack(Items.GOLD_INGOT), true).getCount() == 1, "gold finds no Crate");
+                    helper.assertValueEqual(taken(out, Items.IRON_INGOT, 10), 10, "of the 28 ingots now, taken as ingots");
+                    out(rig, Items.IRON_NUGGET);
+                    helper.assertValueEqual(seen(out), Map.of(Items.IRON_NUGGET, 162), "what the hatch shows with a Filter for nuggets");
+                    helper.assertValueEqual(out.getSlotLimit(1), 65_536 * 9, "how many nuggets it says there is room for");
                     helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 5), 5, "nuggets out at the foot");
-                    helper.assertValueEqual(taken(out, Items.IRON_INGOT, 17), 17, "ingots of the 157 nuggets left");
-                    helper.assertValueEqual(taken(out, Items.IRON_BLOCK, 1), 0, "blocks of the four nuggets left then");
-                    helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 64), 4, "nuggets of them");
+                    out(rig, Items.IRON_BLOCK);
+                    helper.assertValueEqual(seen(out), Map.of(Items.IRON_BLOCK, 1), "what it shows with a Filter for blocks, of 157 nuggets");
+                    helper.assertValueEqual(taken(out, Items.IRON_BLOCK, 64), 1, "blocks out");
+                    out(rig, Items.IRON_NUGGET, Items.IRON_BLOCK, Items.IRON_INGOT);
+                    helper.assertValueEqual(seen(out), Map.of(Items.IRON_INGOT, 8), "what it shows with a Filter for all three, of 76 nuggets");
+                    helper.assertValueEqual(taken(out, Items.DIRT, 1), 0, "dirt out of a hatch whose Filter names iron");
+                    helper.assertValueEqual(taken(out, Items.IRON_INGOT, 64), 8, "ingots out");
+                    helper.assertValueEqual(seen(front), Map.of(Items.DIRT, 7), "what a door shows of four nuggets: less than one ingot is none");
+                    helper.assertValueEqual(total(stock), 4L + 7, "the four are there all the same");
+                    out(rig, Items.IRON_NUGGET);
+                    helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 64), 4, "and come out through a Filter for nuggets");
                     helper.assertValueEqual(stock.emptyCrates(), 1, "Crates with nothing in them again");
-                    rig.hatch(rig.floor()).filter().setStackInSlot(0, StoreRigs.only(new ItemStack(Items.IRON_INGOT)));
-                    helper.assertValueEqual(taken(out, Items.DIRT, 1), 0, "dirt out of a hatch whose Filter names iron ingots");
                     helper.assertTrue(rig.depot().itemsForSide(Direction.EAST) == null, "the controller has no door in its side");
                     helper.assertTrue(ItemHandlerHelper.insertItem(items(helper, rig.controllerPos(), Direction.NORTH), new ItemStack(Items.DIRT), false).isEmpty(),
                             "the controller's front takes dirt");
@@ -1043,6 +1059,23 @@ public class StoreTests {
         return taken;
     }
 
+    /** What somebody who counts every slot, as an AE2 network does, takes to be there. */
+    private static Map<Item, Integer> seen(IItemHandler door) {
+        Map<Item, Integer> seen = new HashMap<>();
+        for (int slot = 0; slot < door.getSlots(); slot++) {
+            ItemStack stack = door.getStackInSlot(slot);
+            if (!stack.isEmpty()) {
+                seen.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+        return seen;
+    }
+
+    /** A Filter into the hatch in the floor that lets out these and nothing else. */
+    private static void out(StoreRigs.Store rig, Item... items) {
+        rig.hatch(rig.floor()).filter().setStackInSlot(0, StoreRigs.only(items));
+    }
+
     private static int shown(IFluidHandler tanks) {
         int shown = 0;
         for (int tank = 0; tank < tanks.getTanks(); tank++) {
@@ -1071,8 +1104,6 @@ public class StoreTests {
     }
 
     /**
-     * What a kind is counted in, and what a hopper gets first, is the item people work with: a mod that packs dirt nine times over
-     * does not make a Crate of dirt one of packed dirt with nothing in it (seen among a pack's mods, 2026-12-28).
      */
     @GameTest(template = PLATFORM)
     public static void aKindIsCountedInTheItemPeopleWorkWith(GameTestHelper helper) {
@@ -1080,9 +1111,18 @@ public class StoreTests {
                 List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL, Items.MYCELIUM, Items.ROOTED_DIRT),
                 List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK),
                 List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
-                List.of(Items.GOLD_NUGGET, Items.CLOCK),
+                List.of(Items.GOLD_NUGGET, Items.SHEARS),
+                List.of(Items.GOLD_NUGGET, Items.GOLD_INGOT),
                 List.of(Items.STICK, Items.DIAMOND, Items.DIAMOND_BLOCK),
-                List.of(Items.COAL, Items.COAL_BLOCK));
+                List.of(Items.COAL, Items.COAL_BLOCK),
+                List.of(Items.RAW_COPPER, Items.RAW_COPPER_BLOCK),
+                List.of(Items.EMERALD, Items.EMERALD_BLOCK),
+                List.of(Items.REDSTONE, Items.REDSTONE_BLOCK),
+                List.of(Items.FLINT, Items.GRAVEL),
+                List.of(Items.LAPIS_LAZULI, Items.NETHERITE_BLOCK));
+        // Nothing takes these apart: another mod wrote its own recipe over the one that did (copper, in the showroom, 2026-12-28).
+        Set<Item> neverApart = Set.of(Items.IRON_INGOT, Items.COPPER_BLOCK, Items.GOLD_INGOT, Items.RAW_COPPER_BLOCK, Items.EMERALD_BLOCK,
+                Items.REDSTONE_BLOCK, Items.GRAVEL, Items.NETHERITE_BLOCK);
         List<RecipeHolder<?>> recipes = new ArrayList<>();
         for (List<Item> chain : chains) {
             for (int step = 1; step < chain.size(); step++) {
@@ -1091,6 +1131,9 @@ public class StoreTests {
                 String name = BuiltInRegistries.ITEM.getKey(large).getPath();
                 recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "packs_" + name), new ShapelessRecipe("", CraftingBookCategory.MISC,
                         new ItemStack(large), NonNullList.withSize(ItemFamily.TO_ONE, Ingredient.of(small)))));
+                if (neverApart.contains(large)) {
+                    continue;
+                }
                 recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "unpacks_" + name), new ShapelessRecipe("", CraftingBookCategory.MISC,
                         new ItemStack(small, ItemFamily.TO_ONE), NonNullList.of(Ingredient.EMPTY, Ingredient.of(large)))));
             }
@@ -1106,9 +1149,12 @@ public class StoreTests {
                 Items.MYCELIUM, List.of(Items.MYCELIUM, Items.ROOTED_DIRT),
                 Items.IRON_INGOT, List.of(Items.IRON_INGOT, Items.IRON_BLOCK, Items.IRON_NUGGET),
                 Items.COPPER_INGOT, List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
-                Items.CLOCK, List.of(Items.CLOCK, Items.GOLD_NUGGET),
+                Items.SHEARS, List.of(Items.SHEARS, Items.GOLD_NUGGET),
                 Items.DIAMOND, List.of(Items.DIAMOND, Items.DIAMOND_BLOCK, Items.STICK),
-                Items.COAL, List.of(Items.COAL, Items.COAL_BLOCK)), "what each kind is counted in, and its forms as a door shows them");
+                Items.COAL, List.of(Items.COAL, Items.COAL_BLOCK),
+                Items.RAW_COPPER, List.of(Items.RAW_COPPER, Items.RAW_COPPER_BLOCK),
+                Items.EMERALD, List.of(Items.EMERALD, Items.EMERALD_BLOCK),
+                Items.REDSTONE, List.of(Items.REDSTONE, Items.REDSTONE_BLOCK)), "what each kind is counted in, and its forms as a window shows them");
         helper.succeed();
     }
 

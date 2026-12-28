@@ -319,7 +319,8 @@ tick.
   - The **Stratum Tank** keeps up to eight fluids in layers you see through its glass, the heaviest at
     the bottom, 256 to 87,808 buckets. Every hatch reaches every layer.
   - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate. An ingot, its block and its
-    nuggets are one kind: blocks go in, nuggets come out. A Crate on its own is a drawer.
+    nuggets are one kind: blocks go in, nuggets come out. Pipes and AE2 count it once, as ingots, and a Filter in an
+    output hatch gives blocks or nuggets instead. A Crate on its own is a drawer.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
   for **Flux Crystals**: quantized, stackable energy items that expose the
   *standard* FE item capability. There are five, the Lead, the Nickel, the Silver, the
