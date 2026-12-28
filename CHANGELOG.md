@@ -100,10 +100,12 @@ guide is in English.
 - With Mekanism installed the pads carry its chemicals too: a tab of their own that works like the
   fluids tab, filters with chemicals and their tags, and tubes and ejecting machines that push
   into a pad. Without Mekanism nothing of it shows, and it is not required.
-- Many pads, one setup: pads wearing one label on a network share their settings and their
-  filters. A pad that could not get the label's filter, because you had none to give, is
-  counted by a red banner in every window of the label until it has one, whether the label
-  came by the window, a Config Card or an import.
+- Many pads, one setup: pads wearing one label on a network share their settings, their filters and
+  their tier upgrade. Put an upgrade into one and every loaded pad of the label takes its own out of
+  your inventory; take it out and all of them come back to you. A pad there was no filter or upgrade
+  for keeps what it has and is counted by a red banner in every window of the label. A label is
+  deleted from the list in the pad's window with two clicks; its pads keep their settings, filters
+  and upgrades.
 - One pad on many machines: a Config Card that holds a pad, used on the first and the last machine of
   a row, a wall or a hall, opens a window that puts the pad on every machine of a kind between them,
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory

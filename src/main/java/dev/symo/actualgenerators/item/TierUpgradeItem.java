@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
@@ -39,8 +40,10 @@ import java.util.List;
  * shown a tick like mB and FE). The numbers are config, read through {@link MachineTier}.
  *
  * <p>Crouch and use it on the block, the way the other upgrades go in: a higher tier swaps in and
- * hands the fitted one back, a lower or equal one is refused. Generators refuse every tier, since
- * they have no fuel to trade for the speed and a free multiplier on FE is not a tier, it is a bug.
+ * hands the fitted one back, a lower or equal one is refused. Every pad wearing the same label gets
+ * the same, out of the player's inventory ({@link LinkNetworkManager#publishTier}). Generators refuse
+ * every tier, since they have no fuel to trade for the speed and a free multiplier on FE is not a tier,
+ * it is a bug.
  */
 public class TierUpgradeItem extends Item {
     private final MachineTier tier;
@@ -124,8 +127,16 @@ public class TierUpgradeItem extends Item {
         // broadcast, as it does for what a pasted card gives back.
         PadSnapshot.giveBack(player, old);
         level.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.5F, 1.6F);
-        // Into this pad and no other: a label hands on settings, never an upgrade.
-        player.displayClientMessage(Component.translatable("item.actualgenerators.tier_upgrade.installed", tier.displayName()), true);
+        int without = 0;
+        if (target.pad() != null) {
+            // The other pads wearing its label get the same, now that this one has it and the hand is a tier short.
+            LinkNetworkManager manager = LinkNetworkManager.get(serverPlayer.serverLevel().getServer());
+            manager.publishTier(target.pad(), player);
+            without = manager.padsOfAnotherTier(target.pad());
+        }
+        player.displayClientMessage(without == 0
+                ? Component.translatable("item.actualgenerators.tier_upgrade.installed", tier.displayName())
+                : Component.translatable(Counted.key("item.actualgenerators.tier_upgrade.installed.label", without), tier.displayName(), Numbers.sent(without)), true);
         return InteractionResult.CONSUME;
     }
 

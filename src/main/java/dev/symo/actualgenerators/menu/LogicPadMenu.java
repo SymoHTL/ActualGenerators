@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.AfarPadPayload;
@@ -59,6 +60,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -109,7 +111,11 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public static final int DATA_SIGNAL = DATA_MISSING_FILTERS + 1;
     /** What the server answered to the last press, while it is said: a {@link WindowAnswer}. */
     public static final int DATA_ANSWER = DATA_SIGNAL + 1;
-    public static final int DATA_SIZE = DATA_ANSWER + 1;
+    /** How many pads with this pad's label have another tier than the label. */
+    public static final int DATA_OTHER_TIERS = DATA_ANSWER + 1;
+    /** The tier the pad's label stands for, one up; 0 where it says nothing of one. */
+    public static final int DATA_LABEL_TIER = DATA_OTHER_TIERS + 1;
+    public static final int DATA_SIZE = DATA_LABEL_TIER + 1;
 
     public static final int BUTTON_INSERT = 1;
     public static final int BUTTON_EXTRACT = 2;
@@ -174,6 +180,12 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public static MachineLayout.Box labelRowText(int index) {
         MachineLayout.Box row = labelRow(index);
         return new MachineLayout.Box(row.name() + " text", row.x() + 3, row.y() + 3, row.width() - 6, 8);
+    }
+
+    /** The bin of a row, beside it: the label goes off the network and off every pad that wears it, on the second click. */
+    public static MachineLayout.Box labelBin(int index) {
+        MachineLayout.Box row = labelRow(index);
+        return new MachineLayout.Box(row.name() + " delete", row.x() + row.width() + 1, row.y(), row.height(), row.height());
     }
 
     /** When a picked label is one the network knows: a caption naming it, then the two answers, take its settings or push this pad's onto it. */
@@ -377,20 +389,42 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /** Import is a payload with the clipboard in it, and no button of the menu; it goes by this where it asks first. */
     public static final int PRESS_IMPORT = -11;
+    /** The bin of the first of {@link #labels}, no button of the menu either; the next label's is one less. */
+    public static final int PRESS_DELETE_LABEL = PRESS_IMPORT - 1;
 
-    /** Reset; leaving the network; and an import over a pad that has something set, which overwrites all of it. */
+    /** Where a label's bin asks first, whatever row it stands in while somebody types. */
+    public int binPress(String label) {
+        return PRESS_DELETE_LABEL - labels.indexOf(label);
+    }
+
+    private @Nullable String labelOfBin(int press) {
+        int index = PRESS_DELETE_LABEL - press;
+        return mayDeleteLabels() && index >= 0 && index < labels.size() ? labels.get(index) : null;
+    }
+
+    /** Whether the label box's list has bins: the labels are a network's, and the viewer may use it. */
+    public boolean mayDeleteLabels() {
+        return isLinked() && mayChangeNetwork();
+    }
+
+    /** Reset; leaving the network; a label's bin; and an import over a pad that has something set, which overwrites all of it. */
     @Override
     public boolean asksTwice(int button) {
         return switch (button) {
             case BUTTON_RESET -> true;
             case BUTTON_NETWORK_LEAVE -> isLinked();
             case PRESS_IMPORT -> face() instanceof PadFace face && face.hasAnythingSet();
-            default -> false;
+            default -> labelOfBin(button) != null;
         };
     }
 
     @Override
     public List<Component> askedAgain(int button) {
+        String label = labelOfBin(button);
+        if (label != null) {
+            return List.of(Component.translatable("gui.actualgenerators.link.label.delete.armed", label),
+                    Component.translatable("gui.actualgenerators.link.label.delete.armed.hint"));
+        }
         String key = "gui.actualgenerators.link." + switch (button) {
             case BUTTON_NETWORK_LEAVE -> "network.leave.armed";
             case PRESS_IMPORT -> "import.armed";
@@ -710,6 +744,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
     /** The label's other pads have not been told of the last change yet. */
     private boolean owed;
+    /** The same of the last tier put in or taken out. */
+    private boolean tierOwed;
     /** The tick that was in; they go out in a later one. */
     private int owedSince;
 
@@ -886,6 +922,10 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             owed = false;
             publish();
         }
+        if (tierOwed) {
+            tierOwed = false;
+            publishTier();
+        }
     }
 
     /** What is owed goes out a tick later: the game comes by {@link #broadcastChanges} after every click too, not only once a tick. */
@@ -985,6 +1025,22 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
     }
 
+    /** A label's bin, pressed the second time. */
+    public void deleteLabel(String label) {
+        PadFace face = face();
+        if (face == null || !mayUse(face, viewer)) {
+            return;
+        }
+        String clean = LinkNetworkManager.cleanLabel(label);
+        manager(face).ifPresent(manager -> manager.deleteLabel(face.networkId(), clean, viewer));
+        labelDeleted(clean);
+    }
+
+    /** A label was deleted in this window: its list has it no more. */
+    public void labelDeleted(String label) {
+        labels.remove(label);
+    }
+
     /**
      * What the pad's network calls a channel, empty where nobody named it or the pad is on no
      * network. Live off the network on the server; on the client as the last payload said.
@@ -1056,6 +1112,22 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return data.get(DATA_MISSING_FILTERS);
     }
 
+    /** Pads wearing this pad's label that have another tier than it, counted the same way ({@link LinkNetworkManager#padsOfAnotherTier}). */
+    public int otherTiers() {
+        return data.get(DATA_OTHER_TIERS);
+    }
+
+    /** The tier this pad's label stands for; null where it says nothing of one. */
+    public @Nullable MachineTier labelTier() {
+        int said = data.get(DATA_LABEL_TIER);
+        return said == 0 ? null : MachineTier.byOrdinal(said - 1);
+    }
+
+    /** Whether a tier put into this pad, or taken out, is every other pad's too that wears its label. */
+    public boolean tierIsTheLabels() {
+        return isLinked() && !label().isEmpty();
+    }
+
     /**
      * The label typed or picked in the window. {@code push} says which way the settings go when
      * the network already knows the label; see {@link LinkNetworkManager#relabel}.
@@ -1088,12 +1160,20 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             WindowAnswer.tell(viewer, WindowAnswer.IMPORT_BAD);
             return;
         }
+        UUID network = face.networkId();
         if (snapshot.get().applyTo(face, viewer, true).locked()) {
             WindowAnswer.tell(viewer, WindowAnswer.LOCKED);
             return;
         }
         WindowAnswer.tell(viewer, WindowAnswer.IMPORTED);
         afterChange();
+        MachineTier tier = face.tier();
+        if (tier != MachineTier.NONE && tier == snapshot.get().tier(viewer.registryAccess()) && Objects.equals(network, face.networkId())) {
+            afterTierChange();
+        } else {
+            // The text brought no tier, or brought the pad onto a network whose label has its own.
+            manager(face).ifPresent(manager -> manager.settleTier(face, viewer));
+        }
     }
 
     /**
@@ -1117,6 +1197,24 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             return;
         }
         manager(face).ifPresent(manager -> manager.publish(face, viewer));
+    }
+
+    /** A hand put a tier into the pad or took it out: every pad wearing its label gets the same, as {@link #afterChange} hands on a setting. */
+    private void afterTierChange() {
+        PadFace face = face();
+        if (face != null && !face.label().isEmpty() && viewer instanceof ServerPlayer player && !Costly.allows(player)) {
+            tierOwed = true;
+            owedSince = now();
+            return;
+        }
+        publishTier();
+    }
+
+    private void publishTier() {
+        PadFace face = face();
+        if (face != null && isTheOneOpened(face) && !viewer.level().isClientSide) {
+            manager(face).ifPresent(manager -> manager.publishTier(face, viewer));
+        }
     }
 
     private static LogicPadBlockEntity readPad(Inventory playerInventory, BlockPos pos) {
@@ -1217,7 +1315,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /**
      * An upgrade slot, which the screen draws a hint sprite in so it says what it wants. What goes
-     * in or out is this pad's alone: a label hands on settings, never an upgrade.
+     * in or out is every pad's that wears the label, but the slot says so to nobody: the menu does,
+     * with the click over ({@link LogicPadMenu#clicked}).
      */
     public class UpgradeSlot extends BlockSlot {
         UpgradeSlot(IItemHandler handler, int index, int x, int y) {
@@ -1457,8 +1556,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /** The label box: the banner while the player has not looked at it, else the label or its placeholder. */
     public PadWindowText.Line labelLine(boolean banner) {
-        if (banner && missingFilters() > 0) {
-            return PadWindowText.bannerInHeader(LABEL_TEXT, missingFilters());
+        if (banner && (missingFilters() > 0 || otherTiers() > 0)) {
+            return PadWindowText.bannerInHeader(LABEL_TEXT, missingFilters(), otherTiers());
         }
         return label().isEmpty() ? PadWindowText.labelEmpty(LABEL_TEXT) : PadWindowText.label(LABEL_TEXT, label());
     }
@@ -1747,7 +1846,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             return true;
         }
         if (id == BUTTON_RESET) {
-            // The label comes off with the rest and nothing is published: a blank pad sets up no other.
+            // The label comes off with the rest and nothing is published: a blank pad sets up no other, and lacks nothing of a label.
+            manager(face).ifPresent(manager -> manager.relabel(face, "", false, null));
             for (ItemStack stack : face.blank()) {
                 PadSnapshot.giveBack(player, stack);
             }
@@ -1959,11 +2059,19 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return BlockSlot.movedByAShiftClick(slot, stack, original);
     }
 
-    /** A slot past a stack gives a stack at a time, by a key and by a swap too. */
+    /**
+     * A slot past a stack gives a stack at a time, by a key and by a swap too. A tier that is another one with
+     * the click over goes out to the label's pads then and not before: while the game works a click out, what is
+     * handed to the inventory or taken out of it is written over by what the click still has to put there.
+     */
     @Override
     public void clicked(int slotId, int button, net.minecraft.world.inventory.ClickType clickType, Player player) {
+        MachineTier before = opened == null ? MachineTier.NONE : opened.tier();
         if (!BlockSlot.clickedPastAStack(this, slotId, button, clickType, player)) {
             super.clicked(slotId, button, clickType, player);
+        }
+        if (opened != null && opened.tier() != before && !viewer.level().isClientSide) {
+            afterTierChange();
         }
     }
 
@@ -2012,6 +2120,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                 case DATA_MISSING_FILTERS -> manager == null || face == null ? 0 : manager.padsLackingAFilter(face);
                 case DATA_SIGNAL -> face != null && face.isPowered() ? 1 : 0;
                 case DATA_ANSWER -> answers.now(viewer.getServer());
+                case DATA_OTHER_TIERS -> manager == null ? 0 : manager.padsOfAnotherTier(face);
+                case DATA_LABEL_TIER -> manager != null && manager.labelTier(face) instanceof MachineTier tier ? tier.ordinal() + 1 : 0;
                 default -> {
                     if (index >= DATA_KINDS_BASE && index < DATA_KINDS_BASE + KIND_SLOTS) {
                         yield face == null ? 0 : packedKinds(face, manager, (index - DATA_KINDS_BASE) * CHANNELS_PER_KIND_SLOT);

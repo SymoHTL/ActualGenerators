@@ -169,6 +169,21 @@ public final class PadPressTests {
                     LogicPadMenu.PRESS_IMPORT);
             face(helper, SOURCE_PAD).blank();
         }
+        LinkNetworkManager manager = manager(helper);
+        for (String label : List.of("ores", "ingots", "")) {
+            manager.relabel(face(helper, SOURCE_PAD), label, false, null);
+        }
+        LogicPadMenu listing = window(helper, owner, SOURCE_PAD);
+        asks(wrong, "a pad on a network with two labels", listing, 1 << 9, LogicPadMenu.BUTTON_RESET, LogicPadMenu.BUTTON_NETWORK_LEAVE,
+                LogicPadMenu.PRESS_DELETE_LABEL, LogicPadMenu.PRESS_DELETE_LABEL - 1);
+        listing.labelDeleted("ingots");
+        asks(wrong, "the same with one of them deleted", listing, 1 << 9, LogicPadMenu.BUTTON_RESET, LogicPadMenu.BUTTON_NETWORK_LEAVE,
+                LogicPadMenu.PRESS_DELETE_LABEL);
+        if (listing.binPress("ores") != LogicPadMenu.PRESS_DELETE_LABEL) {
+            wrong.add("the bin of the label that is left asks as " + listing.binPress("ores"));
+        }
+        manager.leave(face(helper, SOURCE_PAD));
+        asks(wrong, "a window with a list of labels whose pad left the network", listing, 1 << 9, LogicPadMenu.BUTTON_RESET);
 
         EnergyInjectorBlockEntity injector = LogicPadTests.injector(helper);
         EnergyInjectorMenu linked = new EnergyInjectorMenu(1, owner.getInventory(), injector);
@@ -176,7 +191,6 @@ public final class PadPressTests {
         manager(helper).leaveInjector(injector);
         asks(wrong, "an injector on none", linked, 1 << 9);
 
-        LinkNetworkManager manager = manager(helper);
         UUID network = manager.create("Asks", helper.getLevel().dimension(), owner);
         manager.join(face(helper, NEAR_PAD), network);
         for (String name : List.of("asks_one", "asks_two")) {
@@ -632,6 +646,7 @@ public final class PadPressTests {
         List<MachineLayout.Box> rows = new ArrayList<>();
         for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
             rows.add(LogicPadMenu.labelRow(row));
+            rows.add(LogicPadMenu.labelBin(row));
         }
         pressable(wrong, "the label's list", rows);
         pressable(wrong, "the label's question", List.of(LogicPadMenu.LABEL_PULL_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON));

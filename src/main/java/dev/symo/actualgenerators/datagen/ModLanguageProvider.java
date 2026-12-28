@@ -137,6 +137,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.tier_upgrade.tooltip.area", "Machine with an area: edges up to %s blocks");
         add("item.actualgenerators.tier_upgrade.hint", "Crouch and use on a machine or pad; a higher tier swaps the fitted one out");
         add("item.actualgenerators.tier_upgrade.installed", "Now %s tier");
+        add("item.actualgenerators.tier_upgrade.installed.label", "Now %s tier \u00b7 %s pads of its label have another");
+        add("item.actualgenerators.tier_upgrade.installed.label.one", "Now %s tier \u00b7 %s pad of its label has another");
         add("item.actualgenerators.tier_upgrade.lower", "Already %s tier or better");
         add("item.actualgenerators.tier_upgrade.refused", "Nothing here takes a tier");
         add(ModItems.IRON_DUST.get(), "Iron Dust");
@@ -1420,7 +1422,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.held.energy", "%s FE");
         add("gui.actualgenerators.link.label", "Label");
         add("gui.actualgenerators.link.label.empty", "Label\u2026");
-        add("gui.actualgenerators.link.label.hint", "Click: type one, or pick one the network knows \u00b7 Same label, same settings");
+        add("gui.actualgenerators.link.label.hint", "Click: type one, or pick one the network knows \u00b7 Same label, same settings and tier");
         add("gui.actualgenerators.link.label.pull", "Take its settings");
         add("gui.actualgenerators.link.label.push", "Push mine to it");
         add("gui.actualgenerators.link.label.exists", "\"%s\" is on this network:");
@@ -1429,6 +1431,20 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.banner.filters", "%s pads: no filter");
         add("gui.actualgenerators.link.label.banner.filters.one", "%s pad: no filter");
         add("gui.actualgenerators.link.label.banner.hint", "No Filter was there to give them \u00b7 Click: dismiss");
+        add("gui.actualgenerators.link.label.banner.tiers", "%s pads: other tier");
+        add("gui.actualgenerators.link.label.banner.tiers.one", "%s pad: other tier");
+        add("gui.actualgenerators.link.label.banner.tiers.short", "%s: other tier");
+        add("gui.actualgenerators.link.label.banner.tiers.bare", "%s: tier");
+        add("gui.actualgenerators.link.label.banner.tiers.tip", "%s pads: another tier than the label (%s)");
+        add("gui.actualgenerators.link.label.banner.tiers.tip.one", "%s pad: another tier than the label (%s)");
+        add("gui.actualgenerators.link.label.banner.tiers.hint", "Change the tier in one of them and all follow \u00b7 Click: dismiss");
+        add("gui.actualgenerators.link.label.banner.both", "Filter + tier");
+        add("gui.actualgenerators.link.label.delete", "Delete \"%s\"");
+        add("gui.actualgenerators.link.label.delete.hint", "Click twice: it comes off every pad");
+        add("gui.actualgenerators.link.label.delete.armed", "Click again to delete \"%s\"");
+        add("gui.actualgenerators.link.label.delete.armed.hint", "It comes off every pad \u00b7 They keep settings, filters and tiers");
+        add("gui.actualgenerators.link.tier.label.in", "Every pad of the label gets one too, out of your inventory");
+        add("gui.actualgenerators.link.tier.label.out", "Taken out, it comes out of every pad of the label, to you");
         add("gui.actualgenerators.link.guide", "Guide: Logic Pads");
         add("gui.actualgenerators.link.guide.hint", "Click: open its page");
         add("gui.actualgenerators.link.export", "Export");

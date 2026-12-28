@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.ClientTag;
@@ -39,7 +41,8 @@ import java.util.UUID;
  * every link's switches and numbers, the contents of every filter in its slots and the upgrades
  * in its three. What the config card carries and what Export puts on the clipboard are all this,
  * and what a label replicates is this without the upgrades ({@link #labelOf}, {@link
- * #applyAsLabel}), so the three can never disagree about what "the settings" are.
+ * #applyAsLabel}), so the three can never disagree about what "the settings" are. The tier a label
+ * stands for is kept beside its settings and moved by itself ({@link LinkNetworkManager#publishTier}).
  *
  * <p>Applying one writes the settings straight in and moves the items it needs, filters and
  * upgrades, out of the player's inventory: a filter slot that is empty gets a blank filter from the
@@ -101,6 +104,9 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /**
+     * The pad's settings as a label keeps them: everything but the upgrades, so no change of a
+     * setting ever moves one. The label's tier is moved by a hand on a tier alone ({@link
+     * LinkNetworkManager#publishTier}).
      */
     public static PadSnapshot labelOf(PadFace face) {
         return of(face, false);
@@ -294,6 +300,11 @@ public record PadSnapshot(CompoundTag tag) {
         return tag.getString(KEY_LABEL);
     }
 
+    /** The tier upgrade these settings name, or none. */
+    public MachineTier tier(HolderLookup.Provider registries) {
+        return TierUpgradeItem.tierOf(upgrades(registries).getOrDefault(PadFace.SLOT_TIER, ItemStack.EMPTY));
+    }
+
     public Optional<UUID> network() {
         if (!tag.contains(KEY_NETWORK, Tag.TAG_STRING)) {
             return Optional.empty();
@@ -341,7 +352,8 @@ public record PadSnapshot(CompoundTag tag) {
 
     /**
      * Writes a label's settings onto a pad wearing it: links and filters as {@link #applyTo} does,
-     * and never an upgrade, whatever this snapshot says of them; the pad stays on its network.
+     * and never an upgrade, whatever this snapshot says of them ({@link LinkNetworkManager#publishTier}
+     * moves those); the pad stays on its network.
      */
     public Applied applyAsLabel(PadFace face, @Nullable Player source) {
         return applyAsLabel(face, source, null);
@@ -545,6 +557,10 @@ public record PadSnapshot(CompoundTag tag) {
                     .filter(contents -> !contents.isBlank())
                     .ifPresent(contents -> filters.put(filterTag.getInt(KEY_SLOT), contents));
         }
+        return new Parts(filters, upgrades(registries));
+    }
+
+    private Map<Integer, ItemStack> upgrades(HolderLookup.Provider registries) {
         Map<Integer, ItemStack> upgrades = new HashMap<>();
         for (Tag entry : tag.getList(KEY_UPGRADES, Tag.TAG_COMPOUND)) {
             CompoundTag upgradeTag = (CompoundTag) entry;
@@ -553,7 +569,7 @@ public record PadSnapshot(CompoundTag tag) {
                 upgrades.put(upgradeTag.getInt(KEY_SLOT), stack);
             }
         }
-        return new Parts(filters, upgrades);
+        return upgrades;
     }
 
     /**

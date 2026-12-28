@@ -8,8 +8,8 @@ navigation:
 # Labels, the card and the clipboard
 
 Three ways to set up many pads at once, one pad's settings at a time. All three carry the pad's
-links on every channel and kind, what its channels carry, its filters, its label and its network.
-The card and the clipboard carry its upgrade too; a label never does.
+links on every channel and kind, what its channels carry, its filters, its upgrade, its label and
+its network.
 
 ## Labels
 
@@ -19,8 +19,7 @@ list narrows as you type, like an address bar.
 
 **Every pad with the same label on the same network has the same settings.** Change anything on
 one of them by hand (a switch, a number, a filter dropped in) and every other pad wearing the
-label takes the change at once; pads whose chunk is not loaded take it when it loads. An upgrade
-is the pad's own: a label puts none in and takes none out.
+label takes the change at once; pads whose chunk is not loaded take it when it loads.
 A pad that takes a label the network already knows asks which way round: **Take its settings**
 makes this pad like the others, **Push mine to it** makes the others like this pad. A label the
 network has not seen yet takes this pad's settings. Empty the box to take the label off; a pad
@@ -39,6 +38,17 @@ filter, and a change made at such a pad leaves the others their filter. Click th
 hide it until the count changes. After a server restart a pad is counted once its chunk has
 loaded, and a pad whose chunk is not loaded when the label's filter is taken out stays counted
 until it loads.
+
+**The [tier upgrade](tiers.md) goes the same way.** Put one into a pad, in its window or crouched and used on
+it, and every other pad with the label gets the same tier out of your inventory; what they had comes back to
+you. Take it out of one and it comes out of all of them, every one of them back to you, at your feet when your
+inventory is full. Is there none left for a pad, it keeps the tier it has, and the banner counts it. So it does
+with a pad whose chunk was not loaded: nobody was there to give it one. Change the tier in any pad of the label
+with enough of them in your inventory and all of them follow.
+
+**To delete a label**, open the list and click the red cross beside it, then click it again. It comes off every
+pad that wears it, and they keep their settings, filters and tiers. A pad whose chunk is not loaded loses it
+when it loads. Anybody who may use the network can delete its labels.
 
 ## The Config Card on a pad
 

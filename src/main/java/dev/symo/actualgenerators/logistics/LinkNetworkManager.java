@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.stats.Counting;
@@ -106,6 +107,8 @@ public class LinkNetworkManager extends SavedData {
     private static final String KEY_TEAM = "Team";
     private static final String KEY_MEMBERS = "Members";
     private static final String KEY_LABELS = "Labels";
+    private static final String KEY_LABEL_TIERS = "LabelTiers";
+    private static final String KEY_LABELS_DELETED = "LabelsDeleted";
     /** A label is a word or two on a pad line, not a sentence. */
     public static final int MAX_LABEL_LENGTH = 24;
 
@@ -168,6 +171,33 @@ public class LinkNetworkManager extends SavedData {
                 Member::new);
     }
 
+    /**
+     * What a pad has not of the label it wears: the filter slots it lacks a Filter in ({@link PadSnapshot#lackedBy}),
+     * and whether its tier is another one than the label's.
+     */
+    private record Lacks(long filters, boolean tier) {
+        private static final Lacks NOTHING = new Lacks(0, false);
+    }
+
+    /** The pads that lack something of one label, and how many lack what: every open window asks every tick. */
+    private static final class Lacking {
+        private final Map<PadRef, Lacks> pads = new HashMap<>();
+        private int filters;
+        private int tiers;
+
+        void note(PadRef pad, Lacks lacks) {
+            count(lacks.equals(Lacks.NOTHING) ? pads.remove(pad) : pads.put(pad, lacks), -1);
+            count(lacks, 1);
+        }
+
+        private void count(@Nullable Lacks lacks, int by) {
+            if (lacks != null) {
+                filters += lacks.filters != 0 ? by : 0;
+                tiers += lacks.tier ? by : 0;
+            }
+        }
+    }
+
     /** One network: its name, who is on it, what its channels carry, where its centre is, and when it last did anything. */
     private static final class Network {
         private final UUID id;
@@ -217,12 +247,25 @@ public class LinkNetworkManager extends SavedData {
         /** What {@link #labels} weigh together, as the game measures a tag. Never saved: worked out as they are read. */
         private long labelled;
         /**
-         * The pads wearing a label that still lack one of its filters, by label, each with the
-         * filter slots it lacks ({@link PadSnapshot#lackedBy}): nobody had a blank Filter for
-         * them when the label's settings went out. Worked out and never saved: a pad says so
-         * again when it joins or its chunk loads ({@link #adoptLabel}).
+         * The tier every label stands for, by label; not there for one that says nothing of tiers:
+         * every label from before 2026-12-28, and one whose pads never had any. {@link
+         * MachineTier#NONE} is a label a hand took the tier out of. Beside the settings and not in
+         * them: a tier is moved by a hand on a tier ({@link #publishTier}), and by no other change.
          */
-        private final Map<String, Map<PadRef, Long>> lacking = new HashMap<>();
+        private final Map<String, MachineTier> tiers = new HashMap<>();
+        /**
+         * The labels deleted last, the oldest first, each with the number its deletion had. A pad
+         * knows how many there were when it took its label ({@link PadFace#labelSince}), so one that
+         * was away meanwhile is told from one that took a label of that name afterwards.
+         */
+        private final Map<String, Integer> deleted = new LinkedHashMap<>();
+        private int deletions;
+        /**
+         * The pads wearing a label that still lack one of its filters or have another tier than it,
+         * by label: nobody had a blank Filter or the upgrade for them when it went out. Worked out
+         * and never saved: a pad says so again when it joins or its chunk loads ({@link #adoptLabel}).
+         */
+        private final Map<String, Lacking> lacking = new HashMap<>();
         /** The injectors in loaded chunks, kept like {@link #loaded}. */
         private @Nullable List<EnergyInjectorBlockEntity> loadedInjectors;
         /** The chunks it has something in, and which of them were there; made with the lists above, see {@link #followChunks}. */
@@ -265,6 +308,47 @@ public class LinkNetworkManager extends SavedData {
             int weighed = stood == null ? 0 : stood.sizeInBytes();
             labelled -= weighed;
             return weighed;
+        }
+
+        /** The label is no more, with all that was known of it. */
+        void forgetLabel(String label) {
+            dropLabel(label);
+            tiers.remove(label);
+            lacking.remove(label);
+        }
+
+        void deletedLabel(String label, int number) {
+            deleted.remove(label);
+            deleted.put(label, number);
+            deletions = number;
+            if (deleted.size() > MOST_LABELS) {
+                deleted.remove(deleted.keySet().iterator().next());
+            }
+        }
+
+        Lacks lacks(String label, PadRef pad) {
+            Lacking lackers = lacking.get(label);
+            return lackers == null ? Lacks.NOTHING : lackers.pads.getOrDefault(pad, Lacks.NOTHING);
+        }
+
+        void note(String label, PadRef pad, Lacks lacks) {
+            Lacking lackers = lacking.get(label);
+            if (lackers == null) {
+                if (lacks.equals(Lacks.NOTHING)) {
+                    return;
+                }
+                lackers = new Lacking();
+                lacking.put(label, lackers);
+            }
+            lackers.note(pad, lacks);
+            if (lackers.pads.isEmpty()) {
+                lacking.remove(label);
+            }
+        }
+
+        boolean hasAnotherTier(String label, PadFace face) {
+            MachineTier tier = tiers.get(label);
+            return tier != null && tier != face.tier();
         }
 
         /** A pad came or went: the loaded list is stale, and everything sorted from it. */
@@ -795,6 +879,7 @@ public class LinkNetworkManager extends SavedData {
         recenter(network);
         // Told already, unless the others are to hear of it later.
         face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
+        face.setLabelSince(network.deletions);
         adoptLabel(network, face);
         setDirty();
         wake(joined);
@@ -988,6 +1073,11 @@ public class LinkNetworkManager extends SavedData {
             wake(id);
         }
         face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
+        if (network.deleted.getOrDefault(face.label(), 0) > face.labelSince()) {
+            face.setLabel("");
+        }
+        // Of a save that is older than the pad: the next deletion is news to it all the same.
+        face.setLabelSince(Math.min(face.labelSince(), network.deletions));
         adoptLabel(network, face);
         if (face.signalOut() > 0) {
             // It went away giving redstone, and the channel may carry none any more: a pass has to look.
@@ -1297,10 +1387,7 @@ public class LinkNetworkManager extends SavedData {
         if (room < 0 && settings.sizeInBytes() > weighed) {
             return false;
         }
-        for (String each : forgotten) {
-            network.dropLabel(each);
-            network.lacking.remove(each);
-        }
+        forgotten.forEach(network::forgetLabel);
         network.putLabel(label, settings);
         setDirty();
         return true;
@@ -1336,11 +1423,32 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * Deletes a label for everybody who may use the network, whoever made it. Every pad wearing it
+     * loses it and keeps its settings, its Filters and its upgrade: a loaded one now, any other as soon
+     * as it loads ({@link #refresh}), whether or not there is a label of that name again by then.
+     */
+    public boolean deleteLabel(@Nullable UUID id, String label, Player player) {
+        Network network = of(id);
+        if (network == null || !admits(network, player) || !network.labels.containsKey(label)) {
+            return false;
+        }
+        network.forgetLabel(label);
+        network.deletedLabel(label, network.deletions + 1);
+        for (PadFace face : new ArrayList<>(loadedPads(network))) {
+            if (label.equals(face.label())) {
+                face.setLabel("");
+            }
+        }
+        setDirty();
+        return true;
+    }
+
+    /**
      * A labelled pad was changed by hand: its settings become the label's, and every other loaded
      * pad on the network wearing the label takes them, filters out of the player's inventory.
      * Unloaded ones take them when their chunk comes back ({@link #refresh}). What the others
-     * could not be given is counted, for the window's banner. An upgrade is no setting: a label
-     * never puts one in or takes one out ({@link PadSnapshot#labelOf}).
+     * could not be given is counted, for the window's banner. The tier is none of these settings:
+     * it goes out by itself, when a hand changed it ({@link #publishTier}).
      *
      * <p>A pad that got no Filter stays written down until it has one ({@link #padsLackingAFilter}),
      * and such a pad changed by hand takes no filter off the label: its empty slot is the player's
@@ -1355,10 +1463,9 @@ public class LinkNetworkManager extends SavedData {
             return PadSnapshot.Applied.NONE;
         }
         CompoundTag stood = network.labels.get(label);
-        Map<PadRef, Long> lackers = network.lacking.get(label);
-        Long lacked = lackers == null ? null : lackers.get(face.ref());
+        long lacked = network.lacks(label, face.ref()).filters;
         PadSnapshot snapshot;
-        if (stood != null && lacked != null) {
+        if (stood != null && lacked != 0) {
             snapshot = PadSnapshot.labelOf(face, new PadSnapshot(stood), lacked);
             if (snapshot.lackedBy(face) != lacked) {
                 // A blank Filter put into it took the label's entries: the pad's own news.
@@ -1385,6 +1492,68 @@ public class LinkNetworkManager extends SavedData {
     }
 
     /**
+     * A hand put a tier into a labelled pad, took it out or put another in: the label stands for
+     * what the pad has now, and every loaded pad wearing it gets the same out of what the player
+     * carries. What comes out of them goes back to the player, all of it; a pad there is no upgrade
+     * for keeps the one it has and is counted. Where nobody is there to pay and to be paid
+     * ({@link TierSwap#isThere}) nothing moves, and every pad that has another tier is counted.
+     *
+     * <p>Only ever called with the click over, never out of a slot as until 2026-12-16: the game works a
+     * drag out from a copy of what is on the cursor and writes that back at the end, so what a label
+     * takes off the cursor meanwhile is there twice. Costs one look at each loaded pad of the network,
+     * and a save and a word to its watchers for each that changed.
+     */
+    public void publishTier(PadFace face, @Nullable Player source) {
+        Network network = of(face.networkId());
+        String label = face.label();
+        if (network == null || !network.labels.containsKey(label) || source != null && !admits(network, source)) {
+            return;
+        }
+        network.tiers.put(label, face.tier());
+        setDirty();
+        settle(network, label, new ArrayList<>(loadedPads(network)), source);
+    }
+
+    /** The pad alone gets its label's tier, from the player and back to them: it has just taken the label, or its settings. */
+    public void settleTier(PadFace face, @Nullable Player source) {
+        Network network = of(face.networkId());
+        if (network != null && network.labels.containsKey(face.label()) && (source == null || admits(network, source))) {
+            settle(network, face.label(), List.of(face), source);
+        }
+    }
+
+    private static void settle(Network network, String label, List<PadFace> pads, @Nullable Player source) {
+        MachineTier tier = network.tiers.get(label);
+        TierSwap swap = tier == null || !TierSwap.isThere(source) ? null : new TierSwap(source, tier);
+        try {
+            for (PadFace pad : pads) {
+                if (label.equals(pad.label())) {
+                    if (swap != null) {
+                        swap.fit(pad);
+                    }
+                    network.note(label, pad.ref(), new Lacks(network.lacks(label, pad.ref()).filters, network.hasAnotherTier(label, pad)));
+                }
+            }
+        } finally {
+            if (swap != null) {
+                swap.giveBack();
+            }
+        }
+    }
+
+    /** The tier this pad's label stands for; null where it says nothing of one, or there is no label. */
+    public @Nullable MachineTier labelTier(PadFace face) {
+        Network network = of(face.networkId());
+        return network == null ? null : network.tiers.get(face.label());
+    }
+
+    /** How many pads wearing this pad's label have another tier than the label stands for, counted as {@link #padsLackingAFilter}. */
+    public int padsOfAnotherTier(PadFace face) {
+        Lacking lackers = lackers(face);
+        return lackers == null ? 0 : lackers.tiers;
+    }
+
+    /**
      * How many pads wearing this pad's label still lack one of the label's filters, the pad
      * itself included: what the label's banner counts in every window of the label, until each
      * has one. A pad whose chunk has not been loaded since the server started is counted once
@@ -1393,37 +1562,37 @@ public class LinkNetworkManager extends SavedData {
      * with it, so the banner never counts a pad nobody can put a Filter into.
      */
     public int padsLackingAFilter(PadFace face) {
-        Network network = of(face.networkId());
-        if (network == null) {
-            return 0;
-        }
-        loadedPads(network);
-        Map<PadRef, Long> lackers = network.lacking.get(face.label());
-        return lackers == null ? 0 : lackers.size();
+        Lacking lackers = lackers(face);
+        return lackers == null ? 0 : lackers.filters;
     }
 
-    /** Writes down whether a pad lacks a filter of the label it wears, as the label stands now. */
+    private @Nullable Lacking lackers(PadFace face) {
+        Network network = of(face.networkId());
+        if (network == null) {
+            return null;
+        }
+        loadedPads(network);
+        return network.lacking.get(face.label());
+    }
+
+    /** Writes down what a pad lacks of the label it wears, as the label stands now. */
     private static void noteLacking(Network network, String label, PadFace face, PadSnapshot labelled) {
-        long lacked = labelled.lackedBy(face);
-        if (lacked != 0) {
-            network.lacking.computeIfAbsent(label, key -> new HashMap<>()).put(face.ref(), lacked);
-            return;
-        }
-        Map<PadRef, Long> lackers = network.lacking.get(label);
-        if (lackers != null && lackers.remove(face.ref()) != null && lackers.isEmpty()) {
-            network.lacking.remove(label);
-        }
+        network.note(label, face.ref(), new Lacks(labelled.lackedBy(face), network.hasAnotherTier(label, face)));
     }
 
     /** A pad that left its network, its label or the world lacks nothing any more. */
     private static void forgetLacking(Network network, PadRef pad) {
-        network.lacking.values().removeIf(lackers -> lackers.remove(pad) != null && lackers.isEmpty());
+        network.lacking.values().removeIf(lackers -> {
+            lackers.note(pad, Lacks.NOTHING);
+            return lackers.pads.isEmpty();
+        });
     }
 
     /**
      * A pad takes a label. When the network already knows it, {@code push} says which way the
      * settings go: this pad's onto the label and every pad wearing it, or the label's onto this
-     * pad. A label the network has not seen takes this pad's settings either way. Off a network,
+     * pad. A label the network has not seen takes this pad's settings either way. The tier goes
+     * the same way, but a pad that has none hands on none: it gets the label's. Off a network,
      * the label is only written on the pad, and counts when the pad joins one.
      */
     public PadSnapshot.Applied relabel(PadFace face, String label, boolean push, @Nullable Player source) {
@@ -1432,17 +1601,25 @@ public class LinkNetworkManager extends SavedData {
         Network network = of(face.networkId());
         if (network != null) {
             forgetLacking(network, face.ref());
+            face.setLabelSince(network.deletions);
         }
         if (network == null || clean.isEmpty()) {
             return PadSnapshot.Applied.NONE;
         }
         CompoundTag stored = network.labels.get(clean);
+        PadSnapshot.Applied applied;
         if (push || stored == null) {
-            return publish(face, source);
+            applied = publish(face, source);
+            if (face.tier() != MachineTier.NONE) {
+                publishTier(face, source);
+                return applied;
+            }
+        } else {
+            PadSnapshot labelled = new PadSnapshot(stored);
+            applied = labelled.applyAsLabel(face, source);
+            noteLacking(network, clean, face, labelled);
         }
-        PadSnapshot labelled = new PadSnapshot(stored);
-        PadSnapshot.Applied applied = labelled.applyAsLabel(face, source);
-        noteLacking(network, clean, face, labelled);
+        settleTier(face, source);
         return applied;
     }
 
@@ -1454,8 +1631,9 @@ public class LinkNetworkManager extends SavedData {
      * not the pad could be given them; a pad the paste brought onto the network is set up like
      * the label it finds there; and a pad that was on it already keeps what was pasted and is
      * written down for every filter of the label it lacks, so that its next change by hand
-     * takes none off the label ({@link #publish}). Off a network the label is only written on
-     * the pad.
+     * takes none off the label ({@link #publish}). The tier it was given is its own: a new label
+     * stands for the paste's, and beside a known one the pad is counted when it has another. Off
+     * a network the label is only written on the pad.
      *
      * <p>Until 2026-12-21 a paste wrote the label on the pad and told the network nothing: a pad
      * a card or an import could give no Filter was counted nowhere, and its next change by hand
@@ -1470,6 +1648,7 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         forgetLacking(network, face.ref());
+        face.setLabelSince(network.deletions);
         String label = face.label();
         if (label.isEmpty()) {
             return;
@@ -1478,6 +1657,7 @@ public class LinkNetworkManager extends SavedData {
         if (stored == null) {
             PadSnapshot fresh = PadSnapshot.labelOf(face, pasted, pasted.lackedBy(face));
             if (keepLabel(network, label, fresh.tag())) {
+                standsFor(network, label, face.level() == null ? MachineTier.NONE : pasted.tier(face.level().registryAccess()));
                 noteLacking(network, label, face, fresh);
             } else {
                 leaveLabel(network, face, source);
@@ -1505,13 +1685,22 @@ public class LinkNetworkManager extends SavedData {
         CompoundTag stored = network.labels.get(label);
         if (stored == null) {
             // No room: it wears a label nobody remembers, and has what it has.
-            keepLabel(network, label, PadSnapshot.labelOf(face).tag());
+            if (keepLabel(network, label, PadSnapshot.labelOf(face).tag())) {
+                standsFor(network, label, face.tier());
+            }
         } else {
             PadSnapshot labelled = new PadSnapshot(stored);
             if (!stored.equals(PadSnapshot.labelOf(face).tag())) {
                 labelled.applyAsLabel(face, null);
             }
             noteLacking(network, label, face, labelled);
+        }
+    }
+
+    /** A label the network has just heard of stands for the tier it came with, and says nothing where it came with none. */
+    private static void standsFor(Network network, String label, MachineTier tier) {
+        if (tier != MachineTier.NONE) {
+            network.tiers.put(label, tier);
         }
     }
 
@@ -2095,14 +2284,22 @@ public class LinkNetworkManager extends SavedData {
                 }
             }
             CompoundTag labels = networkTag.getCompound(KEY_LABELS);
+            CompoundTag tiers = networkTag.getCompound(KEY_LABEL_TIERS);
             for (String label : labels.getAllKeys()) {
                 // Cleaned as its pads clean theirs when they are read, or they would stand under another one. Of two that
                 // are one by now, the one written that way keeps its settings. Nothing is ever stored under no label.
                 String clean = cleanLabel(label);
                 if (!clean.isEmpty() && (clean.equals(label) || !network.labels.containsKey(clean))) {
                     network.putLabel(clean, labels.getCompound(label));
+                    // A tier this version has not is one the label says nothing of.
+                    network.tiers.remove(clean);
+                    Arrays.stream(MachineTier.values()).filter(tier -> tier.name().equals(tiers.getString(label)))
+                            .forEach(tier -> network.tiers.put(clean, tier));
                 }
             }
+            CompoundTag deleted = networkTag.getCompound(KEY_LABELS_DELETED);
+            deleted.getAllKeys().stream().filter(label -> deleted.getInt(label) > 0).sorted(Comparator.comparingInt(deleted::getInt))
+                    .forEach(label -> network.deletedLabel(cleanLabel(label), deleted.getInt(label)));
             ResourceLocation home = ResourceLocation.tryParse(networkTag.getString(KEY_HOME));
             if (home != null) {
                 network.home = ResourceKey.create(Registries.DIMENSION, home);
@@ -2179,6 +2376,12 @@ public class LinkNetworkManager extends SavedData {
             CompoundTag labels = new CompoundTag();
             network.labels.forEach(labels::put);
             networkTag.put(KEY_LABELS, labels);
+            CompoundTag tiers = new CompoundTag();
+            network.tiers.forEach((label, tier) -> tiers.putString(label, tier.name()));
+            networkTag.put(KEY_LABEL_TIERS, tiers);
+            CompoundTag deleted = new CompoundTag();
+            network.deleted.forEach(deleted::putInt);
+            networkTag.put(KEY_LABELS_DELETED, deleted);
 
             ListTag pads = new ListTag();
             for (PadRef ref : network.pads) {

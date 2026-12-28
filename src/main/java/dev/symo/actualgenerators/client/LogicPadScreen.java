@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.Accents;
@@ -23,6 +24,7 @@ import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.network.DeletePadLabelPayload;
 import dev.symo.actualgenerators.network.ImportPadConfigPayload;
 import dev.symo.actualgenerators.network.SetChannelNamePayload;
 import dev.symo.actualgenerators.network.SetPadLabelPayload;
@@ -87,7 +89,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     /** A label the network already knows, typed or picked: the two-way question stands until it is answered. */
     private @Nullable String chosenLabel;
     /** The banner counts the player has already looked at, packed; the banner hides until they change. */
-    private int bannerSeen;
+    private long bannerSeen;
     /** Reset, Import over a pad that has something set, and leaving the network ask before they do it. */
     private final SecondPress asked = new SecondPress();
     /** What stood in the box when it opened, and whether what stands in it now was refused. */
@@ -149,6 +151,10 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             graphics.pose().translate(0.0F, 0.0F, 300.0F);
             Paint.together(graphics, () -> drawLabelList(graphics, mouseX, mouseY));
             graphics.pose().popPose();
+            List<Component> bin = binTooltip(mouseX, mouseY);
+            if (!bin.isEmpty()) {
+                Chrome.tooltip(graphics, font, bin, mouseX, mouseY);
+            }
             return; // The popover has the window: nothing under it explains itself while it is up.
         }
         List<Component> lines = tooltipAt(mouseX, mouseY);
@@ -317,8 +323,12 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     }
 
     private boolean showsBanner() {
-        int banner = menu.missingFilters();
+        long banner = banner();
         return banner != 0 && banner != bannerSeen;
+    }
+
+    private long banner() {
+        return (long) menu.missingFilters() << Integer.SIZE | menu.otherTiers();
     }
 
     /** The network's key: lit in the network's colour, red out of its reach, and with no network dark in a red frame. */
@@ -351,12 +361,13 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     /**
      * Under the open label box, on a panel of its own over the channels: the network's labels that
-     * start with what is typed, the hovered one lit, or the two-way question with the label named
-     * over it. Nothing under the panel can be seen or reached while it is up.
+     * start with what is typed, the hovered one lit, each with its bin beside it for whoever may use
+     * the network, or the two-way question with the label named over it. Nothing under the panel can
+     * be seen or reached while it is up.
      */
     private void drawLabelList(GuiGraphics graphics, int mouseX, int mouseY) {
         if (chosenLabel != null) {
-            popoverPanel(graphics, LogicPadMenu.LABEL_PUSH_BUTTON);
+            popoverPanel(graphics, LogicPadMenu.LABEL_PUSH_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON);
             popoverButton(graphics, LogicPadMenu.LABEL_PULL_BUTTON, Chrome.ACCENT, mouseX, mouseY);
             popoverButton(graphics, LogicPadMenu.LABEL_PUSH_BUTTON, Chrome.STEPPER, mouseX, mouseY);
             line(graphics, PadWindowText.labelCaption(LogicPadMenu.LABEL_CAPTION, chosenLabel));
@@ -365,9 +376,22 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             return;
         }
         List<String> rows = suggestions();
-        popoverPanel(graphics, LogicPadMenu.labelRow(Math.max(0, rows.size() - 1)));
+        int last = Math.max(0, rows.size() - 1);
+        boolean bins = menu.mayDeleteLabels() && !rows.isEmpty();
+        popoverPanel(graphics, LogicPadMenu.labelRow(last), bins ? LogicPadMenu.labelBin(last) : LogicPadMenu.labelRow(last));
         for (int index = 0; index < rows.size(); index++) {
             popoverButton(graphics, LogicPadMenu.labelRow(index), Chrome.DARK, mouseX, mouseY);
+            if (bins) {
+                // Its row's key with a red cross: six red keys on end are one red bar, and the one that asks is lost in it.
+                MachineLayout.Box bin = LogicPadMenu.labelBin(index);
+                boolean armed = armed(menu.binPress(rows.get(index)));
+                if (armed) {
+                    Chrome.box(graphics, leftPos, topPos, bin, WindowColours.Look.ARMED, mouseX, mouseY);
+                } else {
+                    popoverButton(graphics, bin, Chrome.DARK, mouseX, mouseY);
+                }
+                glyph(graphics, Icons.CROSS, Icons.CROSS.in(bin), armed ? WindowColours.INK_WHITE : WindowColours.WRONG);
+            }
         }
         if (rows.isEmpty()) {
             line(graphics, PadWindowText.labelNone(LogicPadMenu.labelRowText(0), !menu.labels().isEmpty()));
@@ -377,11 +401,11 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         }
     }
 
-    /** The popover's own panel: from under the label box down past its last row, a little wider than its rows. */
-    private void popoverPanel(GuiGraphics graphics, MachineLayout.Box last) {
+    /** The popover's own panel: from under the label box down past its last row, a little wider than from there to what stands at its end. */
+    private void popoverPanel(GuiGraphics graphics, MachineLayout.Box last, MachineLayout.Box end) {
         MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
         int top = box.y() + box.height() - 1;
-        Chrome.panel(graphics, leftPos + last.x() - 4, topPos + top, last.width() + 8, last.y() + last.height() - top + 4);
+        Chrome.panel(graphics, leftPos + last.x() - 4, topPos + top, end.x() + end.width() - last.x() + 8, last.y() + last.height() - top + 4);
     }
 
     private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
@@ -400,8 +424,43 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return rows;
     }
 
-    private static Component bannerText(int filters) {
-        return Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), Numbers.grouped(filters));
+    /** What the banner counts, line by line, and what to do about it. */
+    private List<Component> bannerTooltip() {
+        int filters = menu.missingFilters();
+        int tiers = menu.otherTiers();
+        List<Component> lines = new ArrayList<>();
+        if (filters > 0) {
+            lines.add(Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), Numbers.grouped(filters)));
+        }
+        if (tiers > 0 && menu.labelTier() instanceof MachineTier tier) {
+            lines.add(Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.tiers.tip", tiers), Numbers.grouped(tiers), tier.displayName()));
+        }
+        lines.add(hint(tiers > 0 ? "gui.actualgenerators.link.label.banner.tiers.hint" : "gui.actualgenerators.link.label.banner.hint"));
+        return lines;
+    }
+
+    /** The bin under the mouse in the label's list: whose it is, or once it has asked what a second click does. */
+    private List<Component> binTooltip(int mouseX, int mouseY) {
+        List<String> rows = suggestions();
+        int row = binAt(rows, mouseX, mouseY);
+        if (row < 0) {
+            return List.of();
+        }
+        String label = rows.get(row);
+        return armed(menu.binPress(label)) ? Chrome.askedAgain(menu, menu.binPress(label))
+                : List.of(tr("label.delete", label), hint("gui.actualgenerators.link.label.delete.hint"));
+    }
+
+    /** The row whose bin the mouse is on, or -1. */
+    private int binAt(List<String> rows, double mouseX, double mouseY) {
+        if (chosenLabel == null && menu.mayDeleteLabels()) {
+            for (int index = 0; index < rows.size(); index++) {
+                if (over(mouseX, mouseY, LogicPadMenu.labelBin(index))) {
+                    return index;
+                }
+            }
+        }
+        return -1;
     }
 
     private void drawBay(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -635,6 +694,9 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     }
 
     private void closeEditor() {
+        if (editing == EDIT_LABEL) {
+            asked.forget();
+        }
         if (editor != null) {
             removeWidget(editor);
             editor = null;
@@ -722,7 +784,23 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         closeEditor();
     }
 
-    /** A click while the label box is open: a row of its list, one of the two answers, or none of the list's business. */
+    /** The first click only asks. What is typed stays, unless it is the label that is gone: Enter would bring it back. */
+    private void pressBin(String label) {
+        if (minecraft == null || editor == null || Chrome.onlyAsks(minecraft, asked, menu, menu.binPress(label))) {
+            return;
+        }
+        Chrome.click(minecraft);
+        PacketDistributor.sendToServer(new DeletePadLabelPayload(menu.containerId, label));
+        menu.labelDeleted(label);
+        if (label.equals(openedWith)) {
+            openedWith = "";
+        }
+        if (label.equals(editor.getValue())) {
+            editor.setValue(openedWith);
+        }
+    }
+
+    /** A click while the label box is open: a row of its list or its bin, one of the two answers, or none of the list's business. */
     private boolean clickLabelList(double mouseX, double mouseY, int button) {
         if (button != 0) {
             return false;
@@ -739,6 +817,11 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             return false;
         }
         List<String> rows = suggestions();
+        int bin = binAt(rows, mouseX, mouseY);
+        if (bin >= 0) {
+            pressBin(rows.get(bin));
+            return true;
+        }
         for (int index = 0; index < rows.size(); index++) {
             if (over(mouseX, mouseY, LogicPadMenu.labelRow(index))) {
                 pickLabel(rows.get(index));
@@ -832,6 +915,9 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         if (menu.opensFilter() && hoveredSlot != null && hoveredSlot == menu.openFilterSlot()) {
             lines.add(hint("gui.actualgenerators.link.filter.slot.open"));
         }
+        if (hoveredSlot instanceof LogicPadMenu.UpgradeSlot && menu.tierIsTheLabels()) {
+            lines.add(hint("gui.actualgenerators.link.tier.label.out"));
+        }
         return lines;
     }
 
@@ -850,7 +936,11 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             return emptySlotTooltip();
         }
         if (hoveredSlot instanceof LogicPadMenu.UpgradeSlot && !hoveredSlot.hasItem() && menu.face() instanceof PadFace pad) {
-            return List.of(Component.translatable("gui.actualgenerators.tier.slot", pad.tier().displayName()), hint("gui.actualgenerators.tier.hint"));
+            List<Component> lines = new ArrayList<>(List.of(Component.translatable("gui.actualgenerators.tier.slot", pad.tier().displayName()), hint("gui.actualgenerators.tier.hint")));
+            if (menu.tierIsTheLabels()) {
+                lines.add(hint("gui.actualgenerators.link.tier.label.in"));
+            }
+            return lines;
         }
         if (menu.answer() != WindowAnswer.NONE && over(mouseX, mouseY, LogicPadMenu.RATE_LINE)) {
             return List.of(menu.answer().whole());
@@ -863,7 +953,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         int which = target.which();
         return switch (target.part()) {
             case LABEL -> showsBanner()
-                    ? List.of(bannerText(menu.missingFilters()), hint("gui.actualgenerators.link.label.banner.hint"))
+                    ? bannerTooltip()
                     : List.of(menu.label().isEmpty() ? Component.translatable("gui.actualgenerators.link.label") : Component.literal(menu.label()),
                             hint("gui.actualgenerators.link.label.hint"));
             case NETWORK -> isLeaving() ? Chrome.askedAgain(menu, LogicPadMenu.BUTTON_NETWORK_LEAVE) : networkTooltip(menu.face());
@@ -1170,7 +1260,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         int which = target.which();
         switch (target.part()) {
             case LABEL -> {
-                bannerSeen = menu.missingFilters();
+                bannerSeen = banner();
                 openLabelEditor();
             }
             case NETWORK -> press(LogicPadMenu.BUTTON_NETWORK_PICK);

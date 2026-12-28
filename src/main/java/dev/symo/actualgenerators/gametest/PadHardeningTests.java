@@ -226,7 +226,7 @@ public final class PadHardeningTests {
     }
 
     /** A pad on the block north of it. */
-    private static PadFace laidPad(ServerLevel level, BlockPos at) {
+    static PadFace laidPad(ServerLevel level, BlockPos at) {
         level.setBlock(at, ModBlocks.LOGIC_PAD.get().defaultBlockState()
                 .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.NORTH), true), Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {

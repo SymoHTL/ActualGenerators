@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.network.ApplyPadConfigPayload;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
+import dev.symo.actualgenerators.network.DeletePadLabelPayload;
 import dev.symo.actualgenerators.network.ImportPadConfigPayload;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.network.OpenGearPayload;
@@ -245,6 +246,7 @@ public final class RandomPayloadTests {
                     new Sent<>(RenameNetworkPayload.TYPE, () -> new RenameNetworkPayload(window(), network(), text(24)), RenameNetworkPayload::handle),
                     new Sent<>(SetPadNumberPayload.TYPE, () -> new SetPadNumberPayload(window(), number(), large()), SetPadNumberPayload::handle),
                     new Sent<>(SetPadLabelPayload.TYPE, () -> new SetPadLabelPayload(window(), text(64), random.nextBoolean()), SetPadLabelPayload::handle),
+                    new Sent<>(DeletePadLabelPayload.TYPE, () -> new DeletePadLabelPayload(window(), random.nextBoolean() ? "theirs" : text(64)), DeletePadLabelPayload::handle),
                     new Sent<>(ImportPadConfigPayload.TYPE, () -> new ImportPadConfigPayload(window(), config()), ImportPadConfigPayload::handle),
                     new Sent<>(ApplyPadConfigPayload.TYPE, () -> new ApplyPadConfigPayload(place(), Direction.getRandom(random), random.nextBoolean()),
                             ApplyPadConfigPayload::handle),

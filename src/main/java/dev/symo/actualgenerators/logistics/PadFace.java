@@ -111,6 +111,7 @@ public class PadFace {
     private static final String KEY_PLACER = "Placer";
     private static final String KEY_SIGNAL_OUT = "SignalOut";
     private static final String KEY_LABEL = "Label";
+    private static final String KEY_LABEL_SINCE = "LabelSince";
     private static final String KEY_HOST = "Host";
     private static final String KEY_SERVED = "Served";
     private static final String KEY_PAUSED = "Paused";
@@ -156,6 +157,8 @@ public class PadFace {
     private boolean signalOwed;
     /** The pad's label. Every pad with the same label on the same network is set up the same; see {@link LinkNetworkManager#publish}. */
     private String label = "";
+    /** How many labels its network had deleted when the pad took this one: a later deletion of it took it off this pad too. */
+    private int labelSince;
     /**
      * Paused by the player: the pad sends, receives, takes pushes and puts out redstone on no
      * channel, and keeps every setting for when it is switched back on. Per pad, never per
@@ -1094,6 +1097,17 @@ public class PadFace {
         host.syncToClients();
     }
 
+    int labelSince() {
+        return labelSince;
+    }
+
+    void setLabelSince(int deletions) {
+        if (deletions != labelSince) {
+            labelSince = deletions;
+            host.setChanged();
+        }
+    }
+
     /** What a channel carries as this pad sees it: the network's word once it is on one, its own memory before that. */
     public int currentKinds(int channel) {
         if (networkId != null && level() instanceof ServerLevel serverLevel) {
@@ -1298,6 +1312,9 @@ public class PadFace {
         }
         if (!label.isEmpty()) {
             tag.putString(KEY_LABEL, label);
+            if (labelSince > 0) {
+                tag.putInt(KEY_LABEL_SINCE, labelSince);
+            }
         }
         if (hostBlock != null) {
             tag.putString(KEY_HOST, BuiltInRegistries.BLOCK.getKey(hostBlock).toString());
@@ -1352,6 +1369,7 @@ public class PadFace {
         signalOut = Math.clamp(tag.getByte(KEY_SIGNAL_OUT), 0, 15);
         signalOwed = tag.getBoolean(KEY_SIGNAL_OWED);
         label = LinkNetworkManager.cleanLabel(tag.getString(KEY_LABEL));
+        labelSince = tag.getInt(KEY_LABEL_SINCE);
         // A block that is no longer registered reads as unknown, and unknown is looked at again.
         ResourceLocation hostId = ResourceLocation.tryParse(tag.getString(KEY_HOST));
         hostBlock = hostId == null ? null : BuiltInRegistries.BLOCK.getOptional(hostId).orElse(null);
