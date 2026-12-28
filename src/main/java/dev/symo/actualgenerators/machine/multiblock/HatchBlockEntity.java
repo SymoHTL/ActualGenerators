@@ -17,7 +17,6 @@ import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -293,9 +292,10 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     // ------------------------------------------------------------------ the chassis
 
+    /** Nothing of its own to do: its auto toggle is its whole switch. */
     @Override
-    public @Nullable WorkSound workSound() {
-        return null;
+    public boolean hasWork() {
+        return false;
     }
 
     @Override

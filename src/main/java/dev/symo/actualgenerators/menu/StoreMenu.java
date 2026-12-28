@@ -40,11 +40,6 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
         return false;
     }
 
-    @Override
-    public final boolean hasRedstoneButton() {
-        return false;
-    }
-
     // ------------------------------------------------------------------ before it stands
 
     /** What a cube of this size would hold: the second of the three lines before anything stands. */

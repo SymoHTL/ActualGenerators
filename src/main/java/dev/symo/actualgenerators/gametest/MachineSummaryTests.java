@@ -3,9 +3,11 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.machine.BeamSpeed;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineSummary;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
@@ -24,6 +26,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
@@ -35,6 +38,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** What a look at a machine and its window say of it ({@link MachineSummary}, {@link MachineMenu}), against what the machine is. */
@@ -46,6 +50,9 @@ public final class MachineSummaryTests {
 
     private MachineSummaryTests() {
     }
+
+    /** What does no work of its own: it holds something and hands it on, whatever redstone says. */
+    private static final Set<String> ONLY_HOLDS = Set.of("depot", "energy_injector", "flux_vault", "stratum_tank", "surge_bank");
 
     /**
      * Vaults once showed an overclock in Jade. Every machine of ours, and every multiblock before
@@ -164,6 +171,13 @@ public final class MachineSummaryTests {
         if (ready) {
             same(wrong, name, "its window has an energy bar", window.hasEnergyBar() || window instanceof FluxVaultMenu, holds);
         }
+
+        // A signal holds work. The Surge Bank's and the Energy Injector's buttons held nothing, and both said they were held.
+        same(wrong, name, "its window has a redstone button", window.hasRedstoneButton(), !ONLY_HOLDS.contains(name.replace(", standing", "")));
+        machine.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+        machine.serverTick((ServerLevel) machine.getLevel(), machine.getBlockPos(), machine.getBlockState());
+        same(wrong, name, "it says that a signal holds it", machine.halt() == Halt.REDSTONE, window.hasRedstoneButton());
+        machine.setRedstoneMode(RedstoneMode.ALWAYS);
 
         boolean fitted = ready && (machine.acceptsTier() || Stream.of(UpgradeType.values()).anyMatch(machine::acceptsUpgrade));
         same(wrong, name, "its window has the upgrade tab", window.hasUpgradeTab(), fitted);

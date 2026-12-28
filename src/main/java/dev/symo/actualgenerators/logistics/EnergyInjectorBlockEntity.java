@@ -10,7 +10,6 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -181,9 +180,10 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         takeAll(linkUpgrades, to);
     }
 
+    /** Nothing of its own to do: the networks it is linked to spend what it holds, whatever redstone says. */
     @Override
-    public @Nullable WorkSound workSound() {
-        return null;
+    public boolean hasWork() {
+        return false;
     }
 
     @Override

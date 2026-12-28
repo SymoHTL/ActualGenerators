@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -418,6 +419,37 @@ public final class SurgeBankTests {
                     }
                     helper.assertTrue(wrong.isEmpty(), "one alone lost " + lost + " of " + charge + "; " + wrong.size() + " pairs of "
                             + firsts.size() + " are no pool: " + wrong.subList(0, Math.min(8, wrong.size())));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A bank that a signal holds leaks all the same: a lever must not turn it into a store that loses nothing. Three
+     * banks with the same charge, one for each redstone mode, and none of them has a signal.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void aBankHeldByRedstoneLeaksLikeAnyOther(GameTestHelper helper) {
+        int charge = 1_000_000;
+        List<BlockPos> banks = List.of(new BlockPos(0, 1, 0), new BlockPos(2, 1, 0), new BlockPos(4, 1, 0));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (RedstoneMode mode : RedstoneMode.values()) {
+                        BlockPos at = banks.get(mode.ordinal());
+                        helper.setBlock(at, ModBlocks.SURGE_BANK.get());
+                        bankAt(helper, at).setRedstoneMode(mode);
+                        bankAt(helper, at).energyStorage().setEnergy(charge);
+                    }
+                })
+                .thenIdle(LEAK_IDLE_TICKS + 100)
+                .thenExecute(() -> {
+                    long left = bankAt(helper, banks.getFirst()).energyStorage().stored();
+                    helper.assertTrue(left < charge, "the rig: a bank left alone bleeds");
+                    for (RedstoneMode mode : RedstoneMode.values()) {
+                        SurgeBankBlockEntity bank = bankAt(helper, banks.get(mode.ordinal()));
+                        helper.assertValueEqual(bank.energyStorage().stored(), left, "FE left in a bank set to " + mode);
+                        helper.assertTrue(bank.isLeaking(), "and it says so, set to " + mode);
+                        helper.assertValueEqual(bank.halt(), Halt.NONE, "what a bank set to " + mode + " says it waits for");
+                    }
                 })
                 .thenSucceed();
     }

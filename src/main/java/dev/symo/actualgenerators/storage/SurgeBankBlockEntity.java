@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -141,9 +140,10 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         }
     }
 
+    /** Nothing of its own to do: it holds, shares and leaks, and no signal stops that. Gate: {@code SurgeBankTests.aBankHeldByRedstoneLeaksLikeAnyOther}. */
     @Override
-    public @Nullable WorkSound workSound() {
-        return null;
+    public boolean hasWork() {
+        return false;
     }
 
     @Override

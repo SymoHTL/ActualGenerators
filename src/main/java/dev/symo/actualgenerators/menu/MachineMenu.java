@@ -585,9 +585,12 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
+     * True when this machine's window draws the redstone button: a signal holds work, and what has none of its own
+     * ({@link MachineBlockEntity#hasWork}) draws no button and refuses the click. A hatch has no redstone mode, only
+     * the auto-input and auto-output settings that the machines have too.
      */
-    public boolean hasRedstoneButton() {
-        return true;
+    public final boolean hasRedstoneButton() {
+        return machine.hasWork();
     }
 
     /** Where a window has what every machine's has; one that is taller may stand them lower. */

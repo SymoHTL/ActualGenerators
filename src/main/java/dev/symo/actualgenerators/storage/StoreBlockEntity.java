@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -207,10 +206,10 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         return stop(isFormed() ? Halt.NONE : Halt.NOT_FORMED);
     }
 
-    /** It only holds what passes, and that has no sound. */
+    /** Nothing of its own to do: it only holds what passes. */
     @Override
-    public final @Nullable WorkSound workSound() {
-        return null;
+    public final boolean hasWork() {
+        return false;
     }
 
     @Override

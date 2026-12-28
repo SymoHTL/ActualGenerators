@@ -125,12 +125,6 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
         return machine.items().getSlots() + (hasFilter() ? 1 : 0);
     }
 
-    /** A hatch has no redstone mode: its auto toggle is the whole switch. */
-    @Override
-    public boolean hasRedstoneButton() {
-        return false;
-    }
-
     /**
      * Nothing goes into an output hatch by hand, a shift-click from the inventory included; but a
      * Filter goes into its slot in either, and among the cargo only when that is taken.

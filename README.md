@@ -308,7 +308,7 @@ tick.
   behaves as one buffer with no structure to form, no controller to elect and
   nothing to break when you mine one out of the middle. Shutting a face splits
   the wall there. The leak is the trade — a bank being pushed into or pulled
-  out of loses nothing, one sat on a full charge bleeds. Buffer for a spiky
+  out of loses nothing, one sat on a full charge bleeds, whatever redstone says. Buffer for a spiky
   base, not a vault.
 - **Stores** (multiblocks): **Built.** Cubes of three, five, seven or nine with a floor and a crown of casing, where
   the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing.

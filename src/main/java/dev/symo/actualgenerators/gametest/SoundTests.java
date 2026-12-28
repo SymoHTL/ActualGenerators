@@ -446,7 +446,8 @@ public final class SoundTests {
                                 + " and the gauge has the speed at " + reached.get(batch));
                         helper.assertTrue(out.at() - in.at() >= 5 * WorkSound.STRIKE_TICKS, "the collision comes "
                                 + (out.at() - in.at()) + " ticks after the insertion");
-                        helper.assertTrue(in.volume() == 1 && out.volume() == 1, "both at full volume");
+                        helper.assertValueEqual(in.volume(), 0.6F, "volume of a particle let in");
+                        helper.assertValueEqual(out.volume(), 1F, "volume of a collision");
                     }
                     long between = strikes.get(2).at() - strikes.get(1).at();
                     long after = strikes.get(3).at() - strikes.get(2).at();

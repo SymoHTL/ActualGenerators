@@ -640,11 +640,20 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
+     * Whether it does work of its own, which is what a redstone signal holds and what is heard. One that only holds and
+     * hands on has no redstone button, is never held and makes no sound: its window, its tick and its sound ask here.
+     * Gate: {@code MachineSummaryTests.nothingIsSaidOfAMachineItCanNotHave}.
+     */
+    public boolean hasWork() {
+        return true;
+    }
+
+    /**
      * What this machine sounds like while it works, or null for one that makes no noise. Asked once
      * a beat, so a pitch that follows the work follows it here.
      */
     public @Nullable WorkSound workSound() {
-        return WorkSound.of(ModSounds.MACHINE_HUM, 0.12F);
+        return hasWork() ? WorkSound.of(ModSounds.MACHINE_HUM, 0.12F) : null;
     }
 
     /**
@@ -1279,7 +1288,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** Whether its redstone mode lets it work now; asked by itself for what happens to a machine between two ticks of it. */
     protected final boolean mayRun() {
-        return redstoneMode.canRun(powerUnread ? readPower() : powered);
+        return !hasWork() || redstoneMode.canRun(powerUnread ? readPower() : powered);
     }
 
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */
