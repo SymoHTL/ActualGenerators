@@ -578,6 +578,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.no_crystals", "No crystal in its racks");
         add("gui.actualgenerators.flux_vault.no_racks", "No Flux Rack inside");
         add("gui.actualgenerators.flux_vault.take.hint", "Click: a stack \u00b7 Right click: half \u00b7 Shift: into the inventory");
+        add("gui.actualgenerators.flux_vault.charge_needs", "The charge needs %1$s of the %2$s");
+        add("gui.actualgenerators.flux_vault.charge_needs_them", "The charge needs them");
+        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "The vault's charge needs this crystal. Use some of the charge first.");
+        add("gui.actualgenerators.flux_vault.rebuild_smaller", "Charge a smaller vault has no room for is lost");
         add("gui.actualgenerators.flux_vault.put_all", "Put in all the Flux Crystals you carry");
         add("gui.actualgenerators.flux_vault.none_carried", "You carry none");
         add("gui.actualgenerators.flux_vault.only_crystals", "Only Flux Crystals go into its racks");

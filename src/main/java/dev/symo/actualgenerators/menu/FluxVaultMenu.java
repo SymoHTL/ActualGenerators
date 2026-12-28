@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
@@ -15,6 +16,7 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -145,6 +147,36 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
                 : freeCells() == 0 ? freeLine() : null;
     }
 
+    /** What a click on a kind's cell does, or how many of the crystals stay whatever is clicked: the charge needs them. */
+    public List<Component> takeLines(int kind) {
+        int there = crystals(kind);
+        if (there == 0) {
+            return List.of();
+        }
+        int[] inside = new int[KINDS];
+        for (int each = 0; each < KINDS; each++) {
+            inside[each] = crystals(each);
+        }
+        int stay = there - FluxVaultBlockEntity.spare(inside, energyStored(), kind, there);
+        Component hint = Component.translatable("gui.actualgenerators.flux_vault.take.hint").withStyle(ChatFormatting.GRAY);
+        if (stay == 0) {
+            return List.of(hint);
+        }
+        Component needed = Component.translatable("gui.actualgenerators.flux_vault.charge_needs", Numbers.grouped(stay), Numbers.grouped(there))
+                .withStyle(ChatFormatting.GOLD);
+        return stay == there ? List.of(needed) : List.of(needed, hint);
+    }
+
+    /** A smaller vault has fewer racks and loses the charge they have no room for: said before the press. */
+    @Override
+    public List<Component> rebuildHints() {
+        List<Component> hints = new ArrayList<>(super.rebuildHints());
+        if (energyStored() > 0 && previewSize(Extent.WIDTH) < machine.standingSize(Extent.WIDTH)) {
+            hints.add(Component.translatable("gui.actualgenerators.flux_vault.rebuild_smaller").withStyle(ChatFormatting.GOLD));
+        }
+        return hints;
+    }
+
     /** Whether the key would put anything in. */
     public boolean canPutAll() {
         return formed() && freeCells() > 0 && allCarried().stream().anyMatch(stack -> FluxCrystalItem.rung(stack) > 0);
@@ -210,10 +242,16 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
             return false;
         }
         boolean[] claimed = {false};
-        ItemStack taken = take(player, machine.mostAlike(kind, rack -> true), how, claimed);
+        ItemStack alike = machine.mostAlike(kind, rack -> true);
+        int spare = alike.isEmpty() ? 0 : machine.spare(kind, alike.getMaxStackSize());
+        if (!alike.isEmpty() && spare == 0) {
+            WindowAnswer.tell(player, WindowAnswer.CHARGE_NEEDS_THEM);
+            return false;
+        }
+        ItemStack taken = take(player, alike, how, spare, claimed);
         if (taken.isEmpty() && claimed[0]) {
             // The most that are alike lie behind a claim. Only now is every rack with one of the kind asked.
-            taken = take(player, machine.mostAlike(kind, touching(player, claimed)), how, claimed);
+            taken = take(player, machine.mostAlike(kind, touching(player, claimed)), how, spare, claimed);
         }
         if (taken.isEmpty()) {
             if (claimed[0]) {
@@ -232,10 +270,10 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         return true;
     }
 
-    /** Takes as many of these out of the racks as the click asks for and the player has room for. */
-    private ItemStack take(ServerPlayer player, ItemStack alike, DepotMenu.Take how, boolean[] claimed) {
+    /** Takes as many of these out of the racks as the click asks for, the charge can spare and the player has room for. */
+    private ItemStack take(ServerPlayer player, ItemStack alike, DepotMenu.Take how, int spare, boolean[] claimed) {
         int stack = Math.min(alike.getCount(), alike.getMaxStackSize());
-        int wanted = how == DepotMenu.Take.HALF ? (stack + 1) / 2 : stack;
+        int wanted = Math.min(spare, how == DepotMenu.Take.HALF ? (stack + 1) / 2 : stack);
         if (how == DepotMenu.Take.INTO_INVENTORY) {
             wanted -= ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), alike.copyWithCount(wanted), true).getCount();
         }

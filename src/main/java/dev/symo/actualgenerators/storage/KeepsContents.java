@@ -16,7 +16,7 @@ import java.util.Optional;
 
 /**
  * A block that is there to keep things, and takes them along on its item: a Crate, a Flux Rack, a
- * Flux Vault, a Stratum Tank. One that holds something is never lost for the reason that the player
+ * Stratum Tank. One that holds something is never lost for the reason that the player
  * who took it down is in creative and gets no blocks: the item comes out as it does in survival, the
  * way the game's own shulker boxes do it.
  */

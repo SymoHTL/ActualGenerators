@@ -516,6 +516,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
+     * Called while the structure is known for the last time: the next one has another shape, or there is
+     * none, or the controller itself is gone. Not when a chunk unloads. What the machine lent to the
+     * blocks inside, or has from them, is settled here.
+     */
+    protected void onStructureLeaving(ServerLevel level) {
+    }
+
+    /**
      * Called after every walk over the box, whether or not its shape changed: what is inside a
      * standing box may have, and this is where a machine reads it.
      */
@@ -1610,6 +1618,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     public void onRemovedFromWorld(Level level, BlockPos pos) {
         super.onRemovedFromWorld(level, pos);
         if (structure != null) {
+            if (level instanceof ServerLevel server) {
+                onStructureLeaving(server);
+            }
             detach(level, structure);
             structure = null;
         }
@@ -1723,6 +1734,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         if (structure != null) {
+            onStructureLeaving(level);
             detach(level, structure);
         }
         structure = found;

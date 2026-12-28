@@ -311,11 +311,11 @@ tick.
   out of loses nothing, one sat on a full charge bleeds, whatever redstone says. Buffer for a spiky
   base, not a vault.
 - **Stores** (multiblocks): **Built.** Cubes of three, five, seven or nine with a floor and a crown of casing, where
-  the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing.
+  the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing to time.
   - The **Flux Vault** keeps FE in **Flux Racks**, one kind of rack with four cells for Flux Crystals of any metal. A
     crystal in it holds ten times what it holds in a pocket, and the whole vault doubles with every 200
     crystals: 81.1 MFE for the smallest full of Lead crystals, 816 TFE for the largest full of
-    Darmstadtium ones.
+    Darmstadtium ones. Take racks out and what the other crystals have no room for is lost.
   - The **Stratum Tank** keeps up to eight fluids in layers you see through its glass, the heaviest at
     the bottom, 256 to 87,808 buckets. Every hatch reaches every layer.
   - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate. An ingot, its block and its

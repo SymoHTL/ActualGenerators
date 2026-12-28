@@ -79,12 +79,12 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.BEAM_TUBE.get());
         dropSelf(ModBlocks.DETECTOR.get());
         add(ModBlocks.TESLA_ARRAY.get(), block -> itselfCarrying(block, ModDataComponents.NEXT_SEED.get()));
-        // The stores: each keeps what it holds on its item, but for the Depot, whose stock lies in its Crates.
+        // The stores: what a tank holds is on its item. A vault's charge goes into its crystals, a Depot's stock lies in its Crates.
         dropSelf(ModBlocks.FLUX_GLASS.get());
         add(ModBlocks.FLUX_RACK.get(), block -> itselfCarrying(block, DataComponents.CONTAINER));
         add(ModBlocks.CRATE.get(), block -> itselfCarrying(block, ModDataComponents.CRATE.get()));
         add(ModBlocks.STRATUM_TANK.get(), this::itselfWithItsFluid);
-        add(ModBlocks.FLUX_VAULT.get(), block -> itselfCarrying(block, ModDataComponents.ENERGY.get()));
+        dropSelf(ModBlocks.FLUX_VAULT.get());
         dropSelf(ModBlocks.DEPOT.get());
         dropSelf(ModBlocks.POLYMER_DECKING.get());
         dropSelf(ModBlocks.TESLA_COIL.get());
@@ -104,7 +104,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
      * The block itself with one component its block entity puts on its item: a hatch's tank, a
      * Tesla Array's seeding cooldown ({@code NEXT_SEED}, so a rebuild seeds no sooner), what a
      * Resonance Crusher has calibrated, the kinds a Block Shifter knows, a Flux Rack's crystals, a
-     * Crate's items, a Flux Vault's charge. With no condition that an explosion may cost the
+     * Crate's items. With no condition that an explosion may cost the
      * block, as the game's shulker boxes have none: what is on the item would go with it.
      */
     private LootTable.Builder itselfCarrying(Block block, DataComponentType<?> carried) {

@@ -26,7 +26,8 @@ public enum WindowAnswer {
     FILTER_BUSY("link.answer.filter_busy", "gui.actualgenerators.link.filter.busy", true),
     TOO_MANY_EMPTY("picker.answer.too_many_empty", "message.actualgenerators.network.too_many_empty", true),
     CLAIMED("halt.claimed", "gui.actualgenerators.halt.claimed", true),
-    LABEL_GONE("link.answer.label_gone", "gui.actualgenerators.link.label_gone", true);
+    LABEL_GONE("link.answer.label_gone", "gui.actualgenerators.link.label_gone", true),
+    CHARGE_NEEDS_THEM("flux_vault.charge_needs_them", "gui.actualgenerators.flux_vault.charge_needs_them.why", true);
 
     /** Three seconds. */
     public static final int TICKS = 60;

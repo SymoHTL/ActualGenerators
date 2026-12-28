@@ -179,55 +179,32 @@ public class StoreTests {
         helper.succeed();
     }
 
-    /** The charge of the crystals in a rack goes into the vault once, and its controller carries all of it away and back. */
+    /** The charge of the crystals in a rack goes into the vault once. */
     @GameTest(template = ARENA)
-    public static void aVaultsChargeLeavesOnItsControllerAndComesBack(GameTestHelper helper) {
+    public static void aVaultTakesOverWhatItsCrystalsHold(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
         FluxRackBlockEntity rack = StoreRigs.rack(helper, rig.inside(0, 0, 0), 0);
         ItemStack full = new ItemStack(crystal(0));
         FluxCrystalItem.setEnergy(full, 1_500_000L);
         rack.put(0, full);
         rig.lay(HatchKind.ENERGY);
-        ServerPlayer player = LogicPadTests.testPlayer(helper);
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
                     helper.assertValueEqual(rig.vault().energyStorage().stored(), 1_500_000L, "FE the vault took over from the crystal");
                     helper.assertValueEqual(FluxCrystalItem.energyOf(rack.crystal(0)), 0L, "FE left on the crystal");
-                    rig.vault().energyStorage().setEnergy(7_654_321L);
-                    ItemStack controller = takenDown(helper, player, rig.controllerPos());
-                    helper.assertValueEqual(controller.getOrDefault(ModDataComponents.ENERGY.get(), 0L), 7_654_321L, "FE on the vault's item");
-                    player.setItemInHand(InteractionHand.MAIN_HAND, controller);
-                    player.setYRot(0);
-                    click(helper, player, rig.controllerPos().west(), Direction.EAST, 0.5, 0.5, true);
                 })
-                .thenExecuteAfter(STANDS, () -> helper.assertValueEqual(rig.vault().energyStorage().stored(), 7_654_321L,
-                        "FE in the vault that stands again"))
                 .thenSucceed();
     }
 
-    /** With fewer racks a vault keeps all it holds, gives of it, and takes none until there is room again. */
+    /** A vault that holds more than its crystals have room for, as an older version let it, gives of it and takes none. */
     @GameTest(template = ARENA)
-    public static void aVaultWithFewerRacksKeepsWhatItHoldsAndTakesNothing(GameTestHelper helper) {
+    public static void aVaultThatHoldsTooMuchGivesAndTakesNothing(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
-        BlockPos taken = rig.inside(1, 0, 0);
-        BlockPos wall = rig.inside(1, 0, -1).above();
         StoreRigs.rack(helper, rig.inside(0, 0, 0), 0);
-        StoreRigs.rack(helper, taken, 0);
         rig.lay(HatchKind.ENERGY);
-        long[] held = new long[1];
         helper.startSequence()
                 .thenExecuteAfter(STANDS, () -> {
-                    held[0] = rig.vault().energyStorage().capacity();
-                    rig.vault().energyStorage().setEnergy(held[0]);
-                    helper.setBlock(wall, Blocks.AIR);
-                    helper.setBlock(taken, Blocks.AIR);
-                })
-                .thenExecuteAfter(STANDS, () -> helper.setBlock(wall, ModBlocks.FLUX_GLASS.get()))
-                .thenExecuteAfter(STANDS, () -> {
-                    FluxVaultBlockEntity vault = rig.vault();
-                    helper.assertValueEqual(vault.crystalCount(), 4, "crystals the vault counts with one rack gone");
-                    helper.assertTrue(vault.energyStorage().capacity() < held[0], "and it holds less: " + vault.energyStorage().capacity());
-                    helper.assertValueEqual(vault.energyStorage().stored(), held[0], "FE in it, none of it lost");
+                    rig.vault().energyStorage().bring(2 * rig.vault().energyStorage().capacity());
                     IEnergyStorage in = energy(helper, rig.crown(), Direction.UP);
                     IEnergyStorage out = energy(helper, rig.floor(), Direction.EAST);
                     helper.assertValueEqual(in.receiveEnergy(1_000, false), 0, "FE it takes while it holds more than it has room for");
@@ -777,9 +754,9 @@ public class StoreTests {
     }
 
     /**
-     * A creative player who breaks a full Crate, rack, vault or tank gets it with what is in it, as
-     * with the game's shulker boxes; an empty one leaves nothing. Mutation: no
-     * {@code dropInCreative} in one of the four blocks.
+     * A creative player who breaks a full Crate, rack or tank gets it with what is in it, as with the
+     * game's shulker boxes; an empty one leaves nothing. A vault's charge is not on its item
+     * ({@link VaultChargeTests}). Mutation: no {@code dropInCreative} in one of the three blocks.
      */
     @GameTest(template = PLATFORM)
     public static void aFullStoreBrokenInCreativeIsNotLost(GameTestHelper helper) {
@@ -807,7 +784,6 @@ public class StoreTests {
                             click(helper, player, SPOT, Direction.NORTH, 0.25, 0.75, false);
                             helper.assertTrue(!rack.crystal(0).isEmpty(), "the rig: a crystal in the rack");
                         }
-                        case FluxVaultBlockEntity vault -> vault.energyStorage().bring(12_345);
                         case StratumTankBlockEntity tank -> {
                             // One that does not stand has no room: it is put down with what it was taken down with.
                             ItemStack carried = new ItemStack(entry.get());
@@ -840,8 +816,8 @@ public class StoreTests {
             }
         }
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
-        helper.assertValueEqual(kinds, 4, "blocks of the mod that keep things on their item");
-        helper.assertValueEqual(wrenched, 2, "of those the wrench picks up");
+        helper.assertValueEqual(kinds, 3, "blocks of the mod that keep things on their item");
+        helper.assertValueEqual(wrenched, 1, "of those the wrench picks up");
         helper.succeed();
     }
 

@@ -321,6 +321,11 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return Math.max(0, spare);
     }
 
+    /** What the Rebuild button says about itself: the blocks come back, and what a machine loses by it. */
+    public List<Component> rebuildHints() {
+        return List.of(Component.translatable("gui.actualgenerators.multiblock.rebuild.hint").withStyle(ChatFormatting.GRAY));
+    }
+
     /** Whether the popover's Rebuild button does anything: a size to change to, and nothing in the way. */
     public boolean canRebuild() {
         return rebuildWanted() && planBlocked() == 0 && planDown() + planUp() > 0;

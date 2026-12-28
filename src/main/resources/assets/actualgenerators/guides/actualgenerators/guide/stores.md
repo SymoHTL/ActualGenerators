@@ -54,8 +54,8 @@ a store that stands, take a block out of the wall, set them down inside and clos
 - The tab on the side of the window opens the store's [statistics](injector-and-tool.md): what
   went in and out over the last minute, ten minutes, hour or ten hours, by item or fluid, and how much was in it.
 
-What a vault and a tank hold leaves on the controller's item and is there again when you put it
-down. Made smaller than what is in it, a store keeps it all and takes nothing more until there is room.
+What a tank holds leaves on the controller's item and is there again when you put it down. A tank or a Depot
+made smaller than what is in it keeps it all and takes nothing more until there is room.
 
 ## Flux Vault
 
@@ -83,8 +83,13 @@ doubles with every 200 crystals in it**, which is every 50 full racks:
 | 7 | 125 | ×5.66 | 56.6 GFE | 14.5 TFE |
 | 9 | 343 | ×116 | 3.2 TFE | 816 TFE |
 
-What is in a crystal when the vault forms goes over to the vault. A crystal taken out of a
-standing vault comes out empty.
+What is in a crystal when the vault forms goes over to the vault, and a crystal taken out of a standing
+vault comes out empty. A vault never holds more than its crystals have room for:
+
+- A crystal the charge needs stays where it is. Use some of the charge first.
+- Break a rack and its crystals come out full. **What the crystals left inside have no room for is lost.**
+- Break a wall and nothing is lost: close it and the vault has its charge back.
+- Break the controller and every crystal in the racks is filled. The rest is lost, and it is most of a full vault.
 
 <RecipeFor id="actualgenerators:flux_vault" />
 <RecipeFor id="actualgenerators:flux_rack" />

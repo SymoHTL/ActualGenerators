@@ -189,20 +189,22 @@ public final class StoreCrystalTests {
                     helper.assertValueEqual(FluxCrystalItem.energyOf(window.getCarried()), 0L, "FE in each of them");
                     helper.assertValueEqual(fe(helper, rig, player, window), all[0], "FE all together, four crystals taken out");
                     window.setCarried(ItemStack.EMPTY);
-                    // Full, and then smaller than what it holds: it takes nothing over from here on.
-                    rig.vault().energyStorage().setEnergy(rig.vault().energyStorage().capacity());
                     press(window, player, FluxVaultMenu.takeButton(LEAD, Take.HALF));
                     window.setCarried(ItemStack.EMPTY);
                 })
                 .thenExecuteAfter(STANDS, () -> {
                     FluxVaultMenu window = opened[0];
+                    // More than there is room for, as a vault of an older version may hold: it takes nothing over from here on.
+                    rig.vault().energyStorage().bring(20 * rig.vault().energyStorage().capacity());
                     helper.assertTrue(rig.vault().energyStorage().room() == 0, "the rig: a vault that holds more than it has room for");
                     window.setCarried(crystals(LEAD, 1, half));
                     all[0] = fe(helper, rig, player, window);
                     press(window, player, FluxVaultMenu.BUTTON_PUT);
                     helper.assertValueEqual(fe(helper, rig, player, window), all[0], "FE all together, a charged crystal in a full vault");
                     helper.assertValueEqual(inRacks(helper, rig, LEAD), 3, "the rig: lead crystals in the racks, two empty and one not");
-                    // The two empty ones are the most alike, the charged one goes after them.
+                    helper.assertTrue(!press(window, player, FluxVaultMenu.takeButton(LEAD, Take.STACK)), "none of them leaves a vault that holds too much");
+                    // Without its charge, and in the same tick: the two empty ones are the most alike, the charged one goes after them.
+                    all[0] -= rig.vault().energyStorage().consume(Long.MAX_VALUE);
                     press(window, player, FluxVaultMenu.takeButton(LEAD, Take.STACK));
                     same(helper, window.getCarried(), LEAD, 2, "the first stack: those that are the same");
                     window.setCarried(ItemStack.EMPTY);
@@ -362,7 +364,7 @@ public final class StoreCrystalTests {
         return rig.lay(HatchKind.ENERGY);
     }
 
-    private static FluxVaultMenu open(GameTestHelper helper, ServerPlayer player, StoreRigs.Store rig) {
+    static FluxVaultMenu open(GameTestHelper helper, ServerPlayer player, StoreRigs.Store rig) {
         player.setPos(helper.absoluteVec(Vec3.atBottomCenterOf(rig.controllerPos().north())));
         LogicPadTests.rightClick(helper, player, rig.controllerPos(), false);
         if (player.containerMenu instanceof FluxVaultMenu window) {
@@ -371,12 +373,12 @@ public final class StoreCrystalTests {
         throw new GameTestAssertException("a click on the vault opens its window");
     }
 
-    private static boolean says(FluxVaultMenu window, String key) {
+    static boolean says(FluxVaultMenu window, String key) {
         return window.storeLines().stream().anyMatch(line -> line.fit(text -> 0).getContents() instanceof TranslatableContents words && words.getKey().equals(key));
     }
 
     /** What the game does with a button's packet: the press, then the window told of what changed. */
-    private static boolean press(FluxVaultMenu window, ServerPlayer player, int button) {
+    static boolean press(FluxVaultMenu window, ServerPlayer player, int button) {
         boolean done = window.clickMenuButton(player, button);
         window.broadcastChanges();
         return done;
@@ -430,7 +432,7 @@ public final class StoreCrystalTests {
         throw new GameTestAssertException("the window has no slot over place " + place + " of the bag");
     }
 
-    private static String keyOf(Component line) {
+    static String keyOf(Component line) {
         return line != null && line.getContents() instanceof TranslatableContents words ? words.getKey() : String.valueOf(line);
     }
 }

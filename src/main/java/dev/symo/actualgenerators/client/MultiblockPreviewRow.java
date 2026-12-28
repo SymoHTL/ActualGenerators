@@ -304,8 +304,7 @@ final class MultiblockPreviewRow {
             }
         }
         if (canRebuild() && resizing() && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
-            List<Component> said = new java.util.ArrayList<>();
-            said.add(Component.translatable("gui.actualgenerators.multiblock.rebuild.hint").withStyle(ChatFormatting.GRAY));
+            List<Component> said = new java.util.ArrayList<>(menu.rebuildHints());
             said.addAll(needLines());
             Chrome.tooltip(graphics, font, said, mouseX, mouseY);
             return true;

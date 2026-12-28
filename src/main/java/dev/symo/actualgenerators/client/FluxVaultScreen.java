@@ -129,9 +129,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
                     Component.translatable("gui.actualgenerators.flux_vault.crystal",
                             formatNumber(Math.round(FluxVaultBlockEntity.crystalWorth(crystal) * FluxVaultBlockEntity.together(menu.crystalCount()))))
                             .withStyle(ChatFormatting.GRAY)));
-            if (menu.crystals(kind) > 0) {
-                lines.add(Component.translatable("gui.actualgenerators.flux_vault.take.hint").withStyle(ChatFormatting.GRAY));
-            }
+            lines.addAll(menu.takeLines(kind));
             Chrome.tooltip(graphics, font, lines, mouseX, mouseY);
         }
         return true;
