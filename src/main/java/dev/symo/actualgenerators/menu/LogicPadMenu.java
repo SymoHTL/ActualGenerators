@@ -28,6 +28,7 @@ import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -36,6 +37,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
@@ -348,6 +350,25 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             case PRESS_IMPORT -> face() instanceof PadFace face && (face.hasAnythingSet() || hasAFilter());
             default -> labelOfBin(button) != null;
         };
+    }
+
+    /**
+     * What an answer to the question a known label asks does, and what it takes: to {@code push} hands every pad wearing
+     * the label this pad's settings, and fits what they lack out of the inventory of whoever answers.
+     */
+    public static List<Component> labelAnswer(boolean push) {
+        return List.of(Component.translatable("gui.actualgenerators.link.label." + (push ? "push" : "pull") + ".tip"), takes(push));
+    }
+
+    /** What the Import tab does with a click, and what that takes. */
+    public static List<Component> importTooltip() {
+        return List.of(Component.translatable("gui.actualgenerators.link.import"),
+                Component.translatable("gui.actualgenerators.link.import.hint").withStyle(ChatFormatting.GRAY), takes(false));
+    }
+
+    /** Under whatever hands settings to one pad or to many: what they lack for it is the player's to give. */
+    static MutableComponent takes(boolean many) {
+        return Component.translatable("gui.actualgenerators.link.takes." + (many ? "pads" : "pad")).withStyle(ChatFormatting.GRAY);
     }
 
     /** Whether a Filter is in the pad, by the window's own slots: the pad a client knows has none ({@link PadFace#saveForClients}). */

@@ -645,6 +645,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.full.off", "Voll bei: jedem Bestand");
         add("gui.actualgenerators.link.guide", "Guide: Logik-Pads");
         add("gui.actualgenerators.link.guide.hint", "Klick: die Seite öffnen");
+        add("gui.actualgenerators.link.takes.pad", "Was ihm an Filtern und Stufen-Upgrade fehlt, kommt aus deinem Inventar");
+        add("gui.actualgenerators.link.takes.pads", "Was ihnen an Filtern und Stufen-Upgrades fehlt, kommt aus deinem Inventar");
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.bad", "Die Zwischenablage enthält kein Pad-Setup");
         add("gui.actualgenerators.link.import.done", "Pad-Setup angewendet");
@@ -694,6 +696,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.none.short", "Noch keine Labels");
         add("gui.actualgenerators.link.label.pull", "Vom Label nehmen");
         add("gui.actualgenerators.link.label.push", "Meine aufs Label");
+        add("gui.actualgenerators.link.label.pull.tip", "Dieses Pad bekommt die Einstellungen des Labels");
+        add("gui.actualgenerators.link.label.push.tip", "Alle Pads mit diesem Label bekommen die Einstellungen dieses Pads");
         add("gui.actualgenerators.link.network.hint", "Links: Netzwerk wählen · Rechts zweimal: verlassen");
         add("gui.actualgenerators.link.network.afar.hint", "Links: zurück zur Übersicht · Rechts zweimal: verlassen");
         add("gui.actualgenerators.link.network.leave.armed", "Nochmal rechts: verlassen");
@@ -986,6 +990,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.empty.tip", "Der Block dahinter hat nichts, was seine Regeln senden lassen");
         add("gui.actualgenerators.statistics.why.waiting", "Wartet auf etwas");
         add("gui.actualgenerators.statistics.why.waiting.tip", "In letzter Zeit kam nichts zu ihm");
+        add("gui.actualgenerators.statistics.why.paused.tip", "Der Pause-Reiter in seinem Fenster lässt es weiterlaufen");
+        add("gui.actualgenerators.statistics.why.unset.tip", "Schalte in seinem Fenster In, Out oder Push ein");
+        add("gui.actualgenerators.statistics.why.unloaded.tip", "Es läuft weiter, sobald jemand in der Nähe ist");
         add("gui.actualgenerators.statistics.why.unclear", "Zuletzt nichts bewegt");
         add("gui.actualgenerators.statistics.why.unclear.tip", "Der Block dahinter hat zu viele Slots, um nach dem Grund zu suchen");
         add("gui.actualgenerators.statistics.row.on", "Klick: ihre Linie zeichnen");

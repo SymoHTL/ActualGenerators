@@ -56,6 +56,10 @@ public final class DialogText {
         private static Key of(MachineLayout.Box box, int fill, Component word) {
             return new Key(box, WindowColours.Look.plain(fill), List.of(PadWindowText.onButton(box, Tone.LIGHT, word)), null);
         }
+
+        private Key hinted(Component hint) {
+            return new Key(box, look, words, hint);
+        }
     }
 
     /** One above the other from the header down, as wide as the window lets them be. */
@@ -82,8 +86,10 @@ public final class DialogText {
     /** This pad, every touching one, and the way out, in that order. */
     public static List<Key> applyKeys() {
         return List.of(
-                Key.of(row("this pad", APPLY_THIS, APPLY.width()), WindowColours.ACCENT, Component.translatable("gui.actualgenerators.card.apply.this")),
-                Key.of(row("touching pads", APPLY_FLOOD, APPLY.width()), WindowColours.ACCENT, Component.translatable("gui.actualgenerators.card.apply.flood")),
+                Key.of(row("this pad", APPLY_THIS, APPLY.width()), WindowColours.ACCENT, Component.translatable("gui.actualgenerators.card.apply.this"))
+                        .hinted(LogicPadMenu.takes(false)),
+                Key.of(row("touching pads", APPLY_FLOOD, APPLY.width()), WindowColours.ACCENT, Component.translatable("gui.actualgenerators.card.apply.flood"))
+                        .hinted(LogicPadMenu.takes(true)),
                 Key.of(row("cancel", 2, APPLY.width()), WindowColours.KEY, CommonComponents.GUI_CANCEL));
     }
 

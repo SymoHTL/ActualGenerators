@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.logistics.StandingPads;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Flow;
@@ -25,6 +26,7 @@ import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Row;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Tab;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
+import dev.symo.actualgenerators.menu.StatisticsWindowText;
 import dev.symo.actualgenerators.network.AfarPadPayload;
 import dev.symo.actualgenerators.network.OverviewLivePayload;
 import dev.symo.actualgenerators.network.OverviewPadsPayload;
@@ -65,8 +67,10 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -843,6 +847,32 @@ public final class PadOverviewTests {
             }
         }
         return pads;
+    }
+
+    /** Whatever keeps a pad from moving anything says in its row's tooltip what to do about it, right under it; a pad that can has none of it. */
+    @GameTest(template = "empty")
+    public static void whateverKeepsAPadFromMovingSaysWhatToDo(GameTestHelper helper) {
+        GlobalPos at = GlobalPos.of(Level.OVERWORLD, BlockPos.ZERO);
+        List<NetworkOverview.Link> set = List.of(new NetworkOverview.Link(0, TransferKind.ITEM, true, false, false));
+        Map<StandingPads.Why, NetworkOverview.Pad> pads = new EnumMap<>(StandingPads.Why.class);
+        pads.put(StandingPads.Why.UNLOADED, new NetworkOverview.Pad(at, Direction.UP, false, false, false, false, Blocks.AIR, List.of(), ""));
+        pads.put(StandingPads.Why.OUT_OF_REACH, new NetworkOverview.Pad(at, Direction.UP, true, false, false, false, Blocks.BARREL, set, ""));
+        pads.put(StandingPads.Why.PAUSED, new NetworkOverview.Pad(at, Direction.UP, true, true, true, false, Blocks.BARREL, set, ""));
+        pads.put(StandingPads.Why.UNSET, new NetworkOverview.Pad(at, Direction.UP, true, true, false, false, Blocks.BARREL, List.of(), ""));
+        pads.put(StandingPads.Why.SYSTEM_OFF, new NetworkOverview.Pad(at, Direction.UP, true, true, false, true, Blocks.BARREL, set, ""));
+        List<String> wrong = new ArrayList<>();
+        pads.forEach((why, pad) -> {
+            List<String> says = OverviewWindowText.standing(pad, Component.literal("32")).stream().map(PadPressTests::key).toList();
+            int trouble = says.indexOf(PadPressTests.key(OverviewWindowText.trouble(pad)).replace(".out.short", ".out"));
+            if (trouble < 0 || trouble + 1 >= says.size() || !says.get(trouble + 1).equals(PadPressTests.key(StatisticsWindowText.advice(why)))) {
+                wrong.add(why + " says " + says);
+            }
+        });
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " troubles of a pad do not say what to do: " + wrong);
+        NetworkOverview.Pad runs = new NetworkOverview.Pad(at, Direction.UP, true, true, false, false, Blocks.BARREL, set, "");
+        helper.assertTrue(OverviewWindowText.trouble(runs) == null && OverviewWindowText.standing(runs, Component.literal("32")).size() == 1,
+                "a pad that can move things says only that it is in reach");
+        helper.succeed();
     }
 
     private static NetworkOverview.Pad pad(int x, int y, int z, Block host, String label) {

@@ -564,23 +564,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         }
         tooltip.add(OverviewWindowText.position(menu.overview(), pad.at()).append(SEPARATOR)
                 .append(Component.translatable("gui.actualgenerators.facing." + pad.face().getName())).withStyle(ChatFormatting.GRAY));
-        Component extent = menu.overview().reach().extent();
-        if (!pad.loaded()) {
-            tooltip.add(tr("pad.unloaded").withStyle(ChatFormatting.GRAY));
-        } else if (pad.inReach()) {
-            tooltip.add(tr("pad.reach", extent).withStyle(ChatFormatting.GREEN));
-        } else {
-            tooltip.add(tr("pad.out", extent).withStyle(ChatFormatting.RED));
-        }
-        if (pad.loaded() && pad.paused()) {
-            tooltip.add(Component.translatable("gui.actualgenerators.link.pause.paused").withStyle(ChatFormatting.RED));
-        }
-        if (pad.loaded() && pad.links().isEmpty()) {
-            tooltip.add(tr("pad.idle").withStyle(ChatFormatting.GRAY));
-        }
-        if (pad.systemOff()) {
-            tooltip.add(tr("pad.system.off.tip").withStyle(ChatFormatting.RED));
-        }
+        tooltip.addAll(OverviewWindowText.standing(pad, menu.overview().reach().extent()));
         for (NetworkOverview.Link link : pad.links()) {
             tooltip.add(linkLine(link));
         }

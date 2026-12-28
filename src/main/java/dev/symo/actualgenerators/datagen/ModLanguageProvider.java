@@ -1442,6 +1442,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.empty.tip", "The block behind it has nothing its rules let it send");
         add("gui.actualgenerators.statistics.why.waiting", "Waits for something");
         add("gui.actualgenerators.statistics.why.waiting.tip", "Nothing came its way lately");
+        add("gui.actualgenerators.statistics.why.paused.tip", "The Pause tab in its window lets it run");
+        add("gui.actualgenerators.statistics.why.unset.tip", "Switch In, Out or Push on in its window");
+        add("gui.actualgenerators.statistics.why.unloaded.tip", "It goes on as soon as somebody is near it");
         add("gui.actualgenerators.statistics.why.unclear", "Moved nothing lately");
         add("gui.actualgenerators.statistics.why.unclear.tip", "The block behind it has too many slots to look through for a reason");
         add("gui.actualgenerators.statistics.row.on", "Click: draw its line");
@@ -1454,6 +1457,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.hint", "Click: type one, or pick one the network knows \u00b7 Same label, same settings and tier");
         add("gui.actualgenerators.link.label.pull", "Take its settings");
         add("gui.actualgenerators.link.label.push", "Push mine to it");
+        add("gui.actualgenerators.link.label.pull.tip", "This pad gets the label's settings");
+        add("gui.actualgenerators.link.label.push.tip", "Every pad with this label gets this pad's settings");
         add("gui.actualgenerators.link.label.exists", "\"%s\" is on this network:");
         add("gui.actualgenerators.link.label.none", "No labels on this network yet");
         add("gui.actualgenerators.link.label.nomatch", "No label starts like that");
@@ -1478,6 +1483,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.guide.hint", "Click: open its page");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
+        add("gui.actualgenerators.link.takes.pad", "The Filters and the tier upgrade it lacks come out of your inventory");
+        add("gui.actualgenerators.link.takes.pads", "The Filters and tier upgrades they lack come out of your inventory");
         add("gui.actualgenerators.link.import", "Import");
         add("gui.actualgenerators.link.import.hint", "Click: apply the setup on the clipboard to this pad");
         add("gui.actualgenerators.link.import.armed", "Click again to import");

@@ -151,9 +151,9 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             graphics.pose().translate(0.0F, 0.0F, 300.0F);
             Paint.together(graphics, () -> drawLabelList(graphics, mouseX, mouseY));
             graphics.pose().popPose();
-            List<Component> bin = binTooltip(mouseX, mouseY);
-            if (!bin.isEmpty()) {
-                Chrome.tooltip(graphics, font, bin, mouseX, mouseY);
+            List<Component> says = chosenLabel != null ? answerTooltip(mouseX, mouseY) : binTooltip(mouseX, mouseY);
+            if (!says.isEmpty()) {
+                Chrome.tooltip(graphics, font, says, mouseX, mouseY);
             }
             return; // The popover has the window: nothing under it explains itself while it is up.
         }
@@ -429,6 +429,12 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         }
         lines.add(hint(tiers > 0 ? "gui.actualgenerators.link.label.banner.tiers.hint" : "gui.actualgenerators.link.label.banner.hint"));
         return lines;
+    }
+
+    /** The answer under the mouse while a known label asks which way round: what it does and what it takes. */
+    private List<Component> answerTooltip(int mouseX, int mouseY) {
+        boolean push = over(mouseX, mouseY, LogicPadMenu.LABEL_PUSH_BUTTON);
+        return push || over(mouseX, mouseY, LogicPadMenu.LABEL_PULL_BUTTON) ? LogicPadMenu.labelAnswer(push) : List.of();
     }
 
     /** The bin under the mouse in the label's list: whose it is, or once it has asked what a second click does. */
@@ -944,7 +950,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
                     : isAnswered() ? List.of(menu.answer().whole()) : networkTooltip(menu.face());
             case EXPORT -> List.of(Component.translatable("gui.actualgenerators.link.export"), hint("gui.actualgenerators.link.export.hint"));
             case IMPORT -> armed(LogicPadMenu.PRESS_IMPORT) ? Chrome.askedAgain(menu, LogicPadMenu.PRESS_IMPORT)
-                    : List.of(Component.translatable("gui.actualgenerators.link.import"), hint("gui.actualgenerators.link.import.hint"));
+                    : LogicPadMenu.importTooltip();
             case PAUSE -> menu.paused()
                     ? List.of(tr("pause.paused").withStyle(ChatFormatting.RED), hint("gui.actualgenerators.link.pause.paused.hint"))
                     : List.of(tr("pause.running"), hint("gui.actualgenerators.link.pause.running.hint"));

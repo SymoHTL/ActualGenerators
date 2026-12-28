@@ -462,6 +462,10 @@ tick, by channel and by thing, with a chart of the last two minutes; every pad
 with its block, its reach and its links, to search through and to open from
 there; every injector, what it holds and what it pays. It counts only
 while somebody has it open.
+The Statistics window (a tab on every pad, Energy Injector and store, or the
+Linking Tool used in the air) draws what moved over the last minute to the last
+ten hours, thing by thing, and lists the pads that stand still, each with the
+reason and what to do about it.
 A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
 of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams
@@ -487,7 +491,7 @@ without when you had none to give, until each has one, and a blank Filter put
 into such a pad becomes the label's. A tier upgrade put into one of them goes into all of them out of your
 inventory, and one taken out comes out of all of them and back to you; a pad there was none for keeps the tier
 it has and is counted the same way. Taking a label the network knows asks which way round: take its settings,
-or push this pad's onto it. The bin beside a label in the list, clicked twice, deletes it: it comes off every pad,
+or push this pad's onto it. The red cross beside a label in the list, clicked twice, deletes it: it comes off every pad,
 and they keep what they have. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
@@ -536,7 +540,7 @@ anything when nothing is happening:
   player set is the rate a player gets, and the server works exactly as often
   as the pads asked.
 - **Nothing is configured for the player.** A fresh network carries nothing
-  until a channel is told what, and a pad does nothing until In or Out is on —
+  until a pad of it has In, Out or Push on —
   so two pads never shuffle a chest back and forth for ever, and a pad can be
   set up completely before it is on any network.
 

@@ -203,13 +203,14 @@ public final class StatisticsWindowText {
         };
     }
 
-    /** What to do about it, for the reasons a word does not explain; null for the rest. */
-    private static @Nullable Component advice(StandingPads.Why why) {
+    /** What to do about it, or what it waits for: every reason has a line of its own. */
+    public static Component advice(StandingPads.Why why) {
         return switch (why) {
+            case OUT_OF_REACH -> Component.translatable("gui.actualgenerators.link.held.too_far.hint");
             case SYSTEM_OFF -> Component.translatable("gui.actualgenerators.overview.pad.system.off.tip");
-            case NO_POWER, NO_RECEIVER, NO_ROOM, NO_SENDER, EMPTY, WAITING, UNCLEAR ->
+            case REDSTONE -> Component.translatable("gui.actualgenerators.link.held.no_signal.hint");
+            case NO_POWER, NO_RECEIVER, NO_ROOM, NO_SENDER, PAUSED, EMPTY, WAITING, UNSET, UNLOADED, UNCLEAR ->
                     tr("why." + why.name().toLowerCase(Locale.ROOT) + ".tip");
-            default -> null;
         };
     }
 
@@ -230,10 +231,7 @@ public final class StatisticsWindowText {
         if (row.why() >= 0) {
             StandingPads.Why why = StandingPads.Why.byOrdinal(row.why());
             lines.add(reason(why).copy().withStyle(why.stuck() ? ChatFormatting.RED : ChatFormatting.GRAY));
-            Component advice = advice(why);
-            if (advice != null) {
-                lines.add(advice.copy().withStyle(ChatFormatting.GRAY));
-            }
+            lines.add(advice(why).copy().withStyle(ChatFormatting.GRAY));
         }
         if (row.hasLine()) {
             lines.add(amount(menu.kind(), value, menu.isLevel()).copy().withStyle(ChatFormatting.GRAY));

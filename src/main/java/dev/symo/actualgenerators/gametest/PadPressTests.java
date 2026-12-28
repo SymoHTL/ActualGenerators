@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.menu.DialogText;
+import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
@@ -54,6 +55,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -691,6 +693,33 @@ public final class PadPressTests {
         pressable(wrong, "the label's question", List.of(LogicPadMenu.LABEL_PULL_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON));
         none(wrong);
         helper.assertValueEqual(seen, java.util.EnumSet.allOf(LogicPadMenu.Part.class), "the parts of the window that were asked");
+        helper.succeed();
+    }
+
+    /**
+     */
+    @GameTest(template = "empty")
+    public static void whatFitsPadsOutOfTheInventorySaysSoBefore(GameTestHelper helper) {
+        Map<String, List<Component>> presses = new LinkedHashMap<>();
+        presses.put("Take its settings", LogicPadMenu.labelAnswer(false));
+        presses.put("Push mine to it", LogicPadMenu.labelAnswer(true));
+        presses.put("Import", LogicPadMenu.importTooltip());
+        for (int place : new int[] {DialogText.APPLY_THIS, DialogText.APPLY_FLOOD}) {
+            DialogText.Key key = DialogText.applyKeys().get(place);
+            presses.put(key.box().name(), key.hint() == null ? List.of() : List.of(key.hint()));
+        }
+        List<String> wrong = new ArrayList<>();
+        Map<String, String> inventory = Map.of("en_us", "inventory", "de_de", "Inventar");
+        Map<String, Map<String, String>> languages = MachineWindowText.languages();
+        languages.forEach((language, lines) -> presses.forEach((press, tooltip) -> {
+            List<String> said = tooltip.stream().map(line -> lines.getOrDefault(key(line), "")).toList();
+            if (said.stream().anyMatch(line -> line.isBlank() || TextWidth.width(line) > StatusHelpTests.LONGEST)
+                    || said.stream().noneMatch(line -> line.contains(inventory.getOrDefault(language, "?")))) {
+                wrong.add(language + ": \"" + press + "\" does not say what it takes: " + said);
+            }
+        }));
+        helper.assertTrue(languages.size() >= 2, "both languages are read");
+        none(wrong);
         helper.succeed();
     }
 

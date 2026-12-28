@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.menu;
 import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.logistics.StandingPads;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu.Tab;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
@@ -10,6 +11,7 @@ import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.Numbers;
 import org.jetbrains.annotations.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
@@ -207,6 +209,37 @@ public final class OverviewWindowText {
     public static @Nullable Component trouble(NetworkOverview.Pad pad) {
         return !pad.loaded() ? tr("pad.unloaded") : !pad.inReach() ? tr("pad.out.short") : pad.paused() ? tr("pad.paused")
                 : pad.links().isEmpty() ? tr("pad.idle") : pad.systemOff() ? tr("pad.system.off") : null;
+    }
+
+    /** How a pad stands, whole, for its tooltip: its reach, and under each thing that keeps it from moving what to do about it. */
+    public static List<Component> standing(NetworkOverview.Pad pad, Component extent) {
+        if (!pad.loaded()) {
+            return List.of(tr("pad.unloaded").withStyle(ChatFormatting.GRAY), advice(StandingPads.Why.UNLOADED));
+        }
+        List<Component> lines = new ArrayList<>();
+        if (pad.inReach()) {
+            lines.add(tr("pad.reach", extent).withStyle(ChatFormatting.GREEN));
+        } else {
+            lines.add(tr("pad.out", extent).withStyle(ChatFormatting.RED));
+            lines.add(advice(StandingPads.Why.OUT_OF_REACH));
+        }
+        if (pad.paused()) {
+            lines.add(tr("pad.paused").withStyle(ChatFormatting.RED));
+            lines.add(advice(StandingPads.Why.PAUSED));
+        }
+        if (pad.links().isEmpty()) {
+            lines.add(tr("pad.idle").withStyle(ChatFormatting.GRAY));
+            lines.add(advice(StandingPads.Why.UNSET));
+        }
+        if (pad.systemOff()) {
+            lines.add(tr("pad.system.off").withStyle(ChatFormatting.RED));
+            lines.add(advice(StandingPads.Why.SYSTEM_OFF));
+        }
+        return lines;
+    }
+
+    private static Component advice(StandingPads.Why why) {
+        return StatisticsWindowText.advice(why).copy().withStyle(ChatFormatting.GRAY);
     }
 
     /** How a pad stands, in its colour, then where it is. What is wrong with it comes first and is never what is cut. */

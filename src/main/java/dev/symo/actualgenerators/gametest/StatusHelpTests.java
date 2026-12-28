@@ -23,7 +23,7 @@ import java.util.TreeSet;
 @PrefixGameTestTemplate(false)
 public class StatusHelpTests {
     /** A tooltip line of ours goes on in the next after this many pixels; a remedy takes three at most. */
-    private static final int LONGEST = 3 * 200;
+    static final int LONGEST = 3 * 200;
     private static final int LINES_WRITTEN = 40;
 
     /**

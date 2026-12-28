@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.menu.ChartPlace;
 import dev.symo.actualgenerators.menu.InjectorWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.WindowLeadsBackPayload;
 import dev.symo.actualgenerators.menu.Windows;
@@ -924,6 +925,35 @@ public final class StatisticsWindowTests {
                 known.accept(StatisticsWindowText.tooltip(menu, row, 1_234));
             }
         }
+    }
+
+    /**
+     * Every reason a pad stands still for says under its name what to do about it, or what it waits for, in every
+     * language: five of them named only the state ("Paused", "Out of reach"), and the window left the reader there.
+     */
+    @GameTest(template = "empty")
+    public static void everyReasonAPadStandsStillForSaysWhatToDo(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        StatisticsMenu menu = window(player, null, true);
+        List<String> wrong = new ArrayList<>();
+        Map<String, Map<String, String>> languages = MachineWindowText.languages();
+        for (StandingPads.Why why : StandingPads.Why.values()) {
+            Row pad = new Row(StatisticsMenu.STANDING_PADS, 0, -1, why.ordinal(), new long[0]);
+            List<String> keys = StatisticsWindowText.tooltip(menu, pad, 0).stream().flatMap(line -> keysOf(line).stream()).toList();
+            int reason = keys.indexOf(keysOf(StatisticsWindowText.reason(why)).getFirst());
+            String advice = reason < 0 || reason + 1 >= keys.size() ? "" : keys.get(reason + 1);
+            languages.forEach((language, lines) -> {
+                String said = lines.getOrDefault(advice, "");
+                if (said.isBlank() || said.equals(lines.get(keys.get(Math.max(0, reason))))) {
+                    wrong.add(language + ": " + why + " does not say what to do about it");
+                } else if (TextWidth.width(said) > StatusHelpTests.LONGEST) {
+                    wrong.add(language + ": " + why + " is too long: " + said);
+                }
+            });
+        }
+        helper.assertTrue(languages.size() >= 2, "both languages are read");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " reasons of a pad that stands still: " + wrong);
+        helper.succeed();
     }
 
     /** Every translation key in a line, those within its arguments too. */
