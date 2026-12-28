@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.menu.DepotMenu.Take;
 import dev.symo.actualgenerators.menu.FluxVaultMenu;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.WindowColours;
@@ -11,6 +12,7 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
@@ -24,6 +26,8 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
 
     private final List<ItemStack> crystals = ModItems.fluxCrystals().stream().map(crystal -> new ItemStack(crystal.get())).toList();
 
+    private final Glide stored = Glide.ofLevel();
+
     public FluxVaultScreen(FluxVaultMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -32,7 +36,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     protected void renderStore(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box bar = FluxVaultMenu.BAR_FILL;
         Paint.energyAcross(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(),
-                menu.energyCapacity() <= 0 ? 0 : menu.energyStored() / (double) menu.energyCapacity(), menu.flow() != 0);
+                stored.at(menu.energyCapacity() <= 0 ? 0 : menu.energyStored() / (double) menu.energyCapacity(), Util.getMillis()), menu.flow() != 0);
         for (int kind = 0; kind < crystals.size(); kind++) {
             Rect2i cell = inFrame(FluxVaultMenu.crystalBox(kind));
             Chrome.slotFrame(graphics, cell.getX(), cell.getY());

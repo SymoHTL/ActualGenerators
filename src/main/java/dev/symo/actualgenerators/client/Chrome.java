@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
@@ -119,9 +120,9 @@ final class Chrome {
     }
 
     /** A buffer's charge, filled from the bottom; nothing for what holds none. */
-    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, long stored, long capacity, boolean flows) {
+    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, Glide shown, long stored, long capacity, boolean flows) {
         Paint.energy(graphics, left + bar.x(), top + bar.y(), bar.width(), bar.height(),
-                capacity <= 0 ? 0 : stored / (double) capacity, flows);
+                shown.at(capacity <= 0 ? 0 : stored / (double) capacity, Util.getMillis()), flows);
     }
 
     /**

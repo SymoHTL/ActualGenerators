@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.GearMenu;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.WindowColours;
@@ -29,6 +30,7 @@ import java.util.List;
 public class GearScreen extends WindowScreen<GearMenu> {
     /** The step the Servo's knob is held at; -1 while nobody holds it. */
     private int held = -1;
+    private final Glide charge = Glide.ofLevel();
 
     public GearScreen(GearMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -84,7 +86,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
             return;
         }
         if (gear.takesCrystal()) {
-            Chrome.charge(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL, GearPower.energy(stack), GearPower.capacity(stack), false);
+            Chrome.charge(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL, charge, GearPower.energy(stack), GearPower.capacity(stack), false);
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {

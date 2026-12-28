@@ -1020,11 +1020,14 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
     def bases = ['WindowScreen.java', 'SlotlessScreen.java', 'DialogScreen.java']
     // Its wheel turns a slider and no list.
     def noList = ['GearScreen.java']
+    // Draw the bars, a page that runs by itself, and a row for each injector that is told once a second.
+    def noTicks = ['Chrome.java', 'Paint.java', 'PageDrawing.java', 'NetworkOverviewScreen.java']
     inputs.files(sources)
     doLast {
         def offenders = []
         def bars = 0
         def seen = 0
+        def glides = 0
         sources.files.sort { it.name }.each { file ->
             def text = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
             bars += (text =~ /\bmouse\s*\.\s*scrollbar\s*\(/).size()
@@ -1033,6 +1036,15 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
             }
             if (text =~ /\bboolean\s+mouseScrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(/) && !(file.name in noList)) {
                 offenders << "${file.name}: a list the wheel scrolls and no bar to pull"
+            }
+            // A number of the menu's comes once a tick, so a bar drawn from it alone moves in jerks.
+            if (!(file.name in noTicks)) {
+                text.split(';').findAll { it =~ /\bChrome\s*\.\s*progress\s*\(|\bPaint\s*\.\s*(progress|bar|column|energy|energyAcross)\s*\(/ }.each { drawn ->
+                    glides++
+                    if (!(drawn =~ /\.\s*at\s*\(/)) {
+                        offenders << "${file.name}: a bar drawn as the ticks bring it, not through a Glide: ${drawn.trim().readLines().last().trim()}"
+                    }
+                }
             }
             ['mouseDragged', 'mouseReleased', 'mouseClicked'].each { heard ->
                 if (text =~ /\bboolean\s+${heard}\s*\(/ && text =~ /\bextends\s+\w*Screen\b/ && !(text =~ /\bsuper\s*\.\s*${heard}\s*\(/)) {
@@ -1048,13 +1060,13 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
                 }
             }
         }
-        if (bars < 8 || seen != bases.size()) {
-            throw new GradleException("checkWindowsShareTheirParts: ${bars} scrollbars and ${seen} of ${bases.size()} base screens found; the check is not reading them")
+        if (bars < 8 || glides < 6 || seen != bases.size()) {
+            throw new GradleException("checkWindowsShareTheirParts: ${bars} scrollbars, ${glides} bars that fill and ${seen} of ${bases.size()} base screens found; the check is not reading them")
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkWindowsShareTheirParts: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkWindowsShareTheirParts: ${bars} scrollbars pulled in one place, every window stands at once")
+        logger.lifecycle("checkWindowsShareTheirParts: ${bars} scrollbars pulled in one place, ${glides} bars that run between the ticks, every window stands at once")
     }
 }
 tasks.named('check') { dependsOn checkWindowsShareTheirParts }
