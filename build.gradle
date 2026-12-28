@@ -585,6 +585,46 @@ def checkTheClaimIsAskedOneWay = tasks.register('checkTheClaimIsAskedOneWay') {
 }
 tasks.named('check') { dependsOn checkTheClaimIsAskedOneWay }
 
+// What anything of ours takes out of a player's inventory by itself is told to the player (menu/InventoryNews), so it
+// is taken there and nowhere else. Read: a slot of the inventory emptied by name, and a stack that was read out of a
+// slot of it and then made smaller. Not seen: an inventory handed on under another name, and a stack handed on to
+// another method.
+def checkWhatIsTakenIsTold = tasks.register('checkWhatIsTakenIsTold') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def emptied = ~/[iI]nventory(?:\(\))?\s*\.\s*(?:removeItem|removeItemNoUpdate|removeFromSelected|clearOrCountMatchingItems|clearContent)\s*\(/
+        // A stack read out of a slot, and the rest of the method it was read in.
+        def read = ~/(?s)ItemStack\s+(\w+)\s*=\s*[\w.()]*[iI]nventory(?:\(\))?\s*\.\s*(?:getItem|getSelected)\s*\((?=(.*?)\n    \})/
+        def offenders = []
+        def told = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def takes = (code =~ emptied).size()
+            if (file.name == 'InventoryNews.java') {
+                told += takes
+            } else if (takes > 0) {
+                offenders << "${root.relativize(file.toPath())}: empties a slot of the inventory itself"
+            } else {
+                (code =~ read).collect { [it[1], it[2]] }.each { stack, rest ->
+                    if (rest =~ /\b${stack}\s*\.\s*(?:shrink|split|consume|consumeAndReturn|setCount)\s*\(/) {
+                        offenders << "${root.relativize(file.toPath())}: reads ${stack} out of the inventory and takes from it"
+                    }
+                }
+            }
+        }
+        if (told != 1) {
+            throw new GradleException("checkWhatIsTakenIsTold: InventoryNews takes in ${told} places and not in one; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWhatIsTakenIsTold: taken past menu/InventoryNews.take, so nobody is told:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWhatIsTakenIsTold: things leave a player's inventory by themselves in InventoryNews and nowhere else")
+    }
+}
+tasks.named('check') { dependsOn checkWhatIsTakenIsTold }
+
 // The game draws a screen's background itself, first thing in Screen.render. A window that asked for
 // it once more before that drew its whole panel twice a frame and darkened the world behind it twice;
 // until 2026-12-26 four base windows did, and with them nearly every window of the mod.

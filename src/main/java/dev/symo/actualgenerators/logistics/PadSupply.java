@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -25,21 +26,28 @@ public class PadSupply {
     private final Supplier<@Nullable SystemStore> system;
     /** Whoever builds in creative pays nothing, on a run. */
     private final boolean endless;
+    /** What this takes out of the inventory and brings back into it is told to the player. */
+    private final InventoryNews news;
 
-    private PadSupply(Player player, Supplier<@Nullable SystemStore> system, boolean endless) {
+    private PadSupply(Player player, Supplier<@Nullable SystemStore> system, boolean endless, InventoryNews news) {
         this.player = player;
         this.system = system;
         this.endless = endless;
+        this.news = news;
     }
 
     /** What the player carries: what one pad is set up from, whichever way. */
     static PadSupply of(Player player) {
-        return new PadSupply(player, () -> null, false);
+        return new PadSupply(player, () -> null, false, InventoryNews.ofThePress(player));
     }
 
-    /** What a run over many machines is paid with. */
+    /** What a run over many machines is paid with; the run tells of it at its end ({@link #news}). */
     static PadSupply forARun(Player player, Supplier<@Nullable SystemStore> system) {
-        return new PadSupply(player, system, player.hasInfiniteMaterials());
+        return new PadSupply(player, system, player.hasInfiniteMaterials(), new InventoryNews(player));
+    }
+
+    InventoryNews news() {
+        return news;
     }
 
     public Player player() {
@@ -130,21 +138,8 @@ public class PadSupply {
         if (endless) {
             return sample.copyWithCount(count);
         }
-        Inventory inventory = player.getInventory();
-        ItemStack taken = ItemStack.EMPTY;
-        for (int slot = 0; slot < inventory.getContainerSize() && count > 0; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !pays(stack, sample)) {
-                continue;
-            }
-            ItemStack part = inventory.removeItem(slot, Math.min(count, stack.getCount()));
-            count -= part.getCount();
-            if (taken.isEmpty()) {
-                taken = part;
-            } else {
-                taken.grow(part.getCount());
-            }
-        }
+        ItemStack taken = news.take(stack -> pays(stack, sample), count);
+        count -= taken.getCount();
         SystemStore store = count > 0 ? system.get() : null;
         if (store != null) {
             int more = (int) Math.min(count, store.extract(sample, count, false));
@@ -163,12 +158,12 @@ public class PadSupply {
     void giveBack(ItemStack stack) {
         SystemStore store = stack.isEmpty() ? null : system.get();
         if (store != null) {
-            player.getInventory().add(stack);
+            news.put(stack);
             if (!stack.isEmpty()) {
                 stack.shrink((int) Math.min(stack.getCount(), store.insert(stack, stack.getCount(), false)));
             }
         }
-        PadSnapshot.giveBack(player, stack);
+        news.giveBack(stack);
     }
 
     /** What was taken for one pad ({@link #paying}). What that pad gives back goes where it would have gone without. */
@@ -177,7 +172,7 @@ public class PadSupply {
         private ItemStack lacked = ItemStack.EMPTY;
 
         private Paid(PadSupply from) {
-            super(from.player, from.system, from.endless);
+            super(from.player, from.system, from.endless, from.news);
         }
 
         /** What nobody gave after all, or nothing when everything is here. */

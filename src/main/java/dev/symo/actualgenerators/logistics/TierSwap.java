@@ -2,8 +2,8 @@ package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.menu.InventoryNews;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -25,6 +25,7 @@ import java.util.List;
 final class TierSwap {
     private final Player player;
     private final MachineTier tier;
+    private final InventoryNews news;
     private final List<ItemStack> out = new ArrayList<>();
     /** The player has no more of the tier: the rest of a thousand pads need not look again. */
     private boolean dry;
@@ -32,6 +33,7 @@ final class TierSwap {
     TierSwap(Player player, MachineTier tier) {
         this.player = player;
         this.tier = tier;
+        this.news = InventoryNews.ofThePress(player);
     }
 
     /** Whether somebody is there to pay and to be paid ({@link PadSupply#isThere}). A machine that plays a player is nobody. */
@@ -55,7 +57,7 @@ final class TierSwap {
 
     /** What came out of the pads, to the player. */
     void giveBack() {
-        out.forEach(stack -> PadSnapshot.giveBack(player, stack));
+        out.forEach(news::giveBack);
         out.clear();
     }
 
@@ -83,15 +85,11 @@ final class TierSwap {
             if (window.getCarried().isEmpty()) {
                 window.setCarried(ItemStack.EMPTY);
             }
+            news.took(one);
             return one;
         }
-        Inventory inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            if (TierUpgradeItem.tierOf(inventory.getItem(slot)) == tier) {
-                return inventory.removeItem(slot, 1);
-            }
-        }
-        dry = true;
-        return ItemStack.EMPTY;
+        ItemStack one = news.take(stack -> TierUpgradeItem.tierOf(stack) == tier, 1);
+        dry = one.isEmpty();
+        return one;
     }
 }

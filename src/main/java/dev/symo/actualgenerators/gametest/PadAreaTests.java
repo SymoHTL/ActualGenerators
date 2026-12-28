@@ -113,7 +113,7 @@ public final class PadAreaTests {
     // ------------------------------------------------------------------ the rig
 
     /** A pad that sends, keeps five, has a filter for gold and is called "row", on the card of a player who looks south. */
-    private static ServerPlayer withACard(GameTestHelper helper) {
+    static ServerPlayer withACard(GameTestHelper helper) {
         return withACard(helper, ItemStack.EMPTY);
     }
 
@@ -147,7 +147,7 @@ public final class PadAreaTests {
         return filter;
     }
 
-    private static void row(GameTestHelper helper) {
+    static void row(GameTestHelper helper) {
         ROW.forEach(pos -> helper.setBlock(pos, Blocks.BARREL));
     }
 
@@ -174,13 +174,13 @@ public final class PadAreaTests {
     }
 
     /** The window over the row, by the two clicks that open it. */
-    private static PadAreaMenu overTheRow(GameTestHelper helper, ServerPlayer player) {
+    static PadAreaMenu overTheRow(GameTestHelper helper, ServerPlayer player) {
         click(helper, player, FIRST, Direction.NORTH);
         click(helper, player, LAST, Direction.NORTH);
         return window(player);
     }
 
-    private static void press(GameTestHelper helper, ServerPlayer player, int button) {
+    static void press(GameTestHelper helper, ServerPlayer player, int button) {
         helper.assertTrue(window(player).clickMenuButton(player, button), "the window takes button " + button + " in " + window(player).state());
     }
 
@@ -189,7 +189,7 @@ public final class PadAreaTests {
         return manager(helper).create("Theirs", helper.getLevel().dimension(), owner);
     }
 
-    private static void give(ServerPlayer player, Item item, int count) {
+    static void give(ServerPlayer player, Item item, int count) {
         for (int left = count; left > 0; left -= 64) {
             player.getInventory().add(new ItemStack(item, Math.min(64, left)));
         }

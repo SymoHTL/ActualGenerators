@@ -971,7 +971,7 @@ public final class PadLabelTierTests {
 
     // ------------------------------------------------------------------ the rig
 
-    private static ItemStack stack(MachineTier tier, int count) {
+    static ItemStack stack(MachineTier tier, int count) {
         return switch (tier) {
             case IRON -> ModItems.IRON_TIER_UPGRADE.toStack(count);
             case GOLD -> ModItems.GOLD_TIER_UPGRADE.toStack(count);

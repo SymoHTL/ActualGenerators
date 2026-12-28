@@ -35,6 +35,7 @@ import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.network.InventoryNewsPayload;
 import dev.symo.actualgenerators.network.ModNetwork;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -3491,6 +3492,27 @@ public final class LogicPadTests {
         return TOLD_LAST.get(player.getUUID());
     }
 
+    /** What a {@link #testPlayer} was told of their inventory, oldest first. */
+    private static final Map<UUID, List<InventoryNewsPayload>> INVENTORY_NEWS = new HashMap<>();
+
+    static List<InventoryNewsPayload> inventoryNews(ServerPlayer player) {
+        return List.copyOf(INVENTORY_NEWS.getOrDefault(player.getUUID(), List.of()));
+    }
+
+    /** How many more of an item all of that says the player has now; less than nothing for fewer. */
+    static int newsOf(ServerPlayer player, Item item) {
+        int more = 0;
+        for (InventoryNewsPayload news : inventoryNews(player)) {
+            more += news.back().kinds().stream().filter(kind -> kind.item() == item).mapToInt(InventoryNewsPayload.Kind::count).sum();
+            more -= news.taken().kinds().stream().filter(kind -> kind.item() == item).mapToInt(InventoryNewsPayload.Kind::count).sum();
+        }
+        return more;
+    }
+
+    static void forgetNews(ServerPlayer player) {
+        INVENTORY_NEWS.remove(player.getUUID());
+    }
+
     /** The slots of a test player's own inventory the server told the client about, outside a window's. */
     private static final Map<UUID, List<Integer>> SLOTS_TOLD = new HashMap<>();
 
@@ -3636,6 +3658,9 @@ public final class LogicPadTests {
             public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
                 if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
                     TOLD_LAST.put(player.getUUID(), payload);
+                    if (payload instanceof InventoryNewsPayload news) {
+                        INVENTORY_NEWS.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(news);
+                    }
                     assertItCanBeSent(helper, payload);
                 }
                 if (packet instanceof ClientboundContainerSetSlotPacket slot && slot.getContainerId() == ClientboundContainerSetSlotPacket.PLAYER_INVENTORY) {
