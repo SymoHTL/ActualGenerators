@@ -1130,15 +1130,22 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /**
      * The label typed or picked in the window. {@code push} says which way the settings go when
-     * the network already knows the label; see {@link LinkNetworkManager#relabel}.
+     * the network already knows the label; see {@link LinkNetworkManager#relabel}. A label that this
+     * window lists and somebody has deleted since has no settings to take: the player hears it, once.
      */
     public void setLabel(String label, boolean push) {
         PadFace face = face();
-        if (face == null || !mayUse(face, viewer)) {
+        if (face == null || !mayUse(face, viewer) || viewer instanceof ServerPlayer player && !Costly.allows(player)) {
             return;
         }
         Optional<LinkNetworkManager> manager = manager(face);
         if (manager.isPresent()) {
+            String clean = LinkNetworkManager.cleanLabel(label);
+            if (!push && labels.contains(clean) && !manager.get().knowsLabel(face.networkId(), clean)) {
+                labels.remove(clean);
+                WindowAnswer.tell(viewer, WindowAnswer.LABEL_GONE);
+                return;
+            }
             manager.get().relabel(face, label, push, viewer);
         } else {
             face.setLabel(label);

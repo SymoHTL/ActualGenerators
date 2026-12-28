@@ -633,7 +633,12 @@ public class LinkNetworkManager extends SavedData {
     }
 
     private static boolean admits(Network network, Player player) {
-        return network.sharing == Sharing.PUBLIC || owns(network, player) || network.members.containsKey(player.getUUID())
+        return network.sharing == Sharing.PUBLIC || knows(network, player);
+    }
+
+    /** Whether somebody let the player in by name or by team. Whoever is only on a Public network is a visitor there. */
+    private static boolean knows(Network network, Player player) {
+        return owns(network, player) || network.members.containsKey(player.getUUID())
                 || network.sharing == Sharing.TEAM && Teams.together(network.owner, player.getUUID());
     }
 
@@ -1411,6 +1416,12 @@ public class LinkNetworkManager extends SavedData {
         return WrittenName.of(label, MAX_LABEL_LENGTH);
     }
 
+    /** Whether the network has a label of this name, cleaned. */
+    public boolean knowsLabel(@Nullable UUID id, String label) {
+        Network network = of(id);
+        return network != null && network.labels.containsKey(label);
+    }
+
     /** Every label in use on a network, in alphabetical order. */
     public List<String> labels(@Nullable UUID id) {
         Network network = of(id);
@@ -1498,6 +1509,11 @@ public class LinkNetworkManager extends SavedData {
      * for keeps the one it has and is counted. Where nobody is there to pay and to be paid
      * ({@link TierSwap#isThere}) nothing moves, and every pad that has another tier is counted.
      *
+     * <p>A visitor on a Public network moves the tiers of a label only while every loaded pad wearing it
+     * is one the visitor placed: beside anybody else's, the pad in hand has a tier of its own and is counted.
+     * Without that one Copper Upgrade brought a stranger the Netherite ones of a whole base, through every
+     * claim (found in review, 2026-12-28, before it was released).
+     *
      * <p>Only ever called with the click over, never out of a slot as until 2026-12-16: the game works a
      * drag out from a copy of what is on the cursor and writes that back at the end, so what a label
      * takes off the cursor meanwhile is there twice. Costs one look at each loaded pad of the network,
@@ -1509,9 +1525,15 @@ public class LinkNetworkManager extends SavedData {
         if (network == null || !network.labels.containsKey(label) || source != null && !admits(network, source)) {
             return;
         }
+        List<PadFace> pads = new ArrayList<>(loadedPads(network));
+        if (source != null && !knows(network, source)
+                && pads.stream().anyMatch(pad -> label.equals(pad.label()) && !source.getUUID().equals(pad.placer()))) {
+            network.note(label, face.ref(), new Lacks(network.lacks(label, face.ref()).filters, network.hasAnotherTier(label, face)));
+            return;
+        }
         network.tiers.put(label, face.tier());
         setDirty();
-        settle(network, label, new ArrayList<>(loadedPads(network)), source);
+        settle(network, label, pads, source);
     }
 
     /** The pad alone gets its label's tier, from the player and back to them: it has just taken the label, or its settings. */

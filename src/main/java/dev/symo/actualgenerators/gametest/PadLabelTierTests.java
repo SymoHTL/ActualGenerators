@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
@@ -479,8 +480,9 @@ public final class PadLabelTierTests {
         List<String> wrong = new ArrayList<>();
         doors.forEach((door, act) -> {
             for (MachineTier tier : List.of(NONE, IRON)) {
+                // Gone before the window opens: one that still lists it would say that it was deleted.
+                manager.deleteLabel(face(helper, SOURCE_PAD).networkId(), "new", rig.owner);
                 Hand hand = rig.fresh(tier);
-                manager.deleteLabel(face(helper, SOURCE_PAD).networkId(), "new", hand.player);
                 act.accept(hand);
                 MachineTier says = manager.labelTier(face(helper, SOURCE_PAD));
                 face(helper, NEAR_PAD).upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, stack(GOLD, 1));
@@ -698,6 +700,50 @@ public final class PadLabelTierTests {
         hers.menu.deleteLabel(LABEL);
         helper.assertTrue(manager.labels(network).contains(LABEL) && LABEL.equals(face(helper, NEAR_PAD).label()), "a stranger deleted the label");
         helper.assertTrue(manager.deleteLabel(network, LABEL, rig.owner), "the owner's deletion was not answered");
+        helper.succeed();
+    }
+
+    /**
+     * Everybody may use a Public network, and nobody's upgrades but their own: a visitor's hand on one pad of a label
+     * moves the tiers of the others only where every pad wearing it is the visitor's.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aVisitorOnAPublicNetworkTakesNobodysTiers(GameTestHelper helper) {
+        Rig rig = new Rig(helper);
+        rig.onTheOwners();
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        helper.assertTrue(manager.share(network, rig.owner, Sharing.PUBLIC), "the rig: the owner makes it public");
+        Hand hers = rig.fresh(IRON);
+        for (BlockPos pad : LABELLED) {
+            face(helper, pad).setPlacer(rig.owner.getUUID());
+        }
+        face(helper, SOURCE_PAD).setPlacer(hers.player.getUUID());
+        // One of their own among the owner's: it alone changes, and the label stands for what it stood for.
+        hers.crouchUse(GOLD, 5);
+        helper.assertValueEqual(rig.pads() + ", " + hers.bag(), "GOLD IRON IRON, 1 IRON 4 GOLD", "the pads and the visitor's bag after a crouch-use");
+        helper.assertValueEqual(manager.labelTier(face(helper, NEAR_PAD)), IRON, "what the label stands for");
+        helper.assertValueEqual(manager.padsOfAnotherTier(face(helper, NEAR_PAD)), 1, "the pads counted");
+        // An old pad is nobody's, so it is not the visitor's either.
+        face(helper, SOURCE_PAD).setPlacer(hers.player.getUUID());
+        face(helper, NEAR_PAD).setPlacer(null);
+        manager.relabel(face(helper, SOURCE_PAD), LABEL, true, hers.player);
+        helper.assertValueEqual(rig.pads() + ", " + hers.bag(), "GOLD IRON IRON, 1 IRON 4 GOLD", "the pads and the visitor's bag after their settings went onto the label");
+
+        for (BlockPos pad : LABELLED) {
+            face(helper, pad).setPlacer(hers.player.getUUID());
+        }
+        manager.publishTier(face(helper, SOURCE_PAD), hers.player);
+        helper.assertValueEqual(rig.pads() + ", " + hers.bag(), "GOLD GOLD GOLD, 3 IRON 2 GOLD", "the pads and the visitor's bag once all of them are the visitor's");
+        // Whoever was invited is no visitor.
+        for (BlockPos pad : LABELLED) {
+            face(helper, pad).setPlacer(rig.owner.getUUID());
+        }
+        manager.invite(network, rig.owner, hers.player.getUUID(), "ag-hand");
+        hers.player.getInventory().clearContent();
+        hers.has.clear();
+        hers.crouchUse(DIAMOND, 3);
+        helper.assertValueEqual(rig.pads() + ", " + hers.bag(), "DIAMOND DIAMOND DIAMOND, 3 GOLD", "the pads and the bag of somebody who was invited");
         helper.succeed();
     }
 

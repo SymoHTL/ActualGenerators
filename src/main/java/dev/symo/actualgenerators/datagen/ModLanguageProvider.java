@@ -1466,6 +1466,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.answer.locked", "That network is not yours");
         add("gui.actualgenerators.link.answer.labels_full", "Filters too big: label off");
         add("gui.actualgenerators.link.answer.filter_busy", "Somebody else has it open");
+        add("gui.actualgenerators.link.answer.label_gone", "That label was deleted");
+        add("gui.actualgenerators.link.label_gone", "Somebody deleted that label a moment ago, so it has no settings to take");
         add("gui.actualgenerators.facing.short.north", "N");
         add("gui.actualgenerators.facing.short.south", "S");
         add("gui.actualgenerators.facing.short.east", "E");

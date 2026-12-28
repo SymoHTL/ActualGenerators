@@ -736,6 +736,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.answer.locked", "Aus einem fremden Netzwerk");
         add("gui.actualgenerators.link.answer.labels_full", "Filter zu groß: Label ab");
         add("gui.actualgenerators.link.answer.filter_busy", "Jemand anderes hat ihn offen");
+        add("gui.actualgenerators.link.answer.label_gone", "Label wurde gelöscht");
+        add("gui.actualgenerators.link.label_gone", "Jemand hat dieses Label gerade gelöscht, es hat also keine Einstellungen mehr");
         add("gui.actualgenerators.link.source", "Liest: %s");
         add("gui.actualgenerators.link.source.comparator", "den Komparatorwert des Blocks");
         add("gui.actualgenerators.link.source.signal", "das Signal am Block des Pads");

@@ -367,8 +367,9 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     private final @Nullable Slot padSlot;
     /** Server side, for a Filter in a pad: the pad's window it was opened from, which is asked whatever is the pad's to say. */
     private final @Nullable LogicPadMenu pad;
-    /** Server side, for a Filter in a pad: the stack the window shows. */
+    /** Server side, for a Filter in a pad: the stack the window shows, and the list that was on it. */
     private ItemStack shown = ItemStack.EMPTY;
+    private FilterContents shownList = FilterContents.EMPTY;
     private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
     private final DataSlot answer;
     /** The tick an entry was last turned down in that the client still shows; -1 when there is none. */
@@ -390,7 +391,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         PlayerSlots.add(this::addSlot, playerInventory, PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y, hostSlot);
         this.padSlot = hostSlot == IN_A_PAD ? addSlot(new PadSlot(filters, filterSlot)) : null;
         if (padSlot != null) {
-            shown = padSlot.getItem();
+            show(padSlot.getItem());
         }
         this.answer = addDataSlot(answers.slot(playerInventory.player));
     }
@@ -456,12 +457,20 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
             return ItemStack.EMPTY;
         }
         if (pad != null) {
-            if (!pad.stillValid(playerInventory.player) || stack != shown && !ItemStack.matches(stack, shown)) {
+            // The label writes onto the Filter that lies there, so the same stack may hold another list.
+            FilterContents list = FilterItem.contents(stack);
+            if (!pad.stillValid(playerInventory.player) || stack != shown && !ItemStack.matches(stack, shown)
+                    || list != shownList && !list.equals(shownList)) {
                 return ItemStack.EMPTY;
             }
-            shown = stack;
+            show(stack);
         }
         return stack;
+    }
+
+    private void show(ItemStack stack) {
+        shown = stack;
+        shownList = FilterItem.contents(stack);
     }
 
     /**
@@ -476,7 +485,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         }
         ItemStack written = filter.copy();
         FilterItem.setContents(written, after);
-        shown = written;
+        show(written);
         if (pad != null) {
             pad.writeFilter(padSlot.getSlotIndex(), written);
         } else {

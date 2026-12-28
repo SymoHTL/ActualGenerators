@@ -25,7 +25,8 @@ public enum WindowAnswer {
     LABELS_FULL("link.answer.labels_full", "gui.actualgenerators.link.labels_full", true),
     FILTER_BUSY("link.answer.filter_busy", "gui.actualgenerators.link.filter.busy", true),
     TOO_MANY_EMPTY("picker.answer.too_many_empty", "message.actualgenerators.network.too_many_empty", true),
-    CLAIMED("halt.claimed", "gui.actualgenerators.halt.claimed", true);
+    CLAIMED("halt.claimed", "gui.actualgenerators.halt.claimed", true),
+    LABEL_GONE("link.answer.label_gone", "gui.actualgenerators.link.label_gone", true);
 
     /** Three seconds. */
     public static final int TICKS = 60;

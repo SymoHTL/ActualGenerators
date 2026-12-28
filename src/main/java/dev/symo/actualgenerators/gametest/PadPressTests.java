@@ -414,6 +414,30 @@ public final class PadPressTests {
         helper.succeed();
     }
 
+    /**
+     * What a label or a Config Card writes over a Filter somebody has open is another list, and a press names its entry
+     * by its place: the window shuts. The same list written again changes nothing and shuts nothing.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadsFilterShutsWhenItsLabelWritesOverIt(GameTestHelper helper) {
+        ServerPlayer player = byThePad(helper);
+        FilterContents.Entry iron = FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT));
+        FilterContents.Entry dirt = FilterContents.Entry.ofItem(new ItemStack(Items.DIRT));
+        PadFace face = face(helper, SOURCE_PAD);
+        FilterMenu filter = open(player, withAFilter(helper, player));
+        helper.assertTrue(filter.setEntry(0, iron) && filter.setEntry(1, dirt), "the rig: two entries are written");
+        PadSnapshot asItIs = PadSnapshot.of(face);
+        asItIs.applyTo(face, null, false);
+        helper.assertTrue(filter.stillValid(player), "the same settings written over it shut the window");
+        helper.assertTrue(filter.setEntry(1, iron), "the window writes on after them");
+
+        asItIs.applyTo(face, null, false);
+        helper.assertValueEqual(inThe(helper, SOURCE_PAD), List.of(iron, dirt), "the rig: what the settings wrote");
+        shut(helper, player, filter, dirt, "other entries were written over it");
+        helper.assertValueEqual(inThe(helper, SOURCE_PAD), List.of(iron, dirt), "what is on it then");
+        helper.succeed();
+    }
+
     /** One player at a time in a pad's Filter, and only while they may change the pad. */
     @GameTest(template = PLATFORM)
     public static void aPadsFilterIsOpenToOnePlayerWhoMayChangeThePad(GameTestHelper helper) {

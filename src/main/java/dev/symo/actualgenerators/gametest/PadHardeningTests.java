@@ -26,6 +26,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -432,6 +433,25 @@ public final class PadHardeningTests {
                     helper.assertValueEqual(after, own[0], "the priority of the other pad a tick later");
                 })
                 .thenSucceed();
+    }
+
+    /** A label given writes to every pad wearing it, so a tick answers as many as it does other presses that reach far, and no more. */
+    @GameTest(template = PLATFORM)
+    public static void aStormOfLabelsIsAnsweredNoFasterThanClicks(GameTestHelper helper) {
+        List<PadFace> pads = labelled(helper);
+        ServerPlayer player = testPlayer(helper, "ag-label-storm");
+        LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(0, 2, 2)));
+        LogicPadMenu window = new LogicPadMenu(1, player.getInventory(), block, Direction.NORTH);
+        player.containerMenu = window;
+        int answered = 0;
+        for (int press = 0; press < 40; press++) {
+            String before = pads.getFirst().label();
+            window.setLabel(before.equals("one") ? "two" : "one", true);
+            answered += pads.getFirst().label().equals(before) ? 0 : 1;
+        }
+        player.containerMenu = player.inventoryMenu;
+        helper.assertValueEqual(answered, Costly.A_TICK, "labels given in one tick and answered");
+        helper.succeed();
     }
 
     /** Three pads of one label, each with a blank Filter in the first slot; the first one stands at (0, 2, 2). */

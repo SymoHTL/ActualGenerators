@@ -32,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
@@ -632,6 +633,26 @@ public final class PadLabelFilterTests {
     }
 
     /** What the filter in the pad's item slot of the first channel says; blank where there is none. */
+    /** Somebody deletes a label while another window still lists it: taking its settings there makes no new label of the name, once. */
+    @GameTest(template = PLATFORM)
+    public static void aLabelDeletedMeanwhileIsNotMadeAnewByTakingItsSettings(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper, "ag-late");
+        theLabelWithOnePadLacking(helper, player);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        face(helper, FAR_PAD).setLabel("");
+        LogicPadMenu late = window(helper, player, FAR_PAD);
+        helper.assertTrue(manager.deleteLabel(network, LABEL, player), "the rig: the label is deleted");
+        late.setLabel(LABEL, false);
+        helper.assertValueEqual(manager.labels(network) + " and on the pad '" + face(helper, FAR_PAD).label() + "'", "[] and on the pad ''",
+                "the network's labels after its settings were asked for");
+        // Typed again it is a new label, as any other name.
+        late.setLabel(LABEL, false);
+        helper.assertValueEqual(manager.labels(network) + " and on the pad '" + face(helper, FAR_PAD).label() + "'",
+                List.of(LABEL) + " and on the pad '" + LABEL + "'", "the network's labels after the name was given a second time");
+        helper.succeed();
+    }
+
     private static FilterContents filterOf(GameTestHelper helper, BlockPos pad) {
         return FilterItem.contents(face(helper, pad).filter(ITEMS, TransferKind.ITEM));
     }
