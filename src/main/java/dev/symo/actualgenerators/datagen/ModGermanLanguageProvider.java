@@ -619,7 +619,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.banner.tiers", "%s Pads: andere Stufe");
         add("gui.actualgenerators.link.label.banner.tiers.one", "%s Pad: andere Stufe");
         add("gui.actualgenerators.link.label.banner.tiers.short", "%s: andere Stufe");
-        add("gui.actualgenerators.link.label.banner.tiers.bare", "Andere Stufe");
+        add("gui.actualgenerators.link.label.banner.tiers.bare", "%s: Stufe");
         add("gui.actualgenerators.link.label.banner.tiers.tip", "%s Pads: andere Stufe als das Label (%s)");
         add("gui.actualgenerators.link.label.banner.tiers.tip.one", "%s Pad: andere Stufe als das Label (%s)");
         add("gui.actualgenerators.link.label.banner.tiers.hint", "Ändere die Stufe an einem davon, und alle ziehen mit · Klick: ausblenden");

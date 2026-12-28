@@ -1398,7 +1398,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.banner.tiers", "%s pads: other tier");
         add("gui.actualgenerators.link.label.banner.tiers.one", "%s pad: other tier");
         add("gui.actualgenerators.link.label.banner.tiers.short", "%s: other tier");
-        add("gui.actualgenerators.link.label.banner.tiers.bare", "Other tier");
+        add("gui.actualgenerators.link.label.banner.tiers.bare", "%s: tier");
         add("gui.actualgenerators.link.label.banner.tiers.tip", "%s pads: another tier than the label (%s)");
         add("gui.actualgenerators.link.label.banner.tiers.tip.one", "%s pad: another tier than the label (%s)");
         add("gui.actualgenerators.link.label.banner.tiers.hint", "Change the tier in one of them and all follow \u00b7 Click: dismiss");

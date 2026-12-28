@@ -309,8 +309,8 @@ public final class PadWindowText {
     }
 
     /**
-     * Pads wearing this label that were not given a filter, or have another tier than it, or some of each: past the forms with
-     * the number one that says what is missing, the tooltip has the numbers.
+     * Pads wearing this label that were not given a filter, or have another tier than it, or some of each. Pads of
+     * another tier are counted in every form; where both stand the tooltip has the numbers.
      */
     public static Line bannerInHeader(MachineLayout.Box box, int filters, int tiers) {
         if (filters > 0 && tiers > 0) {
@@ -320,7 +320,7 @@ public final class PadWindowText {
             Component count = literal(compact(tiers));
             return line(box, Tone.ALERT,
                     Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.tiers", tiers), count),
-                    tr("label.banner.tiers.short", count), tr("label.banner.tiers.bare"));
+                    tr("label.banner.tiers.short", count), tr("label.banner.tiers.bare", count));
         }
         Component count = literal(compact(filters));
         return line(box, Tone.ALERT,

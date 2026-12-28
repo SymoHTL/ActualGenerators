@@ -382,10 +382,15 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         for (int index = 0; index < rows.size(); index++) {
             popoverButton(graphics, LogicPadMenu.labelRow(index), Chrome.DARK, mouseX, mouseY);
             if (bins) {
+                // Its row's key with a red cross: six red keys on end are one red bar, and the one that asks is lost in it.
                 MachineLayout.Box bin = LogicPadMenu.labelBin(index);
-                Chrome.box(graphics, leftPos, topPos, bin, armed(menu.binPress(rows.get(index))) ? WindowColours.Look.ARMED
-                        : new WindowColours.Look(Chrome.BUTTON_EDGE, Chrome.WARN), mouseX, mouseY);
-                glyph(graphics, Icons.CROSS, Icons.CROSS.in(bin), WindowColours.INK_WHITE);
+                boolean armed = armed(menu.binPress(rows.get(index)));
+                if (armed) {
+                    Chrome.box(graphics, leftPos, topPos, bin, WindowColours.Look.ARMED, mouseX, mouseY);
+                } else {
+                    popoverButton(graphics, bin, Chrome.DARK, mouseX, mouseY);
+                }
+                glyph(graphics, Icons.CROSS, Icons.CROSS.in(bin), armed ? WindowColours.INK_WHITE : WindowColours.WRONG);
             }
         }
         if (rows.isEmpty()) {

@@ -737,7 +737,7 @@
   "gui.actualgenerators.link.label.banner.filters.short": "%s: kein Filter",
   "gui.actualgenerators.link.label.banner.hint": "Für sie war kein Filter da · Klick: ausblenden",
   "gui.actualgenerators.link.label.banner.tiers": "%s Pads: andere Stufe",
-  "gui.actualgenerators.link.label.banner.tiers.bare": "Andere Stufe",
+  "gui.actualgenerators.link.label.banner.tiers.bare": "%s: Stufe",
   "gui.actualgenerators.link.label.banner.tiers.hint": "Ändere die Stufe an einem davon, und alle ziehen mit · Klick: ausblenden",
   "gui.actualgenerators.link.label.banner.tiers.one": "%s Pad: andere Stufe",
   "gui.actualgenerators.link.label.banner.tiers.short": "%s: andere Stufe",

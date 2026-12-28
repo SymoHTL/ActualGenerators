@@ -898,6 +898,22 @@ public final class PadWindowTests {
         return text -> TextWidth.width(TextWidth.worstCase(text, language));
     }
 
+    /** The pads there was no upgrade for are counted in the label box itself, in the form that fits it, whatever their number. */
+    @GameTest(template = PLATFORM)
+    public static void theBannerCountsThePadsOfAnotherTierInEveryLanguage(GameTestHelper helper) {
+        MachineWindowText.languages().forEach((code, language) -> {
+            for (int pads : COUNTS) {
+                if (pads > 0) {
+                    Component drawn = PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 0, pads).fit(widthIn(language));
+                    String words = TextWidth.worstCase(drawn, language);
+                    helper.assertTrue(words.chars().anyMatch(Character::isDigit),
+                            code + ": the banner of " + pads + " pads of another tier says \"" + words + "\" and not how many");
+                }
+            }
+        });
+        helper.succeed();
+    }
+
     /**
      * The lines of a real window on every tab, by language (a line that shares its room with another is laid by how wide
      * that one is), on a network whose name, channel names and counts are as wide as they get.

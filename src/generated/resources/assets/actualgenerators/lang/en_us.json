@@ -737,7 +737,7 @@
   "gui.actualgenerators.link.label.banner.filters.short": "%s: no filter",
   "gui.actualgenerators.link.label.banner.hint": "No Filter was there to give them · Click: dismiss",
   "gui.actualgenerators.link.label.banner.tiers": "%s pads: other tier",
-  "gui.actualgenerators.link.label.banner.tiers.bare": "Other tier",
+  "gui.actualgenerators.link.label.banner.tiers.bare": "%s: tier",
   "gui.actualgenerators.link.label.banner.tiers.hint": "Change the tier in one of them and all follow · Click: dismiss",
   "gui.actualgenerators.link.label.banner.tiers.one": "%s pad: other tier",
   "gui.actualgenerators.link.label.banner.tiers.short": "%s: other tier",
