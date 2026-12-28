@@ -73,7 +73,8 @@ Every machine in the mod ships with the same chassis:
 - **Per-side auto input/output** — push and pull, fully configurable per face, with the
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
-  into whatever it was set down next to.
+  into whatever it was set down next to. Switched on, what is made goes straight into the
+  neighbour, and only what does not fit there into the machine's own slots.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
@@ -352,7 +353,8 @@ tick.
   monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
   is worn in one of three looks, picked in its window. The tools take
   eight of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun), one for each step of the
-  crystal. Nothing wears out.
+  crystal; Induction smelts what the drill brings up, not a tree. Each module says what it fits, and with Shift held a tool shows
+  what it takes. Nothing wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory
   charged — tools, armor, any mod's gear that speaks the FE item capability. It holds
@@ -505,7 +507,8 @@ the first and the last of many machines, a card that holds a pad opens a window
 that puts that pad on every one of them, on the sides you light: whole pads with
 their filters and upgrades, paid out of your inventory and your ME or Refined
 Storage system (not that system on a Public network), up to 2,048 a press, every spot asked of the claim it lies in;
-**Take Off** in the same window undoes it. Tabs off the window's right edge **export** the
+**Take Off** in the same window undoes it. Whatever a label, a card or an import took out of
+your inventory, or put back into it, is said after the press at the top right of the screen. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and

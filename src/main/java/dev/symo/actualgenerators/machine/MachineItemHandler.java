@@ -124,13 +124,6 @@ public class MachineItemHandler extends ItemStackHandler {
         return true;
     }
 
-    /** Puts in what {@link #takesAll} said goes in. */
-    public void putAll(List<ItemStack> incoming) {
-        for (ItemStack stack : incoming) {
-            ItemHandlerHelper.insertItemStacked(this, stack, false);
-        }
-    }
-
     @Override
     protected void onContentsChanged(int slot) {
         onChange.run();

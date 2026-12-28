@@ -1099,7 +1099,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                     perTickFluid.drop(side, push);
                     continue;
                 }
-                boolean moved = push ? Movers.moveFluid(tank, neighbour) : Movers.moveFluid(neighbour, tank);
+                boolean moved = push ? Movers.moveFluid(tank, neighbour) || perTickFluid.hasGoneOut(side, level.getGameTime())
+                        : Movers.moveFluid(neighbour, tank);
                 if (moved && !push) {
                     wake();
                 }
@@ -1129,6 +1130,117 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             kept[side.ordinal()] = cache;
         }
         return cache.getCapability();
+    }
+
+    // ------------------------------------------------------------------ straight out
+
+    /**
+     * One way out of a machine that brings its products out itself: what stands past one of its doors. {@code doors} is the set the
+     * door is served every tick in, or null for a door that is in none.
+     */
+    protected interface WayOut<T> {
+        /** @return whether there is more to hand on, or to ask for */
+        boolean through(T theirs, @Nullable PerTickDoors doors, Direction side);
+    }
+
+    /**
+     * Shows {@code way} what stands past every face that may hand this item out, one after the other until it has enough, while
+     * the machine brings its items out itself; with the auto output off it shows nothing and costs a comparison.
+     */
+    protected void waysOut(ItemStack made, WayOut<IItemHandler> way) {
+        waysOut(TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, itemNeighbours, null, way);
+    }
+
+    /** The same for a fluid. */
+    protected void waysOut(FluidStack made, WayOut<IFluidHandler> way) {
+        waysOut(TransferKind.FLUID, Capabilities.FluidHandler.BLOCK, fluidNeighbours, perTickFluid, way);
+    }
+
+    private <T> void waysOut(TransferKind kind, BlockCapability<T, @Nullable Direction> capability,
+                             BlockCapabilityCache<T, @Nullable Direction>[] kept, @Nullable PerTickDoors doors, WayOut<T> way) {
+        if (!sideConfig.autoPush(kind) || !sideConfig.hasAny(kind) || !(level instanceof ServerLevel server)) {
+            return;
+        }
+        Direction facing = facing(getBlockState());
+        for (Direction side : Direction.values()) {
+            if (!sideConfig.get(kind, facing, side).canOutput() || !LiveChunks.isThere(server, worldPosition.relative(side))) {
+                continue;
+            }
+            T theirs = neighbour(kept, capability, server, worldPosition, side);
+            if (theirs != null && !way.through(theirs, doors, side)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Hands what this machine just made to whoever stands past its open faces, before any slot of its own sees it,
+     * and gives back what nobody took: that goes into the slots. One insert a neighbour until nothing is left.
+     * Everything a machine makes goes through here; gate: {@code StraightOutTests}.
+     *
+     * <p>The caller has let go of it: when the insert took this machine out of the world, what is left lies on the floor.
+     */
+    protected final ItemStack handOn(ItemStack made) {
+        ItemStack[] left = {made};
+        if (!made.isEmpty()) {
+            waysOut(made, (theirs, doors, side) -> {
+                ItemStack rest = Movers.give(theirs, left[0]);
+                if (doors != null && rest.getCount() < left[0].getCount()) {
+                    doors.wentOut(side, level.getGameTime());
+                }
+                left[0] = rest;
+                return !rest.isEmpty();
+            });
+        }
+        if (isRemoved() && level != null) {
+            spill(level, worldPosition, left[0]);
+            return ItemStack.EMPTY;
+        }
+        return left[0];
+    }
+
+    /** The same for a fluid, which has no floor to lie on. */
+    protected final FluidStack handOn(FluidStack made) {
+        FluidStack[] left = {made};
+        if (!made.isEmpty()) {
+            waysOut(made, (theirs, doors, side) -> {
+                FluidStack rest = Movers.give(theirs, left[0]);
+                if (doors != null && rest.getAmount() < left[0].getAmount()) {
+                    doors.wentOut(side, level.getGameTime());
+                }
+                left[0] = rest;
+                return !rest.isEmpty();
+            });
+        }
+        return left[0];
+    }
+
+    /**
+     * How many of these some one neighbour says it would take from {@link #handOn}: asked only when the machine's own slots have no
+     * room for a single operation, so that a slot full of something else holds up nothing the chest beside it takes. Never summed
+     * over neighbours: two of them can be one store.
+     */
+    protected final int wouldTake(ItemStack made) {
+        int[] most = {0};
+        if (!made.isEmpty()) {
+            waysOut(made, (theirs, doors, side) -> {
+                most[0] = Math.max(most[0], Movers.promised(theirs, made));
+                return most[0] < made.getCount();
+            });
+        }
+        return most[0];
+    }
+
+    /** The same for a fluid, in millibuckets. */
+    protected final int wouldTake(FluidStack made) {
+        int[] most = {0};
+        if (!made.isEmpty()) {
+            waysOut(made, (theirs, doors, side) -> {
+                most[0] = Math.clamp(theirs.fill(made.copy(), IFluidHandler.FluidAction.SIMULATE), most[0], made.getAmount());
+                return most[0] < made.getAmount();
+            });
+        }
+        return most[0];
     }
 
     // ------------------------------------------------------------------ capabilities

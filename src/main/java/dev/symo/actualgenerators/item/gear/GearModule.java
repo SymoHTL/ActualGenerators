@@ -1,12 +1,18 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.Fits;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.registries.DeferredItem;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,7 +20,9 @@ import java.util.Map;
 /**
  * What goes into a piece of the Arc Suit or into a tool.
  *
- * <p>A switch is a bit by the module's place among those of its item ({@link GearModules}), so a new one goes to the end.
+ * <p>What it goes into is said here and nowhere else: the slots, the tooltips and the windows all ask {@link Gear#modules()}.
+ * A switch is a bit by the module's place among those of its item ({@link GearModules}), so a new one goes to the end, and
+ * one that is taken out of an item keeps its place there ({@link #wentInto}).
  */
 public enum GearModule {
     /** Sees in the dark. */
@@ -34,8 +42,8 @@ public enum GearModule {
     MAGNET(Host.DRILL, Host.CUTTER, Host.CASTER),
     /** Digs 5x5 and longer veins; the arc jumps on to more monsters, farther away. */
     WIDE_FIELD(Host.DRILL, Host.CASTER),
-    /** What drops comes out smelted. */
-    INDUCTION(Host.DRILL, Host.CUTTER),
+    /** What drops comes out smelted. Trees are left out. */
+    INDUCTION(Host.DRILL),
     /** Plants the tree again. */
     SEEDER(Host.CUTTER),
     /** A blow jumps on to more monsters. */
@@ -48,19 +56,12 @@ public enum GearModule {
     /** What a module goes into. */
     public enum Host {
         HELMET(ArmorItem.Type.HELMET), CHESTPLATE(ArmorItem.Type.CHESTPLATE), LEGGINGS(ArmorItem.Type.LEGGINGS), BOOTS(ArmorItem.Type.BOOTS),
-        DRILL("tuning_drill"), CUTTER("arc_cutter"), CASTER("arc_caster");
+        DRILL(null), CUTTER(null), CASTER(null);
 
-        private final String item;
         private final @Nullable ArmorItem.Type piece;
 
-        Host(ArmorItem.Type piece) {
-            this.item = "arc_" + piece.getName();
+        Host(@Nullable ArmorItem.Type piece) {
             this.piece = piece;
-        }
-
-        Host(String item) {
-            this.item = item;
-            this.piece = null;
         }
 
         /** A piece of the suit has a slot for each of its modules; a tool has slots any of them goes into. */
@@ -102,21 +103,37 @@ public enum GearModule {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /** The items it goes into, by name. */
-    Component goesInto() {
-        Component all = Component.translatable("item.actualgenerators." + hosts.getFirst().item);
-        for (Host host : hosts.subList(1, hosts.size())) {
-            all = all.copy().append(", ").append(Component.translatable("item.actualgenerators." + host.item));
-        }
-        return all;
+    /** Whether it went into this one in an earlier version, where one may still lie in a slot. */
+    private boolean wentInto(Host host) {
+        return this == INDUCTION && host == Host.CUTTER;
     }
 
-    /** What it does, in one line; a tool's with its numbers out of the config. */
-    public Component tells() {
-        return Component.translatable("gui.actualgenerators.gear.module." + id(), switch (this) {
-            case BOOSTER -> new Object[] {trimmed(GearStats.boosterSpeed()), seconds(GearStats.boosterCasterTicks())};
-            case WIDE_FIELD -> new Object[] {Numbers.grouped(GearStats.wideFieldWidth()), Numbers.grouped(GearStats.wideFieldVein()),
-                    Numbers.grouped(GearStats.wideFieldJumps()), Numbers.grouped(GearStats.wideFieldJumpBlocks())};
+    /** The place of its switch among those of this item. */
+    int placeOfSwitch(Host host) {
+        return (int) Arrays.stream(values()).limit(ordinal()).filter(module -> module.hosts.contains(host) || module.wentInto(host)).count();
+    }
+
+    /** The items it goes into. */
+    public List<Item> into() {
+        return ModItems.gear().stream().<Item>map(DeferredItem::get).filter(item -> ((Gear) item).modules().contains(this)).toList();
+    }
+
+    /** What it does: one line where that is the same in all it goes into, else a line for each with its name before it. */
+    public List<Component> says() {
+        Map<Component, List<Item>> does = new LinkedHashMap<>();
+        into().forEach(item -> does.computeIfAbsent(tells(((Gear) item).host()), of -> new ArrayList<>()).add(item));
+        return does.size() == 1 ? List.copyOf(does.keySet()) : does.entrySet().stream()
+                .<Component>map(line -> Component.translatable("gui.actualgenerators.gear.module.in", Fits.names(line.getValue()), line.getKey())).toList();
+    }
+
+    /** What it does in this one, in one line; a tool's with its numbers out of the config. */
+    public Component tells(Host host) {
+        boolean caster = host == Host.CASTER;
+        boolean another = caster && (this == BOOSTER || this == WIDE_FIELD);
+        return Component.translatable("gui.actualgenerators.gear.module." + id() + (another ? ".caster" : ""), switch (this) {
+            case BOOSTER -> new Object[] {caster ? seconds(GearStats.boosterCasterTicks()) : trimmed(GearStats.boosterSpeed())};
+            case WIDE_FIELD -> caster ? new Object[] {Numbers.grouped(GearStats.wideFieldJumps()), Numbers.grouped(GearStats.wideFieldJumpBlocks())}
+                    : new Object[] {Numbers.grouped(GearStats.wideFieldWidth()), Numbers.grouped(GearStats.wideFieldVein())};
             case LIVE_EDGE -> new Object[] {Numbers.grouped(GearStats.liveEdgeJumps()), Numbers.grouped(GearStats.liveEdgeBlocks()),
                     Numbers.trimmed(GearStats.liveEdgeKeeps() * 100, 1)};
             case FOCUS -> new Object[] {trimmed(GearStats.focusDamage())};
@@ -140,6 +157,11 @@ public enum GearModule {
             case SIGHT, BREATHER, SERVO -> GearCost.MODULE;
             default -> null;
         };
+    }
+
+    /** What it costs in this one: nothing for what a drill gets out of a Wide Field, since that costs a shot more. */
+    public @Nullable Component price(Host host) {
+        return this == WIDE_FIELD && host != Host.CASTER ? null : price();
     }
 
     /** What it costs, for a tool's; null for the suit's, whose window says it for all of them together, and for what costs nothing. */

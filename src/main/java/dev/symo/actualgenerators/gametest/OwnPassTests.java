@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
@@ -22,6 +23,7 @@ import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
@@ -39,12 +41,14 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -65,6 +69,10 @@ import java.util.function.Supplier;
  * wakes a machine but its own pass. A multiblock moves through its hatches, each set to go out
  * by itself ({@link HatchBlockEntity#setAuto}), and its reading counts the LOT as well: a
  * furnace that works every tick on a quarter of its batch is a quarter of a furnace.
+ *
+ * <p>Every reading here watches as well where the products go ({@link Straight}): past the machine's face at once and
+ * never into its own slot or tank while the store there takes them, and into the slot what a store with little room
+ * leaves.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -165,7 +173,7 @@ public final class OwnPassTests {
                 new ItemStack(Items.COPPER_BLOCK));
     }
 
-    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    @GameTest(template = PLATFORM, timeoutTicks = 1200)
     public static void enchantmentCombustorRunsOnItsOwnPass(GameTestHelper helper) {
         faceMachine(helper, "enchantment_combustor", EnergyBalanceTests.enchantmentCombustor(helper, MACHINE),
                 EnergyBalanceTests.book(helper, Enchantments.SHARPNESS, 5));
@@ -185,6 +193,8 @@ public final class OwnPassTests {
         ForeignInventories.DeepSlots[] stores = new ForeignInventories.DeepSlots[2];
         long[] stocked = new long[1];
         Busy busy = new Busy();
+        Straight straight = new Straight(helper, name);
+        straight.watch("item", () -> stores[1], () -> WorldMachineRigs.count(((InOutMachineBlockEntity) rig.machine().get()).outputHandler()));
         helper.startSequence()
                 .thenExecute(rig.surround())
                 .thenExecute(() -> {
@@ -199,6 +209,7 @@ public final class OwnPassTests {
                 .thenExecuteFor(WINDOW, () -> {
                     hold(rig.machine().get());
                     busy.tick(rig.machine().get());
+                    straight.tick();
                 })
                 .thenExecute(() -> {
                     long drawn = stocked[0] - stores[0].total();
@@ -206,12 +217,18 @@ public final class OwnPassTests {
                     verdict(helper, name, busy, String.format(Locale.ROOT,
                             "fitted, %,d drawn from the store below and %,d handed to the store above in %d ticks",
                             drawn, handed, SETTLE + 1 + WINDOW), drawn, handed, "items");
+                    straight.leaveLittleRoom();
                 })
+                .thenWaitUntil(() -> {
+                    hold(rig.machine().get());
+                    straight.waitForTheRest();
+                })
+                .thenExecute(straight::verdict)
                 .thenSucceed();
     }
 
     /** Items in at the bottom face and out at the top, both auto flags on, every other face shut. */
-    private static void bottomInTopOut(MachineBlockEntity machine) {
+    static void bottomInTopOut(MachineBlockEntity machine) {
         SideConfig sides = machine.sideConfig();
         sides.setAll(TransferKind.ITEM, IoMode.DISABLED);
         sides.set(TransferKind.ITEM, RelativeSide.BOTTOM, IoMode.INPUT);
@@ -229,7 +246,7 @@ public final class OwnPassTests {
         ForeignInventories.DeepSlots below = source(new ItemStack(Items.DEEPSLATE));
         ForeignInventories.DeepSlots above = sink();
         long stocked = below.total();
-        areaMachine(helper, "block_shifter", WorldMachineRigs.swappingShifter(helper, MACHINE, Blocks.DEEPSLATE), () -> {
+        areaMachine(helper, "block_shifter", WorldMachineRigs.swappingShifter(helper, MACHINE, Blocks.DEEPSLATE), List.of(above), () -> {
             ForeignInventories.install(helper, MACHINE.below(), below);
             ForeignInventories.install(helper, MACHINE.above(), above);
         }, OwnPassTests::bottomInTopOut, () -> stocked - below.total(), above::total);
@@ -238,14 +255,14 @@ public final class OwnPassTests {
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void harvesterRunsOnItsOwnPass(GameTestHelper helper) {
         ForeignInventories.DeepSlots above = sink();
-        areaMachine(helper, "harvester", WorldMachineRigs.harvester(helper, MACHINE, false),
+        areaMachine(helper, "harvester", WorldMachineRigs.harvester(helper, MACHINE, false), List.of(above),
                 () -> ForeignInventories.install(helper, MACHINE.above(), above), OwnPassTests::bottomInTopOut, null, above::total);
     }
 
     @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void pumpRunsOnItsOwnPass(GameTestHelper helper) {
         ForeignInventories.Tanks above = drain();
-        areaMachine(helper, "pump", WorldMachineRigs.pump(helper, MACHINE, false),
+        areaMachine(helper, "pump", WorldMachineRigs.pump(helper, MACHINE, false), List.of(above),
                 () -> ForeignInventories.install(helper, MACHINE.above(), above),
                 machine -> machine.sideConfig().setAuto(TransferKind.FLUID, true, true), null, above::total);
     }
@@ -255,7 +272,7 @@ public final class OwnPassTests {
     public static void arcPylonRunsOnItsOwnPass(GameTestHelper helper) {
         ForeignInventories.DeepSlots below = sink();
         ForeignInventories.Tanks beside = drain();
-        areaMachine(helper, "arc_pylon", WorldMachineRigs.arcPylonThatKills(helper, MACHINE), () -> {
+        areaMachine(helper, "arc_pylon", WorldMachineRigs.arcPylonThatKills(helper, MACHINE), List.of(below, beside), () -> {
             ForeignInventories.install(helper, MACHINE.below(), below);
             ForeignInventories.install(helper, MACHINE.north(), beside);
         }, machine -> {
@@ -267,12 +284,20 @@ public final class OwnPassTests {
     /**
      * Fitted, its area put back every tick, its stores where {@code stores} stands them.
      *
+     * @param out   the stores its products go to
      * @param drawn what came in, or for a pylon what fell; null for a machine that takes nothing in
      */
-    private static void areaMachine(GameTestHelper helper, String name, EnergyBalanceTests.Rig rig, Runnable stores,
+    private static void areaMachine(GameTestHelper helper, String name, EnergyBalanceTests.Rig rig, List<Object> out, Runnable stores,
                                     java.util.function.Consumer<MachineBlockEntity> doors,
                                     java.util.function.LongSupplier drawn, java.util.function.LongSupplier handed) {
         Busy busy = new Busy();
+        Straight straight = new Straight(helper, name);
+        for (Object store : out) {
+            straight.watch(store instanceof ForeignInventories.Tanks ? "fluid" : "item", () -> store, () -> {
+                AreaMachineBlockEntity machine = (AreaMachineBlockEntity) rig.machine().get();
+                return store instanceof ForeignInventories.Tanks ? machine.tank().getFluidAmount() : WorldMachineRigs.count(machine.outputHandler());
+            });
+        }
         Runnable keep = () -> {
             rig.upkeep().run();
             hold(rig.machine().get());
@@ -290,13 +315,20 @@ public final class OwnPassTests {
                 .thenExecuteFor(WINDOW, () -> {
                     keep.run();
                     busy.tick(rig.machine().get());
+                    straight.tick();
                 })
                 .thenExecute(() -> {
                     long in = drawn == null ? 1 : drawn.getAsLong();
                     verdict(helper, name, busy, String.format(Locale.ROOT,
                             "fitted, %s%,d handed over in %d ticks", drawn == null ? "" : String.format(Locale.ROOT, "%,d and ", in),
                             handed.getAsLong(), SETTLE + 1 + WINDOW), in, handed.getAsLong(), "items");
+                    straight.leaveLittleRoom();
                 })
+                .thenWaitUntil(() -> {
+                    keep.run();
+                    straight.waitForTheRest();
+                })
+                .thenExecute(straight::verdict)
                 .thenSucceed();
     }
 
@@ -381,6 +413,16 @@ public final class OwnPassTests {
         int drops = 100;
         ForeignInventories.DeepSlots[] below = new ForeignInventories.DeepSlots[1];
         int[] dropped = new int[1];
+        Straight straight = new Straight(helper, "impact_dynamo");
+        straight.watch("item", () -> below[0],
+                () -> WorldMachineRigs.count(EnergyBalanceTests.at(helper, MACHINE, ImpactDynamoBlockEntity.class).outputHandler()));
+        Runnable drop = () -> {
+            EnergyBalanceTests.at(helper, MACHINE, ImpactDynamoBlockEntity.class).energyStorage().setEnergy(0);
+            if (helper.getLevel().getGameTime() % 2 == 0 && helper.getBlockState(dropFrom).isAir()) {
+                helper.setBlock(dropFrom, Blocks.SAND);
+                dropped[0]++;
+            }
+        };
         helper.startSequence()
                 .thenExecute(() -> {
                     below[0] = ForeignInventories.install(helper, MACHINE.below(), sink());
@@ -390,11 +432,9 @@ public final class OwnPassTests {
                     dynamo.invalidateCapabilitiesOnSideChange();
                 })
                 .thenExecuteFor(drops * 2, () -> {
-                    EnergyBalanceTests.at(helper, MACHINE, ImpactDynamoBlockEntity.class).energyStorage().setEnergy(0);
-                    if (helper.getLevel().getGameTime() % 2 == 0 && dropped[0] < drops
-                            && helper.getBlockState(dropFrom).isAir()) {
-                        helper.setBlock(dropFrom, Blocks.SAND);
-                        dropped[0]++;
+                    straight.tick();
+                    if (dropped[0] < drops) {
+                        drop.run();
                     }
                 })
                 .thenIdle(60)
@@ -407,7 +447,13 @@ public final class OwnPassTests {
                     helper.assertBlockPresent(Blocks.AIR, MACHINE.above());
                     helper.assertValueEqual(handed, (long) dropped[0], "impact_dynamo: every block that landed should "
                             + "have left by its own push into the store below (MachineBlockEntity.autoIoItems)");
+                    straight.leaveLittleRoom();
                 })
+                .thenWaitUntil(() -> {
+                    drop.run();
+                    straight.waitForTheRest();
+                })
+                .thenExecute(straight::verdict)
                 .thenSucceed();
     }
 
@@ -527,7 +573,7 @@ public final class OwnPassTests {
      * The tall box, coal, iron dust and blend each from a store of its own into a hatch of its
      * own, the steel out of a fourth. An operation is 300 ticks there, so the window is longer.
      */
-    @GameTest(template = ARENA, timeoutTicks = 900)
+    @GameTest(template = ARENA, timeoutTicks = 1800)
     public static void crudeBlastFurnaceRunsOnItsOwnPass(GameTestHelper helper) {
         BlockPos controller = MultiblockRigs.controllerPos(CORNER, 3);
         BlockPos coal = CORNER.offset(0, 1, 1);
@@ -674,6 +720,15 @@ public final class OwnPassTests {
         boolean[] source = new boolean[doors.size()];
         long[] lots = new long[2];
         Busy busy = new Busy();
+        Straight straight = new Straight(helper, name);
+        for (Door door : doors) {
+            if (!door.gives()) {
+                straight.watch(door.store() instanceof ForeignInventories.Tanks ? "fluid" : "item", door::store, () -> {
+                    HatchBlockEntity hatch = EnergyBalanceTests.at(helper, door.hatch(), HatchBlockEntity.class);
+                    return hatch.tank().getFluidAmount() + (long) WorldMachineRigs.count(hatch.items());
+                });
+            }
+        }
         helper.startSequence()
                 .thenExecute(() -> {
                     for (int i = 0; i < doors.size(); i++) {
@@ -696,6 +751,7 @@ public final class OwnPassTests {
                 .thenExecuteFor(window, () -> {
                     hold(machine.get());
                     busy.tick(machine.get());
+                    straight.tick();
                     // Over the ticks a lot runs: the tick that delivers one has worked and holds none,
                     // and counted as a lot of nought it read every full lot as 92 %.
                     int running = lot == null ? 0 : lot.getAsInt();
@@ -734,7 +790,13 @@ public final class OwnPassTests {
                                         + "(Movers.pullItems, HatchBlockEntity.autoTransfer)",
                                 name, average, maxBatch.getAsInt(), PipeBenchmark.HELD * 100));
                     }
+                    straight.leaveLittleRoom();
                 })
+                .thenWaitUntil(() -> {
+                    hold(machine.get());
+                    straight.waitForTheRest();
+                })
+                .thenExecute(straight::verdict)
                 .thenSucceed();
     }
 
@@ -756,7 +818,7 @@ public final class OwnPassTests {
     }
 
     /** Half full, every tick: neither power nor room for it is what a reading here waits on. */
-    private static void hold(MachineBlockEntity machine) {
+    static void hold(MachineBlockEntity machine) {
         machine.energyStorage().setEnergy(machine.energyStorage().capacity() / 2);
     }
 
@@ -768,7 +830,7 @@ public final class OwnPassTests {
         return store;
     }
 
-    private static ForeignInventories.DeepSlots sink() {
+    static ForeignInventories.DeepSlots sink() {
         return new ForeignInventories.DeepSlots(27, Long.MAX_VALUE / 4, false);
     }
 
@@ -776,8 +838,83 @@ public final class OwnPassTests {
         return new ForeignInventories.Tanks(TANK, new FluidStack(fluid, TANK));
     }
 
-    private static ForeignInventories.Tanks drain() {
+    static ForeignInventories.Tanks drain() {
         return new ForeignInventories.Tanks(TANK, FluidStack.EMPTY, FluidStack.EMPTY, FluidStack.EMPTY);
+    }
+
+    /**
+     * Where a machine's products go, looked at after every tick and whenever that store is offered something: while the store past a
+     * door has room, nothing lies in the slot or the tank behind that door. A pass that empties the slot on the tick it was filled
+     * is seen by the second look alone. At the end the store has room for {@link #LAST} more, fewer than most machines make at once: it
+     * gets those, and what it leaves of the same product is in the slot.
+     */
+    private static final class Straight {
+        private static final int LAST = 3;
+
+        private record Out(String what, Supplier<Object> store, LongSupplier kept) {
+            long room() {
+                return store.get() instanceof ForeignInventories.DeepSlots slots ? slots.room : ((ForeignInventories.Tanks) store.get()).room;
+            }
+        }
+
+        private final GameTestHelper helper;
+        private final String name;
+        private final List<Out> outs = new ArrayList<>();
+        private @Nullable String wrong;
+
+        Straight(GameTestHelper helper, String name) {
+            this.helper = helper;
+            this.name = name;
+        }
+
+        void watch(String what, Supplier<Object> store, LongSupplier kept) {
+            outs.add(new Out(what, store, kept));
+        }
+
+        void tick() {
+            for (Out out : outs) {
+                if (out.store().get() instanceof ForeignInventories.DeepSlots slots) {
+                    slots.whenOffered = this::look;
+                } else {
+                    ((ForeignInventories.Tanks) out.store().get()).whenOffered = this::look;
+                }
+            }
+            look();
+        }
+
+        private void look() {
+            for (Out out : outs) {
+                long kept = out.kept().getAsLong();
+                if (wrong == null && kept > 0 && out.room() > 0) {
+                    wrong = String.format(Locale.ROOT, "%s: %,d of its %s output lie in the machine while the store past it has room for %,d: "
+                            + "a product goes out first and into the slot if that did not work (MachineBlockEntity.handOn)", name, kept, out.what(), out.room());
+                }
+            }
+        }
+
+        void leaveLittleRoom() {
+            for (Out out : outs) {
+                if (out.store().get() instanceof ForeignInventories.DeepSlots slots) {
+                    slots.room = LAST;
+                } else {
+                    ((ForeignInventories.Tanks) out.store().get()).room = LAST;
+                }
+            }
+        }
+
+        void waitForTheRest() {
+            tick();
+            for (Out out : outs) {
+                helper.assertValueEqual(out.room(), 0L, name + ": the last room in the store for its " + out.what() + " output");
+                helper.assertTrue(out.kept().getAsLong() > 0, name + ": with the store full its " + out.what() + " output goes into its own slots");
+            }
+        }
+
+        void verdict() {
+            if (wrong != null) {
+                throw new GameTestAssertException(wrong);
+            }
+        }
     }
 
     /** Ticks read and ticks the machine said it worked on. */

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
@@ -43,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -107,6 +109,13 @@ final class Chrome {
     /** The frame round a 16x16 slot at the given slot position. */
     static void slotFrame(GuiGraphics graphics, int x, int y) {
         Paint.slot(graphics, x, y);
+    }
+
+    /** Light in and round a slot whose item has a place in what the window is about; drawn after every frame. */
+    static void slotMark(GuiGraphics graphics, int x, int y, int accent) {
+        Paint.fill(graphics, x, y, 16, 16, WindowColours.at(accent, 70));
+        Paint.ring(graphics, x - 1, y - 1, 18, 18, accent);
+        Paint.glow(graphics, x - 1, y - 1, 18, 18, accent, 120);
     }
 
     /** A faded picture of what an empty slot takes. */
@@ -686,6 +695,15 @@ final class Chrome {
     /** Every tooltip of our windows: as long as it is, no line runs off a small screen. */
     static void tooltip(GuiGraphics graphics, Font font, List<? extends Component> lines, int mouseX, int mouseY) {
         graphics.renderTooltip(font, lines.stream().flatMap(line -> font.split(line, TOOLTIP_WIDTH).stream()).toList(), mouseX, mouseY);
+    }
+
+    /** The same with things shown by their pictures under its first line. */
+    static void tooltip(GuiGraphics graphics, Font font, List<Component> lines, @Nullable PictureRows pictures, int mouseX, int mouseY) {
+        if (pictures == null) {
+            tooltip(graphics, font, lines, mouseX, mouseY);
+        } else {
+            graphics.renderTooltip(font, lines, Optional.of(pictures), mouseX, mouseY);
+        }
     }
 
     /** A tooltip's lines, as the game draws them. */

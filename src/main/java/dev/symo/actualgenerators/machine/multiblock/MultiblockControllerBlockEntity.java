@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.SoundPlace;
+import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
@@ -29,7 +30,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.ChunkPos;
@@ -43,6 +43,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -115,7 +116,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * looked up in.
      */
     private record Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
-                         List<BlockPos> inside, BlockPos min, BlockPos max) {
+                         List<BlockPos> inside, BlockPos min, BlockPos max, InventoryNews news) {
+        private Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
+                      List<BlockPos> inside, BlockPos min, BlockPos max) {
+            this(player, old, down, left, inside, min, max, new InventoryNews(player));
+        }
+    }
+
+    /** No build runs any more, and its player hears once what it all came to in their inventory. */
+    private void endBuild() {
+        if (building != null) {
+            building.news().tell();
+            building = null;
+        }
     }
 
     /**
@@ -883,7 +896,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (building == null) {
             return false;
         }
-        building = null;
+        endBuild();
         tell(player, "message.actualgenerators.build.stopped");
         setChanged();
         return true;
@@ -1346,7 +1359,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         ServerPlayer player = build.player();
         String lost = lost(player, level);
         if (lost != null) {
-            building = null;
+            endBuild();
             if (!player.hasDisconnected()) {
                 // A stop says why, or the player comes back to half a box and no word.
                 tell(player, lost);
@@ -1364,7 +1377,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (build.old() == null || !partOf(build.old(), pos, there)) {
                 continue;
             }
-            if (!takeDownFor(level, player, pos, there)) {
+            if (!takeDownFor(level, build, pos, there)) {
                 continue;
             }
             // From the first block down the old box is remembered until a structure stands again.
@@ -1397,7 +1410,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             wanted = takes.stream().filter(block -> has(player, block)).findFirst().orElse(null);
             if (wanted == null) {
                 tell(player, "message.actualgenerators.build.missing", eitherOf(takes));
-                building = null;
+                endBuild();
                 setChanged();
                 return;
             }
@@ -1405,7 +1418,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (!placeFor(level, player, pos, new ItemStack(wanted), wanted)) {
                 continue;
             }
-            take(player, wanted);
+            take(build, wanted);
             placed = wanted.defaultBlockState();
             budget--;
         }
@@ -1422,11 +1435,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (!level.getBlockState(pos).isAir() || !placeFor(level, player, pos, part, block)) {
                 continue;
             }
-            if (KeepsContents.holds(part)) {
-                // There is one of it, in creative too: laid and kept, what is in it would be there twice.
-                part.shrink(1);
-            } else {
-                part.consume(1, player);
+            // There is one of a full one, in creative too: laid and kept, what is in it would be there twice.
+            if (KeepsContents.holds(part) || !player.hasInfiniteMaterials()) {
+                build.news().take(stack -> stack == part, 1);
             }
             placed = block.defaultBlockState();
             budget--;
@@ -1436,7 +1447,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                     SoundSource.BLOCKS, 0.6F, 0.9F + level.random.nextFloat() * 0.2F);
         }
         if (build.left().isEmpty() && build.inside().isEmpty()) {
-            building = null;
+            endBuild();
             // A resize that only adds (a wider plate under the same cap) lays every block outside
             // what stands: nothing else tells the controller to look.
             revalidate = true;
@@ -1505,7 +1516,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * player's inventory, or on the ground at the controller when there is no room. One that
      * another mod took down while it was asked is down, and that mod has handed it over.
      */
-    private boolean takeDownFor(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState there) {
+    private boolean takeDownFor(ServerLevel level, Build build, BlockPos pos, BlockState there) {
+        ServerPlayer player = build.player();
         AsPlayer.Break asked = refusedChunks.contains(ChunkPos.asLong(pos)) ? AsPlayer.Break.REFUSED
                 : AsPlayer.breaking(level, player, pos, there);
         if (asked == AsPlayer.Break.REFUSED) {
@@ -1520,8 +1532,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (!player.isCreative() || KeepsContents.holds(back)) {
             // Asked first: in creative Inventory.add takes what has no room and it is gone.
             if (player.getInventory().getSlotWithRemainingSpace(back) >= 0 || player.getInventory().getFreeSlot() >= 0) {
-                player.getInventory().add(back);
+                build.news().put(back);
             } else {
+                build.news().fell(back.getCount());
                 Block.popResource(level, worldPosition.above(), back);
             }
         }
@@ -1546,18 +1559,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return player.isCreative() || player.getInventory().contains(stack -> stack.is(wanted.asItem()));
     }
 
-    /** One of that block out of the player's inventory. */
-    private void take(ServerPlayer player, Block wanted) {
-        if (player.isCreative()) {
-            return;
-        }
-        Item item = wanted.asItem();
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            if (stack.is(item)) {
-                stack.shrink(1);
-                return;
-            }
+    /** One of that block out of the inventory of whoever builds. */
+    private static void take(Build build, Block wanted) {
+        if (!build.player().isCreative()) {
+            build.news().take(stack -> stack.is(wanted.asItem()), 1);
         }
     }
 
@@ -1610,6 +1615,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     @Override
     public void setRemoved() {
         super.setRemoved();
+        endBuild();
         watch.stop();
         if (level instanceof ServerLevel server) {
             Map<BlockPos, MultiblockControllerBlockEntity> controllers = LOADED.get(server);
@@ -2137,6 +2143,68 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         return items.stream().allMatch(outputItems::lets) && fluids.stream().allMatch(outputTanks::lets)
                 ? Halt.NO_ROOM : Halt.FILTERED;
+    }
+
+    /** A structure's ways out are its hatches': what each output hatch that brings things out itself has past its open faces. */
+    @Override
+    protected void waysOut(ItemStack made, WayOut<IItemHandler> way) {
+        if (level instanceof ServerLevel server) {
+            for (int at = 0; at < itemOutputHatches.size(); at++) {
+                HatchBlockEntity hatch = itemOutputHatches.get(at);
+                if (hatch.isThere() && !hatch.waysOut(server, this, made, way)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void waysOut(FluidStack made, WayOut<IFluidHandler> way) {
+        if (level instanceof ServerLevel server) {
+            for (int at = 0; at < fluidOutputHatches.size(); at++) {
+                HatchBlockEntity hatch = fluidOutputHatches.get(at);
+                if (hatch.isThere() && !hatch.waysOut(server, this, made, way)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** One product out of the structure: into what stands past its output hatches, then into their slots; what is left comes back. */
+    protected final ItemStack bringOut(ItemStack made) {
+        ItemStack left = handOn(made);
+        return left.isEmpty() ? ItemStack.EMPTY : outputItems.lay(left);
+    }
+
+    protected final FluidStack bringOut(FluidStack made) {
+        FluidStack left = handOn(made);
+        return left.copyWithAmount(left.getAmount() - outputTanks.fill(left, IFluidHandler.FluidAction.EXECUTE));
+    }
+
+    /**
+     * How many operations, {@code upTo} at most, have a place for everything they make. That is the room in the output hatches,
+     * whatever stands past them: a lot is as large as the hatches' grade says, and what a neighbour takes back of its word still has
+     * a slot to lie in. Only when they have none for a single operation are the neighbours asked, and what one of them takes needs no
+     * slot. A lot begun on their word that they break keeps what it owes, as any finished lot does.
+     */
+    protected final int roomFor(List<ItemStack> results, int upTo) {
+        int here = outputItems.roomFor(results, upTo);
+        if (here > 0 || upTo <= 0) {
+            return here;
+        }
+        List<ItemStack> kept = new ArrayList<>();
+        int room = upTo;
+        for (ItemStack result : results) {
+            int each = Math.max(1, result.getCount());
+            int most = (int) Math.min(upTo, outputItems.capacity() / each);
+            int taken = most <= 0 ? 0 : wouldTake(result.copyWithCount(each * most)) / each;
+            if (taken <= 0) {
+                kept.add(result);
+            } else {
+                room = Math.min(room, taken);
+            }
+        }
+        return kept.size() == results.size() ? 0 : outputItems.roomFor(kept, room);
     }
 
     /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */

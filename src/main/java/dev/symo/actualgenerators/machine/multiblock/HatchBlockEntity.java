@@ -614,7 +614,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             }
             stopped = moved && Movers.hasRoom(items);
         } else {
-            moved = Movers.pushItems(items, theirs);
+            moved = Movers.pushItems(items, theirs) || perTick.hasGoneOut(side, level.getGameTime());
             stopped = moved && !Movers.isEmpty(items);
         }
         perTick.after(side, !inward, moved ? 1 : 0, stopped);
@@ -630,7 +630,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         boolean store = controller.doorFluids() != null;
         IFluidHandler mine = store ? new HatchDoors.Fluids(this, side) : tank;
-        boolean moved = inward ? Movers.moveFluid(theirs, mine) : Movers.moveFluid(mine, theirs);
+        boolean moved = inward ? Movers.moveFluid(theirs, mine)
+                : Movers.moveFluid(mine, theirs) || perTick.hasGoneOut(side, level.getGameTime());
         if (moved && inward) {
             controller.wake();
         }
@@ -667,6 +668,41 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      */
     void everyTick(ServerLevel level, MultiblockControllerBlockEntity controller) {
         throughOpenFaces(level, controller, 1, true);
+    }
+
+    /**
+     * Shows {@code way} what stands past every open face of this output hatch, while it brings things out itself and its Filter
+     * lets this item through: where a product of the structure goes before any slot of a hatch sees it.
+     *
+     * @return whether the next hatch is asked too
+     */
+    boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, ItemStack made, WayOut<IItemHandler> way) {
+        return !auto() || !lets(made) || waysOut(level, controller, Capabilities.ItemHandler.BLOCK, itemsBeside, way);
+    }
+
+    /** The same for a fluid. */
+    boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, FluidStack made, WayOut<IFluidHandler> way) {
+        return !auto() || !lets(made) || waysOut(level, controller, Capabilities.FluidHandler.BLOCK, fluidsBeside, way);
+    }
+
+    private <T> boolean waysOut(ServerLevel level, MultiblockControllerBlockEntity controller, BlockCapability<T, @Nullable Direction> capability,
+                                BlockCapabilityCache<T, @Nullable Direction>[] caches, WayOut<T> way) {
+        MultiblockControllerBlockEntity.Structure box = controller.structure();
+        TransferKind kind = transferKind();
+        if (box == null || kind == null) {
+            return true;
+        }
+        Direction facing = facing();
+        for (Direction side : Direction.values()) {
+            if (!sideConfig.get(kind, facing, side).canOutput() || inStructure(controller, box, worldPosition.relative(side))) {
+                continue;
+            }
+            T theirs = beside(capability, caches, level, side);
+            if (theirs != null && !way.through(theirs, perTick, side)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private <T> @Nullable T beside(BlockCapability<T, @Nullable Direction> capability,

@@ -21,6 +21,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -32,10 +33,12 @@ import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /** What the Tuning Drill, the Arc Cutter and the Arc Caster do the same way. */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
@@ -74,6 +77,14 @@ public abstract class ArcToolItem extends Item implements Gear {
             player.displayClientMessage(GearPower.saysWhyNot(stack), true);
         } else if (player.isCreative()) {
             tool.hitInCreative(player, stack, event.getPos(), event.getFace());
+        }
+    }
+
+    /** What does not go into a tool or a piece of the suit any more comes back the first time it is held or worn. */
+    @SubscribeEvent
+    static void onEquipmentChange(LivingEquipmentChangeEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getTo().getItem() instanceof Gear) {
+            GearModules.giveBackWhatIsNoneOfIts(player, player.getItemBySlot(event.getSlot()));
         }
     }
 
@@ -196,11 +207,21 @@ public abstract class ArcToolItem extends Item implements Gear {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(GearPower.saysCharge(stack).copy().withStyle(ChatFormatting.GRAY));
+        if (flag.hasShiftDown()) {
+            // The modules it takes stand here now, by their pictures.
+            GearModules.tooltip(stack, tooltip);
+            return;
+        }
         says(stack, tooltip);
         GearWords.tooltip(stack, tooltip);
         tooltip.add(costs(stack).copy().withStyle(ChatFormatting.GRAY));
         GearModules.tooltip(stack, tooltip);
         hints().forEach(hint -> tooltip.add(hint.copy().withStyle(ChatFormatting.GRAY)));
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return Optional.of(GearWords.takes(this));
     }
 
     /** What this tool has to say of itself, between its charge and what its crystal makes of it. */

@@ -39,11 +39,11 @@ public interface Gear {
     /** What it takes out of the crystal and what for, in one line. */
     Component costs(ItemStack gear);
 
-    /** How it is fitted, and how it is opened, with the key as the player has it bound. */
+    /** How it is fitted, how it is opened, with the key as the player has it bound, and where to see what goes into it. */
     default List<Component> hints() {
         boolean worn = this instanceof ArcSuitItem;
         return List.of(Component.translatable("gui.actualgenerators.gear.hint." + (takesCrystal() ? "both" : "module")),
-                Component.translatable("gui.actualgenerators.gear.opens." + (worn ? "worn" : "held"), Component.keybind(OPENS)));
+                Component.translatable("gui.actualgenerators.gear.opens." + (worn ? "worn" : "held"), Component.keybind(OPENS)), GearWords.hint());
     }
 
     /** The slot in {@link GearPower#slots} of this one of its kind that the stack goes into now, or -1 for something that does not go in. */

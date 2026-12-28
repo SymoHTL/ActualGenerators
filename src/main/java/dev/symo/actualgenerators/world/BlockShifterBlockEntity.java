@@ -288,14 +288,14 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             return place(level, placer, pos, false);
         }
         List<ItemStack> drops = Block.getDrops(state, level, pos, null, placer, tool());
-        if (!outputs.takesAll(drops)) {
+        if (!hasRoomFor(drops)) {
             return Outcome.NO_ROOM;
         }
         Outcome whyNot = whyNotTake(level, placer, pos, state);
         if (whyNot != null) {
             return whyNot;
         }
-        outputs.putAll(drops);
+        collect(drops);
         wearTheBook();
         learn(state.getBlock());
         lastAt = pos;

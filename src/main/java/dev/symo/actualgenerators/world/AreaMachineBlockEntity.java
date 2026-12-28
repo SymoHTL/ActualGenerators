@@ -23,8 +23,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -66,6 +68,11 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     protected final MachineItemHandler outputs;
     /** Null in a machine that moves no fluid. */
     protected final @Nullable MachineTank tank;
+    /** What this tick's work gave so far, a stack a kind and as many as there are. */
+    @NotSaved("empty between two ticks: handOver lays it out at the end of the one that made it")
+    protected final List<ItemStack> made = new ArrayList<>();
+    @NotSaved("empty between two ticks, as the items are")
+    protected FluidStack madeFluid = FluidStack.EMPTY;
 
     /** The area its owner set, however large; null while nobody has set one. */
     private @Nullable WorkArea set;
@@ -251,6 +258,67 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
     protected void takeContents(Consumer<ItemStack> to) {
         super.takeContents(to);
         takeAll(outputs, to);
+    }
+
+    // ------------------------------------------------------------------ what a tick gave
+
+    /**
+     * Whether the slots have room for this beside what the tick gave already. The slots and not what stands past the faces: what a
+     * neighbour promised and did not keep would lie on the ground, and nothing this machine takes is thrown there.
+     */
+    protected final boolean hasRoomFor(List<ItemStack> drops) {
+        if (made.isEmpty()) {
+            return outputs.takesAll(drops);
+        }
+        List<ItemStack> all = new ArrayList<>(made);
+        all.addAll(drops);
+        return outputs.takesAll(all);
+    }
+
+    /** What {@link #hasRoomFor} said has room, one stack a kind: a tick of sixty blocks is a few kinds, and each goes out in one. */
+    protected final void collect(List<ItemStack> drops) {
+        for (ItemStack drop : drops) {
+            ItemStack same = drop.isEmpty() ? drop : null;
+            for (int at = 0; at < made.size() && same == null; at++) {
+                same = ItemStack.isSameItemSameComponents(made.get(at), drop) ? made.get(at) : null;
+            }
+            if (same == null) {
+                made.add(drop.copy());
+            } else if (!drop.isEmpty()) {
+                same.grow(drop.getCount());
+            }
+        }
+    }
+
+    /** The same for a fluid, of which a tick gives one. */
+    protected final void collect(FluidStack fluid) {
+        if (madeFluid.isEmpty()) {
+            madeFluid = fluid.copy();
+        } else {
+            madeFluid.grow(fluid.getAmount());
+        }
+    }
+
+    /** Whether the machine has a use for this itself before the tick is over with it, so that it lies in a slot and goes with the next pass. */
+    protected boolean needsStill(ItemStack stack) {
+        return false;
+    }
+
+    /** The end of a tick's work: what it gave goes out past the faces, and what nobody takes there into the slots or the tank. */
+    protected final void handOver() {
+        if (!made.isEmpty()) {
+            List<ItemStack> gave = List.copyOf(made);
+            made.clear();
+            for (ItemStack stack : gave) {
+                ItemStack left = needsStill(stack) ? stack : handOn(stack);
+                spill(level, worldPosition, ItemHandlerHelper.insertItemStacked(outputs, left, false));
+            }
+        }
+        if (!madeFluid.isEmpty() && tank != null) {
+            FluidStack gave = madeFluid;
+            madeFluid = FluidStack.EMPTY;
+            tank.fill(handOn(gave), IFluidHandler.FluidAction.EXECUTE);
+        }
     }
 
     // ------------------------------------------------------------------ the card

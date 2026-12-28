@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.network.BeamPayload;
+import dev.symo.actualgenerators.network.InventoryNewsPayload;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
@@ -28,6 +29,11 @@ public final class ClientHooks {
     /** Exported text lands on the player's clipboard. */
     public static void setClipboard(String text) {
         Minecraft.getInstance().keyboardHandler.setClipboard(text);
+    }
+
+    /** What something of ours took out of the player's inventory, and what came back. */
+    public static void tellOfTheInventory(InventoryNewsPayload news) {
+        InventoryToast.show(news);
     }
 
     /** The arcs a pylon in sight just threw. */

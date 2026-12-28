@@ -368,7 +368,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         return Math.max(1, ServerConfig.valueOr(ServerConfig.GEOTHERMAL_FE_PER_BRINE_MB, 100_000));
     }
 
-    /** A millibucket of brine for every configured FE made, into the fluid output hatches; what they cannot hold is lost. */
+    /** A millibucket of brine for every configured FE made, past its fluid output hatches or into them; what neither takes is lost. */
     private void collectBrine(long made) {
         fee += made;
         long perMillibucket = energyPerBrineMillibucket();
@@ -377,7 +377,7 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         }
         int millibuckets = (int) Math.min(Integer.MAX_VALUE, fee / perMillibucket);
         fee %= perMillibucket;
-        outputTanks().fill(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), millibuckets), IFluidHandler.FluidAction.EXECUTE);
+        bringOut(new FluidStack(ModFluids.THERMAL_BRINE.source().get(), millibuckets));
     }
 
     // ------------------------------------------------------------------ depth and pocket

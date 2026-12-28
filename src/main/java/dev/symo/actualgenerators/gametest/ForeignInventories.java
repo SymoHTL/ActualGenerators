@@ -271,6 +271,11 @@ public final class ForeignInventories {
         /** Takes nothing of an offer of fewer or of more than these. */
         int takesAtLeast = 1;
         int takesAtMost = Integer.MAX_VALUE;
+        /** How many more it takes, over all its slots. */
+        long room = Long.MAX_VALUE;
+        /** Run whenever something is offered to it, before it answers: where that lies at this moment. */
+        Runnable whenOffered = () -> {
+        };
         /** How often a slot of it was offered something, simulated or not. */
         int asked;
         /** How often a slot of it was looked at. */
@@ -314,13 +319,14 @@ public final class ForeignInventories {
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
             asked++;
+            whenOffered.run();
             if (stack.isEmpty() || givesOnly || stack.getCount() < takesAtLeast || stack.getCount() > takesAtMost) {
                 return stack;
             }
             if (counts[slot] > 0 && !ItemStack.isSameItemSameComponents(kinds[slot], stack)) {
                 return stack;
             }
-            int taken = (int) Math.min(capacity - counts[slot], stack.getCount());
+            int taken = (int) Math.min(Math.min(capacity - counts[slot], room), stack.getCount());
             if (taken <= 0) {
                 return stack;
             }
@@ -328,6 +334,7 @@ public final class ForeignInventories {
                 if (breaksItsPromise) {
                     return stack;
                 }
+                room -= taken;
                 kinds[slot] = stack.copyWithCount(1);
                 counts[slot] += taken;
             }
@@ -989,6 +996,11 @@ public final class ForeignInventories {
     static final class Tanks implements IFluidHandler {
         private final FluidStack[] tanks;
         private final int capacity;
+        /** How much more it takes, over all its tanks. */
+        long room = Long.MAX_VALUE;
+        /** As {@link DeepSlots#whenOffered}. */
+        Runnable whenOffered = () -> {
+        };
 
         Tanks(int capacity, FluidStack... contents) {
             this.capacity = capacity;
@@ -1038,6 +1050,7 @@ public final class ForeignInventories {
             if (resource.isEmpty()) {
                 return 0;
             }
+            whenOffered.run();
             int target = -1;
             for (int tank = 0; tank < tanks.length && target < 0; tank++) {
                 if (FluidStack.isSameFluidSameComponents(tanks[tank], resource)) {
@@ -1052,8 +1065,9 @@ public final class ForeignInventories {
             if (target < 0) {
                 return 0;
             }
-            int filled = Math.min(capacity - tanks[target].getAmount(), resource.getAmount());
+            int filled = (int) Math.min(room, Math.min(capacity - tanks[target].getAmount(), resource.getAmount()));
             if (filled > 0 && action.execute()) {
+                room -= filled;
                 tanks[target] = resource.copyWithAmount(tanks[target].getAmount() + filled);
             }
             return Math.max(filled, 0);

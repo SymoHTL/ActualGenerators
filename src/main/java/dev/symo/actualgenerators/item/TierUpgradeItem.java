@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +31,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * A tier of the block itself: iron, gold, diamond, netherite, ultimate. One goes into a machine or
@@ -142,6 +144,9 @@ public class TierUpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        if (flag.hasShiftDown()) {
+            return;
+        }
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip",
                 multiplier(tier.speedMultiplier()), Numbers.sent(tier.batchMultiplier()),
                 // Per tick, as the pad window says it and as is usual in the game.
@@ -150,6 +155,13 @@ public class TierUpgradeItem extends Item {
                 PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip.area", Numbers.sent(AreaMachineBlockEntity.edge(tier)))
                 .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Fits.line(Fits.ofTiers()).copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Fits.hint().copy().withStyle(ChatFormatting.GRAY));
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return Optional.of(PictureRows.machines(Fits.ofTiers()));
     }
 }

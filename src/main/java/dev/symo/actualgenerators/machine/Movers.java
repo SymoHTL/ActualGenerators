@@ -57,6 +57,33 @@ public final class Movers {
         return moved;
     }
 
+    /**
+     * As much of a stack as another inventory takes, in one insert; what it left comes back, a stack of our own and never more
+     * than was offered, whatever that inventory says.
+     */
+    public static ItemStack give(IItemHandler to, ItemStack stack) {
+        int left = ItemHandlerHelper.insertItem(to, stack.copy(), false).getCount();
+        return stack.copyWithCount(Math.clamp(left, 0, stack.getCount()));
+    }
+
+    /**
+     * How many of a stack another inventory may be counted on for: the most any ONE slot says it takes. Not added up, as nothing
+     * is put in between two simulated answers, and a store that answers for the whole of itself on every slot has that room once.
+     */
+    public static int promised(IItemHandler to, ItemStack stack) {
+        int most = 0;
+        for (int slot = 0; slot < to.getSlots() && most < stack.getCount(); slot++) {
+            most = Math.max(most, stack.getCount() - to.insertItem(slot, stack.copy(), true).getCount());
+        }
+        return Math.min(most, stack.getCount());
+    }
+
+    /** As much of a fluid as another tank takes, in one fill; what it left comes back. */
+    public static FluidStack give(IFluidHandler to, FluidStack fluid) {
+        int took = to.fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE);
+        return fluid.copyWithAmount(fluid.getAmount() - Math.clamp(took, 0, fluid.getAmount()));
+    }
+
     /** Everything extractable from {@code from} that {@code into} has room for, the room checked first. */
     public static boolean pullItems(IItemHandler into, IItemHandler from) {
         boolean moved = false;

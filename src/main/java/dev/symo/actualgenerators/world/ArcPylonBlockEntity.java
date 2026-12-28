@@ -524,9 +524,14 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         }
     }
 
-    /** Whether all of it went into the slots; what did not lies on the ground for this pylon. */
+    /** Past the faces, then into the slots; what neither takes comes back. */
+    private ItemStack bringIn(ItemStack stack) {
+        return ItemHandlerHelper.insertItemStacked(outputs, handOn(stack), false);
+    }
+
+    /** Whether all of it went past the faces or into the slots; what did not lies on the ground for this pylon. */
     private boolean take(ItemEntity drop) {
-        ItemStack left = ItemHandlerHelper.insertItemStacked(outputs, drop.getItem().copy(), false);
+        ItemStack left = bringIn(drop.getItem().copy());
         if (left.isEmpty()) {
             return true;
         }
@@ -549,14 +554,24 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         }
     }
 
-    /** Points of experience into the tank, as many as it has room for; how many went. */
+    /**
+     * Points of experience past the faces and then into the tank, as many as go; how many went. The tank has to have room for one:
+     * a neighbour that takes part of a point leaves the rest of it to the tank, and no point is halved.
+     */
     private int store(int points) {
         int unit = experienceUnit();
-        int fits = Math.min(Math.max(0, points), tank.room() / unit);
-        if (fits > 0) {
-            tank.fill(new FluidStack(ModFluids.LIQUID_EXPERIENCE.source().get(), fits * unit), IFluidHandler.FluidAction.EXECUTE);
+        if (points <= 0 || tank.room() < unit) {
+            return 0;
         }
-        return fits;
+        int offered = Math.min(points, Integer.MAX_VALUE / unit) * unit;
+        FluidStack left = handOn(new FluidStack(ModFluids.LIQUID_EXPERIENCE.source().get(), offered));
+        int gone = offered - left.getAmount();
+        int kept = Math.min(left.getAmount(), tank.room());
+        kept -= (gone + kept) % unit;
+        if (kept > 0) {
+            tank.fill(left.copyWithAmount(kept), IFluidHandler.FluidAction.EXECUTE);
+        }
+        return (gone + kept) / unit;
     }
 
     /**
@@ -567,7 +582,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         lookLater(level, ServerConfig.valueOr(ServerConfig.AREA_COLLECT_TICKS, 20));
         boolean left = false;
         for (ItemEntity lying : level.getEntitiesOfClass(ItemEntity.class, AABB.of(box()), this::isItsOwn)) {
-            ItemStack rest = ItemHandlerHelper.insertItemStacked(outputs, lying.getItem().copy(), false);
+            ItemStack rest = bringIn(lying.getItem().copy());
             if (rest.isEmpty()) {
                 lying.discard();
             } else {

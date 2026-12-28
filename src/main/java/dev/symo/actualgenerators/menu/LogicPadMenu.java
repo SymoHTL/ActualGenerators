@@ -1848,9 +1848,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         if (id == BUTTON_RESET) {
             // The label comes off with the rest and nothing is published: a blank pad sets up no other, and lacks nothing of a label.
             manager(face).ifPresent(manager -> manager.relabel(face, "", false, null));
-            for (ItemStack stack : face.blank()) {
-                PadSnapshot.giveBack(player, stack);
-            }
+            face.blank().forEach(InventoryNews.ofThePress(player)::giveBack);
             return true;
         }
         if (id == BUTTON_EXPORT) {

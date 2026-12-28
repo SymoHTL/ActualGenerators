@@ -60,8 +60,10 @@ guide is in English.
   in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armour trims do not show on it.
 - Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
-  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what drops), **Seeder** (plants the tree again), **Live Edge** (a blow
+  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Live Edge** (a blow
   of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
+- Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
+  slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
 - Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
@@ -116,6 +118,8 @@ guide is in English.
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
   and then out of the ME or Refined Storage system the network's pads are on, unless the network is Public. The window says beforehand what it takes and how
   many pads would be out of reach, and Take Off removes them again.
+- Whatever a label, a Config Card, an import or a build takes out of your inventory, or puts back into it, is
+  said once after the press, with its picture and how many, at the top right of the screen.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
   and by thing, with a chart of the last two minutes; every pad, with a search and a button that
   opens the pad's window from where you stand; and what every injector pays.

@@ -15,6 +15,7 @@ import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * One piece of the Arc Suit. By itself it is leather; the Flux Crystal in the worn chestplate makes
@@ -152,7 +154,17 @@ public class ArcSuitItem extends ArmorItem implements Gear {
     }
 
     @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return Optional.of(GearWords.takes(this));
+    }
+
+    @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        if (flag.hasShiftDown()) {
+            // The modules it takes stand here now, by their pictures.
+            GearModules.tooltip(stack, tooltip);
+            return;
+        }
         if (takesCrystal()) {
             tooltip.add(GearPower.saysCharge(stack).copy().withStyle(ChatFormatting.GRAY));
             GearWords.tooltip(stack, tooltip);

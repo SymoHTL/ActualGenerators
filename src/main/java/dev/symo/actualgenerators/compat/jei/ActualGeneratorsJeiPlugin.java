@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.compat.jei;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.Fits;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
@@ -252,6 +253,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 Component.translatable("jei.actualgenerators.linking_tool"));
         registration.addItemStackInfo(ModItems.FILTER.get().getDefaultInstance(),
                 Component.translatable("jei.actualgenerators.filter"));
+        Fits.pages().forEach((item, page) -> registration.addItemStackInfo(item.getDefaultInstance(), page.toArray(Component[]::new)));
     }
 
     /** The one recipe no file spells out: a Flux Rack and four crystals of a kind, for each kind (RackCrystalsRecipe). */

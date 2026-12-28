@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
@@ -22,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +47,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
         if (tooltip.isEmpty()) {
             renderTooltip(graphics, mouseX, mouseY);
         } else {
-            Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
+            Chrome.tooltip(graphics, font, tooltip, picturesAt(mouseX, mouseY), mouseX, mouseY);
         }
     }
 
@@ -80,6 +82,11 @@ public class GearScreen extends WindowScreen<GearMenu> {
         for (Slot slot : menu.slots) {
             if (slot.isActive()) {
                 Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+            }
+        }
+        for (Slot slot : menu.slots.subList(menu.ownSlots(), menu.slots.size())) {
+            if (menu.goesInNow(slot.getItem())) {
+                Chrome.slotMark(graphics, leftPos + slot.x, topPos + slot.y, Accents.GEAR);
             }
         }
         if (!(stack.getItem() instanceof Gear gear)) {
@@ -210,6 +217,17 @@ public class GearScreen extends WindowScreen<GearMenu> {
                     "gui.actualgenerators.gear." + (crystal ? "crystal.tip" : "module.slot"));
         }
         return List.of();
+    }
+
+    /** What goes into the free slot of the panel under the pointer, or the word beside it. */
+    private @Nullable PictureRows picturesAt(int mouseX, int mouseY) {
+        for (int index = 0; index < menu.ownSlots() && hasPanel() && menu.getCarried().isEmpty() && held < 0; index++) {
+            int slot = menu.slots.get(index).getContainerSlot();
+            if (slot != GearPower.SLOT_CRYSTAL && (menu.slots.get(index) == hoveredSlot || over(mouseX, mouseY, GearMenu.freeLine(slot - 1)))) {
+                return GearMenu.slotPictures(menu.gear(), slot);
+            }
+        }
+        return null;
     }
 
     private static List<Component> two(Component fact, String hint) {

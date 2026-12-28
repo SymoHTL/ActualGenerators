@@ -130,6 +130,9 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
     private boolean commitBatch() {
         int batch = currentBatch();
         if (batch <= 0) {
+            batch = batchPastTheSlot();
+        }
+        if (batch <= 0) {
             ItemStack waiting = inputs.getStackInSlot(0);
             return stop(waiting.isEmpty() ? Halt.NO_INPUT : nextStageOf(waiting) == null ? Halt.NO_RECIPE : Halt.NO_ROOM);
         }
@@ -144,26 +147,30 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
      */
     private boolean handBack() {
         progress = 0;
-        processing = outputs.insertItem(0, processing, false);
-        setChanged();
-        return processing.isEmpty() || stop(Halt.NO_ROOM);
+        return bringOut(processing);
     }
 
-    /** Hands the finished batch to the output slot. False while that slot has no room for it. */
+    /** Past the cell's faces, then into the output slot. What neither takes is in work still, and then this is false. */
+    private boolean bringOut(ItemStack finished) {
+        ItemStack worked = processing;
+        processing = ItemStack.EMPTY;
+        int left = outputs.insertItem(0, handOn(finished), false).getCount();
+        processing = worked.copyWithCount(left);
+        setChanged();
+        return left == 0 || stop(Halt.NO_ROOM);
+    }
+
+    /** Hands on the finished batch. False while some of it has nowhere to go. */
     private boolean deliver() {
         Item result = nextStageOf(processing);
         if (result == null) {
             return handBack();
         }
 
-        ItemStack finished = new ItemStack(result, processing.getCount());
-        if (!outputs.insertItem(0, finished, true).isEmpty()) {
-            return stop(Halt.NO_ROOM);
+        if (!bringOut(new ItemStack(result, processing.getCount()))) {
+            return false;
         }
-        outputs.insertItem(0, finished, false);
-        processing = ItemStack.EMPTY;
         progress = 0;
-        setChanged();
         return true;
     }
 
@@ -183,6 +190,13 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
             return 0;
         }
         return Math.max(0, Math.min(Math.min(maxBatch(), input.getCount()), roomFor(result)));
+    }
+
+    /** The same when the slot has no room for one: as many as a neighbour the cell hands on to would take. */
+    private int batchPastTheSlot() {
+        ItemStack input = inputs.getStackInSlot(0);
+        Item result = nextStageOf(input);
+        return result == null ? 0 : wouldTake(new ItemStack(result, Math.min(maxBatch(), input.getCount())));
     }
 
     /** The batch already taken out of the input slot, empty when the cell is between operations. */

@@ -240,7 +240,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.live_edge_module", "Live Edge Module");
         add("item.actualgenerators.focus_module", "Focus Module");
         add("item.actualgenerators.stun_module", "Stun Module");
-        add("item.actualgenerators.gear_module.hint", "Goes into: %s");
+        add("item.actualgenerators.fits", "Fits: %s");
+        add("item.actualgenerators.fits.all", "everything it fits");
+        add("item.actualgenerators.shift_for", "Hold Shift: %s");
+        add("gui.actualgenerators.gear.takes", "Modules it takes:");
+        add("gui.actualgenerators.gear.takes.hint", "the modules it takes");
+        add("gui.actualgenerators.gear.module.in", "%1$s: %2$s");
+        add("gui.actualgenerators.gear.module.none", "No other module goes in here");
         add("message.actualgenerators.gear.empty", "%s: the Flux Crystal is empty");
         add("message.actualgenerators.gear.too_little", "%1$s: too little left in the Flux Crystal, it needs %2$s FE");
         add("gui.actualgenerators.gear.costs.drill", "%s a block or hit");
@@ -323,9 +329,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.servo", "Faster, and steps");
         add("gui.actualgenerators.gear.module.damper", "Takes the fall");
         add("gui.actualgenerators.gear.modules", "Modules");
-        add("gui.actualgenerators.gear.module.booster", "Digs at %1$sx the speed; the Arc Caster shoots every %2$s s");
+        add("gui.actualgenerators.gear.module.booster", "Digs at %1$sx the speed");
+        add("gui.actualgenerators.gear.module.booster.caster", "Shoots every %1$s s");
         add("gui.actualgenerators.gear.module.magnet", "What drops, and the experience, goes straight to you");
-        add("gui.actualgenerators.gear.module.wide_field", "Digs %1$sx%1$s, a vein up to %2$s. Jumps of the arc: +%3$s, with a reach of %4$s");
+        add("gui.actualgenerators.gear.module.wide_field", "Digs %1$sx%1$s, a vein up to %2$s");
+        add("gui.actualgenerators.gear.module.wide_field.caster", "Jumps of the arc: +%1$s, with a reach of %2$s");
         add("gui.actualgenerators.gear.module.induction", "What drops comes out smelted");
         add("gui.actualgenerators.gear.module.seeder", "Plants the tree again out of its own saplings");
         add("gui.actualgenerators.gear.module.live_edge", "A blow jumps on to monsters nearby. Jumps: %1$s, reach: %2$s, damage: %3$s%%");
@@ -369,7 +377,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.rests.needs", "Rests, needs");
         add("gui.actualgenerators.gear.module.rests.now", "Rests with");
         add("gui.actualgenerators.gear.module.is_off", "Off");
-        add("gui.actualgenerators.gear.module.any", "Any of these goes in here:");
+        add("gui.actualgenerators.gear.module.any", "Any of these goes in here");
         add("gui.actualgenerators.gear.crystal.lead", "Lead");
         add("gui.actualgenerators.gear.crystal.nickel", "Nickel");
         add("gui.actualgenerators.gear.crystal.silver", "Silver");
@@ -1383,6 +1391,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Centre %s %s %s");
+        // The toast that says what a label, a card, a run or a build did to the inventory (menu/InventoryNewsText).
+        add("gui.actualgenerators.inventory.taken", "Taken from your inventory");
+        add("gui.actualgenerators.inventory.back", "Back in your inventory");
+        add("gui.actualgenerators.inventory.kind", "%sx %s");
+        add("gui.actualgenerators.inventory.more", "+%s more");
+        add("gui.actualgenerators.inventory.fell", "No room for %s: on the ground");
         add("gui.actualgenerators.window.back", "Back");
         add("gui.actualgenerators.window.back.hint", "To the window this one was opened from. Esc does the same.");
         add("gui.actualgenerators.overview.tab.live", "Live");
