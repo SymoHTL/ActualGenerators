@@ -877,11 +877,14 @@ public final class ShowroomStations {
             see(name + "'s lamp lit", state.hasProperty(RedstoneLampBlock.LIT) && state.getValue(RedstoneLampBlock.LIT), now);
         }
 
-        /** Drawn from: its buffer held less than at the read before, so something took power out of it. */
+        /**
+         * Drawn from: its buffer holds less than at the look before, or no more although the machine makes power this
+         * tick. A pad that takes every tick all a generator makes leaves the same number at every look.
+         */
         void drawn(String name, MachineBlockEntity machine, long now) {
             long held = machine.energyStorage().stored();
             Long before = stored.put(name, held);
-            see(name + " drawn from", before != null && held < before, now);
+            see(name + " drawn from", before != null && (held < before || held == before && machine.displayedEnergyRate() > 0), now);
         }
 
         @Nullable String missing(long now) {
