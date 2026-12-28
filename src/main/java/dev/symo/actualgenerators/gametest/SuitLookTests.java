@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.SuitShape;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -103,7 +104,7 @@ public final class SuitLookTests {
         var registries = helper.getLevel().registryAccess();
         RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries, ConnectionType.NEOFORGE);
         ItemStack.STREAM_CODEC.encode(wire, piece);
-        return List.of(ItemStack.STREAM_CODEC.decode(wire), ItemStack.parseOptional(registries, (net.minecraft.nbt.CompoundTag) piece.save(registries)));
+        return List.of(ItemStack.STREAM_CODEC.decode(wire), OversizedStacks.read(OversizedStacks.write(piece, registries), registries));
     }
 
     /**
