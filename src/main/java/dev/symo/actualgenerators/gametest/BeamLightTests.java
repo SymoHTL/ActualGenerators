@@ -11,7 +11,6 @@ import dev.symo.actualgenerators.processing.BeamNews;
 import dev.symo.actualgenerators.processing.BeamShow;
 import dev.symo.actualgenerators.processing.BeamShow.Moment;
 import dev.symo.actualgenerators.processing.CollisionLight;
-import dev.symo.actualgenerators.processing.CollisionLight.Track;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.PlantShape;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
@@ -25,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -97,7 +97,7 @@ public final class BeamLightTests {
     }
 
     private static Moment running(RingLight ring, double phase, double speed) {
-        return new Moment(phase, ring.round(), BeamLight.pace(speed), 1, true, LONG_AGO, LONG_AGO, 1, 1, 0);
+        return new Moment(phase, ring.round(), BeamLight.pace(speed), 1, true, LONG_AGO, LONG_AGO, 1, 1);
     }
 
     private static double top(int stop) {
@@ -297,59 +297,102 @@ public final class BeamLightTests {
     }
 
     /**
+     * What is seen of a collision is a small flash and two thin waves that run out together, one level and
+     * one upright along the tube, and nothing else, no lines among them. They are round, never bright, soon
+     * gone, and as wide seen along their own plane as from before it.
      */
     @GameTest(template = EMPTY)
     public static void aCollisionIsCalm(GameTestHelper helper) {
-        int collisions = 2000;
-        int all = 0;
-        int near = 0;
-        int warm = 0;
-        int curled = 0;
-        for (int hit = 1; hit <= collisions; hit++) {
-            List<Track> tracks = CollisionLight.tracks(hit);
-            helper.assertTrue(tracks.size() >= 5 && tracks.size() <= 8, "collision " + hit + " has " + tracks.size() + " tracks");
-            helper.assertTrue(tracks.equals(CollisionLight.tracks(hit)), "collision " + hit + " is another one in the next frame");
-            for (Track track : tracks) {
-                helper.assertTrue(track.length() > 2 && track.length() <= 6, "collision " + hit + ": a track goes " + track.length() + " blocks");
-                near += track.length() <= 4 ? 1 : 0;
-            }
-            all += tracks.size();
-            long warmOnes = tracks.stream().filter(Track::warm).count();
-            long curls = tracks.stream().filter(track -> track.bend() > 2).count();
-            helper.assertTrue(warmOnes <= 1 && curls <= 1, "collision " + hit + " has " + warmOnes + " warm tracks and " + curls + " that curl");
-            warm += (int) warmOnes;
-            curled += (int) curls;
-        }
-        helper.assertTrue(near >= 0.6 * all, "of " + all + " tracks " + near + " end within 4 blocks");
-        helper.assertTrue(warm > 0 && warm < 0.4 * collisions, "of " + collisions + " collisions " + warm + " have a warm track");
-        helper.assertTrue(curled > 0 && curled < 0.3 * collisions, "of " + collisions + " collisions " + curled + " have a track that curls");
-        for (float ticks = 0; ticks < CollisionLight.TICKS; ticks += 0.25F) {
-            helper.assertTrue(CollisionLight.flash(ticks) < 1.5F, "the flash is " + CollisionLight.flash(ticks) + " blocks to every side after "
-                    + ticks + " ticks, and the detector 1.5");
-        }
-
-        // And the same of what is drawn: from the front, where a track lies as it is.
-        int across = PlantShape.ring(1).across();
         RingLight ring = RingLight.of(1);
+        int across = PlantShape.ring(1).across();
         Vector3f middle = CollisionLight.middle(across);
+        Vector3f tube = ring.at(1).sub(ring.at(-1)).normalize();
+        Vector3f beside = new Vector3f(tube).cross(0, 1, 0);
+        helper.assertTrue(CollisionLight.TICKS >= 8 && CollisionLight.TICKS <= 12, "a collision is seen for " + CollisionLight.TICKS + " ticks");
+
+        Vector3f front = new Vector3f(middle).fma(beside.z < 0 ? 12 : -12, beside);
+        float height = Float.NaN;
+        float far = 0;
+        float strong = 0.7F;
         int most = 0;
-        for (int hit = 1; hit <= 200; hit++) {
-            for (int ticks = 0; ticks < CollisionLight.TICKS; ticks++) {
-                Quads quads = new Quads();
-                Moment moment = new Moment(0, ring.round(), BeamLight.pace(top(1)), 1, true, LONG_AGO, ticks, 1, 1, hit);
-                CollisionLight.write(quads, new Vector3f(middle.x, middle.y, -40), across, ring, moment, LIFT);
-                most = Math.max(most, quads.all.size());
-                for (Quad quad : quads.all) {
+        for (float ticks = 0; ticks < CollisionLight.TICKS; ticks += 0.5F) {
+            String when = " after " + ticks + " ticks";
+            helper.assertTrue(CollisionLight.flash(ticks) < 1.5F, "the flash is " + CollisionLight.flash(ticks) + " blocks to every side" + when
+                    + ", and the detector 1.5");
+            float wide = CollisionLight.wave(ticks);
+            helper.assertTrue(wide > far && wide <= 7, "the waves are " + wide + " blocks out" + when + ", and were " + far);
+            far = wide;
+            boolean[] level = new boolean[360];
+            boolean[] upright = new boolean[360];
+            float strongest = 0;
+            List<Quad> quads = collision(helper, ring, across, front, ticks);
+            for (Quad quad : quads) {
+                Vector3f one = quad.corners()[0];
+                Vector3f next = quad.corners()[1];
+                // Where the eye sees it on the upright plane along the tube.
+                Vector3f oneSeen = onto(one, front, middle, beside);
+                Vector3f nextSeen = onto(next, front, middle, beside);
+                boolean flat = Math.abs(one.y - next.y) < 1.0E-4F && Math.abs(Math.hypot(one.x - middle.x, one.z - middle.z) - wide) < 0.01;
+                if (flat || Math.abs(oneSeen.distance(middle) - wide) < 0.01 && Math.abs(nextSeen.distance(middle) - wide) < 0.01) {
+                    double from = flat ? Math.atan2(one.z - middle.z, one.x - middle.x) : Math.atan2(oneSeen.y - middle.y, oneSeen.sub(middle).dot(tube));
+                    double to = flat ? Math.atan2(next.z - middle.z, next.x - middle.x) : Math.atan2(nextSeen.y - middle.y, nextSeen.sub(middle).dot(tube));
+                    double turn = Mth.wrapDegrees(Math.toDegrees(to - from));
+                    helper.assertTrue(Math.abs(turn) < 6, "a wave has a corner of " + turn + " degrees");
+                    for (double at = 0; at <= 1; at += 0.1) {
+                        (flat ? level : upright)[Mth.positiveModulo((int) Math.round(Math.toDegrees(from) + at * turn), 360)] = true;
+                    }
+                    height = flat ? one.y : height;
+                    strongest = Math.max(strongest, Math.max(quad.alphas()[0], quad.alphas()[1]));
+                } else {
                     for (Vector3f corner : quad.corners()) {
-                        helper.assertTrue(Math.hypot(corner.x - middle.x, corner.y - middle.y) < 7.5 && corner.y > 0,
-                                "collision " + hit + " is seen at " + corner + " after " + ticks + " ticks");
+                        helper.assertTrue(CollisionLight.flash(ticks) > 0 && corner.distance(middle) < 3, "a collision is seen at " + corner + when
+                                + ", and its waves are " + wide + " blocks from " + middle);
                     }
                 }
             }
+            for (int degree = 0; degree < 360; degree++) {
+                boolean overGround = middle.y + wide * Math.sin(Math.toRadians(degree)) > 0.5;
+                helper.assertTrue(level[degree], "the level wave is not seen at " + degree + " degrees" + when);
+                helper.assertTrue(upright[degree] || !overGround, "the upright wave is not seen at " + degree + " degrees" + when);
+            }
+            helper.assertTrue(strongest > 0 && strongest < strong, "the waves are as strong as " + strongest + when + ", and were " + strong);
+            strong = strongest;
+            most = Math.max(most, quads.size());
         }
+        helper.assertTrue(height > 0 && height < middle.y, "the level wave runs " + height + " blocks over the ground");
         ActualGenerators.LOGGER.info("[light] quads at most of a collision by itself: {}", most);
-        helper.assertTrue(most <= 400, "a collision by itself is " + most + " quads");
+        helper.assertTrue(most <= 320, "a collision by itself is " + most + " quads");
+
+        // Along the plane of the one, along the plane of the other, a hair beside each, from the front and from above.
+        for (Vector3f eye : List.of(new Vector3f(middle.x, height, -8), new Vector3f(middle.x, height + 0.01F, -8), new Vector3f(middle).fma(-9, tube).add(0, 3, 0),
+                new Vector3f(middle).fma(-9, tube).add(0, 3, 0.01F), front, new Vector3f(middle).add(0, 12, 0))) {
+            List<Quad> quads = collision(helper, ring, across, eye, 6);
+            helper.assertTrue(CollisionLight.flash(6) == 0 && !quads.isEmpty(), "only the waves are seen after 6 ticks");
+            for (Quad quad : quads) {
+                Vector3f[] corners = quad.corners();
+                Vector3f first = new Vector3f(corners[3]).sub(corners[0]);
+                Vector3f second = new Vector3f(corners[2]).sub(corners[1]);
+                Vector3f look = new Vector3f(corners[0]).sub(eye).normalize();
+                float seen = new Vector3f(first).cross(look).length();
+                helper.assertTrue(seen > 0.1F && seen < 0.2F, "half a wave's line is " + seen + " blocks wide, seen from " + eye + " at " + corners[0]);
+                helper.assertTrue(first.dot(second) >= 0, "a wave's line is twisted, seen from " + eye + " at " + corners[0]);
+            }
+        }
         helper.succeed();
+    }
+
+    /** All that is drawn of a collision by itself. */
+    private static List<Quad> collision(GameTestHelper helper, RingLight ring, int across, Vector3f eye, float ticks) {
+        Quads quads = new Quads();
+        CollisionLight.write(quads, eye, across, ring, new Moment(0, ring.round(), BeamLight.pace(top(1)), 1, true, LONG_AGO, ticks, 1, 1), LIFT);
+        helper.assertTrue(quads.wrong.isEmpty() && quads.corners.isEmpty(), "seen from " + eye + " after " + ticks + " ticks: " + quads.wrong);
+        return quads.all;
+    }
+
+    /** Where the look from the eye through a place meets the plane through the middle. */
+    private static Vector3f onto(Vector3f place, Vector3f eye, Vector3f middle, Vector3f across) {
+        Vector3f look = new Vector3f(place).sub(eye);
+        return new Vector3f(eye).fma(new Vector3f(middle).sub(eye).dot(across) / look.dot(across), look);
     }
 
     /** However many rings a client sees: at most two full flashes in any second, and what comes between is a quarter as bright. */
@@ -418,7 +461,7 @@ public final class BeamLightTests {
                 for (double speed : new double[]{0.02, 0.1, 0.3, 0.45, nearly, top(stop)}) {
                     for (double phase = 0; phase < ring.round(); phase += 3.7) {
                         for (int since = -1; since < 20; since += since < 0 ? 1 : 3) {
-                            Moment moment = new Moment(phase, ring.round(), BeamLight.pace(speed), 1, true, phase, since < 0 ? LONG_AGO : since, 1, 1, stop);
+                            Moment moment = new Moment(phase, ring.round(), BeamLight.pace(speed), 1, true, phase, since < 0 ? LONG_AGO : since, 1, 1);
                             Quads quads = new Quads();
                             ring.write(quads, eye, moment, LIFT);
                             int light = quads.all.size();
@@ -432,7 +475,7 @@ public final class BeamLightTests {
                 }
             }
             ActualGenerators.LOGGER.info("[light] quads at most of a ring {} blocks across: {}", shape.across(), most);
-            helper.assertTrue(Math.max(most.get("one band"), most.get("two bunches")) <= 1600 && most.get("colliding") <= 1900,
+            helper.assertTrue(Math.max(most.get("one band"), most.get("two bunches")) <= 1600 && most.get("colliding") <= 1800,
                     "quads of a ring " + shape.across() + " across: " + most);
         }
         helper.succeed();

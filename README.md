@@ -273,7 +273,7 @@ tick.
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
   Shards and Nether Stars. The beam climbs over a minute of full power and falls
   five times as fast when the power dips. You see it: two lights race round the tube until they are
-  one ring, and every collision sends a few thin tracks out of the detector. Recipes of all three are datapack types
+  one ring, and every collision sends out two rings of light, one level and one upright. Recipes of all three are datapack types
   (`actualgenerators:growing`, `drilling`, `colliding`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
   resonant frequency, and a crusher does not know it until it has taken that
