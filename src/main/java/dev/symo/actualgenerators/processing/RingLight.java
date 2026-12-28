@@ -33,6 +33,7 @@ public final class RingLight {
     private static final float CORE_FORWARD = 0.85F;
     private static final float BEAM_HEIGHT = 1.5F;
     private static final float DARK = 0.012F;
+    static final Vector3f UP = new Vector3f(0, 1, 0);
 
     private final double round;
     private final List<Stretch> tube = new ArrayList<>();
@@ -401,9 +402,14 @@ public final class RingLight {
 
     /** Across a line, as the eye sees it. */
     static Vector3f aside(Vector3f at, Vector3f along, Vector3f eye) {
+        return aside(at, along, eye, UP);
+    }
+
+    /** @param otherwise what it is where the eye looks along the line, and nothing is across it */
+    static Vector3f aside(Vector3f at, Vector3f along, Vector3f eye, Vector3f otherwise) {
         Vector3f side = new Vector3f(eye).sub(at).cross(along);
         float length = side.length();
-        return length < 1.0E-3F ? new Vector3f(0, 1, 0) : side.div(length);
+        return length < 1.0E-3F ? new Vector3f(otherwise) : side.div(length);
     }
 
     // ------------------------------------------------------------------ into the world and back
