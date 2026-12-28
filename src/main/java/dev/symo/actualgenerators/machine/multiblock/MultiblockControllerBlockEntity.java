@@ -42,6 +42,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -2118,6 +2119,68 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         return items.stream().allMatch(outputItems::lets) && fluids.stream().allMatch(outputTanks::lets)
                 ? Halt.NO_ROOM : Halt.FILTERED;
+    }
+
+    /** A structure's ways out are its hatches': what each output hatch that brings things out itself has past its open faces. */
+    @Override
+    protected void waysOut(ItemStack made, WayOut<IItemHandler> way) {
+        if (level instanceof ServerLevel server) {
+            for (int at = 0; at < itemOutputHatches.size(); at++) {
+                HatchBlockEntity hatch = itemOutputHatches.get(at);
+                if (hatch.isThere() && !hatch.waysOut(server, this, made, way)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void waysOut(FluidStack made, WayOut<IFluidHandler> way) {
+        if (level instanceof ServerLevel server) {
+            for (int at = 0; at < fluidOutputHatches.size(); at++) {
+                HatchBlockEntity hatch = fluidOutputHatches.get(at);
+                if (hatch.isThere() && !hatch.waysOut(server, this, made, way)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** One product out of the structure: into what stands past its output hatches, then into their slots; what is left comes back. */
+    protected final ItemStack bringOut(ItemStack made) {
+        ItemStack left = handOn(made);
+        return left.isEmpty() ? ItemStack.EMPTY : outputItems.lay(left);
+    }
+
+    protected final FluidStack bringOut(FluidStack made) {
+        FluidStack left = handOn(made);
+        return left.copyWithAmount(left.getAmount() - outputTanks.fill(left, IFluidHandler.FluidAction.EXECUTE));
+    }
+
+    /**
+     * How many operations, {@code upTo} at most, have a place for everything they make. That is the room in the output hatches,
+     * whatever stands past them: a lot is as large as the hatches' grade says, and what a neighbour takes back of its word still has
+     * a slot to lie in. Only when they have none for a single operation are the neighbours asked, and what one of them takes needs no
+     * slot. A lot begun on their word that they break keeps what it owes, as any finished lot does.
+     */
+    protected final int roomFor(List<ItemStack> results, int upTo) {
+        int here = outputItems.roomFor(results, upTo);
+        if (here > 0 || upTo <= 0) {
+            return here;
+        }
+        List<ItemStack> kept = new ArrayList<>();
+        int room = upTo;
+        for (ItemStack result : results) {
+            int each = Math.max(1, result.getCount());
+            int most = (int) Math.min(upTo, outputItems.capacity() / each);
+            int taken = most <= 0 ? 0 : wouldTake(result.copyWithCount(each * most)) / each;
+            if (taken <= 0) {
+                kept.add(result);
+            } else {
+                room = Math.min(room, taken);
+            }
+        }
+        return kept.size() == results.size() ? 0 : outputItems.roomFor(kept, room);
     }
 
     /** Adds up what the energy hatches of a structure lend the buffer; true when the sum changed. */

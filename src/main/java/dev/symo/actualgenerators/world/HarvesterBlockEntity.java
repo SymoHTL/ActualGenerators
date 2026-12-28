@@ -387,14 +387,14 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             }
             harvest.removeIf(ItemStack::isEmpty);
         }
-        if (!outputs.takesAll(harvest)) {
+        if (!hasRoomFor(harvest)) {
             return Outcome.NO_ROOM;
         }
         Outcome whyNot = whyNotTake(level, placer, pos, state);
         if (whyNot != null) {
             return whyNot;
         }
-        outputs.putAll(harvest);
+        collect(harvest);
         // Roots, leaves and kelp stand in water, which stays.
         level.setBlock(pos, after.isAir() ? state.getFluidState().createLegacyBlock() : after, Block.UPDATE_ALL);
         return Outcome.DONE;
@@ -566,32 +566,58 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     /**
      * A sapling of the same tree where one stood: out of the slots if one is there, and otherwise all
      * the same, since the tree stood on one. It is the kind that was seen there, or the one the leaves
-     * say; for a tree of which neither is known, any sapling the machine holds.
+     * say; for a tree of which neither is known, any sapling the machine holds. What the tick itself gave
+     * lies in no slot yet and is looked at first.
      */
     private void replant(ServerLevel level, BlockPos foot) {
         ResourceLocation kind = planted.getOrDefault(foot, sapling);
         Block grows = kind == null ? null : BuiltInRegistries.BLOCK.getOptional(kind).orElse(null);
-        int slot = slotWithSapling(grows);
-        if (grows == null && slot >= 0) {
-            grows = ((BlockItem) outputs.getStackInSlot(slot).getItem()).getBlock();
+        ItemStack fresh = freshSapling(grows);
+        int slot = fresh.isEmpty() ? slotWithSapling(grows) : -1;
+        if (grows == null && (slot >= 0 || !fresh.isEmpty())) {
+            grows = ((BlockItem) (fresh.isEmpty() ? outputs.getStackInSlot(slot) : fresh).getItem()).getBlock();
         }
         if (grows == null) {
             return;
         }
-        if (TreeFeller.plant(level, standIn(level), foot, grows) && slot >= 0) {
+        if (!TreeFeller.plant(level, standIn(level), foot, grows)) {
+            return;
+        }
+        if (!fresh.isEmpty()) {
+            fresh.shrink(1);
+            made.removeIf(ItemStack::isEmpty);
+        } else if (slot >= 0) {
             outputs.extractItem(slot, 1, false);
         }
     }
 
+    /** Whether it is a sapling of this kind, or with no kind said any sapling at all. */
+    private static boolean isSapling(ItemStack stack, @Nullable Block grows) {
+        return stack.getItem() instanceof BlockItem item && (grows == null ? stack.is(ItemTags.SAPLINGS) : item.getBlock() == grows);
+    }
+
+    private ItemStack freshSapling(@Nullable Block grows) {
+        for (ItemStack stack : made) {
+            if (isSapling(stack, grows)) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     private int slotWithSapling(@Nullable Block grows) {
         for (int slot = 0; slot < outputs.getSlots(); slot++) {
-            ItemStack stack = outputs.getStackInSlot(slot);
-            if (stack.getItem() instanceof BlockItem item
-                    && (grows == null ? stack.is(ItemTags.SAPLINGS) : item.getBlock() == grows)) {
+            if (isSapling(outputs.getStackInSlot(slot), grows)) {
                 return slot;
             }
         }
         return -1;
+    }
+
+    /** A tree that comes down over several ticks is sown at its end, with a sapling its first leaves gave. */
+    @Override
+    protected boolean needsStill(ItemStack stack) {
+        return fellingFrom != null && isSapling(stack, sapling == null ? null : BuiltInRegistries.BLOCK.getOptional(sapling).orElse(null));
     }
 
     // ------------------------------------------------------------------ menu and persistence

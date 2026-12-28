@@ -11,6 +11,7 @@ import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * The items of the lot a multiblock is at. Consume first: what a lot takes leaves the input
@@ -40,10 +41,19 @@ final class ItemLot {
         charge.clear();
     }
 
-    /** Puts what it owes into the output hatches; room was there when the lot started, and what does not fit now stays owed. */
-    void deliver(HatchItemView outputs) {
-        pending.replaceAll(outputs::lay);
-        pending.removeIf(ItemStack::isEmpty);
+    /**
+     * Brings out what it owes; room was there when the lot started, and what {@code out} gives back stays owed. The lot lets go of a
+     * product before it is handed over: a controller that is broken in the middle of it does not drop it too.
+     */
+    void deliver(UnaryOperator<ItemStack> out) {
+        List<ItemStack> made = List.copyOf(pending);
+        pending.clear();
+        for (ItemStack stack : made) {
+            ItemStack left = out.apply(stack);
+            if (!left.isEmpty()) {
+                pending.add(left);
+            }
+        }
     }
 
     boolean holdsCharge() {

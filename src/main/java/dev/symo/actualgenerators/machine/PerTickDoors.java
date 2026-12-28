@@ -31,6 +31,9 @@ import net.minecraft.core.Direction;
  */
 public final class PerTickDoors {
     private int doors;
+    /** The sides something made this tick went out through already, and the tick that was. */
+    private int straight;
+    private long straightAt;
 
     private static int bit(Direction side, boolean push) {
         return 1 << (side.ordinal() + (push ? 0 : Direction.values().length));
@@ -63,6 +66,23 @@ public final class PerTickDoors {
         } else if (stopped) {
             doors |= bit;
         }
+    }
+
+    /** Something went out through this side as it was made ({@code MachineBlockEntity.handOn}), before the tick's own pass. */
+    public void wentOut(Direction side, long now) {
+        if (straightAt != now) {
+            straightAt = now;
+            straight = 0;
+        }
+        straight |= bit(side, true);
+    }
+
+    /**
+     * Whether something did, this tick. A belt has its tick's worth then and refuses the pass, which is no sign that it stopped:
+     * without this the door left the set, and the slots behind it emptied at a tenth of the belt's rate.
+     */
+    public boolean hasGoneOut(Direction side, long now) {
+        return straightAt == now && (straight & bit(side, true)) != 0;
     }
 
     /** The door is shut, gone or switched off: it is served by the next pass, if at all. */

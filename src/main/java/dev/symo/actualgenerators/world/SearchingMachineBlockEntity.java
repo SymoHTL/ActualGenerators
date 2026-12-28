@@ -204,8 +204,15 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         return refused.isEmpty() ? nothingToDo() : Halt.CLAIMED;
     }
 
-    /** True when it did something or is through, false when what is left waits for room. */
+    /** The operation's work, and what the tick of it gave handed over at its end. */
     private boolean finish(ServerLevel level) {
+        boolean did = workThrough(level);
+        handOver();
+        return did;
+    }
+
+    /** True when it did something or is through, false when what is left waits for room. */
+    private boolean workThrough(ServerLevel level) {
         int done = 0;
         boolean waits = false;
         while (done < job.size()) {

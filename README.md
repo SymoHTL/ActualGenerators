@@ -73,7 +73,8 @@ Every machine in the mod ships with the same chassis:
 - **Per-side auto input/output** — push and pull, fully configurable per face, with the
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
-  into whatever it was set down next to.
+  into whatever it was set down next to. Switched on, what is made goes straight into the
+  neighbour, and only what does not fit there into the machine's own slots.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.

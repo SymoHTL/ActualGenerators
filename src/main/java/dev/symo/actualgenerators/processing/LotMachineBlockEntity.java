@@ -303,9 +303,9 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
         items.workDone();
     }
 
-    /** Puts what the finished lot owes into the output hatches; false while some of it still waits for room. */
+    /** Brings out what the finished lot owes; false while some of it still waits for room. */
     protected boolean deliver() {
-        items.deliver(outputItems());
+        items.deliver(this::bringOut);
         return items.owed().isEmpty();
     }
 

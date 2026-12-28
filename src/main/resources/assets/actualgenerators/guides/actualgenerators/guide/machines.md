@@ -37,6 +37,11 @@ Under the face cross sit two more switches per kind: **Auto-output** and **Auto-
 the machine's own initiative: with Auto-output on, it shoves its output into whatever sits on an
 output face; with Auto-input on, it takes from whatever sits on an input face.
 
+What a machine makes with Auto-output on goes straight into the neighbour and never through its own
+slot. Only what the neighbour has no room for lies in the slot or the tank, until there is room again.
+A multiblock does the same past its output hatches: first into whatever stands past the ones that push,
+then into the slots of any of them.
+
 Both are **off** on a freshly placed machine. A machine moves nothing on its own until told to,
 but its faces still let anything else move things through them. The two questions are kept apart
 on purpose: "leave this face open for a pipe" and "go and fill the chest next door" are different

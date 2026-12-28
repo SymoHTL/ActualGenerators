@@ -311,9 +311,9 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         Halt why = null;
         for (RecipeHolder<ChemicalRecipe> holder : matches) {
             ChemicalRecipe recipe = holder.value();
-            int batch = outputItems().roomFor(recipe.results(),
+            int batch = roomFor(recipe.results(),
                     Math.min(maxBatch(), input.coverage(recipe.ingredients(), recipe.fluidIngredients())));
-            batch = Math.min(batch, fluidRoom(outputTanks(), recipe.fluidResults(), batch));
+            batch = Math.min(batch, fluidRoomFor(recipe.fluidResults(), batch));
             if (batch <= 0) {
                 if (why == null) {
                     why = whyNoRoom(recipe.results(), recipe.fluidResults());
@@ -381,6 +381,26 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         return perOperation.isEmpty() ? upTo : Largest.thatFits(upTo, times -> fits(tanks, perOperation, times));
     }
 
+    /** {@link #roomFor} for the fluids: the output tanks' room, and only where they have none what stands past them. */
+    private int fluidRoomFor(List<FluidStack> results, int upTo) {
+        int here = fluidRoom(outputTanks(), results, upTo);
+        if (here > 0 || upTo <= 0) {
+            return here;
+        }
+        List<FluidStack> kept = new ArrayList<>();
+        int room = upTo;
+        for (FluidStack result : results) {
+            int each = Math.max(1, result.getAmount());
+            int taken = wouldTake(result.copyWithAmount((int) Math.min(Integer.MAX_VALUE, (long) each * upTo))) / each;
+            if (taken <= 0) {
+                kept.add(result);
+            } else {
+                room = Math.min(room, taken);
+            }
+        }
+        return kept.size() == results.size() ? 0 : fluidRoom(outputTanks(), kept, room);
+    }
+
     private static boolean fits(IFluidHandler tanks, List<FluidStack> perOperation, int times) {
         int count = tanks.getTanks();
         Fluid[] fluid = new Fluid[count];
@@ -423,7 +443,14 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     /** Both halves are asked every time: a tank with room takes its share while a slot has none. */
     @Override
     protected boolean deliver() {
-        fillAndKeepTheRest(outputTanks(), pendingFluids);
+        List<FluidStack> made = List.copyOf(pendingFluids);
+        pendingFluids.clear();
+        for (FluidStack stack : made) {
+            FluidStack left = bringOut(stack);
+            if (!left.isEmpty()) {
+                pendingFluids.add(left);
+            }
+        }
         if (!super.deliver() || !pendingFluids.isEmpty()) {
             return false;
         }
