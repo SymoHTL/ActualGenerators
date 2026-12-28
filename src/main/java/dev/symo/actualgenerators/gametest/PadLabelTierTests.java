@@ -39,6 +39,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.storage.DimensionDataStorage;
@@ -587,7 +588,9 @@ public final class PadLabelTierTests {
                 .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is there"))
                 .thenExecute(() -> {
                     for (int each = 0; each < away.length; each++) {
-                        away[each] = PadHardeningTests.laidPad(level, chunk.at(2 + 3 * each, 100, 4));
+                        BlockPos at = chunk.at(2 + 3 * each, 100, 4);
+                        level.setBlock(at.north(), Blocks.STONE.defaultBlockState(), Block.UPDATE_ALL);
+                        away[each] = PadHardeningTests.laidPad(level, at);
                         manager.join(away[each], network);
                         for (PadFace pad : List.of(face(helper, here.get(each)), away[each])) {
                             pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, stack(before.get(each), 1));
@@ -619,7 +622,8 @@ public final class PadLabelTierTests {
                     manager.passNow(network, level.getGameTime());
                     helper.assertTrue(chunk.isThere(), "the chunk is back");
                 })
-                .thenIdle(3)
+                .thenWaitUntil(() -> helper.assertTrue(level.isPositionEntityTicking(chunk.at(2, 100, 4)), "the chunk is ticked"))
+                .thenIdle(10)
                 .thenExecute(() -> {
                     manager.passNow(network, level.getGameTime());
                     List<String> is = new ArrayList<>();

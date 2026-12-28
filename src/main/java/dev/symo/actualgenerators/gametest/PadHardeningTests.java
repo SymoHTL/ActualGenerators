@@ -226,10 +226,16 @@ public final class PadHardeningTests {
         return laidPad(level, barrel.south());
     }
 
-    /** A pad on the block north of it. */
+    /**
+     * A pad on the block north of it, which has to stand there. A pad in the air falls off at its block's first tick after its
+     * chunk comes back, and whether a test sees that is luck: one was red once in many runs for it (2026-12-28).
+     */
     static PadFace laidPad(ServerLevel level, BlockPos at) {
-        level.setBlock(at, ModBlocks.LOGIC_PAD.get().defaultBlockState()
-                .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.NORTH), true), Block.UPDATE_ALL);
+        BlockState pads = ModBlocks.LOGIC_PAD.get().defaultBlockState().setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.NORTH), true);
+        if (!pads.canSurvive(level, at)) {
+            throw new GameTestAssertException("the rig: nothing behind the pad far away");
+        }
+        level.setBlock(at, pads, Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {
             pad.addFace(Direction.NORTH);
             PadFace face = pad.face(Direction.NORTH);
