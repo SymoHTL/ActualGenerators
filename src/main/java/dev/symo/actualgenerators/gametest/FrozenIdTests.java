@@ -4,12 +4,15 @@ import com.electronwill.nightconfig.core.UnmodifiableConfig;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.gear.Gear;
+import dev.symo.actualgenerators.item.gear.GearModule;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -24,10 +27,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
 /**
+ * What a world keeps of the mod by name stays there: every id of ours in every registry (blocks,
+ * items, fluids, block entities, menus, recipe types, data components, attachments, anything
+ * registered under {@code actualgenerators}) and every value of every block state property of
+ * ours. A saved chunk names its blocks and their states, a saved stack its item and its
+ * components; an id that is gone takes what a player built or held with it, without a word.
+ * And every key of our two config files with the type of its value: a file that exists is read
+ * as it is, a key the code no longer has stays in it, and a key defined again under that name, or
+ * with another type, reads the old value or loses it ({@code knowledge/stale-server-config.md}).
+ * So a key no longer used stays defined, its comment saying it does nothing.
+ * And the number of every value a world keeps by number ({@link #SAVED_BY_NUMBER}): one put before
+ * another gives every pad, side and switch of a world the setting of its neighbor in the list, and
+ * no key is gone.
+ * Ids and save formats are frozen from the pack world's first day.
+ * The list is {@code frozen-ids.txt} in the project; a line that is no longer registered is
+ * red, and so is an id registered without a line, so a new id goes into the list in the same
+ * commit and a removed one shows as a deleted line in its diff.
  */
 @GameTestHolder(ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
@@ -36,16 +56,65 @@ public final class FrozenIdTests {
     private static final String LIST = "actualgenerators.frozenIds";
     private static final String WRITE = "actualgenerators.writeFrozenIds";
     private static final int SHOWN = 25;
+    /** The enums a save or a config list holds by the place of the value, with what the list calls them. */
+    private static final Map<String, String> SAVED_BY_NUMBER = Map.ofEntries(
+            Map.entry("item.gear.SuitLook", "suit_look"),
+            Map.entry("item.gear.TuningDrillItem$Mode", "drill_mode"),
+            Map.entry("logistics.Distribution", "pad_spread"),
+            Map.entry("logistics.SignalSource", "pad_signal_source"),
+            Map.entry("machine.IoMode", "side_mode"),
+            Map.entry("machine.MachineTier", "tier"),
+            Map.entry("machine.RedstoneMode", "redstone_mode"),
+            Map.entry("machine.RelativeSide", "side"),
+            Map.entry("machine.TransferKind", "transfer_kind"),
+            Map.entry("machine.UpgradeType", "upgrade_slot"),
+            Map.entry("machine.multiblock.HatchSignal", "hatch_signal"),
+            Map.entry("machine.multiblock.MultiblockControllerBlockEntity$Extent", "preview_size"));
+    /** Every other enum of ours: in no save at all, or there by its name. What reads it by number is a button, a packet or a probe. */
+    private static final Set<String> NOT_SAVED_BY_NUMBER = Set.of(
+            "generator.TeslaArrayBlockEntity$SeedMode", "generator.TeslaShape$Part", "item.gear.GearCost",
+            "item.gear.GearModule", "item.gear.GearModule$Host", "item.gear.Replanting$Tree",
+            "logistics.FilterContents$Kind", "logistics.FilterTerms$Enchanted", "logistics.PadAction",
+            "logistics.PadLook$Corners", "logistics.PadRun$End", "logistics.PadRun$Job", "logistics.PadRun$Went",
+            "logistics.PadSites$Spot", "logistics.PatternPlan$Fit", "logistics.Sharing", "logistics.StandingPads$Why",
+            "machine.AsPlayer$Break", "machine.Halt", "machine.MachineSummary$Bar", "machine.multiblock.CoilPiece",
+            "machine.multiblock.HatchDirection", "machine.multiblock.HatchKind",
+            "machine.multiblock.MultiblockControllerBlockEntity$Requirement",
+            "machine.multiblock.MultiblockControllerBlockEntity$Walk", "menu.BoxLeft", "menu.DepotMenu$Refusal",
+            "menu.DepotMenu$Take", "menu.FilterTermsLayout$Term", "menu.LogicPadMenu$Held", "menu.LogicPadMenu$Part",
+            "menu.NetworkOverviewMenu$Tab", "menu.PadWindowText$Align", "menu.PadWindowText$Tone",
+            "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.ChemicalPlantBlockEntity$Note",
+            "processing.PlantShape$Part", "recipe.Calculator$Act", "recipe.Calculator$Tab", "recipe.ChemicalRecipe$Kind",
+            "registry.ModOres$Pick", "stats.Range", "world.SearchingMachineBlockEntity$Outcome");
     private static final String HEADER = """
             # Every id of Actual Generators a world keeps by name: one line a registered id
             # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
-            # and one a config key with its type ("config <server|client> <path> <type>").
+            # one a config key with its type ("config <server|client> <path> <type>") and one a value that is saved
+            # by its number ("number <what> <number> <value>"): a new value goes behind the last.
             # Checked by gametest/FrozenIdTests on every gametest run; written by
             # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
             # From the day the pack world is made a line here is never deleted: the id stays registered.
             """;
 
     private FrozenIdTests() {
+    }
+
+    /**
+     * A new enum says here whether a save has it by its number: unsaid, its places would be frozen by nobody. Asked of every enum
+     * and not only of one with a method for it: a save reads {@code values()[number]} or an array the enum gives the places to as well.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyEnumSaysWhetherAWorldKeepsItsNumber(GameTestHelper helper) {
+        Map<String, Class<?>> enums = WireFormTests.enums();
+        List<String> unsaid = new ArrayList<>(enums.keySet());
+        unsaid.removeAll(SAVED_BY_NUMBER.keySet());
+        unsaid.removeAll(NOT_SAVED_BY_NUMBER);
+        List<String> gone = new ArrayList<>(SAVED_BY_NUMBER.keySet());
+        gone.addAll(NOT_SAVED_BY_NUMBER);
+        gone.removeAll(enums.keySet());
+        helper.assertTrue(unsaid.isEmpty() && gone.isEmpty(), "FrozenIdTests does not say whether a save has the number of: "
+                + unsaid + "; said of an enum that is not there: " + gone);
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY)
@@ -120,7 +189,25 @@ public final class FrozenIdTests {
         }
         configKeys(lines, "config server ", ServerConfig.SPEC.getSpec());
         configKeys(lines, "config client ", ClientConfig.SPEC.getSpec());
+        numbers(lines);
         return lines;
+    }
+
+    /** Every value that is saved by its number, and the slot and switch each module has in its tool or suit piece. */
+    private static void numbers(SortedSet<String> lines) {
+        Map<String, Class<?>> enums = WireFormTests.enums();
+        SAVED_BY_NUMBER.forEach((type, what) -> {
+            for (Object value : enums.get(type).getEnumConstants()) {
+                lines.add("number " + what + " " + ((Enum<?>) value).ordinal() + " " + ((Enum<?>) value).name());
+            }
+        });
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (item instanceof Gear gear) {
+                for (GearModule module : gear.modules()) {
+                    lines.add("number modules/" + BuiltInRegistries.ITEM.getKey(item).getPath() + " " + gear.modules().indexOf(module) + " " + module.name());
+                }
+            }
+        }
     }
 
     /** Every key under {@code level}, by its dotted path, with the type of its default. */

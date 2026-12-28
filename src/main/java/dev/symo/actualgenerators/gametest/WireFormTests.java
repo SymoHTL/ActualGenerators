@@ -26,7 +26,9 @@ import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.SortedSet;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -104,22 +106,34 @@ public final class WireFormTests {
         }
     }
 
+    /** Every enum of ours that a world may meet, by its name under our package. */
+    static SortedMap<String, Class<?>> enums() {
+        SortedMap<String, Class<?>> found = new TreeMap<>();
+        for (ModFileScanData.ClassData scanned : ModList.get().getModFileById(ActualGenerators.MODID).getFile().getScanResult().getClasses()) {
+            String name = scanned.clazz().getClassName();
+            if (isOurs(name) && scanned.parent() != null && scanned.parent().getClassName().equals(Enum.class.getName())) {
+                found.put(shortName(name), load(name));
+            }
+        }
+        return found;
+    }
+
+    private static boolean isOurs(String name) {
+        return name.startsWith(OURS) && LEFT_OUT.stream().noneMatch(name.substring(OURS.length())::startsWith);
+    }
+
     private static SortedSet<String> forms() {
         SortedSet<String> lines = new TreeSet<>();
         Deque<Class<?>> sent = new ArrayDeque<>();
+        enums().forEach((name, type) -> lines.add("enum " + name + " " + Arrays.stream(type.getEnumConstants())
+                .map(value -> ((Enum<?>) value).name()).collect(Collectors.joining(", "))));
         for (ModFileScanData.ClassData scanned : ModList.get().getModFileById(ActualGenerators.MODID).getFile().getScanResult().getClasses()) {
             String name = scanned.clazz().getClassName();
-            String parent = scanned.parent() == null ? "" : scanned.parent().getClassName();
-            boolean isEnum = parent.equals(Enum.class.getName());
-            if (!isEnum && !parent.equals(Record.class.getName()) || !name.startsWith(OURS)
-                    || LEFT_OUT.stream().anyMatch(name.substring(OURS.length())::startsWith)) {
+            if (!isOurs(name) || scanned.parent() == null || !scanned.parent().getClassName().equals(Record.class.getName())) {
                 continue;
             }
             Class<?> type = load(name);
-            if (isEnum) {
-                lines.add("enum " + shortName(name) + " " + Arrays.stream(type.getEnumConstants()).map(value -> ((Enum<?>) value).name())
-                        .collect(Collectors.joining(", ")));
-            } else if (Arrays.stream(type.getDeclaredFields()).anyMatch(field -> Modifier.isStatic(field.getModifiers())
+            if (Arrays.stream(type.getDeclaredFields()).anyMatch(field -> Modifier.isStatic(field.getModifiers())
                     && StreamCodec.class.isAssignableFrom(field.getType()))) {
                 sent.add(type);
             }
