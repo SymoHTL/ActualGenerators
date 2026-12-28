@@ -56,7 +56,7 @@ public final class NumberTests {
     }
 
     /** What a game set to one of the languages we ship says. A test runs whole within one tick, so nothing else sees it. */
-    private static <T> T readIn(String language, Supplier<T> what) {
+    static <T> T readIn(String language, Supplier<T> what) {
         Map<String, String> lines = MachineWindowText.languages().get(language);
         if (lines == null) {
             throw new GameTestAssertException("the mod ships no language file " + language);

@@ -33,9 +33,8 @@ public final class WindowColours {
     public static final int KEY_DARK = 0xFF181C22;
     /** A row of a list, a box that shows and is not typed into. */
     public static final int ROW = KEY;
-    /** Under a number that is set with steppers, and the line round it. */
+    /** Under a number that is set with steppers. */
     public static final int VALUE = 0xFF0C0E12;
-    public static final int VALUE_LIGHT = 0xFF3A434F;
     /** A tab that is shut. */
     public static final int SHUT_TAB = KEY;
     /** Behind a chart's columns, and the light on the one under the mouse. */
@@ -143,6 +142,8 @@ public final class WindowColours {
     public static final int BOLT_RED = 0xFFFF6B5E;
     public static final int REDSTONE_RED = 0xFFFF6A5C;
     public static final int FLASK_VIOLET = 0xFFC58BF2;
+    /** The stick of a lever before a word. */
+    public static final int LEVER = 0xFFC08A5A;
 
     private WindowColours() {
     }
@@ -237,6 +238,19 @@ public final class WindowColours {
     }
 
     private static final int DARKNESS = 0xFF0B0E12;
+
+    /** The head of a card that can be switched: lit in its colour while it is on. */
+    public static int headGround(int colour, boolean on) {
+        return on ? towards(colour, PANEL, 0.72F) : HULL_DARK;
+    }
+
+    /** The light that falls from the left end of a lit head, out to nothing at its right. */
+    public static final int HEAD_LIGHT = 60;
+
+    /** The word and the arrow on it. */
+    public static int headInk(int colour, boolean on) {
+        return towards(colour, INK_WHITE, on ? 0.6F : 0.25F);
+    }
 
     /** The colour a kind's picture is drawn in on its plate ({@link #WELL}): the drop's blue, the bolt's red, the flask's violet. */
     public static int kindInk(TransferKind kind) {

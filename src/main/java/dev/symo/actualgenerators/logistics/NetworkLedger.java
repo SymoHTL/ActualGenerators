@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.stats.Book;
 import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Series;
 import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -38,38 +39,42 @@ public final class NetworkLedger extends Ledger {
     private boolean carryingEnergy;
     private long intoInjectors;
 
+    /** Which ledger this is: a link's rings are of one of them and of no other. */
+    private static long made;
+    private final long number = ++made;
+
     NetworkLedger(long time) {
         super(time);
     }
 
     // ------------------------------------------------------------------ writing it down
 
-    /** All that arrived of one thing on one send or push. */
-    void sent(PadChannel sender, ItemStack stack, long amount) {
+    /** All that arrived of one thing on one send ({@link PadAction#OUT}) or push. */
+    void sent(PadChannel sender, PadAction way, ItemStack stack, long amount) {
         if (amount > 0) {
             sender.counted = book(Subject.ITEMS).add(sender.counted, stack, sender.index(), amount);
-            worked(sender.pad(), TransferKind.ITEM, amount);
+            worked(sender, way, amount);
         }
     }
 
-    void sent(PadChannel sender, FluidStack fluid, long amount) {
+    void sent(PadChannel sender, PadAction way, FluidStack fluid, long amount) {
         if (amount > 0) {
             sender.counted = book(Subject.FLUIDS).add(sender.counted, fluid, sender.index(), amount);
-            worked(sender.pad(), TransferKind.FLUID, amount);
+            worked(sender, way, amount);
         }
     }
 
-    void sent(PadChannel sender, ResourceLocation chemical, long amount) {
+    void sent(PadChannel sender, PadAction way, ResourceLocation chemical, long amount) {
         if (amount > 0) {
             sender.counted = book(Subject.CHEMICALS).add(sender.counted, chemical, sender.index(), amount);
-            worked(sender.pad(), TransferKind.CHEMICAL, amount);
+            worked(sender, way, amount);
         }
     }
 
-    /** What one pad took of a send or a push. */
-    void took(PadFace receiver, TransferKind kind, long amount) {
+    /** What one pad's link took of a send or a push. */
+    void took(PadChannel receiver, long amount) {
         if (amount > 0) {
-            worked(receiver, kind, amount);
+            worked(receiver, PadAction.IN, amount);
         }
     }
 
@@ -79,11 +84,12 @@ public final class NetworkLedger extends Ledger {
         intoInjectors = 0;
     }
 
-    void energyTaken(PadFace receiver, long amount) {
+    void energyTaken(PadChannel link, long amount) {
         if (amount <= 0) {
             return;
         }
-        worked(receiver, TransferKind.ENERGY, amount);
+        worked(link, PadAction.IN, amount);
+        PadFace receiver = link.pad();
         long out = amount - intoInjectors;
         intoInjectors = 0;
         if (out > 0) {
@@ -93,11 +99,11 @@ public final class NetworkLedger extends Ledger {
         }
     }
 
-    void energySent(PadChannel sender, long amount) {
+    void energySent(PadChannel sender, PadAction way, long amount) {
         carryingEnergy = false;
         if (amount > 0) {
             PadFace pad = sender.pad();
-            worked(pad, TransferKind.ENERGY, amount);
+            worked(sender, way, amount);
             Book<Subject.Place> book = book(Subject.ENERGY_IN);
             pad.fed = line(book, pad.fed, pad);
             book.addTo(pad.fed, sender.index(), amount);
@@ -118,11 +124,24 @@ public final class NetworkLedger extends Ledger {
         injector.spent = book(Subject.ENERGY_OUT).add(injector.spent, Subject.Place.of(injector.globalPos()), -1, amount);
     }
 
-    private void worked(PadFace pad, TransferKind kind, long amount) {
+    private void worked(PadChannel link, PadAction way, long amount) {
+        PadFace pad = link.pad();
         Book<Subject.Place> book = book(Subject.PADS);
         pad.worked = line(book, pad.worked, pad);
-        book.addTo(pad.worked, -1, thousandths(kind, amount));
+        book.addTo(pad.worked, -1, thousandths(link.kind(), amount));
         pad.workedAt = time();
+        if (link.ways == null || link.ways.ledger != number) {
+            link.ways = new Ways(number, new Series[PadAction.values().length]);
+        }
+        Series[] rings = link.ways.rings;
+        if (rings[way.ordinal()] == null) {
+            rings[way.ordinal()] = Series.brief(KEPT);
+        }
+        rings[way.ordinal()].add(now(), amount);
+    }
+
+    /** What went through a link by In, by Out and by Push, a short ring each, kept at the link; the number is its ledger's. */
+    record Ways(long ledger, @Nullable Series[] rings) {
     }
 
     /** What makes an item, a bucket and a thousand FE the same amount of work. */
@@ -145,6 +164,18 @@ public final class NetworkLedger extends Ledger {
     /** How many whole seconds {@link #busiest} is about, at the most {@link #KEPT}. */
     public int kept() {
         return Math.min(KEPT, seconds());
+    }
+
+    /**
+     * What a link moved one way in a tick, taken over the last whole seconds and at the most {@link #KEPT}: the number in
+     * the head of its card in the pad's window. No number ({@code NaN}) while not one second is over.
+     */
+    public float perTick(PadChannel link, PadAction way) {
+        if (kept() == 0) {
+            return Float.NaN;
+        }
+        Series ring = link.ways == null || link.ways.ledger != number ? null : link.ways.rings[way.ordinal()];
+        return ring == null ? 0 : ring.last(KEPT, now()) / (float) (kept() * SECOND);
     }
 
     private static Subject<?> of(TransferKind kind) {

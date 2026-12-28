@@ -12,13 +12,14 @@ import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.InjectorWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
-import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.menu.PickerWindowText;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -74,33 +75,44 @@ public final class PadColourTests {
         }
         // A role in its own colour, a source that is picked, and either of them not.
         for (PadAction action : PadAction.values()) {
-            below(wrong, action + " switched on", LogicPadMenu.roleLine(action, true).tone().colour, WindowColours.ground(LogicPadMenu.wayColour(action)), WindowColours.WORDS);
-            below(wrong, action + " switched off", LogicPadMenu.roleLine(action, false).tone().colour, WindowColours.OFF, WindowColours.WORDS);
+            for (boolean on : new boolean[] {false, true}) {
+                int colour = LogicPadMenu.wayColour(action);
+                int head = WindowColours.headGround(colour, on);
+                below(wrong, action + " in the head of its card, on " + on, WindowColours.headInk(colour, on), head, WindowColours.WORDS);
+                // The light over a lit head is strongest where the word starts.
+                int lit = on ? WindowColours.towards(head, colour, WindowColours.HEAD_LIGHT / 255.0F) : head;
+                below(wrong, action + " where its head is lightest, on " + on, WindowColours.headInk(colour, on), lit, WindowColours.WORDS);
+                for (Tone note : List.of(Tone.GOOD, Tone.QUIET, Tone.WARN)) {
+                    below(wrong, "what " + action + " moves, in " + note, note.colour, head, WindowColours.WORDS);
+                }
+            }
+        }
+        below(wrong, "a redstone key a signal holds", WindowColours.inkFor(WindowColours.MODE_WITH_SIGNAL), WindowColours.ground(WindowColours.MODE_WITH_SIGNAL),
+                WindowColours.WORDS);
+        for (WindowAnswer answer : PadWindowTests.answers()) {
+            below(wrong, "the answer " + answer, answer.line(LogicPadMenu.NETWORK_TEXT).tone().colour, WindowColours.KEY, WindowColours.WORDS);
         }
         for (boolean picked : new boolean[] {false, true}) {
-            below(wrong, "a source, picked " + picked, LogicPadMenu.sourceLine(SignalSource.STOCK, picked).tone().colour,
+            below(wrong, "a source, picked " + picked, LogicPadMenu.sourceLine(PadCards.of(TransferKind.REDSTONE).source(SignalSource.STOCK), SignalSource.STOCK, picked).tone().colour,
                     WindowColours.ground(WindowColours.Look.picked(picked).fill()), WindowColours.WORDS);
         }
         none(wrong);
         helper.succeed();
     }
 
-    /** A channel can be any of the sixteen dyes, white and black among them: its number, its triangles and its name read on what they colour. */
+    /** A channel can be any of the sixteen dyes, white and black among them: its number reads on what that colours. */
     @GameTest(template = "empty")
     public static void everyChannelReadsOnItsOwnColour(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             int colour = WindowColours.opaque(DyeColor.byId(channel).getTextureDiffuseColor());
             for (boolean used : new boolean[] {false, true}) {
-                below(wrong, "the number of channel " + channel + ", used " + used, PadWindowText.channelCell(LogicPadMenu.channelCell(channel), channel, used).tone().colour,
+                below(wrong, "the number of channel " + channel + ", used " + used, LogicPadMenu.cellLine(channel, used).tone().colour,
                         LogicPadMenu.cellGround(colour, used), WindowColours.WORDS);
             }
-            for (int way : new int[] {WindowColours.WAY_IN, WindowColours.WAY_OUT}) {
-                below(wrong, "a triangle on channel " + channel, way, LogicPadMenu.cellGround(colour, true), WindowColours.PICTURES);
-            }
-            for (String name : List.of("", "ores")) {
-                below(wrong, "the band of channel " + channel + " named \"" + name + "\"", PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, name).tone().colour,
-                        LogicPadMenu.bandGround(colour), WindowColours.WORDS);
+            // Its light is the open cell's edge on the glass, the line in a cell, whatever that is filled with, and the bar before its name.
+            for (int ground : new int[] {WindowColours.PANEL, WindowColours.WELL, LogicPadMenu.cellGround(colour, false), LogicPadMenu.cellGround(colour, true)}) {
+                below(wrong, "the light of channel " + channel, LogicPadMenu.channelLight(colour), ground, WindowColours.PICTURES);
             }
         }
         none(wrong);
@@ -113,20 +125,10 @@ public final class PadColourTests {
         for (TransferKind kind : TransferKind.values()) {
             below(wrong, "the picture of " + kind, WindowColours.kindInk(kind), WindowColours.WELL, WindowColours.PICTURES);
         }
-        // It stands on the tab itself, shut or open, inside its edge and clear of the lamp.
-        for (boolean chemicals : new boolean[] {false, true}) {
-            for (TransferKind open : LogicPadMenu.tabs(chemicals)) {
-                for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
-                    MachineLayout.Box tab = LogicPadMenu.tabButton(kind, open, chemicals);
-                    MachineLayout.Box picture = LogicPadMenu.tabPicture(kind, open, chemicals);
-                    MachineLayout.Box lamp = LogicPadMenu.carryBox(kind, open, chemicals);
-                    if (!PadWindowTests.inside(picture, tab.grow(-1)) || picture.x() < lamp.x() + lamp.width()) {
-                        wrong.add("the picture of " + kind + " at " + picture + " leaves its tab " + tab + " or meets the lamp, chemicals " + chemicals);
-                    }
-                }
-                below(wrong, "the picture of " + open + " on its open tab", LogicPadMenu.tabInk(open, true), WindowColours.ground(WindowColours.ACCENT), WindowColours.PICTURES);
-                below(wrong, "the picture of " + open + " on its shut tab", LogicPadMenu.tabInk(open, false), WindowColours.SHUT_TAB, WindowColours.PICTURES);
-            }
+        // It stands on the tab itself, shut or open.
+        for (TransferKind kind : TransferKind.values()) {
+            below(wrong, "the picture of " + kind + " on its open tab", LogicPadMenu.tabInk(kind, true), WindowColours.ground(WindowColours.ACCENT), WindowColours.PICTURES);
+            below(wrong, "the picture of " + kind + " on its shut tab", LogicPadMenu.tabInk(kind, false), WindowColours.SHUT_TAB, WindowColours.PICTURES);
         }
         none(wrong);
         helper.succeed();

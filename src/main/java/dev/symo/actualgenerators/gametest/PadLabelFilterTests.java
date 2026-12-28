@@ -82,7 +82,7 @@ public final class PadLabelFilterTests {
         ServerPlayer player = testPlayer(helper);
         theLabelWithOnePadLacking(helper, player);
 
-        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
 
         helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the others");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
@@ -108,7 +108,7 @@ public final class PadLabelFilterTests {
         // A blank Filter in the inventory, and a change by hand on any pad of the label: the pad gets its copy.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         LogicPadMenu changing = window(helper, player, SOURCE_PAD);
-        changing.setNumber(LogicPadMenu.FIELD_KEEP, 9);
+        changing.setNumber(LogicPadMenu.FIELD_KEEP_IN, 9);
         helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()), "the pad that lacked the filter has it now");
         helper.assertValueEqual(changing.missingFilters(), 0, "and the count is nought in the window that handed it out");
         helper.assertValueEqual(later.missingFilters(), 0, "and in every other window of the label");
@@ -223,7 +223,7 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(face(helper, FAR_PAD).label(), LABEL, "the rig: the card put the label on");
         helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
 
-        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad the card set up is on the others");
         theFirstTwoStillHaveTheFilter(helper, "a pad a card put the label on, with no blank Filter for it, was changed by hand");
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
@@ -252,7 +252,7 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
                 "a pad a flooded card could give no filter is counted in the label's windows");
 
-        window(helper, player, MIDDLE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, MIDDLE_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         theFirstTwoStillHaveTheFilter(helper, "a pad a flooded card could give no filter was changed by hand");
         helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()),
                 "and so does the pad the flood gave one, but it holds " + filterOf(helper, FAR_PAD));
@@ -319,7 +319,7 @@ public final class PadLabelFilterTests {
         player.getInventory().setItem(1, ModItems.FILTER.toStack());
         ConfigCardItem.applyPad(player, helper.absolutePos(NEAR_PAD), Direction.NORTH, false);
         helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()), "the rig: the second pad took the blank Filter");
-        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         helper.assertValueEqual(items(helper, NEAR_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the other");
         helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()),
                 "the pad the label came on by was changed by hand: the other pad still has the label's filter, but it holds "
@@ -349,7 +349,7 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(window(helper, player, FAR_PAD).missingFilters(), 1,
                 "a pad a card brought onto a network under a label it had not seen, with no blank Filter for it, is counted");
 
-        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the other");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
                 "the pad the card brought was changed by hand: the pad the card was taken off still has its filter, but it holds "
@@ -525,7 +525,7 @@ public final class PadLabelFilterTests {
                 what + " under a label that network knows, with no blank Filter for it, is counted");
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "and in the window of every pad wearing the label");
 
-        window(helper, player, pad).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, pad).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the others");
         theFirstTwoStillHaveTheFilter(helper, what + " was changed by hand");
     }

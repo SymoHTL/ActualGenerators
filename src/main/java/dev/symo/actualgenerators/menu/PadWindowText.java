@@ -12,9 +12,11 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.ToIntFunction;
 
 /**
@@ -56,7 +58,7 @@ public final class PadWindowText {
         ALERT(WindowColours.TEXT_ALERT, false, WindowColours.WELL),
         /** A name a player typed, on a dark box. */
         NAME(WindowColours.TEXT_NAME, false, WindowColours.ROW),
-        /** A number that is the tier's or switched off, on a light value box. */
+        /** A number that is the tier's or switched off, in its box. */
         FADED(WindowColours.TEXT_FADED, false, WindowColours.VALUE),
         /** Quieter than a name on the same dark box: a channel's dye, a box with nothing in it. */
         QUIET(WindowColours.TEXT_QUIET, false, WindowColours.ROW),
@@ -335,135 +337,167 @@ public final class PadWindowText {
         return tr("colour." + DyeColor.byId(Math.floorMod(channel, 16)).getName());
     }
 
-    /** The band under the palette: the network's name for the channel, or the dye's, quieter. */
-    public static Line band(MachineLayout.Box box, int channel, String name) {
-        if (name.isEmpty()) {
-            return line(box, Tone.QUIET, colourName(channel));
-        }
-        return named(box, Tone.NAME, name, given -> given);
+    /** What the network calls the chosen channel, or, quieter, that it could have a name. */
+    public static Line channelName(MachineLayout.Box box, String name) {
+        return name.isEmpty() ? line(box, Tone.HINT, tr("channel.name")) : named(box, Tone.NAME, name, given -> given);
     }
 
-    /** A channel's number in its cell. */
+    /** A channel's number in the middle of its cell. */
     public static Line channelCell(MachineLayout.Box box, int channel, boolean used) {
-        return line(box, used ? Tone.TEXT : Tone.DIM, literal(Numbers.grouped(channel + 1)));
+        return aligned(box, Align.CENTRE, 0, used ? Tone.TEXT : Tone.DIM, literal(Numbers.grouped(channel + 1)));
     }
 
-    /** Which one the band is about, at its right end: "Channel 1". */
-    public static Line channelNumber(MachineLayout.Box box, int channel) {
-        return aligned(box, Align.RIGHT, 0, Tone.SOFT, tr("band.number", literal(Numbers.grouped(channel + 1))));
+    // ------------------------------------------------------------------ the kinds and the cards
+
+    /** Room before a word for a small picture and a gap: a kind's on its tab, a card's arrow, the fork of a spread, the lever. */
+    public static final int TAB_LEAD = 11;
+    public static final int ROLE_LEAD = 9;
+    public static final int KEY_LEAD = 10;
+
+    /** A kind on its tab, after its picture. */
+    public static Line tabWord(MachineLayout.Box box, TransferKind kind, boolean open) {
+        return aligned(box, Align.CENTRE, TAB_LEAD, open ? Tone.LIGHT : Tone.QUIET, tr("kind." + key(kind)));
     }
 
-    // ------------------------------------------------------------------ the open tab
+    private static String key(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
 
-    private static final String[] CAPTIONS = {"caption.keep", "caption.amount", "caption.priority", "caption.delay"};
+    /** In, Out or Push in the head of its card: light on a lit one, quieter on one that is off. */
+    public static Line roleWord(MachineLayout.Box box, PadAction action, boolean on) {
+        return aligned(box, Align.LEFT, ROLE_LEAD, on ? Tone.LIGHT : Tone.QUIET, tr("button." + key(action)));
+    }
 
-    /** A number's caption; Keep's on the redstone tab is the stock source's "Full". */
-    public static Line caption(MachineLayout.Box box, int field, TransferKind kind) {
-        boolean applies = LogicPadMenu.fieldApplies(field, kind);
-        String key = field == LogicPadMenu.FIELD_KEEP && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
-        return line(box, applies ? Tone.MUTED : Tone.NA, tr(key));
+    /** Why a card that is on moves nothing, in a word. */
+    public static Line held(MachineLayout.Box box, LogicPadMenu.Held held) {
+        return aligned(box, Align.RIGHT, 0, Tone.WARN, tr("held." + held.key()));
+    }
+
+    /** What a card moves in a tick, in the kind's unit; on the redstone tab its level. Quiet while that is nothing. */
+    public static Line moved(MachineLayout.Box box, TransferKind kind, float moved) {
+        Tone tone = moved > 0 ? Tone.GOOD : Tone.QUIET;
+        if (kind == TransferKind.REDSTONE) {
+            return aligned(box, Align.RIGHT, 0, tone, tr("level", literal(Numbers.grouped(Math.round(moved)))));
+        }
+        String unit = "gui.actualgenerators.overview.rate." + key(kind);
+        long whole = Math.round((double) moved);
+        return aligned(box, Align.RIGHT, 0, tone, Component.translatable(unit, literal(rate(moved))), Component.translatable(unit, literal(compact(whole))),
+                Component.translatable("gui.actualgenerators.overview.rate", literal(kind.inMillibuckets() ? buckets(whole) : compact(whole))));
     }
 
     /**
-     * A number in its box, right-aligned: quiet when it is the tier's, off, or meaningless for the
-     * kind, white when the player set it.
+     * What a card does, in the lines its box has: said on it while it is off, and on the redstone tab under In's one
+     * setting. Each line is a line of the language's own, broken where that one breaks; where a kind's noun is too long
+     * for the end of a line, the word after it goes to the next.
      */
-    public static Line value(MachineLayout.Box box, int field, TransferKind kind, int value, boolean auto) {
-        boolean applies = LogicPadMenu.fieldApplies(field, kind);
-        boolean quiet = !applies || auto || (field == LogicPadMenu.FIELD_KEEP && value == 0);
-        return aligned(box, Align.RIGHT, 0, quiet ? Tone.FADED : Tone.LIGHT,
-                applies ? valueText(field, kind, value) : literal("-"));
+    static List<Line> sentence(IntFunction<MachineLayout.Box> box, PadAction action, TransferKind kind) {
+        if (kind == TransferKind.REDSTONE) {
+            return says(box, "redstone." + key(action), action == PadAction.IN ? 2 : 3, Component.empty());
+        }
+        Component noun = tr("noun." + key(kind));
+        return switch (action) {
+            case IN -> kind == TransferKind.CHEMICAL || kind == TransferKind.ENERGY ? says(box, "in.long", 3, noun) : says(box, "in", 2, noun);
+            case OUT -> says(box, "out", 4, noun);
+            case PUSH -> List.of(line(box.apply(0), Tone.MUTED, tr("says.push", noun), tr("says.push.short", noun)));
+        };
     }
 
-    /** A number as its box shows it: "64", "40t", "1.5k", "250mB", "off". */
+    private static List<Line> says(IntFunction<MachineLayout.Box> box, String what, int lines, Component noun) {
+        List<Line> said = new ArrayList<>(lines);
+        for (int index = 0; index < lines; index++) {
+            said.add(line(box.apply(index), Tone.MUTED, tr("says." + what + "." + (index + 1), noun)));
+        }
+        return said;
+    }
+
+    private static final String[] CAPTIONS = {"caption.keep", "caption.amount", "caption.priority", "caption.delay", "caption.keep.out"};
+
+    /** A number's caption; Out's Keep on the redstone tab is the stock source's "Full". */
+    public static Line caption(MachineLayout.Box box, int field, TransferKind kind) {
+        return line(box, Tone.QUIET, tr(captionKey(field, kind)));
+    }
+
+    /** The same for whoever reads the window out while the number is typed. */
+    public static Component captionOf(int field, TransferKind kind) {
+        return tr(captionKey(field, kind));
+    }
+
+    private static String captionKey(int field, TransferKind kind) {
+        return field == LogicPadMenu.FIELD_KEEP_OUT && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
+    }
+
+    /** What stands before a key: "Redstone", or for the spread "To". */
+    public static Line keyName(MachineLayout.Box box, boolean redstone) {
+        return line(box, Tone.QUIET, tr(redstone ? "kind.redstone" : "caption.spread"));
+    }
+
+    /** A number in the middle of its box: quiet when it is the tier's or off, light when the player set it. */
+    public static Line value(MachineLayout.Box box, int field, TransferKind kind, int value, boolean auto) {
+        Tone tone = auto || value == 0 && isKeep(field) ? Tone.FADED : Tone.TEXT;
+        Component text = valueText(field, kind, value);
+        return field == LogicPadMenu.FIELD_DELAY ? aligned(box, Align.CENTRE, 0, tone, text, literal(Numbers.grouped(value) + "t"))
+                : aligned(box, Align.CENTRE, 0, tone, text);
+    }
+
+    private static boolean isKeep(int field) {
+        return field == LogicPadMenu.FIELD_KEEP_IN || field == LogicPadMenu.FIELD_KEEP_OUT;
+    }
+
+    /** A number as its box shows it: "64", "40 t", "1.5k", "250mB", "off". */
     public static Component valueText(int field, TransferKind kind, int value) {
         if (field == LogicPadMenu.FIELD_PRIORITY) {
             return literal(Numbers.grouped(value));
         }
         if (field == LogicPadMenu.FIELD_DELAY) {
-            return literal(Numbers.grouped(value) + "t");
+            return literal(Numbers.grouped(value) + " t");
         }
-        if (field == LogicPadMenu.FIELD_KEEP && value == 0) {
-            return tr(kind == TransferKind.REDSTONE ? "value.any" : "value.off");
+        if (isKeep(field) && value == 0) {
+            return tr(kind == TransferKind.REDSTONE ? "value.any" : field == LogicPadMenu.FIELD_KEEP_OUT ? "value.off.out" : "value.off");
         }
         return literal(kind.inMillibuckets() ? buckets(value) : compact(value));
     }
 
-    /** What the open link does, for the rate line: the state words, or the flow it moves. */
-    public record Flow(boolean linked, boolean carried, boolean paused, @Nullable RedstoneMode waits, boolean insert,
-                       boolean extract, boolean push, SignalSource source, int amount, int delay) {
-        public boolean participates() {
-            return insert || extract || push;
-        }
-    }
-
-    /**
-     * The line under the numbers: what this pad moves on the open tab, per tick, with the sum it
-     * comes from ("0.4 items/t (4/10t)"); or, when it moves nothing by the clock, why not.
-     */
-    public static Line rate(MachineLayout.Box box, TransferKind kind, Flow flow) {
-        String state = null;
-        if (!flow.linked() && !flow.participates()) {
-            state = "none";
-        } else if (flow.linked() && !flow.carried()) {
-            state = "uncarried";
-        } else if (!flow.participates()) {
-            state = "none";
-        } else if (flow.paused()) {
-            state = "paused";
-        } else if (flow.waits() != null) {
-            // Every Out of a fresh pad is here until it has a signal, and nothing else in the window says so.
-            return line(box, Tone.BAD, tr(flow.waits() == RedstoneMode.WITHOUT_SIGNAL ? "rate.waits.off" : "rate.waits"));
-        } else if (kind == TransferKind.REDSTONE) {
-            state = flow.extract() ? flow.source().name().toLowerCase(Locale.ROOT) : "gives";
-        } else if (flow.push() && !flow.insert() && !flow.extract()) {
-            state = "push";
-        }
-        if (state != null) {
-            return line(box, Tone.MUTED, tr("rate." + state));
-        }
-        int delay = Math.max(1, flow.delay());
-        String amount = kind.inMillibuckets() ? buckets(flow.amount()) : compact(flow.amount());
-        return line(box, Tone.TEXT, tr("rate." + kind.name().toLowerCase(Locale.ROOT),
-                literal(rate(flow.amount() / (double) delay)), literal(amount), literal(Numbers.grouped(delay))));
-    }
-
-    /** The open tab's kind; one whose name is too long in a language has a short one. */
-    public static Line tabWord(MachineLayout.Box box, TransferKind kind) {
-        String key = "kind." + kind.name().toLowerCase(Locale.ROOT);
-        return kind == TransferKind.CHEMICAL ? line(box, Tone.LIGHT, tr(key), tr(key + ".short")) : line(box, Tone.LIGHT, tr(key));
-    }
-
-    /** Room before a role's word for its picture and a gap: a triangle's five pixels, or the thirteen of Push's. */
-    public static int roleLead(PadAction action) {
-        return action == PadAction.PUSH ? 16 : 8;
-    }
-
-    /** In, Out or Push on its key: white on a lit one, quieter on one that is off. */
-    public static Line roleWord(MachineLayout.Box box, PadAction action, boolean on) {
-        return aligned(box, Align.CENTRE, roleLead(action), on ? Tone.LIGHT : Tone.SOFT, tr("button." + action.name().toLowerCase(Locale.ROOT)));
+    /** What Out may send at the most, with the sum it comes from: "0.4 items/t (4/10t)". */
+    public static Component mostSent(TransferKind kind, int amount, int delay) {
+        int ticks = Math.max(1, delay);
+        return tr("rate." + key(kind), literal(rate(amount / (double) ticks)),
+                literal(kind.inMillibuckets() ? buckets(amount) : compact(amount)), literal(Numbers.grouped(ticks)));
     }
 
     /** What a redstone sender reads, in a word. */
     public static Line sourceWord(MachineLayout.Box box, SignalSource source, boolean picked) {
-        return aligned(box, Align.CENTRE, 0, picked ? Tone.LIGHT : Tone.SOFT, tr("source." + source.name().toLowerCase(Locale.ROOT) + ".word"));
+        return aligned(box, Align.CENTRE, 0, picked ? Tone.LIGHT : Tone.QUIET, tr("source." + key(source) + ".word"));
     }
 
-    /** How a pad spreads, in a word. */
+    /** How a card spreads, in a word after the fork. */
     public static Line spreadWord(MachineLayout.Box box, Distribution spread) {
-        return line(box, Tone.SOFT, tr("distribution." + spread.name().toLowerCase(Locale.ROOT) + ".word"));
+        return aligned(box, Align.CENTRE, KEY_LEAD, Tone.QUIET, tr("distribution." + key(spread) + ".word"));
+    }
+
+    /** What a card listens to, in a word after the lever; light while that holds it, its key is lit then. */
+    public static Line redstoneWord(MachineLayout.Box box, RedstoneMode mode, boolean holds) {
+        return aligned(box, Align.CENTRE, KEY_LEAD, holds ? Tone.LIGHT : Tone.QUIET, redstoneMode(mode));
+    }
+
+    /** What a redstone key says, in its tooltip's list too. */
+    public static Component redstoneMode(RedstoneMode mode) {
+        return tr("redstone." + key(mode) + ".word");
     }
 
     // ------------------------------------------------------------------ the Filter's glass
 
     public static Line filterWord(MachineLayout.Box box) {
-        return line(box, Tone.MUTED, tr("filter.word"));
+        return line(box, Tone.QUIET, tr("filter.word"));
+    }
+
+    /** Under it: what a click does, or that there is none yet to click. */
+    public static Line filterClick(MachineLayout.Box box, boolean there) {
+        return line(box, Tone.MUTED, tr(there ? "filter.click" : "filter.put_in"));
     }
 
     /** How many entries it has, at the right end of its line. */
     public static Line filterCount(MachineLayout.Box box, int entries) {
-        return aligned(box, Align.RIGHT, 0, Tone.TEXT,
-                Component.translatable(Counted.key("gui.actualgenerators.link.filter.entries", entries), literal(Numbers.grouped(entries))));
+        return aligned(box, Align.RIGHT, 0, Tone.TEXT, literal(Numbers.grouped(entries)));
     }
 
     /** What a tab does with no Filter, or with an empty one, in two lines; on energy's that it takes none. */

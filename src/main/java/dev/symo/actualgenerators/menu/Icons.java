@@ -859,22 +859,6 @@ public final class Icons {
             ".............",
             ".............");
 
-    /** An arrow through a wall: Push. */
-    public static final Icon PUSH = new Icon("an arrow through a wall",
-            ".....+.+.....",
-            ".....+.+.....",
-            ".....+.+..#..",
-            ".....+.+..##.",
-            ".....+.+...##",
-            "#############",
-            "#############",
-            ".....+.+...##",
-            ".....+.+..##.",
-            ".....+.+..#..",
-            ".....+.+.....",
-            ".....+.+.....",
-            ".............");
-
     /** One way that forks in three: how a pad spreads. */
     public static final Icon SPREAD = new Icon("a line that forks into three",
             ".........###.",
@@ -996,12 +980,76 @@ public final class Icons {
 
     /** {@link #SPREAD} small, before a word. */
     public static final Icon FORK = new Icon("a line that forks",
-            "..#..",
-            "..#..",
-            "..#..",
+            "...#...",
+            "...#...",
+            "...#...",
+            "..#.#..",
+            ".#...#.",
+            "#.....#");
+
+    /** A lever before a word: the redstone mode a card of a pad listens to. The knob is red while that holds it. */
+    public static final Icon LEVER = new Icon("a lever",
+            "..###..",
+            "..###..",
+            "..###..",
+            "...+...",
+            "...+...",
+            "...+...",
+            "...+...");
+
+    /** Beside {@link #UP} and {@link #DOWN}, before a word: passed on at once. */
+    public static final Icon ONWARD = new Icon("two arrowheads to the right",
+            "#.#..",
             ".#.#.",
-            "#...#",
-            "#...#");
+            "..#.#",
+            ".#.#.",
+            "#.#..");
+
+    // The kinds small, before their word on a tab.
+
+    private static final Icon SMALL_ITEM = new Icon("a small chest",
+            ".#####.",
+            "#.....#",
+            "#######",
+            "#..#..#",
+            "#.....#",
+            "#.....#",
+            ".#####.");
+    private static final Icon SMALL_FLUID = new Icon("a small drop",
+            "...#...",
+            "..###..",
+            ".#####.",
+            "#######",
+            "#######",
+            ".#####.",
+            "..###..");
+    private static final Icon SMALL_CHEMICAL = new Icon("a small flask",
+            ".#####.",
+            "..#.#..",
+            "..#.#..",
+            ".#...#.",
+            ".#####.",
+            "#######",
+            "#######");
+    private static final Icon SMALL_ENERGY = new Icon("a small bolt",
+            "....##.",
+            "...##..",
+            "..##...",
+            ".#####.",
+            "...##..",
+            "..##...",
+            ".##....");
+
+    /** {@link #kind} small, before the kind's word. */
+    public static Icon smallKind(TransferKind kind) {
+        return switch (kind) {
+            case ITEM -> SMALL_ITEM;
+            case FLUID -> SMALL_FLUID;
+            case CHEMICAL -> SMALL_CHEMICAL;
+            case ENERGY -> SMALL_ENERGY;
+            case REDSTONE -> LEVER;
+        };
+    }
 
     /** On something that is kept out. */
     public static final Icon BARRED = new Icon("a small cross",
@@ -1057,7 +1105,7 @@ public final class Icons {
             "+++++++++++++",
             ".............");
 
-    /** {@link #PUSH} small, on a row and before a word. */
+    /** An arrow through a wall, small: Push, on a row and before a word. */
     public static final Icon PUSHED = new Icon("a small arrow through a wall",
             "..+.#..",
             "..+.##.",

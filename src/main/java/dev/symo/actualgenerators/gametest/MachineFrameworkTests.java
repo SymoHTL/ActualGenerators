@@ -835,6 +835,9 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.pad_area.cost.stored", "two counts with no noun after them"),
             Map.entry("gui.actualgenerators.time_left.minutes", "\"min\" is the same for one, and it is never one"),
             Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
+            Map.entry("gui.actualgenerators.link.says.in.2", "a kind of thing, always many"),
+            Map.entry("gui.actualgenerators.link.says.in.long.2", "a kind of thing, always many"),
+            Map.entry("gui.actualgenerators.link.says.out.1", "a kind of thing, always many"),
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
@@ -1119,13 +1122,19 @@ public final class MachineFrameworkTests {
         padBlock.addFace(Direction.DOWN);
         LogicPadMenu padMenu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.DOWN);
         // Sixteen filter slots share one spot and only the chosen channel's is active, so the
-        // check sees the window as it is drawn; and every tab, since the redstone one trades
-        // Push and the spread for the sources. The tabs are opened the way the player opens them.
+        // check sees the window as it is drawn; and every tab, with every set of its cards on, since a
+        // card that is off says a sentence where its settings are. All of it is pressed as a player does.
         for (TransferKind kind : TransferKind.all()) {
             padMenu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
-            assertNothingOverlaps(helper, "logic_pad " + kind, LogicPadMenu.chrome(kind),
-                    padMenu.slots.stream().filter(Slot::isActive).toList(),
-                    LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH, LogicPadMenu.HEIGHT);
+            for (int press = 0; press < 8; press++) {
+                // One switch a round, so that all eight states are seen: In, Out, In, Push, In, Out, In.
+                if (press > 0) {
+                    padMenu.clickMenuButton(player, LogicPadMenu.rolePress(PadAction.byOrdinal(Integer.numberOfTrailingZeros(press))));
+                }
+                assertNothingOverlaps(helper, "logic_pad " + kind + " after " + press + " switches", padMenu.chrome(),
+                        padMenu.slots.stream().filter(Slot::isActive).toList(),
+                        LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH, LogicPadMenu.HEIGHT);
+            }
         }
 
         // The filter item's window and the tool's picker are windows too.
@@ -2646,8 +2655,8 @@ public final class MachineFrameworkTests {
         int moved = TransferKind.moved().length;
         helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 3 * moved + 2,
                 "redstone buttons the walk found in the pad window (three on every tab but the redstone one, which has In and Out)");
-        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), moved,
-                "spread buttons the walk found in the pad window (none on the redstone tab)");
+        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), 2 * moved,
+                "spread buttons the walk found in the pad window (Out's and Push's on every tab but the redstone one)");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " cycling buttons went wrong, every one in the log as [cycle]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
@@ -2694,10 +2703,12 @@ public final class MachineFrameworkTests {
                             back -> menu.clickMenuButton(player, LogicPadMenu.redstonePress(action, back)),
                             cycles, wrong);
                 }
-                presses += walkCycle(name + ", spread on the " + kind + " tab", "pad spread", Distribution.values().length,
-                        () -> menu.face().link(menu.activeChannel(), kind).distribution(PadAction.OUT),
-                        back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(back)),
-                        cycles, wrong);
+                for (PadAction action : List.of(PadAction.OUT, PadAction.PUSH)) {
+                    presses += walkCycle(name + ", " + action + "'s spread on the " + kind + " tab", "pad spread", Distribution.values().length,
+                            () -> menu.face().link(menu.activeChannel(), kind).distribution(action),
+                            back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(action, back)),
+                            cycles, wrong);
+                }
             }
         }
         return presses;
@@ -2786,8 +2797,8 @@ public final class MachineFrameworkTests {
         int areas = 4 * WorkArea.NUMBERS * 2;
         helper.assertTrue(seen.getOrDefault("area live", 0) == 3 * areas && seen.getOrDefault("area dead", 0) == areas,
                 "the walk found the six numbers of four areas, dead once at each end and live from there on: " + seen);
-        helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (1 + 3),
-                "steppers of a number its tab has none of (Keep on energy, all but Keep on redstone, each way)");
+        helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (2 + 4),
+                "steppers of a number its tab has none of (In's Keep and Out's on energy, all but Out's on redstone, each way)");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " steppers are drawn dead or hidden alive, every one in the log as"
                 + " [stepper]; the first: " + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();

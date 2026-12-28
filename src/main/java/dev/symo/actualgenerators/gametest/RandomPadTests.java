@@ -355,8 +355,9 @@ public final class RandomPadTests {
                 return where + "redstone " + (button - LogicPadMenu.BUTTON_REDSTONE_BASE);
             }
             if (chance < 57) {
-                menu.clickMenuButton(player, LogicPadMenu.BUTTON_SPREAD);
-                return where + "spread";
+                PadAction way = random.nextBoolean() ? PadAction.OUT : PadAction.PUSH;
+                menu.clickMenuButton(player, LogicPadMenu.spreadPress(way, false));
+                return where + "spread of " + way;
             }
             if (chance < 60) {
                 int source = random.nextInt(3);
@@ -666,7 +667,7 @@ public final class RandomPadTests {
             if (link.extractEnabled()) {
                 all.append(" Out ").append(link.redstoneMode(PadAction.OUT));
             }
-            all.append(" keep ").append(link.keep(PadAction.IN)).append(" amount ").append(link.amount()).append(" prio ").append(link.priority())
+            all.append(" keep ").append(link.keep(PadAction.IN)).append(" and ").append(link.keep(PadAction.OUT)).append(" amount ").append(link.amount()).append(" prio ").append(link.priority())
                     .append(" delay ").append(link.delayTicks()).append(' ').append(link.distribution(PadAction.OUT));
             int slot = PadFace.filterSlot(channel, kind);
             for (FilterContents.Entry entry : slot < 0 ? List.<FilterContents.Entry>of() : FilterItem.contents(face.filterHandler().getStackInSlot(slot)).entries()) {

@@ -328,7 +328,7 @@ final class Chrome {
     /** {@link #drawLine} in another ink than its tone's: words on a key that is lit in a colour of its own. */
     static void drawLine(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line, int ink) {
         Component text = line.fit(font::width);
-        graphics.drawString(font, text, left + line.x(font.width(text)) + line.lead(), top + line.box().y(), WindowColours.rgb(ink), true);
+        graphics.drawString(font, text, left + line.x(font.width(text)) + line.lead(), top + line.box().y(), WindowColours.rgb(ink), line.tone().shadow);
     }
 
     /** Where the run of a line starts, for the picture before its words when that is drawn with the grounds. */
@@ -391,6 +391,42 @@ final class Chrome {
     /** What a tab's marks stand on. */
     static int tabGround(boolean open) {
         return open ? ACCENT : WindowColours.SHUT_TAB;
+    }
+
+    /**
+     * The glass of a card and its head, which a click switches: lit in the card's colour while it is on, with a line of it
+     * round the whole; off it keeps its colour at the left end of the head.
+     */
+    static void card(GuiGraphics graphics, int left, int top, MachineLayout.Box card, MachineLayout.Box head, int colour, boolean on, boolean hovered) {
+        Paint.glass(graphics, left + card.x(), top + card.y(), card.width(), card.height(), WindowColours.PANEL_LINE);
+        // A lit head covers the line round its card, one that is off lies inside it.
+        int under = on ? 0 : 1;
+        int x = left + head.x() + 1;
+        int y = top + head.y() + under;
+        int width = head.width() - 2;
+        int height = head.height() - under;
+        if (on) {
+            Paint.ring(graphics, left + card.x(), top + card.y(), card.width(), card.height(), WindowColours.towards(colour, WindowColours.PANEL, 0.45F));
+        }
+        Paint.fill(graphics, x, y, width, height, WindowColours.headGround(colour, on));
+        if (on) {
+            Paint.across(graphics, x, y, width, height, WindowColours.at(colour, WindowColours.HEAD_LIGHT), WindowColours.at(colour, 0));
+        }
+        Paint.fill(graphics, x, y, 3, height, on ? colour : WindowColours.towards(colour, WindowColours.PANEL, 0.35F));
+        if (hovered) {
+            Paint.fill(graphics, x, y, width, height, HOVER);
+        }
+    }
+
+    /** A switch in its two places: on, its knob is light and at the right, in a groove of the colour. */
+    static void toggle(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int colour, boolean on) {
+        int x = left + box.x();
+        int y = top + box.y();
+        Paint.round(graphics, x, y, box.width(), box.height(), on ? colour : WindowColours.EDGE);
+        Paint.round(graphics, x + 1, y + 1, box.width() - 2, box.height() - 2, on ? WindowColours.between(colour, WELL) : WELL);
+        int knob = (box.width() - 4) / 2;
+        Paint.round(graphics, x + (on ? box.width() - 1 - knob : 1), y + 1, knob, box.height() - 2,
+                on ? WindowColours.towards(colour, WindowColours.INK_WHITE, 0.75F) : WindowColours.INK_UNLIT);
     }
 
     /** One of several, or a row of a list that is picked with a click: there is nothing to light on the one that is. */

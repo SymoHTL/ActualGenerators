@@ -408,8 +408,8 @@ final class PatternPlan {
         int filled = store == null ? 0 : store.fill(part.copyWithAmount(amount), IFluidHandler.FluidAction.EXECUTE);
         NetworkLedger ledger = route.door.ledger();
         if (ledger != null) {
-            ledger.took(route.receiver, TransferKind.FLUID, filled);
-            ledger.sent(route.door.link(route.line.channel, TransferKind.FLUID), part, filled);
+            ledger.took(route.receiving, filled);
+            ledger.sent(route.door.link(route.line.channel, TransferKind.FLUID), PadAction.PUSH, part, filled);
         }
         if (filled < amount) {
             giveBack(route.door, part.copyWithAmount(amount - filled));
@@ -421,8 +421,8 @@ final class PatternPlan {
         long filled = store == null ? 0 : store.insert(part, amount, false);
         NetworkLedger ledger = route.door.ledger();
         if (ledger != null) {
-            ledger.took(route.receiver, TransferKind.CHEMICAL, filled);
-            ledger.sent(route.door.link(route.line.channel, TransferKind.CHEMICAL), part, filled);
+            ledger.took(route.receiving, filled);
+            ledger.sent(route.door.link(route.line.channel, TransferKind.CHEMICAL), PadAction.PUSH, part, filled);
         }
         if (filled < amount) {
             giveBack(route.door, part, amount - filled);
@@ -451,8 +451,8 @@ final class PatternPlan {
         }
         NetworkLedger ledger = route.door.ledger();
         if (ledger != null) {
-            ledger.took(route.receiver, TransferKind.ITEM, amount - left.getCount());
-            ledger.sent(route.door.link(route.line.channel, TransferKind.ITEM), part, amount - left.getCount());
+            ledger.took(route.receiving, amount - left.getCount());
+            ledger.sent(route.door.link(route.line.channel, TransferKind.ITEM), PadAction.PUSH, part, amount - left.getCount());
         }
         if (!left.isEmpty()) {
             giveBack(route.door, left);
