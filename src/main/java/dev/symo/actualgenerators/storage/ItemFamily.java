@@ -19,6 +19,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.neoforge.common.Tags;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -28,7 +29,7 @@ import org.jetbrains.annotations.Nullable;
  * <p>Two items belong together when nine of one make the other AND the other gives nine back, by
  * the crafting recipes the world has: a mod's metal is a family the day its recipes are there. A
  * chain longer than three (a mod that packs cobblestone nine times over) is cut into threes from
- * its smallest up. An item that carries anything of its own (a name, an enchantment) is a kind
+ * its smallest up, and counted in that one: cobblestone, not what is packed out of it. An item that carries anything of its own (a name, an enchantment) is a kind
  * by itself.
  *
  * <p>Cost: one walk over the crafting recipes, the first time a Crate is asked something after the
@@ -40,9 +41,21 @@ public final class ItemFamily {
     private static final int LONGEST = 3;
     /** How much of its main form a Crate holds is set in the config; everything counts in its smallest form. */
     private final List<ItemStack> forms;
+    private final int main;
 
     private ItemFamily(List<ItemStack> forms) {
         this.forms = List.copyOf(forms);
+        this.main = workedWith(forms);
+    }
+
+    /** The ingot or the gem where there is one, what comes after a nugget, and the smallest of everything else. */
+    private static int workedWith(List<ItemStack> forms) {
+        for (int form = 0; form < forms.size(); form++) {
+            if (forms.get(form).is(Tags.Items.INGOTS) || forms.get(form).is(Tags.Items.GEMS)) {
+                return form;
+            }
+        }
+        return forms.size() > 1 && forms.getFirst().is(Tags.Items.NUGGETS) ? 1 : 0;
     }
 
     /** One of each form, the smallest first. */
@@ -59,9 +72,9 @@ public final class ItemFamily {
         return unit;
     }
 
-    /** The form a Crate's size is told in: the ingot of three, the smaller of two. */
+    /** The form a Crate's size is told in, and the first a hopper gets: the ingot, not its nuggets, and the cobblestone, not what a mod packs out of it. */
     public int main() {
-        return Math.max(0, forms.size() - 2);
+        return main;
     }
 
     /**
@@ -132,7 +145,8 @@ public final class ItemFamily {
         return table.families();
     }
 
-    private static Map<Item, ItemFamily> read(RecipeManager recipes, HolderLookup.Provider registries) {
+    /** The families a set of recipes makes, by each item that belongs to one. */
+    public static Map<Item, ItemFamily> read(RecipeManager recipes, HolderLookup.Provider registries) {
         Map<Item, List<Item>> up = new IdentityHashMap<>();
         Map<Item, List<Item>> down = new IdentityHashMap<>();
         for (RecipeHolder<CraftingRecipe> holder : recipes.getAllRecipesFor(RecipeType.CRAFTING)) {

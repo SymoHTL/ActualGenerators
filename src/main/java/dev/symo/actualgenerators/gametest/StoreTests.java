@@ -29,6 +29,7 @@ import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
@@ -46,6 +47,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -55,8 +57,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -526,7 +533,7 @@ public class StoreTests {
                         throw new GameTestAssertException("a click on the Depot opens its window");
                     }
                     DepotBlockEntity depot = rig.depot();
-                    // Named, so that it has no packed form: a mod pack compresses plain dirt.
+                    // Named, so that it has no packed form beside it in the cells: a mod pack compresses plain dirt.
                     ItemStack named = new ItemStack(Items.DIRT, 30);
                     named.set(DataComponents.CUSTOM_NAME, Component.literal("Dirt"));
                     window.setCarried(named);
@@ -1085,6 +1092,48 @@ public class StoreTests {
             throw new GameTestAssertException("the block at " + pos + " has no door on that side");
         }
         return handler;
+    }
+
+    /**
+     * What a kind is counted in, and what a hopper gets first, is the item people work with: a mod that packs dirt nine times over
+     * does not make a Crate of dirt one of packed dirt with nothing in it (seen among a pack's mods, 2026-12-28).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aKindIsCountedInTheItemPeopleWorkWith(GameTestHelper helper) {
+        List<List<Item>> chains = List.of(
+                List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL, Items.MYCELIUM, Items.ROOTED_DIRT),
+                List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK),
+                List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
+                List.of(Items.GOLD_NUGGET, Items.CLOCK),
+                List.of(Items.STICK, Items.DIAMOND, Items.DIAMOND_BLOCK),
+                List.of(Items.COAL, Items.COAL_BLOCK));
+        List<RecipeHolder<?>> recipes = new ArrayList<>();
+        for (List<Item> chain : chains) {
+            for (int step = 1; step < chain.size(); step++) {
+                Item small = chain.get(step - 1);
+                Item large = chain.get(step);
+                String name = BuiltInRegistries.ITEM.getKey(large).getPath();
+                recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "packs_" + name), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(large), NonNullList.withSize(ItemFamily.TO_ONE, Ingredient.of(small)))));
+                recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "unpacks_" + name), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(small, ItemFamily.TO_ONE), NonNullList.of(Ingredient.EMPTY, Ingredient.of(large)))));
+            }
+        }
+        RecipeManager pack = new RecipeManager(helper.getLevel().registryAccess());
+        pack.replaceRecipes(recipes);
+        Map<Item, ItemFamily> families = ItemFamily.read(pack, helper.getLevel().registryAccess());
+        Map<Item, List<Item>> shown = new LinkedHashMap<>();
+        families.values().stream().distinct().forEach(family -> shown.put(family.forms().get(family.main()).getItem(),
+                family.inOrder().stream().map(ItemStack::getItem).toList()));
+        helper.assertValueEqual(shown, Map.of(
+                Items.DIRT, List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL),
+                Items.MYCELIUM, List.of(Items.MYCELIUM, Items.ROOTED_DIRT),
+                Items.IRON_INGOT, List.of(Items.IRON_INGOT, Items.IRON_BLOCK, Items.IRON_NUGGET),
+                Items.COPPER_INGOT, List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
+                Items.CLOCK, List.of(Items.CLOCK, Items.GOLD_NUGGET),
+                Items.DIAMOND, List.of(Items.DIAMOND, Items.DIAMOND_BLOCK, Items.STICK),
+                Items.COAL, List.of(Items.COAL, Items.COAL_BLOCK)), "what each kind is counted in, and its forms as a door shows them");
+        helper.succeed();
     }
 
     /**

@@ -122,7 +122,8 @@ names or else the lowest layer, and an input hatch empties it.
 A Depot keeps its items in **Crates**, one kind of item to a Crate and 65,536 of it. A kind that
 fills its Crate goes on in the next empty one. An ingot, its block and its nuggets are one kind:
 put blocks in and take nuggets out. An output hatch without a Filter gives out everything, a metal as
-ingots first, then as blocks, then as nuggets; put a Filter in it to say which.
+ingots first, then as blocks, then as nuggets; put a Filter in it to say which. Where a mod packs nine
+cobblestone into one block and back, that is one kind too, counted in cobblestone.
 
 | Width | Crates | Items |
 |---|---|---|
