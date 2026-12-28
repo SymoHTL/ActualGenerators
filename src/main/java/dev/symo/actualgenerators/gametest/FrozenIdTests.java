@@ -74,7 +74,7 @@ public final class FrozenIdTests {
     /** Every other enum of ours: in no save at all, or there by its name. What reads it by number is a button, a packet or a probe. */
     private static final Set<String> NOT_SAVED_BY_NUMBER = Set.of(
             "generator.TeslaArrayBlockEntity$SeedMode", "generator.TeslaShape$Part", "item.gear.GearCost",
-            "item.gear.GearModule", "item.gear.GearModule$Host", "item.gear.Replanting$Tree",
+            "item.gear.GearModule", "item.gear.GearModule$Host", "item.gear.Replanting$Tree", "item.gear.Uplink$State",
             "logistics.FilterContents$Kind", "logistics.FilterTerms$Enchanted", "logistics.PadAction",
             "logistics.PadLook$Corners", "logistics.PadRun$End", "logistics.PadRun$Job", "logistics.PadRun$Went",
             "logistics.PadSites$Spot", "logistics.PatternPlan$Fit", "logistics.Sharing", "logistics.StandingPads$Why",

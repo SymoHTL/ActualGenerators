@@ -6,11 +6,12 @@ protocol 11
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
 enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, JUMP, STUN
-enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN
+enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN, UPLINK
 enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTER, CASTER
 enum item.gear.Replanting$Tree FALLING, FELLED, STOPPED
 enum item.gear.SuitLook BULWARK, VECTOR, STORMCALLER
 enum item.gear.TuningDrillItem$Mode SINGLE, FACE, VEIN
+enum item.gear.Uplink$State NOTHING, CHARGING, FULL, OUT_OF_RANGE, LOW
 enum logistics.Distribution NEAREST_FIRST, ROUND_ROBIN, RANDOM, EVEN_SPLIT
 enum logistics.FilterContents$Kind EXACT, TAG, MOD, DAMAGED, ENCHANTED, NAME
 enum logistics.FilterTerms$Enchanted ANY, YES, NO

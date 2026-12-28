@@ -133,6 +133,7 @@ config server gear.toolSlots list
 config server gear.tuningBlocks int
 config server gear.tuningGain int
 config server gear.tuningKinds int
+config server gear.uplinkLeaves int
 config server gear.veinBlocks int
 config server gear.wideFieldBlocks int
 config server gear.wideFieldCosts int
@@ -643,6 +644,7 @@ minecraft:item actualgenerators:ultimate_item_input_hatch
 minecraft:item actualgenerators:ultimate_item_output_hatch
 minecraft:item actualgenerators:ultimate_tier_upgrade
 minecraft:item actualgenerators:unbound_link_card
+minecraft:item actualgenerators:uplink_module
 minecraft:item actualgenerators:wide_field_module
 minecraft:item actualgenerators:wolframite_ore
 minecraft:item actualgenerators:wrench
@@ -742,12 +744,14 @@ number modules/arc_caster 1 MAGNET
 number modules/arc_caster 2 WIDE_FIELD
 number modules/arc_caster 3 FOCUS
 number modules/arc_caster 4 STUN
+number modules/arc_caster 5 UPLINK
 number modules/arc_chestplate 0 FLIGHT
 number modules/arc_cutter 0 BOOSTER
 number modules/arc_cutter 1 MAGNET
 number modules/arc_cutter 2 INDUCTION
 number modules/arc_cutter 3 SEEDER
 number modules/arc_cutter 4 LIVE_EDGE
+number modules/arc_cutter 5 UPLINK
 number modules/arc_helmet 0 SIGHT
 number modules/arc_helmet 1 BREATHER
 number modules/arc_leggings 0 SERVO
@@ -755,6 +759,7 @@ number modules/tuning_drill 0 BOOSTER
 number modules/tuning_drill 1 MAGNET
 number modules/tuning_drill 2 WIDE_FIELD
 number modules/tuning_drill 3 INDUCTION
+number modules/tuning_drill 4 UPLINK
 number pad_signal_source 0 SIGNAL
 number pad_signal_source 1 COMPARATOR
 number pad_signal_source 2 STOCK
