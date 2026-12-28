@@ -11,7 +11,11 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.animal.Sheep;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -144,11 +148,27 @@ public final class BenchStationTests {
      * tap's room cut, every site built, none of them on another or in the way of the path. What a
      * site does once it stands is the test above; the deletion of the last level and the light on
      * a client's screen are nobody's. A site of other mods' blocks may be missing where they are.
+     * The animals of the new world are led off the ground first: a sheep stood where a drawer was to
+     * be placed by hand, and the whole site of the other mods was missing for it (2026-12-28).
      */
     @GameTest(template = EMPTY, batch = BenchStations.BATCH)
     public static void theShowroomIsLaidWhole(GameTestHelper helper) {
-        Showroom.Laid laid = Showroom.lay(helper.getLevel(), new BlockPos((BenchStations.all().size() + 6) * BenchStations.FAR_STEP,
-                helper.absolutePos(BlockPos.ZERO).getY(), BenchStations.FAR_Z));
+        ServerLevel level = helper.getLevel();
+        BlockPos spawn = new BlockPos((BenchStations.all().size() + 6) * BenchStations.FAR_STEP,
+                helper.absolutePos(BlockPos.ZERO).getY(), BenchStations.FAR_Z);
+        List<Sheep> flock = new ArrayList<>();
+        for (int step = 0; step < 20; step++) {
+            Sheep sheep = EntityType.SHEEP.create(level);
+            sheep.moveTo(spawn.getX() + 0.5, level.getSeaLevel() + 2, spawn.getZ() + 4 * step + 0.5);
+            level.getChunkAt(sheep.blockPosition());
+            level.addFreshEntity(sheep);
+            flock.add(sheep);
+        }
+        Showroom.Laid laid = Showroom.lay(level, spawn);
+        long stood = flock.stream().filter(sheep -> laid.room().contains(sheep.position())).count();
+        List<String> stand = flock.stream().filter(sheep -> !sheep.isRemoved() && laid.room().contains(sheep.position()))
+                .map(sheep -> sheep.blockPosition().toShortString()).toList();
+        flock.forEach(Entity::discard);
         List<String> slow = new ArrayList<>();
         Set<PadRef> pads = LogicPadTests.manager(helper).pads(laid.base().network());
         for (PadRef pad : pads) {
@@ -165,6 +185,7 @@ public final class BenchStationTests {
         List<String> allowed = laid.sites().stream().filter(site -> site.station().unavailable() != null)
                 .map(site -> site.name() + ": " + site.station().unavailable()).toList();
         helper.assertValueEqual(laid.missing(), allowed, "what of the showroom does not stand");
+        helper.assertTrue(stood > 10 && stand.isEmpty(), "of " + stood + " sheep on the showroom's ground these still stand there: " + stand);
         helper.succeed();
     }
 
