@@ -51,7 +51,9 @@ public enum GearModule {
     /** One hard hit instead of the jumps. */
     FOCUS(Host.CASTER),
     /** What is hit stands still. */
-    STUN(Host.CASTER);
+    STUN(Host.CASTER),
+    /** Charges the tool in a hand out of its player's Energy Injectors. */
+    UPLINK(Host.DRILL, Host.CUTTER, Host.CASTER);
 
     /** What a module goes into. */
     public enum Host {

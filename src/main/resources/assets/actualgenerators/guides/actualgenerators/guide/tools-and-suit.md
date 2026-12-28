@@ -24,6 +24,7 @@ item_ids:
   - actualgenerators:live_edge_module
   - actualgenerators:focus_module
   - actualgenerators:stun_module
+  - actualgenerators:uplink_module
 ---
 
 # Tools and the Arc Suit
@@ -43,7 +44,7 @@ Everything costs a share of what the crystal holds when it is full: a block or a
 So a full charge digs ten thousand blocks with every crystal, and a better one digs them faster and harder.
 
 A [Flux Coupler](energy-storage.md) in your bag charges the crystal in the tool, and so does any charger
-of another mod. A Crystal Charger takes crystals only, so take the crystal out for that. Nothing can draw
+of another mod. With an Uplink (below) in it a tool charges itself near your network. A Crystal Charger takes crystals only, so take the crystal out for that. Nothing can draw
 charge out of a tool. You are told when it falls under a tenth and when what is left does not pay for one more
 block or shot: from then on it is no tool until it is charged. What each one costs stands in its tooltip.
 
@@ -130,8 +131,14 @@ back.
 | Live Edge | cutter | A blow jumps on to two more monsters within 4 blocks at half the damage | 0.02 % a jump |
 | Focus | caster | The arc does not jump and hits twice as hard | A shot half as much again |
 | Stun | caster | What the arc hits stands still for 2 s; players and bosses are slowed at most | 0.02 % for each |
+| Uplink | all three | Charges the tool in your hand out of your networks' Energy Injectors | Nothing |
 
 Focus and Wide Field do not go together, and none goes in twice.
+
+The **Uplink** works by itself while you hold the tool in either hand. Stand as near to a network's pads as another pad could be: 16
+blocks from the middle of them, twice as far with each Range Upgrade in its [Energy Injector](injector-and-tool.md). It has to be a
+network that is yours or that you are a member of, and in the same dimension. A Public one gives nothing. The tool charges as fast as its crystal
+takes it, and an injector keeps the last tenth for its pads. The tool's window says how it goes.
 
 Each module says on itself what it fits. Hold Shift over a tool or a piece of the suit and it shows the modules it takes; point at a
 free slot in the window and it shows those that go in now. While the window is open, the ones you carry that would go in have a
@@ -145,6 +152,7 @@ glowing frame.
 <RecipeFor id="actualgenerators:live_edge_module" />
 <RecipeFor id="actualgenerators:focus_module" />
 <RecipeFor id="actualgenerators:stun_module" />
+<RecipeFor id="actualgenerators:uplink_module" />
 
 ## Arc Suit
 

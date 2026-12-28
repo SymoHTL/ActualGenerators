@@ -1293,6 +1293,15 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('N', ModOres.NICKEL.ingots())
                 .define('B', ModItems.CIRCUIT_BOARD.get())
                 .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.gearModule(GearModule.UPLINK).get())
+                .pattern("AEA")
+                .pattern("PBP")
+                .define('A', Tags.Items.GEMS_AMETHYST)
+                .define('E', Tags.Items.ENDER_PEARLS)
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
     }
 
     private static ShapedRecipeBuilder gear(RecipeCategory category, ItemLike result) {

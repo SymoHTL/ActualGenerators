@@ -158,6 +158,19 @@ public final class GearPower {
                 : Component.translatable("gui.actualgenerators.energy", Numbers.grouped(energy(gear)), Numbers.grouped(capacity(gear)));
     }
 
+    /** Puts FE into the crystal, as much as it has room for, and says what that was. How fast is for the caller to ask. */
+    static long charge(ItemStack gear, long fe) {
+        ItemStack crystal = crystal(gear);
+        long stored = FluxCrystalItem.energyOf(crystal);
+        long taken = Math.min(FluxCrystalItem.capacity(crystal) - stored, fe);
+        if (taken <= 0) {
+            return 0;
+        }
+        FluxCrystalItem.setEnergy(crystal, stored + taken);
+        slots(gear).setStackInSlot(SLOT_CRYSTAL, crystal);
+        return taken;
+    }
+
     /** The FE door a charger finds: it takes and never gives, and asks for the crystal at every call. */
     public static @Nullable IEnergyStorage door(ItemStack gear) {
         return gear.getCount() != 1 || crystal(gear).isEmpty() ? null : new Door(gear);
@@ -173,11 +186,7 @@ public final class GearPower {
             if (taken <= 0) {
                 return 0;
             }
-            if (!simulate) {
-                FluxCrystalItem.setEnergy(crystal, stored + taken);
-                slots(gear).setStackInSlot(SLOT_CRYSTAL, crystal);
-            }
-            return taken;
+            return simulate ? taken : (int) charge(gear, taken);
         }
 
         @Override

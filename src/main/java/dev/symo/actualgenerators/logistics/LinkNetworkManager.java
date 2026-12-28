@@ -695,8 +695,43 @@ public class LinkNetworkManager extends SavedData {
 
     /** Whether somebody let the player in by name or by team. Whoever is only on a Public network is a visitor there. */
     private static boolean knows(Network network, Player player) {
-        return owns(network, player) || network.members.containsKey(player.getUUID())
-                || network.sharing == Sharing.TEAM && Teams.together(network.owner, player.getUUID());
+        return owns(network, player) || isLetIn(network, player.getUUID());
+    }
+
+    /** The owner let this player in, by name or with their team. */
+    private static boolean isLetIn(Network network, UUID player) {
+        return network.members.containsKey(player) || network.sharing == Sharing.TEAM && Teams.together(network.owner, player);
+    }
+
+    /**
+     * The injectors that charge what this player holds: there, in the player's own dimension, on a network the player made or
+     * was let into, and with the player standing where a pad of that network would be in reach. The networks the player made
+     * come first. Not one that is Public, nor one nobody made, nor an operator's say over all of them: that would be
+     * somebody else's power. A network without a pad has no middle, so there the reach is measured from the injector.
+     *
+     * <p>A walk over the networks, for whoever asks once a second and not once a tick.
+     */
+    public List<EnergyInjectorBlockEntity> injectorsFor(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        UUID id = player.getUUID();
+        List<EnergyInjectorBlockEntity> found = new ArrayList<>();
+        int own = 0;
+        for (Network network : networks.values()) {
+            boolean made = id.equals(network.owner);
+            if (network.injectors.isEmpty() || !made && !isLetIn(network, id)
+                    || !network.pads.isEmpty() && !network.reach.reaches(level.dimension(), player.position(), network.home, network.center)) {
+                continue;
+            }
+            for (EnergyInjectorBlockEntity injector : loadedInjectors(network)) {
+                BlockPos at = injector.getBlockPos();
+                if (injector.getLevel() != level || !LiveChunks.isInside(level, SectionPos.blockToSectionCoord(at.getX()), SectionPos.blockToSectionCoord(at.getZ()))
+                        || network.pads.isEmpty() && !network.reach.reaches(level.dimension(), player.position(), level.dimension(), at.getCenter())) {
+                    continue;
+                }
+                found.add(made ? own++ : found.size(), injector);
+            }
+        }
+        return found;
     }
 
     /**

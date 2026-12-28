@@ -437,7 +437,7 @@ public final class StatisticsTests {
         return amounts;
     }
 
-    private static long sum(Ledger ledger, Subject<?> subject) {
+    static long sum(Ledger ledger, Subject<?> subject) {
         Book<?> book = ledger.written(subject);
         return book == null ? 0 : book.total().sum(Range.HOUR, ledger.now());
     }

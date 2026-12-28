@@ -9,10 +9,12 @@ import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
@@ -122,12 +124,16 @@ public class GearScreen extends WindowScreen<GearMenu> {
         for (PadWindowText.Line line : menu.lines()) {
             Chrome.drawLine(graphics, font, leftPos, topPos, line);
         }
+        MachineMenu.TextLine status = menu.statusLine();
+        if (status != null) {
+            Chrome.pill(graphics, font, leftPos, topPos, status, menu.uplink() == Uplink.State.CHARGING);
+        }
     }
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         Chrome.drawTitle(graphics, font, 0, 0, WindowText.title(title));
-        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
+        Chrome.inventoryLabel(graphics, font, playerInventoryTitle, imageHeight, menu.statusLine());
     }
 
     private boolean over(double mouseX, double mouseY, MachineLayout.Box box) {
@@ -202,6 +208,9 @@ public class GearScreen extends WindowScreen<GearMenu> {
         }
         if (stack.getItem() instanceof ArcSuitItem && over(mouseX, mouseY, GearMenu.LOOK_BUTTON)) {
             return Chrome.cycleTooltip(GearMenu.look(stack), List.of(SuitLook.values()), SuitLook.of(stack), SuitLook::label);
+        }
+        if (hasPanel() && over(mouseX, mouseY, MachineLayout.STATUS)) {
+            return grey(GearMenu.statusTip(menu.uplink()));
         }
         for (PadWindowText.Line line : menu.lines()) {
             if (over(mouseX, mouseY, line.box())) {

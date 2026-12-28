@@ -64,7 +64,7 @@ group, gives the unit. The server file's sections:
   suit takes off), `servoSpeeds` and `toolSlots`. What things cost is a share of what the crystal holds, in millionths: `blockShare`
   (100), `shotShare` (1,000), `damageShare` (2,500), `moduleShare` (10), `flightShare` (40), `fallShare` (500), and for the
   modules of the tools `pullShare`, `smeltShare`, `saplingShare`, `jumpShare` and `stunShare`. The rest is one number each, explained in the file: how often drill and cutter hit, how much
-  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, what each module of a tool does (`boosterSpeed`, `wideFieldBlocks`, `focusDamage` and so on) and `enchantability`.
+  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, what each module of a tool does (`boosterSpeed`, `wideFieldBlocks`, `focusDamage` and so on), how much of an Energy Injector an Uplink leaves to the pads (`uplinkLeaves`, 10 %; it works every `intervalTicks` of `flux_coupler`) and `enchantability`.
 - `statistics`: `alwaysCount` (off) counts what every network, injector and store moves all the time and not only while
   somebody looks, and `thingsPerKind` (64) is how many items, fluids and chemicals each one names. See
   [Statistics](injector-and-tool.md).

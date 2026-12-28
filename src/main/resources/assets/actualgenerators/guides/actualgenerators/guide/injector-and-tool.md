@@ -114,7 +114,8 @@ network, a price per item and per bucket, and every budget is clamped to what th
 before anything moves, so with flat injectors no pad sends any of the three. Energy, redstone and
 what a block pushes into a pad are free: moving power costs no power.
 
-It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own.
+It holds 32 million FE and takes in as much as anything gives it in a tick: no cap of its own. A [tool with an
+Uplink](tools-and-suit.md) charges itself out of it, too, and leaves it a tenth.
 
 The injector **auto-pulls energy by default**, as only the Surge Bank also does: set beside a
 generator or a bank, it fills without a pad. A pad on the same network can feed it too, since

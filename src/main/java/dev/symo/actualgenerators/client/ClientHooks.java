@@ -33,7 +33,7 @@ public final class ClientHooks {
 
     /** What something of ours took out of the player's inventory, and what came back. */
     public static void tellOfTheInventory(InventoryNewsPayload news) {
-        InventoryToast.show(news);
+        InventoryMessage.show(news);
     }
 
     /** The arcs a pylon in sight just threw. */

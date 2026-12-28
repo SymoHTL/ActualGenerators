@@ -12,10 +12,13 @@ import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.GearStats;
 import dev.symo.actualgenerators.item.gear.GearWords;
 import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.item.gear.Uplink;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -29,6 +32,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -36,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The window of the Tuning Drill, the Arc Cutter, the Arc Caster and each piece of the Arc Suit:
@@ -87,6 +92,10 @@ public class GearMenu extends HeldItemMenu {
     private static final int PLAYER_INVENTORY_X = 8;
     private static final int PLAYER_INVENTORY_Y = 112;
     private static final int HOTBAR_Y = 170;
+
+    /** What the tool's Uplink did last, an {@link Uplink.State} by its place, and until when that stands. */
+    private final DataSlot uplink = addDataSlot(DataSlot.standalone());
+    private long uplinkStands;
 
     /** Opens it on the tool in this slot of the player's inventory, a piece that is worn included. */
     public static void open(ServerPlayer player, int slot) {
@@ -165,6 +174,9 @@ public class GearMenu extends HeldItemMenu {
             }
         }
         addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y);
+        if (playerInventory.player instanceof ServerPlayer player) {
+            uplink.set(Uplink.look(player, gear()).ordinal());
+        }
     }
 
     /** The tool this window is open on, read back from the inventory each time it is needed. */
@@ -270,6 +282,7 @@ public class GearMenu extends HeldItemMenu {
             case LIVE_EDGE -> Icons.SPREAD;
             case FOCUS -> Icons.TARGET;
             case STUN -> Icons.PAUSE;
+            case UPLINK -> Icons.DISH;
         };
     }
 
@@ -327,15 +340,55 @@ public class GearMenu extends HeldItemMenu {
         if (servo) {
             boxes.add(stepText());
         }
-        if (!gear.host().isTool()) {
-            boxes.add(LOOK_BUTTON);
-        }
+        boxes.add(gear.host().isTool() ? MachineLayout.STATUS : LOOK_BUTTON);
         return boxes;
     }
 
     /** The lines stand below the last module: a chestplate's begin two further down. */
     private static int firstLine(Gear gear) {
         return gear.host().isTool() ? 0 : Math.max(0, gear.modules().size() + (gear.takesCrystal() ? 1 : 0) - 1) * 2;
+    }
+
+    // ---- the Uplink, where a machine's window says how the machine is
+
+    /** A pass of the tool's Uplink came to this. It stands for a second, as the reason a machine stands still for does. */
+    public void uplinkDid(Uplink.State state) {
+        long now = playerInventory.player.level().getGameTime();
+        if (state.ordinal() != uplink.get() && now >= uplinkStands) {
+            uplink.set(state.ordinal());
+            uplinkStands = now + MachineBlockEntity.HALT_HOLD_TICKS;
+        }
+    }
+
+    public Uplink.State uplink() {
+        return GearModules.isOn(gear(), GearModule.UPLINK) ? Uplink.State.byOrdinal(uplink.get()) : Uplink.State.NOTHING;
+    }
+
+    /** Whether the tool charges, or why it does not; null without an Uplink at work in it. */
+    public @Nullable MachineMenu.TextLine statusLine() {
+        return statusLine(uplink());
+    }
+
+    public static @Nullable MachineMenu.TextLine statusLine(Uplink.State state) {
+        if (state == Uplink.State.NOTHING) {
+            return null;
+        }
+        int colour = switch (state) {
+            case LOW -> MachineMenu.HALT_COLOUR;
+            case OUT_OF_RANGE -> MachineMenu.WAITS_COLOUR;
+            default -> MachineMenu.WORKS_COLOUR;
+        };
+        return new MachineMenu.TextLine(MachineLayout.STATUS, uplinkSays(state, "").copy().withStyle(style -> style.withColor(colour)), true);
+    }
+
+    /** The same under the pointer, and what to do about it. */
+    public static List<Component> statusTip(Uplink.State state) {
+        return state == Uplink.State.NOTHING ? List.of() : List.of(uplinkSays(state, ""), uplinkSays(state, ".help"));
+    }
+
+    private static Component uplinkSays(Uplink.State state, String more) {
+        String key = "uplink." + state.name().toLowerCase(Locale.ROOT) + more;
+        return state == Uplink.State.LOW && !more.isEmpty() ? tr(key, Numbers.sent(GearStats.uplinkLeaves())) : tr(key);
     }
 
     // ---- what it says
@@ -463,7 +516,7 @@ public class GearMenu extends HeldItemMenu {
             int opens = GearModules.opensAt(gear, slot);
             tip.add(opens < 0 ? tr("module.closed") : tr("module.opens_with.tip", GearModules.crystalName(opens)));
         } else {
-            tip.add(tr(!gear.host().isTool() ? "module.slot" : slotPictures(stack, slot) == null ? "module.none" : "module.any"));
+            tip.add(tr(gear.host().isTool() ? "module.any" : "module.slot"));
         }
         return tip;
     }

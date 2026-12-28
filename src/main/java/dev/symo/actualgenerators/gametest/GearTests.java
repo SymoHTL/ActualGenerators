@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
-import dev.symo.actualgenerators.item.gear.ArcToolItem;
 import dev.symo.actualgenerators.item.gear.FallingTrees;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearCost;
@@ -1578,8 +1577,7 @@ public final class GearTests {
                 helper.assertTrue(left > 0 || place == parts.size() - 1, name + ": the rest is in the bag");
                 helper.assertTrue(had > 0, "the rig");
             }
-            helper.assertTrue(fits == menu.ownSlots() || tool.get() instanceof ArcToolItem && fits == menu.ownSlots() - 1,
-                    name + ": " + fits + " parts belong in it, and it has " + menu.ownSlots() + " slots");
+            helper.assertValueEqual(fits, menu.ownSlots(), name + ": parts that belong in it, and its slots");
             ItemStack held = player.getMainHandItem();
             if (((Gear) tool.get()).takesCrystal()) {
                 helper.assertValueEqual(GearPower.energy(held), 7_000L, name + ": the charge of the crystal that went in");

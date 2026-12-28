@@ -59,9 +59,10 @@ guide is in English.
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armour trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
+- Nine modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
   you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Live Edge** (a blow
-  of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
+  of the cutter jumps on), **Focus** (one target, twice the damage), **Stun** (holds what the arc hits) and **Uplink** (charges the tool in
+  your hand out of your networks' Energy Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
 - Every item and fluid hatch has a slot for a Filter.
@@ -119,7 +120,7 @@ guide is in English.
   and then out of the ME or Refined Storage system the network's pads are on, unless the network is Public. The window says beforehand what it takes and how
   many pads would be out of reach, and Take Off removes them again.
 - Whatever a label, a Config Card, an import or a build takes out of your inventory, or puts back into it, is
-  said once after the press, with its picture and how many, at the top right of the screen.
+  said once after the press, with how many of each, over the hotbar and over an open window too.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
   and by thing, with a chart of the last two minutes; every pad, with a search and a button that
   opens the pad's window from where you stand; and what every injector pays.
