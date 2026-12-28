@@ -413,6 +413,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_target", "Nothing to strike");
         add("gui.actualgenerators.halt.pvp_off", "PvP is off");
         add("gui.actualgenerators.halt.hatch_taken", "Hatch already in use");
+        add("gui.actualgenerators.halt.cannot_stand", "Block cannot stand");
         add("gui.actualgenerators.halt.filtered", "Filter keeps it in");
         // What to do about it: the status line's tooltip.
         add("gui.actualgenerators.halt.redstone.help.with_signal", "It runs only with a redstone signal. Give it one, or click the button with the torch.");
@@ -463,6 +464,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_target.help", "Nothing it may strike is in its area. The mode button says what it strikes.");
         add("gui.actualgenerators.halt.filtered.help", "The Filter in every output hatch keeps this in. Change one, or add a hatch without a Filter.");
         add("gui.actualgenerators.halt.pvp_off.help", "Players cannot hurt each other on this server. Choose another target with the mode button.");
+        add("gui.actualgenerators.halt.cannot_stand.help", "What is in its slot cannot stand in the holes, so they stay open. Put in a full block, such as Dirt or Stone.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Its hatch is in a shared wall and works for the other machine. Give this one its own.");
         add("gui.actualgenerators.stored", "Stored: %s FE");
         add("gui.actualgenerators.charge", "Charge: %s%%");

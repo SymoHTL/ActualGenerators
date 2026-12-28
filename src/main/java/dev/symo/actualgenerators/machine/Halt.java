@@ -80,7 +80,9 @@ public enum Halt {
     /** An Arc Pylon that is to strike players only, on a server where nobody may hurt another. */
     PVP_OFF,
     /** The one hatch it has for something stands in a wall it shares, and works for the machine on the other side. */
-    HATCH_TAKEN;
+    HATCH_TAKEN,
+    /** A Pump that drains, while the block in its slot can not stand in the holes: it goes on, and they stay open. */
+    CANNOT_STAND;
 
     private static final Halt[] VALUES = values();
 

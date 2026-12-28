@@ -223,6 +223,49 @@ public final class PumpTests {
                 .thenSucceed();
     }
 
+    /**
+     * Holes stay open over a torch in the slot: its line says that the torch can not stand there, also when the pool is gone, and
+     * says it no longer the moment something else lies in the slot. Bricks stand, and nothing is said.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void whatCannotStandInAHoleIsSaid(GameTestHelper helper) {
+        List<BlockPos> pool = puddle().subList(0, 3);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    WorldMachineRigs.pool(helper, RAISED, pool, Blocks.LAVA);
+                    // Nothing for a torch to stand on.
+                    pool.forEach(pos -> helper.setBlock(pos.below(), Blocks.STONE_SLAB));
+                    stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2))
+                            .fillHandler().insertItem(0, new ItemStack(Items.TORCH, 12), false);
+                })
+                .thenWaitUntil(() -> WorldMachineRigs.assertHalt(helper, pump(helper, RAISED), Halt.CANNOT_STAND, "over the first hole a torch can not stand in"))
+                .thenWaitUntil(() -> assertHolds(helper, pump(helper, RAISED), Fluids.LAVA, 3_000))
+                .thenIdle(60)
+                .thenExecute(() -> {
+                    PumpBlockEntity pump = pump(helper, RAISED);
+                    pool.forEach(pos -> helper.assertBlockPresent(Blocks.AIR, pos));
+                    WorldMachineRigs.assertHalt(helper, pump, Halt.CANNOT_STAND, "with the pool gone and three holes open");
+                    ItemStack torches = pump.fillHandler().extractItem(0, 12, false);
+                    WorldMachineRigs.assertHalt(helper, pump, Halt.NO_SOURCE, "with its slot empty");
+                    pump.fillHandler().insertItem(0, torches, false);
+                    WorldMachineRigs.setMode(pump, "pump");
+                    helper.assertTrue(pump.halt() != Halt.CANNOT_STAND, "set to Pump it lays nothing, and says nothing of its slot");
+                })
+                .thenExecute(() -> {
+                    PumpBlockEntity pump = pump(helper, RAISED);
+                    WorldMachineRigs.setMode(pump, "drain");
+                    pump.fillHandler().extractItem(0, 12, false);
+                    pump.fillHandler().insertItem(0, new ItemStack(Items.BRICKS, 12), false);
+                    pool.forEach(pos -> helper.setBlock(pos, Blocks.LAVA));
+                    pump.tank().drain(3_000, net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction.EXECUTE);
+                })
+                .thenExecuteFor(100, () -> helper.assertTrue(pump(helper, RAISED).halt() != Halt.CANNOT_STAND, "bricks stand everywhere, and it says "
+                        + "they do not: " + pump(helper, RAISED).fillHandler().getStackInSlot(0) + ", " + pump(helper, RAISED).tank().getFluidAmount()
+                        + " mB, " + pool.stream().map(pos -> helper.getBlockState(pos).toString()).toList()))
+                .thenExecute(() -> pool.forEach(pos -> helper.assertBlockPresent(Blocks.BRICKS, pos)))
+                .thenSucceed();
+    }
+
     /** Whoever stands in the pool does not keep a hole open: the pool shrinks and nothing would come back for it. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aHoleIsFilledWhoeverSwimsInIt(GameTestHelper helper) {

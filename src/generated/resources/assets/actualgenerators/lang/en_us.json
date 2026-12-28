@@ -524,6 +524,8 @@
   "gui.actualgenerators.gear.with_next": "With a %1$s → %2$s",
   "gui.actualgenerators.halt.buffer_full": "Energy buffer full",
   "gui.actualgenerators.halt.buffer_full.help": "Nothing takes its energy. Connect a machine or an energy store.",
+  "gui.actualgenerators.halt.cannot_stand": "Block cannot stand",
+  "gui.actualgenerators.halt.cannot_stand.help": "What is in its slot cannot stand in the holes, so they stay open. Put in a full block, such as Dirt or Stone.",
   "gui.actualgenerators.halt.claimed": "A claim says no",
   "gui.actualgenerators.halt.claimed.help": "What it could work on is in somebody else's claim. Use it elsewhere, or ask the owner.",
   "gui.actualgenerators.halt.filtered": "Filter keeps it in",

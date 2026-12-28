@@ -524,6 +524,8 @@
   "gui.actualgenerators.gear.with_next": "Mit %1$s → %2$s",
   "gui.actualgenerators.halt.buffer_full": "Energiepuffer voll",
   "gui.actualgenerators.halt.buffer_full.help": "Niemand nimmt ihr die Energie ab. Schließ eine Maschine oder einen Energiespeicher an.",
+  "gui.actualgenerators.halt.cannot_stand": "Block hält dort nicht",
+  "gui.actualgenerators.halt.cannot_stand.help": "Was in ihrem Slot liegt, hält in den Löchern nicht. Leg einen vollen Block hinein, etwa Erde oder Stein.",
   "gui.actualgenerators.halt.claimed": "Fremdes Gebiet",
   "gui.actualgenerators.halt.claimed.help": "Was sie bearbeiten könnte, liegt in fremdem Gebiet. Such eine andere Stelle oder frag den Besitzer.",
   "gui.actualgenerators.halt.filtered": "Filter hält es zurück",

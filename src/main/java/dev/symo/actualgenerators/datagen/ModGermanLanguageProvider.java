@@ -421,6 +421,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_target", "Kein Ziel");
         add("gui.actualgenerators.halt.pvp_off", "PvP ist aus");
         add("gui.actualgenerators.halt.hatch_taken", "Luke schon belegt");
+        add("gui.actualgenerators.halt.cannot_stand", "Block hält dort nicht");
         add("gui.actualgenerators.halt.filtered", "Filter hält es zurück");
         add("gui.actualgenerators.halt.redstone.help.with_signal", "Sie läuft nur mit einem Redstone-Signal. Gib ihr eins oder klick auf den Knopf mit der Fackel.");
         add("gui.actualgenerators.halt.redstone.help.without_signal", "Sie steht still, solange sie ein Redstone-Signal bekommt. Nimm es weg oder klick auf den Knopf mit der Fackel.");
@@ -470,6 +471,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_target.help", "In ihrer Zone ist nichts, das sie treffen darf. Der Modus-Knopf sagt, was sie trifft.");
         add("gui.actualgenerators.halt.filtered.help", "Der Filter in jeder Ausgabeluke hält das zurück. Ändere einen oder setz eine Luke ohne Filter.");
         add("gui.actualgenerators.halt.pvp_off.help", "Auf diesem Server können Spieler einander nicht verletzen. Wähl mit dem Modus-Knopf ein anderes Ziel.");
+        add("gui.actualgenerators.halt.cannot_stand.help", "Was in ihrem Slot liegt, hält in den Löchern nicht. Leg einen vollen Block hinein, etwa Erde oder Stein.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Ihre Luke steckt in einer geteilten Wand und arbeitet für die andere Maschine. Gib dieser eine eigene.");
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
         add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");
