@@ -1,0 +1,217 @@
+package dev.symo.actualgenerators.gametest;
+
+import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.menu.Accents;
+import dev.symo.actualgenerators.menu.AreaMachineMenu;
+import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowColours;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+/** What the machines' windows have in common to the eye: the grid, a colour each, arrows large enough to hit. */
+@GameTestHolder(ActualGenerators.MODID)
+@PrefixGameTestTemplate(false)
+public class MachineLookTests {
+    private static final String EMPTY = "empty";
+    /** The least a click may ask for, either way (WCAG 2.5.8 has 24 of a screen's pixels, two of ours at the size the game picks). */
+    private static final int HIT = 12;
+
+    private interface Look {
+        void at(String name, MachineMenu<?> menu);
+    }
+
+    /** Every machine's window, opened by a click on its block. */
+    private static List<String> everyMachineWindow(GameTestHelper helper, Look look) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(MachineFrameworkTests.WINDOW_SPOT.above(2))));
+        List<String> machines = new ArrayList<>();
+        MachineFrameworkTests.everyWindow(helper, player, new ArrayList<>(), entity -> {
+        }, (entity, name) -> {
+            if (player.containerMenu instanceof MachineMenu<?> menu) {
+                machines.add(name);
+                look.at(name, menu);
+            }
+            return 0;
+        });
+        helper.assertTrue(machines.size() > 40, "only " + machines.size() + " windows of machines were walked");
+        return machines;
+    }
+
+    private static void none(Collection<String> wrong) {
+        if (!wrong.isEmpty()) {
+            throw new GameTestAssertException(wrong.size() + " wrong: " + String.join("; ", wrong.stream().limit(6).toList()));
+        }
+    }
+
+    /**
+     * A machine's own slots stand under each other's columns, which are the player's slots', or have
+     * the window's middle in the middle of their row, so that every machine is aligned the same way.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyMachineWindowStandsOnTheGrid(GameTestHelper helper) {
+        Map<String, String> wrong = new LinkedHashMap<>();
+        int[] slots = {0};
+        everyMachineWindow(helper, (name, menu) -> {
+            Map<Integer, List<Slot>> rows = new TreeMap<>();
+            for (Slot slot : menu.slots) {
+                if (!(slot.container instanceof Inventory) && slot.isActive() && slot.x >= 0 && slot.x < MachineLayout.WIDTH) {
+                    rows.computeIfAbsent(slot.y, y -> new ArrayList<>()).add(slot);
+                }
+            }
+            rows.forEach((y, row) -> {
+                slots[0] += row.size();
+                row.sort(java.util.Comparator.comparingInt(slot -> slot.x));
+                // A slot that does not touch the one before it is a thing of its own: a hatch's Filter beside its slots.
+                for (int from = 0, to = 1; to <= row.size(); to++) {
+                    if (to < row.size() && row.get(to).x - row.get(to - 1).x == MachineLayout.PITCH) {
+                        continue;
+                    }
+                    int first = row.get(from).x;
+                    boolean middle = Math.abs(first + row.get(to - 1).x + 16 - MachineLayout.WIDTH) <= 1;
+                    boolean column = (first - 1 - MachineLayout.COLUMN_X) % MachineLayout.PITCH == 0;
+                    if (!middle && !column) {
+                        wrong.putIfAbsent(name + " " + y + " " + first, name + ": the slots from " + first + ", " + y
+                                + " on stand on no column and not round the middle");
+                    }
+                    from = to;
+                }
+            });
+        });
+        none(wrong.values());
+        helper.assertTrue(slots[0] > 60, "only " + slots[0] + " slots were looked at");
+        helper.succeed();
+    }
+
+    /** The line under a window's name tells the machines apart, and is seen on the header. Hatches share theirs by what goes through them. */
+    @GameTest(template = EMPTY)
+    public static void everyMachineHasAColourOfItsOwn(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        Map<Integer, String> taken = new HashMap<>();
+        everyMachineWindow(helper, (name, menu) -> {
+            Block block = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, name));
+            Integer own = Accents.own(block);
+            if (own == null) {
+                wrong.add(name + " has no colour in Accents");
+                return;
+            }
+            double seen = WindowColours.contrast(own, WindowColours.HEADER);
+            if (seen < WindowColours.PICTURES) {
+                wrong.add(name + "'s colour is " + String.format(Locale.ROOT, "%.2f", seen) + " to 1 on the header");
+            }
+            String other = name.endsWith("_hatch") ? null : taken.putIfAbsent(own, name);
+            if (other != null) {
+                wrong.add(name + " has the colour of " + other);
+            }
+        });
+        none(wrong);
+        helper.succeed();
+    }
+
+    /** A stepper shows the first letter of what its tooltip calls it, in both languages; the pump's and the others' area steppers have their words beside them. */
+    @GameTest(template = EMPTY)
+    public static void everyStepperIsCalledWhatItsTooltipSays(GameTestHelper helper) {
+        Map<String, String> wrong = new LinkedHashMap<>();
+        int[] steppers = {0};
+        everyMachineWindow(helper, (name, menu) -> {
+            if (!(menu instanceof MultiblockControllerMenu<?> controller)) {
+                return;
+            }
+            for (Extent extent : controller.sliders()) {
+                String key = controller.stepperName(extent);
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    String called = language.getValue().getOrDefault(key, "");
+                    String letter = language.getValue().getOrDefault(key + ".letter", "?");
+                    steppers[0]++;
+                    if (!called.startsWith(letter)) {
+                        wrong.putIfAbsent(key + language.getKey(), name + ": \"" + letter + "\" is called \"" + called + "\" in " + language.getKey());
+                    }
+                }
+            }
+        });
+        none(wrong.values());
+        helper.assertTrue(steppers[0] > 20, "only " + steppers[0] + " steppers were read");
+        helper.succeed();
+    }
+
+    /** What a click has to hit in a machine's window is twelve pixels by twelve or more, a stepper's two halves each for itself. */
+    @GameTest(template = EMPTY)
+    public static void everyClickTargetIsAtLeastTwelve(GameTestHelper helper) {
+        Map<String, String> wrong = new LinkedHashMap<>();
+        int[] targets = {0};
+        everyMachineWindow(helper, (name, menu) -> {
+            List<MachineLayout.Box> hit = new ArrayList<>();
+            if (menu.redstoneButton() != null) {
+                hit.add(menu.redstoneButton());
+            }
+            if (menu.configButton() != null) {
+                hit.add(menu.configButton());
+            }
+            List<MachineLayout.Box> steppers = new ArrayList<>();
+            if (menu instanceof MultiblockControllerMenu<?> controller) {
+                hit.add(MachineLayout.PREVIEW_BUTTON);
+                for (Extent extent : controller.sliders()) {
+                    steppers.add(controller.stepperBox(extent));
+                }
+            }
+            if (menu instanceof AreaMachineMenu<?>) {
+                for (int index = 0; index < 6; index++) {
+                    steppers.add(AreaMachineMenu.stepperBox(index));
+                }
+            }
+            for (MachineLayout.Box stepper : steppers) {
+                hit.add(MachineLayout.stepHalf(stepper, false));
+                hit.add(MachineLayout.stepHalf(stepper, true));
+            }
+            for (MachineLayout.Box box : hit) {
+                targets[0]++;
+                if (box.width() < HIT || box.height() < HIT) {
+                    wrong.putIfAbsent(box.name(), name + ": " + box + " is hit in fewer than " + HIT + " by " + HIT);
+                }
+            }
+        });
+        none(wrong.values());
+        helper.assertTrue(targets[0] > 100, "only " + targets[0] + " targets were measured");
+        helper.succeed();
+    }
+
+    /** A number in a slot's corner is never wider than the slot, nor drawn so small that it is not read. */
+    @GameTest(template = EMPTY)
+    public static void everyCompactCountFitsItsSlot(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (long count = 1; count > 0 && count < 1_000_000_000_000L; count = count * 10 / 9 + 1) {
+            for (long shown : new long[] {count, Math.max(1, count - 1)}) {
+                String text = Numbers.compact(shown);
+                int width = TextWidth.width(text);
+                float scale = MachineLayout.countScale(width);
+                if (width * scale > 16.01F || scale < 0.6F) {
+                    wrong.add(shown + " is written \"" + text + "\", " + width + " wide, at " + scale);
+                }
+            }
+        }
+        none(wrong);
+        helper.succeed();
+    }
+}

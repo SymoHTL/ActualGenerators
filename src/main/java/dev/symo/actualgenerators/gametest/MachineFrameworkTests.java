@@ -2950,38 +2950,28 @@ public final class MachineFrameworkTests {
                 gearLines(gear.toStack(), language, failures, measured);
             }
 
-            PadWindowTests.LineCheck card = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                    DialogText.applyChrome(), failures, measured);
-            card.fitsAsWritten("the card's question", DialogText.applyTitle());
-            card.fitsAsWritten("the card's \"this pad\"", DialogText.applyThis());
-            card.fitsAsWritten("the card's \"touching pads\"", DialogText.applyFlood());
-            card.fitsAsWritten("the card's cancel", DialogText.applyCancel());
-            PadWindowTests.LineCheck overlay = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                    DialogText.overlayChrome(), failures, measured);
-            overlay.fitsAsWritten("the overlay's title", DialogText.overlayTitle());
-            for (int index = 0; index < DialogText.OVERLAY_SWITCHES.size(); index++) {
-                overlay.fitsAsWritten("the overlay's switch " + DialogText.OVERLAY_SWITCHES.get(index),
-                        DialogText.overlaySwitchWord(index));
-            }
-            overlay.fitsAsWritten("the overlay's done", DialogText.overlayDone());
-            PadWindowTests.LineCheck goal = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                    DialogText.rateChrome(), failures, measured);
-            for (String unit : DialogText.RATE_UNITS) {
-                goal.fitsAsWritten("the goal in " + unit, DialogText.rateTitle(unit));
-            }
-            goal.fitsAsWritten("the goal's find", DialogText.rateFind());
-            goal.fitsAsWritten("the goal's cancel", DialogText.rateCancel());
+            everyDialog((name, dialog, keys, more) -> {
+                PadWindowTests.LineCheck lines = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                        dialog.chrome(keys, more), failures, measured);
+                lines.fitsAsWritten(name + "'s title", dialog.titleLine());
+                for (DialogText.Key key : keys) {
+                    key.words().forEach(line -> lines.fitsAsWritten(name + "'s key " + key.box().name(), line));
+                }
+            });
         }
-        apart("the card's question", DialogText.applyChrome(), failures);
-        apart("the overlay's switches", DialogText.overlayChrome(), failures);
-        apart("the calculator's goal", DialogText.rateChrome(), failures);
-        // The smallest screen the game gives a window is 320 by 240.
-        if (DialogText.APPLY_WIDTH > 320 || DialogText.APPLY_HEIGHT > 240 || DialogText.OVERLAY_WIDTH > 320
-                || DialogText.OVERLAY_HEIGHT > 240) {
-            failures.putIfAbsent("dialog size", "a dialog is larger than the smallest screen: the card's "
-                    + DialogText.APPLY_WIDTH + " by " + DialogText.APPLY_HEIGHT + ", the overlay's " + DialogText.OVERLAY_WIDTH
-                    + " by " + DialogText.OVERLAY_HEIGHT);
-        }
+        everyDialog((name, dialog, keys, more) -> {
+            apart(name, dialog.chrome(keys, more), failures);
+            for (MachineLayout.Box box : dialog.chrome(keys, more)) {
+                if (!box.fitsInWindow(dialog.width() - 5, dialog.height() - 5)) {
+                    failures.putIfAbsent(name + " " + box.name(), name + ": " + box + " lies over the edge of a window of "
+                            + dialog.width() + " by " + dialog.height());
+                }
+            }
+            // The smallest screen the game gives a window is 320 by 240.
+            if (dialog.width() > 320 || dialog.height() > 240) {
+                failures.putIfAbsent(name, name + " is larger than the smallest screen: " + dialog.width() + " by " + dialog.height());
+            }
+        });
         // What the overlap test walks holds the boxes measured here.
         if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
             failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
@@ -3007,6 +2997,21 @@ public final class MachineFrameworkTests {
     private static PadWindowTests.LineCheck words(Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
                                                   int[] measured, MachineLayout.Box box) {
         return new PadWindowTests.LineCheck(language.getKey(), language.getValue(), List.of(box), failures, measured);
+    }
+
+    private interface DialogWalk {
+        void on(String name, DialogText.Dialog dialog, List<DialogText.Key> keys, MachineLayout.Box... more);
+    }
+
+    /** The small windows with nothing behind them on the server, the switches all off and all on. */
+    private static void everyDialog(DialogWalk walk) {
+        walk.on("the card's question", DialogText.APPLY, DialogText.applyKeys());
+        for (boolean on : new boolean[] {false, true}) {
+            walk.on("the overlay's switches, " + (on ? "on" : "off"), DialogText.OVERLAY, DialogText.overlayKeys(index -> on));
+        }
+        for (String unit : DialogText.RATE_UNITS) {
+            walk.on("the calculator's goal in " + unit, DialogText.rate(unit), DialogText.rateKeys(), DialogText.RATE_FIELD);
+        }
     }
 
     /** No two of the boxes share a pixel. */

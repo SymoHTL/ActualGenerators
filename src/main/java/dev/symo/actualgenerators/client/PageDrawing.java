@@ -88,7 +88,7 @@ public final class PageDrawing {
         if (page.tool() != null && Chrome.isOver(mouseX, mouseY, 0, 0, page.tool().icon())) {
             return List.of(page.tool().block().getName(), page.tool().need().copy().withStyle(ChatFormatting.GRAY));
         }
-        return stripStep(page, mouseX, mouseY) == 0 ? List.of() : List.of(stepHint());
+        return stripStep(page, mouseX, mouseY) == 0 ? List.of() : List.of(CalculatorPage.stepHint());
     }
 
     /** Which way a click here steps the page's box: one up, one down, or nought for no button. */
@@ -147,14 +147,7 @@ public final class PageDrawing {
         if (button == null) {
             return List.of();
         }
-        return switch (button.act()) {
-            case SIZE, UPGRADE -> List.of(stepHint());
-            case RATE -> calculator.boxesWanted() > 1
-                    ? List.of(Component.translatable("jei.actualgenerators.calculator.boxes.hint"),
-                            Component.translatable("jei.actualgenerators.calculator.set.hint").withStyle(ChatFormatting.GRAY))
-                    : List.of(Component.translatable("jei.actualgenerators.calculator.set.hint"));
-            case TAB, COIL, CHOICE -> List.of();
-        };
+        return CalculatorPage.hints(calculator, button);
     }
 
     private static CalculatorPage.@Nullable Button buttonAt(Calculator calculator, double mouseX, double mouseY) {
@@ -205,11 +198,6 @@ public final class PageDrawing {
     private static void button(GuiGraphics graphics, MachineLayout.Box box, int fill, double mouseX, double mouseY) {
         Chrome.box(graphics, 0, 0, box, Chrome.BUTTON_EDGE, fill, (int) Math.floor(mouseX), (int) Math.floor(mouseY));
     }
-
-    private static Component stepHint() {
-        return Component.translatable("jei.actualgenerators.step.hint").withStyle(ChatFormatting.GRAY);
-    }
-
     private static void clicked() {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }

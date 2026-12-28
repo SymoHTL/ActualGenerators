@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.DepotMenu;
 import dev.symo.actualgenerators.menu.DepotMenu.Cell;
 import dev.symo.actualgenerators.menu.DepotMenu.Take;
@@ -82,7 +83,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
                 graphics.renderItem(cell.stack(), x, y);
                 graphics.renderItemDecorations(font, cell.stack(), x, y, "");
                 if (cell.count() > 1) {
-                    Chrome.drawCount(graphics, Chrome.compactCount(cell.count()), x, y);
+                    Chrome.drawCount(graphics, Numbers.compact(cell.count()), x, y);
                 }
             }
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, slot)) {

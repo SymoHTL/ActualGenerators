@@ -617,6 +617,10 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.out_of_reach", "außer Reichweite");
         add("gui.actualgenerators.link.out_of_reach.tip", "Dieses Pad ist außerhalb der Reichweite des Netzwerks");
         add("gui.actualgenerators.link.overlay.center", "%s · Zentrum");
+        add("gui.actualgenerators.link.overlay.pads.hint", "Ein Rahmen und der Name des Netzwerks an jedem davon");
+        add("gui.actualgenerators.link.overlay.lines.hint", "Das Zentrum jedes Netzwerks und eine Linie zu jedem Pad");
+        add("gui.actualgenerators.link.overlay.sphere.hint", "Wie weit jedes Netzwerk von seinem Zentrum aus reicht");
+        add("gui.actualgenerators.link.overlay.through_walls.hint", "Pads, Zentren und Linien sind auch durch Blöcke zu sehen");
         add("gui.actualgenerators.link.overlay.lines", "Zentren und Linien");
         add("gui.actualgenerators.link.overlay.options", "Linkwerkzeug-Overlay");
         add("gui.actualgenerators.link.overlay.pads", "Pads und Injektoren");
@@ -1375,9 +1379,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.upgrade.full", "Diese Maschine hält schon alle, die sie zählt");
         add("item.actualgenerators.upgrade.install_hint", "Geduckt an einer Maschine benutzen, um es einzubauen");
         add("item.actualgenerators.upgrade.installed", "%s eingebaut -- jetzt %s / %s");
-        add("item.actualgenerators.upgrade.overclock", "Lässt eine arbeitende Maschine über ihr Tempolimit steigen. Der Stromverbrauch steigt überlinear.");
+        add("item.actualgenerators.upgrade.overclock", "Lässt eine arbeitende Maschine über ihr Tempolimit steigen. Jedes weitere kostet mehr Strom als das vorige.");
         add("item.actualgenerators.upgrade.refused", "Diese Maschine kann mit diesem Upgrade nichts anfangen");
-        add("item.actualgenerators.upgrade.speed", "Lässt eine Maschine schneller laufen, bis zu ihrem Limit. Der Stromverbrauch steigt überlinear.");
+        add("item.actualgenerators.upgrade.speed", "Lässt eine Maschine schneller laufen, bis zu ihrem Limit. Jedes weitere kostet mehr Strom als das vorige.");
         add("item.actualgenerators.upgrade.stack", "Verarbeitet mehr Items je Arbeitsgang statt öfter. Der Stromverbrauch steigt linear — der effiziente Weg zu skalieren.");
         add("item.actualgenerators.wrench", "Schraubenschlüssel");
         add("itemGroup.actualgenerators.main", "Actual Generators");
@@ -1470,6 +1474,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.share.2", "des Erzes");
         add("jei.actualgenerators.calculator.a_minute", "%s pro Minute");
         add("jei.actualgenerators.calculator.set.hint", "Rate eingeben, die kleinste Box dafür finden");
+        add("jei.actualgenerators.calculator.tab.blocks.hint", "Woraus sie gebaut ist");
+        add("jei.actualgenerators.calculator.tab.output.hint", "Was sie in dieser Größe mit diesen Upgrades braucht und macht");
+        add("jei.actualgenerators.calculator.coil.hint", "Die Spulen, mit denen sie gebaut ist");
+        add("jei.actualgenerators.calculator.choice.before.hint", "Zeigt das vorige");
+        add("jei.actualgenerators.calculator.choice.next.hint", "Zeigt das nächste");
         add("jei.actualgenerators.calculator.boxes.hint", "Die größte Box schafft das Ziel nicht allein");
         add("jei.actualgenerators.calculator.rate.items", "Items pro Minute");
         add("jei.actualgenerators.calculator.rate.fluid", "Millibucket pro Minute");

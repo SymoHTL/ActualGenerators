@@ -573,7 +573,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 100.0F);
         graphics.renderItem(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
-        Chrome.drawCount(graphics, Chrome.compactCount(stack.getCount()), slot.x, slot.y);
+        Chrome.drawCount(graphics, Numbers.compact(stack.getCount()), slot.x, slot.y);
         graphics.pose().popPose();
     }
 

@@ -19,7 +19,6 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -129,11 +128,6 @@ final class Chrome {
     /** The dark hollow a gauge or a bar fills, with its edge a pixel wider all round. */
     static void well(GuiGraphics graphics, int left, int top, MachineLayout.Box fill) {
         Paint.well(graphics, left + fill.x() - 1, top + fill.y() - 1, fill.width() + 2, fill.height() + 2);
-    }
-
-    /** A vanilla button in its box. */
-    static Button placed(int left, int top, Button.Builder button, MachineLayout.Box box) {
-        return button.bounds(left + box.x(), top + box.y(), box.width(), box.height()).build();
     }
 
     /** A buffer's charge, filled from the bottom; nothing for what holds none. */
@@ -578,29 +572,12 @@ final class Chrome {
     /** A count in the corner of a slot, smaller where it would run out of it. */
     static void drawCount(GuiGraphics graphics, String text, int x, int y) {
         Font font = Minecraft.getInstance().font;
-        float scale = Math.min(1, 16F / font.width(text));
+        float scale = MachineLayout.countScale(font.width(text));
         graphics.pose().pushPose();
         graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
         graphics.pose().scale(scale, scale, 1);
         graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
         graphics.pose().popPose();
-    }
-
-    /** A slot count past three digits, written short so it stays inside the slot: "1.2k", "16k". */
-    static String compactCount(long count) {
-        if (count >= 1_000_000) {
-            // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
-            long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
-            long tenths = count / (unit / 10);
-            return (tenths < 100 ? Numbers.tenths(tenths) : Numbers.grouped(count / unit)) + (unit == 1_000_000 ? "M" : "G");
-        }
-        if (count < 1000) {
-            return Numbers.grouped(count);
-        }
-        if (count < 10_000) {
-            return Numbers.tenths(count / 100) + "k";
-        }
-        return Numbers.grouped(count / 1000) + "k";
     }
 
     static int dim(int colour) {

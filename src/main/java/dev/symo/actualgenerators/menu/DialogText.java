@@ -1,131 +1,140 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.logistics.AmountExpression;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
+import java.util.function.IntPredicate;
 
 /**
- * The three windows made of the game's own buttons: the config card's question, the Linking
- * Tool's overlay switches and the calculator's goal. None has a menu, so their boxes and words are here, measured from
- * the dialog's top left corner, and the screens place their buttons and their title by them. The
- * game scrolls a button's word when it is wider than the button less four pixels; a line here
- * is held to fitting whole ({@code MachineFrameworkTests.everyWordAWindowPlacesIsALineInItsBox}),
- * so no button of ours scrolls.
+ * The three small windows with nothing behind them on the server: the config card's question, the Linking Tool's
+ * overlay switches and the calculator's goal. Where their keys stand and what those say is here, measured from the
+ * window's top left corner, and {@code client/DialogScreen} draws them. Gate
+ * {@code MachineFrameworkTests.everyWordAWindowPlacesIsALineInItsBox}.
  */
 public final class DialogText {
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int PITCH = 24;
+    private static final int EDGE = 6;
+    private static final int GAP = 3;
+    private static final int KEY_HEIGHT = 18;
+    private static final int PITCH = KEY_HEIGHT + GAP;
+    private static final int FIRST_Y = 24;
 
     private DialogText() {
     }
 
-    private static Line title(MachineLayout.Box box, String key) {
-        return PadWindowText.aligned(box, Align.CENTRE, 0, Tone.LIGHT, Component.translatable(key));
+    /** A window: how large it is and what stands in its header. */
+    public record Dialog(int width, int height, Component title) {
+        /** The picture of the thing it belongs to, or the key that leads back. */
+        public MachineLayout.Box firstPlace() {
+            return MachineLayout.HEADER_PICTURE;
+        }
+
+        public Line titleLine() {
+            return PadWindowText.line(new MachineLayout.Box("title", WindowText.TITLE.x(), WindowText.TITLE.y(),
+                    width - WindowText.TITLE.x() - EDGE, WindowText.TITLE.height()), Tone.TEXT, title);
+        }
+
+        /** Every box in it, for the test that lays them over each other. */
+        public List<MachineLayout.Box> chrome(List<Key> keys, MachineLayout.Box... more) {
+            List<MachineLayout.Box> boxes = new ArrayList<>(List.of(firstPlace(), titleLine().box()));
+            keys.forEach(key -> boxes.add(key.box()));
+            boxes.addAll(List.of(more));
+            return boxes;
+        }
+    }
+
+    /** A key: its look, its words, and what the mouse is told on it when the words leave something out. */
+    public record Key(MachineLayout.Box box, WindowColours.Look look, List<Line> words, @Nullable Component hint) {
+        private static Key of(MachineLayout.Box box, int fill, Component word) {
+            return new Key(box, WindowColours.Look.plain(fill), List.of(PadWindowText.onButton(box, Tone.LIGHT, word)), null);
+        }
+    }
+
+    /** One above the other from the header down, as wide as the window lets them be. */
+    private static MachineLayout.Box row(String name, int index, int width) {
+        return new MachineLayout.Box(name, EDGE, FIRST_Y + PITCH * index, width - EDGE * 2, KEY_HEIGHT);
+    }
+
+    /** How high a window with that many rows is. */
+    private static int height(int rows) {
+        return FIRST_Y + PITCH * rows - GAP + EDGE;
     }
 
     // ------------------------------------------------------------------ the config card's question
 
     /**
+     * As wide as its longest word needs: at 220 "This pad and every touching pad on the same face" was 257 pixels on a
+     * button with room for 216. The dialog stands alone on the screen, so it is the button that grew, not the sentence
+     * that the guide quotes that shrank.
      */
-    public static final int APPLY_WIDTH = 264;
-    public static final MachineLayout.Box APPLY_TITLE = new MachineLayout.Box("title", 0, 0, APPLY_WIDTH, 9);
-    public static final MachineLayout.Box APPLY_THIS = new MachineLayout.Box("this pad", 0, 20, APPLY_WIDTH, BUTTON_HEIGHT);
-    public static final MachineLayout.Box APPLY_FLOOD =
-            new MachineLayout.Box("touching pads", 0, 20 + PITCH, APPLY_WIDTH, BUTTON_HEIGHT);
-    public static final MachineLayout.Box APPLY_CANCEL =
-            new MachineLayout.Box("cancel", 0, 20 + PITCH * 2 + 6, APPLY_WIDTH, BUTTON_HEIGHT);
-    public static final int APPLY_HEIGHT = APPLY_CANCEL.y() + BUTTON_HEIGHT;
+    public static final Dialog APPLY = new Dialog(276, height(3), Component.translatable("gui.actualgenerators.card.apply.title"));
+    public static final int APPLY_THIS = 0;
+    public static final int APPLY_FLOOD = 1;
 
-    public static List<MachineLayout.Box> applyChrome() {
-        return List.of(APPLY_TITLE, APPLY_THIS, APPLY_FLOOD, APPLY_CANCEL);
-    }
-
-    public static Line applyTitle() {
-        return title(APPLY_TITLE, "gui.actualgenerators.card.apply.title");
-    }
-
-    public static Line applyThis() {
-        return PadWindowText.onButton(APPLY_THIS, Tone.LIGHT, Component.translatable("gui.actualgenerators.card.apply.this"));
-    }
-
-    public static Line applyFlood() {
-        return PadWindowText.onButton(APPLY_FLOOD, Tone.LIGHT, Component.translatable("gui.actualgenerators.card.apply.flood"));
-    }
-
-    public static Line applyCancel() {
-        return PadWindowText.onButton(APPLY_CANCEL, Tone.LIGHT, CommonComponents.GUI_CANCEL);
+    /** This pad, every touching one, and the way out, in that order. */
+    public static List<Key> applyKeys() {
+        return List.of(
+                Key.of(row("this pad", APPLY_THIS, APPLY.width()), WindowColours.ACCENT, Component.translatable("gui.actualgenerators.card.apply.this")),
+                Key.of(row("touching pads", APPLY_FLOOD, APPLY.width()), WindowColours.ACCENT, Component.translatable("gui.actualgenerators.card.apply.flood")),
+                Key.of(row("cancel", 2, APPLY.width()), WindowColours.KEY, CommonComponents.GUI_CANCEL));
     }
 
     // ------------------------------------------------------------------ the overlay's switches
 
-    public static final int OVERLAY_WIDTH = 150;
     /** The switches in the order they stand; each is a key under {@code gui.actualgenerators.link.overlay.}. */
     public static final List<String> OVERLAY_SWITCHES = List.of("pads", "lines", "sphere", "through_walls");
-    public static final MachineLayout.Box OVERLAY_TITLE = new MachineLayout.Box("title", 0, 0, OVERLAY_WIDTH, 9);
-    public static final MachineLayout.Box OVERLAY_DONE = new MachineLayout.Box("done", 0,
-            18 + PITCH * OVERLAY_SWITCHES.size() + 6, OVERLAY_WIDTH, BUTTON_HEIGHT);
-    public static final int OVERLAY_HEIGHT = OVERLAY_DONE.y() + BUTTON_HEIGHT;
+    public static final Dialog OVERLAY = new Dialog(MachineLayout.WIDTH, height(OVERLAY_SWITCHES.size()),
+            Component.translatable("gui.actualgenerators.link.overlay.options"));
 
-    public static MachineLayout.Box overlaySwitch(int index) {
-        return new MachineLayout.Box("switch " + OVERLAY_SWITCHES.get(index), 0, 18 + PITCH * index, OVERLAY_WIDTH, BUTTON_HEIGHT);
-    }
-
-    public static List<MachineLayout.Box> overlayChrome() {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(OVERLAY_TITLE, OVERLAY_DONE));
+    /** @param on whether the switch at a place in {@link #OVERLAY_SWITCHES} is on */
+    public static List<Key> overlayKeys(IntPredicate on) {
+        List<Key> keys = new ArrayList<>();
         for (int index = 0; index < OVERLAY_SWITCHES.size(); index++) {
-            boxes.add(overlaySwitch(index));
+            String name = OVERLAY_SWITCHES.get(index);
+            MachineLayout.Box box = row("switch " + name, index, OVERLAY.width());
+            int y = (box.height() - 8) / 2 + 1;
+            keys.add(new Key(box, WindowColours.Look.switched(on.test(index)), List.of(
+                    PadWindowText.line(PadWindowText.part(box, "switch " + name + " name", 6, y, box.width() - 40, 8), Tone.LIGHT,
+                            Component.translatable("gui.actualgenerators.link.overlay." + name)),
+                    PadWindowText.aligned(PadWindowText.part(box, "switch " + name + " state", box.width() - 32, y, 26, 8), Align.RIGHT, 0, Tone.LIGHT,
+                            on.test(index) ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF)),
+                    Component.translatable("gui.actualgenerators.link.overlay." + name + ".hint")));
         }
-        return boxes;
-    }
-
-    public static Line overlayTitle() {
-        return title(OVERLAY_TITLE, "gui.actualgenerators.link.overlay.options");
-    }
-
-    /** What a switch is called; the game writes "name: ON" or "name: OFF" on its button. */
-    public static Component overlayCaption(int index) {
-        return Component.translatable("gui.actualgenerators.link.overlay." + OVERLAY_SWITCHES.get(index));
-    }
-
-    public static Line overlayDone() {
-        return PadWindowText.onButton(OVERLAY_DONE, Tone.LIGHT, CommonComponents.GUI_DONE);
-    }
-
-    /** A switch's button at its longer word, the way the game composes it. */
-    public static Line overlaySwitchWord(int index) {
-        return PadWindowText.onButton(overlaySwitch(index), Tone.LIGHT,
-                Component.empty().append(overlayCaption(index)).append(": OFF"));
+        return keys;
     }
 
     // ------------------------------------------------------------------ the calculator's goal
 
-    public static final int RATE_WIDTH = 150;
-    public static final MachineLayout.Box RATE_TITLE = new MachineLayout.Box("title", 0, 0, RATE_WIDTH, 9);
-    public static final MachineLayout.Box RATE_FIELD = new MachineLayout.Box("the rate", 0, 16, RATE_WIDTH, BUTTON_HEIGHT);
-    public static final MachineLayout.Box RATE_FIND = new MachineLayout.Box("find", 0, 16 + PITCH, 74, BUTTON_HEIGHT);
-    public static final MachineLayout.Box RATE_CANCEL = new MachineLayout.Box("cancel", 76, 16 + PITCH, 74, BUTTON_HEIGHT);
-    public static final int RATE_HEIGHT = RATE_CANCEL.y() + BUTTON_HEIGHT;
     /** What a goal is counted in, each a key under {@code jei.actualgenerators.calculator.rate.}. */
     public static final List<String> RATE_UNITS = List.of("items", "fluid", "energy");
+    public static final MachineLayout.Box RATE_FIELD = row("the rate", 0, MachineLayout.WIDTH);
+    /** What the field takes. */
+    public static final WhatFits RATE_FITS = WhatFits.NUMBER;
 
-    public static List<MachineLayout.Box> rateChrome() {
-        return List.of(RATE_TITLE, RATE_FIELD, RATE_FIND, RATE_CANCEL);
+    public static Dialog rate(String unit) {
+        return new Dialog(MachineLayout.WIDTH, height(2), Component.translatable("jei.actualgenerators.calculator.rate." + unit));
     }
 
-    public static Line rateTitle(String unit) {
-        return title(RATE_TITLE, "jei.actualgenerators.calculator.rate." + unit);
+    public static String rateUnit(TransferKind kind) {
+        return kind == TransferKind.ENERGY ? "energy" : kind == TransferKind.FLUID ? "fluid" : "items";
     }
 
-    public static Line rateFind() {
-        return PadWindowText.onButton(RATE_FIND, Tone.LIGHT, Component.translatable("jei.actualgenerators.calculator.find"));
+    /** The one key: the way out is the header's, back to the recipe. */
+    public static List<Key> rateKeys() {
+        return List.of(Key.of(row("find", 1, MachineLayout.WIDTH), WindowColours.ACCENT, Component.translatable("jei.actualgenerators.calculator.find")));
     }
 
-    public static Line rateCancel() {
-        return PadWindowText.onButton(RATE_CANCEL, Tone.LIGHT, CommonComponents.GUI_CANCEL);
+    /** The rate a text asks for; none when it is no number or not above nothing. */
+    public static OptionalLong goal(String typed, TransferKind kind) {
+        OptionalLong rate = AmountExpression.parse(typed, kind);
+        return rate.isPresent() && rate.getAsLong() > 0 ? rate : OptionalLong.empty();
     }
 }

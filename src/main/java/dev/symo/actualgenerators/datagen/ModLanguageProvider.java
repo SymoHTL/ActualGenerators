@@ -126,8 +126,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModItems.NETHERITE_TIER_UPGRADE.get(), "Netherite Tier Upgrade");
         add(ModItems.ULTIMATE_TIER_UPGRADE.get(), "Ultimate Tier Upgrade");
         add("item.actualgenerators.upgrade.energy", "Raises a machine's FE buffer and its transfer rate.");
-        add("item.actualgenerators.upgrade.speed", "Runs a machine faster, up to its ceiling. Power cost rises superlinearly.");
-        add("item.actualgenerators.upgrade.overclock", "Lets a working machine ramp past its speed ceiling. Power cost rises superlinearly.");
+        add("item.actualgenerators.upgrade.speed", "Runs a machine faster, up to its ceiling. Each one costs more power than the last.");
+        add("item.actualgenerators.upgrade.overclock", "Lets a working machine ramp past its speed ceiling. Each one costs more power than the last.");
         add("item.actualgenerators.upgrade.stack", "Processes more items per operation instead of more often. Power cost rises linearly \u2014 the efficient way to scale.");
         add("item.actualgenerators.upgrade.install_hint", "Crouch and use on a machine to slot it in");
         add("item.actualgenerators.upgrade.installed", "Installed %s -- now %s / %s");
@@ -716,6 +716,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.share.2", "of the ore");
         add("jei.actualgenerators.calculator.a_minute", "%s a minute");
         add("jei.actualgenerators.calculator.set.hint", "Type a rate and get the smallest box that reaches it");
+        add("jei.actualgenerators.calculator.tab.blocks.hint", "What it is built from");
+        add("jei.actualgenerators.calculator.tab.output.hint", "What it takes and makes at this size with these upgrades");
+        add("jei.actualgenerators.calculator.coil.hint", "The coils it is built with");
+        add("jei.actualgenerators.calculator.choice.before.hint", "Shows the one before");
+        add("jei.actualgenerators.calculator.choice.next.hint", "Shows the next one");
         add("jei.actualgenerators.calculator.boxes.hint", "The largest box does not reach the goal alone");
         add("jei.actualgenerators.calculator.rate.items", "Items a minute");
         add("jei.actualgenerators.calculator.rate.fluid", "Millibuckets a minute");
@@ -1023,6 +1028,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.overlay.center", "%s \u00b7 centre");
         add("gui.actualgenerators.link.overlay.options", "Linking Tool overlay");
         add("gui.actualgenerators.link.overlay.pads", "Pads and injectors");
+        add("gui.actualgenerators.link.overlay.pads.hint", "A box and the network's name on each of them");
+        add("gui.actualgenerators.link.overlay.lines.hint", "Each network's centre and a line from it to every pad");
+        add("gui.actualgenerators.link.overlay.sphere.hint", "How far each network reaches from its centre");
+        add("gui.actualgenerators.link.overlay.through_walls.hint", "Pads, centres and lines are drawn through blocks too");
         add("gui.actualgenerators.link.overlay.lines", "Centres and lines");
         add("gui.actualgenerators.link.overlay.sphere", "Reach spheres");
         add("gui.actualgenerators.link.overlay.through_walls", "Through walls");

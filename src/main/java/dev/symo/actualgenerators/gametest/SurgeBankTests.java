@@ -9,7 +9,9 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -103,6 +105,45 @@ public final class SurgeBankTests {
                             "a bank nothing reached leaked %,d FE and showed a figure other than nought on %d ticks: "
                                     + "the leak has its own line in the window, the FE/t figure is what passes",
                             leaked, leaking[0]));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What a store held when it was loaded, or brought along on its own item, did not pass on the tick it came: the first
+     * FE after a load showed as the whole charge of a bank on that tick.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aChargeThatWasThereIsNoFePassing(GameTestHelper helper) {
+        helper.setBlock(BANK, ModBlocks.SURGE_BANK.get());
+        SurgeBankBlockEntity bank = bank(helper);
+        bank.energyStorage().setEnergy(bank.energyStorage().capacity() / 2);
+        BlockPos beside = BANK.above();
+        helper.setBlock(beside, ModBlocks.FLUX_VAULT.get());
+        if (!(helper.getBlockEntity(beside) instanceof FluxVaultBlockEntity vault)) {
+            throw new GameTestAssertException("the rig: no Flux Vault at " + beside);
+        }
+        ItemStack item = ModBlocks.FLUX_VAULT.toStack();
+        item.set(ModDataComponents.ENERGY.get(), 5_000_000L);
+        List<String> wrong = new ArrayList<>();
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> Saves.reload(helper, BANK))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    // After the tick's block entities, so what passes now is what is shown now.
+                    SurgeBankBlockEntity loaded = bank(helper);
+                    helper.assertTrue(loaded != bank && loaded.energyStorage().stored() > 100, "the rig: the bank was loaded with its charge");
+                    shows(wrong, loaded, 0, "just loaded");
+                    loaded.energyStorage().receiveEnergy(100, false);
+                    shows(wrong, loaded, 100, "loaded with half its charge and given 100 FE");
+                    vault.applyComponentsFromItemStack(item);
+                    helper.assertTrue(vault.energyStorage().stored() == 5_000_000L, "the rig: the vault has the charge of its item, not "
+                            + vault.energyStorage().stored());
+                    if (vault.displayedEnergyRate() != 0) {
+                        wrong.add("a Flux Vault laid with 5,000,000 FE in its item shows " + vault.displayedEnergyRate() + " FE/t");
+                    }
+                    helper.assertTrue(wrong.isEmpty(), "a charge that was there counts as FE passing: " + wrong);
                 })
                 .thenSucceed();
     }

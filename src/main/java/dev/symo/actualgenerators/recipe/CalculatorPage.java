@@ -16,7 +16,9 @@ import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.Calculator.Tab;
 import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 
@@ -41,6 +43,25 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         public Line line() {
             return onButton(box, label);
         }
+    }
+
+    /** What the mouse is told on a button. */
+    public static List<Component> hints(Calculator calculator, Button button) {
+        return switch (button.act()) {
+            case SIZE, UPGRADE -> List.of(stepHint());
+            case TAB -> List.of(hint(button.index() == Tab.BLOCKS.ordinal() ? "tab.blocks" : "tab.output"));
+            case COIL -> List.of(hint("coil"));
+            case CHOICE -> List.of(hint(button.by() < 0 ? "choice.before" : "choice.next"));
+            case RATE -> calculator.boxesWanted() > 1 ? List.of(hint("boxes"), hint("set").withStyle(ChatFormatting.GRAY)) : List.of(hint("set"));
+        };
+    }
+
+    private static MutableComponent hint(String key) {
+        return Component.translatable("jei.actualgenerators.calculator." + key + ".hint");
+    }
+
+    public static Component stepHint() {
+        return Component.translatable("jei.actualgenerators.step.hint").withStyle(ChatFormatting.GRAY);
     }
 
     private static Line onButton(Box box, Component label) {

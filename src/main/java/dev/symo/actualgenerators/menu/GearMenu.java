@@ -383,10 +383,13 @@ public class GearMenu extends HeldItemMenu {
         Component opens = open ? Component.empty() : metal(GearModules.opensAt(gear, slot));
         List<Component> tip = slotTip(stack, slot);
         if (module == null) {
-            said.add(new Said(PadWindowText.line(panelLine(place, 0), PadWindowText.Tone.MUTED, tr(open ? "module.free" : "module.opens_with")), tip));
-            if (!open) {
-                said.add(new Said(PadWindowText.line(panelLine(place, 1), PadWindowText.Tone.MUTED, opens), tip));
+            if (open) {
+                // One word stands beside the middle of its slot.
+                said.add(new Said(PadWindowText.line(panelLine(place, 1), PadWindowText.Tone.MUTED, tr("module.free")), tip));
+                return;
             }
+            said.add(new Said(PadWindowText.line(panelLine(place, 0), PadWindowText.Tone.MUTED, tr("module.opens_with")), tip));
+            said.add(new Said(PadWindowText.line(panelLine(place, 1), PadWindowText.Tone.MUTED, opens), tip));
             return;
         }
         boolean works = GearModules.isOn(stack, module);

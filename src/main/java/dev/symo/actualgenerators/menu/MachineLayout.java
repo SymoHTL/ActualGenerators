@@ -83,7 +83,6 @@ public final class MachineLayout {
         return ROW_Y + index * PITCH;
     }
 
-    /** The line a window's name stands on, and the block's own picture at its start. */
     /** The header of a window as wide as a pad's, which has keys in it, and the first place in it: the picture of the window, or the key that leads back. */
     public static final int WIDE_HEADER_HEIGHT = 19;
     public static final Box WIDE_HEADER_PICTURE = new Box("header picture", 6, 4, 16, 16);
@@ -287,7 +286,6 @@ public final class MachineLayout {
         return TANK_FILL.grow(1);
     }
 
-    /** The frame a slot draws, which is one pixel bigger than the 16x16 slot on every side. */
     /** The room an arrow of a stepper takes at its end: down at the left, up at the right, the number between them. */
     public static final int STEP_ARROW = 8;
 
@@ -304,6 +302,12 @@ public final class MachineLayout {
                 stepper.width() - 2 * STEP_ARROW, 8);
     }
 
+    /** How much smaller a number in a slot's corner is drawn: as wide as the slot at the most. */
+    public static float countScale(int textWidth) {
+        return Math.min(1, 16F / textWidth);
+    }
+
+    /** The frame a slot draws, which is one pixel bigger than the 16x16 slot on every side. */
     public static Box slotFrame(String name, int x, int y) {
         return new Box(name, x - 1, y - 1, 18, 18);
     }

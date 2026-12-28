@@ -344,8 +344,9 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         super.applyImplicitComponents(input);
         long held = input.getOrDefault(ModDataComponents.ENERGY.get(), 0L);
         if (held > 0) {
-            energy.bring(held);
+            // First: what the item brought is no FE passing.
             countedEnergy = held;
+            energy.bring(held);
         }
     }
 

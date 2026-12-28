@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
@@ -535,6 +536,18 @@ public final class PadPressTests {
                     if (FilterTermsLayout.typed(placed.term(), example, entry, things) == null) {
                         wrong.add(placed.term() + " of " + entry.kind() + " does not take \"" + example + "\"");
                     }
+                }
+            }
+        }
+        for (TransferKind kind : TransferKind.values()) {
+            for (String example : DialogText.RATE_FITS.examples()) {
+                if (DialogText.goal(example, kind).isEmpty()) {
+                    wrong.add("the calculator's goal in " + kind + " does not take \"" + example + "\"");
+                }
+            }
+            for (String refused : List.of("", "0", "-4", "many")) {
+                if (DialogText.goal(refused, kind).isPresent()) {
+                    wrong.add("the calculator's goal in " + kind + " takes \"" + refused + "\"");
                 }
             }
         }

@@ -116,6 +116,23 @@ public final class Numbers {
         return text.append(units[letter]).toString();
     }
 
+    /** A slot count past three digits, written short so it stays inside the slot: "1.2k", "16k". */
+    public static String compact(long count) {
+        if (count >= 1_000_000) {
+            // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
+            long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
+            long tenths = count / (unit / 10);
+            return (tenths < 100 ? tenths(tenths) : grouped(count / unit)) + (unit == 1_000_000 ? "M" : "G");
+        }
+        if (count < 1000) {
+            return grouped(count);
+        }
+        if (count < 10_000) {
+            return tenths(count / 100) + "k";
+        }
+        return grouped(count / 1000) + "k";
+    }
+
     /** A factor as a player reads it: "2" rather than "2.0", "1.5" and "2.25" as they are. */
     public static String multiplier(double value) {
         return trimmed(value, 2);
