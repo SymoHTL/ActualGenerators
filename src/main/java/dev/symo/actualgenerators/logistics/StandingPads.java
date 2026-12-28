@@ -64,6 +64,9 @@ public final class StandingPads {
     /** Channels and kinds a block pushes into: a receiver there waits for a machine and not for a pad that sends. */
     private BitSet pushed = new BitSet();
     private BitSet pushedNow = new BitSet();
+    /** The longest wait between two sends into each channel and kind: whoever receives there is idle for as long. */
+    private int[] slowest = new int[PadFace.CHANNELS * TransferKind.all().length];
+    private int[] slowestNow = slowest.clone();
     private boolean walked;
 
     private @Nullable List<Standing> standing;
@@ -91,13 +94,14 @@ public final class StandingPads {
             next = 0;
             found = new ArrayList<>();
             pushedNow = new BitSet();
+            slowestNow = new int[slowest.length];
         }
         slotsLooked = 0;
-        boolean flat = manager.power(network) <= 0;
+        long power = manager.power(network);
         int to = Math.min(round.size(), next + PADS_A_LOOK);
         while (next < to && slotsLooked < SLOTS_A_LOOK) {
             PadRef ref = round.get(next++);
-            Why why = why(manager.loadedPad(ref), ledger, flat);
+            Why why = why(manager.loadedPad(ref), ledger, power);
             if (why != null) {
                 found.add(new Standing(ref, why));
             }
@@ -105,13 +109,15 @@ public final class StandingPads {
         if (next >= round.size()) {
             found.sort(Comparator.comparing(Standing::why));
             pushed = pushedNow;
-            // The first walk knows of no pushes yet, so what it says of a receiver could be wrong.
-            standing = walked ? found : null;
+            slowest = slowestNow;
+            // The first walk knows of no pushes yet, so what it says of a receiver could be wrong. And that no
+            // pad stands still says nothing before one could have done so for long enough.
+            standing = walked && (!found.isEmpty() || time - ledger.began() >= STILL_AFTER) ? found : null;
             walked = true;
         }
     }
 
-    private @Nullable Why why(@Nullable PadFace pad, NetworkLedger ledger, boolean flat) {
+    private @Nullable Why why(@Nullable PadFace pad, NetworkLedger ledger, long power) {
         if (pad == null) {
             return Why.UNLOADED;
         }
@@ -124,7 +130,10 @@ public final class StandingPads {
                 PadChannel link = pad.link(channel, kind);
                 if (link.participates()) {
                     links.add(link);
-                    wait = Math.max(wait, link.delayTicks());
+                    wait = Math.max(wait, Math.max(link.delayTicks(), link.insertEnabled() ? slowest[at(link)] : 0));
+                    if (link.extractEnabled()) {
+                        slowestNow[at(link)] = Math.max(slowestNow[at(link)], link.delayTicks());
+                    }
                     if (link.pushEnabled()) {
                         pushedNow.set(at(link));
                     }
@@ -141,6 +150,9 @@ public final class StandingPads {
         if (pad.paused()) {
             return Why.PAUSED;
         }
+        if (!pad.hostIsThere()) {
+            return Why.UNLOADED;
+        }
         SystemStore system = pad.targetSystem();
         if (system != null && !system.on()) {
             return Why.SYSTEM_OFF;
@@ -150,13 +162,13 @@ public final class StandingPads {
         }
         Why worst = null;
         for (PadChannel link : links) {
-            Why why = why(pad, link, flat);
+            Why why = why(pad, link, power);
             worst = worst == null || why.compareTo(worst) < 0 ? why : worst;
         }
         return worst;
     }
 
-    private Why why(PadFace pad, PadChannel link, boolean flat) {
+    private Why why(PadFace pad, PadChannel link, long power) {
         TransferKind kind = link.kind();
         if (!manager.channelCarries(network, link.index(), kind)) {
             return Why.NOT_CARRIED;
@@ -175,7 +187,7 @@ public final class StandingPads {
         if (!link.extractEnabled()) {
             return Why.WAITING;
         }
-        if (flat && kind != TransferKind.ENERGY) {
+        if (!LinkTransfer.pays(kind, power)) {
             return Why.NO_POWER;
         }
         Boolean something = hasSomething(pad, link);

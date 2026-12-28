@@ -105,6 +105,10 @@ public class LinkingToolItem extends Item {
             }
             return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
         }
+        if (hand == InteractionHand.OFF_HAND) {
+            // The other hand's tool comes along on every click into the air that the first hand has no use for.
+            return super.use(level, player, hand);
+        }
         if (getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE).getType() != HitResult.Type.MISS) {
             // A click on a block that does nothing with it: nobody asked for a window.
             return super.use(level, player, hand);

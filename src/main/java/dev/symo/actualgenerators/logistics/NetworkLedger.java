@@ -21,8 +21,8 @@ import java.util.function.ToLongFunction;
  * Every send and every push writes here what really arrived, once; a simulated one is not handed a ledger.
  *
  * <p>FE that a pad brings to one of the network's own injectors stays in the network: it came in and did
- * not leave. What the injectors pay for the sends does. So what came in less what went out is always what
- * the injectors hold more than before.
+ * not leave. What the injectors pay for the sends does, and what a block beside one takes out of it. So what
+ * came in less what went out is always what the injectors hold more than before.
  */
 public final class NetworkLedger extends Ledger {
     /** {@link #busiest}'s channel for the whole network. */
@@ -34,9 +34,12 @@ public final class NetworkLedger extends Ledger {
     public record Moved(FilterContents.Entry what, long amount) {
     }
 
-    /** While FE goes from pad to pad: what of it one of our own injectors took. */
+    /** While FE goes from pad to pad: what of it one of our own injectors took, and what of it one of them gave. */
     private boolean carryingEnergy;
     private long intoInjectors;
+    private long outOfInjectors;
+    /** The one that gives: what it takes back is what the receiver did not want after all. */
+    private @Nullable EnergyInjectorBlockEntity giver;
 
     NetworkLedger(long time) {
         super(time);
@@ -73,10 +76,12 @@ public final class NetworkLedger extends Ledger {
         }
     }
 
-    /** From here to {@link #energySent} what an injector of ours takes in came from a pad. */
+    /** From here to {@link #energySent} what an injector of ours takes in came from a pad, and what one loses went into a pad. */
     void energyLeaves() {
         carryingEnergy = true;
         intoInjectors = 0;
+        outOfInjectors = 0;
+        giver = null;
     }
 
     void energyTaken(PadFace receiver, long amount) {
@@ -98,24 +103,34 @@ public final class NetworkLedger extends Ledger {
         if (amount > 0) {
             PadFace pad = sender.pad();
             worked(pad, TransferKind.ENERGY, amount);
-            Book<Subject.Place> book = book(Subject.ENERGY_IN);
-            pad.fed = line(book, pad.fed, pad);
-            book.addTo(pad.fed, sender.index(), amount);
+            long in = amount - outOfInjectors;
+            if (in > 0) {
+                Book<Subject.Place> book = book(Subject.ENERGY_IN);
+                pad.fed = line(book, pad.fed, pad);
+                book.addTo(pad.fed, sender.index(), in);
+            }
         }
     }
 
     /** An injector took FE in: from a cable or a machine beside it, unless a pad of ours just brought it. */
     void injectorFed(EnergyInjectorBlockEntity injector, long amount) {
-        if (carryingEnergy) {
+        if (carryingEnergy && injector == giver) {
+            outOfInjectors -= amount;
+        } else if (carryingEnergy) {
             intoInjectors += amount;
         } else {
             injector.fed = book(Subject.ENERGY_IN).add(injector.fed, Subject.Place.of(injector.globalPos()), -1, amount);
         }
     }
 
-    /** An injector paid for a send. */
-    void injectorPaid(EnergyInjectorBlockEntity injector, long amount) {
-        injector.spent = book(Subject.ENERGY_OUT).add(injector.spent, Subject.Place.of(injector.globalPos()), -1, amount);
+    /** An injector lost FE: it paid for a send, or a block beside it took some, unless a pad of ours is just taking it on. */
+    void injectorGave(EnergyInjectorBlockEntity injector, long amount) {
+        if (carryingEnergy) {
+            giver = injector;
+            outOfInjectors += amount;
+        } else {
+            injector.spent = book(Subject.ENERGY_OUT).add(injector.spent, Subject.Place.of(injector.globalPos()), -1, amount);
+        }
     }
 
     private void worked(PadFace pad, TransferKind kind, long amount) {

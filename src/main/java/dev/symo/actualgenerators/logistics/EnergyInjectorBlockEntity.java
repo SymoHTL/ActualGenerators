@@ -85,7 +85,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
 
     @NotSaved("statistics are never saved")
     private final Counting<Ledger> counting = Counting.ofBlock();
-    /** Its lines in its network's ledger: what came into it from beside it, and what it paid. */
+    /** Its lines in its network's ledger: what came into it from beside it, and what it paid or gave. */
     @NotSaved("statistics are never saved")
     @Nullable Book.Line<Subject.Place> fed;
     @NotSaved("statistics are never saved")
@@ -294,11 +294,6 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     public void paid(long fe) {
         if (fe > 0 && level != null) {
             paid.add(level.getGameTime(), fe);
-            Ledger own = counting.open(this);
-            if (own != null) {
-                own.book(Subject.ENERGY_OUT).add(fe);
-                own.holds(held());
-            }
         }
     }
 
@@ -319,23 +314,25 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         return energy.stored();
     }
 
-    /** What came in, however it did; what goes out is what passes take ({@link #paid}). */
+    /** What came in and what went out, however it did: the price of a pass and what leaves by a face are both a loss here. */
     @Override
     protected void bufferChanged() {
         long came = energy.stored() - countedEnergy;
         countedEnergy = energy.stored();
-        if (came <= 0) {
+        if (came == 0) {
             return;
         }
         Ledger own = counting.open(this);
         if (own != null) {
-            own.book(Subject.ENERGY_IN).add(came);
+            own.book(came > 0 ? Subject.ENERGY_IN : Subject.ENERGY_OUT).add(Math.abs(came));
             own.holds(held());
         }
         if (networkId != null && Counting.anywhere() && level instanceof ServerLevel server) {
             NetworkLedger network = LinkNetworkManager.get(server.getServer()).ledger(networkId);
-            if (network != null) {
+            if (network != null && came > 0) {
                 network.injectorFed(this, came);
+            } else if (network != null) {
+                network.injectorGave(this, -came);
             }
         }
     }

@@ -508,7 +508,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         NetworkOverview now = Objects.requireNonNull(manager).overview(overview.id());
         boolean moved = now != null && !now.equals(overview);
         overview = moved ? now : overview;
-        return new Live(tab, kind, channel, traffic.seconds(), traffic.kept(), flows, manager.power(overview.id()) > 0,
+        return new Live(tab, kind, channel, traffic.seconds(), traffic.kept(), flows, manager.pays(overview.id(), kind),
                 news ? Optional.of(named) : Optional.empty(), counts,
                 tab == Tab.INJECTORS ? manager.overviewInjectors(overview.id()) : List.of(),
                 moved ? Optional.of(overview) : Optional.empty(), refused);

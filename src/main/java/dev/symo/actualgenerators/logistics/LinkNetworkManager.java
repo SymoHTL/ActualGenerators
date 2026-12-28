@@ -607,7 +607,12 @@ public class LinkNetworkManager extends SavedData {
     /** What the network's loaded injectors hold between them: nothing but energy and redstone moves without any. */
     public long power(@Nullable UUID id) {
         Network network = of(id);
-        return network == null ? 0 : new PowerBank(loadedInjectors(network), null).available();
+        return network == null ? 0 : new PowerBank(loadedInjectors(network)).available();
+    }
+
+    /** Whether the injectors can pay for the least of a kind that a send may carry: with less they hold something and still move nothing. */
+    public boolean pays(@Nullable UUID id, TransferKind kind) {
+        return LinkTransfer.pays(kind, power(id));
     }
 
     /**
@@ -1872,7 +1877,7 @@ public class LinkNetworkManager extends SavedData {
             return false;
         }
         NetworkLedger ledger = network.counting.open(time);
-        PowerBank power = new PowerBank(loadedInjectors(network), ledger);
+        PowerBank power = new PowerBank(loadedInjectors(network));
         // Items, fluids and chemicals pay the injectors; energy moves free, so a network whose injectors
         // are flat still carries energy.
         boolean paid = power.available() > 0;
@@ -2447,12 +2452,10 @@ public class LinkNetworkManager extends SavedData {
      */
     public static final class PowerBank {
         private final List<EnergyInjectorBlockEntity> injectors;
-        private final @Nullable NetworkLedger ledger;
         private long available;
 
-        PowerBank(List<EnergyInjectorBlockEntity> injectors, @Nullable NetworkLedger ledger) {
+        PowerBank(List<EnergyInjectorBlockEntity> injectors) {
             this.injectors = injectors;
-            this.ledger = ledger;
             long pooled = 0;
             for (EnergyInjectorBlockEntity injector : injectors) {
                 pooled += injector.energyStorage().stored();
@@ -2494,9 +2497,6 @@ public class LinkNetworkManager extends SavedData {
                 long took = injector.energyStorage().consume(left);
                 // The injector's window says what it paid a tick over the last second.
                 injector.paid(took);
-                if (ledger != null) {
-                    ledger.injectorPaid(injector, took);
-                }
                 left -= took;
             }
         }

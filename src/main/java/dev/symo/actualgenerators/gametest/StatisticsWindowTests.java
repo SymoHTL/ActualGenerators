@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.menu.ChartPlace;
 import dev.symo.actualgenerators.menu.InjectorWindowText;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.WindowLeadsBackPayload;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -214,7 +215,9 @@ public final class StatisticsWindowTests {
                     helper.assertValueEqual(window.colours(), "..2.30..", "the colours with one taken off");
                     window.press(window.at(7), "another row");
                     helper.assertValueEqual(window.colours(), "..2.30.1", "the colours with another picked");
-
+                })
+                .thenExecuteAfter(1, () -> {
+                    StatisticsMenu seen = window.client();
                     window.press(StatisticsMenu.BUTTON_SCROLL_DOWN, "down");
                     window.press(StatisticsMenu.BUTTON_SCROLL_DOWN, "down again");
                     helper.assertValueEqual(seen.scroll(), 1, "the list stops at its end");
@@ -351,6 +354,46 @@ public final class StatisticsWindowTests {
                     helper.assertTrue(manager(helper).delete(network, player), "the rig: the network is deleted");
                     helper.assertTrue(!window.look() && !player.containerMenu.stillValid(player), "the window of a network that is gone is told nothing and closes");
                 })
+                .thenSucceed();
+    }
+
+    /** A hundred clicks in a tick are answered a few times and not a hundred, and what the last of them asked for in the next tick. */
+    @GameTest(template = PLATFORM, timeoutTicks = 200)
+    public static void aStormOfClicksIsAnsweredAFewTimes(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        Window window = openNetwork(helper, player, ownNetwork(helper, player));
+        window.look();
+        helper.startSequence()
+                .thenIdle(1)
+                .thenExecute(() -> {
+                    int told = 0;
+                    for (int click = 0; click < 100; click++) {
+                        Range range = Range.byOrdinal(click);
+                        helper.assertTrue(window.server().clickMenuButton(player, StatisticsMenu.BUTTON_RANGE_BASE + range.ordinal()), "the rig: a range is a button");
+                        told += window.look() ? 1 : 0;
+                    }
+                    helper.assertValueEqual(told, Costly.A_TICK, "answers to a hundred clicks in one tick");
+                    window.server().clickMenuButton(player, StatisticsMenu.BUTTON_RANGE_BASE + Range.TEN_HOURS.ordinal());
+                    helper.assertTrue(!window.look(), "the hundred and first is not answered at once");
+                })
+                .thenExecuteAfter(1, () -> {
+                    helper.assertTrue(window.look(), "it is in the next tick");
+                    helper.assertValueEqual(window.client().range(), Range.TEN_HOURS, "the range the window ends with");
+                })
+                .thenSucceed();
+    }
+
+    /** That no pad stands still is not known before one could have stood still for long enough. */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void thatNoPadStandsStillIsSaidWhenItIsKnown(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        Window window = openNetwork(helper, player, ownNetwork(helper, player));
+        window.press(StatisticsMenu.BUTTON_PAGE_BASE + Page.PADS.ordinal(), "the pads' tab");
+        helper.startSequence()
+                .thenExecuteFor(100, window::look)
+                .thenExecute(() -> helper.assertValueEqual(window.client().standing(), -1, "pads that stand still, after five seconds"))
+                .thenExecuteFor(150, window::look)
+                .thenExecute(() -> helper.assertValueEqual(window.client().standing(), 0, "pads that stand still, after twelve seconds"))
                 .thenSucceed();
     }
 
@@ -586,6 +629,11 @@ public final class StatisticsWindowTests {
         helper.assertTrue(!(LogicPadTests.toldLast(owner) instanceof WindowLeadsBackPayload), "out of the hand there is no window to go back to");
         owner.setPos(owner.position().add(5_000, 0, 5_000));
         helper.assertTrue(window.server().stillValid(owner), "it stays open wherever the player goes");
+        owner.closeContainer();
+        owner.setItemInHand(InteractionHand.OFF_HAND, owner.getMainHandItem());
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        owner.gameMode.useItem(owner, helper.getLevel(), owner.getOffhandItem(), InteractionHand.OFF_HAND);
+        helper.assertTrue(owner.containerMenu == owner.inventoryMenu, "out of the other hand it opens nothing: every click into the air would");
 
         remember(friend, network);
         useInTheAir(helper, friend);

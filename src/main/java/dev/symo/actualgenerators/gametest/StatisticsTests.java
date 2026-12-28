@@ -11,7 +11,9 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.StandingPads;
+import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -42,6 +44,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluid;
@@ -181,7 +184,7 @@ public final class StatisticsTests {
         level.set(5, Long.MAX_VALUE);
         level.set(70, -9);
         long[] held = level.columns(Range.MINUTE, 71, Series.COLUMNS);
-        helper.assertTrue(held[0] == Series.MOST && held[59] == 0, "the most and the least a level shows: " + held[0] + ", " + held[59]);
+        helper.assertTrue(held[0] == Long.MAX_VALUE && held[59] == 0, "the most and the least a level shows: " + held[0] + ", " + held[59]);
         helper.assertValueEqual(level.columns(Range.HOUR, far, 1)[0], 0L, "a level long after it was set");
         helper.succeed();
     }
@@ -361,6 +364,53 @@ public final class StatisticsTests {
                     helper.assertValueEqual(sum(own, Subject.ENERGY_IN), 50_000 - to.stored() + 700, "what came into the injector itself");
                     helper.assertValueEqual(sum(own, Subject.ENERGY_OUT), fee, "what it paid");
                     helper.assertValueEqual(own.stored().columns(Range.MINUTE, own.now(), 1)[0], injector.energyStorage().stored(), "what it holds");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * FE that leaves an injector by a face of it that gives is out of the network as what it pays is: into a
+     * machine beside it, and through a pad on it into a battery, which is one way out and not in and out again.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
+    public static void whatAnInjectorGivesByItsFacesIsCounted(GameTestHelper helper) {
+        ForeignInventories.Battery to = behindAPad(helper, NEAR, new ForeignInventories.Battery(20_000, 0, Integer.MAX_VALUE));
+        linkAll(helper, NEAR_PAD);
+        EnergyInjectorBlockEntity injector = injector(helper);
+        for (RelativeSide side : RelativeSide.values()) {
+            injector.sideConfig().set(TransferKind.ENERGY, side, IoMode.OUTPUT);
+        }
+        BlockPos beside = new BlockPos(2, 2, 3);
+        LogicPadTests.pad(helper, beside, Direction.SOUTH);
+        PadFace onIt = face(helper, beside, Direction.SOUTH);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, NEAR_PAD).networkId();
+        manager.join(onIt, network);
+        manager.setChannelKind(network, 0, TransferKind.ENERGY, true);
+        link(face(helper, NEAR_PAD), 0, TransferKind.ENERGY, true);
+        injector.energyStorage().setEnergy(30_000);
+
+        NetworkLedger ledger = manager.watch(network);
+        Ledger own = injector.counting().watch(helper.getLevel(), injector);
+        link(onIt, 0, TransferKind.ENERGY, false);
+        IEnergyStorage top = door(helper, Capabilities.EnergyStorage.BLOCK, new BlockPos(2, 2, 4), Direction.UP);
+        helper.assertValueEqual(top.extractEnergy(3_000, false), 3_000, "the rig: what a machine beside it takes");
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    manager.watch(network);
+                    injector.counting().watch(helper.getLevel(), injector);
+                    helper.assertValueEqual(to.stored(), 20_000L, "the rig: what the battery has");
+                })
+                .thenExecuteFor(Ledger.SECOND + 2, () -> {
+                    manager.watch(network);
+                    injector.counting().watch(helper.getLevel(), injector);
+                })
+                .thenExecute(() -> {
+                    helper.assertValueEqual(injector.energyStorage().stored(), 7_000L, "the rig: what the injector has left");
+                    helper.assertValueEqual(byPlace(helper, ledger, Subject.ENERGY_OUT), Map.of("pad " + NEAR_PAD.toShortString(), 20_000L, "block " + injectorAt(helper), 3_000L),
+                            "what went out and to where");
+                    helper.assertValueEqual(byPlace(helper, ledger, Subject.ENERGY_IN), Map.of(), "what came in and from where");
+                    helper.assertValueEqual(sum(own, Subject.ENERGY_OUT), 23_000L, "what left the injector itself");
                 })
                 .thenSucceed();
     }
@@ -662,6 +712,94 @@ public final class StatisticsTests {
                     Map<BlockPos, StandingPads.Why> found = new HashMap<>();
                     found(standing).forEach(pad -> found.put(inRig(helper, pad.pad().at().pos()).north(), pad.why()));
                     helper.assertValueEqual(text(found), text(wanted), "which pads stand still and why");
+                })
+                .thenSucceed();
+    }
+
+    /** Less FE than one item costs moves none, though there is some; of a fluid it still moves a little. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void lessThanTheLeastMoveCostsIsNoPower(GameTestHelper helper) {
+        UUID network = network(helper);
+        LinkNetworkManager manager = manager(helper);
+        injector(helper).energyStorage().setEnergy(ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10) - 1);
+        manager.setChannelKind(network, 0, TransferKind.ITEM, true);
+        manager.setChannelKind(network, 1, TransferKind.FLUID, true);
+        sender(helper, network, new BlockPos(1, 1, 1), 0).setItem(0, IRON.copyWithCount(3));
+        receiver(helper, network, new BlockPos(3, 1, 1), 0);
+        for (int x : new int[] {5, 7}) {
+            behindAPad(helper, new BlockPos(x, 1, 1), new ForeignInventories.Tanks(1_000, new FluidStack(Fluids.WATER, 1_000)));
+            manager.join(pad(helper, new BlockPos(x, 1, 1)), network);
+            link(pad(helper, new BlockPos(x, 1, 1)), 1, TransferKind.FLUID, x == 7);
+        }
+        StandingPads standing = new StandingPads(manager, network);
+        helper.startSequence()
+                .thenExecuteFor(270, () -> standing.look(manager.watch(network)))
+                .thenExecute(() -> {
+                    Map<BlockPos, StandingPads.Why> found = new HashMap<>();
+                    found(standing).forEach(pad -> found.put(inRig(helper, pad.pad().at().pos()).north(), pad.why()));
+                    helper.assertValueEqual(text(found), text(Map.of(
+                            new BlockPos(1, 1, 1), StandingPads.Why.NO_POWER, new BlockPos(3, 1, 1), StandingPads.Why.WAITING,
+                            new BlockPos(5, 1, 1), StandingPads.Why.NO_ROOM, new BlockPos(7, 1, 1), StandingPads.Why.WAITING)), "which pads stand still and why");
+                })
+                .thenSucceed();
+    }
+
+    /** One that sends every fifteen seconds leaves the pad it sends to idle for as long: neither stands still. */
+    @GameTest(template = ARENA, timeoutTicks = 500)
+    public static void aReceiverOfASlowSenderDoesNotStandStill(GameTestHelper helper) {
+        UUID network = network(helper);
+        LinkNetworkManager manager = manager(helper);
+        manager.setChannelKind(network, 0, TransferKind.ITEM, true);
+        Container from = sender(helper, network, new BlockPos(1, 1, 1), 0);
+        pad(helper, new BlockPos(1, 1, 1)).link(0, TransferKind.ITEM).setDelay(300);
+        for (int slot = 0; slot < 27; slot++) {
+            from.setItem(slot, IRON.copyWithCount(64));
+        }
+        Container to = receiver(helper, network, new BlockPos(3, 1, 1), 0);
+        StandingPads standing = new StandingPads(manager, network);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    manager.watch(network);
+                    helper.assertTrue(!to.isEmpty(), "the rig: it sends");
+                })
+                .thenExecuteFor(270, () -> standing.look(manager.watch(network)))
+                .thenExecute(() -> helper.assertValueEqual(found(standing).toString(), "[]", "which pads stand still between two sends"))
+                .thenSucceed();
+    }
+
+    /** A pad at the edge of what is loaded, whose block is in the chunk beyond: that is why, and not that its block is empty. */
+    @GameTest(template = EMPTY, timeoutTicks = 1200)
+    public static void aPadWhoseBlockIsNotLoadedSaysSo(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        LinkNetworkManager manager = manager(helper);
+        HeldChunks chunk = new HeldChunks(helper, -73_000, -71_200);
+        PadFace[] pads = new PadFace[2];
+        StandingPads[] standing = new StandingPads[1];
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    for (int one = 0; one < 2; one++) {
+                        BlockPos plate = chunk.at(one == 0 ? 15 : 12, 100, 4);
+                        level.setBlock(plate.east(), Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
+                        pads[one] = PadStateTests.padAt(level, plate, Direction.EAST);
+                    }
+                    UUID network = manager.join(pads[0], null);
+                    manager.join(pads[1], network);
+                    manager.setChannelKind(network, 0, TransferKind.ITEM, true);
+                    link(pads[0], 0, TransferKind.ITEM, false);
+                    link(pads[1], 0, TransferKind.ITEM, true);
+                    standing[0] = new StandingPads(manager, network);
+                    chunk.hold(HeldChunks.ALONE);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && !chunk.isNextThere(), "the chunk beyond is away"))
+                .thenExecuteFor(270, () -> standing[0].look(manager.watch(pads[0].networkId())))
+                .thenExecute(() -> {
+                    Map<Integer, StandingPads.Why> found = new TreeMap<>();
+                    found(standing[0]).forEach(pad -> found.put(pad.pad().at().pos().getX() & 15, pad.why()));
+                    helper.assertValueEqual(found.get(15), StandingPads.Why.UNLOADED, "why the pad at the edge stands still, of " + found);
+                    helper.assertTrue(!chunk.isNextThere(), "looking for the reason loaded the chunk beyond");
+                    chunk.letGo();
                 })
                 .thenSucceed();
     }

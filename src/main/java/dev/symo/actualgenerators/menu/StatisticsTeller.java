@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.menu.StatisticsMenu.Name;
 import dev.symo.actualgenerators.menu.StatisticsMenu.Page;
 import dev.symo.actualgenerators.menu.StatisticsMenu.Row;
 import dev.symo.actualgenerators.menu.StatisticsMenu.Told;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.stats.Book;
 import dev.symo.actualgenerators.stats.Ledger;
@@ -17,6 +18,7 @@ import dev.symo.actualgenerators.stats.Series;
 import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -106,6 +108,8 @@ final class StatisticsTeller {
 
     private @Nullable Ledger toldOf;
     private long toldSecond = -1;
+    /** Since it was last told: the answer comes at once, or in the next tick to somebody who clicked too often in this one. */
+    private boolean clicked;
     private final Map<Integer, Name> toldNames = new HashMap<>();
     /** The ids the open page's lines had when it was last told, the only ones a click can mean. */
     private List<Integer> toldLines = List.of();
@@ -145,8 +149,7 @@ final class StatisticsTeller {
         } else {
             return false;
         }
-        // Told on the next tick and not a second from now.
-        toldSecond = -1;
+        clicked = true;
         return true;
     }
 
@@ -154,7 +157,7 @@ final class StatisticsTeller {
         return picks.computeIfAbsent(page, none -> new Picks());
     }
 
-    Optional<Told> look() {
+    Optional<Told> look(ServerPlayer viewer) {
         Ledger ledger = source.watch();
         if (ledger == null) {
             return Optional.empty();
@@ -163,9 +166,10 @@ final class StatisticsTeller {
             standing = standing == null ? new StandingPads(of.manager(), of.network()) : standing;
             standing.look(network);
         }
-        if (ledger == toldOf && ledger.now() == toldSecond) {
+        if (ledger == toldOf && ledger.now() == toldSecond && !(clicked && Costly.allows(viewer))) {
             return Optional.empty();
         }
+        clicked = false;
         toldOf = ledger;
         toldSecond = ledger.now();
         return Optional.of(tell(ledger));

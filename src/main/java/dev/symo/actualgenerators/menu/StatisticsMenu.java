@@ -297,7 +297,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     /** Keeps the source counting; and what the window has to be told, once a second and at once after a click. */
     public Optional<Told> look() {
-        return teller == null ? Optional.empty() : teller.look();
+        return teller != null && viewer instanceof ServerPlayer player ? teller.look(player) : Optional.empty();
     }
 
     @Override

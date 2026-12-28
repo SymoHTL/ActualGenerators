@@ -62,6 +62,16 @@ public final class LinkTransfer {
     private LinkTransfer() {
     }
 
+    /** Whether this much FE pays for the least of a kind that a send may carry, an item or a millibucket. Energy moves free. */
+    static boolean pays(TransferKind kind, long power) {
+        return switch (kind) {
+            case ITEM -> power >= Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10));
+            case FLUID, CHEMICAL -> power > 0
+                    && LinkNetworkManager.PowerBank.thousandths(power, ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10)) > 0;
+            case ENERGY, REDSTONE -> true;
+        };
+    }
+
     /** Runs one kind the channel carries, from this sender to these receivers. */
     public static boolean run(TransferKind kind,
                               int channel,

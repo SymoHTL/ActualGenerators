@@ -733,7 +733,7 @@ public final class PadStateTests {
         throw new GameTestAssertException("the rig: no barrel far away");
     }
 
-    private static PadFace padAt(ServerLevel level, BlockPos at, Direction towards) {
+    static PadFace padAt(ServerLevel level, BlockPos at, Direction towards) {
         BlockState plate = ModBlocks.LOGIC_PAD.get().defaultBlockState().setValue(LogicPadBlock.FACE_PROPERTIES.get(towards), true);
         level.setBlock(at, plate, Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {

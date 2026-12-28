@@ -18,7 +18,7 @@ import java.util.Arrays;
 public final class Series {
     /** Columns of every range. */
     public static final int COLUMNS = 60;
-    /** The most one column holds. Sixty of them add up to less than a long's end, so no sum here overflows. */
+    /** The most one column of a flow holds. Sixty of them add up to less than a long's end, so no sum here overflows. A level is never summed. */
     public static final long MOST = 1L << 57;
 
     private static final Range[] RANGES = Range.values();
@@ -69,7 +69,7 @@ public final class Series {
     /** It holds this much now. */
     public void set(long now, long amount) {
         roll(now);
-        open = Math.clamp(amount, 0, MOST);
+        open = Math.max(amount, 0);
     }
 
     /** Closes the second that was running and goes on to this one; within the same second there is nothing to do. */
