@@ -3467,7 +3467,7 @@ public final class CompatTests {
                 + " such arguments: another version of the mod?");
     }
 
-    private static Object make(String type, Object... arguments) {
+    static Object make(String type, Object... arguments) {
         for (Constructor<?> constructor : foreign(type).getConstructors()) {
             if (fits(constructor.getParameterTypes(), arguments)) {
                 try {
