@@ -331,6 +331,38 @@ public final class PadPressTests {
         helper.succeed();
     }
 
+    /** The glass beside the player's slots shows what the open slot's Filter holds: all that fits, how many more there are, and nothing without one. */
+    @GameTest(template = PLATFORM)
+    public static void theFilterGlassShowsWhatTheSlotsFilterHolds(GameTestHelper helper) {
+        ServerPlayer player = byThePad(helper);
+        LogicPadMenu pad = withAFilter(helper, player);
+        helper.assertValueEqual(pad.filterShown(), new LogicPadMenu.FilterShown(List.of(), 0, 0), "what a blank Filter shows");
+
+        List<FilterContents.Entry> entries = new ArrayList<>();
+        int places = LogicPadMenu.FILTER_PLACES;
+        FilterContents contents = FilterContents.EMPTY;
+        for (int made = 1; made <= places + 3; made++) {
+            FilterContents.Entry entry = FilterContents.Entry.ofName(NamePattern.of("thing " + made));
+            entries.add(entry);
+            contents = contents.add(entry);
+            // As Minecraft tells the player's game of a changed slot: another stack lies in it.
+            ItemStack filter = ModItems.FILTER.toStack();
+            FilterItem.setContents(filter, contents);
+            pad.openFilterSlot().set(filter);
+            int shown = made <= places ? made : places - 1;
+            helper.assertValueEqual(pad.filterShown(), new LogicPadMenu.FilterShown(entries.subList(0, shown), made - shown, made),
+                    "what a Filter with " + made + " entries shows");
+        }
+
+        pad.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
+        helper.assertValueEqual(pad.filterShown().all(), 0, "entries on a tab with no Filter in its slot");
+        pad.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.FLUID.ordinal());
+        helper.assertValueEqual(pad.filterShown().all(), entries.size(), "entries back on the Filter's tab");
+        pad.openFilterSlot().set(ItemStack.EMPTY);
+        helper.assertValueEqual(pad.filterShown().all(), 0, "entries once the Filter is taken out");
+        helper.succeed();
+    }
+
     /**
      * Whatever happens to the pad or its Filter while somebody has it open, nothing is written into another Filter and
      * none is made: the window shuts.
@@ -559,51 +591,55 @@ public final class PadPressTests {
 
     // ------------------------------------------------------------------ where a click counts
 
-    /** The tick of a tab, minus and plus are drawn small and are hit in twelve pixels by twelve, and never two at once. */
+    /**
+     * Whatever a click means something on in the pad's window is at least twelve pixels by twelve, inside the window or its
+     * bay, and never two at once: every tab, with a mod's chemicals and without, and the list and the question under the
+     * label's box. The screen has no other place to press ({@code LogicPadMenu.targetAt}), slots excepted.
+     */
     @GameTest(template = EMPTY)
-    public static void theSmallButtonsOfAPadAreHitInTwelvePixels(GameTestHelper helper) {
+    public static void everyClickTargetOfThePadWindowIsAtLeastTwelveByTwelve(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
+        java.util.Set<LogicPadMenu.Part> seen = java.util.EnumSet.noneOf(LogicPadMenu.Part.class);
         for (boolean chemicals : new boolean[] {false, true}) {
-            for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
-                MachineLayout.Box hit = LogicPadMenu.carryHit(kind, chemicals);
-                atLeastTwelve(wrong, hit, LogicPadMenu.carryBox(kind, chemicals));
-                MachineLayout.Box picture = LogicPadMenu.tabPicture(kind, chemicals);
-                if (!PadWindowTests.inside(hit, LogicPadMenu.tabButton(kind, chemicals)) || overlap(hit, picture)) {
-                    wrong.add(hit + " leaves its tab or lies on the picture " + picture + " that opens it, chemicals " + chemicals);
+            for (TransferKind open : LogicPadMenu.tabs(chemicals)) {
+                List<MachineLayout.Box> boxes = new ArrayList<>();
+                for (LogicPadMenu.Target target : LogicPadMenu.targets(open, chemicals)) {
+                    seen.add(target.part());
+                    boxes.add(target.box());
+                }
+                pressable(wrong, "the " + open + " tab", boxes);
+                for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+                    MachineLayout.Box hit = LogicPadMenu.carryHit(kind, open, chemicals);
+                    if (!PadWindowTests.inside(LogicPadMenu.carryBox(kind, open, chemicals), hit) || overlap(hit, LogicPadMenu.tabPicture(kind, open, chemicals))) {
+                        wrong.add(hit + " is not all of the lamp, or lies on the picture that opens the tab, chemicals " + chemicals);
+                    }
                 }
             }
         }
-        List<MachineLayout.Box> hits = new ArrayList<>();
-        List<MachineLayout.Box> others = new ArrayList<>(List.of(LogicPadMenu.INSERT_BUTTON, LogicPadMenu.EXTRACT_BUTTON,
-                LogicPadMenu.PUSH_BUTTON, LogicPadMenu.SPREAD_BUTTON, LogicPadMenu.NETWORK_BUTTON));
-        for (PadAction action : PadAction.values()) {
-            others.add(LogicPadMenu.redstoneButton(action));
+        List<MachineLayout.Box> rows = new ArrayList<>();
+        for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
+            rows.add(LogicPadMenu.labelRow(row));
         }
-        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-            atLeastTwelve(wrong, LogicPadMenu.minusHit(field), LogicPadMenu.fieldMinus(field));
-            atLeastTwelve(wrong, LogicPadMenu.plusHit(field), LogicPadMenu.fieldPlus(field));
-            hits.add(LogicPadMenu.minusHit(field));
-            hits.add(LogicPadMenu.plusHit(field));
-        }
-        for (int one = 0; one < hits.size(); one++) {
-            for (int other = one + 1; other < hits.size(); other++) {
-                if (overlap(hits.get(one), hits.get(other))) {
-                    wrong.add(hits.get(one) + " and " + hits.get(other) + " are hit by one click");
-                }
-            }
-            for (MachineLayout.Box button : others) {
-                if (overlap(hits.get(one), button)) {
-                    wrong.add(hits.get(one) + " lies on " + button);
-                }
-            }
-        }
+        pressable(wrong, "the label's list", rows);
+        pressable(wrong, "the label's question", List.of(LogicPadMenu.LABEL_PULL_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON));
         none(wrong);
+        helper.assertValueEqual(seen, java.util.EnumSet.allOf(LogicPadMenu.Part.class), "the parts of the window that were asked");
         helper.succeed();
     }
 
-    private static void atLeastTwelve(List<String> wrong, MachineLayout.Box hit, MachineLayout.Box drawn) {
-        if (hit.width() < 12 || hit.height() < 12 || !PadWindowTests.inside(drawn, hit)) {
-            wrong.add(hit + " is under twelve by twelve pixels, or not all of what is drawn, " + drawn);
+    private static void pressable(List<String> wrong, String where, List<MachineLayout.Box> boxes) {
+        for (MachineLayout.Box box : boxes) {
+            if (box.width() < 12 || box.height() < 12) {
+                wrong.add(where + ": " + box + " is under twelve by twelve pixels");
+            }
+            if (box.x() < 0 || box.y() < 0 || box.x() + box.width() > LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH || box.y() + box.height() > LogicPadMenu.HEIGHT) {
+                wrong.add(where + ": " + box + " leaves the window");
+            }
+            for (MachineLayout.Box other : boxes) {
+                if (other != box && overlap(box, other)) {
+                    wrong.add(where + ": " + box + " and " + other + " are hit by one click");
+                }
+            }
         }
     }
 

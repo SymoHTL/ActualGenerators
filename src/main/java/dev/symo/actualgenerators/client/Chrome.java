@@ -344,6 +344,17 @@ final class Chrome {
         return x - left;
     }
 
+    /** {@link #drawLine} in another ink than its tone's: words on a key that is lit in a colour of its own. */
+    static void drawLine(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line, int ink) {
+        Component text = line.fit(font::width);
+        graphics.drawString(font, text, left + line.x(font.width(text)) + line.lead(), top + line.box().y(), WindowColours.rgb(ink), true);
+    }
+
+    /** Where the run of a line starts, for the picture before its words when that is drawn with the grounds. */
+    static int lineStart(Font font, PadWindowText.Line line) {
+        return line.x(font.width(line.fit(font::width)));
+    }
+
     /** Where the pill of that line begins, without drawing it. */
     static int pillStart(Font font, MachineMenu.TextLine line) {
         return line.box().x() + line.box().width() - Math.min(font.width(line.text()), line.box().width()) - PILL_LEAD;
@@ -724,6 +735,29 @@ final class Chrome {
             case NAME -> Component.translatable("gui.actualgenerators.filter.name", entry.terms().name().text());
             case DAMAGED -> Component.translatable("gui.actualgenerators.filter.damaged");
             case ENCHANTED -> Component.translatable("gui.actualgenerators.filter.enchanted");
+        };
+    }
+
+    /** {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them, whatever they are. */
+    static void drawRaised(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 100);
+        drawEntry(graphics, entry, x, y);
+        graphics.pose().popPose();
+    }
+
+    /** Takes what stands over the window in that box some way back into its ground; the ground itself stays as it is. */
+    static void fade(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int colour) {
+        graphics.fill(RenderType.guiGhostRecipeOverlay(), left + box.x(), top + box.y(), left + box.x() + box.width(), top + box.y() + box.height(), colour);
+    }
+
+    /** The sign of an entry that stands for a tag, a mod or a name, for the corner of its picture; nothing for one thing. */
+    static String groupSign(FilterContents.Entry entry) {
+        return switch (entry.kind()) {
+            case TAG -> "#";
+            case MOD -> "@";
+            case NAME -> "?";
+            default -> "";
         };
     }
 

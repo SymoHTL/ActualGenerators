@@ -292,9 +292,6 @@ public final class PadWindowTests {
 
     /** Counts of pads, injectors and pads short of something, up to the most a network can hold. */
     private static final int[] COUNTS = {0, 1, 9, 99, 999, 9_999, 32_767};
-    /** The popover's rows (the screen lists at most six suggestions). */
-    private static final int LABEL_ROWS = 6;
-
     /**
      * Every line the pad window draws fits its box, in every language we ship, at every value it
      * can show: the screen draws text through {@code Chrome.drawLine} and nothing else (the
@@ -311,10 +308,11 @@ public final class PadWindowTests {
         // The first failure of each box, so one run shows every box that overflows.
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
-        Map<TransferKind, List<PadWindowText.Line>> real = realWindow(helper);
-        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+        Map<String, Map<String, String>> languages = MachineWindowText.languages();
+        Map<String, Map<TransferKind, List<PadWindowText.Line>>> windows = realWindow(helper, languages);
+        for (Map.Entry<String, Map<String, String>> language : languages.entrySet()) {
             Map<String, String> lang = language.getValue();
-            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            ToIntFunction<Component> width = widthIn(lang);
             Consumer<PadWindowText.Line> fits = line -> {
                 measured[0]++;
                 Component text = line.fit(width);
@@ -324,25 +322,31 @@ public final class PadWindowTests {
                             + "\" is " + drawn + " pixels and its " + line.box().name() + " has " + line.room());
                 }
             };
-            staticLines(fits);
-            real.values().forEach(lines -> lines.forEach(fits));
+            staticLines(fits, width);
+            windows.get(language.getKey()).values().forEach(lines -> lines.forEach(fits));
         }
 
         // Where the real window draws: every line inside a box of its chrome, every carry box inside its tab.
-        for (Map.Entry<TransferKind, List<PadWindowText.Line>> tab : real.entrySet()) {
-            List<MachineLayout.Box> chrome = LogicPadMenu.chrome(tab.getKey());
-            for (PadWindowText.Line line : tab.getValue()) {
-                if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
-                    failures.putIfAbsent(tab.getKey() + " " + line.box().name(),
-                            tab.getKey() + ": " + line.box().name() + " " + line.box() + " lies in no box of the window");
+        for (Map<TransferKind, List<PadWindowText.Line>> real : windows.values()) {
+            for (Map.Entry<TransferKind, List<PadWindowText.Line>> tab : real.entrySet()) {
+                List<MachineLayout.Box> chrome = LogicPadMenu.chrome(tab.getKey());
+                for (PadWindowText.Line line : tab.getValue()) {
+                    if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
+                        failures.putIfAbsent(tab.getKey() + " " + line.box().name(),
+                                tab.getKey() + ": " + line.box().name() + " " + line.box() + " lies in no box of the window");
+                    }
                 }
             }
         }
-        for (TransferKind kind : TransferKind.all()) {
-            helper.assertTrue(inside(LogicPadMenu.carryBox(kind), LogicPadMenu.tabButton(kind)),
-                    kind + "'s carry box lies inside its tab");
+        for (boolean chemicals : new boolean[]{false, true}) {
+            for (TransferKind open : LogicPadMenu.tabs(chemicals)) {
+                for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+                    helper.assertTrue(inside(LogicPadMenu.carryBox(kind, open, chemicals), LogicPadMenu.tabButton(kind, open, chemicals)),
+                            kind + "'s carry box lies inside its tab while " + open + "'s is open");
+                }
+            }
         }
-        for (int row = 0; row < LABEL_ROWS; row++) {
+        for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
             helper.assertTrue(inside(LogicPadMenu.labelRowText(row), LogicPadMenu.labelRow(row)), "row " + row + "'s text in its row");
         }
         for (MachineLayout.Box button : List.of(LogicPadMenu.LABEL_PULL_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON)) {
@@ -776,52 +780,63 @@ public final class PadWindowTests {
     private static final int[] PICKER_COUNTS = {0, 1, 68, 9_999, 100_000, Integer.MAX_VALUE};
 
     /** Every line the builders make, at the extremes of what goes into them. */
-    private static void staticLines(Consumer<PadWindowText.Line> fits) {
+    private static void staticLines(Consumer<PadWindowText.Line> fits, ToIntFunction<Component> width) {
         // The label box and its popover.
         fits.accept(PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT));
         for (String name : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
             fits.accept(PadWindowText.label(LogicPadMenu.LABEL_TEXT, name));
             fits.accept(PadWindowText.labelCaption(LogicPadMenu.LABEL_CAPTION, name));
-            for (int row = 0; row < LABEL_ROWS; row++) {
+            for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
                 fits.accept(PadWindowText.labelRow(LogicPadMenu.labelRowText(row), name));
             }
         }
         for (int filters : COUNTS) {
-            fits.accept(PadWindowText.banner(LogicPadMenu.LABEL_TEXT, filters));
+            fits.accept(PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, filters));
         }
-        for (int row = 0; row < LABEL_ROWS; row++) {
+        for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
             fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), true));
             fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), false));
         }
         fits.accept(PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PULL_BUTTON), "gui.actualgenerators.link.label.pull"));
         fits.accept(PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PUSH_BUTTON), "gui.actualgenerators.link.label.push"));
 
-        // The band, under every colour, unnamed and named.
+        // The band, under every colour, unnamed and named, and which one it is.
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             fits.accept(PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, ""));
+            fits.accept(PadWindowText.channelNumber(LogicPadMenu.BAND_NUMBER, channel));
             for (String name : names(ChannelSettings.MAX_NAME_LENGTH)) {
                 fits.accept(PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, name));
             }
         }
 
-        // The roles and the strips' segments, picked or not.
-        for (int button : new int[]{LogicPadMenu.BUTTON_INSERT, LogicPadMenu.BUTTON_EXTRACT, LogicPadMenu.BUTTON_PUSH}) {
-            fits.accept(LogicPadMenu.roleLine(button));
+        // The open tab's word, the roles, the sources and the spread, on or not, and the Filter's glass.
+        for (boolean chemicals : new boolean[]{false, true}) {
+            for (TransferKind open : LogicPadMenu.tabs(chemicals)) {
+                fits.accept(LogicPadMenu.tabLine(open, chemicals));
+            }
         }
-        for (boolean picked : new boolean[]{false, true}) {
+        for (boolean on : new boolean[]{false, true}) {
+            for (PadAction action : PadAction.values()) {
+                fits.accept(LogicPadMenu.roleLine(action, on));
+            }
             for (SignalSource source : SignalSource.values()) {
-                fits.accept(PadWindowText.segment(LogicPadMenu.segmentText(LogicPadMenu.sourceSegment(source)),
-                        source.shortLabel(), picked));
+                fits.accept(LogicPadMenu.sourceLine(source, on));
             }
-            for (Distribution spread : Distribution.values()) {
-                fits.accept(PadWindowText.segment(LogicPadMenu.SPREAD_TEXT, spread.shortLabel(), picked));
+            for (TransferKind kind : TransferKind.all()) {
+                LogicPadMenu.filterLines(kind, on).forEach(fits);
             }
+        }
+        for (Distribution spread : Distribution.values()) {
+            fits.accept(PadWindowText.spreadWord(LogicPadMenu.SPREAD_TEXT, spread));
+        }
+        for (int entries = 1; entries <= FilterContents.MAX_ENTRIES; entries++) {
+            fits.accept(PadWindowText.filterCount(LogicPadMenu.FILTER_COUNT, entries));
         }
 
         // The four numbers, captions and values, on every tab.
         for (TransferKind kind : TransferKind.all()) {
             for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-                fits.accept(PadWindowText.caption(LogicPadMenu.fieldCaption(field), field, kind));
+                fits.accept(PadWindowText.caption(LogicPadMenu.fieldCaptionText(field), field, kind));
                 for (long value : fieldValues(field, kind)) {
                     fits.accept(PadWindowText.value(LogicPadMenu.fieldValueText(field), field, kind, (int) value, false));
                     fits.accept(PadWindowText.value(LogicPadMenu.fieldValueText(field), field, kind, (int) value, true));
@@ -857,14 +872,13 @@ public final class PadWindowTests {
         }
 
         // The network line: none, asked whether to leave, then every name by every count, in reach and out of it.
-        fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT, null));
+        LogicPadMenu.networkWords(null, width).lines().forEach(fits);
         fits.accept(LogicPadMenu.leaveLine());
         for (String name : names(LinkNetworkManager.MAX_NAME_LENGTH)) {
             for (int pads : COUNTS) {
                 for (int injectors : COUNTS) {
                     for (boolean inReach : new boolean[]{true, false}) {
-                        fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT,
-                                new PadWindowText.Network(name, pads, injectors, inReach, 0xFFFFFF)));
+                        LogicPadMenu.networkWords(new PadWindowText.Network(name, pads, injectors, inReach, 0xFFFFFF), width).lines().forEach(fits);
                     }
                 }
             }
@@ -876,8 +890,15 @@ public final class PadWindowTests {
         return Stream.of(WindowAnswer.values()).filter(answer -> answer != WindowAnswer.NONE).toList();
     }
 
-    /** The lines of a real window on every tab, on a network whose name, channel names and counts are as wide as they get. */
-    private static Map<TransferKind, List<PadWindowText.Line>> realWindow(GameTestHelper helper) {
+    static ToIntFunction<Component> widthIn(Map<String, String> language) {
+        return text -> TextWidth.width(TextWidth.worstCase(text, language));
+    }
+
+    /**
+     * The lines of a real window on every tab, by language (a line that shares its room with another is laid by how wide
+     * that one is), on a network whose name, channel names and counts are as wide as they get.
+     */
+    private static Map<String, Map<TransferKind, List<PadWindowText.Line>>> realWindow(GameTestHelper helper, Map<String, Map<String, String>> languages) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         LinkNetworkManager manager = manager(helper);
@@ -889,13 +910,14 @@ public final class PadWindowTests {
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             menu.setChannelName(channel, "@".repeat(ChannelSettings.MAX_NAME_LENGTH));
         }
-        Map<TransferKind, List<PadWindowText.Line>> tabs = new java.util.EnumMap<>(TransferKind.class);
+        Map<String, Map<TransferKind, List<PadWindowText.Line>>> windows = new java.util.TreeMap<>();
         for (TransferKind kind : TransferKind.all()) {
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
-            tabs.put(kind, menu.textLines());
+            languages.forEach((name, language) -> windows.computeIfAbsent(name, each -> new java.util.EnumMap<>(TransferKind.class))
+                    .put(menu.activeKind(), menu.textLines(widthIn(language))));
         }
-        return tabs;
+        return windows;
     }
 
     /** The names to try at a length: none, one letter, the widest ASCII glyph and a full-width one, each at the most kept. */

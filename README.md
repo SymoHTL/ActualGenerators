@@ -369,10 +369,10 @@ single block in the gap between two machines serves both. A network is sixteen
 colour-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
 per channel *and per kind* whether it sends, receives, or stays out. The pad's
-window is three levels: pick a colour on the palette, pick a kind on its
+window is three levels: pick one of the sixteen channels, pick a kind on its
 tabs, and everything on the open tab is that one link. Nothing is set up for
 you: a pad does nothing until you press In or Out on a kind, and that one click
-also switches the kind on for the channel if nobody had (the box on each tab
+also switches the kind on for the channel if nobody had (the lamp on each tab
 says whether the channel carries it, for the whole network). A pad can be set up completely before it is on any
 network; the first network it joins takes what its channels carry. Per link,
 four quiet numbers: priority (steps both ways, goes negative), keep-N (a

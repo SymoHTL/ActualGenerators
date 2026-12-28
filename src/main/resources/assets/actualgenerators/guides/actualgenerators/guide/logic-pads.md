@@ -30,8 +30,8 @@ block's own sided capability, so a machine's face rules still apply and a pad ne
 ## A working link
 
 1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
-2. Open a pad's window. Pick a channel on the palette along the top, open the tab of the kind you
-   want to move and tick its box so the channel carries it, then press **Out** on the sending pad
+2. Open a pad's window. Pick a channel at the left, open the tab of the kind you
+   want to move and click the lamp on it so the channel carries it, then press **Out** on the sending pad
    and **In** on the receiving one.
 3. A fresh Out waits for a redstone signal, and the window says so: *Waits for a redstone signal*.
    Give the pad a signal, or click the redstone button under Out until it says *Ignored*.

@@ -10,18 +10,18 @@ navigation:
 A network has sixteen channels, one per dye colour. Each channel carries **any set** of items,
 fluids, energy and redstone for the whole network: one kind, two, or all of them. With Mekanism
 installed there is one more, its **chemicals**. A pad's window shows
-the sixteen as a palette along the top: the colour, faded while the channel carries nothing, and
+the sixteen at the left: the colour and the number, dark while the channel carries nothing, and
 an arrow up or down when this pad sends or receives on it. Click a cell to pick the channel.
 
 ## Three levels
 
-The window is three levels, one band each:
+The window is three levels:
 
-1. **The palette** picks a channel.
-2. **The tabs** under it pick a kind: Items, Fluids, Energy or Redstone, and with Mekanism
-   Chemicals after the fluids. The tabs are pictures, since the names do not fit; the band above them names the channel. The small box on a tab is
-   filled in the network's colour and ticked when the channel carries that kind, and dark when
-   it does not.
+1. **The channels** at the left. The band beside them names the one you picked; click it to give the
+   channel a name of its own.
+2. **The tabs** under the band pick a kind: Items, Fluids, Energy or Redstone, and with Mekanism
+   Chemicals after the fluids. A tab is a picture, and the open one says its name. The small lamp on
+   a tab is green when the channel carries that kind, and dark when it does not.
 3. **The open tab** is everything this pad does with that kind on that channel: whether the
    channel carries it, In, Out and Push with a redstone button under each, the spread, the Filter
    slot and the four numbers.
@@ -32,7 +32,7 @@ fluids, chemicals and the redstone tab have a Filter slot each; energy has none,
 
 ## What a channel carries
 
-The first thing on a tab is a box with a check mark: whether the channel carries the tab's kind,
+The first thing on a tab is a lamp: whether the channel carries the tab's kind,
 for the whole network. Click it to switch. A channel with nothing switched on carries nothing, and
 every colour waits to be told.
 
@@ -57,18 +57,18 @@ the other pad's filter names. To keep what a machine makes out of its own input,
 
 ## Spread
 
-Every sending pad has its own spread for each kind on each channel, shown on the spread button
-by two letters. Two pads that send on the same channel can each spread their own way, and a pad's
+Every sending pad has its own spread for each kind on each channel, and the spread button under the
+Filter slot says which. Two pads that send on the same channel can each spread their own way, and a pad's
 spread can be set before the pad is on a network. A left click goes to the next one, a right click
 to the one before, and the tooltip lists all four:
 
-- **Nearest first** (NF): a sender hands everything to the highest-priority receiver, nearest first
+- **Nearest first**: a sender hands everything to the highest-priority receiver, nearest first
   among equals, and only moves on when that one is full. This is what "send it over there" means,
   so it is the default.
-- **Round robin** (RR): each send goes whole to the next receiver in line, and the line moves along
+- **Round robin** ("Turns" on the button): each send goes whole to the next receiver in line, and the line moves along
   one place every send, so three chests fill in turn.
-- **Random** (RN): each send goes whole to a receiver picked at random.
-- **Even split** (ES): a sender shares what it has on offer evenly among its receivers, and the
+- **Random**: each send goes whole to a receiver picked at random.
+- **Even split**: a sender shares what it has on offer evenly among its receivers, and the
   front of the queue moves along one place every send, so three chests fill together rather than in
   turn. It shares what is actually there, never the budget: a chest holding sixty-four never hands
   all sixty-four to the first receiver. What a full one leaves of its share goes to the others in
@@ -84,7 +84,7 @@ hundreds of receivers on one channel that adds up, so it is the one to pick on p
 
 ## Redstone
 
-Under In, Out and Push sits a torch button each: that job's redstone mode.
+Under In, Out and Push sits a button each: that job's redstone mode.
 
 - **Ignored**: runs whatever the signal.
 - **Needs a signal**: runs only while there is one.

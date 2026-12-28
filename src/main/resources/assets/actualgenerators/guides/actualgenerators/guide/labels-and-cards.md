@@ -13,7 +13,7 @@ The card and the clipboard carry its upgrade too; a label never does.
 
 ## Labels
 
-The box at the top of a pad's window, where a title would be, takes a **label**. Click it and type,
+The box at the top left of a pad's window takes a **label**. Click it and type,
 or pick one of the labels the pad's network already knows from the list that opens under it: the
 list narrows as you type, like an address bar.
 
@@ -96,8 +96,8 @@ blocks and one press does up to 2,048 pads; a server can set other limits.
 
 ## Export and import
 
-Two tabs hang off the right edge of the pad's window. **Export** puts the pad's setup on your
+The first two tabs at the right edge of the pad's window share a setup. **Export** puts the pad's setup on your
 clipboard as text; **Import** applies whatever pad setup is on the clipboard to this pad (click twice when the pad is already set up). Paste the
 text into a chat message, a wiki or a friend's message, and they import it on theirs. Every number
-that comes off the clipboard is clamped as the window's arrows would clamp it, and text that is not
+that comes off the clipboard is clamped as the window's buttons would clamp it, and text that is not
 a pad's setup is refused whole.

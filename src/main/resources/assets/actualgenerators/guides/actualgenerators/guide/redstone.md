@@ -14,7 +14,7 @@ still carries a signal.
 
 ## Two clicks, as ever
 
-Open the fourth tab, the torch. Tick its box so the channel carries redstone, press **Out** on
+Open the last tab, the lever. Click the lamp on it so the channel carries redstone, press **Out** on
 the pad that reads and **In** on the pad that emits. A lever behind one reaches a lamp behind the
 other the same tick.
 
@@ -26,12 +26,12 @@ emits the highest of them.
 Where the other tabs have Push, the redstone tab has three **source** buttons. A click on one picks
 it:
 
-- **RS**, signal: the power reaching the pad's own block from any side, exactly what a
+- **Signal**: the power reaching the pad's own block from any side, exactly what a
   redstone lamp in its place would see. A lever, a button or a redstone block beside the pad,
   dust running into it, a torch, a comparator's output.
-- **CP**, comparator: the block's comparator reading, without a comparator. How full a chest is,
+- **Comparator**: the block's comparator reading, without a comparator. How full a chest is,
   what a jukebox plays, how far a cauldron is filled.
-- **ST**, stock: how many items the block holds of what the tab's **filter** lets through,
+- **Stock**: how many items the block holds of what the tab's **filter** lets through,
   against the tab's one number, **Full**. Fifteen at Full or more, one at the first item, and in
   between what a comparator would say. A level emitter for the things you name.
 
@@ -54,7 +54,7 @@ missed; a lever off beside a sender is dust off beside a receiver on the next ti
 redstone lamp still takes its own two redstone ticks to go dark, as it does off a lever, and a
 block that dust from a receiver runs into is a powered block, which a sender next to it reads:
 that is vanilla redstone, not the network. Delay does not apply, and there is no Amount, no Push and
-no spread: a level has no amount to carry and reaches every receiver alike. The torch buttons under
+no spread: a level has no amount to carry and reaches every receiver alike. The redstone buttons under
 Out and In still apply: a sender held off by Out's redstone mode reads nothing, a receiver held
 off by In's emits nothing. On this tab both start on Ignored.
 

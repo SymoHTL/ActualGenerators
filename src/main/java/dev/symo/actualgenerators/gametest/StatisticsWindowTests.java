@@ -458,6 +458,28 @@ public final class StatisticsWindowTests {
                 + player.containerMenu.getClass().getSimpleName());
     }
 
+    /** The pad's tab for statistics is a detour: the way back ends on the same pad, channel and kind. */
+    @GameTest(template = PLATFORM)
+    public static void aPadsStatisticsLeadBackToTheSameChannelAndKind(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        linkAll(helper, SOURCE_PAD);
+        ServerPlayer player = testPlayer(helper);
+        player.setPos(helper.absoluteVec(new Vec3(3.5, 1, 3.5)));
+        opensAndLeadsBack(helper, player, () -> {
+            rightClick(helper, player, SOURCE_PAD, false);
+            player.containerMenu.clickMenuButton(player, LogicPadMenu.BUTTON_CHANNEL_BASE + 5);
+            player.containerMenu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.FLUID.ordinal());
+        }, LogicPadMenu.class, LogicPadMenu.BUTTON_STATISTICS, null);
+        LogicPadMenu back = LogicPadTests.padWindow(helper, player);
+        helper.assertTrue(back.face() == face(helper, SOURCE_PAD), "back at another pad");
+        helper.assertTrue(back.activeChannel() == 5 && back.activeKind() == TransferKind.FLUID,
+                "back on channel " + back.activeChannel() + ", " + back.activeKind());
+
+        manager(helper).leave(face(helper, SOURCE_PAD));
+        helper.assertTrue(!back.clickMenuButton(player, LogicPadMenu.BUTTON_STATISTICS) && player.containerMenu == back, "a pad on no network has none to show");
+        helper.succeed();
+    }
+
     /** From a pad's window that was opened out of the overview's list, twenty blocks away. */
     @GameTest(template = FIELD)
     public static void aPadFarAwayOpensThemToo(GameTestHelper helper) {

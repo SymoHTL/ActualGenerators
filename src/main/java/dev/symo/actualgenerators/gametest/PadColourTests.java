@@ -2,6 +2,9 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterWindowText;
@@ -56,13 +59,42 @@ public final class PadColourTests {
         }
         below(wrong, "a line that asks a second time", LogicPadMenu.leaveLine().tone().colour, WindowColours.ground(WindowColours.ARMED), WindowColours.WORDS);
         below(wrong, "a button that asks a second time", WindowColours.inkFor(WindowColours.ARMED), WindowColours.ground(WindowColours.ARMED), WindowColours.WORDS);
-        // A box's line has the tone of the ground the box has: grey words for the light panel in a dark box were the defect.
-        on(wrong, "the label box with no label", PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT), WindowColours.ROW);
-        on(wrong, "the label box with a label", PadWindowText.label(LogicPadMenu.LABEL_TEXT, "Smeltery"), WindowColours.ROW);
-        on(wrong, "the label box with a banner", PadWindowText.banner(LogicPadMenu.LABEL_TEXT, 3), WindowColours.WELL);
-        on(wrong, "the label being typed", PadWindowText.labelHint(), WindowColours.WELL);
-        on(wrong, "a channel's own colour name", PadWindowText.band(LogicPadMenu.BAND_TEXT, 5, ""), WindowColours.ROW);
-        on(wrong, "an unpicked source", PadWindowText.segment(LogicPadMenu.LABEL_TEXT, "CO", false), WindowColours.WELL);
+        // The label's box is dark whatever it says: every line of it reads there.
+        for (PadWindowText.Line label : List.of(PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT), PadWindowText.label(LogicPadMenu.LABEL_TEXT, "Smeltery"),
+                PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 3), PadWindowText.labelHint())) {
+            below(wrong, "the label box in " + label.tone(), label.tone().colour, WindowColours.WELL, WindowColours.WORDS);
+        }
+        // A role in its own colour, a source that is picked, and either of them not.
+        for (PadAction action : PadAction.values()) {
+            below(wrong, action + " switched on", LogicPadMenu.roleLine(action, true).tone().colour, WindowColours.ground(LogicPadMenu.wayColour(action)), WindowColours.WORDS);
+            below(wrong, action + " switched off", LogicPadMenu.roleLine(action, false).tone().colour, WindowColours.OFF, WindowColours.WORDS);
+        }
+        for (boolean picked : new boolean[] {false, true}) {
+            below(wrong, "a source, picked " + picked, LogicPadMenu.sourceLine(SignalSource.STOCK, picked).tone().colour,
+                    WindowColours.ground(WindowColours.Look.picked(picked).fill()), WindowColours.WORDS);
+        }
+        none(wrong);
+        helper.succeed();
+    }
+
+    /** A channel can be any of the sixteen dyes, white and black among them: its number, its triangles and its name read on what they colour. */
+    @GameTest(template = "empty")
+    public static void everyChannelReadsOnItsOwnColour(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            int colour = WindowColours.opaque(DyeColor.byId(channel).getTextureDiffuseColor());
+            for (boolean used : new boolean[] {false, true}) {
+                below(wrong, "the number of channel " + channel + ", used " + used, PadWindowText.channelCell(LogicPadMenu.channelCell(channel), channel, used).tone().colour,
+                        LogicPadMenu.cellGround(colour, used), WindowColours.WORDS);
+            }
+            for (int way : new int[] {WindowColours.WAY_IN, WindowColours.WAY_OUT}) {
+                below(wrong, "a triangle on channel " + channel, way, LogicPadMenu.cellGround(colour, true), WindowColours.PICTURES);
+            }
+            for (String name : List.of("", "ores")) {
+                below(wrong, "the band of channel " + channel + " named \"" + name + "\"", PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, name).tone().colour,
+                        LogicPadMenu.bandGround(colour), WindowColours.WORDS);
+            }
+        }
         none(wrong);
         helper.succeed();
     }
@@ -73,17 +105,19 @@ public final class PadColourTests {
         for (TransferKind kind : TransferKind.values()) {
             below(wrong, "the picture of " + kind, WindowColours.kindInk(kind), WindowColours.WELL, WindowColours.PICTURES);
         }
-        // The dark plate behind it has to find room between the tick and the triangles, on every tab there is.
+        // It stands on the tab itself, shut or open, inside its edge and clear of the lamp.
         for (boolean chemicals : new boolean[] {false, true}) {
-            for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
-                MachineLayout.Box tab = LogicPadMenu.tabButton(kind, chemicals);
-                MachineLayout.Box plate = LogicPadMenu.tabPicture(kind, chemicals).grow(2);
-                MachineLayout.Box carry = LogicPadMenu.carryBox(kind, chemicals);
-                if (!PadWindowTests.inside(plate, tab.grow(-1)) || plate.x() < carry.x() + carry.width()
-                        || plate.x() + plate.width() > tab.x() + LogicPadMenu.tabArrow(chemicals)) {
-                    wrong.add("the plate of " + kind + " at " + plate + " leaves its tab " + tab
-                            + ", or meets the tick or the triangles, chemicals " + chemicals);
+            for (TransferKind open : LogicPadMenu.tabs(chemicals)) {
+                for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+                    MachineLayout.Box tab = LogicPadMenu.tabButton(kind, open, chemicals);
+                    MachineLayout.Box picture = LogicPadMenu.tabPicture(kind, open, chemicals);
+                    MachineLayout.Box lamp = LogicPadMenu.carryBox(kind, open, chemicals);
+                    if (!PadWindowTests.inside(picture, tab.grow(-1)) || picture.x() < lamp.x() + lamp.width()) {
+                        wrong.add("the picture of " + kind + " at " + picture + " leaves its tab " + tab + " or meets the lamp, chemicals " + chemicals);
+                    }
                 }
+                below(wrong, "the picture of " + open + " on its open tab", LogicPadMenu.tabInk(open, true), WindowColours.ground(WindowColours.ACCENT), WindowColours.PICTURES);
+                below(wrong, "the picture of " + open + " on its shut tab", LogicPadMenu.tabInk(open, false), WindowColours.SHUT_TAB, WindowColours.PICTURES);
             }
         }
         none(wrong);
@@ -95,17 +129,17 @@ public final class PadColourTests {
         List<String> wrong = new ArrayList<>();
         for (int colour : networkColours()) {
             for (boolean inReach : new boolean[] {true, false}) {
-                PadWindowText.Line pad = PadWindowText.network(LogicPadMenu.NETWORK_BUTTON,
-                        new PadWindowText.Network("Main", 12, 1, inReach, colour));
-                below(wrong, "a pad's network line, in reach " + inReach, pad.tone().colour,
-                        WindowColours.ground(PadWindowText.networkLook(true, inReach, colour).fill()), 4.0);
+                PadWindowText.NetworkWords pad = LogicPadMenu.networkWords(new PadWindowText.Network("Main", 12, 1, inReach, colour), text -> 30);
+                int fill = PadWindowText.networkLook(true, inReach, colour).fill();
+                below(wrong, "a pad's network key, in reach " + inReach, pad.name().tone().colour, WindowColours.ground(fill), 4.0);
+                below(wrong, "what is on it, in reach " + inReach, WindowColours.inkFor(fill), WindowColours.ground(fill), 4.0);
             }
             below(wrong, "an injector's network line", EnergyInjectorMenu.networkLine(true, "Main", colour).tone().colour,
                     WindowColours.ground(PadWindowText.networkLook(true, true, colour).fill()), 4.0);
         }
         // Not linked looks the same in both windows: red words on the bare panel, in a red frame.
         WindowColours.Look none = PadWindowText.networkLook(false, false, 0);
-        for (PadWindowText.Line line : List.of(PadWindowText.network(LogicPadMenu.NETWORK_BUTTON, null),
+        for (PadWindowText.Line line : List.of(LogicPadMenu.networkWords(null, text -> 30).name(),
                 EnergyInjectorMenu.networkLine(false, "", 0))) {
             on(wrong, "a line with no network", line, none.fill());
             below(wrong, "a line with no network", line.tone().colour, none.fill(), WindowColours.WORDS);

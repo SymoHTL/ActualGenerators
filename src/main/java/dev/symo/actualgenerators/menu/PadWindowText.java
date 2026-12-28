@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -187,6 +189,16 @@ public final class PadWindowText {
         return Component.literal(text);
     }
 
+    /** A line in the middle of its box. */
+    static Line centred(Line line) {
+        return new Line(line.box(), Align.CENTRE, line.lead(), line.tone(), line.name(), line.forms());
+    }
+
+    /** A line in another tone. */
+    static Line toned(Line line, Tone tone) {
+        return new Line(line.box(), line.align(), line.lead(), tone, line.name(), line.forms());
+    }
+
     // ------------------------------------------------------------------ numbers as the window writes them
 
     /**
@@ -304,6 +316,14 @@ public final class PadWindowText {
         return aligned(box, Align.CENTRE, 0, Tone.LIGHT, Component.translatable(key));
     }
 
+    /** {@link #banner} where there is only a header's room: past the forms with the number one that says what is missing, and the tooltip the number. */
+    public static Line bannerInHeader(MachineLayout.Box box, int filters) {
+        Component count = literal(compact(filters));
+        return line(box, Tone.ALERT,
+                Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), count),
+                tr("label.banner.filters.short", count), tr("label.banner.filters.bare"));
+    }
+
     // ------------------------------------------------------------------ the channel
 
     /** The name of a channel's dye, in our own words so every language we ship carries it. */
@@ -317,6 +337,16 @@ public final class PadWindowText {
             return line(box, Tone.QUIET, colourName(channel));
         }
         return named(box, Tone.NAME, name, given -> given);
+    }
+
+    /** A channel's number in its cell. */
+    public static Line channelCell(MachineLayout.Box box, int channel, boolean used) {
+        return line(box, used ? Tone.TEXT : Tone.DIM, literal(Numbers.grouped(channel + 1)));
+    }
+
+    /** Which one the band is about, at its right end: "Channel 1". */
+    public static Line channelNumber(MachineLayout.Box box, int channel) {
+        return aligned(box, Align.RIGHT, 0, Tone.SOFT, tr("band.number", literal(Numbers.grouped(channel + 1))));
     }
 
     // ------------------------------------------------------------------ the open tab
@@ -407,6 +437,52 @@ public final class PadWindowText {
                 literal(rate(flow.amount() / (double) delay)), literal(amount), literal(Numbers.grouped(delay))));
     }
 
+    /** The open tab's kind; one whose name is too long in a language has a short one. */
+    public static Line tabWord(MachineLayout.Box box, TransferKind kind) {
+        String key = "kind." + kind.name().toLowerCase(Locale.ROOT);
+        return kind == TransferKind.CHEMICAL ? line(box, Tone.LIGHT, tr(key), tr(key + ".short")) : line(box, Tone.LIGHT, tr(key));
+    }
+
+    /** Room before a role's word for its picture and a gap: a triangle's five pixels, or the thirteen of Push's. */
+    public static int roleLead(PadAction action) {
+        return action == PadAction.PUSH ? 16 : 8;
+    }
+
+    /** In, Out or Push on its key: white on a lit one, quieter on one that is off. */
+    public static Line roleWord(MachineLayout.Box box, PadAction action, boolean on) {
+        return aligned(box, Align.CENTRE, roleLead(action), on ? Tone.LIGHT : Tone.SOFT, tr("button." + action.name().toLowerCase(Locale.ROOT)));
+    }
+
+    /** What a redstone sender reads, in a word. */
+    public static Line sourceWord(MachineLayout.Box box, SignalSource source, boolean picked) {
+        return aligned(box, Align.CENTRE, 0, picked ? Tone.LIGHT : Tone.SOFT, tr("source." + source.name().toLowerCase(Locale.ROOT) + ".word"));
+    }
+
+    /** How a pad spreads, in a word. */
+    public static Line spreadWord(MachineLayout.Box box, Distribution spread) {
+        return line(box, Tone.SOFT, tr("distribution." + spread.name().toLowerCase(Locale.ROOT) + ".word"));
+    }
+
+    // ------------------------------------------------------------------ the Filter's glass
+
+    public static Line filterWord(MachineLayout.Box box) {
+        return line(box, Tone.MUTED, tr("filter.word"));
+    }
+
+    /** How many entries it has, at the right end of its line. */
+    public static Line filterCount(MachineLayout.Box box, int entries) {
+        return aligned(box, Align.RIGHT, 0, Tone.TEXT,
+                Component.translatable(Counted.key("gui.actualgenerators.link.filter.entries", entries), literal(Numbers.grouped(entries))));
+    }
+
+    /** What a tab does with no Filter, or with an empty one, in two lines; on energy's that it takes none. */
+    public static List<Line> filterSays(MachineLayout.Box first, MachineLayout.Box second, TransferKind kind, boolean there) {
+        boolean energy = kind == TransferKind.ENERGY;
+        String what = energy ? "filter.energy" : there ? "filter.blank" : "filter.none";
+        String so = energy ? "filter.energy.so" : kind == TransferKind.REDSTONE ? "filter.counts" : "filter.passes";
+        return List.of(aligned(first, Align.CENTRE, 0, Tone.MUTED, tr(what)), aligned(second, Align.CENTRE, 0, Tone.MUTED, tr(so)));
+    }
+
     // ------------------------------------------------------------------ the network line
 
     /** The network as the line sees it, its colour RGB; null for a pad on none. */
@@ -455,5 +531,37 @@ public final class PadWindowText {
             text.append(DOT).append(part);
         }
         return text;
+    }
+
+    /** What a network's key says: its name at the left and, at the right, what is on it; no counts where there is no network. */
+    public record NetworkWords(Line name, @Nullable Line counts) {
+        public List<Line> lines() {
+            return counts == null ? List.of(name) : List.of(name, counts);
+        }
+    }
+
+    /** Between a network's name and its counts, and what a long name keeps before the counts are said shorter. */
+    private static final int NETWORK_GAP = 6;
+    private static final int NETWORK_NAME_LEAST = 40;
+
+    /**
+     * {@link #network} on a key in a header, in two runs. The counts are shortened first, down to the pads or to "out of
+     * reach", which is never dropped; the name has what is left, and is cut there.
+     */
+    public static NetworkWords networkInHeader(MachineLayout.Box box, @Nullable Network network, ToIntFunction<Component> width) {
+        if (network == null) {
+            return new NetworkWords(line(box, Tone.BAD, tr("unlinked")), null);
+        }
+        Component pads = Component.translatable(Counted.key("gui.actualgenerators.link.pads", network.pads()),
+                literal(count(network.pads())));
+        Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
+                literal(count(network.injectors())));
+        Component away = tr("out_of_reach");
+        int name = Math.min(NETWORK_NAME_LEAST, width.applyAsInt(literal(network.name()))) + NETWORK_GAP;
+        Component whole = network.inReach() ? joined(pads, injectors) : joined(pads, away);
+        Component counts = width.applyAsInt(whole) + name <= box.width() ? whole : network.inReach() ? pads : away;
+        int counted = Math.min(width.applyAsInt(counts), box.width() - name);
+        return new NetworkWords(named(part(box, "name", 0, 0, box.width() - counted - NETWORK_GAP, box.height()), Tone.LIGHT, network.name(), given -> given),
+                aligned(part(box, "counts", box.width() - counted, 0, counted, box.height()), Align.LEFT, 0, Tone.LIGHT, counts));
     }
 }

@@ -56,11 +56,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.function.ToIntFunction;
 
 /**
  * One pad's window: sixteen channels along the top, the chosen channel's name under them, its
@@ -149,29 +151,47 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     /** A plain click, a shift-click (or right click), a ctrl-click. */
     public static final int[] STEPS = {1, 8, 64};
 
-    public static final int WIDTH = MachineLayout.WIDTH;
+    public static final int WIDTH = 296;
+    /** Without the "Inventory" caption. */
     public static final int HEIGHT = 240;
 
     // ------------------------------------------------------------------ where things are
 
-    /** The label box, where a title would be: type a label, or pick one the network knows. */
-    public static final MachineLayout.Box LABEL_BOX = new MachineLayout.Box("label", 8, 4, 106, 12);
-    /** The label's text, a pixel short of the box's arrow. */
-    public static final MachineLayout.Box LABEL_TEXT = new MachineLayout.Box("label text", 11, 6, 94, 8);
-    /** A row of the label box's list, over the palette while it is open; not part of {@link #chrome}, it is a popover. */
+    /** The label's box, after the pad's picture or the way back: type a label, or pick one the network knows. */
+    public static final MachineLayout.Box LABEL_BOX = new MachineLayout.Box("label", 25, 4, 87, 14);
+    /** The label's text, short of the box's pencil. */
+    public static final MachineLayout.Box LABEL_TEXT = new MachineLayout.Box("label text", 29, 8, 70, 8);
+    public static final MachineLayout.Box LABEL_PENCIL = new MachineLayout.Box("label pencil", 101, 8, 7, 7);
+
+    /** The most rows the label box's list has. */
+    public static final int LABEL_ROWS = 6;
+
+    /** A row of the label box's list, over the channels while it is open; not part of {@link #chrome}, it is a popover. */
     public static MachineLayout.Box labelRow(int index) {
-        return new MachineLayout.Box("label row " + index, 8, 18 + index * 11, 106, 11);
+        return new MachineLayout.Box("label row " + index, 25, 20 + index * 13, 130, 13);
     }
 
     public static MachineLayout.Box labelRowText(int index) {
         MachineLayout.Box row = labelRow(index);
-        return new MachineLayout.Box(row.name() + " text", row.x() + 3, row.y() + 2, 100, 8);
+        return new MachineLayout.Box(row.name() + " text", row.x() + 3, row.y() + 3, row.width() - 6, 8);
     }
 
     /** When a picked label is one the network knows: a caption naming it, then the two answers, take its settings or push this pad's onto it. */
-    public static final MachineLayout.Box LABEL_CAPTION = new MachineLayout.Box("label caption", 8, 19, 106, 8);
-    public static final MachineLayout.Box LABEL_PULL_BUTTON = new MachineLayout.Box("label pull", 8, 29, 106, 12);
-    public static final MachineLayout.Box LABEL_PUSH_BUTTON = new MachineLayout.Box("label push", 8, 43, 106, 12);
+    public static final MachineLayout.Box LABEL_CAPTION = new MachineLayout.Box("label caption", 28, 22, 124, 8);
+    public static final MachineLayout.Box LABEL_PULL_BUTTON = new MachineLayout.Box("label pull", 25, 33, 130, 14);
+    public static final MachineLayout.Box LABEL_PUSH_BUTTON = new MachineLayout.Box("label push", 25, 49, 130, 14);
+
+    /** The network: a key in its colour, a sample of it, the name, and at the right what is on it. */
+    public static final MachineLayout.Box NETWORK_BUTTON = new MachineLayout.Box("network button", 116, 4, 150, 14);
+    public static final MachineLayout.Box NETWORK_SAMPLE = new MachineLayout.Box("network sample", 121, 9, 4, 4);
+    public static final MachineLayout.Box NETWORK_TEXT = new MachineLayout.Box("network text", 129, 8, 132, 8);
+    /** The question before leaving, and that there is none: no sample stands before those. */
+    private static final MachineLayout.Box NETWORK_WHOLE = new MachineLayout.Box("network text whole", 121, 8, 140, 8);
+
+    /** The tier is the one thing a pad is fitted with since reach went to the injector. */
+    private static final int TIER_SLOT_X = 271;
+    private static final int UPGRADE_SLOT_Y = 3;
+
     /**
      * The bay on the right, outside the window proper, Mekanism's way: Export, Import, Pause,
      * Reset and, in a game with GuideME, the Guide page.
@@ -187,70 +207,166 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public static final MachineLayout.Box STATISTICS_TAB = new MachineLayout.Box("statistics tab", WIDTH, 126, BAY_WIDTH, 22);
     /** The page of the guide the Guide tab opens, a file of the guide's folder. */
     public static final String GUIDE_PAGE = "logic-pads.md";
-    private static final int UPGRADE_SLOT_Y = 5;
-    /** The top right corner: the tier is the one thing a pad is fitted with since reach went to the injector. */
-    private static final int TIER_SLOT_X = 153;
 
-    /** The palette: one row of sixteen narrow cells. */
-    private static final int PALETTE_X = 8;
-    private static final int PALETTE_Y = 24;
-    private static final int CELL_WIDTH = 10;
+    /** The four grounds of dark glass: the channels, what one of them does, the player's slots, and the open slot's Filter. */
+    public static final MachineLayout.Box CHANNELS_GLASS = new MachineLayout.Box("channels glass", 5, 25, 78, 128);
+    public static final MachineLayout.Box LINK_PANEL = new MachineLayout.Box("link panel", 86, 25, 205, 128);
+    public static final MachineLayout.Box PLAYER_GLASS = new MachineLayout.Box("player glass", 5, 155, 168, 81);
+    public static final MachineLayout.Box FILTER_GLASS = new MachineLayout.Box("filter glass", 176, 155, 115, 81);
+
+    /** The channels: two columns of eight, each with its number after a strip of its colour. */
+    private static final int CELL_COLUMNS = 2;
+    private static final int CELL_WIDTH = 35;
     private static final int CELL_HEIGHT = 14;
+    /** How wide the strip of colour is, inside the cell's edge. */
+    public static final int CELL_STRIP = 3;
+    private static final MachineLayout.Box[] CELLS = new MachineLayout.Box[PadFace.CHANNELS];
+    private static final MachineLayout.Box[] CELL_NUMBERS = new MachineLayout.Box[PadFace.CHANNELS];
 
-    /** The band under the palette: the chosen channel's colour, its name and a pencil. */
-    public static final MachineLayout.Box CHANNEL_BAND = new MachineLayout.Box("channel band", 8, 40, 160, 11);
-    public static final MachineLayout.Box BAND_TEXT = new MachineLayout.Box("channel band text", 16, 42, 141, 8);
+    static {
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            MachineLayout.Box cell = new MachineLayout.Box("channel " + channel, 8 + channel % CELL_COLUMNS * (CELL_WIDTH + 2),
+                    28 + channel / CELL_COLUMNS * (CELL_HEIGHT + 1), CELL_WIDTH, CELL_HEIGHT);
+            CELLS[channel] = cell;
+            CELL_NUMBERS[channel] = PadWindowText.part(cell, "number", 7, 4, 12, 8);
+        }
+    }
+
+    /** Where one channel's cell is. */
+    public static MachineLayout.Box channelCell(int channel) {
+        return CELLS[channel];
+    }
+
+    /** The triangle for one way in a cell: what comes in at the right, what goes out before it, or in its place where nothing comes. */
+    public static MachineLayout.Box cellArrow(int channel, boolean out, boolean both) {
+        return PadWindowText.part(CELLS[channel], out ? "out" : "in", out && both ? 21 : 28, out ? 4 : 7, 5, 3);
+    }
+
+    /** What a cell is filled with: the channel's colour taken well down into the dark, and nearly all the way while it carries nothing. */
+    public static int cellGround(int colour, boolean used) {
+        return WindowColours.towards(colour, WindowColours.WELL, used ? 0.72F : 0.94F);
+    }
+
+    /** How strongly the channel's colour washes the band at its left end, of 255: white stays dark enough for a name on it. */
+    public static final int BAND_WASH = 75;
+
+    /** What the band is at that end, where its name stands. */
+    public static int bandGround(int colour) {
+        return WindowColours.towards(WindowColours.WELL, colour, BAND_WASH / 255F);
+    }
+
+    /** The band over the open channel's settings, washed with its colour: its name, its number and a pencil. */
+    public static final MachineLayout.Box CHANNEL_BAND = new MachineLayout.Box("channel band", 89, 28, 199, 13);
+    public static final MachineLayout.Box BAND_TEXT = new MachineLayout.Box("channel band text", 97, 31, 118, 8);
+    public static final MachineLayout.Box BAND_NUMBER = new MachineLayout.Box("channel band number", 216, 31, 58, 8);
+    public static final MachineLayout.Box BAND_PENCIL = new MachineLayout.Box("channel band pencil", 278, 31, 7, 7);
 
     /**
-     * One tab per kind, side by side, joined to the panel below when open: four with room to
-     * spare, and in a game with another mod's chemicals five, each eight pixels narrower.
+     * One tab per kind, side by side: the open one as wide in every game, with its word, and the shut ones share what is
+     * left, three of them, or four in a game with another mod's chemicals.
      */
-    private static final int TAB_X = 8;
-    private static final int TAB_Y = 53;
-    private static final int TAB_WIDTH = 38;
-    private static final int TAB_WIDTH_OF_FIVE = 30;
-    private static final int TAB_GAP = 2;
-    private static final int TAB_HEIGHT = 13;
-    /** A tab's carry box, then its picture, then its triangles: from the tab's left edge, of four and of five. */
-    private static final int CARRY_WIDTH = 9;
-    public static final int GLYPH_WIDTH = 7;
-    public static final int ARROW_WIDTH = 5;
-
-    /** The panel the open tab joins: drawn behind the link's boxes, never listed, since it holds them all. */
-    public static final MachineLayout.Box LINK_PANEL = new MachineLayout.Box("link panel", 8, 65, 160, 76);
+    private static final int TAB_X = 89;
+    private static final int TAB_Y = 44;
+    private static final int TAB_HEIGHT = 15;
+    private static final int TAB_OPEN = 79;
+    private static final int TAB_SHUT = 39;
+    private static final int TAB_SHUT_OF_FIVE = 29;
+    private static final int TAB_GAP = 1;
+    /** From a tab's left edge: how far a click carries the kind, and on the open one where the picture and the word begin. */
+    private static final int CARRY_HIT = 12;
+    private static final int TAB_WORD = 30;
+    private static final int TAB_PICTURE = 13;
 
     /** The roles, then the Filter slot. */
-    private static final int ROLE_Y = 68;
-    private static final int ROW_HEIGHT = 12;
-    public static final MachineLayout.Box INSERT_BUTTON = new MachineLayout.Box("in button", 12, ROLE_Y, 28, ROW_HEIGHT);
-    public static final MachineLayout.Box EXTRACT_BUTTON = new MachineLayout.Box("out button", 42, ROLE_Y, 32, ROW_HEIGHT);
-    public static final MachineLayout.Box PUSH_BUTTON = new MachineLayout.Box("push button", 76, ROLE_Y, 38, ROW_HEIGHT);
-    private static final int FILTER_SLOT_X = 148;
+    private static final int ROLE_Y = 63;
+    private static final int KEY_HEIGHT = 15;
+    private static final int ROLE_WIDTH = 48;
+    public static final MachineLayout.Box INSERT_BUTTON = new MachineLayout.Box("in button", 89, ROLE_Y, ROLE_WIDTH, KEY_HEIGHT);
+    public static final MachineLayout.Box EXTRACT_BUTTON = new MachineLayout.Box("out button", 139, ROLE_Y, ROLE_WIDTH, KEY_HEIGHT);
+    public static final MachineLayout.Box PUSH_BUTTON = new MachineLayout.Box("push button", 189, ROLE_Y, ROLE_WIDTH, KEY_HEIGHT);
+    private static final int FILTER_SLOT_X = 271;
     private static final int FILTER_SLOT_Y = ROLE_Y;
+    /** What the slot is, before it. */
+    private static final MachineLayout.Box FILTER_WORD = new MachineLayout.Box("filter word", 242, ROLE_Y + 4, 27, 8);
 
     /** Under each role the redstone mode it listens to, and beside them the spread: buttons that cycle. */
-    private static final int STRIP_Y = 83;
-    public static final MachineLayout.Box SPREAD_BUTTON = new MachineLayout.Box("spread button", 118, STRIP_Y, 28, ROW_HEIGHT);
-    public static final MachineLayout.Box SPREAD_TEXT = new MachineLayout.Box("spread text", 130, STRIP_Y + 3, 14, 8);
+    private static final int STRIP_Y = 80;
+    private static final MachineLayout.Box[] REDSTONE_BUTTONS = new MachineLayout.Box[PadAction.values().length];
+    public static final MachineLayout.Box SPREAD_BUTTON = new MachineLayout.Box("spread button", 238, 83, 50, 12);
+    public static final MachineLayout.Box SPREAD_TEXT = new MachineLayout.Box("spread text", 247, 86, 40, 8);
+    /** On the redstone tab, in Push's place: what a sender reads. The stock stands beside the slot whose Filter it counts by. */
+    private static final MachineLayout.Box SIGNAL_BUTTON = new MachineLayout.Box("source signal", 189, ROLE_Y, 34, KEY_HEIGHT);
+    private static final MachineLayout.Box STOCK_BUTTON = new MachineLayout.Box("source stock", 225, ROLE_Y, 44, KEY_HEIGHT);
+    private static final MachineLayout.Box COMPARATOR_BUTTON = new MachineLayout.Box("source comparator", 189, STRIP_Y, 80, KEY_HEIGHT);
 
     /** The four numbers: two columns of caption, minus, value and plus, two rows. */
-    private static final int FIELD_Y = 98;
-    private static final int FIELD_ROW = 14;
-    private static final int[] FIELD_X = {12, 88};
-    private static final int[] CAPTION_WIDTH = {24, 27};
-    private static final int STEPPER_WIDTH = 9;
+    private static final int FIELD_Y = 100;
+    private static final int FIELD_ROW = 18;
+    private static final int[] FIELD_X = {90, 194};
+    private static final int[] CAPTION_WIDTH = {43, 37};
+    private static final int STEPPER_WIDTH = 12;
     private static final int VALUE_WIDTH = 33;
 
-    /** What the numbers make, in words. */
-    public static final MachineLayout.Box RATE_LINE = new MachineLayout.Box("rate line", 12, 127, 152, 9);
+    private record Field(MachineLayout.Box caption, MachineLayout.Box captionText, MachineLayout.Box minus, MachineLayout.Box value,
+                         MachineLayout.Box valueText, MachineLayout.Box plus) {
+        static Field at(int field) {
+            int column = field % 2;
+            String name = "field " + field;
+            int y = FIELD_Y + field / 2 * FIELD_ROW;
+            int minus = FIELD_X[column] + CAPTION_WIDTH[column];
+            int value = minus + STEPPER_WIDTH;
+            return new Field(new MachineLayout.Box(name + " caption", FIELD_X[column], y, CAPTION_WIDTH[column], KEY_HEIGHT),
+                    new MachineLayout.Box(name + " caption text", FIELD_X[column], y + 4, CAPTION_WIDTH[column], 8),
+                    new MachineLayout.Box(name + " minus", minus, y, STEPPER_WIDTH, KEY_HEIGHT),
+                    new MachineLayout.Box(name + " value", value, y, VALUE_WIDTH, KEY_HEIGHT),
+                    new MachineLayout.Box(name + " value text", value + 1, y + 4, VALUE_WIDTH - 2, 8),
+                    new MachineLayout.Box(name + " plus", value + VALUE_WIDTH, y, STEPPER_WIDTH, KEY_HEIGHT));
+        }
+    }
 
-    /** The network line: a button that reads as text, in the row the Inventory caption had. */
-    public static final MachineLayout.Box NETWORK_BUTTON = new MachineLayout.Box("network button", 8, 142, 160, 12);
-    public static final MachineLayout.Box NETWORK_TEXT = new MachineLayout.Box("network text", 11, 144, 154, 8);
+    private static final Field[] FIELDS = new Field[FIELD_COUNT];
 
-    private static final int PLAYER_INVENTORY_X = 8;
-    private static final int PLAYER_INVENTORY_Y = HEIGHT - 82;
-    private static final int HOTBAR_Y = HEIGHT - 24;
+    static {
+        for (int field = 0; field < FIELD_COUNT; field++) {
+            FIELDS[field] = Field.at(field);
+        }
+        for (PadAction action : PadAction.values()) {
+            MachineLayout.Box role = roleButton(action);
+            REDSTONE_BUTTONS[action.ordinal()] = new MachineLayout.Box("redstone " + action.name().toLowerCase(Locale.ROOT),
+                    role.x(), STRIP_Y, role.width(), KEY_HEIGHT);
+        }
+    }
+
+    /** What the numbers make, in words, after a lamp that says whether the pad moves anything. */
+    public static final MachineLayout.Box RATE_LAMP = new MachineLayout.Box("rate lamp", 90, 141, 4, 4);
+    public static final MachineLayout.Box RATE_LINE = new MachineLayout.Box("rate line", 99, 140, 189, 8);
+
+    private static final int PLAYER_INVENTORY_X = 9;
+    private static final int PLAYER_INVENTORY_Y = 158;
+    private static final int HOTBAR_Y = 216;
+
+    /** The Filter's glass: what it is and how long its list, then the list, or in two lines why there is none. */
+    public static final MachineLayout.Box FILTER_CAPTION = new MachineLayout.Box("filter caption", 181, 159, 38, 8);
+    public static final MachineLayout.Box FILTER_COUNT = new MachineLayout.Box("filter count", 220, 159, 66, 8);
+    public static final MachineLayout.Box FILTER_WELL = new MachineLayout.Box("filter well", 179, 171, 110, 57);
+    private static final int FILTER_COLUMNS = 6;
+    private static final int FILTER_ROWS = 3;
+    public static final int FILTER_PLACES = FILTER_COLUMNS * FILTER_ROWS;
+    private static final MachineLayout.Box[] FILTER_PLACE = new MachineLayout.Box[FILTER_PLACES];
+    private static final MachineLayout.Box[] FILTER_SAYS = {
+            new MachineLayout.Box("filter says 1", 182, 191, 104, 8), new MachineLayout.Box("filter says 2", 182, 202, 104, 8)};
+
+    static {
+        for (int place = 0; place < FILTER_PLACES; place++) {
+            FILTER_PLACE[place] = new MachineLayout.Box("filter place " + place, 180 + place % FILTER_COLUMNS * 18,
+                    172 + place / FILTER_COLUMNS * 18 + 1, 18, 18);
+        }
+    }
+
+    /** Where one of the Filter's entries is shown; its picture stands a pixel in. */
+    public static MachineLayout.Box filterPlace(int place) {
+        return FILTER_PLACE[place];
+    }
 
     /**
      * Slot indices: a Filter slot per channel and filterable kind, all in one place and one shown,
@@ -258,12 +374,6 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
      */
     private static final int SLOT_TIER = PadFace.FILTER_SLOTS;
     private static final int PAD_SLOTS = SLOT_TIER + 1;
-
-    /** Where one channel's cell on the palette is. */
-    public static MachineLayout.Box channelCell(int channel) {
-        return new MachineLayout.Box("channel " + channel, PALETTE_X + channel * CELL_WIDTH, PALETTE_Y,
-                CELL_WIDTH, CELL_HEIGHT);
-    }
 
     /** Import is a payload with the clipboard in it, and no button of the menu; it goes by this where it asks first. */
     public static final int PRESS_IMPORT = -11;
@@ -295,66 +405,168 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     public static List<TransferKind> tabs(boolean chemicals) {
-        List<TransferKind> tabs = new ArrayList<>(List.of(TransferKind.listed()));
-        if (!chemicals) {
-            tabs.remove(TransferKind.CHEMICAL);
+        return chemicals ? FIVE_TABS : FOUR_TABS;
+    }
+
+    private static final List<TransferKind> FIVE_TABS = List.of(TransferKind.listed());
+    private static final List<TransferKind> FOUR_TABS = FIVE_TABS.stream().filter(kind -> kind != TransferKind.CHEMICAL).toList();
+
+    /**
+     * What stands elsewhere while another tab is open, worked out once: the window asks for it every frame. A tab is the
+     * lamp that says whether the channel carries its kind, the kind's picture and, on the open one, its word.
+     */
+    private record Laid(EnumMap<TransferKind, MachineLayout.Box> tabs, EnumMap<TransferKind, MachineLayout.Box> lamps,
+                        EnumMap<TransferKind, MachineLayout.Box> hits, EnumMap<TransferKind, MachineLayout.Box> pictures,
+                        MachineLayout.@Nullable Box word, List<Target> targets) {
+        private static final Laid[] OF_FOUR = all(false);
+        private static final Laid[] OF_FIVE = all(true);
+
+        static Laid of(TransferKind open, boolean chemicals) {
+            return (chemicals ? OF_FIVE : OF_FOUR)[open.ordinal()];
         }
-        return tabs;
+
+        private static Laid[] all(boolean chemicals) {
+            Laid[] laid = new Laid[TransferKind.all().length];
+            for (TransferKind open : TransferKind.all()) {
+                laid[open.ordinal()] = lay(open, chemicals);
+            }
+            return laid;
+        }
+
+        private static Laid lay(TransferKind open, boolean chemicals) {
+            Laid laid = new Laid(new EnumMap<>(TransferKind.class), new EnumMap<>(TransferKind.class),
+                    new EnumMap<>(TransferKind.class), new EnumMap<>(TransferKind.class),
+                    word(open, chemicals), new ArrayList<>());
+            for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+                MachineLayout.Box tab = tab(kind, open, chemicals);
+                String name = kind.name().toLowerCase(Locale.ROOT);
+                int picture = kind == open ? TAB_PICTURE : CARRY_HIT + (tab.width() - 1 - CARRY_HIT - TAB_PICTURE) / 2;
+                laid.tabs.put(kind, tab);
+                laid.lamps.put(kind, new MachineLayout.Box("carry " + name, tab.x() + 3, tab.y() + 4, 7, 7));
+                laid.hits.put(kind, new MachineLayout.Box("carry hit " + name, tab.x(), tab.y(), CARRY_HIT, tab.height()));
+                laid.pictures.put(kind, new MachineLayout.Box("picture " + name, tab.x() + picture, tab.y() + 1, TAB_PICTURE, TAB_PICTURE));
+            }
+            laid.targets.addAll(aim(laid, open, chemicals));
+            return laid;
+        }
+
+        private static MachineLayout.Box tab(TransferKind kind, TransferKind open, boolean chemicals) {
+            List<TransferKind> tabs = LogicPadMenu.tabs(chemicals);
+            int shut = chemicals ? TAB_SHUT_OF_FIVE : TAB_SHUT;
+            int place = tabs.indexOf(kind);
+            int before = tabs.indexOf(open);
+            boolean pastTheOpenOne = before >= 0 && place > before;
+            return new MachineLayout.Box("tab " + kind.name().toLowerCase(Locale.ROOT),
+                    TAB_X + place * (shut + TAB_GAP) + (pastTheOpenOne ? TAB_OPEN - shut : 0), TAB_Y, kind == open ? TAB_OPEN : shut, TAB_HEIGHT);
+        }
+
+        private static MachineLayout.@Nullable Box word(TransferKind open, boolean chemicals) {
+            if (!LogicPadMenu.tabs(chemicals).contains(open)) {
+                return null;
+            }
+            MachineLayout.Box tab = tab(open, open, chemicals);
+            return new MachineLayout.Box("tab word", tab.x() + TAB_WORD, tab.y() + 4, tab.width() - TAB_WORD - 2, 8);
+        }
+
+        private static List<Target> aim(Laid laid, TransferKind open, boolean chemicals) {
+            List<Target> targets = new ArrayList<>(List.of(new Target(Part.LABEL, 0, LABEL_BOX), new Target(Part.NETWORK, 0, NETWORK_BUTTON),
+                    new Target(Part.EXPORT, 0, EXPORT_TAB), new Target(Part.IMPORT, 0, IMPORT_TAB), new Target(Part.PAUSE, 0, PAUSE_TAB),
+                    new Target(Part.RESET, 0, RESET_TAB), new Target(Part.GUIDE, 0, GUIDE_TAB), new Target(Part.STATISTICS, 0, STATISTICS_TAB),
+                    new Target(Part.BAND, 0, CHANNEL_BAND), new Target(Part.FILTER, 0, FILTER_GLASS)));
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+                targets.add(new Target(Part.CHANNEL, channel, channelCell(channel)));
+            }
+            for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+                MachineLayout.Box tab = laid.tabs.get(kind);
+                targets.add(new Target(Part.CARRY, kind.ordinal(), laid.hits.get(kind)));
+                targets.add(new Target(Part.TAB, kind.ordinal(), PadWindowText.part(tab, "rest", CARRY_HIT, 0, tab.width() - CARRY_HIT, tab.height())));
+            }
+            for (PadAction action : PadAction.values()) {
+                if (hasAction(open, action)) {
+                    targets.add(new Target(Part.ROLE, action.ordinal(), roleButton(action)));
+                    targets.add(new Target(Part.REDSTONE, action.ordinal(), redstoneButton(action)));
+                }
+            }
+            if (open == TransferKind.REDSTONE) {
+                for (SignalSource source : SignalSource.values()) {
+                    targets.add(new Target(Part.SOURCE, source.ordinal(), sourceButton(source)));
+                }
+            } else {
+                targets.add(new Target(Part.SPREAD, 0, SPREAD_BUTTON));
+            }
+            for (int field = 0; field < FIELD_COUNT; field++) {
+                if (fieldApplies(field, open)) {
+                    targets.add(new Target(Part.NUMBER, field, fieldCaption(field)));
+                    targets.add(new Target(Part.MINUS, field, fieldMinus(field)));
+                    targets.add(new Target(Part.NUMBER, field, fieldValue(field)));
+                    targets.add(new Target(Part.PLUS, field, fieldPlus(field)));
+                }
+            }
+            return targets;
+        }
     }
 
-    /** The tab that opens one kind: a carry box, the kind's picture, this pad's part in it. */
-    public static MachineLayout.Box tabButton(TransferKind kind) {
-        return tabButton(kind, Chemicals.present());
+    /** What the mouse can mean something on. */
+    public enum Part {
+        LABEL, NETWORK, EXPORT, IMPORT, PAUSE, RESET, GUIDE, STATISTICS, CHANNEL, BAND, CARRY, TAB, ROLE, REDSTONE, SOURCE, SPREAD,
+        MINUS, NUMBER, PLUS, FILTER
     }
 
-    public static MachineLayout.Box tabButton(TransferKind kind, boolean chemicals) {
-        int width = chemicals ? TAB_WIDTH_OF_FIVE : TAB_WIDTH;
-        return new MachineLayout.Box("tab " + kind.name().toLowerCase(Locale.ROOT),
-                TAB_X + tabs(chemicals).indexOf(kind) * (width + TAB_GAP), TAB_Y, width, TAB_HEIGHT);
+    /** One place of the window a click or the mouse over it means something on: what it is, which of them (a channel, a field, an ordinal), and where. */
+    public record Target(Part part, int which, MachineLayout.Box box) {
     }
 
-    /** Where a tab's picture begins, from the tab's left edge. */
-    public static int tabGlyph() {
-        return tabGlyph(Chemicals.present());
+    /**
+     * Every place of the window with a tab open, slots excepted. The screen asks {@link #targetAt} for each click and each
+     * tooltip and knows no other place, so what a test reads here is what a player can press.
+     */
+    public static List<Target> targets(TransferKind open, boolean chemicals) {
+        return Collections.unmodifiableList(Laid.of(open, chemicals).targets);
     }
 
-    public static int tabGlyph(boolean chemicals) {
-        return chemicals ? 13 : 15;
+    /** What lies under a point of the window as it stands, or null: what can not be pressed right now is not there. */
+    public @Nullable Target targetAt(double x, double y) {
+        for (Target target : Laid.of(activeKind(), Chemicals.present()).targets) {
+            MachineLayout.Box box = target.box;
+            if (x >= box.x() && x < box.x() + box.width() && y >= box.y() && y < box.y() + box.height()) {
+                return isThere(target) ? target : null;
+            }
+        }
+        return null;
     }
 
-    /** Where a tab's triangles begin, from the tab's left edge. */
-    public static int tabArrow() {
-        return tabArrow(Chemicals.present());
+    private boolean isThere(Target target) {
+        return switch (target.part) {
+            case STATISTICS -> isLinked();
+            case MINUS -> canNudge(target.which, false);
+            case PLUS -> canNudge(target.which, true);
+            default -> true;
+        };
     }
 
-    public static int tabArrow(boolean chemicals) {
-        return chemicals ? 22 : 28;
+    /** The tab that opens one kind, while the tab of {@code open} is the open one. */
+    public static MachineLayout.Box tabButton(TransferKind kind, TransferKind open, boolean chemicals) {
+        return Laid.of(open, chemicals).tabs.get(kind);
     }
 
-    /** The box on a tab that says, and sets, whether the channel carries its kind. Inside its tab, so not in {@link #chrome}. */
-    public static MachineLayout.Box carryBox(TransferKind kind) {
-        return carryBox(kind, Chemicals.present());
+    /** The lamp on a tab that says, and where a click sets, whether the channel carries its kind. Inside its tab, so not in {@link #chrome}. */
+    public static MachineLayout.Box carryBox(TransferKind kind, TransferKind open, boolean chemicals) {
+        return Laid.of(open, chemicals).lamps.get(kind);
     }
 
-    /** Where a click ticks it: the tab's whole left end, four times what is drawn of it. */
-    public static MachineLayout.Box carryHit(TransferKind kind, boolean chemicals) {
-        MachineLayout.Box tab = tabButton(kind, chemicals);
-        return new MachineLayout.Box("carry hit " + kind.name().toLowerCase(Locale.ROOT), tab.x(), tab.y(), TAB_HEIGHT, TAB_HEIGHT);
+    /** Where a click sets it: the tab's whole left end. */
+    public static MachineLayout.Box carryHit(TransferKind kind, TransferKind open, boolean chemicals) {
+        return Laid.of(open, chemicals).hits.get(kind);
     }
 
-    public static MachineLayout.Box carryHit(TransferKind kind) {
-        return carryHit(kind, Chemicals.present());
+    /** The kind's picture on its tab. */
+    public static MachineLayout.Box tabPicture(TransferKind kind, TransferKind open, boolean chemicals) {
+        return Laid.of(open, chemicals).pictures.get(kind);
     }
 
-    /** The kind's picture on its tab; the dark plate behind it is two pixels wider all round. */
-    public static MachineLayout.Box tabPicture(TransferKind kind, boolean chemicals) {
-        MachineLayout.Box tab = tabButton(kind, chemicals);
-        return new MachineLayout.Box("picture " + kind.name().toLowerCase(Locale.ROOT), tab.x() + tabGlyph(chemicals), tab.y() + 3, 7, 7);
-    }
-
-    public static MachineLayout.Box carryBox(TransferKind kind, boolean chemicals) {
-        MachineLayout.Box tab = tabButton(kind, chemicals);
-        return new MachineLayout.Box("carry " + kind.name().toLowerCase(Locale.ROOT), tab.x() + 2, tab.y() + 2, CARRY_WIDTH, 9);
+    /** What a kind's picture is drawn in: its colour, a lighter one on the open tab, which is lit. */
+    public static int tabInk(TransferKind kind, boolean open) {
+        return open ? WindowColours.towards(WindowColours.kindInk(kind), WindowColours.TEXT, 0.35F) : WindowColours.kindInk(kind);
     }
 
     /** The role button a button id stands for. */
@@ -381,9 +593,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
 
     /** The button under a role that says, and cycles, the redstone mode that role listens to. */
     public static MachineLayout.Box redstoneButton(PadAction action) {
-        MachineLayout.Box role = roleButton(action);
-        return new MachineLayout.Box("redstone " + action.name().toLowerCase(Locale.ROOT),
-                role.x(), STRIP_Y, role.width(), ROW_HEIGHT);
+        return REDSTONE_BUTTONS[action.ordinal()];
     }
 
     /** The id a click on an action's redstone button presses: its mode one on, or, for a right click, one back. */
@@ -396,63 +606,45 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return back ? BUTTON_SPREAD_BACK : BUTTON_SPREAD;
     }
 
-    /** Where a button's word goes: inside its edge, a row lower than its top. */
+    /** Where a button's word goes: inside its edge, on its middle line. */
     public static MachineLayout.Box buttonText(MachineLayout.Box button) {
-        return new MachineLayout.Box(button.name() + " text", button.x() + 2, button.y() + 3, button.width() - 4, 8);
+        return new MachineLayout.Box(button.name() + " text", button.x() + 2, button.y() + (button.height() - 8) / 2 + 1, button.width() - 4, 8);
     }
 
-    /** On the redstone tab, in Push's place: what a sender reads, one segment a source. */
-    public static MachineLayout.Box sourceSegment(SignalSource source) {
-        return new MachineLayout.Box("source " + source.shortLabel(), 76 + source.ordinal() * 16, ROLE_Y, 16, ROW_HEIGHT);
+    /** On the redstone tab: what a sender reads, one button a source. */
+    public static MachineLayout.Box sourceButton(SignalSource source) {
+        return switch (source) {
+            case SIGNAL -> SIGNAL_BUTTON;
+            case COMPARATOR -> COMPARATOR_BUTTON;
+            case STOCK -> STOCK_BUTTON;
+        };
     }
 
-    public static MachineLayout.Box segmentText(MachineLayout.Box segment) {
-        return new MachineLayout.Box(segment.name() + " text", segment.x() + 1, segment.y() + 3, segment.width() - 2, 8);
-    }
-
-    /** A field's caption, muted text that names the number. A click on it types the number too. */
+    /** Before a field's number, what it is. A click on it types the number too. */
     public static MachineLayout.Box fieldCaption(int field) {
-        int column = field % 2;
-        return new MachineLayout.Box("field " + field + " caption", FIELD_X[column], fieldY(field) + 3, CAPTION_WIDTH[column], 8);
+        return FIELDS[field].caption;
+    }
+
+    public static MachineLayout.Box fieldCaptionText(int field) {
+        return FIELDS[field].captionText;
     }
 
     public static MachineLayout.Box fieldMinus(int field) {
-        int column = field % 2;
-        return new MachineLayout.Box("field " + field + " minus", FIELD_X[column] + CAPTION_WIDTH[column], fieldY(field),
-                STEPPER_WIDTH, ROW_HEIGHT);
+        return FIELDS[field].minus;
     }
 
     /** A field's value in a sunk box between its steppers. A click opens it for typing. */
     public static MachineLayout.Box fieldValue(int field) {
-        MachineLayout.Box minus = fieldMinus(field);
-        return new MachineLayout.Box("field " + field + " value", minus.x() + STEPPER_WIDTH, minus.y(), VALUE_WIDTH, ROW_HEIGHT);
+        return FIELDS[field].value;
     }
 
-    /** The value's text, right-aligned inside the box's edge. */
+    /** The value's text, in the middle of its box. */
     public static MachineLayout.Box fieldValueText(int field) {
-        MachineLayout.Box value = fieldValue(field);
-        return new MachineLayout.Box(value.name() + " text", value.x() + 2, value.y() + 3, value.width() - 3, 8);
+        return FIELDS[field].valueText;
     }
 
     public static MachineLayout.Box fieldPlus(int field) {
-        MachineLayout.Box value = fieldValue(field);
-        return new MachineLayout.Box("field " + field + " plus", value.x() + VALUE_WIDTH, value.y(), STEPPER_WIDTH, ROW_HEIGHT);
-    }
-
-    /** Where a click on the minus counts: three pixels over the caption's end, which ends short of them. */
-    public static MachineLayout.Box minusHit(int field) {
-        MachineLayout.Box minus = fieldMinus(field);
-        return new MachineLayout.Box(minus.name() + " hit", minus.x() - 3, minus.y(), 12, 12);
-    }
-
-    /** Where a click on the plus counts: a pixel past it and two over the value's edge. */
-    public static MachineLayout.Box plusHit(int field) {
-        MachineLayout.Box plus = fieldPlus(field);
-        return new MachineLayout.Box(plus.name() + " hit", plus.x() - 2, plus.y(), 12, 12);
-    }
-
-    private static int fieldY(int field) {
-        return FIELD_Y + (field / 2) * FIELD_ROW;
+        return FIELDS[field].plus;
     }
 
     /** Everything the window draws on a kind's tab that is not a slot, so the layout test can see all of it. */
@@ -461,47 +653,44 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     public static List<MachineLayout.Box> chrome(TransferKind kind, boolean chemicals) {
-        List<MachineLayout.Box> boxes = new ArrayList<>();
-        boxes.add(LABEL_BOX);
-        boxes.add(EXPORT_TAB);
-        boxes.add(IMPORT_TAB);
-        boxes.add(PAUSE_TAB);
-        boxes.add(RESET_TAB);
-        boxes.add(GUIDE_TAB);
-        boxes.add(STATISTICS_TAB);
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, LABEL_BOX, NETWORK_BUTTON, EXPORT_TAB,
+                IMPORT_TAB, PAUSE_TAB, RESET_TAB, GUIDE_TAB, STATISTICS_TAB, CHANNEL_BAND, RATE_LAMP, RATE_LINE, FILTER_GLASS));
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             boxes.add(channelCell(channel));
         }
-        boxes.add(CHANNEL_BAND);
         for (TransferKind tab : tabs(chemicals)) {
-            boxes.add(tabButton(tab, chemicals));
-        }
-        boxes.add(INSERT_BUTTON);
-        boxes.add(EXTRACT_BUTTON);
-        if (kind == TransferKind.REDSTONE) {
-            for (SignalSource source : SignalSource.values()) {
-                boxes.add(sourceSegment(source));
-            }
-        } else {
-            boxes.add(PUSH_BUTTON);
+            boxes.add(tabButton(tab, kind, chemicals));
         }
         for (PadAction action : PadAction.values()) {
             if (hasAction(kind, action)) {
+                boxes.add(roleButton(action));
                 boxes.add(redstoneButton(action));
             }
         }
-        if (kind != TransferKind.REDSTONE) {
+        if (kind == TransferKind.REDSTONE) {
+            for (SignalSource source : SignalSource.values()) {
+                boxes.add(sourceButton(source));
+            }
+        } else {
             boxes.add(SPREAD_BUTTON);
         }
-        for (int field = 0; field < FIELD_COUNT; field++) {
-            boxes.add(fieldCaption(field));
-            boxes.add(fieldMinus(field));
-            boxes.add(fieldValue(field));
-            boxes.add(fieldPlus(field));
+        if (saysFilter(kind)) {
+            boxes.add(FILTER_WORD);
         }
-        boxes.add(RATE_LINE);
-        boxes.add(NETWORK_BUTTON);
+        for (int field = 0; field < FIELD_COUNT; field++) {
+            if (fieldApplies(field, kind)) {
+                boxes.add(fieldCaption(field));
+                boxes.add(fieldMinus(field));
+                boxes.add(fieldValue(field));
+                boxes.add(fieldPlus(field));
+            }
+        }
         return boxes;
+    }
+
+    /** Whether the slot has its word before it: energy has no slot, and on the redstone tab the stock's button stands there. */
+    private static boolean saysFilter(TransferKind kind) {
+        return kind != TransferKind.REDSTONE && kind != TransferKind.ENERGY;
     }
 
     /** The button id that moves one of the four numbers by one of the three steps, either way. */
@@ -1269,53 +1458,82 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     /** The label box: the banner while the player has not looked at it, else the label or its placeholder. */
     public PadWindowText.Line labelLine(boolean banner) {
         if (banner && missingFilters() > 0) {
-            return PadWindowText.banner(LABEL_TEXT, missingFilters());
+            return PadWindowText.bannerInHeader(LABEL_TEXT, missingFilters());
         }
         return label().isEmpty() ? PadWindowText.labelEmpty(LABEL_TEXT) : PadWindowText.label(LABEL_TEXT, label());
+    }
+
+    /** A channel's number in its cell, quieter while the channel carries nothing. */
+    public PadWindowText.Line cellLine(int channel) {
+        return PadWindowText.channelCell(CELL_NUMBERS[channel], channel, channelKinds(channel) != 0);
     }
 
     public PadWindowText.Line bandLine() {
         return PadWindowText.band(BAND_TEXT, activeChannel(), channelName(activeChannel()));
     }
 
-    /** In, Out or Push on its button; one that is off on a kind the channel does not carry is set up for later, and darker. */
-    public WindowColours.Look roleLook(int button) {
-        PadChannel link = link();
-        boolean on = link != null && switch (button) {
-            case BUTTON_INSERT -> link.insertEnabled();
-            case BUTTON_EXTRACT -> link.extractEnabled();
-            default -> link.pushEnabled();
+    public PadWindowText.Line bandNumberLine() {
+        return PadWindowText.channelNumber(BAND_NUMBER, activeChannel());
+    }
+
+    /** The open tab's word; null in a game that has no tab for that kind. */
+    public PadWindowText.@Nullable Line tabLine() {
+        return tabLine(activeKind(), Chemicals.present());
+    }
+
+    public static PadWindowText.@Nullable Line tabLine(TransferKind open, boolean chemicals) {
+        MachineLayout.Box word = Laid.of(open, chemicals).word;
+        return word == null ? null : PadWindowText.tabWord(word, open);
+    }
+
+    /** In, Out or Push on its key, lit in the colour of its way while it is on. */
+    public WindowColours.Look roleLook(PadAction action) {
+        return roleOn(action) ? WindowColours.Look.lit(wayColour(action)) : new WindowColours.Look(WindowColours.EDGE, WindowColours.OFF);
+    }
+
+    public static int wayColour(PadAction action) {
+        return switch (action) {
+            case IN -> WindowColours.WAY_IN;
+            case OUT -> WindowColours.WAY_OUT;
+            case PUSH -> WindowColours.WAY_PUSH;
         };
-        return WindowColours.Look.switched(on, activeCarried() || !isLinked() ? WindowColours.OFF : WindowColours.ROW);
     }
 
-    /** The word on a role button: {@link #BUTTON_INSERT}, {@link #BUTTON_EXTRACT} or {@link #BUTTON_PUSH}. */
-    public static PadWindowText.Line roleLine(int button) {
-        String key = switch (button) {
-            case BUTTON_INSERT -> "in";
-            case BUTTON_EXTRACT -> "out";
-            default -> "push";
+    /** The word on a role's key, after its picture. */
+    public static PadWindowText.Line roleLine(PadAction action, boolean on) {
+        return PadWindowText.roleWord(buttonText(roleButton(action)), action, on);
+    }
+
+    /** The button id of a role. */
+    public static int rolePress(PadAction action) {
+        return switch (action) {
+            case IN -> BUTTON_INSERT;
+            case OUT -> BUTTON_EXTRACT;
+            case PUSH -> BUTTON_PUSH;
         };
-        return PadWindowText.role(buttonText(roleButton(button)), key);
     }
 
-    public PadWindowText.Line sourceLine(SignalSource source) {
+    /** What the open link's redstone sender reads. */
+    public SignalSource source() {
         PadChannel link = link();
-        boolean picked = (link == null ? SignalSource.SIGNAL : link.signalSource()) == source;
-        return PadWindowText.segment(segmentText(sourceSegment(source)), source.shortLabel(), picked);
+        return link == null ? SignalSource.SIGNAL : link.signalSource();
     }
 
-    /** The two letters on the spread button: the spread in use. */
+    public static PadWindowText.Line sourceLine(SignalSource source, boolean picked) {
+        return PadWindowText.sourceWord(buttonText(sourceButton(source)), source, picked);
+    }
+
+    /** The spread in use, in a word. */
     public PadWindowText.Line spreadLine() {
-        return PadWindowText.segment(SPREAD_TEXT, spread().shortLabel(), true);
+        return PadWindowText.spreadWord(SPREAD_TEXT, spread());
     }
 
     public PadWindowText.Line captionLine(int field) {
-        return PadWindowText.caption(fieldCaption(field), field, activeKind());
+        return PadWindowText.caption(fieldCaptionText(field), field, activeKind());
     }
 
     public PadWindowText.Line valueLine(int field) {
-        return PadWindowText.value(fieldValueText(field), field, activeKind(), fieldValueOf(field), fieldIsAuto(field));
+        return PadWindowText.centred(PadWindowText.value(fieldValueText(field), field, activeKind(), fieldValueOf(field), fieldIsAuto(field)));
     }
 
     /** What the server answered to the last press, for three seconds after it; {@link WindowAnswer#NONE} else. */
@@ -1328,6 +1546,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return answers;
     }
 
+    /** What the open link does, with its lamp's colour for its own: green while it moves something, amber while something holds it. */
     public PadWindowText.Line rateLine() {
         if (answer() != WindowAnswer.NONE) {
             return answer().line(RATE_LINE);
@@ -1337,14 +1556,25 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(false, false, false, null,
                     false, false, false, SignalSource.SIGNAL, 1, 1));
         }
-        return PadWindowText.rate(RATE_LINE, activeKind(), new PadWindowText.Flow(isLinked(), activeCarried(), paused(), waitsFor(link),
+        PadWindowText.Flow flow = new PadWindowText.Flow(isLinked(), activeCarried(), paused(), waitsFor(link),
                 link.insertEnabled(), link.extractEnabled(), link.pushEnabled(), link.signalSource(),
-                link.amount(), link.delayTicks()));
+                link.amount(), link.delayTicks());
+        return PadWindowText.toned(PadWindowText.rate(RATE_LINE, activeKind(), flow), rateTone(flow));
     }
 
-    /** What the network line says while a second right click takes the pad off. */
+    private PadWindowText.Tone rateTone(PadWindowText.Flow flow) {
+        if (!flow.participates() || flow.linked() && !flow.carried()) {
+            return PadWindowText.Tone.MUTED;
+        }
+        if (flow.paused() || flow.waits() != null) {
+            return PadWindowText.Tone.WARN;
+        }
+        return isInReach() ? PadWindowText.Tone.GOOD : PadWindowText.Tone.MUTED;
+    }
+
+    /** What the network's key says while a second right click takes the pad off. */
     public static PadWindowText.Line leaveLine() {
-        return PadWindowText.leaving(NETWORK_TEXT);
+        return PadWindowText.leaving(NETWORK_WHOLE);
     }
 
     /** The number a text typed for a field works out to; nothing for one that is none. */
@@ -1361,13 +1591,21 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         };
     }
 
-    public PadWindowText.Line networkLine() {
+    /** On a network, and inside its reach. */
+    private boolean isInReach() {
         PadFace face = face();
-        if (face == null || !face.isLinked()) {
-            return PadWindowText.network(NETWORK_TEXT, null);
-        }
-        return PadWindowText.network(NETWORK_TEXT,
-                new PadWindowText.Network(face.networkName(), networkSize(), injectorCount(), face.inReach(), face.networkColour()));
+        return face != null && face.isLinked() && face.inReach();
+    }
+
+    /** The network's key: its name and what is on it, or that there is none. {@code width} measures as the screen's font does. */
+    public PadWindowText.NetworkWords networkWords(ToIntFunction<Component> width) {
+        PadFace face = face();
+        return networkWords(face == null || !face.isLinked() ? null
+                : new PadWindowText.Network(face.networkName(), networkSize(), injectorCount(), face.inReach(), face.networkColour()), width);
+    }
+
+    public static PadWindowText.NetworkWords networkWords(PadWindowText.@Nullable Network network, ToIntFunction<Component> width) {
+        return PadWindowText.networkInHeader(network == null ? NETWORK_WHOLE : NETWORK_TEXT, network, width);
     }
 
     public WindowColours.Look networkLook() {
@@ -1376,27 +1614,101 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return PadWindowText.networkLook(linked, linked && face.inReach(), linked ? face.networkColour() : 0);
     }
 
+    // ------------------------------------------------------------------ the open slot's Filter
+
+    /** The entries a Filter's glass has places for, how many more there are, and how many there are in all. */
+    public record FilterShown(List<FilterContents.Entry> entries, int more, int all) {
+        private static final FilterShown NOTHING = new FilterShown(List.of(), 0, 0);
+
+        static FilterShown of(FilterContents contents) {
+            List<FilterContents.Entry> entries = contents.entries();
+            // The last place says how many more there are, once there are more than places.
+            int shown = entries.size() <= FILTER_PLACES ? entries.size() : FILTER_PLACES - 1;
+            return new FilterShown(List.copyOf(entries.subList(0, shown)), entries.size() - shown, entries.size());
+        }
+    }
+
+    /** What was in the slot's Filter when {@link #filterShown} last read it: the same object until the Filter changes. */
+    private @Nullable FilterContents filterRead;
+    private FilterShown filterShown = FilterShown.NOTHING;
+
+    /** What the open slot's Filter holds, read once for each change of it; nothing without one. */
+    public FilterShown filterShown() {
+        ItemStack filter = openFilter();
+        if (filter.isEmpty()) {
+            return FilterShown.NOTHING;
+        }
+        FilterContents contents = FilterItem.contents(filter);
+        if (contents != filterRead) {
+            filterRead = contents;
+            filterShown = FilterShown.of(contents);
+        }
+        return filterShown;
+    }
+
+    /** The Filter in the open tab's slot, or nothing. */
+    private ItemStack openFilter() {
+        Slot slot = openFilterSlot();
+        return slot != null && slot.getItem().getItem() instanceof FilterItem ? slot.getItem() : ItemStack.EMPTY;
+    }
+
+    /** The words of the Filter's glass: its caption and how many entries there are, or why there are none to see. */
+    public List<PadWindowText.Line> filterLines() {
+        int entries = filterShown().all();
+        return entries > 0 ? List.of(PadWindowText.filterWord(FILTER_CAPTION), PadWindowText.filterCount(FILTER_COUNT, entries))
+                : filterLines(activeKind(), !openFilter().isEmpty());
+    }
+
+    /** The same with no entry in it: what an empty Filter or none at all comes to on a kind's tab. */
+    public static List<PadWindowText.Line> filterLines(TransferKind kind, boolean there) {
+        List<PadWindowText.Line> lines = new ArrayList<>(List.of(PadWindowText.filterWord(FILTER_CAPTION)));
+        lines.addAll(PadWindowText.filterSays(FILTER_SAYS[0], FILTER_SAYS[1], kind, there));
+        return lines;
+    }
+
+    /** What stands before the slot; null on a tab that has none, or something else there. */
+    public PadWindowText.@Nullable Line filterWordLine() {
+        return saysFilter(activeKind()) ? PadWindowText.filterWord(FILTER_WORD) : null;
+    }
+
     /** Every line the window draws on the open tab as it stands, the banner in when there is one. */
-    public List<PadWindowText.Line> textLines() {
-        List<PadWindowText.Line> lines = new ArrayList<>();
+    public List<PadWindowText.Line> textLines(ToIntFunction<Component> width) {
+        TransferKind kind = activeKind();
+        List<PadWindowText.Line> lines = new ArrayList<>(networkWords(width).lines());
         lines.add(labelLine(true));
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            lines.add(cellLine(channel));
+        }
         lines.add(bandLine());
-        lines.add(roleLine(BUTTON_INSERT));
-        lines.add(roleLine(BUTTON_EXTRACT));
-        if (activeKind() == TransferKind.REDSTONE) {
+        lines.add(bandNumberLine());
+        PadWindowText.Line tab = tabLine();
+        if (tab != null) {
+            lines.add(tab);
+        }
+        for (PadAction action : PadAction.values()) {
+            if (hasAction(kind, action)) {
+                lines.add(roleLine(action, roleOn(action)));
+            }
+        }
+        if (kind == TransferKind.REDSTONE) {
             for (SignalSource source : SignalSource.values()) {
-                lines.add(sourceLine(source));
+                lines.add(sourceLine(source, source == source()));
             }
         } else {
-            lines.add(roleLine(BUTTON_PUSH));
             lines.add(spreadLine());
         }
+        PadWindowText.Line filter = filterWordLine();
+        if (filter != null) {
+            lines.add(filter);
+        }
         for (int field = 0; field < FIELD_COUNT; field++) {
-            lines.add(captionLine(field));
-            lines.add(valueLine(field));
+            if (fieldApplies(field, kind)) {
+                lines.add(captionLine(field));
+                lines.add(valueLine(field));
+            }
         }
         lines.add(rateLine());
-        lines.add(networkLine());
+        lines.addAll(filterLines());
         return lines;
     }
 
