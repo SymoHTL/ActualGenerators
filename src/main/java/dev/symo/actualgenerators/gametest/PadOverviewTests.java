@@ -418,7 +418,7 @@ public final class PadOverviewTests {
     @GameTest(template = PLATFORM)
     public static void aSearchFindsAPadByLabelBlockAndPlace(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper);
-        NetworkOverviewMenu window = new NetworkOverviewMenu(1, player.getInventory(), BlockPos.ZERO, null, false, NetworkOverview.EMPTY, Tab.PADS);
+        NetworkOverviewMenu window = new NetworkOverviewMenu(1, player.getInventory(), BlockPos.ZERO, null, NetworkOverview.EMPTY, Tab.PADS);
         window.acceptPads(List.of(
                 new Row(0, Optional.of(pad(10, 64, -7, Blocks.FURNACE, ""))),
                 new Row(1, Optional.of(pad(11, 64, -7, Blocks.BARREL, "Smelter out"))),
@@ -484,7 +484,7 @@ public final class PadOverviewTests {
     @GameTest(template = PLATFORM)
     public static void theChartHoldsTwoMinutesAndARateIsTenSecondsMiddle(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper);
-        NetworkOverviewMenu window = new NetworkOverviewMenu(1, player.getInventory(), BlockPos.ZERO, null, false, NetworkOverview.EMPTY, Tab.LIVE);
+        NetworkOverviewMenu window = new NetworkOverviewMenu(1, player.getInventory(), BlockPos.ZERO, null, NetworkOverview.EMPTY, Tab.LIVE);
         window.accept(news(0, 0, 0));
         helper.assertValueEqual(window.seconds(), 0, "columns before anything was counted");
         for (int second = 1; second <= 130; second++) {
@@ -787,7 +787,7 @@ public final class PadOverviewTests {
         if (overview == null) {
             throw new GameTestAssertException("the rig: the network has an overview");
         }
-        return new NetworkOverviewMenu(1, player.getInventory(), at, Direction.NORTH, false, overview, tab);
+        return new NetworkOverviewMenu(1, player.getInventory(), at, Direction.NORTH, overview, tab);
     }
 
     /** Another of the same, to be told what the first one tells: what the client has. */

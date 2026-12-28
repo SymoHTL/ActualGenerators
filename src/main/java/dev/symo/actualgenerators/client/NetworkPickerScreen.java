@@ -376,7 +376,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     }
 
     private static Component hint(String key) {
-        return Component.translatable(key).withStyle(ChatFormatting.DARK_GRAY);
+        return Component.translatable(key).withStyle(ChatFormatting.GRAY);
     }
 
     @Override
@@ -645,11 +645,16 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE && renaming != null) {
-            stopRenaming();
-            return true;
+    protected boolean closeInner() {
+        if (renaming == null) {
+            return false;
         }
+        stopRenaming();
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             int remembered = menu.rememberedRow();
             if (renaming != null) {

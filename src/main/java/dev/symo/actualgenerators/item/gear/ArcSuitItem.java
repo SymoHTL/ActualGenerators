@@ -194,7 +194,7 @@ public class ArcSuitItem extends ArmorItem implements Gear {
                         : "gui.actualgenerators.gear.module.off", module.getHoverName()).withStyle(ChatFormatting.GRAY));
             }
         }
-        tooltip.add(hint().copy().withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(hint().copy().withStyle(ChatFormatting.GRAY));
     }
 
     /** What the whole suit gives with this crystal. */

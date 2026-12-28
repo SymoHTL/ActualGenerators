@@ -72,6 +72,13 @@ final class MultiblockPreviewRow {
         return MultiblockPreview.isResizing(controller());
     }
 
+    /** @return whether the resize popover was up */
+    boolean closePopover() {
+        boolean up = resizing();
+        resizing(false);
+        return up;
+    }
+
     private void resizing(boolean up) {
         MultiblockPreview.setResizing(controller(), up);
     }
@@ -98,7 +105,7 @@ final class MultiblockPreviewRow {
         int top = screen.getGuiTop();
         MachineLayout.Box tab = MachineLayout.BUILD_TAB;
         boolean lit = menu.buildLeft() > 0 || resizing();
-        Chrome.bayTab(graphics, left, top, tab, Icons.HAMMER, lit, menu.accent(), Chrome.isOver(mouseX, mouseY, left, top, tab));
+        Chrome.bayTab(graphics, left, top, tab, Icons.BUILD, lit, menu.accent(), Chrome.isOver(mouseX, mouseY, left, top, tab));
     }
 
     /** @return true if the click was the tab's */

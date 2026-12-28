@@ -303,7 +303,7 @@ public final class FilterWindowText {
     public static List<Component> explained(FilterTermsLayout.Term term) {
         String key = "term." + term.key() + ".tip";
         return switch (term) {
-            case KEEP, SLOTS, NAME -> List.of(tr(key), tr(key + ".more").withStyle(ChatFormatting.DARK_GRAY));
+            case KEEP, SLOTS, NAME -> List.of(tr(key), tr(key + ".more").withStyle(ChatFormatting.GRAY));
             case FROM, TO -> List.of(tr("term.from.tip"));
             case AMOUNT, MOD, ENCHANTED -> List.of(tr(key));
         };

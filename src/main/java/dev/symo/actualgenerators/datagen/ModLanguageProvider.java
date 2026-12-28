@@ -1154,6 +1154,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Centre %s %s %s");
         add("gui.actualgenerators.overview.back", "Back");
+        add("gui.actualgenerators.window.back", "Back");
+        add("gui.actualgenerators.window.back.hint", "To the window this one was opened from. Esc does the same.");
         add("gui.actualgenerators.overview.tab.live", "Live");
         add("gui.actualgenerators.overview.tab.pads", "Pads");
         add("gui.actualgenerators.overview.tab.injectors", "Injectors");

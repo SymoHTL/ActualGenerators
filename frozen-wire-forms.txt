@@ -74,7 +74,7 @@ record logistics.PadSurvey$Cost item: net.minecraft.world.item.ItemStack, needed
 record logistics.PadSurvey$Result jobs: int, fresh: int, payable: int, later: int, most: int, standing: int, own: int, blocked: int, unloaded: int, outOfReach: int, endless: boolean, costs: java.util.List<logistics.PadSurvey$Cost>
 record machine.MachineConfigSnapshot sideModes: java.util.List<java.lang.Integer>, redstoneMode: int, learned: java.util.List<java.lang.String>
 record menu.DepotMenu$Row id: int, forms: java.util.List<net.minecraft.world.item.ItemStack>, count: long
-record menu.LogicPadMenu$Afar place: logistics.LinkedPlace, returnToBlock: boolean, network: java.util.UUID
+record menu.LogicPadMenu$Afar place: logistics.LinkedPlace, network: java.util.UUID
 record menu.NetworkOverviewMenu$Flow channel: int, kind: machine.TransferKind, amount: long
 record menu.NetworkOverviewMenu$Live tab: menu.NetworkOverviewMenu$Tab, kind: machine.TransferKind, channel: int, second: int, kept: int, flows: java.util.List<menu.NetworkOverviewMenu$Flow>, powered: boolean, things: java.util.Optional<java.util.List<logistics.FilterContents$Entry>>, amounts: java.util.List<java.lang.Long>, injectors: java.util.List<logistics.NetworkOverview$Injector>, overview: java.util.Optional<logistics.NetworkOverview>, refused: boolean
 record menu.NetworkOverviewMenu$Row index: int, pad: java.util.Optional<logistics.NetworkOverview$Pad>
@@ -105,5 +105,7 @@ record network.SetPadLabelPayload containerId: int, label: java.lang.String, pus
 record network.SetPadNumberPayload containerId: int, field: int, value: long
 record network.StatisticsPayload containerId: int, told: menu.StatisticsMenu$Told
 record network.TankFluidsPayload containerId: int, fluids: java.util.List<net.neoforged.neoforge.fluids.FluidStack>
+record network.WindowBackPayload containerId: int
+record network.WindowLeadsBackPayload containerId: int
 record recipe.ChemicalRecipe$Vein weight: int, dimensions: java.util.List<net.minecraft.resources.ResourceLocation>
 record storage.CrateContents item: net.minecraft.world.item.ItemStack, count: long, shown: net.minecraft.world.item.ItemStack, each: long

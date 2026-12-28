@@ -54,6 +54,11 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
     }
 
     @Override
+    protected boolean closeInner() {
+        return preview.closePopover() || super.closeInner();
+    }
+
+    @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         return preview.mouseClicked(mouseX, mouseY, button)
                 || menu.formed() && clickFormed(mouseX, mouseY, button)

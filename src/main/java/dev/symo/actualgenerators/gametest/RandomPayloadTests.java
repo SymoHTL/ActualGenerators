@@ -1,11 +1,13 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.network.WindowBackPayload;
+import dev.symo.actualgenerators.menu.Windows;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
-import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.network.ApplyPadConfigPayload;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
@@ -243,7 +245,8 @@ public final class RandomPayloadTests {
                     new Sent<>(ImportPadConfigPayload.TYPE, () -> new ImportPadConfigPayload(window(), config()), ImportPadConfigPayload::handle),
                     new Sent<>(ApplyPadConfigPayload.TYPE, () -> new ApplyPadConfigPayload(place(), Direction.getRandom(random), random.nextBoolean()),
                             ApplyPadConfigPayload::handle),
-                    new Sent<>(SetChannelNamePayload.TYPE, () -> new SetChannelNamePayload(window(), number(), text(64)), SetChannelNamePayload::handle));
+                    new Sent<>(SetChannelNamePayload.TYPE, () -> new SetChannelNamePayload(window(), number(), text(64)), SetChannelNamePayload::handle),
+                    new Sent<>(WindowBackPayload.TYPE, () -> new WindowBackPayload(window()), WindowBackPayload::handle));
         }
 
         private void tick() {
@@ -354,12 +357,18 @@ public final class RandomPayloadTests {
             BlockPos at = List.of(MINE, MINE_TOO, THEIRS).get(random.nextInt(3));
             switch (random.nextInt(4)) {
                 case 0 -> {
-                    PadFace pad = pad(random.nextBoolean() ? MINE : MINE_TOO);
-                    guest.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()), buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
+                    Windows.openAt(guest, new LinkedPlace(helper.absolutePos((random.nextBoolean() ? MINE : MINE_TOO).south()), Direction.NORTH));
                     return "opens a pad";
                 }
                 case 1 -> {
-                    NetworkPickerMenu.open(guest, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, random.nextBoolean());
+                    LinkedPlace place = new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH);
+                    if (random.nextBoolean()) {
+                        // As out of the pad's own window.
+                        Windows.openAt(guest, place);
+                        Windows.openFrom(guest, viewer -> Windows.openAt(viewer, place), viewer -> NetworkPickerMenu.open(viewer, helper.getLevel(), place));
+                    } else {
+                        NetworkPickerMenu.open(guest, helper.getLevel(), place);
+                    }
                     return "opens the picker of " + at.toShortString();
                 }
                 default -> {

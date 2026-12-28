@@ -467,7 +467,7 @@ final class Chrome {
     static List<Component> askedAgain(SecondPress.Asks menu, int button) {
         List<Component> lines = new ArrayList<>();
         for (Component line : menu.askedAgain(button)) {
-            lines.add(line.copy().withStyle(lines.isEmpty() ? ChatFormatting.RED : ChatFormatting.DARK_GRAY));
+            lines.add(line.copy().withStyle(lines.isEmpty() ? ChatFormatting.RED : ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -596,7 +596,7 @@ final class Chrome {
                     .withStyle(picked ? ChatFormatting.WHITE : ChatFormatting.GRAY));
         }
         if (choices.size() > 2) {
-            lines.add(Component.translatable("gui.actualgenerators.cycle.hint").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(Component.translatable("gui.actualgenerators.cycle.hint").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }

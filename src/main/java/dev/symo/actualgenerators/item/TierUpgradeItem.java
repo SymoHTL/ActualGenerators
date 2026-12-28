@@ -138,6 +138,6 @@ public class TierUpgradeItem extends Item {
                 PadWindowText.compact(tier.linkRate(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.tooltip.area", Numbers.sent(AreaMachineBlockEntity.edge(tier)))
                 .withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.tier_upgrade.hint").withStyle(ChatFormatting.GRAY));
     }
 }

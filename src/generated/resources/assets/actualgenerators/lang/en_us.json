@@ -1054,6 +1054,8 @@
   "gui.actualgenerators.warmup": "Warm-up: %s%%",
   "gui.actualgenerators.warmup.hint": "Climbs while it is running, decays when it stops. Never passes the rating",
   "gui.actualgenerators.warmup.output": "Output: %s%% of rating",
+  "gui.actualgenerators.window.back": "Back",
+  "gui.actualgenerators.window.back.hint": "To the window this one was opened from. Esc does the same.",
   "gui.actualgenerators.working": "Working",
   "item.actualgenerators.aluminum_dust": "Aluminium Dust",
   "item.actualgenerators.aluminum_ingot": "Aluminium Ingot",

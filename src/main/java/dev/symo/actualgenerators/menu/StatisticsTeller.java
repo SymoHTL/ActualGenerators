@@ -17,7 +17,6 @@ import dev.symo.actualgenerators.stats.Series;
 import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -31,7 +30,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 /** The server's side of an open {@link StatisticsMenu}: which page and which lines the player looks at, and what they say. */
 final class StatisticsTeller {
@@ -124,14 +122,6 @@ final class StatisticsTeller {
 
     boolean isOpenTo(Player player) {
         return source.isOpenTo(player);
-    }
-
-    boolean goBack(ServerPlayer player) {
-        Consumer<ServerPlayer> back = source.back();
-        if (back != null) {
-            back.accept(player);
-        }
-        return back != null;
     }
 
     boolean press(int id) {

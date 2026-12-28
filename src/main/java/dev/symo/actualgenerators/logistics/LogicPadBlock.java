@@ -1,7 +1,8 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.menu.Windows;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.item.ConfigCardItem;
-import dev.symo.actualgenerators.menu.LogicPadMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -414,10 +415,7 @@ public class LogicPadBlock extends BaseEntityBlock implements SimpleWaterloggedB
                 return InteractionResult.PASS;
             }
             // A linked pad is its network's: the window is for the owner and the invited.
-            if (LinkNetworkManager.admits(serverPlayer, face.networkId())) {
-                serverPlayer.openMenu(new LogicPadMenu.Opener(padBlock, face.direction()),
-                        buffer -> LogicPadMenu.writeOpener(buffer, padBlock, face.direction()));
-            }
+            Windows.openAt(serverPlayer, new LinkedPlace(pos, face.direction()));
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

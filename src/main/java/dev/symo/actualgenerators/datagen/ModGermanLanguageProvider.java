@@ -790,6 +790,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overclock", "Übertaktung: %s%%");
         add("gui.actualgenerators.overclock.hint", "Steigt bei Arbeit, fällt nur im Leerlauf oder ohne Strom");
         add("gui.actualgenerators.overview.back", "Zurück");
+        add("gui.actualgenerators.window.back", "Zurück");
+        add("gui.actualgenerators.window.back.hint", "Zum Fenster, aus dem dieses geöffnet wurde. Esc macht dasselbe.");
         add("gui.actualgenerators.overview.tab.live", "Live");
         add("gui.actualgenerators.overview.tab.pads", "Pads");
         add("gui.actualgenerators.overview.tab.injectors", "Injektoren");

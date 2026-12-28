@@ -24,7 +24,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
@@ -65,7 +64,7 @@ import java.util.List;
  * Enter or a click on a row picks. Whatever is set is set on this side at once and sent, so the next click
  * works on what the player sees and not on what the server last said.
  */
-public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
+public class FilterScreen extends WindowScreen<FilterMenu> {
     /** Which page is up. */
     public enum Page { LIST, ITEM, TAG, MOD, NAME, MORE }
 
@@ -328,8 +327,13 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    protected MachineLayout.@Nullable Box firstPlace() {
+        return null;
+    }
+
+    @Override
+    protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderWindow(graphics, mouseX, mouseY, partialTick);
         if (page == Page.ITEM && !dataStatus.getString().isEmpty() && over(mouseX, mouseY, FilterMenu.ENTRY_DATA_STATUS)) {
             graphics.renderTooltip(font, font.split(dataStatus, 220), mouseX, mouseY);
             return;
@@ -412,7 +416,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             Chrome.bayTab(graphics, leftPos, topPos, FilterMenu.RESET_TAB, Icons.RESET,
                     Chrome.isArmed(asked, FilterMenu.BUTTON_RESET), Chrome.isArmed(asked, FilterMenu.BUTTON_RESET) ? WindowColours.ARMED : Accents.PADS, over(mouseX, mouseY, FilterMenu.RESET_TAB));
         }
-        if (menu.isInAPad()) {
+        if (WayBack.leads(menu)) {
             button(graphics, FilterMenu.PAD_BUTTON, Chrome.DARK, FilterWindowText.toThePad(), mouseX, mouseY);
         }
     }
@@ -712,7 +716,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (canReset() && over(mouseX, mouseY, FilterMenu.RESET_TAB)) {
             return Chrome.isArmed(asked, FilterMenu.BUTTON_RESET) ? Chrome.askedAgain(menu, FilterMenu.BUTTON_RESET)
                     : List.of(Component.translatable("gui.actualgenerators.filter.reset"),
-                    Component.translatable("gui.actualgenerators.filter.reset.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable("gui.actualgenerators.filter.reset.hint").withStyle(ChatFormatting.GRAY));
         }
         if (adding) {
             if (over(mouseX, mouseY, FilterMenu.ADD_ITEM_BUTTON)) {
@@ -729,7 +733,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
         } else if (!menu.isFull() && over(mouseX, mouseY, FilterMenu.ADD_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.add.tip"),
-                    Component.translatable(ADD_HINT).withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable(ADD_HINT).withStyle(ChatFormatting.GRAY));
         }
         for (int row = 0; row < FilterMenu.ROWS; row++) {
             FilterContents.Entry entry = menu.entry(first + row);
@@ -742,18 +746,18 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
                 if (matchesNothing(entry)) {
                     lines.add(Component.translatable("gui.actualgenerators.filter.entry.nothing").withStyle(ChatFormatting.RED));
                 }
-                lines.add(Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.DARK_GRAY));
+                lines.add(Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.GRAY));
                 return lines;
             }
             if (over(mouseX, mouseY, FilterMenu.rowMarks(row))) {
                 return List.of(FilterWindowText.counts(entry),
-                        Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.DARK_GRAY));
+                        Component.translatable("gui.actualgenerators.filter.row.hint").withStyle(ChatFormatting.GRAY));
             }
             if (over(mouseX, mouseY, FilterMenu.rowRemove(row))) {
                 return removeTooltip(first + row);
             }
         }
-        if (menu.isInAPad() && over(mouseX, mouseY, FilterMenu.PAD_BUTTON)) {
+        if (WayBack.leads(menu) && over(mouseX, mouseY, FilterMenu.PAD_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.pad.tip"));
         }
         if (menu.answer() != WindowAnswer.NONE && over(mouseX, mouseY, FilterMenu.TITLE)) {
@@ -785,7 +789,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             default -> "gui.actualgenerators.filter.entry.tag.box.tip";
         }));
         if (page == Page.NAME && serverReadsOtherNames()) {
-            lines.add(Component.translatable("gui.actualgenerators.filter.entry.name.language").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(Component.translatable("gui.actualgenerators.filter.entry.name.language").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -794,12 +798,12 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         FilterContents.Entry entry = menu.entry(index);
         if (over(mouseX, mouseY, FilterMenu.ENTRY_SLOT)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.slot"),
-                    Component.translatable(ADD_HINT).withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable(ADD_HINT).withStyle(ChatFormatting.GRAY));
         }
         if (page == Page.ITEM && canMatch(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON)) {
             return List.of(Component.translatable(entry.matchComponents()
                             ? "gui.actualgenerators.filter.entry.match.on" : "gui.actualgenerators.filter.entry.match.off"),
-                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.GRAY));
         }
         if (page == Page.ITEM && takesData(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_APPLY_BUTTON)) {
             return List.of(Component.translatable("gui.actualgenerators.filter.entry.data.apply.tip"));
@@ -810,7 +814,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         if (canLookElsewhere(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_WRITTEN_BUTTON)) {
             return List.of(Component.translatable(entry.terms().written()
                             ? "gui.actualgenerators.filter.entry.written.on" : "gui.actualgenerators.filter.entry.written.off"),
-                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.GRAY));
         }
         if (page == Page.MORE) {
             List<Component> term = terms.tooltip(mouseX, mouseY, leftPos, topPos);
@@ -822,7 +826,7 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         }
         if (rowAt(entry, mouseX, mouseY) >= 0) {
             return List.of(Component.translatable(page == Page.TAG ? "gui.actualgenerators.filter.entry.row.hint"
-                    : "gui.actualgenerators.filter.entry.mod.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    : "gui.actualgenerators.filter.entry.mod.hint").withStyle(ChatFormatting.GRAY));
         }
         if (entry.isEmpty()) {
             return List.of();
@@ -830,13 +834,13 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
         for (PadAction action : PadAction.values()) {
             if (over(mouseX, mouseY, FilterWindowText.button(action))) {
                 return List.of(FilterWindowText.explained(action, entry.on(action)),
-                        Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+                        Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.GRAY));
             }
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_MODE_BUTTON)) {
             return List.of(Component.translatable(entry.blacklist()
                             ? "gui.actualgenerators.filter.mode.block.tip" : "gui.actualgenerators.filter.mode.allow.tip"),
-                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.DARK_GRAY));
+                    Component.translatable("gui.actualgenerators.filter.switch.hint").withStyle(ChatFormatting.GRAY));
         }
         if (over(mouseX, mouseY, FilterMenu.ENTRY_REMOVE_BUTTON) && !entry.isEmpty()) {
             return removeTooltip(index);
@@ -876,8 +880,8 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
             return true;
         }
-        if (menu.isInAPad() && over(mouseX, mouseY, FilterMenu.PAD_BUTTON)) {
-            press(FilterMenu.BUTTON_PAD);
+        if (WayBack.leads(menu) && over(mouseX, mouseY, FilterMenu.PAD_BUTTON)) {
+            WayBack.press(menu);
             return true;
         }
         if (adding) {
@@ -1084,15 +1088,16 @@ public class FilterScreen extends AbstractContainerScreen<FilterMenu> {
             }
             return true;
         }
-        if (page != Page.LIST && key == GLFW.GLFW_KEY_ESCAPE) {
-            back();
-            return true;
-        }
-        if (menu.isInAPad() && key == GLFW.GLFW_KEY_ESCAPE) {
-            press(FilterMenu.BUTTON_PAD);
-            return true;
-        }
         return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    @Override
+    protected boolean closeInner() {
+        if (page == Page.LIST) {
+            return false;
+        }
+        back();
+        return true;
     }
 
     @Override

@@ -1054,6 +1054,8 @@
   "gui.actualgenerators.warmup": "Aufwärmen: %s%%",
   "gui.actualgenerators.warmup.hint": "Steigt im Betrieb, fällt beim Stillstand. Nie über den Nennwert",
   "gui.actualgenerators.warmup.output": "Abgabe: %s%% vom Nennwert",
+  "gui.actualgenerators.window.back": "Zurück",
+  "gui.actualgenerators.window.back.hint": "Zum Fenster, aus dem dieses geöffnet wurde. Esc macht dasselbe.",
   "gui.actualgenerators.working": "Läuft",
   "item.actualgenerators.aluminum_dust": "Aluminiumstaub",
   "item.actualgenerators.aluminum_ingot": "Aluminiumbarren",

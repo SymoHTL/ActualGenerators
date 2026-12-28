@@ -1,12 +1,12 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.menu.Windows;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
-import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -76,12 +76,9 @@ public class LinkingToolItem extends Item {
             }
             if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player) {
                 if (face.isLinked()) {
-                    if (LinkNetworkManager.admits(player, face.networkId())) {
-                        player.openMenu(new LogicPadMenu.Opener(padBlock, face.direction()),
-                                buffer -> LogicPadMenu.writeOpener(buffer, padBlock, face.direction()));
-                    }
+                    Windows.openAt(player, new LinkedPlace(pos, face.direction()));
                 } else {
-                    NetworkPickerMenu.open(player, serverLevel, pos, face.direction(), false);
+                    NetworkPickerMenu.open(player, serverLevel, new LinkedPlace(pos, face.direction()));
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
@@ -89,11 +86,9 @@ public class LinkingToolItem extends Item {
         if (target instanceof EnergyInjectorBlockEntity injector) {
             if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player) {
                 if (injector.isLinked()) {
-                    if (LinkNetworkManager.admits(player, injector.networkId())) {
-                        player.openMenu(injector);
-                    }
+                    Windows.openAt(player, new LinkedPlace(pos, null));
                 } else {
-                    NetworkPickerMenu.open(player, serverLevel, pos, null, false);
+                    NetworkPickerMenu.open(player, serverLevel, new LinkedPlace(pos, null));
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
@@ -119,7 +114,7 @@ public class LinkingToolItem extends Item {
             return super.use(level, player, hand);
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            StatisticsMenu.openNetwork(serverPlayer, network, null, null);
+            StatisticsMenu.openNetwork(serverPlayer, network, null);
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
@@ -150,6 +145,6 @@ public class LinkingToolItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint.air").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint.held").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.linking_tool.hint.held").withStyle(ChatFormatting.GRAY));
     }
 }

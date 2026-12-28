@@ -26,6 +26,6 @@ public class GearModuleItem extends Item {
         tooltip.add(module.tells().copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(module.costs().copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.gear_module.hint",
-                Component.translatable("item.actualgenerators.arc_" + module.piece().getName())).withStyle(ChatFormatting.DARK_GRAY));
+                Component.translatable("item.actualgenerators.arc_" + module.piece().getName())).withStyle(ChatFormatting.GRAY));
     }
 }

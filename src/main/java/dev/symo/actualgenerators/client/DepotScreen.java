@@ -40,7 +40,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         search.setBordered(false);
         search.setMaxLength(64);
         search.setTextColor(INK);
-        search.setHint(Component.translatable("gui.actualgenerators.depot.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setHint(Component.translatable("gui.actualgenerators.depot.search").withStyle(ChatFormatting.GRAY));
         search.setValue(typed);
         search.setResponder(text -> first = 0);
         search.visible = menu.formed();

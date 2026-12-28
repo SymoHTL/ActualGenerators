@@ -986,7 +986,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             if (!hasStatistics() || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
             }
-            openStatistics(serverPlayer);
+            Windows.openFrom(serverPlayer, Windows.of(machine), this::openStatistics);
             return true;
         }
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {

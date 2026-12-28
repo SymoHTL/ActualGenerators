@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -515,7 +516,7 @@ public final class PadHardeningTests {
             helper.assertTrue(!manager.hasTooManyEmpty(player), "with " + count + " empty networks there is room for one more");
             made.add(manager.create("Empty " + count, helper.getLevel().dimension(), player));
         }
-        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, false);
+        NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
         NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
         picker.create(player, "One too many");
         PadFace pad = face(helper, at.south());

@@ -53,7 +53,7 @@ public class WrenchItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("item.actualgenerators.wrench.hint").withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.actualgenerators.wrench.hint.hatch").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.wrench.hint.hatch").withStyle(ChatFormatting.GRAY));
     }
 
     @Override

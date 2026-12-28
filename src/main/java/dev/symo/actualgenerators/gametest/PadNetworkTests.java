@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.Sharing;
@@ -82,7 +83,7 @@ public final class PadNetworkTests {
 
     private static NetworkPickerMenu open(GameTestHelper helper, ServerPlayer player, BlockPos pad) {
         player.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
-        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(pad), Direction.NORTH, false);
+        NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(pad), Direction.NORTH));
         if (player.containerMenu instanceof NetworkPickerMenu picker) {
             return picker;
         }
@@ -336,6 +337,6 @@ public final class PadNetworkTests {
                                             @Nullable UUID remembered) {
         return new NetworkPickerMenu(1, player.getInventory(), helper.absolutePos(SOURCE_PAD), Direction.NORTH,
                 new NetworkPickerMenu.Snapshot(List.copyOf(choices), Optional.empty(), false, List.of(),
-                        Optional.ofNullable(remembered), false), false);
+                        Optional.ofNullable(remembered), false));
     }
 }

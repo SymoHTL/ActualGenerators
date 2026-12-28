@@ -11,7 +11,6 @@ import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -26,7 +25,7 @@ import java.util.List;
  * <p>The bar on the right is the charge in the crystals it is holding rather than a buffer of its
  * own — the coupler has none, which is the whole point of it.
  */
-public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> {
+public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
 
     private static final int ENERGY_X = MachineLayout.ENERGY_FILL.x();
     private static final int ENERGY_Y = MachineLayout.ENERGY_FILL.y();
@@ -52,8 +51,8 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderWindow(graphics, mouseX, mouseY, partialTick);
         if (!renderCustomTooltips(graphics, mouseX, mouseY)) {
             renderTooltip(graphics, mouseX, mouseY);
         }
@@ -74,7 +73,7 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
                     FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
             Chrome.drawLine(graphics, font, leftPos, topPos, FluxCouplerMenu.rateLine(menu.ratePerTick()));
         });
-        graphics.renderFakeItem(picture, leftPos + MachineLayout.HEADER_PICTURE.x(), topPos + MachineLayout.HEADER_PICTURE.y());
+        renderFirstPlace(graphics, picture, mouseX, mouseY);
         Slot upgrade = menu.slots.get(FluxCouplerItem.SLOT_UPGRADE);
         if (!upgrade.hasItem()) {
             Chrome.slotHint(graphics, leftPos + upgrade.x, topPos + upgrade.y, ModItems.upgradeItem(UpgradeType.ENERGY).toStack());

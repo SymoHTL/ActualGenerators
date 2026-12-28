@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -412,7 +413,7 @@ public final class PadStateTests {
         for (String name : List.of("First", "Second", "Third")) {
             made.add(manager.create(name, helper.getLevel().dimension(), player));
         }
-        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, false);
+        NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
         NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
         List<UUID> rows = listed(picker, made);
         helper.assertValueEqual(rows.size(), 3, "the rig: networks the player made on the list");
@@ -447,12 +448,12 @@ public final class PadStateTests {
         player.setPos(Vec3.atCenterOf(padAt.south()));
         List<NetworkPickerMenu> pickers = new ArrayList<>();
         for (boolean ofThePad : new boolean[] {true, false}) {
-            NetworkPickerMenu.open(player, helper.getLevel(), ofThePad ? padAt : injectorAt, ofThePad ? Direction.NORTH : null, false);
+            NetworkPickerMenu.open(player, helper.getLevel(), ofThePad ? new LinkedPlace(padAt, Direction.NORTH) : new LinkedPlace(injectorAt, null));
             pickers.add(LogicPadTests.picker(helper, player));
         }
         List<NetworkOverviewMenu> overviews = List.of(
-                new NetworkOverviewMenu(1, player.getInventory(), padAt, Direction.NORTH, false, overview, NetworkOverviewMenu.Tab.PADS),
-                new NetworkOverviewMenu(1, player.getInventory(), injectorAt, null, false, overview, NetworkOverviewMenu.Tab.PADS));
+                new NetworkOverviewMenu(1, player.getInventory(), padAt, Direction.NORTH, overview, NetworkOverviewMenu.Tab.PADS),
+                new NetworkOverviewMenu(1, player.getInventory(), injectorAt, null, overview, NetworkOverviewMenu.Tab.PADS));
         helper.assertTrue(pickers.stream().allMatch(each -> each.stillValid(player)) && overviews.stream().allMatch(each -> each.stillValid(player)),
                 "the rig: windows that stay open");
         helper.getLevel().setBlock(padAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

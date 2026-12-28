@@ -55,7 +55,7 @@ public class GearMenu extends HeldItemMenu {
     public static void open(ServerPlayer player, int slot) {
         ItemStack stack = player.getInventory().getItem(slot);
         if (stack.getItem() instanceof Gear) {
-            player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new GearMenu(id, inventory, slot),
+            Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) -> new GearMenu(id, inventory, slot),
                     stack.getHoverName()), buffer -> {
                 buffer.writeVarInt(slot);
                 ByteBufCodecs.registry(Registries.ITEM).encode(buffer, stack.getItem());

@@ -1152,12 +1152,12 @@ public final class MachineFrameworkTests {
                     filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
         }
         NetworkPickerMenu picker = new NetworkPickerMenu(1, player.getInventory(), pad, Direction.DOWN,
-                NetworkPickerMenu.Snapshot.EMPTY, false);
+                NetworkPickerMenu.Snapshot.EMPTY);
         for (boolean searching : new boolean[]{false, true}) {
             assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : ""),
                     NetworkPickerMenu.chrome(searching), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
         }
-        NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN, false,
+        NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkOverview.EMPTY, NetworkOverviewMenu.Tab.LIVE);
         for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
             for (boolean energy : new boolean[]{false, true}) {

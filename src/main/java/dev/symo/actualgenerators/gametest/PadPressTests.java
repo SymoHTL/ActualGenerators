@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
@@ -180,7 +181,7 @@ public final class PadPressTests {
         for (String name : List.of("asks_one", "asks_two")) {
             helper.assertTrue(manager.invite(network, owner, testPlayer(helper, name).getUUID(), name), "the rig: " + name + " is invited");
         }
-        NetworkPickerMenu.open(owner, helper.getLevel(), helper.absolutePos(NEAR_PAD), Direction.NORTH, false);
+        NetworkPickerMenu.open(owner, helper.getLevel(), new LinkedPlace(helper.absolutePos(NEAR_PAD), Direction.NORTH));
         NetworkPickerMenu picker = picker(helper, owner);
         helper.assertValueEqual(picker.members().size(), 2, "the rig: players on the list");
         asks(wrong, "the picker with two players invited", picker, 6 * NetworkPickerMenu.LIST_ROOM, NetworkPickerMenu.BUTTON_LEAVE,
@@ -320,7 +321,7 @@ public final class PadPressTests {
         helper.assertTrue(filter.clickMenuButton(player, FilterMenu.entryButton(0, FilterMenu.ENTRY_MODE)), "and one of its buttons takes a press");
         List<FilterContents.Entry> wanted = List.of(entry.withBlacklist(true));
         helper.assertValueEqual(inThe(helper, SOURCE_PAD), wanted, "on the Filter in the pad");
-        helper.assertTrue(filter.clickMenuButton(player, FilterMenu.BUTTON_PAD), "the way back is a button");
+        Windows.back(player);
         LogicPadMenu back = padWindow(helper, player);
         helper.assertTrue(back.activeChannel() == CHANNEL && back.activeKind() == TransferKind.FLUID,
                 "back on channel " + back.activeChannel() + ", " + back.activeKind());
@@ -406,12 +407,12 @@ public final class PadPressTests {
         manager(helper).join(face(helper, NEAR_PAD), network);
         withAFilter(helper, player);
         LogicPadMenu.openFromAfar(player, face(helper, SOURCE_PAD), new LogicPadMenu.Afar(
-                new LinkedPlace(helper.absolutePos(NEAR_PAD), Direction.NORTH), true, network));
+                new LinkedPlace(helper.absolutePos(NEAR_PAD), Direction.NORTH), network));
         LogicPadMenu far = padWindow(helper, player);
         helper.assertTrue(far.isFromAfar(), "the rig: the window is a far pad's");
         FilterMenu filter = open(player, far);
         helper.assertTrue(filter.stillValid(player) && filter.setEntry(0, FilterContents.Entry.ofItem(new ItemStack(Items.IRON_INGOT))), "it is written on from afar");
-        filter.clickMenuButton(player, FilterMenu.BUTTON_PAD);
+        Windows.back(player);
         LogicPadMenu back = padWindow(helper, player);
         helper.assertTrue(back.isFromAfar() && back.activeChannel() == CHANNEL && back.activeKind() == TransferKind.FLUID,
                 "back in the far pad's window, from afar " + back.isFromAfar() + ", on channel " + back.activeChannel() + ", " + back.activeKind());

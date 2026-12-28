@@ -87,6 +87,6 @@ public class UpgradeItem extends Item {
         tooltip.add(Component.translatable("item.actualgenerators.upgrade." + type.name().toLowerCase(Locale.ROOT))
                 .withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.upgrade.install_hint")
-                .withStyle(ChatFormatting.DARK_GRAY));
+                .withStyle(ChatFormatting.GRAY));
     }
 }

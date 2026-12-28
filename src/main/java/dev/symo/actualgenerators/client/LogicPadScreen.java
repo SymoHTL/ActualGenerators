@@ -31,7 +31,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
@@ -66,7 +65,7 @@ import java.util.OptionalLong;
  * before on a button that cycles and leaving on the network line, nothing else. A click on a number opens it for typing, with sums and
  * suffixes ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
  */
-public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
+public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     /** The Guide tab is there only in a game with GuideME; the guide is never needed. */
     private static final boolean HAS_GUIDE = net.neoforged.fml.ModList.get().isLoaded("guideme");
@@ -160,8 +159,13 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    protected MachineLayout.@Nullable Box firstPlace() {
+        return null;
+    }
+
+    @Override
+    protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderWindow(graphics, mouseX, mouseY, partialTick);
         // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 300.0F);
@@ -964,7 +968,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
         if (on) {
             how = hint("gui.actualgenerators.link.turn.off");
         } else if (!menu.activeCarried() && (menu.mayChangeNetwork() || !menu.isLinked())) {
-            how = tr("role.also_carries", kindName(menu.activeKind())).withStyle(ChatFormatting.DARK_GRAY);
+            how = tr("role.also_carries", kindName(menu.activeKind())).withStyle(ChatFormatting.GRAY);
         } else {
             how = hint("gui.actualgenerators.link.turn.on");
         }
@@ -1033,7 +1037,7 @@ public class LogicPadScreen extends AbstractContainerScreen<LogicPadMenu> {
     }
 
     private static Component hint(String key) {
-        return Component.translatable(key).withStyle(ChatFormatting.DARK_GRAY);
+        return Component.translatable(key).withStyle(ChatFormatting.GRAY);
     }
 
     private static Component onOff(boolean on) {

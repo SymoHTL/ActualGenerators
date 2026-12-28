@@ -151,7 +151,7 @@ public final class PageDrawing {
             case SIZE, UPGRADE -> List.of(stepHint());
             case RATE -> calculator.boxesWanted() > 1
                     ? List.of(Component.translatable("jei.actualgenerators.calculator.boxes.hint"),
-                            Component.translatable("jei.actualgenerators.calculator.set.hint").withStyle(ChatFormatting.DARK_GRAY))
+                            Component.translatable("jei.actualgenerators.calculator.set.hint").withStyle(ChatFormatting.GRAY))
                     : List.of(Component.translatable("jei.actualgenerators.calculator.set.hint"));
             case TAB, COIL, CHOICE -> List.of();
         };

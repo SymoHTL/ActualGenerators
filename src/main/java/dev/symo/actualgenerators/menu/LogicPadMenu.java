@@ -10,7 +10,6 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
-import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -536,10 +535,9 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
      * The window was opened from a network's overview and not at the pad: the block that overview
      * was opened at, which the viewer has to stay by, and the network it is of.
      */
-    public record Afar(LinkedPlace place, boolean returnToBlock, UUID network) {
+    public record Afar(LinkedPlace place, UUID network) {
         private static final StreamCodec<ByteBuf, Afar> STREAM_CODEC = StreamCodec.composite(
                 LinkedPlace.STREAM_CODEC, Afar::place,
-                ByteBufCodecs.BOOL, Afar::returnToBlock,
                 UUIDUtil.STREAM_CODEC, Afar::network,
                 Afar::new);
     }
@@ -644,7 +642,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             return;
         }
         Direction facing = pad.direction();
-        player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new LogicPadMenu(id, inventory,
+        Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) -> new LogicPadMenu(id, inventory,
                         new Opened(padBlock, facing, labelsOf(padBlock, facing), channelNamesOf(padBlock, facing), afar), null),
                         new Opener(padBlock, facing).getDisplayName()),
                 buffer -> {
@@ -656,16 +654,16 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     /** The window again after one that was opened out of it, at the same channel, on the same tab, and as far from the pad. */
-    void reopen(ServerPlayer player) {
+    private void reopen(ServerPlayer player) {
         PadFace face = face();
         if (face == null) {
             return;
         }
         face.rememberView(channel, tab);
         if (afar != null) {
-            openFromAfar(player, face, afar);
+            openFromAfar(player, face.ref(), afar);
         } else {
-            player.openMenu(new Opener(padBlock, facing), buffer -> writeOpener(buffer, padBlock, facing));
+            Windows.openAt(player, new LinkedPlace(padBlock.getBlockPos(), facing));
         }
     }
 
@@ -683,18 +681,9 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return true;
     }
 
-    /** The statistics of the pad's network; their back key opens this window again, from where this one was opened. */
-    private void openStatistics(ServerPlayer player, PadFace face) {
-        LinkedPlace place = afar == null ? new LinkedPlace(padBlock.getBlockPos(), facing) : afar.place;
-        PadRef ref = face.ref();
-        Afar from = afar;
-        StatisticsMenu.openNetwork(player, face.networkId(), place, back -> {
-            if (from == null) {
-                NetworkPickerMenu.reopen(back, place);
-            } else if (!openFromAfar(back, ref, from)) {
-                back.closeContainer();
-            }
-        });
+    /** The block the viewer stands by: the pad's, or the one the overview was opened at. */
+    private LinkedPlace standsBy() {
+        return afar == null ? new LinkedPlace(padBlock.getBlockPos(), facing) : afar.place;
     }
 
     /** Whether the window was opened from a network's overview and not at the pad. */
@@ -1000,7 +989,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             WindowAnswer.tell(player, WindowAnswer.FILTER_BUSY);
             return true;
         }
-        FilterMenu.open(serverPlayer, this, slot);
+        Windows.openFrom(serverPlayer, this::reopen, viewer -> FilterMenu.open(viewer, this, slot));
         return true;
     }
 
@@ -1468,17 +1457,16 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             if (!face.isLinked() || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
             }
-            openStatistics(serverPlayer, face);
+            Windows.openFrom(serverPlayer, this::reopen, viewer -> StatisticsMenu.openNetwork(viewer, face.networkId(), standsBy()));
             return true;
         }
         if (id == BUTTON_NETWORK_PICK) {
             if (player instanceof ServerPlayer serverPlayer && face.level() instanceof ServerLevel level) {
-                NetworkOverview overview = afar == null ? null : LinkNetworkManager.get(level.getServer()).overview(afar.network);
-                if (overview != null) {
-                    // From afar the picker would be the pad's, which the player does not stand by.
-                    NetworkOverviewMenu.open(serverPlayer, afar.place, afar.returnToBlock, overview, NetworkOverviewMenu.Tab.PADS);
+                if (afar != null) {
+                    // The picker would be the pad's, which the player does not stand by: the overview it was opened from.
+                    Windows.back(serverPlayer);
                 } else {
-                    NetworkPickerMenu.open(serverPlayer, level, padBlock.getBlockPos(), facing, true);
+                    Windows.openFrom(serverPlayer, this::reopen, viewer -> NetworkPickerMenu.open(viewer, level, standsBy()));
                 }
             }
             return true;

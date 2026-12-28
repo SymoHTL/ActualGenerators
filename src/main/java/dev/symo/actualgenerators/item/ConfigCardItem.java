@@ -367,12 +367,12 @@ public class ConfigCardItem extends Item {
                     .withStyle(ChatFormatting.AQUA));
         }
         if (pad != null) {
-            tooltip.add(Component.translatable("item.actualgenerators.config_card.tooltip.many").withStyle(ChatFormatting.DARK_GRAY));
+            tooltip.add(Component.translatable("item.actualgenerators.config_card.tooltip.many").withStyle(ChatFormatting.GRAY));
         }
         if (pad != null || machine) {
             tooltip.add(Component.translatable(area != null
                     ? "item.actualgenerators.config_card.tooltip.corners.clear"
-                    : "item.actualgenerators.config_card.tooltip.clear").withStyle(ChatFormatting.DARK_GRAY));
+                    : "item.actualgenerators.config_card.tooltip.clear").withStyle(ChatFormatting.GRAY));
         }
     }
 

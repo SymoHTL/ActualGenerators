@@ -7,13 +7,10 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.stats.CountedBlock;
 import dev.symo.actualgenerators.stats.Ledger;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
-import java.util.function.Consumer;
 
 /** What an open statistics window is about, on the server: a pad network, or one block that counts for itself. */
 sealed interface StatisticsSource {
@@ -26,14 +23,10 @@ sealed interface StatisticsSource {
     /** The colour its own window has. */
     int accent();
 
-    /** Opens the window this one was opened from; null for one opened out of the hand. */
-    @Nullable Consumer<ServerPlayer> back();
-
     /**
      * @param place the pad or the injector the player stands by; null with the Linking Tool, which opens it from anywhere
      */
-    record OfNetwork(LinkNetworkManager manager, UUID network, @Nullable LinkedPlace place,
-                     @Nullable Consumer<ServerPlayer> back) implements StatisticsSource {
+    record OfNetwork(LinkNetworkManager manager, UUID network, @Nullable LinkedPlace place) implements StatisticsSource {
         @Override
         public @Nullable Ledger watch() {
             return manager.watch(network);
@@ -68,15 +61,6 @@ sealed interface StatisticsSource {
             int reach = machine instanceof MultiblockControllerBlockEntity controller ? controller.reach() : 0;
             return !machine.isRemoved() && player.level() == machine.getLevel() && machine.mayBeSetBy(player)
                     && player.canInteractWithBlock(machine.getBlockPos(), 4.0 + reach);
-        }
-
-        @Override
-        public Consumer<ServerPlayer> back() {
-            return player -> {
-                if (machine instanceof MenuProvider provider) {
-                    player.openMenu(provider);
-                }
-            };
         }
     }
 }

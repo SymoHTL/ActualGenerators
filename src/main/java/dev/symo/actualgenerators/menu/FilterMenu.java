@@ -53,8 +53,6 @@ import java.util.List;
 public class FilterMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
     /** Takes every entry off at once; the list page's bay tab, armed by its first click. */
     public static final int BUTTON_RESET = 1;
-    /** The window of the pad the Filter lies in, on the channel and the tab it was left at. */
-    public static final int BUTTON_PAD = 2;
     /** Per entry, six buttons. The id carries the entry's index. */
     public static final int BUTTON_ENTRY_BASE = 8;
     public static final int ENTRY_BUTTONS = 6;
@@ -261,7 +259,7 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
 
     /** The Filter in a pad's slot, from that pad's window, which has asked whether the player may. */
     static void open(ServerPlayer player, LogicPadMenu pad, LogicPadMenu.FilterSlot slot) {
-        player.openMenu(new SimpleMenuProvider((id, inventory, viewer) ->
+        Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) ->
                         new FilterMenu(id, inventory, IN_A_PAD, pad, slot.getItemHandler(), slot.getSlotIndex()), slot.getItem().getHoverName()),
                 buffer -> buffer.writeVarInt(IN_A_PAD));
     }
@@ -403,13 +401,6 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         ItemStack filter = filter();
         if (filter.isEmpty()) {
             return false;
-        }
-        if (id == BUTTON_PAD) {
-            if (pad == null || !(player instanceof ServerPlayer serverPlayer)) {
-                return false;
-            }
-            pad.reopen(serverPlayer);
-            return true;
         }
         FilterContents contents = contents();
         if (id == BUTTON_RESET) {

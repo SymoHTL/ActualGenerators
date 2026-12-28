@@ -198,7 +198,7 @@ public abstract class ArcToolItem extends Item implements Gear {
         tooltip.add(GearPower.saysCharge(stack).copy().withStyle(ChatFormatting.GRAY));
         says(stack, tooltip);
         tooltip.add(costs().copy().withStyle(ChatFormatting.GRAY));
-        tooltip.add(hint().copy().withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(hint().copy().withStyle(ChatFormatting.GRAY));
     }
 
     /** What this tool has to say of itself, between its charge and the hint. */

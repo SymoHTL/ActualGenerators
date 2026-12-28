@@ -32,7 +32,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 /**
  * What went by over time, of a pad network or of one block: a page for each kind of thing, a graph of up to
@@ -84,7 +83,6 @@ public class StatisticsMenu extends AbstractContainerMenu {
         }
     }
 
-    public static final int BUTTON_BACK = 0;
     public static final int BUTTON_RANGE_BASE = 1;
     public static final int BUTTON_PAGE_BASE = 10;
     public static final int BUTTON_SCROLL_UP = 20;
@@ -232,7 +230,6 @@ public class StatisticsMenu extends AbstractContainerMenu {
     private final Player viewer;
     /** On the server; null on a client. */
     private final @Nullable StatisticsTeller teller;
-    private final boolean back;
     private final int accent;
     /** What the block it is about counts; null for a network. */
     private final @Nullable TransferKind counted;
@@ -243,11 +240,10 @@ public class StatisticsMenu extends AbstractContainerMenu {
     private final Map<Integer, Name> names = new HashMap<>();
     private int version;
 
-    private StatisticsMenu(int containerId, Inventory playerInventory, @Nullable StatisticsSource source, @Nullable TransferKind counted, boolean back, int accent) {
+    private StatisticsMenu(int containerId, Inventory playerInventory, @Nullable StatisticsSource source, @Nullable TransferKind counted, int accent) {
         super(ModMenus.STATISTICS.get(), containerId);
         this.viewer = playerInventory.player;
         this.counted = counted;
-        this.back = back;
         this.accent = accent;
         this.pages = pages(counted);
         this.teller = source == null ? null : new StatisticsTeller(source, pages);
@@ -256,7 +252,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     /** Client side. */
     public StatisticsMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, playerInventory, null, kindFrom(buffer.readByte()), buffer.readBoolean(), buffer.readInt());
+        this(containerId, playerInventory, null, kindFrom(buffer.readByte()), buffer.readInt());
     }
 
     private static @Nullable TransferKind kindFrom(int ordinal) {
@@ -281,16 +277,15 @@ public class StatisticsMenu extends AbstractContainerMenu {
      * Opens a network's, for one it lets in; anybody else is told so.
      *
      * @param place what they stand by, or null for the Linking Tool
-     * @param back what its back key opens, or null for none
      */
-    public static void openNetwork(ServerPlayer player, UUID network, @Nullable LinkedPlace place, @Nullable Consumer<ServerPlayer> back) {
+    public static void openNetwork(ServerPlayer player, UUID network, @Nullable LinkedPlace place) {
         LinkNetworkManager manager = LinkNetworkManager.get(player.serverLevel().getServer());
         if (LinkNetworkManager.admits(player, network)) {
-            open(player, new StatisticsSource.OfNetwork(manager, network, place, back), null, Component.literal(manager.networkName(network)));
+            open(player, new StatisticsSource.OfNetwork(manager, network, place), null, Component.literal(manager.networkName(network)));
         }
     }
 
-    /** Opens a block's own, for one that counts; its back key opens the block's window. */
+    /** Opens a block's own, for one that counts. */
     public static void openBlock(ServerPlayer player, MachineBlockEntity machine) {
         if (machine instanceof CountedBlock counted) {
             open(player, new StatisticsSource.OfBlock(machine, counted), counted.counts(), machine.getDisplayName());
@@ -298,12 +293,10 @@ public class StatisticsMenu extends AbstractContainerMenu {
     }
 
     private static void open(ServerPlayer player, StatisticsSource source, @Nullable TransferKind counted, Component name) {
-        boolean back = source.back() != null;
         int accent = source.accent();
-        player.openMenu(new SimpleMenuProvider((id, inventory, viewer) -> new StatisticsMenu(id, inventory, source, counted, back, accent), name),
+        Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) -> new StatisticsMenu(id, inventory, source, counted, accent), name),
                 buffer -> {
                     buffer.writeByte(counted == null ? -1 : counted.ordinal());
-                    buffer.writeBoolean(back);
                     buffer.writeInt(accent);
                 });
     }
@@ -326,13 +319,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (teller == null || !(player instanceof ServerPlayer serverPlayer)) {
-            return false;
-        }
-        if (id == BUTTON_BACK) {
-            return teller.goBack(serverPlayer);
-        }
-        return teller.press(id);
+        return teller != null && player instanceof ServerPlayer && teller.press(id);
     }
 
     @Override
@@ -362,10 +349,6 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     public List<Page> pages() {
         return pages;
-    }
-
-    public boolean hasBack() {
-        return back;
     }
 
     public Page page() {

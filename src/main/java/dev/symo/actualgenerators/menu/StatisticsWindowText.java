@@ -222,18 +222,18 @@ public final class StatisticsWindowText {
             lines.add(reason(why).copy().withStyle(why.stuck() ? ChatFormatting.RED : ChatFormatting.GRAY));
             Component advice = advice(why);
             if (advice != null) {
-                lines.add(advice.copy().withStyle(ChatFormatting.DARK_GRAY));
+                lines.add(advice.copy().withStyle(ChatFormatting.GRAY));
             }
         }
         if (row.hasLine()) {
             lines.add(amount(menu.kind(), value, menu.isLevel()).copy().withStyle(ChatFormatting.GRAY));
             if (menu.page() == Page.PADS) {
-                lines.add(tr("all_pads.tip", Numbers.grouped(PadChannel.unitFor(TransferKind.ENERGY))).withStyle(ChatFormatting.DARK_GRAY));
+                lines.add(tr("all_pads.tip", Numbers.grouped(PadChannel.unitFor(TransferKind.ENERGY))).withStyle(ChatFormatting.GRAY));
             }
             if (row.id() == StatisticsMenu.OTHERS_IN || row.id() == StatisticsMenu.OTHERS_OUT) {
-                lines.add(tr("others.tip").withStyle(ChatFormatting.DARK_GRAY));
+                lines.add(tr("others.tip").withStyle(ChatFormatting.GRAY));
             }
-            lines.add(tr(row.isPicked() ? "row.off" : "row.on").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(tr(row.isPicked() ? "row.off" : "row.on").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }

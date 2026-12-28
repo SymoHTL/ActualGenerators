@@ -56,13 +56,13 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, EnergyInjectorMenu.NETWORK_BUTTON)) {
             Chrome.tooltip(graphics, font, isLeaving() ? Chrome.askedAgain(menu, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE)
                     : List.of(networkText(), Component.translatable(menu.isLinked() ? "gui.actualgenerators.link.network.hint"
-                            : "gui.actualgenerators.injector.network.pick.hint").withStyle(ChatFormatting.DARK_GRAY)),
+                            : "gui.actualgenerators.injector.network.pick.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
         }
         if (hoveredSlot instanceof EnergyInjectorMenu.LinkUpgradeSlot reachSlot && !reachSlot.hasItem()) {
             Chrome.tooltip(graphics, font, List.of(reachSlot.hint().getHoverName(),
-                    Component.translatable(reachSlot.hint().getDescriptionId() + ".tooltip").withStyle(ChatFormatting.DARK_GRAY)),
+                    Component.translatable(reachSlot.hint().getDescriptionId() + ".tooltip").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
         }

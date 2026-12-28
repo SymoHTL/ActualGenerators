@@ -43,10 +43,15 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
         super(menu, title, StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
     }
 
+    @Override
+    protected MachineLayout.Box firstPlace() {
+        return MachineLayout.WIDE_HEADER_PICTURE;
+    }
+
     /** What the tab that opens this window says. */
     static List<Component> tabTooltip() {
         return List.of(Component.translatable("gui.actualgenerators.statistics.title"),
-                Component.translatable("gui.actualgenerators.statistics.hint").withStyle(ChatFormatting.DARK_GRAY));
+                Component.translatable("gui.actualgenerators.statistics.hint").withStyle(ChatFormatting.GRAY));
     }
 
     private void catchUp() {
@@ -117,8 +122,8 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
 
     private void drawHead(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box first = MachineLayout.WIDE_HEADER_PICTURE;
-        if (menu.hasBack()) {
-            Chrome.iconButton(graphics, left, top, first, WindowColours.KEY, Icons.BACK, mouseX, mouseY);
+        if (WayBack.leads(menu)) {
+            WayBack.draw(graphics, left, top, first, mouseX, mouseY);
         } else {
             Chrome.icon(graphics, left, top, first, Icons.STATISTICS, menu.accent());
         }
@@ -276,8 +281,7 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
                 return StatisticsWindowText.tooltip(menu, row, values[place]);
             }
         }
-        return menu.hasBack() && over(mouseX, mouseY, MachineLayout.WIDE_HEADER_PICTURE)
-                ? List.of(Component.translatable("gui.actualgenerators.overview.back")) : List.of();
+        return List.of();
     }
 
     @Override
@@ -286,9 +290,6 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
     }
 
     private boolean clicked(double mouseX, double mouseY) {
-        if (menu.hasBack() && over(mouseX, mouseY, MachineLayout.WIDE_HEADER_PICTURE)) {
-            return press(StatisticsMenu.BUTTON_BACK);
-        }
         for (Range range : Range.values()) {
             if (over(mouseX, mouseY, StatisticsMenu.range(range))) {
                 return press(StatisticsMenu.BUTTON_RANGE_BASE + range.ordinal());

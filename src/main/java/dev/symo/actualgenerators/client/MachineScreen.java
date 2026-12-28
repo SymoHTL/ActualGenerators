@@ -20,7 +20,6 @@ import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -39,7 +38,7 @@ import java.util.List;
  *
  * <p>Used as it is by a machine whose window is its menu's boxes and lines and nothing more.
  */
-public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerScreen<M> {
+public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /** Lines shortened this frame, and what they say in full: the tooltip is where the rest went. */
     private final List<ShortenedLine> shortened = new ArrayList<>();
@@ -99,8 +98,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
      * order, never a special case in the window that had it.
      */
     @Override
-    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
+    protected final void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderWindow(graphics, mouseX, mouseY, partialTick);
         if (sideConfigOpen) {
             renderSideConfigPanel(graphics, mouseX, mouseY);
         }
@@ -125,7 +124,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         Paint.together(graphics, () -> renderChrome(graphics, mouseX, mouseY));
-        graphics.renderFakeItem(picture, leftPos + MachineLayout.HEADER_PICTURE.x(), topPos + MachineLayout.HEADER_PICTURE.y());
+        renderFirstPlace(graphics, picture, mouseX, mouseY);
         renderSlotHints(graphics);
     }
 
@@ -261,7 +260,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.upgrades.title"),
                     Component.translatable("gui.actualgenerators.upgrades.hint")
-                            .withStyle(ChatFormatting.DARK_GRAY)), mouseX, mouseY);
+                            .withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (overStatistics(mouseX, mouseY)) {
             Chrome.tooltip(graphics, font, StatisticsScreen.tabTooltip(), mouseX, mouseY);
         } else if (hoveredTierSlot(mouseX, mouseY)) {
@@ -319,7 +318,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
         }
         if (menu.arrowOpensRecipes() && ModList.get().isLoaded("jei")) {
             lines.add(Component.translatable("gui.actualgenerators.progress.recipes")
-                    .withStyle(ChatFormatting.DARK_GRAY));
+                    .withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
@@ -460,7 +459,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
      */
     private static Component line(String key, String value, String next, boolean maxed, ChatFormatting colour) {
         Component change = maxed
-                ? Component.translatable("gui.actualgenerators.upgrade.maxed").withStyle(ChatFormatting.DARK_GRAY)
+                ? Component.translatable("gui.actualgenerators.upgrade.maxed").withStyle(ChatFormatting.GRAY)
                 : Component.translatable("gui.actualgenerators.upgrade.next", next);
         return Component.translatable("gui.actualgenerators.upgrade." + key, value, change).withStyle(colour);
     }
@@ -593,7 +592,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             lines.add(effect.copy().withStyle(ChatFormatting.GREEN));
         }
         lines.add(Component.translatable("gui.actualgenerators.tier.hint")
-                .withStyle(ChatFormatting.DARK_GRAY));
+                .withStyle(ChatFormatting.GRAY));
         return lines;
     }
 
@@ -737,7 +736,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
             Component sideName = Component.translatable(
                     "gui.actualgenerators.side." + side.name().toLowerCase(java.util.Locale.ROOT));
             if (menu.sideBlocked(side)) {
-                return List.of(sideName, Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY));
+                return List.of(sideName, Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.GRAY));
             }
             List<Component> lines = Chrome.cycleTooltip(sideName, menu.sideChoices(), menu.sideMode(selectedKind(), side), MachineScreen::modeName);
             ItemStack neighbour = neighbours[side.ordinal()];
@@ -760,7 +759,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends AbstractContainerSc
                 Component.translatable("gui.actualgenerators.auto." + (push ? "out" : "in"), state)
                         .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY),
                 Component.translatable("gui.actualgenerators.auto.hint")
-                        .withStyle(ChatFormatting.DARK_GRAY));
+                        .withStyle(ChatFormatting.GRAY));
     }
 
 

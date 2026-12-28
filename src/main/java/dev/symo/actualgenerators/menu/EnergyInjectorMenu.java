@@ -210,8 +210,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
     @Override
     protected void openStatistics(ServerPlayer player) {
         if (machine.isLinked()) {
-            LinkedPlace place = new LinkedPlace(machine.getBlockPos(), null);
-            StatisticsMenu.openNetwork(player, machine.networkId(), place, back -> NetworkPickerMenu.reopen(back, place));
+            StatisticsMenu.openNetwork(player, machine.networkId(), new LinkedPlace(machine.getBlockPos(), null));
         } else {
             super.openStatistics(player);
         }
@@ -224,7 +223,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
         }
         if (id == BUTTON_NETWORK_PICK) {
             if (player instanceof ServerPlayer serverPlayer && machine.getLevel() instanceof ServerLevel level) {
-                NetworkPickerMenu.open(serverPlayer, level, machine.getBlockPos(), null, true);
+                Windows.openFrom(serverPlayer, Windows.of(machine), viewer -> NetworkPickerMenu.open(viewer, level, new LinkedPlace(machine.getBlockPos(), null)));
             }
             return true;
         }

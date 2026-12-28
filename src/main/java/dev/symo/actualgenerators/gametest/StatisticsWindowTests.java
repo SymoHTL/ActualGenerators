@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.network.WindowLeadsBackPayload;
+import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -161,7 +163,7 @@ public final class StatisticsWindowTests {
     }
 
     private static Window openNetwork(GameTestHelper helper, ServerPlayer player, UUID network) {
-        StatisticsMenu.openNetwork(player, network, null, null);
+        StatisticsMenu.openNetwork(player, network, null);
         return Window.of(helper, player);
     }
 
@@ -224,7 +226,7 @@ public final class StatisticsWindowTests {
                     helper.assertValueEqual(window.colours(), "..2.30.1", "the colours back on the page");
 
                     int[] none = {StatisticsMenu.BUTTON_LINE_BASE + Integer.MAX_VALUE / 2, StatisticsMenu.BUTTON_PAGE_BASE + Page.STORED.ordinal(),
-                            StatisticsMenu.BUTTON_PAGE_BASE + 9, StatisticsMenu.BUTTON_RANGE_BASE + Range.values().length, StatisticsMenu.BUTTON_BACK, -1};
+                            StatisticsMenu.BUTTON_PAGE_BASE + 9, StatisticsMenu.BUTTON_RANGE_BASE + Range.values().length, 0, -1};
                     for (int button : none) {
                         helper.assertTrue(!window.server().clickMenuButton(player, button), "button " + button + " is none of this window's");
                     }
@@ -451,7 +453,7 @@ public final class StatisticsWindowTests {
         Window window = Window.of(helper, player);
         helper.assertValueEqual(window.client().pages(), StatisticsMenu.pages(counted), "the pages a " + from.getSimpleName() + " opens");
         helper.assertTrue(window.look() && window.server().stillValid(player), "it is told something and stays open");
-        helper.assertTrue(window.client().hasBack() && window.server().clickMenuButton(player, StatisticsMenu.BUTTON_BACK), "it has a back key");
+        Windows.back(player);
         helper.assertTrue(from.isInstance(player.containerMenu), "which leads back to a " + from.getSimpleName() + ", but to "
                 + player.containerMenu.getClass().getSimpleName());
     }
@@ -555,7 +557,7 @@ public final class StatisticsWindowTests {
         owner.setXRot(-90);
         useInTheAir(helper, owner);
         Window window = Window.of(helper, owner);
-        helper.assertTrue(!window.client().hasBack() && !window.server().clickMenuButton(owner, StatisticsMenu.BUTTON_BACK), "out of the hand there is no window to go back to");
+        helper.assertTrue(!(LogicPadTests.toldLast(owner) instanceof WindowLeadsBackPayload), "out of the hand there is no window to go back to");
         owner.setPos(owner.position().add(5_000, 0, 5_000));
         helper.assertTrue(window.server().stillValid(owner), "it stays open wherever the player goes");
 

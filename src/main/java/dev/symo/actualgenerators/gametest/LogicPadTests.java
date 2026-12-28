@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.menu.Windows;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.ConfigCardItem;
@@ -1480,7 +1482,7 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         List<LinkNetworkManager.Summary> theirs = manager.summaries(owner);
         NetworkPickerMenu forged = new NetworkPickerMenu(1, guest.getInventory(), helper.absolutePos(SOURCE_PAD),
-                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(), false), false);
+                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(), false));
         for (int index = 0; index < theirs.size(); index++) {
             if (theirs.get(index).id().equals(mine)) {
                 helper.assertTrue(!forged.clickMenuButton(guest, forged.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + index)),
@@ -1571,7 +1573,7 @@ public final class LogicPadTests {
         manager.join(face(helper, SOURCE_PAD), mine);
         BlockPos pad = helper.absolutePos(SOURCE_PAD);
 
-        NetworkPickerMenu.open(guest, helper.getLevel(), pad, Direction.NORTH, false);
+        NetworkPickerMenu.open(guest, helper.getLevel(), new LinkedPlace(pad, Direction.NORTH));
         helper.assertTrue(guest.containerMenu instanceof NetworkPickerMenu, "the invited guest opens the picker");
         NetworkPickerMenu picker = (NetworkPickerMenu) guest.containerMenu;
         helper.assertTrue(picker.stillValid(guest), "and it is theirs while they are invited");
@@ -1585,8 +1587,8 @@ public final class LogicPadTests {
         helper.assertValueEqual(face(helper, SOURCE_PAD).networkId(), mine, "and the pad stays on the owner's network");
 
         guest.closeContainer();
-        NetworkPickerMenu.open(guest, helper.getLevel(), pad, Direction.NORTH, false);
-        helper.assertTrue(!(guest.containerMenu instanceof NetworkPickerMenu), "the overview's Back opens no picker over it");
+        NetworkPickerMenu.open(guest, helper.getLevel(), new LinkedPlace(pad, Direction.NORTH));
+        helper.assertTrue(!(guest.containerMenu instanceof NetworkPickerMenu), "the way back from the overview opens no picker over it");
         helper.succeed();
     }
 
@@ -1614,7 +1616,7 @@ public final class LogicPadTests {
                 new Case("the owner's cross on a network with a pad on it", owner, used, false),
                 new Case("the owner's cross on an empty network", owner, empty, true),
                 new Case("the owner's cross on the empty network the guest could not forget", owner, shared, true))) {
-            NetworkPickerMenu.open(each.by(), helper.getLevel(), pad, Direction.NORTH, false);
+            NetworkPickerMenu.open(each.by(), helper.getLevel(), new LinkedPlace(pad, Direction.NORTH));
             NetworkPickerMenu picker = picker(helper, each.by());
             int row = rowOf(picker, each.network());
             helper.assertTrue(row >= 0, "the rig: " + each.what() + " has a row");
@@ -1628,7 +1630,7 @@ public final class LogicPadTests {
             each.by().closeContainer();
         }
 
-        NetworkPickerMenu.open(owner, helper.getLevel(), pad, Direction.NORTH, false);
+        NetworkPickerMenu.open(owner, helper.getLevel(), new LinkedPlace(pad, Direction.NORTH));
         NetworkPickerMenu picker = picker(helper, owner);
         boolean taken = picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_LEAVE);
         if (picker.canLeave() || taken || !(owner.containerMenu instanceof NetworkPickerMenu)) {
@@ -1637,7 +1639,7 @@ public final class LogicPadTests {
         }
         owner.closeContainer();
         manager.join(face(helper, SOURCE_PAD), used);
-        NetworkPickerMenu.open(owner, helper.getLevel(), pad, Direction.NORTH, false);
+        NetworkPickerMenu.open(owner, helper.getLevel(), new LinkedPlace(pad, Direction.NORTH));
         picker = picker(helper, owner);
         boolean said = picker.canLeave();
         picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_LEAVE);
@@ -3346,7 +3348,7 @@ public final class LogicPadTests {
         helper.assertTrue(player.containerMenu instanceof NetworkOverviewMenu shown && shown.overview().id().equals(network),
                 "that opens the overview of that network");
         helper.assertTrue(!face(helper, NEAR_PAD).isLinked(), "without putting the pad on it");
-        player.containerMenu.clickMenuButton(player, NetworkOverviewMenu.BUTTON_BACK);
+        Windows.back(player);
         helper.assertTrue(player.containerMenu instanceof NetworkPickerMenu, "and Back is the picker again");
         helper.succeed();
     }
@@ -3385,7 +3387,7 @@ public final class LogicPadTests {
         helper.assertTrue(manager.exists(above), "and deletes nothing, but " + aboveName + " on row " + (eye - 64) + " is gone");
         helper.assertTrue(player.containerMenu instanceof NetworkOverviewMenu shown && shown.overview().id().equals(made.get(100)),
                 "it opens the overview of the network on its row, but " + player.containerMenu.getClass().getSimpleName());
-        player.containerMenu.clickMenuButton(player, NetworkOverviewMenu.BUTTON_BACK);
+        Windows.back(player);
         picker = picker(helper, player);
 
         // The delete on row 200, and only that network goes.
@@ -3525,6 +3527,13 @@ public final class LogicPadTests {
         return opening;
     }
 
+    /** Whether a {@link #testPlayer}'s game was told to shut the window it had before the last one opened. */
+    private static final Map<UUID, Boolean> SHUT_FIRST = new HashMap<>();
+
+    static boolean shutFirst(ServerPlayer player) {
+        return SHUT_FIRST.getOrDefault(player.getUUID(), false);
+    }
+
     /** The last packet of a mod's own a {@link #testPlayer} was sent. */
     private static final Map<UUID, CustomPacketPayload> TOLD_LAST = new HashMap<>();
 
@@ -3634,6 +3643,7 @@ public final class LogicPadTests {
                 if (provider == null) {
                     return OptionalInt.empty();
                 }
+                SHUT_FIRST.put(getUUID(), containerMenu != inventoryMenu && provider.shouldTriggerClientSideContainerClosingOnOpen());
                 if (containerMenu != inventoryMenu) {
                     closeContainer();
                 }

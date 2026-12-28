@@ -15,7 +15,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
@@ -339,8 +338,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> {
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CONTROLLER) {
             MultiblockControllerBlockEntity controller = machine.controller();
-            if (controller instanceof MenuProvider provider && player instanceof ServerPlayer server) {
-                server.openMenu(provider);
+            if (controller != null && player instanceof ServerPlayer server) {
+                Windows.openFrom(server, Windows.of(machine), Windows.of(controller));
             }
             return true;
         }

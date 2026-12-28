@@ -2,11 +2,9 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.LinkingToolItem;
-import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
@@ -248,8 +246,6 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     /** The pad or the injector it was opened at. */
     private final LinkedPlace place;
-    /** Opened from the block's own window, which is reopened once the choice is made. */
-    private final boolean returnToBlock;
     private Snapshot snapshot;
     private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
     private final DataSlot answer;
@@ -258,48 +254,40 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     /** Server side. */
     public NetworkPickerMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
-                             Snapshot snapshot, boolean returnToBlock) {
-        this(containerId, playerInventory, new LinkedPlace(pos, face), snapshot, returnToBlock);
+                             Snapshot snapshot) {
+        this(containerId, playerInventory, new LinkedPlace(pos, face), snapshot);
     }
 
-    private NetworkPickerMenu(int containerId, Inventory playerInventory, LinkedPlace place, Snapshot snapshot, boolean returnToBlock) {
+    private NetworkPickerMenu(int containerId, Inventory playerInventory, LinkedPlace place, Snapshot snapshot) {
         super(ModMenus.NETWORK_PICKER.get(), containerId);
         this.place = place;
         this.snapshot = snapshot;
-        this.returnToBlock = returnToBlock;
         this.answer = addDataSlot(answers.slot(playerInventory.player));
     }
 
     /** Client side: the snapshot arrives in the opening packet. */
     public NetworkPickerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
         this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer),
-                Snapshot.STREAM_CODEC.decode(buffer), buffer.readBoolean());
+                Snapshot.STREAM_CODEC.decode(buffer));
     }
 
-    /**
-     * Opens the picker for a pad ({@code face} given) or an injector ({@code face} null).
-     *
-     * @param returnToBlock whether to reopen the block's own window afterwards, for a picker opened from it
-     */
-    public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, @Nullable Direction face,
-                            boolean returnToBlock) {
-        // Every way in asks (the overview's Back too): the block's network as it is now.
-        LinkedPlace place = new LinkedPlace(pos, face);
+    /** Opens the picker for a pad or an injector. */
+    public static void open(ServerPlayer player, ServerLevel level, LinkedPlace place) {
+        // Every way in asks (the way back from the overview too): the block's network as it is now.
         if (!LinkNetworkManager.admits(player, place.network(level))) {
             return;
         }
         Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, place);
-        Component title = face == null
+        Component title = place.face() == null
                 ? Component.translatable("gui.actualgenerators.picker.title.injector")
                 : Component.translatable("gui.actualgenerators.picker.title.pad",
-                Component.translatable("gui.actualgenerators.facing." + face.getName()));
-        player.openMenu(
+                Component.translatable("gui.actualgenerators.facing." + place.face().getName()));
+        Windows.open(player,
                 new SimpleMenuProvider((id, inventory, viewer) ->
-                        new NetworkPickerMenu(id, inventory, place, snapshot, returnToBlock), title),
+                        new NetworkPickerMenu(id, inventory, place, snapshot), title),
                 buffer -> {
                     LinkedPlace.STREAM_CODEC.encode(buffer, place);
                     Snapshot.STREAM_CODEC.encode(buffer, snapshot);
-                    buffer.writeBoolean(returnToBlock);
                 });
     }
 
@@ -533,7 +521,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             if (overview == null || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
             }
-            NetworkOverviewMenu.open(serverPlayer, place, returnToBlock, overview, NetworkOverviewMenu.Tab.LIVE);
+            Windows.openFrom(serverPlayer, viewer -> open(viewer, level, place),
+                    viewer -> NetworkOverviewMenu.open(viewer, place, overview, NetworkOverviewMenu.Tab.LIVE));
             return true;
         }
         int index = row(id, BUTTON_PICK_BASE, choices.size());
@@ -597,24 +586,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     /** The choice is made: back to the block's window if that is where this came from, else closed. */
     private void finish(Player player) {
-        if (returnToBlock && player instanceof ServerPlayer serverPlayer) {
-            reopen(serverPlayer, place);
-        } else {
-            player.closeContainer();
-        }
-    }
-
-    /** The window of the pad or the injector another one was opened from; closes that one where neither is there or theirs any more. */
-    static void reopen(ServerPlayer player, LinkedPlace place) {
-        PadFace pad = place.pad(player.level());
-        EnergyInjectorBlockEntity injector = place.injector(player.level());
-        if (pad == null && injector == null || !LinkNetworkManager.admits(player, place.network(player.level()))) {
-            player.closeContainer();
-        } else if (pad != null) {
-            player.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()),
-                    buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
-        } else {
-            player.openMenu(injector);
+        if (player instanceof ServerPlayer serverPlayer) {
+            Windows.back(serverPlayer);
         }
     }
 

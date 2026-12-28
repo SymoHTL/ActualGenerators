@@ -229,7 +229,7 @@ public class PadAreaMenu extends AbstractContainerMenu {
         PadRun run = PadRun.of(player);
         State state = look(player, sites, card, 0, 1 << side.get3DDataValue(), false,
                 Optional.ofNullable(run).map(PadRun::tally));
-        player.openMenu(new SimpleMenuProvider(
+        Windows.open(player, new SimpleMenuProvider(
                 (id, inventory, viewer) -> new PadAreaMenu(id, head, state, sites, card, area, player),
                 PadAreaWindowText.titleOf(head.width(), head.height(), head.depth())), buffer -> {
             Head.STREAM_CODEC.encode(buffer, head);

@@ -59,7 +59,6 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         }
     }
 
-    public static final int BUTTON_BACK = 0;
     public static final int BUTTON_TAB_BASE = 1;
     public static final int BUTTON_KIND_BASE = 10;
     /** The whole network, then the sixteen channels. */
@@ -224,7 +223,6 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** The pad or the injector it was opened at: what the picker needs to come back. */
     private final LinkedPlace place;
-    private final boolean returnToBlock;
     private final Player viewer;
     /** On the server; null on a client. */
     private final @Nullable LinkNetworkManager manager;
@@ -260,15 +258,14 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Server side. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
-                               boolean returnToBlock, NetworkOverview overview, Tab tab) {
-        this(containerId, playerInventory, new LinkedPlace(pos, face), returnToBlock, overview, tab);
+                               NetworkOverview overview, Tab tab) {
+        this(containerId, playerInventory, new LinkedPlace(pos, face), overview, tab);
     }
 
     private NetworkOverviewMenu(int containerId, Inventory playerInventory, LinkedPlace place,
-                                boolean returnToBlock, NetworkOverview overview, Tab tab) {
+                                NetworkOverview overview, Tab tab) {
         super(ModMenus.NETWORK_OVERVIEW.get(), containerId);
         this.place = place;
-        this.returnToBlock = returnToBlock;
         this.overview = overview;
         this.tab = tab;
         this.viewer = playerInventory.player;
@@ -284,19 +281,17 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Client side: what stands over the lists arrives in the opening packet and the rest after it. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer), buffer.readBoolean(),
+        this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer),
                 NetworkOverview.STREAM_CODEC.decode(buffer), Tab.byOrdinal(buffer.readByte()));
     }
 
-    public static void open(ServerPlayer player, LinkedPlace place, boolean returnToBlock,
-                            NetworkOverview overview, Tab tab) {
-        player.openMenu(
-                new SimpleMenuProvider((id, inventory, viewer) ->
-                        new NetworkOverviewMenu(id, inventory, place, returnToBlock, overview, tab),
+    /** Opens the overview of a network the caller has asked about, for a player who stands by {@code place}. */
+    public static void open(ServerPlayer player, LinkedPlace place, NetworkOverview overview, Tab tab) {
+        Windows.open(player,
+                new SimpleMenuProvider((id, inventory, viewer) -> new NetworkOverviewMenu(id, inventory, place, overview, tab),
                         Component.literal(overview.name())),
                 buffer -> {
                     LinkedPlace.STREAM_CODEC.encode(buffer, place);
-                    buffer.writeBoolean(returnToBlock);
                     NetworkOverview.STREAM_CODEC.encode(buffer, overview);
                     buffer.writeByte(tab.ordinal());
                 });
@@ -397,10 +392,6 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         if (!(player instanceof ServerPlayer serverPlayer) || !(player.level() instanceof ServerLevel level)) {
             return false;
         }
-        if (id == BUTTON_BACK) {
-            NetworkPickerMenu.open(serverPlayer, level, place.pos(), place.face(), returnToBlock);
-            return true;
-        }
         refused = false;
         if (id >= BUTTON_TAB_BASE && id < BUTTON_TAB_BASE + Tab.values().length) {
             tab = Tab.byOrdinal(id - BUTTON_TAB_BASE);
@@ -423,7 +414,20 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Opens a pad's own window from here. */
     private boolean openPad(ServerPlayer player, PadRef ref) {
-        return LogicPadMenu.openFromAfar(player, ref, new LogicPadMenu.Afar(place, returnToBlock, overview.id()));
+        return Windows.openFrom(player, this::reopen, viewer -> LogicPadMenu.openFromAfar(viewer, ref, new LogicPadMenu.Afar(place, overview.id())));
+    }
+
+    /** The overview again after a pad's window, on the same tab, kind and channel. */
+    private void reopen(ServerPlayer player) {
+        NetworkOverview now = manager != null && manager.canAccess(overview.id(), player) ? manager.overview(overview.id()) : null;
+        if (now == null) {
+            return;
+        }
+        open(player, place, now, tab);
+        if (player.containerMenu instanceof NetworkOverviewMenu again) {
+            again.kind = kind;
+            again.channel = channel;
+        }
     }
 
     // ------------------------------------------------------------------ the client's side

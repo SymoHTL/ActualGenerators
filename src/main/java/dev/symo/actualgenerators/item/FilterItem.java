@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.ChemicalStore;
@@ -103,7 +104,7 @@ public class FilterItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().selected : Inventory.SLOT_OFFHAND;
-            serverPlayer.openMenu(
+            Windows.open(serverPlayer,
                     new SimpleMenuProvider((id, inventory, viewer) -> new FilterMenu(id, inventory, slot),
                             stack.getHoverName()),
                     buffer -> buffer.writeVarInt(slot));
@@ -239,6 +240,6 @@ public class FilterItem extends Item {
                 : Component.translatable("item.actualgenerators.filter.summary",
                 Numbers.sent(contents.count(PadAction.IN)), Numbers.sent(contents.count(PadAction.OUT)),
                 Numbers.sent(contents.count(PadAction.PUSH))).withStyle(ChatFormatting.GRAY));
-        tooltip.add(Component.translatable("item.actualgenerators.filter.hint").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable("item.actualgenerators.filter.hint").withStyle(ChatFormatting.GRAY));
     }
 }

@@ -191,8 +191,10 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
             case PADS -> drawPads(graphics, mouseX, mouseY);
             case INJECTORS -> drawInjectors(graphics, mouseX, mouseY);
         }
-        Chrome.box(graphics, left, top, NetworkOverviewMenu.BACK_BUTTON, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-        draw(graphics, OverviewWindowText.back());
+        if (WayBack.leads(menu)) {
+            Chrome.box(graphics, left, top, NetworkOverviewMenu.BACK_BUTTON, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
+            draw(graphics, OverviewWindowText.back());
+        }
         if (menu.refused()) {
             draw(graphics, OverviewWindowText.refused());
         }
@@ -428,7 +430,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         NetworkOverview.Users users = channel.users(menu.pads());
         return List.of(Chrome.channelName(channel.channel()), OverviewWindowText.kindsOf(channel).copy().withStyle(ChatFormatting.GRAY),
                 tr("channel.counts.tip", Numbers.grouped(users.senders()), Numbers.grouped(users.receivers()))
-                        .withStyle(ChatFormatting.DARK_GRAY));
+                        .withStyle(ChatFormatting.GRAY));
     }
 
     private List<Component> padTooltip(NetworkOverview.Pad pad) {
@@ -491,7 +493,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
 
     private static void addFlashHint(List<Component> tooltip, GlobalPos at) {
         tooltip.add(LinkOverlayRenderer.isHighlighted(at) ? tr("row.flashing").withStyle(ChatFormatting.RED)
-                : tr("row.hint").withStyle(ChatFormatting.DARK_GRAY));
+                : tr("row.hint").withStyle(ChatFormatting.GRAY));
     }
 
     // ------------------------------------------------------------------ input
@@ -511,8 +513,9 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
     }
 
     private boolean clicked(double mouseX, double mouseY) {
-        if (over(mouseX, mouseY, NetworkOverviewMenu.BACK_BUTTON)) {
-            return press(NetworkOverviewMenu.BUTTON_BACK);
+        if (WayBack.leads(menu) && over(mouseX, mouseY, NetworkOverviewMenu.BACK_BUTTON)) {
+            WayBack.press(menu);
+            return true;
         }
         for (Tab tab : Tab.values()) {
             if (tab != menu.tab() && over(mouseX, mouseY, NetworkOverviewMenu.tab(tab))) {
