@@ -105,6 +105,9 @@ record network.CreateNetworkPayload containerId: int, name: java.lang.String
 record network.DeletePadLabelPayload containerId: int, label: java.lang.String
 record network.DepotListPayload containerId: int, rows: java.util.List<menu.DepotMenu$Row>
 record network.ImportPadConfigPayload containerId: int, text: java.lang.String
+record network.InventoryNewsPayload taken: network.InventoryNewsPayload$Told, back: network.InventoryNewsPayload$Told, fell: int
+record network.InventoryNewsPayload$Kind item: net.minecraft.world.item.Item, name: java.lang.String, count: int
+record network.InventoryNewsPayload$Told kinds: java.util.List<network.InventoryNewsPayload$Kind>, more: int
 record network.InviteMemberPayload containerId: int, name: java.lang.String
 record network.OpenGearPayload
 record network.OverviewLivePayload containerId: int, live: menu.NetworkOverviewMenu$Live
