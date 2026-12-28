@@ -80,8 +80,9 @@ guide is in English.
   at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
 - The Particle Collider shows the speed of its particle and the speed it is let in at, as a share of
-  the speed of light, where other machines have a progress bar; Jade shows the same. You hear the
-  particle speed up, enter, collide and slow down.
+  the speed of light, where other machines have a progress bar; Jade shows the same. You hear and see the
+  particle speed up, enter, collide and slow down: two lights race round the tube until they are one ring,
+  the magnets light up as they pass, and a collision bursts out of the detector in coloured tracks.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says

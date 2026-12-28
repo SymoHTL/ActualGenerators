@@ -835,7 +835,7 @@ public final class SoundTests {
     }
 
     /** Hears every sound the server sends out of this test's level, and answers for one block, or the machine in it, at a time. */
-    private static final class Ear {
+    static final class Ear {
         private final GameTestHelper helper;
         private final List<Heard> heard = new ArrayList<>();
         private final Consumer<PlayLevelSoundEvent.AtPosition> listener = this::hear;

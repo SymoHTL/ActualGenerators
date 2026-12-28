@@ -54,6 +54,7 @@ final class WorldLight implements LightQuads {
             WorldLight light = new WorldLight(event.getCamera().getPosition(), Minecraft.useShaderTransparency());
             ArcRenderer.light(light, event);
             TeslaStormRenderer.light(light, event);
+            ColliderLights.light(light, event);
             light.upload();
             if (lit && !light.whole) {
                 draw(event, ModRenderTypes.CLOUD);

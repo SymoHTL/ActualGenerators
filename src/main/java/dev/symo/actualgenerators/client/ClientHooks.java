@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.network.ArcPayload;
+import dev.symo.actualgenerators.network.BeamPayload;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
@@ -32,5 +33,10 @@ public final class ClientHooks {
     /** The arcs a pylon in sight just threw. */
     public static void showArcs(ArcPayload arcs) {
         ArcRenderer.show(arcs);
+    }
+
+    /** What a Particle Collider in sight does just now. */
+    public static void showBeam(BeamPayload beam) {
+        ColliderLights.hear(beam);
     }
 }

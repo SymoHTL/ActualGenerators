@@ -679,6 +679,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (sound != null) {
             sound(level, sound.sound(), sound.volume(), sound.pitch());
         }
+        heard(level);
+    }
+
+    /** The work sound has just been said, which is when a machine whose work is seen from far off says what is seen: once a beat. */
+    protected void heard(ServerLevel level) {
     }
 
     /** Where it is heard from: the middle of its block, or of the whole structure for a multiblock that stands. */
