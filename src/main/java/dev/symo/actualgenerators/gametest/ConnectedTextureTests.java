@@ -128,7 +128,7 @@ public final class ConnectedTextureTests {
 
     /**
      * No block of a standing multiblock is drawn as a cube of its own: each of ours wears the
-     * connected look, or is no cube at all (the Drill Pipe, which {@link DrillPipeTests} holds to its joints); where two of a kind lie side by side with their tops or their undersides
+     * connected look, or is no cube at all (the Drill Pipe, which {@link DrillPipeTests} holds to its shape); where two of a kind lie side by side with their tops or their undersides
      * open, those run on into each other as their sides do, or are a picture laid by the piece
      * (the tap's rings, the beam); and a controller wears, all round its front, the plate of the
      * wall it is let into, whichever way it faces.

@@ -222,47 +222,38 @@ def girder_details():
 
 # ---------------------------------------------------------------- the pipe
 
-# The columns the sides are in, the pipe's own and the joints'; the rows of the pipe between its joints;
-# and the rows of what is one colour, right of the sides.
+# The columns the four sides are in, three each, and what of their height a detail may change; and the rows of what is
+# one colour, right of the sides.
 PIPE_SIDES = range(0, 12)
 PIPE_BODY = range(3, 13)
-PIPE_PATCHES = {"shoulder": range(3, 6), "cut end": range(6, 9), "bore": range(9, 13)}
+PIPE_PATCHES = {"cut end": range(6, 9), "bore": range(9, 13)}
+# From one side to the next a groove climbs four pixels: after four sides, half way round, it is a block higher, and the
+# picture of the same four sides goes on where it left off. Two grooves, half a block apart.
+PIPE_SIDE = 3
+PIPE_CLIMB = 4
+PIPE_GROOVE = "aac"
+
+
+def pipe_groove(x, y):
+    """How deep in its groove a pixel of the sides is: 0 and 1 are the groove, 2 its lit edge, the rest is the land."""
+    return (y + PIPE_CLIMB * x // PIPE_SIDE) % 8
 
 
 def pipe():
-    """Three rows of joint, ten of pipe, three of joint; the screwed seam is where two blocks meet."""
-    return rgba(tile([
-        "bbbbbbbbbbbbbbbb",
-        "ddddccccddddcccc",
-        "eeeedddeeeeddddd",
-        "bbbbbbbbbbbbdddd",
-        "cdccccccccccdddd",
-        "cdcccccccbccdddd",
-        "cdccccdccbccbbbb",
-        "cdccccdcccccbbbb",
-        "cdccbcdcccccbbbb",
-        "cccccccccccc0000",
-        "ccccccccdccc0000",
-        "ccbcccccdccc0000",
-        "cccccccccccc0000",
-        "eeeedddeeeeddddd",
-        "ddddccccddddcccc",
-        "aaaaaaaaaaaaaaaa",
-    ]))
+    """Dark steel with grooves winding up the string, as the heavy pipe over a drill bit has them."""
+    rows = []
+    for y in range(SIZE):
+        sides = "".join((PIPE_GROOVE + "bbbbb")[pipe_groove(x, y)] for x in PIPE_SIDES)
+        rows.append(sides + ("0000" if y in PIPE_PATCHES["bore"] else "bbbb"))
+    return rgba(tile(rows))
 
 
 def pipe_details():
-    """A ring of the derrick's paint round the pipe, and mud run down from the joint."""
+    """A ring of the derrick's paint on the lands, and mud that stayed in the grooves."""
     base = pipe()
-    return [
-        detail(base, 0, 5, ("E" * 12, "D" * 12, "C" * 12)),
-        detail(base, 0, 3, ("kkkkkkkkkkkk",
-                            "llllkllllkll",
-                            "llkllll.lllk",
-                            ".lk.lkl..lk.",
-                            ".l...k....k.",
-                            ".k........l.")),
-    ]
+    ring = ["".join("." if pipe_groove(x, y) < 2 else paint for x in PIPE_SIDES) for y, paint in ((6, "D"), (7, "C"), (8, "B"))]
+    mud = ["".join({0: "k", 1: "l"}.get(pipe_groove(x, y), ".") for x in PIPE_SIDES) for y in range(4, 11)]
+    return [detail(base, 0, 6, ring), detail(base, 0, 4, mud)]
 
 
 def pipe_collar():
@@ -541,10 +532,12 @@ def check_meets(textures):
 
 
 def check_pipe(textures):
-    """Eight sides are cut out of one picture and four boxes make each end: nothing may step or flicker."""
+    """Eight sides are cut out of one picture and four boxes make each end: no groove may step, no end flicker."""
     image = textures["drill_pipe"][1]
-    for y in (0, PIPE_BODY[0], PIPE_BODY[-1], SIZE - 1):
-        assert len({image.getpixel((x, y)) for x in PIPE_SIDES}) == 1, f"drill_pipe: row {y} is not one ring round the pipe"
+    for x in PIPE_SIDES:
+        for y in range(SIZE):
+            beside = ((x + PIPE_SIDE) % len(PIPE_SIDES), (y - PIPE_CLIMB) % SIZE)
+            assert image.getpixel((x, y)) == image.getpixel(beside), f"drill_pipe: a groove breaks off between {x},{y} and {beside[0]},{beside[1]}"
     for what, rows in PIPE_PATCHES.items():
         colours = {image.getpixel((x, y)) for y in rows for x in range(PIPE_SIDES[-1] + 1, SIZE)}
         assert len(colours) == 1, f"drill_pipe: its {what} is {len(colours)} colours, and four boxes lie across each other there"
@@ -672,9 +665,9 @@ def selftest():
         ("a detail over the rim", broken("pressure_casing_panel_1", spot(1, 8, STEEL[4])), "is not pressure_casing_panel at"),
         ("a detail that shows nothing", broken("detector_panel_4", lambda image: rack()), "shows nothing"),
         ("one detail twice", broken("beam_magnet_panel_2", lambda image: tank_details()[0]), "over again"),
-        ("a pipe whose seam stops at one side", broken("drill_pipe", spot(4, 0, STEEL[4])), "is not one ring round the pipe"),
-        ("a pipe's shoulder in two colours", broken("drill_pipe", spot(13, 4, STEEL[4])), "its shoulder is 2 colours"),
-        ("mud over the pipe's joint", broken("drill_pipe_2", spot(1, 2, COPPER[0])), "is not drill_pipe at"),
+        ("a groove that stops at one side", broken("drill_pipe", spot(4, 0, STEEL[4])), "a groove breaks off"),
+        ("a pipe's cut end in two colours", broken("drill_pipe", spot(13, 7, STEEL[4])), "its cut end is 2 colours"),
+        ("mud over the pipe's end", broken("drill_pipe_2", spot(1, 2, COPPER[0])), "is not drill_pipe at"),
         ("the beam a pixel off in the straight", broken("beam_tube_formed", spot(8, 6, GLASS[1])), "not its own mirror image"),
         ("the bend's beam a pixel out at its end", broken("beam_tube_bend", spot(0, 6, GLASS[1])), "left end is not the straight's"),
         ("a front over the wall's rim", broken("drilling_rig_front_formed", spot(1, 1, STEEL[4])), "rim is not extreme_temperature_casing_formed's"),

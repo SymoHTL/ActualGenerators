@@ -438,30 +438,21 @@ public class ModBlockStateProvider extends BlockStateProvider {
     }
 
     /**
-     * A pipe upright. Its picture has the sides of the pipe in rows 3 to 12, three pixels each: a
-     * straight and a slanted one from the left, and the same again for the two sides the first are
-     * not seen with; those of the joints above and below them, four pixels each; and to the right one
-     * colour each for a joint's shoulder, a cut end and the bore, since the boxes lie across each
+     * A pipe upright. Its picture has four of the eight sides, three pixels each, in the order they
+     * lie round the pipe (north, the slanted one after it, west, the next slanted one), and the other
+     * four are the same again: so a groove that leaves the picture on the right comes in on the left.
+     * Right of them is one colour each for a cut end and the bore, since the boxes lie across each
      * other there.
      */
     private BlockModelBuilder pipe(String name, String texture) {
         BlockModelBuilder model = models().withExistingParent(name, mcLoc("block/block")).ao(false)
                 .texture("particle", modLoc("block/" + texture)).texture("pipe", modLoc("block/" + texture));
-        int joint = DrillPipeBlock.JOINT;
-        round(model, DrillPipeBlock.HALF, joint, 16 - joint, (side, slanted, face) -> {
+        round(model, DrillPipeBlock.HALF, 0, 16, (side, slanted, face) -> {
             int left = (side.getAxis() == Direction.Axis.X ? 6 : 0) + (slanted ? 3 : 0);
-            face.uvs(left, joint, left + 3, 16 - joint);
+            face.uvs(left, 0, left + 3, 16);
         });
-        for (int low : new int[]{0, 16 - joint}) {
-            boolean foot = low == 0;
-            round(model, DrillPipeBlock.JOINT_HALF, low, low + joint, (side, slanted, face) -> {
-                int left = slanted ? 4 : 0;
-                face.uvs(left, 16 - joint - low, left + 4, 16 - low);
-            });
-            across(model, DrillPipeBlock.JOINT_HALF, low, low + joint, foot ? Direction.UP : Direction.DOWN, face -> face.uvs(12, 3, 16, 6));
-        }
         for (Direction end : new Direction[]{Direction.DOWN, Direction.UP}) {
-            across(model, DrillPipeBlock.JOINT_HALF, 8 - CUT, 8 + CUT, end, face -> face.uvs(12, 6, 16, 9).cullface(end));
+            across(model, DrillPipeBlock.HALF, 8 - CUT, 8 + CUT, end, face -> face.uvs(12, 6, 16, 9).cullface(end));
             across(model, 2, 0, 16, end, face -> face.uvs(12, 9, 16, 13).cullface(end));
         }
         return model;

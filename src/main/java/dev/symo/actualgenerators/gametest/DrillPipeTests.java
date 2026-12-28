@@ -87,7 +87,7 @@ public final class DrillPipeTests {
             for (JsonElement entry : boxes) {
                 JsonObject box = entry.getAsJsonObject();
                 if (box.getAsJsonObject("faces").keySet().stream().noneMatch(side -> Direction.byName(side).getAxis().isHorizontal())) {
-                    continue; // An end or a shoulder: it closes what the sides stand round.
+                    continue; // An end: it closes what the sides stand round.
                 }
                 sides += box.getAsJsonObject("faces").size();
                 JsonArray from = box.getAsJsonArray("from");
@@ -96,7 +96,7 @@ public final class DrillPipeTests {
                 double out = Math.max(to.get(0).getAsDouble(), to.get(2).getAsDouble());
                 drawn = Shapes.or(drawn, Block.box(16 - out, from.get(1).getAsDouble(), 16 - out, out, to.get(1).getAsDouble(), out));
             }
-            helper.assertTrue(sides >= 3 * 8, "sides the model has: " + sides);
+            helper.assertTrue(sides >= 8, "sides the model has: " + sides);
             VoxelShape stands = state.getShape(helper.getLevel(), helper.absolutePos(MIDDLE));
             helper.assertTrue(!Shapes.joinIsNotEmpty(drawn, stands, BooleanOp.NOT_SAME),
                     state + " is drawn in " + drawn.toAabbs() + " and stands in " + stands.toAabbs());

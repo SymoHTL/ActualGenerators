@@ -20,8 +20,8 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * A length of the Drilling Rig's string: an eight-sided pipe with a thicker joint at either end, so
- * that a stack of them reads as one string screwed together. It lies the way it was put down, and in
+ * A length of the Drilling Rig's string: a straight eight-sided pipe whose grooves wind on into the
+ * next one, so that a stack of them reads as one drill. It lies the way it was put down, and in
  * a derrick that stands it is upright, with a {@link #COLLAR} where floor or beams hold it. Its model
  * is laid from the measures here (datagen's {@code drillPipe}), the outline and the collision too.
  *
@@ -35,10 +35,6 @@ public class DrillPipeBlock extends MultiblockCasingBlock {
 
     /** Pixels from the middle of the pipe to one of its eight sides. */
     public static final float HALF = 3.5F;
-    /** The same at a joint. */
-    public static final float JOINT_HALF = 5;
-    /** How much of either end is joint. */
-    public static final int JOINT = 3;
     /** The collar's underside and its top, a pixel below the floor it lies in. */
     public static final int COLLAR_LOW = 11;
     public static final int COLLAR_HIGH = 15;
@@ -48,7 +44,7 @@ public class DrillPipeBlock extends MultiblockCasingBlock {
 
     static {
         for (Direction.Axis axis : Direction.Axis.values()) {
-            VoxelShape pipe = Shapes.or(box(axis, JOINT_HALF, 0, JOINT), box(axis, HALF, JOINT, 16 - JOINT), box(axis, JOINT_HALF, 16 - JOINT, 16));
+            VoxelShape pipe = box(axis, HALF, 0, 16);
             PIPES.put(axis, pipe);
             COLLARED.put(axis, Shapes.or(pipe, box(axis, 8, COLLAR_LOW, COLLAR_HIGH)));
         }
@@ -89,7 +85,7 @@ public class DrillPipeBlock extends MultiblockCasingBlock {
         return (state.getValue(COLLAR) ? COLLARED : PIPES).get(state.getValue(AXIS));
     }
 
-    /** The ends of two that run on into each other are inside the joint. */
+    /** The ends of two that run on into each other are inside the string. */
     @Override
     protected boolean skipRendering(BlockState state, BlockState beside, Direction side) {
         return beside.is(this) && side.getAxis() == state.getValue(AXIS) && beside.getValue(AXIS) == state.getValue(AXIS)
