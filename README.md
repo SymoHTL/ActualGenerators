@@ -351,10 +351,11 @@ tick.
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
   whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
   monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
-  is worn in one of three looks, picked in its window. The tools take
-  nine of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun, Uplink), one for each step of the
-  crystal; Induction smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows
-  what it takes. Nothing wears out.
+  is worn in one of three looks, picked in its window. There are nine modules for the tools (Booster, Magnet, Wide Field,
+  Induction, Seeder, Live Edge, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
+  crystal; Induction smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
+  your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows what it takes. Nothing
+  wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory
   charged — tools, armor, any mod's gear that speaks the FE item capability. It holds
