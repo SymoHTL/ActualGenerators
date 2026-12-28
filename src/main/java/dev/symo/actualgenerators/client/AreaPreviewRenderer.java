@@ -54,10 +54,19 @@ public final class AreaPreviewRenderer {
         AreaPreview.clear();
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
+    /** The lines themselves, which a wall hides. */
+    static void before(RenderLevelStageEvent event) {
+        draw(event, RenderType.lines(), 1.0F);
+    }
+
+    /** Faint, through walls. */
+    static void throughWalls(RenderLevelStageEvent event) {
+        draw(event, ModRenderTypes.LINES_SEE_THROUGH, 0.3F);
+    }
+
+    private static void draw(RenderLevelStageEvent event, RenderType type, float alpha) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        if (level == null) {
             return;
         }
         Shown card = ofTheCard(level);
@@ -67,7 +76,7 @@ public final class AreaPreviewRenderer {
         ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
         profiler.push("actualgenerators_area_preview");
         try {
-            render(event, level, card);
+            render(event, level, card, type, alpha);
         } finally {
             profiler.pop();
         }
@@ -88,7 +97,7 @@ public final class AreaPreviewRenderer {
         return new Shown(area.boxTo(to), area.blocksTo(to) > PadArea.mostBlocks() ? RED : BLUE);
     }
 
-    private static void render(RenderLevelStageEvent event, ClientLevel level, @Nullable Shown card) {
+    private static void render(RenderLevelStageEvent event, ClientLevel level, @Nullable Shown card, RenderType type, float alpha) {
         // A chunk out of sight keeps its box for when the player comes back; a machine that is gone does not.
         AreaPreview.all().keySet().removeIf(pos -> level.isLoaded(pos) && !stands(level, pos));
         List<Shown> shown = new ArrayList<>();
@@ -104,15 +113,12 @@ public final class AreaPreviewRenderer {
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        for (RenderType type : new RenderType[]{ModRenderTypes.LINES_SEE_THROUGH, RenderType.lines()}) {
-            float alpha = type == ModRenderTypes.LINES_SEE_THROUGH ? 0.3F : 1.0F;
-            for (Shown each : shown) {
-                LevelRenderer.renderLineBox(pose, buffers.getBuffer(type), AABB.of(each.box()).inflate(CLEAR),
-                        FastColor.ARGB32.red(each.colour()) / 255.0F, FastColor.ARGB32.green(each.colour()) / 255.0F,
-                        FastColor.ARGB32.blue(each.colour()) / 255.0F, alpha);
-            }
-            buffers.endBatch(type);
+        for (Shown each : shown) {
+            LevelRenderer.renderLineBox(pose, buffers.getBuffer(type), AABB.of(each.box()).inflate(CLEAR),
+                    FastColor.ARGB32.red(each.colour()) / 255.0F, FastColor.ARGB32.green(each.colour()) / 255.0F,
+                    FastColor.ARGB32.blue(each.colour()) / 255.0F, alpha);
         }
+        buffers.endBatch(type);
         pose.popPose();
     }
 

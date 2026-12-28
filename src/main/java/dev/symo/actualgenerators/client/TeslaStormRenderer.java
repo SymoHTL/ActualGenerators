@@ -19,10 +19,10 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.world.LightQuads;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -58,7 +58,7 @@ import java.util.List;
  * <p>Costs, since a storm that eats frames would be worse than no storm: the slab of the largest
  * cell is about seven hundred tiles, two quads each and a wall at the rim, BAKED into one buffer
  * and baked again every {@link #SLAB_REBAKE} ticks so its shade still drifts -- per frame it is
- * one draw call; the rain is 260 quads and only while the camera stands inside, a bolt with its
+ * two draw calls; the rain is 260 quads and only while the camera stands inside, a bolt with its
  * halo and forks about a hundred and for six ticks in forty-five. All of it is skipped for cells
  * out of range, and all three parts can be switched off in the client config. It has its own
  * slice of the Shift+F3 pie, under gameRenderer > level.
@@ -93,6 +93,17 @@ public final class TeslaStormRenderer {
     private static final int SLAB_REBAKE = 5;
     /** One baked slab per storm cell, kept while the cell is up. */
     private static final Map<BlockPos, Slab> SLABS = new HashMap<>();
+    /** The storms near enough to be drawn this frame, and their slabs. */
+    private static final List<TeslaArrayBlockEntity> IN_SIGHT = new ArrayList<>();
+    private static final List<Slab> SLABS_IN_SIGHT = new ArrayList<>();
+    /** How strong a slab is baked. */
+    private static final float SLAB_ALPHA = 0.82F;
+    /**
+     * The shares of a slab's strength it is drawn at before the glass and after the clouds, which come out as the whole. Not two halves, as a light
+     * is: a slab is a hundred blocks wide and dark, and the more of it lies under the world's clouds the more they shine through it.
+     */
+    private static final float FIRST_LAYER = 0.43F;
+    private static final float SECOND_LAYER = LightQuads.over(FIRST_LAYER * SLAB_ALPHA, SLAB_ALPHA) / SLAB_ALPHA;
     /** Ticks between the rain sound while the camera stands in a cell. */
     private static final int RAIN_SOUND_INTERVAL = 40;
 
@@ -115,83 +126,102 @@ public final class TeslaStormRenderer {
         forgetSlabs(null);
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        // After the world's own clouds and rain, not before them: vanilla draws its cloud layer
-        // late and our slab writes no depth (COLOR_WRITE), so drawn any earlier the world's clouds
-        // paint straight over a storm that is a hundred blocks below them.
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
-            return;
-        }
+    /** The storms in sight, looked up once a frame, and a first faint layer of their slabs for whoever looks through glass. */
+    static void before(RenderLevelStageEvent event) {
         ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
         profiler.push("actualgenerators_storm");
         try {
-            render(event);
+            look(event);
+            if (!Minecraft.useShaderTransparency()) {
+                drawSlabs(event, ModRenderTypes.CLOUD, FIRST_LAYER);
+            }
         } finally {
             profiler.pop();
         }
     }
 
-    private static void render(RenderLevelStageEvent event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ClientLevel level = minecraft.level;
-        if (level == null) {
-            forgetSlabs(null);
-            return;
+    /**
+     * The slabs, after the world's own clouds and rain and not only before them: vanilla draws its cloud layer late and our slab
+     * writes no depth (COLOR_WRITE), so the world's clouds would paint straight over a storm that is a hundred blocks below them.
+     */
+    static void after(RenderLevelStageEvent event) {
+        ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
+        profiler.push("actualgenerators_storm");
+        try {
+            if (Minecraft.useShaderTransparency()) {
+                drawSlabs(event, ModRenderTypes.CLOUD, 1);
+                drawSlabs(event, ModRenderTypes.CLOUD_DEPTH, 1);
+            } else {
+                drawSlabs(event, ModRenderTypes.CLOUD, SECOND_LAYER);
+            }
+            SLABS_IN_SIGHT.clear();
+        } finally {
+            profiler.pop();
         }
-        List<TeslaArrayBlockEntity> cells = cells(level);
+    }
+
+    private static void look(RenderLevelStageEvent event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        IN_SIGHT.clear();
+        SLABS_IN_SIGHT.clear();
+        List<TeslaArrayBlockEntity> cells = level == null ? null : cells(level);
         forgetSlabs(cells);
-        if (cells.isEmpty()) {
+        if (cells == null || cells.isEmpty()) {
             return;
         }
-        Camera camera = event.getCamera();
-        Vec3 cam = camera.getPosition();
-        PoseStack pose = event.getPoseStack();
-        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
-        float time = level.getGameTime() % 24_000L + event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        List<Slab> slabs = new ArrayList<>();
-        pose.pushPose();
-        pose.translate(-cam.x, -cam.y, -cam.z);
-        VertexConsumer buffer = buffers.getBuffer(ModRenderTypes.CLOUD);
+        Vec3 cam = event.getCamera().getPosition();
         for (TeslaArrayBlockEntity array : cells) {
             Vec3 centre = centre(array);
-            double radius = array.stormRadius();
             if (centre.distanceToSqr(cam.x, centre.y, cam.z) > DRAW_RANGE * DRAW_RANGE) {
                 continue;
             }
-            double floor = cloudFloor(array);
-            boolean lit = boltAge(array, level) >= 0;
+            IN_SIGHT.add(array);
             if (ClientConfig.get(ClientConfig.STORM_CLOUD)) {
                 Slab slab = SLABS.computeIfAbsent(array.getBlockPos(), Slab::new);
-                slab.refresh(centre, radius, floor, time, lit, level.getGameTime());
-                slabs.add(slab);
-            }
-            if (ClientConfig.get(ClientConfig.STORM_BOLTS)) {
-                bolt(pose, buffer, array, level, floor);
-            }
-            if (ClientConfig.get(ClientConfig.STORM_RAIN) && inside(array, cam) && cam.y < floor) {
-                rain(pose, buffer, camera, cam, time, floor);
+                slab.refresh(centre, array.stormRadius(), cloudFloor(array), time(event, level), boltAge(array, level) >= 0, level.getGameTime());
+                SLABS_IN_SIGHT.add(slab);
             }
         }
-        pose.popPose();
-        drawSlabs(slabs, event.getModelViewMatrix(), cam, event.getProjectionMatrix());
-        buffers.endBatch(ModRenderTypes.CLOUD);
     }
 
-    /** Every slab in one pass: the render state set up once, each buffer drawn where it was baked. */
-    private static void drawSlabs(List<Slab> slabs, Matrix4f view, Vec3 cam, Matrix4f projection) {
-        if (slabs.isEmpty()) {
+    private static float time(RenderLevelStageEvent event, ClientLevel level) {
+        return level.getGameTime() % 24_000L + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+    }
+
+    /** The bolts and the rain of the storms in sight. */
+    static void light(WorldLight light, RenderLevelStageEvent event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (IN_SIGHT.isEmpty() || level == null) {
             return;
         }
-        RenderType type = ModRenderTypes.CLOUD;
+        Vec3 cam = light.camera();
+        light.from(0, 0, 0);
+        for (TeslaArrayBlockEntity array : IN_SIGHT) {
+            double floor = cloudFloor(array);
+            if (ClientConfig.get(ClientConfig.STORM_BOLTS)) {
+                bolt(light, array, level, floor);
+            }
+            if (ClientConfig.get(ClientConfig.STORM_RAIN) && inside(array, cam) && cam.y < floor) {
+                rain(light, event.getCamera(), cam, time(event, level), floor);
+            }
+        }
+    }
+
+    /** Every slab in one pass: the render state set up once, each buffer drawn where it was baked, {@code share} as strong as it was baked. */
+    private static void drawSlabs(RenderLevelStageEvent event, RenderType type, float share) {
+        if (SLABS_IN_SIGHT.isEmpty()) {
+            return;
+        }
         type.setupRenderState();
+        RenderSystem.setShaderColor(1, 1, 1, share);
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
-            for (Slab slab : slabs) {
-                slab.draw(view, cam, projection, shader);
+            for (Slab slab : SLABS_IN_SIGHT) {
+                slab.draw(event.getModelViewMatrix(), event.getCamera().getPosition(), event.getProjectionMatrix(), shader);
             }
         }
         VertexBuffer.unbind();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
         type.clearRenderState();
     }
 
@@ -360,7 +390,7 @@ public final class TeslaStormRenderer {
                 if (away > radius) {
                     continue;
                 }
-                float alpha = (float) Math.min(1.0, (radius - away) / fade) * (lit ? 0.92F : 0.82F);
+                float alpha = (float) Math.min(1.0, (radius - away) / fade) * (lit ? 0.92F : SLAB_ALPHA);
                 float wave = 0.5F + 0.5F * (float) Math.sin(i * 0.7 + j * 0.5 + time * 0.02);
                 float shade = (lit ? 1.9F : 1.0F) + wave * 0.55F;
                 quadY(matrix, buffer, x, z, x + TILE, z + TILE, floor, shade * 0.8F, alpha);
@@ -375,9 +405,7 @@ public final class TeslaStormRenderer {
     }
 
     /** Streaks round the camera, falling and reused, billboarded on the camera's own left vector. */
-    private static void rain(PoseStack pose, VertexConsumer buffer, Camera camera, Vec3 cam,
-                             float time, double floor) {
-        Matrix4f matrix = pose.last().pose();
+    private static void rain(LightQuads light, Camera camera, Vec3 cam, float time, double floor) {
         Vector3f left = camera.getLeftVector();
         float wide = 0.035F;
         float lx = left.x() * wide;
@@ -390,22 +418,20 @@ public final class TeslaStormRenderer {
             float y = (float) (ceiling - fall);
             float length = 0.5F + hash(k + 31) * 0.5F;
             float alpha = 0.30F + hash(k + 57) * 0.25F;
-            buffer.addVertex(matrix, x - lx, y + length, z - lz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
-            buffer.addVertex(matrix, x - lx, y, z - lz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
-            buffer.addVertex(matrix, x + lx, y, z + lz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
-            buffer.addVertex(matrix, x + lx, y + length, z + lz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
+            light.corner(x - lx, y + length, z - lz, RAIN_R, RAIN_G, RAIN_B, alpha);
+            light.corner(x - lx, y, z - lz, RAIN_R, RAIN_G, RAIN_B, alpha);
+            light.corner(x + lx, y, z + lz, RAIN_R, RAIN_G, RAIN_B, alpha);
+            light.corner(x + lx, y + length, z + lz, RAIN_R, RAIN_G, RAIN_B, alpha);
         }
     }
 
     /** One strike, from the cloud down onto a cage: eight crooked segments, drawn as crossed quads. */
-    private static void bolt(PoseStack pose, VertexConsumer buffer, TeslaArrayBlockEntity array,
-                             Level level, double floor) {
+    private static void bolt(LightQuads light, TeslaArrayBlockEntity array, Level level, double floor) {
         int age = boltAge(array, level);
         if (age < 0) {
             return;
         }
         Vec3 struck = struck(array, level);
-        Matrix4f matrix = pose.last().pose();
         int seed = boltSeed(array, level);
         float alpha = 1.0F - age / (float) BOLT_LIFE;
         float x = (float) struck.x;
@@ -413,26 +439,26 @@ public final class TeslaStormRenderer {
 
         // The halo first and the core over it: one thin strand reads as a scratch on the screen,
         // and this thing is meant to look like it is worth ten million FE.
-        strand(matrix, buffer, seed, x, z, floor, struck.y, BOLT_WIDTH * 3.0F, alpha * 0.22F);
-        strand(matrix, buffer, seed, x, z, floor, struck.y, BOLT_WIDTH, alpha);
+        strand(light, seed, x, z, floor, struck.y, BOLT_WIDTH * 3.0F, alpha * 0.22F);
+        strand(light, seed, x, z, floor, struck.y, BOLT_WIDTH, alpha);
         for (int fork = 0; fork < BOLT_FORKS; fork++) {
             int at = 2 + (int) (hash(seed + 900 + fork * 31) * (BOLT_SEGMENTS - 3));
             Vector3f from = point(seed, x, z, floor, struck.y, at);
-            fork(matrix, buffer, seed + 1700 + fork * 53, from, struck.y, floor, alpha);
+            fork(light, seed + 1700 + fork * 53, from, struck.y, floor, alpha);
         }
     }
 
     /** One wandering strand from the cloud floor down to what it hits, as a pair of crossed ribbons. */
-    private static void strand(Matrix4f matrix, VertexConsumer buffer, int seed, float x, float z,
+    private static void strand(LightQuads light, int seed, float x, float z,
                                double floor, double bottom, float wide, float alpha) {
         for (int s = 0; s < BOLT_SEGMENTS; s++) {
-            ribbon(matrix, buffer, point(seed, x, z, floor, bottom, s),
+            ribbon(light, point(seed, x, z, floor, bottom, s),
                     point(seed, x, z, floor, bottom, s + 1), wide, alpha);
         }
     }
 
     /** A branch off the main strand: out to one side and down, thinner and fading as it goes. */
-    private static void fork(Matrix4f matrix, VertexConsumer buffer, int seed, Vector3f from,
+    private static void fork(LightQuads light, int seed, Vector3f from,
                              double bottom, double floor, float alpha) {
         int segments = 4;
         float reach = 4.0F + hash(seed) * 6.0F;
@@ -442,7 +468,7 @@ public final class TeslaStormRenderer {
         for (int s = 0; s < segments; s++) {
             Vector3f a = along(from, outX, outZ, drop, seed, s, segments);
             Vector3f b = along(from, outX, outZ, drop, seed, s + 1, segments);
-            ribbon(matrix, buffer, a, b, BOLT_WIDTH * 0.6F, alpha * (1.0F - s / (float) segments));
+            ribbon(light, a, b, BOLT_WIDTH * 0.6F, alpha * (1.0F - s / (float) segments));
         }
     }
 
@@ -464,16 +490,15 @@ public final class TeslaStormRenderer {
     }
 
     /** Two quads crossed at right angles, so a strand has no thin side to look at. */
-    private static void ribbon(Matrix4f matrix, VertexConsumer buffer, Vector3f a, Vector3f b,
-                               float wide, float alpha) {
-        buffer.addVertex(matrix, a.x - wide, a.y, a.z).setColor(1.0F, 1.0F, 1.0F, alpha);
-        buffer.addVertex(matrix, b.x - wide, b.y, b.z).setColor(0.85F, 0.90F, 1.0F, alpha);
-        buffer.addVertex(matrix, b.x + wide, b.y, b.z).setColor(0.85F, 0.90F, 1.0F, alpha);
-        buffer.addVertex(matrix, a.x + wide, a.y, a.z).setColor(1.0F, 1.0F, 1.0F, alpha);
-        buffer.addVertex(matrix, a.x, a.y, a.z - wide).setColor(1.0F, 1.0F, 1.0F, alpha);
-        buffer.addVertex(matrix, b.x, b.y, b.z - wide).setColor(0.85F, 0.90F, 1.0F, alpha);
-        buffer.addVertex(matrix, b.x, b.y, b.z + wide).setColor(0.85F, 0.90F, 1.0F, alpha);
-        buffer.addVertex(matrix, a.x, a.y, a.z + wide).setColor(1.0F, 1.0F, 1.0F, alpha);
+    private static void ribbon(LightQuads light, Vector3f a, Vector3f b, float wide, float alpha) {
+        light.corner(a.x - wide, a.y, a.z, 1.0F, 1.0F, 1.0F, alpha);
+        light.corner(b.x - wide, b.y, b.z, 0.85F, 0.90F, 1.0F, alpha);
+        light.corner(b.x + wide, b.y, b.z, 0.85F, 0.90F, 1.0F, alpha);
+        light.corner(a.x + wide, a.y, a.z, 1.0F, 1.0F, 1.0F, alpha);
+        light.corner(a.x, a.y, a.z - wide, 1.0F, 1.0F, 1.0F, alpha);
+        light.corner(b.x, b.y, b.z - wide, 0.85F, 0.90F, 1.0F, alpha);
+        light.corner(b.x, b.y, b.z + wide, 0.85F, 0.90F, 1.0F, alpha);
+        light.corner(a.x, a.y, a.z + wide, 1.0F, 1.0F, 1.0F, alpha);
     }
 
     // ------------------------------------------------------------------ where and when

@@ -16,7 +16,7 @@ public final class ModNetwork {
      * A client with another one is turned away when it joins, instead of reading what we send as something else. Raised with every
      * change of what goes over the wire ({@code frozen-wire-forms.txt}, gate {@code WireFormTests}).
      */
-    public static final String PROTOCOL = "10";
+    public static final String PROTOCOL = "11";
 
     private ModNetwork() {
     }
@@ -58,6 +58,7 @@ public final class ModNetwork {
         registrar.playToServer(SetChannelNamePayload.TYPE, SetChannelNamePayload.STREAM_CODEC, SetChannelNamePayload::handle);
         registrar.playToClient(ChannelNamesPayload.TYPE, ChannelNamesPayload.STREAM_CODEC, ChannelNamesPayload::handle);
         registrar.playToClient(ArcPayload.TYPE, ArcPayload.STREAM_CODEC, ArcPayload::handle);
+        registrar.playToClient(BeamPayload.TYPE, BeamPayload.STREAM_CODEC, BeamPayload::handle);
         registrar.playToClient(TankFluidsPayload.TYPE, TankFluidsPayload.STREAM_CODEC, TankFluidsPayload::handle);
         registrar.playToClient(DepotListPayload.TYPE, DepotListPayload.STREAM_CODEC, DepotListPayload::handle);
         registrar.playToServer(WindowBackPayload.TYPE, WindowBackPayload.STREAM_CODEC, WindowBackPayload::handle);

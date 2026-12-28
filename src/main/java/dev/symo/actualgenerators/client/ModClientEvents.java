@@ -250,6 +250,12 @@ public final class ModClientEvents {
         event.register(ConnectedCasingModel.ID, ConnectedCasingModel.LOADER);
     }
 
+    /** The Arc Caster's model says where its barrel is, for the arc that leaves it. */
+    @SubscribeEvent
+    public static void onModelsMade(ModelEvent.ModifyBakingResult event) {
+        CasterMuzzles.wrap(event);
+    }
+
     /**
      * The models were baked again (F3+T, a resource pack switched): the hologram's ghosts were
      * baked from the old ones and their sprites, so they go and the next frame bakes them anew.
