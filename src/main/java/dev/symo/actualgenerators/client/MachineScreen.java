@@ -772,26 +772,13 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     }
     // ------------------------------------------------------------------ input
 
-    /**
-     * A click beside the window is a throw in vanilla, whatever is drawn there: not on the
-     * upgrade tab, the statistics tab, the upgrade panel or the side panel, where a stack on the
-     * cursor would land on the floor for a click that missed a slot by a pixel.
-     */
+    /** The tabs and the open panels, where a stack on the cursor would land on the floor for a click that missed a slot by a pixel. */
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
-        if (menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)) {
-            return false;
-        }
-        if (overStatistics(mouseX, mouseY)) {
-            return false;
-        }
-        if (isUpgradePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.upgradePanel().grow(1))) {
-            return false;
-        }
-        if (isSidePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.sidePanel().grow(1))) {
-            return false;
-        }
-        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        return menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)
+                || overStatistics(mouseX, mouseY)
+                || isUpgradePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.upgradePanel().grow(1))
+                || isSidePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.sidePanel().grow(1));
     }
 
     private boolean overStatistics(double mouseX, double mouseY) {

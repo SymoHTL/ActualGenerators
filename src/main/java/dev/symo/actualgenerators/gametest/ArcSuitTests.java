@@ -189,6 +189,40 @@ public final class ArcSuitTests {
         helper.succeed();
     }
 
+    /** Some mods deal endless damage to be sure. The suit has no share to take of that: the blow kills, and the server goes on. */
+    @GameTest(template = EMPTY)
+    public static void anEndlessBlowKills(GameTestHelper helper) {
+        for (float amount : new float[] {Float.POSITIVE_INFINITY, Float.MAX_VALUE}) {
+            for (boolean magic : new boolean[] {false, true}) {
+                String blow = amount + (magic ? " of magic" : " of a cactus");
+                ServerPlayer player = wearing(helper, full(DARMSTADTIUM));
+                try {
+                    player.hurt(magic ? player.damageSources().magic() : player.damageSources().cactus(), amount);
+                } catch (IllegalArgumentException stopped) {
+                    throw new GameTestAssertException("a blow of " + blow + " throws in the server's tick: " + stopped.getMessage());
+                }
+                helper.assertTrue(player.isDeadOrDying(), "a blow of " + blow + " leaves its wearer at " + player.getHealth() + " health");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** With nothing left in the chestplate's crystal the other pieces are fed by nothing, and their windows say so. */
+    @GameTest(template = EMPTY)
+    public static void aSpentCrystalFeedsNoPiece(GameTestHelper helper) {
+        for (boolean charged : new boolean[] {true, false}) {
+            ServerPlayer player = wearing(helper, crystal(LEAD, charged ? 100_000 : 0), GearModule.SERVO);
+            GearMenu.open(player, 37);
+            if (!(player.containerMenu instanceof GearMenu menu) || !GearMenu.hasServo(menu.gear())) {
+                throw new GameTestAssertException("the rig: the window of the leggings is not open");
+            }
+            String said = menu.lines().stream().map(line -> line.forms().getFirst().apply(Component.empty()).toString()).toList().toString();
+            helper.assertTrue(said.contains(charged ? "gear.fed" : "gear.not_fed") && !said.contains(charged ? "gear.not_fed" : "gear.fed"),
+                    "with a crystal that is " + (charged ? "charged" : "spent") + " the leggings say: " + said);
+        }
+        helper.succeed();
+    }
+
     /** What hurts, as the game deals it: the source and how much of it. */
     private record Blow(String name, Function<ServerPlayer, DamageSource> source, ToDoubleFunction<ServerPlayer> amount) {
     }
@@ -292,7 +326,12 @@ public final class ArcSuitTests {
                     player.doTick();
                     MobEffectInstance potion = player.getEffect(MobEffects.NIGHT_VISION);
                     helper.assertTrue(potion != null && potion.getDuration() > 1_000, "the potion's own lasts on without the helmet: " + potion);
+                    // As a command or another mod gives it for good, quietly.
+                    player.removeEffect(MobEffects.NIGHT_VISION);
+                    player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, true, false, false));
                 })
+                .thenExecuteFor(A_PASS, player::doTick)
+                .thenExecute(() -> helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "one that never ends is not Sight's own either"))
                 .thenSucceed();
     }
 

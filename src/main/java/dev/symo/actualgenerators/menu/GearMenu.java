@@ -317,13 +317,7 @@ public class GearMenu extends HeldItemMenu {
     }
 
     private List<Said> said() {
-        return said(gear(), feedingGrade());
-    }
-
-    /** The crystal a piece of the suit lives off: the one in the chestplate that is worn. */
-    private int feedingGrade() {
-        ItemStack chest = playerInventory.getItem(CHEST);
-        return chest.getItem() instanceof ArcSuitItem ? GearPower.grade(chest) : -1;
+        return said(gear(), ArcSuit.feeding(playerInventory.player));
     }
 
     /** A line, and what is told of it under the pointer. */

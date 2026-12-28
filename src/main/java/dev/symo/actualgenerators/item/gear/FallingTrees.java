@@ -16,6 +16,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
@@ -164,8 +165,23 @@ public final class FallingTrees {
         left = GearStats.cutterBlocksPerTick();
     }
 
+    /** Before the players and the world are written down. */
+    @SubscribeEvent
+    static void onServerStopping(ServerStoppingEvent event) {
+        stop();
+    }
+
     @SubscribeEvent
     static void onServerStopped(ServerStoppedEvent event) {
+        FALLING.clear();
+        HALF.clear();
+    }
+
+    /** Every tree stops where it is: what a Seeder had kept of it is laid down, and nothing is remembered. */
+    public static void stop() {
+        for (Falling tree : FALLING) {
+            Swing.after(tree.level, tree.player, tree.hit, tree.pull, tree.replanting, () -> remember(tree));
+        }
         FALLING.clear();
         HALF.clear();
     }

@@ -1339,6 +1339,11 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         }
     }
 
+    @Override
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        return menu.canReset() && over(mouseX, mouseY, FilterMenu.RESET_TAB);
+    }
+
     private boolean over(double mouseX, double mouseY, MachineLayout.Box box) {
         return Chrome.isOver(mouseX, mouseY, leftPos, topPos, box);
     }

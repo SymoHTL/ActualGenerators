@@ -34,6 +34,27 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
 
     // ------------------------------------------------------------------ keys and clicks
 
+    /** The buttons that went down on nothing of ours, a bit each: the game throws what the cursor holds when one of them comes up beside the window. */
+    private int pressed;
+
+    /** Whether something of this window is drawn here past its own edge: a tab, a panel. A click there is none beside the window. */
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        return false;
+    }
+
+    /** Asked for as a button goes down and once more as it comes up, whoever took the press. */
+    @Override
+    protected final boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int button) {
+        return (pressed & 1 << button) != 0 && !isOverOwn(mouseX, mouseY) && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, button);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        boolean taken = super.mouseReleased(mouseX, mouseY, button);
+        pressed &= ~(1 << button);
+        return taken;
+    }
+
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (WayBack.isWaiting(menu)) {
@@ -54,6 +75,7 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
             WayBack.press(menu);
             return true;
         }
+        pressed |= 1 << button;
         return super.mouseClicked(mouseX, mouseY, button);
     }
 

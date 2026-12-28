@@ -1281,7 +1281,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.stat.digs_like", "Stufe: %s");
         add("gui.actualgenerators.gear.stat.digs_like.tip", "Baut ab wie dieses Werkzeug des Spiels");
         add("gui.actualgenerators.gear.stat.hit", "Angriff: %s");
-        add("gui.actualgenerators.gear.stat.hit.tip", "Was es dem Schaden eines Schlags hinzufügt");
+        add("gui.actualgenerators.gear.stat.hit.tip", "Der Schaden eines vollen Schlags");
         add("gui.actualgenerators.gear.stat.damage", "Schaden: %s");
         add("gui.actualgenerators.gear.stat.damage.tip", "Am ersten Getroffenen, mit jedem Sprung weniger");
         add("gui.actualgenerators.gear.stat.jumps", "Sprünge: %s");

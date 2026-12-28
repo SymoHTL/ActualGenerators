@@ -180,7 +180,7 @@ final class Swing {
             pull.bring(player, tool, drops);
         }
         // The tree falls on when the block that was hit is in a chunk that went: its last pieces go to whoever cuts it.
-        BlockPos at = LiveChunks.isThere(level, hit) ? hit : player.blockPosition();
+        BlockPos at = LiveChunks.isThere(level, hit) || player.serverLevel() != level ? hit : player.blockPosition();
         drops.forEach(stack -> MachineBlockEntity.spill(level, at, stack));
         Magnet.spill(level, at.getCenter(), experience);
         drops.clear();

@@ -512,6 +512,36 @@ public final class GearModuleTests {
         helper.succeed();
     }
 
+    /** The server stops while a tree still falls: what the Seeder had kept of it is planted or laid down and goes into the save, nothing is remembered. */
+    @GameTest(template = FIELD, timeoutTicks = 200, skyAccess = true, batch = "server_stops")
+    public static void whatASeederKeptIsThereAfterTheServerStops(GameTestHelper helper) {
+        GearTests.grow(helper, GearTests.TREES.getLast(), 1);
+        int[] dropped = new int[1];
+        Consumer<BlockDropsEvent> logs = event -> {
+            if (event.getLevel() == helper.getLevel() && event.getState().is(BlockTags.LOGS)) {
+                event.getDrops().add(new ItemEntity(event.getLevel(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ(), new ItemStack(Items.JUNGLE_SAPLING)));
+                dropped[0]++;
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockDropsEvent.class, logs);
+        ServerPlayer player = holding(helper, cutter(NICKEL, GearModule.SEEDER));
+        try {
+            breakBlock(helper, player, lowestLog(helper));
+            helper.assertTrue(FallingTrees.isAnyFalling(), "the rig: the tree still falls after its first tick");
+            helper.assertTrue(lying(helper, Items.JUNGLE_SAPLING) < dropped[0], "the rig: the Seeder kept some of " + dropped[0]);
+            FallingTrees.stop();
+        } finally {
+            NeoForge.EVENT_BUS.unregister(logs);
+        }
+        helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls any more");
+        int planted = (int) BlockPos.betweenClosedStream(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))
+                .filter(pos -> helper.getBlockState(pos).is(Blocks.JUNGLE_SAPLING)).count();
+        helper.assertValueEqual(lying(helper, Items.JUNGLE_SAPLING) + planted, dropped[0], "saplings on the ground and in it");
+        clear(helper);
+        sweep(helper);
+        helper.succeed();
+    }
+
     /** A blow goes on to two more monsters at half of it, and to nobody else; one that a claim keeps costs nothing. */
     @GameTest(template = RING, timeoutTicks = 100)
     public static void theLiveEdgeGoesOnToMonstersNearby(GameTestHelper helper) {

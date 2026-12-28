@@ -15,7 +15,6 @@ import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -187,7 +186,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     }
 
     private boolean put(ServerPlayer player, List<ItemStack> from, int most) {
-        int put = reach(player, touch -> machine.putCrystals(from, most, touch));
+        int put = putInto(player, from, most);
         if (getCarried().isEmpty()) {
             setCarried(ItemStack.EMPTY);
         }
@@ -195,46 +194,61 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         return put > 0;
     }
 
+    /** Says so when a claim left no rack to put any in. */
+    private int putInto(ServerPlayer player, List<ItemStack> from, int most) {
+        boolean[] claimed = {false};
+        int put = machine.putCrystals(from, most, touching(player, claimed));
+        if (put == 0 && claimed[0]) {
+            WindowAnswer.tell(player, WindowAnswer.CLAIMED);
+        }
+        return put;
+    }
+
     private boolean take(ServerPlayer player, int kind, DepotMenu.Take how) {
         boolean intoInventory = how == DepotMenu.Take.INTO_INVENTORY;
         if (!intoInventory && !getCarried().isEmpty()) {
             return false;
         }
-        ItemStack alike = machine.mostAlike(kind);
-        int stack = Math.min(alike.getCount(), alike.getMaxStackSize());
-        int wanted = how == DepotMenu.Take.HALF ? (stack + 1) / 2 : stack;
-        PlayerMainInvWrapper inventory = new PlayerMainInvWrapper(player.getInventory());
-        if (intoInventory) {
-            wanted -= ItemHandlerHelper.insertItemStacked(inventory, alike.copyWithCount(wanted), true).getCount();
+        boolean[] claimed = {false};
+        ItemStack taken = take(player, machine.mostAlike(kind, rack -> true), how, claimed);
+        if (taken.isEmpty() && claimed[0]) {
+            // The most that are alike lie behind a claim. Only now is every rack with one of the kind asked.
+            taken = take(player, machine.mostAlike(kind, touching(player, claimed)), how, claimed);
         }
-        int most = wanted;
-        ItemStack taken = alike.copyWithCount(most <= 0 ? 0 : reach(player, touch -> machine.takeCrystals(alike, most, touch)));
         if (taken.isEmpty()) {
+            if (claimed[0]) {
+                WindowAnswer.tell(player, WindowAnswer.CLAIMED);
+            }
             return false;
         }
         if (!intoInventory) {
             setCarried(taken);
             return true;
         }
-        ItemStack left = ItemHandlerHelper.insertItemStacked(inventory, taken, false);
+        ItemStack left = ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), taken, false);
         if (!left.isEmpty()) {
             player.drop(left, false);
         }
         return true;
     }
 
-    /** Has the racks changed that this player may click on, and says so when a claim left none of them. */
-    private static int reach(ServerPlayer player, ToIntFunction<Predicate<BlockPos>> change) {
-        boolean[] claimed = {false};
-        int moved = change.applyAsInt(rack -> {
+    /** Takes as many of these out of the racks as the click asks for and the player has room for. */
+    private ItemStack take(ServerPlayer player, ItemStack alike, DepotMenu.Take how, boolean[] claimed) {
+        int stack = Math.min(alike.getCount(), alike.getMaxStackSize());
+        int wanted = how == DepotMenu.Take.HALF ? (stack + 1) / 2 : stack;
+        if (how == DepotMenu.Take.INTO_INVENTORY) {
+            wanted -= ItemHandlerHelper.insertItemStacked(new PlayerMainInvWrapper(player.getInventory()), alike.copyWithCount(wanted), true).getCount();
+        }
+        return alike.copyWithCount(wanted <= 0 ? 0 : machine.takeCrystals(alike, wanted, touching(player, claimed)));
+    }
+
+    /** Whether this player may click on a rack; remembers that a claim refused one. */
+    private static Predicate<BlockPos> touching(ServerPlayer player, boolean[] claimed) {
+        return rack -> {
             boolean may = ConfigCardItem.mayTouch(player, rack, Direction.UP);
             claimed[0] |= !may;
             return may;
-        });
-        if (moved == 0 && claimed[0]) {
-            WindowAnswer.tell(player, WindowAnswer.CLAIMED);
-        }
-        return moved;
+        };
     }
 
     /** Shift on a crystal of the inventory: into the racks, as many of the stack as there are free cells. */

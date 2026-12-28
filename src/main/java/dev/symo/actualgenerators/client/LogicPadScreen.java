@@ -927,6 +927,11 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return target != null && target.part() == LogicPadMenu.Part.GUIDE && !HAS_GUIDE ? null : target;
     }
 
+    @Override
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        return targetAt(mouseX, mouseY) != null;
+    }
+
     private List<Component> tooltipAt(int mouseX, int mouseY) {
         LogicPadMenu.Target target = targetAt(mouseX, mouseY);
         if (target != null) {

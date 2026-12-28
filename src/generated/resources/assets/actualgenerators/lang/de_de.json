@@ -505,7 +505,7 @@
   "gui.actualgenerators.gear.stat.digs_like": "Stufe: %s",
   "gui.actualgenerators.gear.stat.digs_like.tip": "Baut ab wie dieses Werkzeug des Spiels",
   "gui.actualgenerators.gear.stat.hit": "Angriff: %s",
-  "gui.actualgenerators.gear.stat.hit.tip": "Was es dem Schaden eines Schlags hinzufügt",
+  "gui.actualgenerators.gear.stat.hit.tip": "Der Schaden eines vollen Schlags",
   "gui.actualgenerators.gear.stat.jumps": "Sprünge: %s",
   "gui.actualgenerators.gear.stat.jumps.tip": "Auf wie viele weitere Monster der Lichtbogen überspringt",
   "gui.actualgenerators.gear.stat.reach": "Reichweite: %s",

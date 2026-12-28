@@ -298,6 +298,39 @@ public final class StoreCrystalTests {
                 .thenSucceed();
     }
 
+    /** Most of a kind lie behind a claim, all alike, and one of it with another charge does not: that one comes out. */
+    @GameTest(template = ARENA)
+    public static void aCrystalBesideAClaimedRackComesOut(GameTestHelper helper) {
+        StoreRigs.Store rig = vault(helper, 2);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos claimed = helper.absolutePos(rig.inside(0, 0, 0));
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    FluxVaultMenu window = open(helper, player, rig);
+                    window.setCarried(crystals(LEAD, 4, 0));
+                    press(window, player, FluxVaultMenu.BUTTON_PUT);
+                    window.setCarried(crystals(LEAD, 1, 500));
+                    press(window, player, FluxVaultMenu.BUTTON_PUT);
+                    Consumer<PlayerInteractEvent.RightClickBlock> claim = event -> {
+                        if (event.getEntity() == player && event.getPos().equals(claimed)) {
+                            event.setCanceled(true);
+                        }
+                    };
+                    NeoForge.EVENT_BUS.addListener(claim);
+                    try {
+                        helper.assertTrue(press(window, player, FluxVaultMenu.takeButton(LEAD, Take.STACK)), "a crystal in a rack of the player's own comes out");
+                        helper.assertTrue(ItemStack.matches(window.getCarried(), crystals(LEAD, 1, 500)), "what is on the cursor: " + window.getCarried());
+                        helper.assertTrue(!says(window, "gui.actualgenerators.halt.claimed"), "and the window says nothing of a claim");
+                        window.setCarried(ItemStack.EMPTY);
+                        helper.assertTrue(!press(window, player, FluxVaultMenu.takeButton(LEAD, Take.STACK)), "the claimed ones stay");
+                        helper.assertTrue(says(window, "gui.actualgenerators.halt.claimed"), "and the window says why");
+                    } finally {
+                        NeoForge.EVENT_BUS.unregister(claim);
+                    }
+                })
+                .thenSucceed();
+    }
+
     /** Each click looks through the inside of the vault: so many a tick are answered and no more. */
     @GameTest(template = ARENA)
     public static void aVaultAnswersSoManyClicksATick(GameTestHelper helper) {

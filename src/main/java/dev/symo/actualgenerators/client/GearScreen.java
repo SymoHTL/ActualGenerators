@@ -130,10 +130,14 @@ public class GearScreen extends WindowScreen<GearMenu> {
         return menu.gear().getItem() instanceof Gear gear && gear.host().isTool();
     }
 
-    /** A click beside the window is a throw in vanilla, whatever is drawn there: not on the panel. */
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
-        return !(hasPanel() && over(mouseX, mouseY, GearMenu.panel().grow(1))) && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        for (int index = 0; index < menu.tabs().size(); index++) {
+            if (over(mouseX, mouseY, GearMenu.tab(index))) {
+                return true;
+            }
+        }
+        return hasPanel() && over(mouseX, mouseY, GearMenu.panel().grow(1));
     }
 
     private List<Component> tooltipAt(int mouseX, int mouseY) {

@@ -270,7 +270,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.stat.digs_like", "Tier: %s");
         add("gui.actualgenerators.gear.stat.digs_like.tip", "The tools of the game it digs like");
         add("gui.actualgenerators.gear.stat.hit", "Attack: %s");
-        add("gui.actualgenerators.gear.stat.hit.tip", "What it adds to the damage of a blow");
+        add("gui.actualgenerators.gear.stat.hit.tip", "The damage of a full blow");
         add("gui.actualgenerators.gear.stat.damage", "Damage: %s");
         add("gui.actualgenerators.gear.stat.damage.tip", "To the first one it hits, less with every jump");
         add("gui.actualgenerators.gear.stat.jumps", "Jumps: %s");

@@ -184,9 +184,8 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     }
 
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
-        return !Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB)
-                && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        return Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB) || super.isOverOwn(mouseX, mouseY);
     }
 
     @Override

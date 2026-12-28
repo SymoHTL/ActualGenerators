@@ -64,6 +64,11 @@ public final class ArcSuit {
         return chest.getItem() instanceof ArcSuitItem ? chest : ItemStack.EMPTY;
     }
 
+    /** The crystal every piece this player wears lives off, or -1. */
+    public static int feeding(Player wearer) {
+        return gradeOf(wearer, chestOf(wearer));
+    }
+
     /** The crystal that counts, or -1: nothing in it, or nothing left. */
     private static int gradeOf(Player wearer, ItemStack chest) {
         return chest.isEmpty() || !GearPower.canPay(wearer, chest, 0) ? -1 : GearPower.grade(chest);
@@ -119,7 +124,7 @@ public final class ArcSuit {
 
     /** Sight's own: it shows no bubbles and never lasts longer than one is given. A potion's or a beacon's is left alone. */
     private static boolean isOurs(MobEffectInstance sight) {
-        return sight.isAmbient() && !sight.isVisible() && !sight.showIcon() && sight.getDuration() <= SIGHT_TICKS;
+        return sight.isAmbient() && !sight.isVisible() && !sight.showIcon() && !sight.isInfiniteDuration() && sight.getDuration() <= SIGHT_TICKS;
     }
 
     /** Once a second: what works is paid for, and what ran out of charge stops. */
@@ -197,6 +202,12 @@ public final class ArcSuit {
         ItemStack chest = chestOf(player);
         int grade = gradeOf(player, chest);
         if (grade < 0) {
+            return;
+        }
+        if (!Float.isFinite(event.getNewDamage())) {
+            // Of endless damage there is no share to take off. Armour makes no number at all of it, which would leave the
+            // wearer with a health that is none either: neither alive nor dead.
+            event.setNewDamage(Float.MAX_VALUE);
             return;
         }
         double armour = 0;

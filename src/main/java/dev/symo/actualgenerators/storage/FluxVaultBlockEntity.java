@@ -163,15 +163,19 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         }
     }
 
-    /** The crystals of one kind that are all the same, charge included: the most of them there are. */
-    public ItemStack mostAlike(int kind) {
+    /** The crystals of one kind that are all the same, charge included: the most of them there are in the racks that may be touched. */
+    public ItemStack mostAlike(int kind, Predicate<BlockPos> touch) {
         var alike = new Object2IntLinkedOpenCustomHashMap<ItemStack>(ItemStackLinkedSet.TYPE_AND_TAG);
         for (BlockPos pos : inside()) {
             FluxRackBlockEntity rack = rackAt(pos);
-            for (int cell = 0; rack != null && cell < FluxRackBlockEntity.CELLS; cell++) {
+            Boolean may = null;
+            for (int cell = 0; rack != null && cell < FluxRackBlockEntity.CELLS && may != Boolean.FALSE; cell++) {
                 ItemStack crystal = rack.crystal(cell);
                 if (FluxCrystalItem.rung(crystal) == kind + 1) {
-                    alike.addTo(crystal, 1);
+                    may = may == null ? touch.test(pos.immutable()) : may;
+                    if (may) {
+                        alike.addTo(crystal, 1);
+                    }
                 }
             }
         }

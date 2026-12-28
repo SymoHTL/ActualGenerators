@@ -58,7 +58,7 @@ public class HatchScreen extends MachineScreen<HatchMenu> {
     }
 
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
-        return !ControllerTab.isOver(menu, leftPos, topPos, mouseX, mouseY) && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    protected boolean isOverOwn(double mouseX, double mouseY) {
+        return ControllerTab.isOver(menu, leftPos, topPos, mouseX, mouseY) || super.isOverOwn(mouseX, mouseY);
     }
 }

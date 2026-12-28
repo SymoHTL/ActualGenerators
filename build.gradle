@@ -1029,6 +1029,9 @@ def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
                     offenders << "${file.name}: a window with slots that is no WindowScreen, so Escape shuts every window"
                 }
             }
+            if (file.name != 'WindowScreen.java' && text =~ /\bhasClickedOutside\s*\(/) {
+                offenders << "${file.name}: says by itself what is beside the window: a tab or a panel is named in isOverOwn"
+            }
             if (file.name != 'Windows.java' && text =~ /\bcontainerMenu\s*=[^=]/) {
                 offenders << "${file.name}: sets a player's window by hand"
             }
