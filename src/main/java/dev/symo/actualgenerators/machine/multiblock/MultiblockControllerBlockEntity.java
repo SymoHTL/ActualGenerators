@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
+import dev.symo.actualgenerators.machine.SoundPlace;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
@@ -606,6 +607,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     public @Nullable Structure structure() {
         return structure;
+    }
+
+    /** From the middle of all that stands, not from the one block with the window. */
+    @Override
+    public SoundPlace soundPlace() {
+        return structure == null ? super.soundPlace() : SoundPlace.ofBox(structure.min(), structure.max(), worldPosition);
     }
 
     /** Blocks inside the shell; zero while nothing is formed. */
@@ -1735,7 +1742,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         setPowered(readPower());
         if (showFormed(level, found != null) && found != null) {
             // Only here: a controller loaded with its chunk stands already and forms nothing.
-            level.playSound(null, worldPosition, ModSounds.MULTIBLOCK_FORMS.get(), SoundSource.BLOCKS, 0.7F, 1.0F);
+            sound(level, ModSounds.MULTIBLOCK_FORMS, 0.7F, 1.0F);
         }
         wake();
         setChanged();

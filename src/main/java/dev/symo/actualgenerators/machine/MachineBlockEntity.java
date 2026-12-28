@@ -593,7 +593,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             hurryTransferIfSlotsAreTight();
             hurryTransferIfBufferIsTight(workedEnergy);
         }
-        beat(level, pos, didWork);
+        beat(level, didWork);
 
         ticksSinceAutoIo++;
         if (--autoIoCooldown <= 0) {
@@ -670,34 +670,49 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /** Says the work sound again, a beat after the last: the one thing a machine at work sends to anybody. */
-    private void beat(ServerLevel level, BlockPos pos, boolean didWork) {
+    private void beat(ServerLevel level, boolean didWork) {
         if (level.getGameTime() < nextBeat || !didWork && !runsOn()) {
             return;
         }
         nextBeat = level.getGameTime() + WorkSound.BEAT_TICKS;
         WorkSound sound = workSound();
         if (sound != null) {
-            level.playSound(null, pos, sound.sound().get(), SoundSource.BLOCKS, sound.volume(), sound.pitch());
+            sound(level, sound.sound(), sound.volume(), sound.pitch());
         }
+    }
+
+    /** Where it is heard from: the middle of its block, or of the whole structure for a multiblock that stands. */
+    public SoundPlace soundPlace() {
+        return SoundPlace.ofBlock(worldPosition);
+    }
+
+    /** The one way a machine makes a sound of ours: from {@link #soundPlace()}, to everybody it reaches from there. */
+    protected final void sound(ServerLevel level, Supplier<SoundEvent> sound, float volume, float pitch) {
+        SoundPlace place = soundPlace();
+        level.playSound(null, place.at().x, place.at().y, place.at().z, place.sent(sound.get()), SoundSource.BLOCKS, volume, pitch);
     }
 
     /**
      * One thing that happened in the work, heard once: a second apart at least, however fast the machine is. Another thing that
      * happens within that second is heard all the same.
+     *
+     * @return whether it is heard, for what is shown with it
      */
-    protected final void strike(Supplier<SoundEvent> sound, float volume, float pitch) {
+    protected final boolean strike(Supplier<SoundEvent> sound, float volume, float pitch) {
         if (!(level instanceof ServerLevel server)) {
-            return;
+            return false;
         }
         if (struckAt == null) {
             struckAt = new HashMap<>();
         }
         long now = server.getGameTime();
         Long last = struckAt.get(sound.get());
-        if (last == null || now - last >= WorkSound.STRIKE_TICKS) {
-            struckAt.put(sound.get(), now);
-            server.playSound(null, worldPosition, sound.get(), SoundSource.BLOCKS, volume, pitch);
+        if (last != null && now - last < WorkSound.STRIKE_TICKS) {
+            return false;
         }
+        struckAt.put(sound.get(), now);
+        sound(server, sound, volume, pitch);
+        return true;
     }
 
     /** The number the line of {@link #halt()} has in it, for a reason that has one: the beam a collision asks for. */

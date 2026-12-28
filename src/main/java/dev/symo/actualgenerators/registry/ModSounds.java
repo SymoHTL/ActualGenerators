@@ -25,7 +25,7 @@ public final class ModSounds {
 
     private static final Set<ResourceLocation> ROUND = new HashSet<>();
     private static final Set<ResourceLocation> TOOL = new HashSet<>();
-    /** In blocks: a machine that is thirty across is heard from one end of it to the other. The game's own reach is sixteen. */
+    /** In blocks, from the walls of a machine ({@code SoundPlace}). The game's own reach is sixteen. */
     private static final float FAR_REACH = 32.0F;
 
     public static final DeferredHolder<SoundEvent, SoundEvent> MACHINE_HUM = round("machine.hum");

@@ -6,10 +6,14 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.HeardMachines;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.SoundPlace;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -30,15 +34,20 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
@@ -51,6 +60,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,7 +70,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -329,6 +341,83 @@ public final class SoundTests {
                     helper.assertValueEqual(ear.count(controller, ModSounds.MULTIBLOCK_FORMS.getId()), 2, "times it was heard to form, laid back");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * A multiblock plays its sounds from its middle. Every kind of multiblock at every size it comes in: its work, a
+     * strike and its forming are heard from the middle of the box it stands in, by somebody at its controller as loud
+     * as in that middle, and as far out from there as the sound itself carries.
+     */
+    @GameTest(template = PLATFORM)
+    public static void everyMultiblockIsHeardFromItsMiddle(GameTestHelper helper) {
+        BlockPos controller = helper.absolutePos(MACHINE);
+        Set<String> wrong = new TreeSet<>();
+        Set<Block> kinds = new HashSet<>();
+        int heard = 0;
+        double furthest = 0;
+        for (MultiblockPlan plan : MultiblockPlan.all()) {
+            for (MultiblockPlan size : plan.sizes()) {
+                Structure box = size.box();
+                BlockPos front = BlockPos.betweenClosedStream(box.min(), box.max()).filter(pos -> size.blockAt(box, pos) == size.block())
+                        .findFirst().map(BlockPos::immutable).orElseThrow(() -> new GameTestAssertException("no controller in " + box.describe()));
+                BlockPos by = controller.subtract(front);
+                Structure stands = new Structure(box.min().offset(by), box.max().offset(by), List.of(), List.of());
+                helper.setBlock(MACHINE, size.stateAt(box, front));
+                MultiblockControllerBlockEntity machine = EnergyBalanceTests.at(helper, MACHINE, MultiblockControllerBlockEntity.class);
+                CompoundTag save = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
+                save.put("Structure", stands.save());
+                machine.loadWithComponents(save, helper.getLevel().registryAccess());
+                String what = BuiltInRegistries.BLOCK.getKey(size.block()).getPath() + " " + box.describe();
+                helper.assertTrue(machine.isFormed(), "the rig: it stands, " + what);
+                kinds.add(size.block());
+
+                Vec3 middle = new Vec3((stands.min().getX() + stands.max().getX() + 1) / 2.0, (stands.min().getY() + stands.max().getY() + 1) / 2.0,
+                        (stands.min().getZ() + stands.max().getZ() + 1) / 2.0);
+                Ear ear = new Ear(helper);
+                makeHeard(machine);
+                ear.close();
+                helper.assertValueEqual(ear.heard.size(), machine.workSound() == null ? 1 : 2, "sounds of " + what);
+                for (Heard sound : ear.heard) {
+                    heard++;
+                    double away = middle.distanceTo(controller.getCenter());
+                    furthest = Math.max(furthest, away);
+                    int reach = ModSounds.reach(BuiltInRegistries.SOUND_EVENT.get(sound.sound()));
+                    if (!sound.from().equals(middle)) {
+                        wrong.add(what + ": " + sound.sound().getPath() + " comes from " + sound.from() + " and not from its middle " + middle);
+                    }
+                    if (sound.sentOver() < away + reach - 0.01) {
+                        wrong.add(what + ": " + sound.sound().getPath() + " is sent over " + sound.sentOver() + " blocks and its controller is " + away + " from the middle");
+                    }
+                    // What a client makes of it, from the sound alone.
+                    SoundPlace place = SoundPlace.heard(sound.from(), SoundEvent.createFixedRangeEvent(sound.sound(), (float) sound.sentOver()));
+                    Vec3 out = middle.add(away + reach / 2.0, 0, 0);
+                    if (place.share(controller.getCenter(), reach) < 0.999F || Math.abs(place.share(out, reach) - 0.5F) > 0.001F) {
+                        wrong.add(what + ": " + sound.sound().getPath() + " is " + place.share(controller.getCenter(), reach) + " loud at its controller and "
+                                + place.share(out, reach) + " half its reach out from there");
+                    }
+                }
+                helper.setBlock(MACHINE, Blocks.AIR);
+            }
+        }
+        long registered = ModBlocks.BLOCKS.getEntries().stream().filter(entry -> entry.get() instanceof MultiblockControllerBlock).count();
+        helper.assertValueEqual((long) kinds.size(), registered, "kinds of multiblock looked at");
+        helper.assertTrue(heard > 40 && furthest > 14, "sounds heard: " + heard + ", the furthest controller " + furthest + " from its middle");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " sounds do not come from the middle: " + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** One beat of its work and one strike, as its tick says them. */
+    private static void makeHeard(MachineBlockEntity machine) {
+        try {
+            Method beat = MachineBlockEntity.class.getDeclaredMethod("beat", ServerLevel.class, boolean.class);
+            beat.setAccessible(true);
+            beat.invoke(machine, machine.getLevel(), true);
+            Method strike = MachineBlockEntity.class.getDeclaredMethod("strike", Supplier.class, float.class, float.class);
+            strike.setAccessible(true);
+            strike.invoke(machine, ModSounds.MULTIBLOCK_FORMS, 0.7F, 1.0F);
+        } catch (ReflectiveOperationException renamed) {
+            throw new GameTestAssertException("a machine's beat and strike: " + renamed);
+        }
     }
 
     /** Puts the rig that many blocks above where it stands: no save says so, since less than no depth is damage. */
@@ -696,30 +785,40 @@ public final class SoundTests {
         ResourceLocation hum = ModSounds.MACHINE_HUM.getId();
         Vec3 ear = new Vec3(0.5, 0.5, 0.5);
         for (int x = 40; x >= 1; x--) {
-            helper.assertTrue(heard.beat(new BlockPos(x, 0, 0), crusher, 0.5F, 1.0F, 100), "a machine not heard before is news");
+            helper.assertTrue(heard.beat(block(x, 0, 0), crusher, 0.5F, 1.0F, 100), "a machine not heard before is news");
         }
-        heard.beat(new BlockPos(0, 9, 0), hum, 0.25F, 1.0F, 100);
-        heard.beat(new BlockPos(0, 0, 19), hum, 0.25F, 1.0F, 100);
+        heard.beat(block(0, 9, 0), hum, 0.25F, 1.0F, 100);
+        heard.beat(block(0, 0, 19), hum, 0.25F, 1.0F, 100);
         helper.assertValueEqual(places(heard.loud(ear, 100, pos -> true)),
                 List.of(new BlockPos(1, 0, 0), new BlockPos(2, 0, 0), new BlockPos(0, 9, 0)), "the machines played among forty crushers and two that hum");
 
-        helper.assertTrue(!heard.beat(new BlockPos(2, 0, 0), crusher, 0.5F, 1.2F, 140), "the next beat of a machine heard is no news");
-        helper.assertTrue(heard.beat(new BlockPos(3, 0, 0), hum, 0.5F, 1.0F, 140), "another sound from the same place is");
+        helper.assertTrue(!heard.beat(block(2, 0, 0), crusher, 0.5F, 1.2F, 140), "the next beat of a machine heard is no news");
+        helper.assertTrue(heard.beat(block(3, 0, 0), hum, 0.5F, 1.0F, 140), "another sound from the same place is");
         long quiet = 100 + HeardMachines.QUIET_AFTER;
         helper.assertValueEqual(places(heard.loud(ear, quiet, pos -> true)).getFirst(), new BlockPos(1, 0, 0),
                 "a machine is played until its next beat is " + HeardMachines.QUIET_AFTER + " ticks out");
         helper.assertValueEqual(places(heard.loud(ear, quiet + 1, pos -> true)), List.of(new BlockPos(2, 0, 0), new BlockPos(3, 0, 0)),
                 "the machines played once the rest have gone quiet");
-        helper.assertValueEqual(places(heard.loud(ear, quiet + 1, pos -> pos.getX() != 2)), List.of(new BlockPos(3, 0, 0)),
+        helper.assertValueEqual(places(heard.loud(ear, quiet + 1, place -> place.at().x != 2.5)), List.of(new BlockPos(3, 0, 0)),
                 "the machines played with one of them taken down");
         helper.assertTrue(heard.loud(ear, 0, pos -> true).isEmpty() && heard.isEmpty(), "a clock set back forgets them all");
+        // A structure whose middle is out of earshot is heard beside its wall, before a block that is out of earshot itself.
+        SoundPlace ring = new SoundPlace(new Vec3(0.5, 0.5, 30.5), 15);
+        heard.beat(ring, crusher, 0.5F, 1.0F, 100);
+        heard.beat(block(0, 0, 20), crusher, 0.5F, 1.0F, 100);
+        helper.assertValueEqual(heard.loud(ear, 100, place -> true).stream().map(HeardMachines.Heard::place).toList(), List.of(ring),
+                "what is played fifteen blocks from the wall of a large machine");
         helper.assertTrue(HeardMachines.QUIET_AFTER > WorkSound.BEAT_TICKS && HeardMachines.QUIET_AFTER < 2 * WorkSound.BEAT_TICKS,
                 "a machine is quiet after one beat missed, not two");
         helper.succeed();
     }
 
     private static List<BlockPos> places(List<HeardMachines.Heard> loud) {
-        return loud.stream().map(HeardMachines.Heard::pos).toList();
+        return loud.stream().map(machine -> BlockPos.containing(machine.place().at())).toList();
+    }
+
+    private static SoundPlace block(int x, int y, int z) {
+        return SoundPlace.ofBlock(new BlockPos(x, y, z));
     }
 
     // ------------------------------------------------------------------ the rig
@@ -732,10 +831,10 @@ public final class SoundTests {
         crusher(helper, pos).energyStorage().setEnergy(crusher(helper, pos).energyStorage().capacity());
     }
 
-    private record Heard(BlockPos pos, ResourceLocation sound, float volume, float pitch, long at) {
+    private record Heard(Vec3 from, double sentOver, ResourceLocation sound, float volume, float pitch, long at) {
     }
 
-    /** Hears every sound the server sends out of this test's level, and answers for one block at a time. */
+    /** Hears every sound the server sends out of this test's level, and answers for one block, or the machine in it, at a time. */
     private static final class Ear {
         private final GameTestHelper helper;
         private final List<Heard> heard = new ArrayList<>();
@@ -749,14 +848,15 @@ public final class SoundTests {
         private void hear(PlayLevelSoundEvent.AtPosition event) {
             if (event.getLevel() == helper.getLevel() && event.getSound() != null
                     && event.getSound().value().getLocation().getNamespace().equals(ActualGenerators.MODID)) {
-                heard.add(new Heard(BlockPos.containing(event.getPosition()), event.getSound().value().getLocation(),
+                heard.add(new Heard(event.getPosition(), event.getSound().value().getRange(event.getNewVolume()), event.getSound().value().getLocation(),
                         event.getNewVolume(), event.getNewPitch(), helper.getLevel().getGameTime()));
             }
         }
 
         List<Heard> at(BlockPos relative) {
             BlockPos pos = helper.absolutePos(relative);
-            return heard.stream().filter(sound -> sound.pos().equals(pos)).toList();
+            Vec3 from = helper.getLevel().getBlockEntity(pos) instanceof MachineBlockEntity machine ? machine.soundPlace().at() : pos.getCenter();
+            return heard.stream().filter(sound -> sound.from().equals(from)).toList();
         }
 
         List<Heard> of(BlockPos relative, ResourceLocation sound) {

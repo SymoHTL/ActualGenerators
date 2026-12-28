@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.machine.HeardMachines;
 import dev.symo.actualgenerators.machine.MachineBlock;
+import dev.symo.actualgenerators.machine.SoundPlace;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,7 +17,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -30,17 +31,20 @@ import java.util.Map;
 /**
  * Turns what the server says of a machine at work, a sound every two seconds, into one loop that
  * goes on while it is said and fades when it is not. Which machines are heard is {@link
- * HeardMachines}'s; this plays them.
+ * HeardMachines}'s; this plays them. A multiblock is heard from the middle of what stands and is
+ * as loud there as at its walls ({@link SoundPlace}), which the game's own fading cannot do: those
+ * are faded out here, tick by tick.
  *
- * <p>Cost: twice a second, the machines within earshot that work, sorted once. Nothing per frame
- * and no walk over the world.
+ * <p>Cost: twice a second, the machines within earshot that work, sorted once, and for each
+ * multiblock among them a look over the controllers the client has loaded. Nothing per frame and no
+ * walk over the world.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class MachineSounds {
     private static final int LOOK_TICKS = 10;
 
     private static final HeardMachines HEARD = new HeardMachines();
-    private static final Map<BlockPos, Loop> PLAYING = new HashMap<>();
+    private static final Map<SoundPlace, Loop> PLAYING = new HashMap<>();
     private static @Nullable ClientLevel heardIn;
     private static int untilLook;
 
@@ -59,14 +63,21 @@ public final class MachineSounds {
         if (ModSounds.goesRound(sound)) {
             event.setCanceled(true);
             hearIn(level);
-            if (HEARD.beat(BlockPos.containing(event.getPosition()), sound, event.getNewVolume(), event.getNewPitch(),
+            if (HEARD.beat(SoundPlace.heard(event.getPosition(), event.getSound().value()), sound, event.getNewVolume(), event.getNewPitch(),
                     level.getGameTime())) {
                 untilLook = 0;
             }
         } else if (ClientConfig.machineVolume() <= 0) {
             event.setCanceled(true);
         } else {
-            event.setNewVolume(event.getNewVolume() * ClientConfig.machineVolume());
+            float volume = event.getNewVolume() * ClientConfig.machineVolume();
+            SoundPlace place = SoundPlace.heard(event.getPosition(), event.getSound().value());
+            if (place.near() > 0) {
+                event.setCanceled(true);
+                Minecraft.getInstance().getSoundManager().play(new Placed(sound, place, volume, event.getNewPitch()));
+            } else {
+                event.setNewVolume(volume);
+            }
         }
     }
 
@@ -88,7 +99,7 @@ public final class MachineSounds {
         PLAYING.values().removeIf(loop -> loop.isStopped() || !sounds.isActive(loop));
 
         List<HeardMachines.Heard> loud = HEARD.loud(minecraft.gameRenderer.getMainCamera().getPosition(),
-                level.getGameTime(), pos -> level.getBlockState(pos).getBlock() instanceof MachineBlock);
+                level.getGameTime(), place -> stands(level, place));
         float share = ClientConfig.machineVolume();
         boolean audible = share > 0
                 && level.tickRateManager().runsNormally()
@@ -100,16 +111,31 @@ public final class MachineSounds {
             return;
         }
         for (HeardMachines.Heard machine : loud) {
-            Loop loop = PLAYING.get(machine.pos());
+            Loop loop = PLAYING.get(machine.place());
             if (loop == null) {
-                loop = new Loop(BuiltInRegistries.SOUND_EVENT.get(machine.sound()), machine);
-                PLAYING.put(machine.pos(), loop);
+                loop = new Loop(machine);
+                PLAYING.put(machine.place(), loop);
                 loop.follow(machine, share);
                 sounds.play(loop);
             } else if (loop.getLocation().equals(machine.sound())) {
                 loop.follow(machine, share);
             }
         }
+    }
+
+    /** Whether the machine heard there is still one: its block, or a multiblock that stands and has its middle there. */
+    private static boolean stands(ClientLevel level, SoundPlace place) {
+        if (place.near() <= 0) {
+            return level.getBlockState(BlockPos.containing(place.at())).getBlock() instanceof MachineBlock;
+        }
+        for (MultiblockControllerBlockEntity controller : MultiblockControllerBlockEntity.clientControllers()) {
+            // The game sends a place in floats: millions of blocks out it is a fraction of a block off.
+            if (controller.getLevel() == level && controller.isFormed()
+                    && controller.soundPlace().at().distanceToSqr(place.at()) < 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Another world, or none: nothing heard in the last one is heard here. */
@@ -124,8 +150,40 @@ public final class MachineSounds {
         untilLook = 0;
     }
 
+    /** A sound of ours at its {@link SoundPlace}. One of a structure is faded out here; the game only says which side it is on. */
+    private static class Placed extends AbstractTickableSoundInstance {
+        private final SoundPlace place;
+        private final int reach;
+
+        private Placed(ResourceLocation sound, SoundPlace place, float volume, float pitch) {
+            this(BuiltInRegistries.SOUND_EVENT.get(sound), place, volume, pitch);
+        }
+
+        private Placed(SoundEvent sound, SoundPlace place, float volume, float pitch) {
+            super(sound, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
+            this.place = place;
+            this.volume = volume;
+            this.pitch = pitch;
+            reach = ModSounds.reach(sound);
+            attenuation = place.near() > 0 ? Attenuation.NONE : Attenuation.LINEAR;
+            x = place.at().x;
+            y = place.at().y;
+            z = place.at().z;
+        }
+
+        @Override
+        public float getVolume() {
+            float loud = super.getVolume();
+            return place.near() > 0 ? loud * place.share(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(), reach) : loud;
+        }
+
+        @Override
+        public void tick() {
+        }
+    }
+
     /** One machine's loop: it glides to what the machine last said, and to silence when told to fade. */
-    private static final class Loop extends AbstractTickableSoundInstance {
+    private static final class Loop extends Placed {
         /** From silent to full and back in a second. */
         private static final float VOLUME_A_TICK = 0.05F;
         /** The share of the way to the new pitch a tick covers: a beam that climbs is heard climbing, not stepping. */
@@ -134,16 +192,10 @@ public final class MachineSounds {
         private float wantedVolume;
         private float wantedPitch;
 
-        private Loop(SoundEvent sound, HeardMachines.Heard machine) {
-            super(sound, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
+        private Loop(HeardMachines.Heard machine) {
+            super(machine.sound(), machine.place(), 0, machine.pitch());
             looping = true;
             delay = 0;
-            volume = 0;
-            pitch = machine.pitch();
-            Vec3 middle = machine.pos().getCenter();
-            x = middle.x;
-            y = middle.y;
-            z = middle.z;
         }
 
         private void follow(HeardMachines.Heard machine, float share) {
