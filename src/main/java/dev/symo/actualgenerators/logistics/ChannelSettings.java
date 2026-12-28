@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.TransferKind;
+import java.util.Arrays;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
@@ -25,6 +26,12 @@ public final class ChannelSettings {
     /** Every kind at once. */
     public static final int ALL_KINDS = (1 << TransferKind.all().length) - 1;
 
+    /**
+     * What a pad and its settings write where a save of before 2026-12-28 says which kinds were switched on for each
+     * channel. Nobody switches one any more, so for a version that asks every kind is on; and no such save could hold it.
+     */
+    private static final byte NO_SWITCH = -1;
+
     /** How many pads have a card of a kind on, by ordinal. */
     private final int[] pads = new int[TransferKind.all().length];
     /** The kinds with a pad, one bit per kind: {@link #pads} as it is asked for in every pass. */
@@ -39,6 +46,21 @@ public final class ChannelSettings {
 
     public static int bit(TransferKind kind) {
         return 1 << kind.ordinal();
+    }
+
+    static byte[] noSwitches() {
+        byte[] none = new byte[PadFace.CHANNELS];
+        Arrays.fill(none, NO_SWITCH);
+        return none;
+    }
+
+    /**
+     * The kinds that were switched on by channel, a bit a kind, where the tag is of a version that had such switches;
+     * null for one of this version, and for one that says nothing of them.
+     */
+    static byte @Nullable [] switches(CompoundTag tag, String key) {
+        byte[] kinds = tag.getByteArray(key);
+        return kinds.length == 0 || kinds[0] == NO_SWITCH ? null : Arrays.copyOf(kinds, PadFace.CHANNELS);
     }
 
     /** The kinds this channel carries, one bit per kind by ordinal; zero is nothing. */

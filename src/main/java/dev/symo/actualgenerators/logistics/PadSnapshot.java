@@ -175,17 +175,37 @@ public record PadSnapshot(CompoundTag tag) {
         return lacked;
     }
 
-    /** A label's settings with every card off that {@link PadFace#switchOffBeyond} would put off on a pad. */
-    static CompoundTag switchedOffBeyond(CompoundTag settings, IntUnaryOperator kinds) {
-        CompoundTag kept = settings.copy();
-        for (Tag entry : kept.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
-            CompoundTag link = (CompoundTag) entry;
-            TransferKind kind = PadChannel.kindOf(link);
-            if (kind != null && (kinds.applyAsInt(PadChannel.indexOf(link)) & ChannelSettings.bit(kind)) == 0) {
-                PadChannel.switchOff(link);
+    /**
+     * A label's settings out of a save, as a pad wearing it writes them today: a number an older version did not have
+     * at the value it stands for, no card that says nothing. Else no pad would ever be set as its label says, and each would
+     * be set up anew whenever its chunk is loaded. Of a save with a switch for each kind, the cards that stood still are off.
+     *
+     * @param kinds what the network's channels carried in that save, a bit a kind
+     */
+    static CompoundTag labelRead(CompoundTag settings, IntUnaryOperator kinds) {
+        boolean switched = ChannelSettings.switches(settings, KEY_KINDS) != null;
+        ListTag links = new ListTag();
+        for (Tag entry : settings.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
+            CompoundTag saved = (CompoundTag) entry;
+            TransferKind kind = PadChannel.kindOf(saved);
+            if (kind == null) {
+                continue;
+            }
+            PadChannel link = new PadChannel(null, PadChannel.indexOf(saved), kind);
+            link.load(saved);
+            if (switched && (kinds.applyAsInt(PadChannel.indexOf(saved)) & ChannelSettings.bit(kind)) == 0) {
+                link.switchOff();
+            }
+            if (!link.isBlank()) {
+                links.add(link.save());
             }
         }
-        return kept;
+        CompoundTag read = settings.copy();
+        // A label had its pads' upgrades once.
+        read.remove(KEY_UPGRADES);
+        read.put(KEY_LINKS, links);
+        read.putByteArray(KEY_KINDS, ChannelSettings.noSwitches());
+        return read;
     }
 
     private static PadSnapshot of(PadFace face, boolean withUpgrades) {
@@ -194,8 +214,7 @@ public record PadSnapshot(CompoundTag tag) {
         if (face.networkId() != null) {
             tag.putString(KEY_NETWORK, face.networkId().toString());
         }
-        // Read by nobody here: a version from before 2026-12-28 asks what the channels carry.
-        tag.putByteArray(KEY_KINDS, face.cardsOn());
+        tag.putByteArray(KEY_KINDS, ChannelSettings.noSwitches());
         ListTag links = new ListTag();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
@@ -406,6 +425,11 @@ public record PadSnapshot(CompoundTag tag) {
                 // Off the clipboard, every number is anyone's: clamped as the arrows would.
                 link.sanitize();
             }
+        }
+        byte[] switches = ChannelSettings.switches(tag, KEY_KINDS);
+        if (switches != null) {
+            // A Config Card or a text of before 2026-12-28: what stood still on its pad begins to move on none.
+            face.switchOffBeyond(channel -> switches[channel]);
         }
 
         Parts parts = read == null ? parts(registries) : read;

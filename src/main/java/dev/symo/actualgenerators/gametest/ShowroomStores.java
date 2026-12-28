@@ -162,18 +162,18 @@ public final class ShowroomStores extends BenchStations.Station {
         if (LogicPadTests.manager(helper).joinInjector(injector, network) == null) {
             throw new GameTestAssertException("the rig: the stores' injector could not join " + network);
         }
-        PadFace power = pad(helper, store.crown().above(), Direction.DOWN, showroom, true);
+        PadFace power = pad(helper, store.crown().above(), Direction.DOWN, showroom);
         ShowroomStations.take(power, ShowroomStations.POWER, TransferKind.ENERGY, KEEP_FE);
 
         BlockPos charger = store.floor().east();
         helper.setBlock(charger, ModBlocks.CRYSTAL_CHARGER.get());
         ShowroomStations.openTop(helper, charger, IoMode.BOTH);
         store.hatch(store.floor()).setAuto(true);
-        PadFace crystals = pad(helper, charger.above(), Direction.DOWN, network, false);
+        PadFace crystals = pad(helper, charger.above(), Direction.DOWN, network);
         ShowroomStations.take(crystals, EMPTIES, TransferKind.ITEM, 0);
         ShowroomStations.send(crystals, STOCK, TransferKind.ITEM);
         ShowroomStations.stock(ShowroomStations.chest(helper, EMPTY_CRYSTALS), 0, 54, () -> new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
-        ShowroomStations.send(pad(helper, EMPTY_CRYSTALS.south(), Direction.NORTH, network, false), EMPTIES, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, EMPTY_CRYSTALS.south(), Direction.NORTH, network), EMPTIES, TransferKind.ITEM);
     }
 
     private void tank(GameTestHelper helper) {
@@ -201,19 +201,19 @@ public final class ShowroomStores extends BenchStations.Station {
         }
         fill(helper, store, HatchSignal.ITEMS);
         store.lay(HatchKind.ITEM);
-        ShowroomStations.take(pad(helper, store.crown().above(), Direction.DOWN, network, false), STOCK, TransferKind.ITEM, 0);
+        ShowroomStations.take(pad(helper, store.crown().above(), Direction.DOWN, network), STOCK, TransferKind.ITEM, 0);
         IItemHandler goods = ShowroomStations.chest(helper, GOODS);
         for (int kind = 0; kind < KINDS.size(); kind++) {
             Item item = KINDS.get(kind);
             ShowroomStations.stock(goods, kind * 9, kind * 9 + 9, () -> new ItemStack(item, 64));
         }
-        ShowroomStations.send(pad(helper, GOODS.south(), Direction.NORTH, network, false), STOCK, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, GOODS.south(), Direction.NORTH, network), STOCK, TransferKind.ITEM);
 
         store.hatch(store.floor()).filter().setStackInSlot(0, StoreRigs.only(new ItemStack(Items.IRON_NUGGET)));
-        ShowroomStations.send(pad(helper, store.floor().east(), Direction.WEST, network, false), NUGGETS, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, store.floor().east(), Direction.WEST, network), NUGGETS, TransferKind.ITEM);
         ShowroomStations.chest(helper, NUGGET_CHEST);
         gear(ShowroomStations.chest(helper, GEAR_CHEST));
-        ShowroomStations.take(pad(helper, NUGGET_CHEST.south(), Direction.NORTH, network, false), NUGGETS, TransferKind.ITEM,
+        ShowroomStations.take(pad(helper, NUGGET_CHEST.south(), Direction.NORTH, network), NUGGETS, TransferKind.ITEM,
                 ShowroomStations.KEEP);
     }
 
@@ -232,8 +232,8 @@ public final class ShowroomStores extends BenchStations.Station {
         }
     }
 
-    private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID on, boolean diamond) {
-        PadFace face = ShowroomStations.pad(helper, at, towards, on, diamond);
+    private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID on) {
+        PadFace face = ShowroomStations.pad(helper, at, towards, on);
         pads.add(face);
         return face;
     }

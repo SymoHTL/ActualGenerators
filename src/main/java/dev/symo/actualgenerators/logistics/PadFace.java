@@ -153,6 +153,11 @@ public class PadFace {
     /** How many labels its network had deleted when the pad took this one: a later deletion of it took it off this pad too. */
     private int labelSince;
     /**
+     * Out of a save of before 2026-12-28, until its network has looked at the pad: the kinds that were switched on, by
+     * channel ({@link ChannelSettings#switches}). Null for every pad of this version.
+     */
+    private byte @Nullable [] oldSwitches;
+    /**
      * Paused by the player: the pad sends, receives, takes pushes and puts out redstone on no
      * channel, and keeps every setting for when it is switched back on. Per pad, never per
      * label, and never on the clipboard.
@@ -938,11 +943,18 @@ public class PadFace {
 
     /**
      * Until 2026-12-28 a kind was switched on for a channel by itself, and a card of another kind stood still there. A pad
-     * of such a save has those cards off, so nothing begins to move that did not.
+     * of such a save has those cards off once, so nothing begins to move that did not; one of this version is left alone.
      *
-     * @param kinds what was switched on, a bit a kind, by channel
+     * @param network what its network lets a channel carry, a bit a kind; null for a pad on none, which has its own word
      * @return whether a card was on that is off now
      */
+    boolean leaveSwitchesBehind(@Nullable IntUnaryOperator network) {
+        byte[] own = oldSwitches;
+        oldSwitches = null;
+        return own != null && switchOffBeyond(network == null ? channel -> own[channel] : network);
+    }
+
+    /** Puts every card off whose kind is not among these, a bit a kind, by channel; whether there was one. */
     boolean switchOffBeyond(IntUnaryOperator kinds) {
         boolean switched = false;
         for (int channel = 0; channel < CHANNELS; channel++) {
@@ -1330,7 +1342,7 @@ public class PadFace {
             tag.putInt(KEY_NETWORK_REACH, networkReach.upgrades());
             tag.putBoolean(KEY_NETWORK_UNBOUND, networkReach.unbound());
         }
-        tag.putByteArray(KEY_KIND_MASKS, cardsOn());
+        tag.putByteArray(KEY_KIND_MASKS, oldSwitches == null ? ChannelSettings.noSwitches() : oldSwitches);
         ListTag list = new ListTag();
         for (PadChannel[] perKind : links) {
             for (PadChannel link : perKind) {
@@ -1389,11 +1401,16 @@ public class PadFace {
                 }
             }
         }
+        oldSwitches = ChannelSettings.switches(tag, KEY_KIND_MASKS);
+        byte[] single = tag.getByteArray(KEY_KINDS);
+        if (single.length > 0 && !tag.contains(KEY_KIND_MASKS)) {
+            oldSwitches = new byte[CHANNELS];
+            for (int channel = 0; channel < Math.min(CHANNELS, single.length); channel++) {
+                oldSwitches[channel] = (byte) (single[channel] < 0 ? 0 : ChannelSettings.bit(TransferKind.byOrdinal(single[channel])));
+            }
+        }
         if (networkId == null) {
-            byte[] masks = tag.getByteArray(KEY_KIND_MASKS);
-            byte[] legacy = tag.getByteArray(KEY_KINDS);
-            switchOffBeyond(channel -> channel < masks.length ? masks[channel]
-                    : channel < legacy.length && legacy[channel] >= 0 ? ChannelSettings.bit(TransferKind.byOrdinal(legacy[channel])) : 0);
+            leaveSwitchesBehind(null);
         }
         OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
         OversizedStacks.loadNarrower(tag, KEY_FILTERS, filters, registries);

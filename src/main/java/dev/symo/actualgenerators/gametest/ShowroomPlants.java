@@ -147,7 +147,7 @@ public final class ShowroomPlants extends BenchStations.Station {
             throw new GameTestAssertException("the rig: the plants' injector could not join " + network);
         }
         helper.setBlock(BANK, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.EAST));
-        ShowroomStations.take(pad(helper, BANK.above(), Direction.DOWN, showroom, true), ShowroomStations.POWER, TransferKind.ENERGY, 0);
+        ShowroomStations.take(pad(helper, BANK.above(), Direction.DOWN, showroom), ShowroomStations.POWER, TransferKind.ENERGY, 0);
     }
 
     /** A plant with a hatch of every kind it takes, a lamp behind the redstone one, and its power. */
@@ -162,7 +162,7 @@ public final class ShowroomPlants extends BenchStations.Station {
         }
         boolean ring = kind == Kind.COLLIDING;
         ShowroomStations.take(pad(helper, hatches.power().relative(hatches.powerAway()), hatches.powerAway().getOpposite(),
-                ring ? network : showroom, true), ring ? RING_POWER : ShowroomStations.POWER, TransferKind.ENERGY, 0);
+                ring ? network : showroom), ring ? RING_POWER : ShowroomStations.POWER, TransferKind.ENERGY, 0);
     }
 
     /** A plant with a hatch of every kind it takes, and a lamp behind the redstone one; hands back the lamp. */
@@ -181,22 +181,22 @@ public final class ShowroomPlants extends BenchStations.Station {
         BlockPos.betweenClosed(PUMP.offset(1, -1, 0), PUMP.offset(2, -1, 1)).forEach(at -> pool.add(at.immutable()));
         WorldMachineRigs.pool(helper, PUMP, pool, Blocks.WATER);
         helper.setBlock(PUMP, ModBlocks.PUMP.get());
-        ShowroomStations.send(pad(helper, PUMP.above(), Direction.DOWN, network, false), WATER, TransferKind.FLUID);
-        ShowroomStations.take(pad(helper, PUMP.west(), Direction.EAST, showroom, false), ShowroomStations.POWER, TransferKind.ENERGY, 0);
+        ShowroomStations.send(pad(helper, PUMP.above(), Direction.DOWN, network), WATER, TransferKind.FLUID);
+        ShowroomStations.take(pad(helper, PUMP.west(), Direction.EAST, showroom), ShowroomStations.POWER, TransferKind.ENERGY, 0);
     }
 
     /** A Crystal Charger set to empty what it gets, a pad on top for the crystals both ways and the power out. */
     private void discharger(GameTestHelper helper) {
         ShowroomStations.stock(ShowroomStations.chest(helper, CRYSTAL_CHEST), 0, 54, () -> FluxCrystalItem.withEnergy(
                 ModItems.DARMSTADTIUM_FLUX_CRYSTAL.toStack(), 1, ModItems.DARMSTADTIUM_FLUX_CRYSTAL.get().capacity()));
-        ShowroomStations.send(pad(helper, CRYSTAL_CHEST.south(), Direction.NORTH, network, false), CRYSTALS, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, CRYSTAL_CHEST.south(), Direction.NORTH, network), CRYSTALS, TransferKind.ITEM);
         CrystalChargerBlockEntity charger = ShowroomStations.machine(helper, DISCHARGER, ModBlocks.CRYSTAL_CHARGER.get(),
                 CrystalChargerBlockEntity.class);
         charger.toggleMode();
         charger.sideConfig().set(TransferKind.ITEM, RelativeSide.TOP, IoMode.BOTH);
         charger.sideConfig().set(TransferKind.ENERGY, RelativeSide.TOP, IoMode.OUTPUT);
         charger.invalidateCapabilitiesOnSideChange();
-        PadFace top = pad(helper, DISCHARGER.above(), Direction.DOWN, network, true);
+        PadFace top = pad(helper, DISCHARGER.above(), Direction.DOWN, network);
         ShowroomStations.take(top, CRYSTALS, TransferKind.ITEM, 0);
         ShowroomStations.send(top, PRODUCTS, TransferKind.ITEM);
         ShowroomStations.send(top, RING_POWER, TransferKind.ENERGY);
@@ -240,20 +240,20 @@ public final class ShowroomPlants extends BenchStations.Station {
         IItemHandler metals = ShowroomStations.chest(helper, METAL_CHEST);
         ShowroomStations.stock(metals, 0, 27, () -> new ItemStack(ModOres.LEAD.ingot().get(), 64));
         ShowroomStations.stock(metals, 27, 54, () -> new ItemStack(ModOres.NICKEL.ingot().get(), 64));
-        ShowroomStations.send(pad(helper, SEED_CHEST.south(), Direction.NORTH, network, false), SEEDS, TransferKind.ITEM);
-        ShowroomStations.send(pad(helper, CLAY_CHEST.south(), Direction.NORTH, network, false), CLAY, TransferKind.ITEM);
-        ShowroomStations.send(pad(helper, METAL_CHEST.south(), Direction.NORTH, network, false), METALS, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, SEED_CHEST.south(), Direction.NORTH, network), SEEDS, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, CLAY_CHEST.south(), Direction.NORTH, network), CLAY, TransferKind.ITEM);
+        ShowroomStations.send(pad(helper, METAL_CHEST.south(), Direction.NORTH, network), METALS, TransferKind.ITEM);
         ShowroomStations.chest(helper, PRODUCT_CHEST);
-        ShowroomStations.take(pad(helper, PRODUCT_CHEST.south(), Direction.NORTH, network, false), PRODUCTS, TransferKind.ITEM, 0);
+        ShowroomStations.take(pad(helper, PRODUCT_CHEST.south(), Direction.NORTH, network), PRODUCTS, TransferKind.ITEM, 0);
     }
 
     /** The pad on a door's outside. */
     private PadFace at(GameTestHelper helper, BlockPos door, Direction away, @Nullable UUID on) {
-        return pad(helper, door.relative(away), away.getOpposite(), on, false);
+        return pad(helper, door.relative(away), away.getOpposite(), on);
     }
 
-    private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID on, boolean diamond) {
-        PadFace face = ShowroomStations.pad(helper, at, towards, on, diamond);
+    private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID on) {
+        PadFace face = ShowroomStations.pad(helper, at, towards, on);
         pads.add(face);
         return face;
     }

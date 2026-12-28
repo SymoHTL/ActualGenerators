@@ -4,6 +4,10 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.bench.BenchBridge;
 import dev.symo.actualgenerators.bench.Showroom;
 import dev.symo.actualgenerators.bench.ShowroomFrames;
+import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.PadRef;
+import dev.symo.actualgenerators.machine.MachineTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -13,6 +17,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The gate of the bench world's stations ({@link BenchStations}): each is built once on this
@@ -144,9 +149,19 @@ public final class BenchStationTests {
     public static void theShowroomIsLaidWhole(GameTestHelper helper) {
         Showroom.Laid laid = Showroom.lay(helper.getLevel(), new BlockPos((BenchStations.all().size() + 6) * BenchStations.FAR_STEP,
                 helper.absolutePos(BlockPos.ZERO).getY(), BenchStations.FAR_Z));
+        List<String> slow = new ArrayList<>();
+        Set<PadRef> pads = LogicPadTests.manager(helper).pads(laid.base().network());
+        for (PadRef pad : pads) {
+            PadFace face = helper.getLevel().getBlockEntity(pad.at().pos()) instanceof LogicPadBlockEntity block ? block.face(pad.face()) : null;
+            if (face == null || face.tier() != MachineTier.NETHERITE) {
+                slow.add(pad.at().pos().toShortString() + " " + (face == null ? "is not there" : "has " + face.tier()));
+            }
+        }
+        int counted = pads.size();
         laid.sites().reversed().forEach(site -> site.station().remove());
         laid.tap().remove();
         laid.base().remove();
+        helper.assertTrue(counted > 20 && slow.isEmpty(), "of the base's " + counted + " pads these are not Netherite: " + slow);
         List<String> allowed = laid.sites().stream().filter(site -> site.station().unavailable() != null)
                 .map(site -> site.name() + ": " + site.station().unavailable()).toList();
         helper.assertValueEqual(laid.missing(), allowed, "what of the showroom does not stand");

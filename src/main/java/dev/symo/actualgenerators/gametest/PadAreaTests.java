@@ -48,7 +48,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -209,8 +208,9 @@ public final class PadAreaTests {
         return face(helper, ROW.get(index).north(), Direction.SOUTH);
     }
 
+    /** Things of this test alone: the next one stands five blocks away. */
     private static int onTheFloor(GameTestHelper helper) {
-        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16)).stream()
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(2)).stream()
                 .mapToInt(item -> item.getItem().getCount()).sum();
     }
 

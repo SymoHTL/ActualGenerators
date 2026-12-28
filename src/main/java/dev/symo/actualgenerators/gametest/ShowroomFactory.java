@@ -232,7 +232,7 @@ public final class ShowroomFactory {
 
         /** A pad on one side of a block. Pads that wear the same label are set the same, and stay so. */
         final PadFace pad(String label, BlockPos on, Direction side) {
-            PadFace pad = ShowroomStations.pad(helper(), on.relative(side), side.getOpposite(), factory.network(), true);
+            PadFace pad = ShowroomStations.pad(helper(), on.relative(side), side.getOpposite(), factory.network());
             pads.put(pad, label);
             return pad;
         }

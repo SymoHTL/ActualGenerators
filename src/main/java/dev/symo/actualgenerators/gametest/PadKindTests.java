@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
@@ -198,8 +199,7 @@ public final class PadKindTests {
 
     /**
      * Until 2026-12-28 a channel could be told to stop carrying a kind, and the cards of that kind stood still. A pad of such a
-     * save has them off once it is loaded, a label the same, so nothing begins to move that did not; what did move still does,
-     * and a pad the save knows nothing of is left as it is.
+     * save has them off once it is loaded, a label the same, so nothing begins to move that did not; what did move still does.
      */
     @GameTest(template = PLATFORM, batch = "padKindsOfAnOldSave")
     public static void aCardThatStoodStillInAnOlderSaveIsOff(GameTestHelper helper) {
@@ -223,14 +223,31 @@ public final class PadKindTests {
         // Off the pad again: one that wears it follows it, and the pads are looked at by themselves here.
         real.relabel(first, "", false, owner);
 
+        // A network nobody is on any more keeps its labels.
+        UUID deserted = real.create("Deserted", level.dimension(), owner);
+        real.join(first, deserted);
+        real.relabel(first, "old", true, owner);
+        real.relabel(first, "", false, owner);
+        real.join(first, network);
+
         CompoundTag saved = real.save(new CompoundTag(), registries);
-        CompoundTag old = entry(saved, network);
-        helper.assertTrue(old.getList("Pads", Tag.TAG_COMPOUND).size() == 2, "the rig: the network is saved with its two pads");
-        for (Tag pad : old.getList("Pads", Tag.TAG_COMPOUND)) {
-            helper.assertTrue(((CompoundTag) pad).contains("Cards"), "the rig: a pad is written down with its cards");
-            ((CompoundTag) pad).remove("Cards");
+        for (UUID id : List.of(network, deserted)) {
+            CompoundTag old = entry(saved, id);
+            helper.assertTrue(old.getList("Pads", Tag.TAG_COMPOUND).size() == (id == network ? 2 : 0), "the rig: the network is saved with its pads");
+            for (Tag pad : old.getList("Pads", Tag.TAG_COMPOUND)) {
+                helper.assertTrue(((CompoundTag) pad).contains("Cards"), "the rig: a pad is written down with its cards");
+                ((CompoundTag) pad).remove("Cards");
+            }
+            old.getList("Channels", Tag.TAG_COMPOUND).getCompound(0).putByte("Kinds", (byte) ITEMS);
+            CompoundTag label = old.getCompound("Labels").getCompound("old");
+            helper.assertTrue(label.getList("Channels", Tag.TAG_COMPOUND).size() == 2, "the rig: the label says two kinds");
+            label.putByteArray("KindMasks", switches(ITEMS | FLUIDS));
+            label.put("Upgrades", new ListTag());
+            for (Tag link : label.getList("Channels", Tag.TAG_COMPOUND)) {
+                ((CompoundTag) link).remove("KeepOut");
+                ((CompoundTag) link).remove("SpreadPush");
+            }
         }
-        old.getList("Channels", Tag.TAG_COMPOUND).getCompound(0).putByte("Kinds", (byte) ITEMS);
 
         List<String> wrong = new ArrayList<>();
         DimensionDataStorage storage = level.getServer().overworld().getDataStorage();
@@ -239,32 +256,39 @@ public final class PadKindTests {
             storage.set(NAME, read);
             manager(helper);
             see(wrong, "read, with no pad looked at", read, network, ITEMS);
+            fromBefore(helper, first, 0, tag -> { });
             read.refresh(first);
             cards(wrong, "the first pad loaded", first, ITEMS);
-            // The first pad's fluids are switched on while the second one is still away, and the server stops.
+            // The first pad's fluids are switched on while the second one is still away, a label made of it, and the server stops.
             first.link(0, TransferKind.FLUID).setRole(true, false);
             see(wrong, "fluids on at the first", read, network, ITEMS | FLUIDS);
+            read.relabel(first, "new", true, owner);
+            read.relabel(first, "", false, owner);
             read = LinkNetworkManager.load(read.save(new CompoundTag(), registries), registries);
             storage.set(NAME, read);
             manager(helper);
+            fromBefore(helper, second, 0, tag -> { });
             read.refresh(second);
             cards(wrong, "the second pad loaded after another start, though the channel carries fluids by now", second, ITEMS);
+            first.load(first.save(registries), registries);
             read.refresh(first);
             cards(wrong, "the first pad loaded again", first, ITEMS | FLUIDS);
             see(wrong, "both known", read, network, ITEMS | FLUIDS);
             first.link(0, TransferKind.ITEM).setRole(false, false);
             second.link(0, TransferKind.ITEM).setRole(false, false);
             see(wrong, "with every pad known the last card off takes the kind away", read, network, FLUIDS);
+            read.relabel(second, "new", false, owner);
+            cards(wrong, "a label made between the two starts used", second, ITEMS | FLUIDS);
             read.relabel(second, "old", false, owner);
             cards(wrong, "the label of the old save used", second, ITEMS);
-            // One the save knows nothing of, set down with everything it holds.
-            CompoundTag without = saved.copy();
-            entry(without, network).getList("Pads", Tag.TAG_COMPOUND).removeFirst();
-            read = LinkNetworkManager.load(without, registries);
-            storage.set(NAME, read);
-            manager(helper);
-            read.refresh(first);
-            cards(wrong, "a pad that was not on the network's record", first, FLUIDS);
+            CompoundTag kept = entry(read.save(new CompoundTag(), registries), network).getCompound("Labels").getCompound("old");
+            if (!kept.equals(PadSnapshot.labelOf(second).tag())) {
+                wrong.add("a pad set up as the old label says is not what the label says, and would be set up anew by every load of its chunk: "
+                        + kept + " beside " + PadSnapshot.labelOf(second).tag());
+            }
+            read.join(second, deserted);
+            read.relabel(second, "old", false, owner);
+            cards(wrong, "the label of an old network without a pad used", second, ITEMS);
         } finally {
             storage.set(NAME, real);
             manager(helper);
@@ -273,6 +297,109 @@ public final class PadKindTests {
         }
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong of what an older save becomes: " + String.join("; ", wrong));
         helper.succeed();
+    }
+
+    /**
+     * The same for whatever else an older version wrote: a pad by itself, one its network has no record of, whose network is
+     * gone or does not let its owner on, a Config Card, an exported text. And what this version wrote is taken as it is.
+     */
+    @GameTest(template = PLATFORM)
+    public static void nothingAnOlderVersionWroteMovesMoreThanItDid(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "kind_owner_of_old");
+        UUID network = manager.create("Fluids", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, NEAR_PAD), network);
+        face(helper, NEAR_PAD).link(0, TransferKind.FLUID).setRole(false, true);
+        PadFace pad = face(helper, SOURCE_PAD);
+        List<String> wrong = new ArrayList<>();
+
+        both(pad);
+        cards(wrong, "the rig: both kinds on", pad, ITEMS | FLUIDS);
+        fromBefore(helper, pad, ITEMS, tag -> { });
+        cards(wrong, "a pad on no network", pad, ITEMS);
+        both(pad);
+        fromBefore(helper, pad, 0, tag -> {
+            tag.remove("KindMasks");
+            byte[] single = new byte[PadFace.CHANNELS];
+            Arrays.fill(single, (byte) -1);
+            single[0] = (byte) TransferKind.FLUID.ordinal();
+            tag.putByteArray("Kinds", single);
+        });
+        cards(wrong, "a pad on no network, of a version whose channels carried one kind", pad, FLUIDS);
+
+        both(pad);
+        CompoundTag card = PadSnapshot.of(pad).tag();
+        card.putByteArray("KindMasks", switches(ITEMS));
+        new PadSnapshot(card).applyTo(pad, owner, false);
+        cards(wrong, "a Config Card", pad, ITEMS);
+        both(pad);
+        PadWindowTests.window(helper, owner, SOURCE_PAD).importText(new PadSnapshot(card).toText());
+        cards(wrong, "an exported text", pad, ITEMS);
+        owner.containerMenu = owner.inventoryMenu;
+
+        both(pad);
+        fromBefore(helper, pad, 0, tag -> tag.putUUID("Network", network));
+        manager.refresh(pad);
+        cards(wrong, "a pad its network has no record of", pad, FLUIDS);
+        manager.leave(pad);
+        both(pad);
+        fromBefore(helper, pad, ITEMS, tag -> tag.putUUID("Network", UUID.randomUUID()));
+        manager.refresh(pad);
+        cards(wrong, "a pad whose network is gone", pad, ITEMS);
+        both(pad);
+        fromBefore(helper, pad, 0, tag -> {
+            tag.putUUID("Network", network);
+            tag.putUUID("Placer", UUID.randomUUID());
+        });
+        manager.refresh(pad);
+        cards(wrong, "a pad its network does not let on", pad, FLUIDS);
+        if (pad.isLinked()) {
+            wrong.add("the rig: a stranger's pad is on a private network");
+        }
+
+        // Of this version: a card put on in the data by a command, and data that says nothing of switches.
+        var registries = helper.getLevel().registryAccess();
+        both(pad);
+        pad.link(0, TransferKind.FLUID).setRole(false, false);
+        CompoundTag merged = pad.save(registries);
+        for (Tag link : merged.getList("Channels", Tag.TAG_COMPOUND)) {
+            ((CompoundTag) link).putBoolean("Push", true);
+        }
+        pad.link(0, TransferKind.ENERGY).setRole(true, false);
+        ListTag energy = pad.save(registries).getList("Channels", Tag.TAG_COMPOUND);
+        merged.getList("Channels", Tag.TAG_COMPOUND).add(energy.getCompound(energy.size() - 1));
+        pad.load(merged, registries);
+        cards(wrong, "a card put on in the data", pad, ITEMS | ENERGY);
+        merged.remove("KindMasks");
+        pad.load(merged, registries);
+        cards(wrong, "data without a word on switches", pad, ITEMS | ENERGY);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong of what older versions wrote: " + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** Items and fluids both ways on the first channel, and nothing else there. */
+    private static void both(PadFace pad) {
+        for (TransferKind kind : TransferKind.all()) {
+            boolean on = kind == TransferKind.ITEM || kind == TransferKind.FLUID;
+            pad.link(0, kind).setRole(on, on);
+        }
+    }
+
+    /** The bytes a version from before 2026-12-28 wrote for what was switched on, for the first channel only. */
+    private static byte[] switches(int kinds) {
+        byte[] switches = new byte[PadFace.CHANNELS];
+        switches[0] = (byte) kinds;
+        return switches;
+    }
+
+    /** Loads a pad as a version from before 2026-12-28 would have saved it, with what the pad itself had switched on for the first channel. */
+    private static void fromBefore(GameTestHelper helper, PadFace pad, int kinds, Consumer<CompoundTag> more) {
+        CompoundTag tag = pad.save(helper.getLevel().registryAccess());
+        tag.putByteArray("KindMasks", switches(kinds));
+        more.accept(tag);
+        pad.load(tag, helper.getLevel().registryAccess());
     }
 
     private static CompoundTag entry(CompoundTag saved, UUID network) {

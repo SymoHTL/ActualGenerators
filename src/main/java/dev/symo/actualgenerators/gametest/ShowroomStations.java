@@ -254,24 +254,24 @@ public final class ShowroomStations {
             helper.setBlock(CRUDE_IN, ModBlocks.ITEM_INPUT_HATCH.get());
             helper.setBlock(CRUDE_OUT, ModBlocks.ITEM_OUTPUT_HATCH.get());
             lamps.put("Crude Blast Furnace", signal(helper, CRUDE_SIGNAL, CRUDE_SIGNAL.south()));
-            take(pad(helper, CRUDE_IN.west(), Direction.EAST, false), STEEL_CHARGE, TransferKind.ITEM, KEEP);
-            send(pad(helper, CRUDE_OUT.east(), Direction.WEST, false), PRODUCTS, TransferKind.ITEM);
+            take(pad(helper, CRUDE_IN.west(), Direction.EAST), STEEL_CHARGE, TransferKind.ITEM, KEEP);
+            send(pad(helper, CRUDE_OUT.east(), Direction.WEST), PRODUCTS, TransferKind.ITEM);
         }
 
         private void electricBlastFurnace(GameTestHelper helper) {
             lamps.put("Electric Blast Furnace", smelter(helper, ELECTRIC, STOP));
-            take(pad(helper, MultiblockRigs.furnaceInlet(ELECTRIC, STOP).west(), Direction.EAST, false), ALUMINIUM_CHARGE,
+            take(pad(helper, MultiblockRigs.furnaceInlet(ELECTRIC, STOP).west(), Direction.EAST), ALUMINIUM_CHARGE,
                     TransferKind.ITEM, KEEP);
-            send(pad(helper, MultiblockRigs.furnaceOutlet(ELECTRIC, STOP).east(), Direction.WEST, false), PRODUCTS, TransferKind.ITEM);
-            take(pad(helper, MultiblockRigs.furnacePower(ELECTRIC, STOP).south(), Direction.NORTH, true), POWER, TransferKind.ENERGY, 0);
+            send(pad(helper, MultiblockRigs.furnaceOutlet(ELECTRIC, STOP).east(), Direction.WEST), PRODUCTS, TransferKind.ITEM);
+            take(pad(helper, MultiblockRigs.furnacePower(ELECTRIC, STOP).south(), Direction.NORTH), POWER, TransferKind.ENERGY, 0);
         }
 
         private void annihilationFurnace(GameTestHelper helper) {
             int height = annihilationHeight();
             lamps.put("Annihilation Furnace", annihilation(helper, ANNIHILATION, ANNIHILATION_WIDTH, height));
-            take(pad(helper, annihilationIn(ANNIHILATION, ANNIHILATION_WIDTH, height).west(), Direction.EAST, false), COBBLE,
+            take(pad(helper, annihilationIn(ANNIHILATION, ANNIHILATION_WIDTH, height).west(), Direction.EAST), COBBLE,
                     TransferKind.ITEM, KEEP);
-            send(pad(helper, annihilationOut(ANNIHILATION, ANNIHILATION_WIDTH, height).east(), Direction.WEST, true), POWER,
+            send(pad(helper, annihilationOut(ANNIHILATION, ANNIHILATION_WIDTH, height).east(), Direction.WEST), POWER,
                     TransferKind.ENERGY);
         }
 
@@ -281,7 +281,7 @@ public final class ShowroomStations {
             HatchBlockEntity tank = EnergyBalanceTests.at(helper, doors.water(), HatchBlockEntity.class);
             tank.tank().fill(new FluidStack(Fluids.WATER, tank.tank().getCapacity()), IFluidHandler.FluidAction.EXECUTE);
             lamps.put("Tesla Array", doors.lamp());
-            send(pad(helper, doors.power().east(), Direction.WEST, true), POWER, TransferKind.ENERGY);
+            send(pad(helper, doors.power().east(), Direction.WEST), POWER, TransferKind.ENERGY);
         }
 
         /** The multiblocks' chests: what the furnaces burn and smelt, and the one that takes every product. */
@@ -289,18 +289,18 @@ public final class ShowroomStations {
             IItemHandler steel = chest(helper, STEEL_SUPPLY);
             stock(steel, 0, 18, () -> new ItemStack(Items.COAL, 64));
             stock(steel, 18, 54, () -> new ItemStack(ModItems.CALCITE_BLEND.get(), 64));
-            send(pad(helper, STEEL_SUPPLY.south(), Direction.NORTH, false), STEEL_CHARGE, TransferKind.ITEM);
+            send(pad(helper, STEEL_SUPPLY.south(), Direction.NORTH), STEEL_CHARGE, TransferKind.ITEM);
 
             stock(chest(helper, BAUXITE_SUPPLY), 0, 54, () -> new ItemStack(ModOres.BAUXITE.raw().get(), 64));
-            send(pad(helper, BAUXITE_SUPPLY.south(), Direction.NORTH, false), ALUMINIUM_CHARGE, TransferKind.ITEM);
+            send(pad(helper, BAUXITE_SUPPLY.south(), Direction.NORTH), ALUMINIUM_CHARGE, TransferKind.ITEM);
 
             for (BlockPos cobble : List.of(COBBLE_SUPPLY, MORE_COBBLE)) {
                 stock(chest(helper, cobble), 0, 54, () -> new ItemStack(Items.COBBLESTONE, 64));
-                send(pad(helper, cobble.south(), Direction.NORTH, false), COBBLE, TransferKind.ITEM);
+                send(pad(helper, cobble.south(), Direction.NORTH), COBBLE, TransferKind.ITEM);
             }
 
             chest(helper, PRODUCT_CHEST);
-            take(pad(helper, PRODUCT_CHEST.south(), Direction.NORTH, false), PRODUCTS, TransferKind.ITEM, 0);
+            take(pad(helper, PRODUCT_CHEST.south(), Direction.NORTH), PRODUCTS, TransferKind.ITEM, 0);
         }
 
         private void machines(GameTestHelper helper) {
@@ -363,7 +363,7 @@ public final class ShowroomStations {
             send(onTop(helper, PHOTOVORE), POWER, TransferKind.ENERGY);
 
             machine(helper, DYNAMO, ModBlocks.IMPACT_DYNAMO.get(), MachineBlockEntity.class);
-            send(pad(helper, DYNAMO.west(), Direction.EAST, false), POWER, TransferKind.ENERGY);
+            send(pad(helper, DYNAMO.west(), Direction.EAST), POWER, TransferKind.ENERGY);
         }
 
         /**
@@ -381,31 +381,26 @@ public final class ShowroomStations {
             // a player with a tap that far down would fit, is every dimension and every distance.
             injector.linkUpgrades().setStackInSlot(EnergyInjectorBlockEntity.SLOT_CARD, new ItemStack(ModItems.UNBOUND_LINK_CARD.get()));
             helper.setBlock(BANK, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.WEST));
-            take(onTop(helper, BANK, true), POWER, TransferKind.ENERGY, 0);
+            take(onTop(helper, BANK), POWER, TransferKind.ENERGY, 0);
         }
 
-        /** A pad on a machine's top face, which takes items both ways from it. */
+        /** A pad on a machine's top face, which takes items both ways from it. Takes the machine's place in the room: {@code GameTestHelper.relativePos} mirrors x and z (gametest-traps). */
         private PadFace onTop(GameTestHelper helper, BlockPos at) {
-            return onTop(helper, at, false);
-        }
-
-        /** Takes the machine's place in the room: {@code GameTestHelper.relativePos} mirrors x and z (gametest-traps). */
-        private PadFace onTop(GameTestHelper helper, BlockPos at, boolean diamond) {
             if (EnergyBalanceTests.at(helper, at, MachineBlockEntity.class).itemsForSide(null) != null) {
                 openTop(helper, at, IoMode.BOTH);
             }
-            return pad(helper, at.above(), Direction.DOWN, diamond);
+            return pad(helper, at.above(), Direction.DOWN);
         }
 
         /** A double chest of a machine's supply north of it, a pad behind it sending on the machine's channel. */
         private void supply(GameTestHelper helper, BlockPos machine, int channel, Supplier<ItemStack> stack) {
             BlockPos chest = new BlockPos(machine.getX(), machine.getY(), MACHINE_SUPPLY_ROW);
             stock(chest(helper, chest), 0, 54, stack);
-            send(pad(helper, chest.south(), Direction.NORTH, false), channel, TransferKind.ITEM);
+            send(pad(helper, chest.south(), Direction.NORTH), channel, TransferKind.ITEM);
         }
 
-        private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, boolean diamond) {
-            PadFace face = ShowroomStations.pad(helper, at, towards, network, diamond);
+        private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards) {
+            PadFace face = ShowroomStations.pad(helper, at, towards, network);
             pads.add(face);
             return face;
         }
@@ -543,10 +538,10 @@ public final class ShowroomStations {
             helper.setBlock(power, ModBlocks.ENERGY_OUTPUT_HATCH.get());
             helper.setBlock(brine, ModBlocks.FLUID_OUTPUT_HATCH.get());
             signal(helper, signal, signal.south());
-            pad = ShowroomStations.pad(helper, power.east(), Direction.WEST, network, true);
+            pad = ShowroomStations.pad(helper, power.east(), Direction.WEST, network);
             send(pad, POWER, TransferKind.ENERGY);
             // Its brine goes to the Growth Chamber among the plants.
-            send(ShowroomStations.pad(helper, brine.west(), Direction.EAST, network, false), ShowroomPlants.BRINE, TransferKind.FLUID);
+            send(ShowroomStations.pad(helper, brine.west(), Direction.EAST, network), ShowroomPlants.BRINE, TransferKind.FLUID);
         }
 
         @Override
@@ -577,17 +572,19 @@ public final class ShowroomStations {
 
     // ------------------------------------------------------------------ building
 
+    /** Every pad of the showroom moves something every tick, so each has the netherite tier. */
+    static void netherite(PadFace pad) {
+        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.NETHERITE_TIER_UPGRADE.get()));
+    }
+
     /** A pad on the network, with what a player would have fitted to it. */
-    static PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network,
-                                boolean diamond) {
+    static PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, @Nullable UUID network) {
         LogicPadTests.pad(helper, at, towards);
         PadFace face = EnergyBalanceTests.at(helper, at, LogicPadBlockEntity.class).face(towards);
         if (face == null) {
             throw new GameTestAssertException("the rig: no pad at " + at + " towards " + towards);
         }
-        if (diamond) {
-            face.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
-        }
+        netherite(face);
         if (network == null || LogicPadTests.manager(helper).join(face, network) == null) {
             throw new GameTestAssertException("the rig: the pad at " + at + " could not join " + network);
         }

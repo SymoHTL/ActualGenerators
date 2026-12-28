@@ -4,7 +4,6 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.stats.Book;
-import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -124,7 +123,8 @@ public class PadChannel {
     /** What went through this link each way lately, while its network's ledger is kept. Not saved. */
     @Nullable NetworkLedger.Ways ways;
 
-    PadChannel(PadFace pad, int index, TransferKind kind) {
+    /** @param pad null for a link that is only read and written again, on no pad */
+    PadChannel(@Nullable PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
         this.index = index;
         this.kind = kind;
@@ -217,15 +217,6 @@ public class PadChannel {
         insert = false;
         extract = false;
         push = false;
-    }
-
-    /** The same for a link that is written down. */
-    static void switchOff(CompoundTag link) {
-        for (String role : List.of(KEY_INSERT, KEY_EXTRACT, KEY_PUSH)) {
-            if (link.getBoolean(role)) {
-                link.putBoolean(role, false);
-            }
-        }
     }
 
     /** Back to nothing at all: off the channel, middle of the queue, no numbers, redstone and spread as a fresh pad has them. */

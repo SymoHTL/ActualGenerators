@@ -336,6 +336,11 @@ public class LinkNetworkManager extends SavedData {
             }
         }
 
+        /** What a channel let its pads move in a save of before: as long as a pad of it was not looked at, that save's word. */
+        int carried(int channel) {
+            return unseen > 0 ? channel(channel).before() : channel(channel).kinds();
+        }
+
         /** Every pad's cards are known: what an older save let the channels carry says nothing more. */
         void forgetBefore() {
             for (ChannelSettings settings : channels) {
@@ -1088,17 +1093,21 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         Network network = networks.get(id);
+        // Before it leaves, too: a pad taken off its network takes its cards along.
+        boolean switched = face.leaveSwitchesBehind(network == null ? null : network::carried);
         if (network == null) {
             face.setNetworkId(null);
+        }
+        if (switched) {
+            face.changed();
+        }
+        if (network == null) {
             return;
         }
         // Placed by someone the network stopped admitting while this chunk was away: off it now.
         if (!admitsId(network, face.placer())) {
             leave(face);
             return;
-        }
-        if (network.pads.get(face.ref()) == Network.UNSEEN && face.switchOffBeyond(channel -> network.channel(channel).before())) {
-            face.changed();
         }
         byte[] cards = face.cardsOn();
         byte[] had = network.note(face.ref(), cards);
@@ -2329,6 +2338,10 @@ public class LinkNetworkManager extends SavedData {
                     network.members.put(memberTag.getUUID(KEY_ID), WrittenName.of(memberTag.getString(KEY_NAME), LONGEST_PLAYER_NAME));
                 }
             }
+            ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
+            for (int index = 0; index < Math.min(channels.size(), PadFace.CHANNELS); index++) {
+                network.channels[index] = ChannelSettings.load(channels.getCompound(index));
+            }
             CompoundTag labels = networkTag.getCompound(KEY_LABELS);
             CompoundTag tiers = networkTag.getCompound(KEY_LABEL_TIERS);
             for (String label : labels.getAllKeys()) {
@@ -2336,7 +2349,7 @@ public class LinkNetworkManager extends SavedData {
                 // are one by now, the one written that way keeps its settings. Nothing is ever stored under no label.
                 String clean = cleanLabel(label);
                 if (!clean.isEmpty() && (clean.equals(label) || !network.labels.containsKey(clean))) {
-                    network.putLabel(clean, labels.getCompound(label));
+                    network.putLabel(clean, PadSnapshot.labelRead(labels.getCompound(label), channel -> network.channel(channel).before()));
                     // A tier this version has not is one the label says nothing of.
                     network.tiers.remove(clean);
                     Arrays.stream(MachineTier.values()).filter(tier -> tier.name().equals(tiers.getString(label)))
@@ -2349,10 +2362,6 @@ public class LinkNetworkManager extends SavedData {
             ResourceLocation home = ResourceLocation.tryParse(networkTag.getString(KEY_HOME));
             if (home != null) {
                 network.home = ResourceKey.create(Registries.DIMENSION, home);
-            }
-            ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
-            for (int index = 0; index < Math.min(channels.size(), PadFace.CHANNELS); index++) {
-                network.channels[index] = ChannelSettings.load(channels.getCompound(index));
             }
             Map<PadRef, byte[]> pads = new LinkedHashMap<>();
             for (Tag padEntry : networkTag.getList(KEY_PADS, Tag.TAG_COMPOUND)) {
@@ -2376,9 +2385,6 @@ public class LinkNetworkManager extends SavedData {
             pads.forEach(network::note);
             if (network.unseen == 0) {
                 network.forgetBefore();
-            } else if (network.unseen == network.pads.size()) {
-                // The first time a save from before is read. Later its labels are set by hands that knew no such switch.
-                network.labels.replaceAll((label, settings) -> PadSnapshot.switchedOffBeyond(settings, channel -> network.channel(channel).before()));
             }
             computeCenter(network);
             manager.networks.put(id, network);

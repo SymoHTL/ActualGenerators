@@ -300,7 +300,7 @@ public final class ShowroomMods extends BenchStations.Station {
         CompatTests.click(helper, player, new ItemStack(cube), MEK_CABLE, Direction.EAST, true);
         CompatTests.assertStands(helper, MEK_CABLE, cable);
         CompatTests.assertStands(helper, MEK_CUBE, cube);
-        door(ShowroomStations.pad(helper, MEK_DOOR, Direction.WEST, network, true), FROM_STORES, TransferKind.ENERGY);
+        door(ShowroomStations.pad(helper, MEK_DOOR, Direction.WEST, network), FROM_STORES, TransferKind.ENERGY);
 
         bank(helper, FLUX_BANK, Direction.EAST, showroom);
         Block plug = block("fluxnetworks:flux_plug");
@@ -311,7 +311,7 @@ public final class ShowroomMods extends BenchStations.Station {
         CompatTests.assertStands(helper, FLUX_PLUG, plug);
         CompatTests.assertStands(helper, FLUX_POINT, point);
         CompatTests.assertStands(helper, FLUX_SINK, ModBlocks.SURGE_BANK.get());
-        backHome(ShowroomStations.pad(helper, FLUX_SINK.east(), Direction.WEST, showroom, true));
+        backHome(ShowroomStations.pad(helper, FLUX_SINK.east(), Direction.WEST, showroom));
 
         bank(helper, LASER_BANK, Direction.EAST, showroom);
         Block node = block("laserio:laser_node");
@@ -321,7 +321,7 @@ public final class ShowroomMods extends BenchStations.Station {
         CompatTests.assertStands(helper, LASER_FROM, node);
         CompatTests.assertStands(helper, LASER_TO, node);
         CompatTests.assertStands(helper, LASER_SINK, ModBlocks.SURGE_BANK.get());
-        backHome(ShowroomStations.pad(helper, LASER_SINK.east(), Direction.WEST, showroom, true));
+        backHome(ShowroomStations.pad(helper, LASER_SINK.east(), Direction.WEST, showroom));
 
         ItemStack full = new ItemStack(ModBlocks.FLUID_OUTPUT_HATCH.get());
         full.set(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, WATER))));
@@ -345,7 +345,7 @@ public final class ShowroomMods extends BenchStations.Station {
         Block managerBlock = block("sfm:manager");
         Block sfmCable = block("sfm:cable");
         helper.setBlock(SFM_CELL, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.NORTH));
-        take(ShowroomStations.pad(helper, SFM_CELL.above(), Direction.DOWN, showroom, true), POWER, TransferKind.ENERGY, 0);
+        take(ShowroomStations.pad(helper, SFM_CELL.above(), Direction.DOWN, showroom), POWER, TransferKind.ENERGY, 0);
         CompatTests.click(helper, player, new ItemStack(managerBlock), SFM_MANAGER.below(), Direction.UP, true);
         for (int x = 2; x <= 4; x++) {
             CompatTests.click(helper, player, new ItemStack(sfmCable), new BlockPos(x, 2, 7), Direction.UP, true);
@@ -355,7 +355,7 @@ public final class ShowroomMods extends BenchStations.Station {
         helper.setBlock(SFM_ORE, Blocks.BARREL);
         helper.setBlock(SFM_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get());
         helper.setBlock(SFM_DUST, Blocks.BARREL);
-        take(ShowroomStations.pad(helper, SFM_ORE.south(), Direction.NORTH, showroom, false), ORE, TransferKind.ITEM,
+        take(ShowroomStations.pad(helper, SFM_ORE.south(), Direction.NORTH, showroom), ORE, TransferKind.ITEM,
                 ShowroomStations.KEEP);
         String program = String.join("\n",
                 "NAME \"showroom\"",
@@ -388,7 +388,7 @@ public final class ShowroomMods extends BenchStations.Station {
         ShowroomStations.machine(helper, CREATE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
         ShowroomStations.upgrade(helper, CREATE_CRUSHER, UpgradeType.STACK, 64);
         ShowroomStations.upgrade(helper, CREATE_CRUSHER, UpgradeType.SPEED, 64);
-        PadFace onTop = ShowroomStations.pad(helper, CREATE_CRUSHER.above(), Direction.DOWN, showroom, true);
+        PadFace onTop = ShowroomStations.pad(helper, CREATE_CRUSHER.above(), Direction.DOWN, showroom);
         take(onTop, ORE, TransferKind.ITEM, 2 * ShowroomStations.KEEP);
         take(onTop, POWER, TransferKind.ENERGY, 0);
         // Set by its state: which way a click turns a funnel is Create's business, and the rig
@@ -403,7 +403,7 @@ public final class ShowroomMods extends BenchStations.Station {
 
         IItemHandler ore = ShowroomStations.chest(helper, ORE_CHEST);
         ShowroomStations.stock(ore, 0, ore.getSlots(), () -> new ItemStack(Items.RAW_IRON, 64));
-        send(ShowroomStations.pad(helper, ORE_CHEST.south(), Direction.NORTH, showroom, true), ORE, TransferKind.ITEM);
+        send(ShowroomStations.pad(helper, ORE_CHEST.south(), Direction.NORTH, showroom), ORE, TransferKind.ITEM);
     }
 
     /**
@@ -419,7 +419,7 @@ public final class ShowroomMods extends BenchStations.Station {
         ShowroomStations.stock(stock, 0, 9, () -> new ItemStack(Items.RAW_IRON, 64));
         ShowroomStations.stock(stock, 9, 18, () -> new ItemStack(Items.COPPER_INGOT, 64));
         ShowroomStations.stock(stock, 18, 27, () -> new ItemStack(Items.REDSTONE, 64));
-        send(ShowroomStations.pad(helper, AE_STOCK_CHEST.south(), Direction.NORTH, showroom, true), AE_STOCK, TransferKind.ITEM);
+        send(ShowroomStations.pad(helper, AE_STOCK_CHEST.south(), Direction.NORTH, showroom), AE_STOCK, TransferKind.ITEM);
 
         CompatTests.place(helper, ACCEPTOR, "ae2:energy_acceptor", Direction.SOUTH);
         CompatTests.place(helper, AE_CELL, "ae2:energy_cell", Direction.SOUTH);
@@ -449,21 +449,21 @@ public final class ShowroomMods extends BenchStations.Station {
             throw new GameTestAssertException("the rig: no terminal on the cable at " + TERMINAL_CABLE);
         }
 
-        take(ShowroomStations.pad(helper, ACCEPTOR.above(), Direction.DOWN, showroom, true), POWER, TransferKind.ENERGY, 0);
-        take(ShowroomStations.pad(helper, INTERFACE.above(), Direction.DOWN, showroom, true), AE_STOCK, TransferKind.ITEM, 0);
-        PadFace dustDoor = ShowroomStations.pad(helper, PROVIDER_DUST.south(), Direction.NORTH, showroom, true);
+        take(ShowroomStations.pad(helper, ACCEPTOR.above(), Direction.DOWN, showroom), POWER, TransferKind.ENERGY, 0);
+        take(ShowroomStations.pad(helper, INTERFACE.above(), Direction.DOWN, showroom), AE_STOCK, TransferKind.ITEM, 0);
+        PadFace dustDoor = ShowroomStations.pad(helper, PROVIDER_DUST.south(), Direction.NORTH, showroom);
         door(dustDoor, CRUSH_JOB, TransferKind.ITEM);
         take(dustDoor, RESULTS, TransferKind.ITEM, 0);
-        PadFace alloyDoor = ShowroomStations.pad(helper, PROVIDER_ALLOY.south(), Direction.NORTH, showroom, true);
+        PadFace alloyDoor = ShowroomStations.pad(helper, PROVIDER_ALLOY.south(), Direction.NORTH, showroom);
         door(alloyDoor, ALLOY_JOB, TransferKind.ITEM);
         take(alloyDoor, RESULTS, TransferKind.ITEM, 0);
-        door(ShowroomStations.pad(helper, PROVIDER_ALLOY.above(), Direction.DOWN, network, true), INFUSING, TransferKind.ITEM);
+        door(ShowroomStations.pad(helper, PROVIDER_ALLOY.above(), Direction.DOWN, network), INFUSING, TransferKind.ITEM);
 
         helper.setBlock(AE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get());
-        PadFace crusherTop = ShowroomStations.pad(helper, AE_CRUSHER.above(), Direction.DOWN, showroom, true);
+        PadFace crusherTop = ShowroomStations.pad(helper, AE_CRUSHER.above(), Direction.DOWN, showroom);
         take(crusherTop, CRUSH_JOB, TransferKind.ITEM, 0);
         take(crusherTop, POWER, TransferKind.ENERGY, 0);
-        send(ShowroomStations.pad(helper, AE_CRUSHER.below(), Direction.UP, showroom, true), RESULTS, TransferKind.ITEM);
+        send(ShowroomStations.pad(helper, AE_CRUSHER.below(), Direction.UP, showroom), RESULTS, TransferKind.ITEM);
 
         for (BlockPos infuser : INFUSERS) {
             CompatTests.place(helper, infuser, "mekanism:metallurgic_infuser", Direction.SOUTH);
@@ -479,21 +479,21 @@ public final class ShowroomMods extends BenchStations.Station {
     private void stores(GameTestHelper helper, UUID showroom) {
         IItemHandler cobble = ShowroomStations.chest(helper, COBBLE_CHEST);
         ShowroomStations.stock(cobble, 0, cobble.getSlots(), () -> new ItemStack(Items.COBBLESTONE, 64));
-        PadFace cobblePad = ShowroomStations.pad(helper, COBBLE_CHEST.south(), Direction.NORTH, network, true);
+        PadFace cobblePad = ShowroomStations.pad(helper, COBBLE_CHEST.south(), Direction.NORTH, network);
         send(cobblePad, TO_STORES, TransferKind.ITEM);
         // The one item sender that shares its sends among the stores; a spread is the sending pad's own.
         cobblePad.link(TO_STORES, TransferKind.ITEM).setDistribution(Distribution.EVEN_SPLIT);
 
         CompatTests.place(helper, BARREL, "sophisticatedstorage:barrel", Direction.SOUTH);
-        take(ShowroomStations.pad(helper, BARREL.south(), Direction.NORTH, network, true), TO_STORES, TransferKind.ITEM, 0);
+        take(ShowroomStations.pad(helper, BARREL.south(), Direction.NORTH, network), TO_STORES, TransferKind.ITEM, 0);
         CompatTests.place(helper, DOCK, "dankstorage:dock", Direction.SOUTH);
-        take(ShowroomStations.pad(helper, DOCK.south(), Direction.NORTH, network, true), TO_STORES, TransferKind.ITEM, 0);
+        take(ShowroomStations.pad(helper, DOCK.south(), Direction.NORTH, network), TO_STORES, TransferKind.ITEM, 0);
         CompatTests.place(helper, SMELTER, "mekanism:energized_smelter", Direction.SOUTH);
 
         CompatTests.place(helper, DRAWER, "functionalstorage:oak_1", Direction.SOUTH);
-        send(ShowroomStations.pad(helper, DRAWER.south(), Direction.NORTH, network, true), FROM_STORES, TransferKind.ITEM);
+        send(ShowroomStations.pad(helper, DRAWER.south(), Direction.NORTH, network), FROM_STORES, TransferKind.ITEM);
         CompatTests.place(helper, BIN, "mekanism:basic_bin", Direction.SOUTH);
-        send(ShowroomStations.pad(helper, BIN.south(), Direction.NORTH, network, true), FROM_STORES, TransferKind.ITEM);
+        send(ShowroomStations.pad(helper, BIN.south(), Direction.NORTH, network), FROM_STORES, TransferKind.ITEM);
         helper.setBlock(GRANITE_HOPPER, Blocks.HOPPER.defaultBlockState().setValue(HopperBlock.FACING, Direction.EAST));
         helper.setBlock(GRANITE_CHEST, Blocks.CHEST);
         IItemHandler granite = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(GRANITE_CHEST), null);
@@ -501,17 +501,17 @@ public final class ShowroomMods extends BenchStations.Station {
             throw new GameTestAssertException("the rig: no chest at " + GRANITE_CHEST);
         }
         ShowroomStations.stock(granite, 0, 8, () -> new ItemStack(Items.GRANITE, 64));
-        door(ShowroomStations.pad(helper, GRANITE_HOPPER.east(), Direction.WEST, network, true), FROM_STORES, TransferKind.ITEM);
+        door(ShowroomStations.pad(helper, GRANITE_HOPPER.east(), Direction.WEST, network), FROM_STORES, TransferKind.ITEM);
 
         CompatTests.place(helper, POWAH_CELL, "powah:energy_cell_starter", Direction.SOUTH);
-        take(ShowroomStations.pad(helper, POWAH_CELL.above(), Direction.DOWN, showroom, true), POWER, TransferKind.ENERGY, 0);
-        door(ShowroomStations.pad(helper, POWAH_CELL.east(), Direction.WEST, network, true), FROM_STORES, TransferKind.ENERGY);
+        take(ShowroomStations.pad(helper, POWAH_CELL.above(), Direction.DOWN, showroom), POWER, TransferKind.ENERGY, 0);
+        door(ShowroomStations.pad(helper, POWAH_CELL.east(), Direction.WEST, network), FROM_STORES, TransferKind.ENERGY);
         helper.setBlock(RETURN_BANK, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.SOUTH));
-        take(ShowroomStations.pad(helper, RETURN_BANK.above(), Direction.DOWN, network, true), FROM_STORES, TransferKind.ENERGY, 0);
-        backHome(ShowroomStations.pad(helper, RETURN_BANK.south(), Direction.NORTH, showroom, true));
+        take(ShowroomStations.pad(helper, RETURN_BANK.above(), Direction.DOWN, network), FROM_STORES, TransferKind.ENERGY, 0);
+        backHome(ShowroomStations.pad(helper, RETURN_BANK.south(), Direction.NORTH, showroom));
 
         ShowroomStations.chest(helper, OUT_CHEST);
-        take(ShowroomStations.pad(helper, OUT_CHEST.south(), Direction.NORTH, network, true), FROM_STORES, TransferKind.ITEM, 0);
+        take(ShowroomStations.pad(helper, OUT_CHEST.south(), Direction.NORTH, network), FROM_STORES, TransferKind.ITEM, 0);
     }
 
     private void signs(GameTestHelper helper) {
@@ -579,8 +579,8 @@ public final class ShowroomMods extends BenchStations.Station {
                 } else if (side == resultFace) {
                     send(pad, RESULTS, TransferKind.ITEM);
                 }
+                ShowroomStations.netherite(pad);
                 if (side == powerFace) {
-                    diamond(pad);
                     take(pad, infusing ? FROM_STORES : POWER, TransferKind.ENERGY, 0);
                 }
                 pads.add(pad);
@@ -594,7 +594,7 @@ public final class ShowroomMods extends BenchStations.Station {
         Direction smelterPower = powerFace(helper, SMELTER, List.of(Direction.DOWN), List.of(cobbleFace, stoneFace));
         for (Direction side : List.of(cobbleFace, stoneFace, smelterPower)) {
             PadFace pad = CompatTests.padOn(helper, SMELTER, side);
-            diamond(pad);
+            ShowroomStations.netherite(pad);
             if (side == smelterPower) {
                 join(manager, pad, showroom);
                 take(pad, POWER, TransferKind.ENERGY, 0);
@@ -887,17 +887,13 @@ public final class ShowroomMods extends BenchStations.Station {
     /** A Surge Bank facing {@code front}, a pad on its top taking the base's power. */
     private static void bank(GameTestHelper helper, BlockPos at, Direction front, UUID showroom) {
         helper.setBlock(at, ModBlocks.SURGE_BANK.get().defaultBlockState().setValue(MachineBlock.FACING, front));
-        take(ShowroomStations.pad(helper, at.above(), Direction.DOWN, showroom, true), POWER, TransferKind.ENERGY, 0);
+        take(ShowroomStations.pad(helper, at.above(), Direction.DOWN, showroom), POWER, TransferKind.ENERGY, 0);
     }
 
     /** Sends what a rig's last bank holds back onto the base's power, slowly, so it is seen held. */
     private static void backHome(PadFace pad) {
         send(pad, POWER, TransferKind.ENERGY);
         pad.link(POWER, TransferKind.ENERGY).setDelay(SLOW);
-    }
-
-    private static void diamond(PadFace pad) {
-        pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
     }
 
     private static void join(LinkNetworkManager manager, PadFace pad, UUID network) {
