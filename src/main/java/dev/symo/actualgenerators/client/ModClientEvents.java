@@ -65,7 +65,7 @@ public final class ModClientEvents {
         event.register(ModMenus.CHEMICAL_REACTOR.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.GROWTH_CHAMBER.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.DRILLING_RIG.get(), MultiblockScreen<ChemicalPlantMenu>::new);
-        event.register(ModMenus.PARTICLE_COLLIDER.get(), MultiblockScreen<ChemicalPlantMenu>::new);
+        event.register(ModMenus.PARTICLE_COLLIDER.get(), ParticleColliderScreen::new);
         event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
         event.register(ModMenus.BLOCK_SHIFTER.get(), AreaMachineScreen<BlockShifterMenu>::new);

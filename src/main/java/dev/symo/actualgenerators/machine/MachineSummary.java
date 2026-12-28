@@ -4,11 +4,11 @@ import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -30,6 +30,8 @@ import java.util.List;
  */
 public final class MachineSummary {
     private static final String KEY_PROGRESS = "Progress";
+    /** The particle in a collider, in thousandths of the speed of light. */
+    private static final String KEY_SPEED = "Speed";
     private static final String KEY_RAMP = "Ramp";
     /** What the ramp is currently worth: a speed multiplier, or a share of the rating. */
     private static final String KEY_RAMP_VALUE = "RampValue";
@@ -52,12 +54,15 @@ public final class MachineSummary {
     private static final String KEY_MAKING = "Making";
     private static final String KEY_MAKING_FLUID = "MakingFluid";
 
-    /** One line, how full its bar is in hundredths, {@link #NO_BAR} for one that is text alone, and whether that bar is the ramp's. */
-    public record Line(Component text, int percent, boolean ramp) {
-        public static final int NO_BAR = -1;
+    /** What the bar behind a line shows; whoever draws it picks the colour by this. */
+    public enum Bar {
+        NONE, PROGRESS, RAMP, SPEED
+    }
 
+    /** One line, and how full the bar behind it is in hundredths. */
+    public record Line(Component text, Bar bar, int percent) {
         private Line(Component text) {
-            this(text, NO_BAR, false);
+            this(text, Bar.NONE, 0);
         }
     }
 
@@ -71,7 +76,12 @@ public final class MachineSummary {
         }
         boolean ready = !(machine instanceof MultiblockControllerBlockEntity controller) || controller.isFormed();
         double fraction = machine.progressFraction();
-        if (ready && fraction >= 0) {
+        if (machine instanceof ParticleColliderBlockEntity ring) {
+            // In the place of its progress, as in its window.
+            if (ready) {
+                data.putInt(KEY_SPEED, ring.particle().now());
+            }
+        } else if (ready && fraction >= 0) {
             data.putInt(KEY_PROGRESS, percent(fraction));
         }
         if (machine.halt() != Halt.NONE) {
@@ -139,7 +149,11 @@ public final class MachineSummary {
         List<Line> lines = new ArrayList<>();
         if (data.contains(KEY_PROGRESS)) {
             int progress = data.getInt(KEY_PROGRESS);
-            lines.add(new Line(Component.translatable("jade.actualgenerators.progress", Numbers.grouped(progress)), progress, false));
+            lines.add(new Line(Component.translatable("jade.actualgenerators.progress", Numbers.grouped(progress)), Bar.PROGRESS, progress));
+        }
+        if (data.contains(KEY_SPEED)) {
+            BeamSpeed particle = new BeamSpeed(data.getInt(KEY_SPEED), 0, false);
+            lines.add(new Line(particle.speedLine(), Bar.SPEED, percent(particle.share())));
         }
         if (data.contains(KEY_RAMP)) {
             // A generator warming up towards its rating is not overclocking past it.
@@ -147,7 +161,7 @@ public final class MachineSummary {
             int value = data.getInt(KEY_RAMP_VALUE);
             lines.add(new Line(data.getBoolean(KEY_WARMUP)
                     ? Component.translatable("jade.actualgenerators.warmup", Numbers.grouped(ramp), Numbers.grouped(value))
-                    : Component.translatable("jade.actualgenerators.overclock", Numbers.grouped(ramp), Numbers.decimal(value / 100.0, 2)), ramp, true));
+                    : Component.translatable("jade.actualgenerators.overclock", Numbers.grouped(ramp), Numbers.decimal(value / 100.0, 2)), Bar.RAMP, ramp));
         }
         // The window's status line. "Not formed" is the structure's own line below.
         Halt halt = Halt.byOrdinal(data.getInt(KEY_HALT));

@@ -264,8 +264,8 @@ public final class ShowroomPlants extends BenchStations.Station {
     String report() {
         ParticleColliderBlockEntity ring = EnergyBalanceTests.at(helper(),
                 MultiblockRigs.plantController(CORNERS.get(Kind.COLLIDING), Kind.COLLIDING, STOP), ParticleColliderBlockEntity.class);
-        return watch.report() + String.format(Locale.ROOT, "; the collider holds %,d FE, a batch of %d, %.0f %% done, its beam at"
-                + " %d TeV, saying %s and %s", ring.energyStorage().stored(), ring.lot(), 100 * ring.progressFraction(), ring.beam(),
+        return watch.report() + String.format(Locale.ROOT, "; the collider holds %,d FE, a batch of %d, %.0f %% done, its particle:"
+                + " %s, saying %s and %s", ring.energyStorage().stored(), ring.lot(), 100 * ring.progressFraction(), ring.particle(),
                 ring.halt(), ring.note());
     }
 

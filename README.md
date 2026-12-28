@@ -125,7 +125,7 @@ Every machine in the mod ships with the same chassis:
   provider pushes until the slot says no; a slot stuck at sixty-four would have
   capped a netherite machine at sixty-four a tick whatever its batch said.
 - **You hear what works** — every machine has a sound while it works: the crusher
-  rings at the frequency of its material, the collider climbs with its beam, a
+  rings at the frequency of its material, the collider races with its particle, a
   larger Tesla Array is deeper. Of each kind only the two nearest are played, so a
   wall of crushers is not a wall of noise. All of it is on the game's Blocks slider,
   has subtitles, and `machineVolume` in the client config takes the machines down
@@ -266,7 +266,7 @@ tick.
   Every chunk has up to four ores of its own (two in the Nether, none in the
   End), which the Thermal Probe reads; rigs in one chunk share it.
 - **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
-  whose size is the speed of its beam: 2, 7 or 14 TeV. Lead and nickel make
+  whose size is the speed of its particle: 0.667, 0.875 or 0.933 of the speed of light. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
   Shards and Nether Stars. The beam climbs over a minute of full power and falls
   five times as fast when the power dips. Recipes of all three are datapack types

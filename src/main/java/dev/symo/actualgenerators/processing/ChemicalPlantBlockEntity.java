@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -151,7 +152,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     /**
      * What the window's third line and Jade say in place of what the lot makes, while there is
-     * something to say: a line of {@code gui.actualgenerators.plant.<name>} with two numbers.
+     * something to say: a line of {@code gui.actualgenerators.plant.<name>} with two numbers, or the collider's own.
      */
     public enum Note {
         NONE,
@@ -161,7 +162,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         DRILLING_DOWN,
         /** More rigs over the same ore: how many, this one with them. */
         SHARED,
-        /** The collider's beam is still climbing: TeV now, TeV the lot asks for. */
+        /** The collider's particle is still too slow to be let in: the speed it needs, in thousandths of light's. */
         BEAM_TOO_SLOW;
 
         private static final Note[] VALUES = values();
@@ -170,12 +171,10 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
             return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
         }
 
-        public String key() {
-            return "gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT);
-        }
-
         public Component line(int first, int second) {
-            return Component.translatable(key(), Numbers.sent(first), Numbers.sent(second));
+            return this == BEAM_TOO_SLOW ? BeamSpeed.insertionLine(first)
+                    : Component.translatable("gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT),
+                            Numbers.sent(first), Numbers.sent(second));
         }
     }
 

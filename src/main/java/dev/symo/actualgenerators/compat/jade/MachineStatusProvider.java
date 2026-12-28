@@ -12,6 +12,7 @@ import snownee.jade.api.ITooltip;
 import snownee.jade.api.config.IPluginConfig;
 import snownee.jade.api.ui.BoxStyle;
 import snownee.jade.api.ui.IElementHelper;
+import snownee.jade.api.ui.ProgressStyle;
 
 /**
  * What a machine is up to, as the same two bars its own window draws and a few lines: all of it is
@@ -42,6 +43,8 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     private static final int PROGRESS_COLOUR_DARK = 0xFF8A4729;
     private static final int RAMP_COLOUR = 0xFF8458AC;
     private static final int RAMP_COLOUR_DARK = 0xFF603884;
+    private static final int SPEED_COLOUR = 0xFF5468C8;
+    private static final int SPEED_COLOUR_DARK = 0xFF3A4A9A;
 
     /** White with the rest of the tooltip; Jade's automatic pick comes out black on these. */
     private static final int TEXT_COLOUR = 0xFFFFFFFF;
@@ -62,15 +65,18 @@ public class MachineStatusProvider implements IBlockComponentProvider, IServerDa
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
         IElementHelper elements = IElementHelper.get();
         for (MachineSummary.Line line : MachineSummary.lines(accessor.getServerData())) {
-            if (line.percent() == MachineSummary.Line.NO_BAR) {
+            ProgressStyle bar = elements.progressStyle().textColor(TEXT_COLOUR);
+            ProgressStyle coloured = switch (line.bar()) {
+                case NONE -> null;
+                case PROGRESS -> bar.color(PROGRESS_COLOUR, PROGRESS_COLOUR_DARK);
+                case RAMP -> bar.color(RAMP_COLOUR, RAMP_COLOUR_DARK);
+                case SPEED -> bar.color(SPEED_COLOUR, SPEED_COLOUR_DARK);
+            };
+            if (coloured == null) {
                 tooltip.add(line.text());
-                continue;
+            } else {
+                tooltip.add(elements.progress(line.percent() / 100.0F, line.text(), coloured, BoxStyle.getNestedBox(), true));
             }
-            boolean ramp = line.ramp();
-            tooltip.add(elements.progress(line.percent() / 100.0F, line.text(),
-                    elements.progressStyle().color(ramp ? RAMP_COLOUR : PROGRESS_COLOUR, ramp ? RAMP_COLOUR_DARK : PROGRESS_COLOUR_DARK)
-                            .textColor(TEXT_COLOUR),
-                    BoxStyle.getNestedBox(), true));
         }
     }
 }

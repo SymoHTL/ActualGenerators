@@ -386,7 +386,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_crystal", "Kein Kristall");
         add("gui.actualgenerators.halt.no_ore", "Hier ist kein Erz");
         add("gui.actualgenerators.halt.no_mud", "Kein Bohrschlamm");
-        add("gui.actualgenerators.halt.ring_too_small", "Nötig: %s TeV");
+        add("gui.actualgenerators.halt.ring_too_small", "Nötig: %s");
         add("gui.actualgenerators.halt.looking", "Sieht sich um");
         add("gui.actualgenerators.halt.claimed", "Fremdes Gebiet");
         add("gui.actualgenerators.halt.nothing_to_break", "Nichts abzubauen");
@@ -435,7 +435,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.no_crystal.help", "Leg einen Fluxkristall hinein.");
         add("gui.actualgenerators.halt.no_ore.help", "In dieser Dimension gibt es kein Erz zu bohren. Bau sie in einer anderen.");
         add("gui.actualgenerators.halt.no_mud.help", "Füll Bohrschlamm in eine Fluid-Eingabeluke.");
-        add("gui.actualgenerators.halt.ring_too_small.help", "Dieses Rezept braucht einen schnelleren Strahl. Bau einen größeren Ring.");
+        add("gui.actualgenerators.halt.ring_too_small.help", "Dieses Rezept braucht ein schnelleres Teilchen. Bau einen größeren Ring.");
         add("gui.actualgenerators.halt.looking.help", "Sie sucht in ihrer Zone nach Arbeit. Das dauert einen Moment.");
         add("gui.actualgenerators.halt.claimed.help", "Was sie bearbeiten könnte, liegt in fremdem Gebiet. Such eine andere Stelle oder frag den Besitzer.");
         add("gui.actualgenerators.halt.nothing_to_break.help", "In ihrer Zone ist kein Block, den sie abbauen kann. Verschieb die Zone oder mach sie größer.");
@@ -450,7 +450,12 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
         add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");
         add("gui.actualgenerators.plant.shared", "Geteilt: %s Anlagen");
-        add("gui.actualgenerators.plant.beam_too_slow", "Strahl: %s/%s TeV");
+        add("gui.actualgenerators.collider.of_light", "%s c");
+        add("gui.actualgenerators.collider.speed", "Tempo: %s");
+        add("gui.actualgenerators.collider.insertion", "Einschuss %s");
+        add("gui.actualgenerators.collider.collides_in", "Kollision in %s s");
+        add("gui.actualgenerators.collider.top", "Dieser Ring schafft %s");
+        add("gui.actualgenerators.collider.unit", "c ist die Lichtgeschwindigkeit");
         add("gui.actualgenerators.halt.no_energy_hatch", "Keine Energieluke");
         add("gui.actualgenerators.halt.no_fluid_input_hatch", "Keine Fluid-Eingabe");
         add("gui.actualgenerators.halt.no_fluid_output_hatch", "Keine Fluid-Ausgabe");
@@ -1385,7 +1390,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("subtitles.actualgenerators.chamber.crack", "Kristall knackt");
         add("subtitles.actualgenerators.rig.work", "Bohranlage bohrt");
         add("subtitles.actualgenerators.rig.clank", "Bohrgestänge scheppert");
-        add("subtitles.actualgenerators.collider.beam", "Teilchenstrahl singt");
+        add("subtitles.actualgenerators.collider.beam", "Teilchen rast im Kreis");
+        add("subtitles.actualgenerators.collider.insert", "Teilchen eingeschossen");
         add("subtitles.actualgenerators.collider.strike", "Teilchen stoßen zusammen");
         add("subtitles.actualgenerators.tesla.work", "Tesla-Anlage knistert");
         add("subtitles.actualgenerators.multiblock.forms", "Multiblock fügt sich");
@@ -1437,7 +1443,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.count", "%s insgesamt");
         add("jei.actualgenerators.calculator.no_recipe", "Kein Rezept");
         add("jei.actualgenerators.calculator.needs_heat", "Braucht Hitze %s");
-        add("jei.actualgenerators.calculator.needs_beam", "Braucht %s TeV");
+        add("jei.actualgenerators.calculator.needs_beam", "Braucht %s");
         add("jei.actualgenerators.calculator.batch", "Charge %s");
         add("jei.actualgenerators.calculator.every", "Alle %s");
         add("jei.actualgenerators.calculator.coal", "%s Kohle/min");
@@ -1476,7 +1482,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.growing", "Züchten");
         add("jei.actualgenerators.drilling", "Bohren");
         add("jei.actualgenerators.colliding", "Kollidieren");
-        add("jei.actualgenerators.beam", "Strahl mit %s TeV");
         add("jei.actualgenerators.under", "Unter: %s");
         add("jei.actualgenerators.dimension.minecraft.overworld", "Oberwelt");
         add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");

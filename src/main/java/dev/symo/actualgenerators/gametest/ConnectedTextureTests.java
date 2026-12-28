@@ -186,7 +186,9 @@ public final class ConnectedTextureTests {
     public static void noWallShowsWhereItsBlocksEnd(GameTestHelper helper) {
         Looks looks = new Looks();
         Set<String> wrong = new TreeSet<>();
-        Set<String> plates = new TreeSet<>();
+        // A plate is looked at once each way, whatever number of borders it has: reading a picture takes a millisecond.
+        Map<String, Boolean> across = new HashMap<>();
+        Map<String, Boolean> up = new HashMap<>();
         int borders = 0;
         for (MultiblockPlan plan : MultiblockPlan.all()) {
             for (MultiblockPlan size : looked(plan)) {
@@ -203,8 +205,8 @@ public final class ConnectedTextureTests {
                                 continue;
                             }
                             borders++;
-                            plates.add(plate);
-                            if (hasALineABlock(plate, edge == 3)) {
+                            boolean rows = edge == 3;
+                            if ((rows ? across : up).computeIfAbsent(plate, picture -> hasALineABlock(picture, rows))) {
                                 wrong.add(id(plan.block()) + ": " + plate + (edge == 3 ? " has a line across every course" : " has a line up every block"));
                             }
                         }
@@ -212,7 +214,7 @@ public final class ConnectedTextureTests {
                 }
             }
         }
-        helper.assertTrue(borders > 5000 && plates.size() >= 8, "borders and plates looked at: " + borders + " and " + plates);
+        helper.assertTrue(borders > 5000 && across.size() >= 8 && up.size() >= 8, "borders and plates looked at: " + borders + ", " + across + " and " + up);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " walls show where their blocks end: " + String.join("; ", wrong));
         helper.succeed();
     }

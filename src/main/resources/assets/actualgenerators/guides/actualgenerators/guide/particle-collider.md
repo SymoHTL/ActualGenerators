@@ -28,11 +28,13 @@ Casing, under arches of Beam Magnet, round to a small box of casing at the front
 Detector over it. The controller sits under that strip, in the floor, and the hatches go in the box's
 casing or in the floor under the tube.
 
-| Stop | Size | Beam | Collisions at a time |
+| Stop | Size | Fastest particle | Collisions at a time |
 |---|---|---|---|
-| 1 | 15×3×15 | 2 TeV | 1 |
-| 2 | 23×3×23 | 7 TeV | 4 |
-| 3 | 31×3×31 | 14 TeV | 9 |
+| 1 | 15×3×15 | 0.667 c | 1 |
+| 2 | 23×3×23 | 0.875 c | 4 |
+| 3 | 31×3×31 | 0.933 c | 9 |
+
+A speed is written as a share of the speed of light, c.
 
 Nothing has to stand inside the ring, and anything may.
 
@@ -43,25 +45,33 @@ Nothing has to stand inside the ring, and anything may.
 
 ## What it makes
 
-| In | Out | Beam | Time | FE |
+| In | Out | Insertion at | Time | FE |
 |---|---|---|---|---|
-| 1 Lead Ingot + 1 Nickel Ingot | 1 Darmstadtium Ingot | 2 TeV | 20 s | 20,000,000 |
-| 2 Lead Ingots | 1 Gold Ingot | 2 TeV | 20 s | 20,000,000 |
-| 1 Echo Shard + 1 Amethyst Shard | 2 Echo Shards | 7 TeV | 40 s | 40,000,000 |
-| 1 Nether Star + 1 Darmstadtium Ingot | 2 Nether Stars | 14 TeV | 60 s | 60,000,000 |
+| 1 Lead Ingot + 1 Nickel Ingot | 1 Darmstadtium Ingot | 0.667 c | 20 s | 20,000,000 |
+| 2 Lead Ingots | 1 Gold Ingot | 0.667 c | 20 s | 20,000,000 |
+| 1 Echo Shard + 1 Amethyst Shard | 2 Echo Shards | 0.875 c | 40 s | 40,000,000 |
+| 1 Nether Star + 1 Darmstadtium Ingot | 2 Nether Stars | 0.933 c | 60 s | 60,000,000 |
 
-A ring too small for a beam does not run the recipe and says which one it needs. A ring faster
+A ring too small for a speed does not run the recipe and says which one it needs. A ring faster
 than the recipe asks for finishes it sooner and draws as much more a tick, so a collision costs
 the same on any ring.
 
-## The beam
+## The particle
 
-The beam takes a minute of full power to climb to the ring's top. Below the speed a recipe
-asks for nothing collides, and the window says how fast it is. In a tick without enough FE it slows
-down five times as fast as it climbs. The batch waits meanwhile and loses nothing. With nothing
-to collide the beam coasts down and costs nothing.
+Every batch speeds up a particle, lets it in and ends in a collision. The window's gauge is its speed,
+with a mark where this recipe lets it in, and the figure beside it is the same speed. You hear it
+too: the hum gets higher and faster with the particle, then the insertion, then the collision, and it
+runs down when nothing is left to collide.
 
-So give it a buffer: a dip in the power costs you the climb.
+How fast a particle can be is up to the magnets, and they take a minute of full power to warm up to the
+ring's fastest. The first batch waits for them. After that a particle needs no time of its own: it speeds up
+over the first half of its batch. A very fast ring keeps its speed from batch to batch.
+
+In a tick without enough FE the magnets lose what five ticks gave them, and below the speed of the insertion
+nothing collides. The batch waits meanwhile and loses nothing. With nothing to collide everything
+slows down and costs nothing.
+
+So give it a buffer: a dip in the power costs you the warming up.
 
 ## Doors, power and upgrades
 

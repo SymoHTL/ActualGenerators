@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineSummary;
@@ -13,6 +14,8 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEnt
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.menu.FluxVaultMenu;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -102,6 +105,38 @@ public final class MachineSummaryTests {
             helper.assertValueEqual(asked[0], single + plans.size(), "machines asked, the standing ones with them");
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " things are said of machines that can not have them: " + wrong);
         }).thenSucceed();
+    }
+
+    /** A collider tells its particle's speed where every other machine tells its progress, at rest as well as on its way. */
+    @GameTest(template = FIELD, timeoutTicks = 400)
+    public static void aLookAtAColliderTellsItsParticlesSpeedAndNoProgress(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, 1, true))
+                .thenExecuteAfter(3, () -> {
+                    assertTellsTheSpeed(helper, NewMachineTests.ring(helper, controller), 0, "a ring at rest");
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("lead_ingot"), 1);
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("nickel_ingot"), 1);
+                })
+                .thenExecuteFor(100, () -> NewMachineTests.power(helper, controller))
+                .thenExecute(() -> {
+                    ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
+                    int now = ring.particle().now();
+                    helper.assertTrue(now > 100 && now < 667 && ring.progressFraction() > 0, "the rig: under way at " + now);
+                    assertTellsTheSpeed(helper, ring, now, "a ring under way");
+                })
+                .thenSucceed();
+    }
+
+    private static void assertTellsTheSpeed(GameTestHelper helper, ParticleColliderBlockEntity ring, int speed, String what) {
+        CompoundTag told = new CompoundTag();
+        MachineSummary.tell(told, ring);
+        List<MachineSummary.Line> lines = MachineSummary.lines(told);
+        List<MachineSummary.Line> speeds = lines.stream().filter(line -> line.bar() == MachineSummary.Bar.SPEED).toList();
+        helper.assertTrue(speeds.size() == 1 && speeds.getFirst().percent() == Math.round(speed / 10.0)
+                && speeds.getFirst().text().equals(new BeamSpeed(speed, 0, false).speedLine()), what + " at " + speed + " tells of its speed " + speeds);
+        helper.assertTrue(lines.stream().noneMatch(line -> line.bar() == MachineSummary.Bar.PROGRESS), what + " tells of a progress beside it: " + lines);
     }
 
     private static void compare(String name, MachineBlockEntity machine, Player player, List<String> wrong) {

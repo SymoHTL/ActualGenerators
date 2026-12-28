@@ -57,7 +57,7 @@ public enum Halt {
     NO_ORE,
     /** A Drilling Rig whose input hatches hold none of what the drill is washed with. */
     NO_MUD,
-    /** What is in the collider wants a faster beam than its ring can give; the number is that beam's. */
+    /** What is in the collider wants a faster particle than its ring can give; the number is that beam's, in TeV. */
     RING_TOO_SMALL,
     /** A machine that works an area is still going through it, a slice a tick. */
     LOOKING,
@@ -114,6 +114,6 @@ public enum Halt {
 
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
     public MutableComponent line(int number) {
-        return Component.translatable(key(), Numbers.sent(number));
+        return Component.translatable(key(), this == RING_TOO_SMALL ? BeamSpeed.textOf(number) : Numbers.sent(number));
     }
 }

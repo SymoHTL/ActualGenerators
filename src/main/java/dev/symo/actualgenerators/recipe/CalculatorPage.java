@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.recipe;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
@@ -199,9 +200,9 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         }
         chooser(calculator, choice, buttons, slots, lines);
         if (!plan.runs(choice)) {
-            lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD,
-                    Component.translatable(plan.hasBeam() ? "jei.actualgenerators.calculator.needs_beam"
-                            : "jei.actualgenerators.calculator.needs_heat", Numbers.grouped(choice.heat()))));
+            lines.add(PadWindowText.line(new Box("why not", RIGHT, 42, RIGHT_WIDTH, 9), Tone.BAD, plan.hasBeam()
+                    ? Component.translatable("jei.actualgenerators.calculator.needs_beam", BeamSpeed.textOf(choice.heat()))
+                    : Component.translatable("jei.actualgenerators.calculator.needs_heat", Numbers.grouped(choice.heat()))));
             return;
         }
         Figures figures = plan.figures(choice);

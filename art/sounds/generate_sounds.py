@@ -5,6 +5,9 @@
     py -3 art/sounds/generate_sounds.py --page <file>   writes one page to listen to them on
     py -3 art/sounds/generate_sounds.py --selftest      proves each check red on a clip made wrong
 
+Needs ffmpeg with libvorbis. Every sample is worked out here with the pieces of
+generate_sound_candidates.py, which made the first clips; nothing is taken from a
+recording, another mod or the game.
 
 Two sorts of clip. A LOOP is what a working machine sounds like: the client plays it round and round
 for as long as it hears that the machine works, so its end has to run into its start. It is worked
@@ -113,21 +116,48 @@ def crusher_work():
     return steady(out, lambda x: room(x, 1.3, 0.3))
 
 
+def passes(samples, many, least, sharp):
+    """Louder once every time the particle comes by, a whole number of times in the clip: a swell and never a knock."""
+    count = len(samples)
+    return [value * (least + (1 - least) * (0.5 - 0.5 * math.cos(TAU * many * index / count)) ** sharp)
+            for index, value in enumerate(samples)]
+
+
 def collider_beam():
-    out = silence(2.4)
-    for ratio, gain in ((1, 0.45), (1.006, 0.45), (1.5, 0.18), (2.01, 0.12)):
-        wrap(out, held(2.4, 300 * ratio, wobble=0.0006, wobble_waves=12), 0, gain)
-    return steady(out, lambda x: room(x, 1.9, 0.4))
+    """Working note."""
+    chord = silence(2.4)
+    for ratio, gain in ((1, 0.8), (1.006, 0.2), (1.5, 0.22), (2.01, 0.16)):
+        wrap(chord, held(2.4, 150 * ratio, wobble=0.0006, wobble_waves=12), 0, gain)
+    out = wrap(silence(2.4), passes(chord, 10, 0.22, 1.6), 0, 0.8)
+    wrap(out, passes(steady(hiss(2.4, 201), lambda x: low(band(x, 520, 1.1), 900)), 10, 0.0, 3.0), 0, 0.55)
+    return steady(out, lambda x: room(x, 1.9, 0.3))
+
+
+def swept(seconds, seed, hertz):
+    """Air that rushes by: noise through a band that moves, hertz a function of the time."""
+    air = noise(seconds, seed)
+    return high(low(low(air, hertz), hertz), lambda t: hertz(t) * 0.45)
+
+
+def collider_insert():
+    """The particle is let in: it rushes up from behind for a third of a second, and the magnets close on it."""
+    out = silence(0.95)
+    rush = swept(0.36, 301, lambda t: 240 + 1500 * (t / 0.36) ** 2)
+    add(out, shaped(rush, lambda t: (t / 0.36) ** 2.2 * min(1.0, (0.36 - t) / 0.012)), 0, 7.5)
+    add(out, warm(tone(0.5, lambda t: 62 + 75 * math.exp(-t * 28), decay=0.11, attack=0.002), 2.4), 0.345, 1.0)
+    add(out, low(struck(0.45, 148, ((1, 0.8, 0.1), (1.62, 0.4, 0.06), (2.7, 0.2, 0.035)), 302, 0.9), 1500), 0.345, 0.75)
+    return faded(room(warm(out, 1.7), 1.6, 0.26), 0.02, 0.3)
 
 
 def collider_strike():
-    """The beams meet as a discharge: a snap, a quarter second of arc, the boom behind."""
+    """Working note."""
     out = silence(1.0)
-    add(out, high(noise(0.03, 171, 0.004, 0.0002), 700), 0, 1.0)
-    arc = low(high(noise(0.28, 172), 500), 3000)
-    add(out, shaped(arc, lambda t: abs(math.sin(math.pi * 90 * t)) ** 3 * max(0.0, 1 - t / 0.27)), 0.004, 1.1)
-    add(out, warm(tone(0.8, lambda t: 38 + 60 * math.exp(-t * 9), decay=0.2, attack=0.012), 2.0), 0.01, 0.9)
-    return faded(room(out, 1.8, 0.3), 0.001, 0.4)
+    add(out, high(noise(0.035, 171, 0.006, 0.0002), 600), 0, 1.4)
+    arc = low(high(noise(0.36, 172), 420), 3400)
+    add(out, shaped(arc, lambda t: abs(math.sin(math.pi * 84 * t)) ** 2.4 * max(0.0, 1 - t / 0.35) ** 1.2), 0.004, 1.3)
+    add(out, warm(tone(0.95, lambda t: 40 + 85 * math.exp(-t * 11), decay=0.3, attack=0.004), 3.2), 0.004, 1.25)
+    add(out, low(noise(0.7, 173, 0.16, 0.004), 320), 0.01, 1.5)
+    return faded(room(warm(out, 1.3), 2.0, 0.3), 0.001, 0.45)
 
 
 def arcs(seconds, many, seed, longest):
@@ -295,6 +325,7 @@ CLIPS = {
     "rig_work": (LOOP, rig_work, "Drilling Rig"),
     "rig_clank": (STRIKE, rig_clank, "Drilling Rig, another pipe goes down"),
     "collider_beam": (LOOP, collider_beam, "Particle Collider's beam (higher the faster it is)"),
+    "collider_insert": (STRIKE, collider_insert, "Particle Collider, the particle is let in"),
     "collider_strike": (STRIKE, collider_strike, "Particle Collider, a collision"),
     "tesla_work": (LOOP, tesla_work, "Tesla Array (deeper the larger)"),
     "plant_bubble": (LOOP, plant_bubble, "Refinery, Chemical Reactor"),

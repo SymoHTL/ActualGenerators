@@ -2,9 +2,11 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.machine.HeardMachines;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -70,6 +72,7 @@ public final class SoundTests {
     private static final String PLATFORM = "platform";
     private static final String ARENA = "arena";
     private static final String FIELD = "field";
+    private static final String RING = "ring";
     private static final BlockPos MACHINE = new BlockPos(1, 1, 1);
     private static final BlockPos OTHER = new BlockPos(3, 1, 3);
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
@@ -83,7 +86,7 @@ public final class SoundTests {
     /**
      * Every sound registered has its entry in {@code sounds.json}, one clip that is there and in
      * one channel (the game places no other in the world), and a subtitle in every shipped
-     * language; and there is no entry and no clip that nothing plays.
+     * language, and fades out over the distance it is sent; and there is no entry and no clip that nothing plays.
      */
     @GameTest(template = PLATFORM)
     public static void everySoundHasItsClipAndItsSubtitle(GameTestHelper helper) {
@@ -108,6 +111,12 @@ public final class SoundTests {
                 wrong.add(id + " has no clip " + clip + ".ogg");
             } else if (channels(bytes(ASSETS + "sounds/" + clip + ".ogg")) != 1) {
                 wrong.add(id + " is not in one channel");
+            }
+            // What the server sends to so many blocks is faded out by the client over as many, or it ends at a wall.
+            int faded = sounds.get(0).isJsonObject() && sounds.get(0).getAsJsonObject().has("attenuation_distance")
+                    ? sounds.get(0).getAsJsonObject().get("attenuation_distance").getAsInt() : 16;
+            if (faded != ModSounds.reach(holder.get())) {
+                wrong.add(id + " is sent over " + ModSounds.reach(holder.get()) + " blocks and fades out over " + faded);
             }
             String subtitle = entry.has("subtitle") ? entry.get("subtitle").getAsString() : "";
             for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
@@ -382,6 +391,184 @@ public final class SoundTests {
                     helper.getLevel().explode(null, blast.x, blast.y, blast.z, 0.5F, Level.ExplosionInteraction.NONE);
                     ear.close();
                     helper.assertValueEqual(ear.count(controller, ModSounds.CHAMBER_CRACK.getId()), 1, "cracks of two explosions at once");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * Two batches in a ring whose magnets are warm, and nothing after them: letting a particle in and a collision
+     * have a sound each, and the hum follows the speed in the machine. Each batch is heard to let its particle in
+     * once, on the tick the gauge has the speed, and to collide once, when it is through, half its time later. The
+     * hum drops when a new particle starts and rises with it, and once nothing is left it falls to its lowest and
+     * stops: a handful of beats, not one a tick. One Speed Upgrade is in it, so that a batch is no whole number of
+     * beats and a new particle would else be heard up to two seconds late.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1600)
+    public static void aRingIsHeardToSpeedUpToLetInToCollideAndToSlowDown(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        ResourceLocation letIn = ModSounds.COLLIDER_INSERT.getId();
+        ResourceLocation collision = ModSounds.COLLIDER_STRIKE.getId();
+        ResourceLocation hum = ModSounds.COLLIDER_BEAM.getId();
+        int coast = ServerConfig.COLLIDER_CLIMB_TICKS.get() / ServerConfig.COLLIDER_FALL_FACTOR.get();
+        List<Long> reached = new ArrayList<>();
+        boolean[] collided = {false};
+        int[] longest = {0};
+        Ear ear = new Ear(helper);
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, 1, true))
+                .thenExecuteAfter(2, () -> {
+                    NewMachineTests.ring(helper, controller).upgradeInventory().setStackInSlot(UpgradeType.SPEED.ordinal(),
+                            new ItemStack(ModItems.SPEED_UPGRADE.get()));
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("lead_ingot"), 2);
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("nickel_ingot"), 2);
+                })
+                .thenWaitUntil(() -> {
+                    NewMachineTests.power(helper, controller);
+                    longest[0] = Math.max(longest[0], NewMachineTests.ring(helper, controller).duration());
+                    boolean now = NewMachineTests.ring(helper, controller).particle().collides();
+                    if (now && !collided[0]) {
+                        reached.add(helper.getLevel().getGameTime());
+                    }
+                    collided[0] = now;
+                    helper.assertValueEqual(ear.count(controller, collision), 2, "collisions heard of two batches");
+                })
+                .thenExecuteAfter(coast + 3 * WorkSound.BEAT_TICKS, () -> {
+                    ear.close();
+                    List<Heard> strikes = besideTheHum(ear, controller);
+                    helper.assertValueEqual(strikes.stream().map(Heard::sound).toList(), List.of(letIn, collision, letIn, collision),
+                            "what is heard beside the hum");
+                    helper.assertValueEqual(reached.size(), 2, "particles let in by the gauge");
+                    for (int batch = 0; batch < 2; batch++) {
+                        Heard in = strikes.get(2 * batch);
+                        Heard out = strikes.get(2 * batch + 1);
+                        helper.assertTrue(Math.abs(in.at() - reached.get(batch)) <= 1, "it is heard at " + in.at()
+                                + " and the gauge has the speed at " + reached.get(batch));
+                        helper.assertTrue(out.at() - in.at() >= 5 * WorkSound.STRIKE_TICKS, "the collision comes "
+                                + (out.at() - in.at()) + " ticks after the insertion");
+                        helper.assertTrue(in.volume() == 1 && out.volume() == 1, "both at full volume");
+                    }
+                    long between = strikes.get(2).at() - strikes.get(1).at();
+                    long after = strikes.get(3).at() - strikes.get(2).at();
+                    helper.assertTrue(Math.abs(between - after) <= after / 10, "half a batch speeds up and half collides: " + between
+                            + " ticks and " + after);
+                    List<Heard> hums = ear.of(controller, hum);
+                    helper.assertTrue(hums.stream().allMatch(one -> one.volume() <= 0.5F), "the hum leaves room for both");
+                    List<Heard> ride = during(hums, strikes.get(1).at(), strikes.get(2).at());
+                    List<Heard> before = during(hums, strikes.get(0).at(), strikes.get(1).at());
+                    helper.assertTrue(ride.size() >= 3 && !before.isEmpty(), "beats of the second ride: " + ride);
+                    helper.assertTrue(longest[0] % WorkSound.BEAT_TICKS != 0, "the rig: a batch of " + longest[0] + " ticks");
+                    long late = ride.getFirst().at() - strikes.get(1).at();
+                    helper.assertTrue(late <= 1, "a new particle is heard at once, and not " + late + " ticks after the last collision");
+                    helper.assertTrue(ride.getFirst().pitch() < before.getLast().pitch() - 0.5F, "and it starts low: "
+                            + ride.getFirst() + " after " + before.getLast());
+                    ordered(helper, ride, true);
+                    List<Heard> end = during(hums, strikes.get(3).at(), Long.MAX_VALUE);
+                    helper.assertTrue(end.size() >= 4 && end.size() <= coast / WorkSound.BEAT_TICKS + 1, "beats while it slows down over "
+                            + coast + " ticks: " + end);
+                    ordered(helper, end, false);
+                    near(helper, end.getLast().pitch(), ParticleColliderBlockEntity.SLOWEST_PITCH, "the last of it");
+                })
+                .thenSucceed();
+    }
+
+    /** What a ring is heard to do beside its hum, once it stands. */
+    private static List<Heard> besideTheHum(Ear ear, BlockPos ring) {
+        return ear.at(ring).stream().filter(one -> !one.sound().equals(ModSounds.COLLIDER_BEAM.getId())
+                && !one.sound().equals(ModSounds.MULTIBLOCK_FORMS.getId())).toList();
+    }
+
+    private static List<Heard> during(List<Heard> heard, long after, long until) {
+        return heard.stream().filter(one -> one.at() > after && one.at() <= until).toList();
+    }
+
+    /** Each higher than the one before it, or each lower; the last may stand where the one before it does. */
+    private static void ordered(GameTestHelper helper, List<Heard> beats, boolean rising) {
+        for (int beat = 1; beat < beats.size(); beat++) {
+            float step = beats.get(beat).pitch() - beats.get(beat - 1).pitch();
+            helper.assertTrue((rising ? step > 0 : step < 0) || beat == beats.size() - 1 && step == 0,
+                    (rising ? "each higher" : "each lower") + " than the last: " + beats);
+        }
+    }
+
+    /**
+     * Batches too short for a ride of their own: the first particle is heard to be let in, and to collide as soon as its batch is
+     * through, though that is less than a second later; the ones after it come at full speed and only their collisions are heard,
+     * none less than a second after the last.
+     */
+    @GameTest(template = RING, timeoutTicks = 1200)
+    public static void aRingOfShortBatchesKeepsItsSpeedAndItsStrikesASecondApart(GameTestHelper helper) {
+        int stop = 2;
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.COLLIDING, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, ChemicalRecipe.Kind.COLLIDING, stop);
+        int[] longest = {0};
+        List<String> slower = new ArrayList<>();
+        Ear ear = new Ear(helper);
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, stop, true))
+                .thenExecuteAfter(2, () -> {
+                    ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
+                    ring.upgradeInventory().setStackInSlot(UpgradeType.SPEED.ordinal(),
+                            new ItemStack(ModItems.SPEED_UPGRADE.get(), ring.maxUpgrades(UpgradeType.SPEED)));
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("lead_ingot"), 128);
+                    NewMachineTests.put(helper, hatches.itemIn(), NewMachineTests.item("nickel_ingot"), 128);
+                })
+                .thenWaitUntil(() -> {
+                    NewMachineTests.power(helper, controller);
+                    ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
+                    longest[0] = Math.max(longest[0], ring.duration());
+                    if (ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()) > 0 && ring.particle().now() < 660) {
+                        slower.add(ring.particle().toString());
+                    }
+                    helper.assertTrue(ear.count(controller, ModSounds.COLLIDER_STRIKE.getId()) >= 6, "it collides");
+                })
+                .thenExecute(() -> {
+                    ear.close();
+                    helper.assertTrue(longest[0] > 0 && longest[0] < ParticleColliderBlockEntity.RIDE_TICKS, "the rig: a batch of "
+                            + longest[0] + " ticks");
+                    helper.assertTrue(slower.isEmpty(), "at full speed from batch to batch, and not " + slower);
+                    helper.assertValueEqual(ear.count(controller, ModSounds.COLLIDER_INSERT.getId()), 1, "insertions heard");
+                    List<Heard> strikes = besideTheHum(ear, controller);
+                    long first = strikes.get(1).at() - strikes.get(0).at();
+                    helper.assertTrue(first < WorkSound.STRIKE_TICKS, "the first collision is heard " + first
+                            + " ticks after the insertion, which is what was left of its batch of " + longest[0]);
+                    for (int strike = 2; strike < strikes.size(); strike++) {
+                        helper.assertTrue(strikes.get(strike).at() - strikes.get(strike - 1).at() >= WorkSound.STRIKE_TICKS,
+                                "a second between two: " + strikes);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    /** With a beam that never slows down (config {@code fallFactor} 0) a ring that rests is silent, and not heard for good. */
+    @GameTest(template = FIELD, timeoutTicks = 100, batch = "beam_that_never_falls")
+    public static void aRingAtRestIsHeardOnlyWhileItSlowsDown(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.plantController(CORNER, ChemicalRecipe.Kind.COLLIDING, 1);
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, ChemicalRecipe.Kind.COLLIDING, 1, true))
+                .thenExecuteAfter(2, () -> {
+                    ParticleColliderBlockEntity ring = NewMachineTests.ring(helper, controller);
+                    long now = helper.getLevel().getGameTime();
+                    NewMachineTests.load(helper, controller, tag -> {
+                        tag.putInt("Beam", 600);
+                        tag.putDouble("Speed", 0.5);
+                        tag.putLong("DrivenAt", now - 1);
+                    });
+                    helper.assertTrue(ring.isFormed() && ring.particle().now() > 0, "the rig: a particle is on its way in a ring at rest, " + ring.particle());
+                    int falls = ServerConfig.COLLIDER_FALL_FACTOR.get();
+                    List<Integer> beats = new ArrayList<>();
+                    try {
+                        for (int factor : new int[] {0, falls}) {
+                            ServerConfig.COLLIDER_FALL_FACTOR.set(factor);
+                            Ear ear = new Ear(helper);
+                            ring.serverTick(helper.getLevel(), ring.getBlockPos(), ring.getBlockState());
+                            ear.close();
+                            beats.add(ear.count(controller, ModSounds.COLLIDER_BEAM.getId()));
+                        }
+                    } finally {
+                        ServerConfig.COLLIDER_FALL_FACTOR.set(falls);
+                    }
+                    helper.assertValueEqual(beats, List.of(0, 1), "beats of a ring at rest whose beam never slows down, and of one whose beam does");
                 })
                 .thenSucceed();
     }

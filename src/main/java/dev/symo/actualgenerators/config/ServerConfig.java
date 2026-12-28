@@ -749,7 +749,7 @@ public final class ServerConfig {
                 "sooner by the same ratio, so a collision costs the same on any ring.");
         COLLIDER_ENERGY_TIER = BUILDER.defineInRange("energyTier", 5, 1, 5);
 
-        BUILDER.comment("The fastest beam of the small, the middle and the large ring, in TeV:");
+        BUILDER.comment("The fastest beam of the small, the middle and the large ring, in TeV; the game shows n TeV as n/(n+1) of the speed of light:");
         COLLIDER_BEAM_TOPS = BUILDER.<Number>defineList("topBeam",
                 dev.symo.actualgenerators.processing.ParticleColliderBlockEntity.shippedTops(), entry -> entry instanceof Number number && number.intValue() > 0);
 
