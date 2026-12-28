@@ -256,9 +256,9 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         } else {
             streams(choice, figures, true, 125, slots, lines);
             if (choice.share() < 1) {
-                // Right of the one ore: how much of what a rig brings up it is, at the most.
-                for (int line = 1; line <= 2; line++) {
-                    lines.add(PadWindowText.line(new Box("share " + line, RIGHT + 31, 117 + line * 9, RIGHT_WIDTH - 31, 9), Tone.MUTED,
+                // Right of the one ore: how much of what a rig brings up it is, at the most, before a map adds to it.
+                for (int line = 1; line <= 3; line++) {
+                    lines.add(PadWindowText.line(new Box("share " + line, RIGHT + 30, 117 + line * 9, RIGHT_WIDTH - 30, 9), Tone.MUTED,
                             Component.translatable("jei.actualgenerators.calculator.note.share." + line, Numbers.grouped(Math.round(choice.share() * 100)))));
                 }
             }

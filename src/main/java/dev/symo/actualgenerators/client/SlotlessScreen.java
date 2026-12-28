@@ -6,6 +6,7 @@ import net.minecraft.client.gui.components.EditBox;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.network.chat.Component;
@@ -107,6 +108,13 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         return mouse.drag(getFocused(), mouseX, mouseY, button) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener next) {
+        if (HeldMouse.isNew(this, next)) {
+            super.setFocused(next);
+        }
     }
 
     @Override

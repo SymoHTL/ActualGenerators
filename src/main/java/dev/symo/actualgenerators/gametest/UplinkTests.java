@@ -13,15 +13,20 @@ import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.stats.Subject;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -151,6 +156,65 @@ public final class UplinkTests {
                             "FE the injector gave, on a network that is " + whose);
                 }))
                 .thenSucceed();
+    }
+
+    /**
+     * A visitor on a Public network can not take somebody else's injector to a network of theirs, where their Uplink would drink it
+     * up: not by a row of the picker, a new network, Leave, nor the injector's own window, and neither window offers it. Whoever
+     * placed it can, whoever was let in can, and so can an operator.
+     */
+    @GameTest(template = ARENA)
+    public static void aVisitorTakesNobodysInjectorToTheirOwnNetwork(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        UUID open = network(helper, owner);
+        helper.assertTrue(manager(helper).share(open, owner, Sharing.PUBLIC), "the rig: the network is Public");
+        record Case(String who, boolean moves) {
+        }
+        for (Case each : List.of(new Case("a visitor", false), new Case("a visitor who placed it", true), new Case("a member", true),
+                new Case("an operator", true), new Case("a visitor, once more", false))) {
+            ServerPlayer player = testPlayer(helper, "ag-comer", each.who().equals("an operator") ? 4 : 0);
+            EnergyInjectorBlockEntity injector = injectorAt(helper, INJECTOR);
+            injector.setPlacer(each.who().endsWith("placed it") ? player.getUUID() : owner.getUUID());
+            player.setPos(helper.absoluteVec(INJECTOR.getCenter().add(0, 1, 0)));
+            UUID theirs = network(helper, player);
+            if (each.who().equals("a member")) {
+                invite(helper, open, owner, player);
+            }
+            LinkedPlace place = new LinkedPlace(injector.getBlockPos(), null);
+            List<Runnable> ways = List.of(
+                    () -> {
+                        NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
+                        picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE
+                                + picker.choices().stream().map(LinkNetworkManager.Summary::id).toList().indexOf(theirs)));
+                    },
+                    () -> LogicPadTests.picker(helper, player).create(player, "Taken"),
+                    () -> LogicPadTests.picker(helper, player).clickMenuButton(player, NetworkPickerMenu.BUTTON_LEAVE),
+                    () -> {
+                        LogicPadTests.rightClick(helper, player, INJECTOR, false);
+                        EnergyInjectorMenu window = (EnergyInjectorMenu) player.containerMenu;
+                        helper.assertValueEqual(window.canLeave(), each.moves(), each.who() + ": the injector's window offers to take it off");
+                        helper.assertValueEqual(window.asksTwice(EnergyInjectorMenu.BUTTON_NETWORK_LEAVE), each.moves(), each.who() + ": and asks whether to");
+                        helper.assertValueEqual(window.networkTooltip().contains(WindowAnswer.NOT_YOURS.whole().withStyle(ChatFormatting.GRAY)), !each.moves(),
+                                each.who() + ": the button says why it cannot be moved");
+                        window.clickMenuButton(player, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
+                    });
+            for (int way = 0; way < ways.size(); way++) {
+                manager(helper).joinInjector(injector, open);
+                int networks = manager(helper).summaries(player).size();
+                NetworkPickerMenu.open(player, helper.getLevel(), place);
+                NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
+                helper.assertValueEqual(picker.canLeave(), each.moves(), each.who() + ": the picker has a Leave button");
+                ways.get(way).run();
+                helper.assertValueEqual(!open.equals(injector.networkId()), each.moves(), each.who() + ", way " + (way + 1) + ": the injector is off the network");
+                if (!each.moves()) {
+                    helper.assertTrue(way > 1 || picker.answer() == WindowAnswer.NOT_YOURS, each.who() + ", way " + (way + 1) + ": told " + picker.answer());
+                    helper.assertValueEqual(manager(helper).summaries(player).size(), networks, each.who() + ", way " + (way + 1) + ": networks there are");
+                }
+                player.closeContainer();
+            }
+            manager(helper).removeMember(open, owner, player.getUUID());
+        }
+        helper.succeed();
     }
 
     /** A network its owner opened to their team is a team mate's to charge from, as long as they are in it. */

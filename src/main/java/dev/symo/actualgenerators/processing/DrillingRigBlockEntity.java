@@ -157,7 +157,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         ChunkPos chunk = chunkBelow();
         RecipeManager recipes = level.getRecipeManager();
         List<Integer> shares = ChunkOres.shares();
-        double bonus = ServerConfig.valueOr(ServerConfig.RIG_ORE_MAP_BONUS, 1.0);
+        double bonus = mapBonus();
         if (ores == null || oresOf != recipes || !chunk.equals(oresUnder) || !shares.equals(oresShared) || bonus != oresMapped) {
             ores = ChunkOres.mapped(ChunkOres.under(level, chunk), IntStream.range(0, MAPS).mapToObj(maps::getStackInSlot).toList(), bonus);
             order = ChunkOres.order(ores);
@@ -195,9 +195,19 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         /** Its ore comes up more often. */
         FOUND,
         /** Its ore is not under this chunk: it does nothing. */
-        NOT_BELOW;
+        NOT_BELOW,
+        /** The server's config gives a map no bonus: no map does anything. */
+        OFF;
 
         private static final MapState[] VALUES = values();
+
+        /** @param below the ores under a rig that stands; @param bonus what the config says a map adds */
+        public static MapState of(ItemStack map, List<ChunkOres.Ore> below, double bonus) {
+            if (bonus <= 0) {
+                return OFF;
+            }
+            return map.isEmpty() ? NONE : below.stream().anyMatch(ore -> ChunkOres.isOn(map, ore)) ? FOUND : NOT_BELOW;
+        }
 
         public static MapState byOrdinal(int ordinal) {
             return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
@@ -205,11 +215,11 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     }
 
     public MapState mapState(int slot) {
-        ItemStack map = maps.getStackInSlot(slot);
-        if (map.isEmpty() || !isFormed()) {
-            return MapState.NONE;
-        }
-        return oresBelow().stream().anyMatch(ore -> ChunkOres.isOn(map, ore)) ? MapState.FOUND : MapState.NOT_BELOW;
+        return isFormed() ? MapState.of(maps.getStackInSlot(slot), oresBelow(), mapBonus()) : MapState.NONE;
+    }
+
+    private static double mapBonus() {
+        return ServerConfig.valueOr(ServerConfig.RIG_ORE_MAP_BONUS, 1.0);
     }
 
     /** A map went in or out: the ores are weighed again before the next batch. */

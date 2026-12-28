@@ -101,11 +101,13 @@ public class DrillingRigMenu extends ChemicalPlantMenu {
 
     /** What a slot says when it is pointed at, under the map's own words or in place of them; null for nothing. */
     public @Nullable Component mapLine(Slot slot) {
-        if (!slot.hasItem()) {
+        MapState state = mapState(slot);
+        if (!slot.hasItem() && state != MapState.OFF) {
             return Component.translatable("gui.actualgenerators.rig.map");
         }
-        return switch (mapState(slot)) {
+        return switch (state) {
             case NONE -> null;
+            case OFF -> Component.translatable("gui.actualgenerators.rig.map.off").withStyle(ChatFormatting.GOLD);
             case FOUND -> Component.translatable("gui.actualgenerators.rig.map.found").withStyle(ChatFormatting.GREEN);
             case NOT_BELOW -> Component.translatable("gui.actualgenerators.rig.map.not_below").withStyle(ChatFormatting.RED);
         };

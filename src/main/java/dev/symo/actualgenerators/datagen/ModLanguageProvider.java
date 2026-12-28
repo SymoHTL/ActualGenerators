@@ -187,6 +187,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.rig.map", "Ore Map: more of its ore comes up, and it is not used up");
         add("gui.actualgenerators.rig.map.found", "Under this chunk: comes up more often");
         add("gui.actualgenerators.rig.map.not_below", "Not under this chunk");
+        add("gui.actualgenerators.rig.map.off", "Switched off in the server's config: does nothing");
         add("gui.actualgenerators.rig.ores", "Under this chunk");
         add("gui.actualgenerators.rig.now", "%s, coming up now");
         add("gui.actualgenerators.rig.more", "More ores: %s");
@@ -758,6 +759,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.sky.2", "open sky");
         add("jei.actualgenerators.calculator.note.share.1", "Up to %s%%");
         add("jei.actualgenerators.calculator.note.share.2", "of the ore");
+        add("jei.actualgenerators.calculator.note.share.3", "without map");
         add("jei.actualgenerators.calculator.a_minute", "%s a minute");
         add("jei.actualgenerators.calculator.set.hint", "Type a rate and get the smallest box that reaches it");
         add("jei.actualgenerators.calculator.tab.blocks.hint", "What it is built from");
@@ -814,6 +816,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("message.actualgenerators.break.gone", "Something else took it first");
         add("message.actualgenerators.network.too_many_empty", "Too many networks with nothing on them (%s). Delete some first.");
+        add("message.actualgenerators.network.injector_not_yours", "Only who placed this injector, or is on its network, can move it");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");
@@ -1582,6 +1585,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Click again to hand it to %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Only the new owner can give it back");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Too many empty networks");
+        add("gui.actualgenerators.picker.answer.not_yours", "Not yours to move");
         add("jade.actualgenerators.link.pad", "%s pad: %s");
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");
         add("jade.actualgenerators.link.channel", "  %s: %s %s");

@@ -68,6 +68,8 @@ list shows who is invited, each with a crown that hands them the network (you st
 pad and injector they placed comes off it with them, the ones in far-off chunks when those load.
 Breaking is never refused by the mod: that is a claim mod's job.
 
+On a Public network a visitor can link an Energy Injector of their own and take it off again, but nobody else's.
+
 Server operators (permission level 2) own every network, so nothing is stuck when an owner leaves
 for good.
 

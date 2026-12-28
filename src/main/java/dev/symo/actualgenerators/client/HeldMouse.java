@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.ScrollTrack;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,6 +31,14 @@ final class HeldMouse {
         double down(double mouseY) {
             return mouseY - top - box.y();
         }
+    }
+
+    /**
+     * Whether the keys go to another part of the window by this. The game gives them to whatever was clicked, after the click, and
+     * takes them from it first when it has them already: a box let go of the text the mouse had just taken hold of.
+     */
+    static boolean isNew(ContainerEventHandler window, @Nullable GuiEventListener next) {
+        return next != window.getFocused() || next != null && !next.isFocused();
     }
 
     /** A thin bar takes the click this wide. */

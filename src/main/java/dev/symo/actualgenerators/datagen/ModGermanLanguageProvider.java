@@ -1040,6 +1040,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Nochmal klicken: übergeben an %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Nur der neue Besitzer kann es zurückgeben");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Zu viele leere Netzwerke");
+        add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
         add("gui.actualgenerators.picker.members", "Eingeladen");
         add("gui.actualgenerators.picker.members.none", "Niemand eingeladen");
         add("gui.actualgenerators.picker.name", "Name");
@@ -1089,6 +1090,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Braucht Signal");
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
+        add("message.actualgenerators.network.injector_not_yours", "Diesen Injektor kann nur umhängen, wer ihn gesetzt hat oder in seinem Netzwerk ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele Netzwerke, in denen nichts ist (%s). Lösche erst welche.");
         add("gui.actualgenerators.side.blocked", "In der Struktur");
         add("gui.actualgenerators.side.bottom", "Unten");
@@ -1500,6 +1502,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.rig.map", "Erzkarte: mehr von ihrem Erz kommt hoch, und sie wird nicht verbraucht");
         add("gui.actualgenerators.rig.map.found", "Unter diesem Chunk: kommt öfter hoch");
         add("gui.actualgenerators.rig.map.not_below", "Nicht unter diesem Chunk");
+        add("gui.actualgenerators.rig.map.off", "In der Server-Config ausgeschaltet: bewirkt nichts");
         add("gui.actualgenerators.rig.ores", "Unter diesem Chunk");
         add("gui.actualgenerators.rig.now", "%s, kommt gerade hoch");
         add("gui.actualgenerators.rig.more", "Weitere Erze: %s");
@@ -1627,6 +1630,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.note.sky.2", "zum Himmel");
         add("jei.actualgenerators.calculator.note.share.1", "Bis zu %s%%");
         add("jei.actualgenerators.calculator.note.share.2", "des Erzes");
+        add("jei.actualgenerators.calculator.note.share.3", "ohne Karte");
         add("jei.actualgenerators.calculator.a_minute", "%s pro Minute");
         add("jei.actualgenerators.calculator.set.hint", "Rate eingeben, die kleinste Box dafür finden");
         add("jei.actualgenerators.calculator.tab.blocks.hint", "Woraus sie gebaut ist");

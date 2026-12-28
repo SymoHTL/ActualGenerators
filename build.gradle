@@ -1159,7 +1159,7 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
             }
             if (file.name in bases) {
                 seen++
-                def parts = ['mouse.drag(', 'mouse.release('] + (file.name == 'DialogScreen.java' ? [] : ['mouse.frame(', 'mouse.press('])
+                def parts = ['mouse.drag(', 'mouse.release(', 'if (HeldMouse.isNew(this, next)) {'] + (file.name == 'DialogScreen.java' ? [] : ['mouse.frame(', 'mouse.press('])
                 parts.findAll { !text.contains(it) }.each { offenders << "${file.name}: no ${it}), so a held mouse does nothing in these windows" }
                 if (text =~ /\bgetMillis\s*\(|\bnanoTime\s*\(|\bpose\s*\(|\bpartialTick\s*[*\/+-]/) {
                     offenders << "${file.name}: moves a window by the time, and it is to stand at once"

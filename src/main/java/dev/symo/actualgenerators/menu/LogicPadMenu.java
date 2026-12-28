@@ -1886,7 +1886,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
         if (id == BUTTON_NETWORK_LEAVE) {
             if (face.level() instanceof ServerLevel level) {
-                new LinkedPlace(padBlock.getBlockPos(), facing).leave(level);
+                new LinkedPlace(padBlock.getBlockPos(), facing).leave(level, player);
             }
             return true;
         }

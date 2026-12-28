@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,13 +50,32 @@ public record LinkedPlace(BlockPos pos, @Nullable Direction face) {
         return player.canInteractWithBlock(pos, 4.0) && (level.isClientSide || pad(level) != null || injector(level) != null);
     }
 
-    /** Puts it on a network at a player's word, and lets it be heard. */
+    /**
+     * Whether it is not this player's to move ({@link LinkNetworkManager#mayMove}); they are told so. A pad is everybody's who may
+     * use its network.
+     */
+    public boolean refuses(ServerLevel level, Player by) {
+        EnergyInjectorBlockEntity injector = injector(level);
+        if (injector == null || LinkNetworkManager.get(level.getServer()).mayMove(injector, by)) {
+            return false;
+        }
+        WindowAnswer.tell(by, WindowAnswer.NOT_YOURS);
+        return true;
+    }
+
+    /** Puts it on a network at a player's word, and lets it be heard. Nothing happens where it {@link #refuses} them. */
     public void join(ServerLevel level, UUID network, Player by) {
+        if (refuses(level, by)) {
+            return;
+        }
         change(level, (manager, pad) -> manager.join(pad, network, by), (manager, injector) -> manager.joinInjector(injector, network, by));
     }
 
-    /** Takes it off its network, and lets that be heard. */
-    public void leave(ServerLevel level) {
+    /** Takes it off its network at a player's word, and lets that be heard. Nothing happens where it {@link #refuses} them. */
+    public void leave(ServerLevel level, Player by) {
+        if (refuses(level, by)) {
+            return;
+        }
         change(level, LinkNetworkManager::leave, LinkNetworkManager::leaveInjector);
     }
 

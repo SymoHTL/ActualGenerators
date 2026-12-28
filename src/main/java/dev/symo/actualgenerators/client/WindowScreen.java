@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.menu.MachineLayout;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -47,6 +48,13 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
     @Override
     protected final boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int button) {
         return (pressed & 1 << button) != 0 && !isOverOwn(mouseX, mouseY) && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, button);
+    }
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener next) {
+        if (HeldMouse.isNew(this, next)) {
+            super.setFocused(next);
+        }
     }
 
     @Override

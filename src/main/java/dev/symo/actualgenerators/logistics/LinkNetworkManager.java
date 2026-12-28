@@ -698,6 +698,15 @@ public class LinkNetworkManager extends SavedData {
         return owns(network, player) || isLetIn(network, player.getUUID());
     }
 
+    /**
+     * Whether this player may take an injector off its network or to another one. What it holds charges the tools of whoever's
+     * network it is on ({@link #injectorsFor}), so a visitor on a Public network moves the ones they placed and no other.
+     */
+    public boolean mayMove(EnergyInjectorBlockEntity injector, Player player) {
+        Network network = of(injector.networkId());
+        return network == null || knows(network, player) || player.getUUID().equals(injector.placer());
+    }
+
     /** The owner let this player in, by name or with their team. */
     private static boolean isLetIn(Network network, UUID player) {
         return network.members.containsKey(player) || network.sharing == Sharing.TEAM && Teams.together(network.owner, player);
@@ -706,7 +715,7 @@ public class LinkNetworkManager extends SavedData {
     /**
      * The injectors that charge what this player holds: there, in the player's own dimension, on a network the player made or
      * was let into, and with the player standing where a pad of that network would be in reach. The networks the player made
-     * come first. Not one that is Public, nor one nobody made, nor an operator's say over all of them: that would be
+     * come first. Not somebody else's Public one, nor one nobody made, nor an operator's say over all of them: that would be
      * somebody else's power. A network without a pad has no middle, so there the reach is measured from the injector.
      *
      * <p>A walk over the networks, for whoever asks once a second and not once a tick.

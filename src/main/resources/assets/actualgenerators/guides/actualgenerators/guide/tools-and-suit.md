@@ -137,7 +137,7 @@ Focus and Wide Field do not go together, and none goes in twice.
 
 The **Uplink** works by itself while you hold the tool in either hand. Stand as near to a network's pads as another pad could be: 16
 blocks from the middle of them, twice as far with each Range Upgrade in its [Energy Injector](injector-and-tool.md). It has to be a
-network that is yours or that you are a member of, and in the same dimension. A Public one gives nothing. The tool charges as fast as its crystal
+network that is yours or that you are a member of, and in the same dimension. Somebody else's Public one gives nothing. The tool charges as fast as its crystal
 takes it, and an injector keeps the last tenth for its pads. The tool's window says how it goes.
 
 Each module says on itself what it fits. Hold Shift over a tool or a piece of the suit and it shows the modules it takes; point at a

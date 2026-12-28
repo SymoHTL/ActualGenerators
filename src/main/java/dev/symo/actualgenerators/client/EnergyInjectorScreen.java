@@ -114,7 +114,7 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
 
     /** Whether a right click on the network button asked a moment ago, and the next one takes the injector off. */
     private boolean isLeaving() {
-        return menu.isLinked() && Chrome.isArmed(asked, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
+        return menu.canLeave() && Chrome.isArmed(asked, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
     }
 
     @Override
@@ -139,7 +139,7 @@ public class EnergyInjectorScreen extends MachineScreen<EnergyInjectorMenu> {
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, InjectorWindowText.NETWORK)) {
             if (button == 0) {
                 Chrome.press(minecraft, menu.containerId, EnergyInjectorMenu.BUTTON_NETWORK_PICK);
-            } else if (menu.isLinked() && !Chrome.onlyAsks(minecraft, asked, menu, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE)) {
+            } else if (menu.canLeave() && !Chrome.onlyAsks(minecraft, asked, menu, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE)) {
                 Chrome.press(minecraft, menu.containerId, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
             }
             return true;

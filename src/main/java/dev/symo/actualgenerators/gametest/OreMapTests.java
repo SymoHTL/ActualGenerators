@@ -178,6 +178,11 @@ public final class OreMapTests {
         weighs(helper, "a map of an ore that is not there", ores, List.of(absent, blank, ItemStack.EMPTY), 1, 10, 5, 3, 2);
         weighs(helper, "a map at half the bonus", ores, List.of(last), 0.5, 10, 5, 3, 3);
         weighs(helper, "a map without a bonus", ores, List.of(last), 0, 10, 5, 3, 2);
+        for (ItemStack map : List.of(last, absent, blank, ItemStack.EMPTY)) {
+            helper.assertValueEqual(MapState.of(map, ores, 0), MapState.OFF, "what " + map + " does without a bonus");
+        }
+        helper.assertValueEqual(List.of(MapState.of(last, ores, 0.5), MapState.of(absent, ores, 0.5), MapState.of(blank, ores, 0.5), MapState.of(ItemStack.EMPTY, ores, 0.5)),
+                List.of(MapState.FOUND, MapState.NOT_BELOW, MapState.NOT_BELOW, MapState.NONE), "what the same four do with one");
         helper.assertValueEqual(ServerConfig.RIG_ORE_MAP_BONUS.getDefault(), 1.0, "what a map adds, in its ore's own share");
         // The most the config lets a pack ask for: still an order, and every ore still in it.
         List<ChunkOres.Ore> most = ChunkOres.mapped(ores, List.of(last, last, last), 100);
@@ -240,6 +245,31 @@ public final class OreMapTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(held(helper), expected, "what a whole turn of " + turns[0] + " lots brought up");
                     helper.assertValueEqual(maps(helper), 3, "maps still in the rig, none of them used up");
+                })
+                .thenSucceed();
+    }
+
+    /** A server that gives maps no bonus has a window that says so of every slot, with a map in it and without, and no share moves. */
+    @GameTest(template = FIELD, timeoutTicks = 200, batch = "ore_map_bonus")
+    public static void whereMapsAreSwitchedOffTheWindowSaysSo(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> NewMachineTests.build(helper, CORNER, DRILLING, MIN_STOP, true))
+                .thenExecuteAfter(3, () -> {
+                    double before = ServerConfig.RIG_ORE_MAP_BONUS.get();
+                    ServerConfig.RIG_ORE_MAP_BONUS.set(0.0);
+                    ServerConfig.invalidate();
+                    try {
+                        DrillingRigMenu menu = putIn(helper, OreMapItem.of(item(rig(helper).oresBelow().getLast())));
+                        helper.assertTrue(menu.slots.get(0).hasItem() && !menu.slots.get(1).hasItem(), "the rig: one map in it");
+                        for (int slot = 0; slot < DrillingRigBlockEntity.MAPS; slot++) {
+                            helper.assertValueEqual(english(menu.mapLine(menu.slots.get(slot))), "Switched off in the server's config: does nothing", "what slot " + slot + " says");
+                        }
+                        helper.assertValueEqual(menu.oresBelow().stream().map(shown -> english(shown.share())).toList(), List.of("50%", "25%", "15%", "10%"),
+                                "the shares in the window");
+                    } finally {
+                        ServerConfig.RIG_ORE_MAP_BONUS.set(before);
+                        ServerConfig.invalidate();
+                    }
                 })
                 .thenSucceed();
     }
@@ -373,7 +403,9 @@ public final class OreMapTests {
                 .thenExecuteAfter(12, () -> {
                     helper.assertTrue(rig(helper).isFormed() && rig(helper).stop() == MIN_STOP + 1, "the larger derrick stands round the same controller");
                     helper.assertValueEqual(maps(helper), 2, "maps after the derrick grew");
-                    helper.assertValueEqual(rig(helper).mapState(1), MapState.FOUND, "what a map does in it");
+                    // Its pipe is a block further on, so in one place of sixteen it stands in the next chunk, over other ores.
+                    helper.assertValueEqual(rig(helper).mapState(1), rig(helper).oresBelow().stream().anyMatch(below -> item(below) == ore[0])
+                            ? MapState.FOUND : MapState.NOT_BELOW, "what a map does in it");
                     helper.destroyBlock(CONTROLLER);
                 })
                 .thenExecuteAfter(1, () -> {
