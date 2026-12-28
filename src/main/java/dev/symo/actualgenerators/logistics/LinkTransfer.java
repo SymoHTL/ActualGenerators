@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
+import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -69,6 +71,7 @@ public final class LinkTransfer {
                               PadFace sender,
                               List<PadFace> receivers,
                               LinkNetworkManager.PowerBank power,
+                              PassRefusals refused,
                               @Nullable NetworkTraffic traffic) {
         PadChannel link = sender.link(channel, kind);
         return switch (kind) {
@@ -79,7 +82,7 @@ public final class LinkTransfer {
                 }
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10);
                 int budget = clampToInt(Math.min(link.amount(), power.affords(fee)));
-                int carried = moveItems(link, distribution, items, receivers, channel, budget, traffic);
+                int carried = moveItems(link, distribution, items, receivers, channel, budget, refused, traffic);
                 power.spend((long) carried * fee);
                 yield carried > 0;
             }
@@ -133,19 +136,23 @@ public final class LinkTransfer {
 
     // ------------------------------------------------------------------ items
 
-    /** A send nobody watches. */
+    /** A send nobody watches, alone in its pass. */
     public static int moveItems(PadChannel sender, Distribution distribution, IItemHandler source, List<PadFace> receivers,
                                 int channel, int budget) {
-        return moveItems(sender, distribution, source, receivers, channel, budget, null);
+        return moveItems(sender, distribution, source, receivers, channel, budget, new PassRefusals(), null);
     }
 
-    /** @return how many items actually arrived somewhere; each is written down in {@code traffic} where somebody watches. */
+    /**
+     * @param refused what the stores said no to in the sends of this pass before this one
+     * @return how many items actually arrived somewhere; each is written down in {@code traffic} where somebody watches.
+     */
     public static int moveItems(PadChannel sender,
                                 Distribution distribution,
                                 IItemHandler source,
                                 List<PadFace> receivers,
                                 int channel,
                                 int budget,
+                                PassRefusals refused,
                                 @Nullable NetworkTraffic traffic) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
@@ -201,6 +208,7 @@ public final class LinkTransfer {
                 // for 160 items and a chest holding 64 would otherwise hand all 64 to the first
                 // receiver and call that an even split.
                 Turns turns = new Turns(distribution, receivers, TransferKind.ITEM);
+                Reference2IntOpenHashMap<PadChannel> saidNo = refused.of(probe);
                 int moved = 0;
                 for (int index = turns.next(available); index >= 0; index = turns.next(available - moved)) {
                     if (refusal != null && refusal.by[index]) {
@@ -244,8 +252,17 @@ public final class LinkTransfer {
                             if (offered <= 0) {
                                 continue;
                             }
-                            arrived = itself ? within.move(slot, probe, offered, link, handler)
-                                    : hand(sender, source, slot, probe, offered, link, handler, at(handler, taking));
+                            if (itself) {
+                                arrived = within.move(slot, probe, offered, link, handler);
+                            } else if (saidNo == null || saidNo.getInt(link) != offered) {
+                                arrived = hand(sender, source, slot, probe, offered, link, handler, at(handler, taking));
+                                if (arrived == REFUSED) {
+                                    saidNo = refused.add(saidNo, probe, link, offered, receivers.size());
+                                }
+                            }
+                            if (arrived != REFUSED) {
+                                refused.clear();
+                            }
                             if (arrived == OwnBlock.STAYS) {
                                 continue;
                             }
@@ -401,6 +418,49 @@ public final class LinkTransfer {
                 }
             }
             return null;
+        }
+    }
+
+    /**
+     * What the stores behind a channel's receivers have said no to in this pass, since anything last moved: fifty senders behind
+     * 250 full stores ask each store once and not fifty times. Whatever moves may have made room somewhere, so everything is
+     * forgotten then; and it is for one pass, so a store that is emptied is found by the next.
+     *
+     * <p>A no holds for the count that was offered and for no other: one store takes nothing under a whole stack, another
+     * takes one thing at a time.
+     */
+    public static final class PassRefusals {
+        /** For an item the count each receiver refused last. A row stays, empty, when all is forgotten: a send may hold it. */
+        private final Map<ItemStack, Reference2IntOpenHashMap<PadChannel>> rows =
+                new Object2ObjectOpenCustomHashMap<>(2, ItemStackLinkedSet.TYPE_AND_TAG);
+        private boolean empty = true;
+
+        /** Who refused how many of this item, nought for who did not; null when nobody did. */
+        private @Nullable Reference2IntOpenHashMap<PadChannel> of(ItemStack item) {
+            return empty ? null : rows.get(item);
+        }
+
+        /** @param row what this or {@link #of} last answered for the item */
+        private Reference2IntOpenHashMap<PadChannel> add(@Nullable Reference2IntOpenHashMap<PadChannel> row, ItemStack item,
+                                                         PadChannel receiver, int count, int receivers) {
+            if (row == null) {
+                row = rows.get(item);
+            }
+            if (row == null) {
+                row = new Reference2IntOpenHashMap<>(receivers);
+                // A copy: the key must not change when the slot's stack does.
+                rows.put(item.copyWithCount(1), row);
+            }
+            row.put(receiver, count);
+            empty = false;
+            return row;
+        }
+
+        private void clear() {
+            if (!empty) {
+                rows.values().forEach(Reference2IntOpenHashMap::clear);
+                empty = true;
+            }
         }
     }
 

@@ -108,8 +108,6 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -614,60 +612,6 @@ public final class LogicPadTests {
                             + " allows " + allowed);
                 })
                 .thenSucceed();
-    }
-
-    /**
-     * Senders that moved nothing do not all look again in the same tick: with fifty pads on full
-     * stores that was one tick of 7 to 10 ms in every forty. Sixteen channels of one pad on an
-     * empty store here, and a wall and a floor of fifty pads by the turns they would have.
-     */
-    @GameTest(template = PLATFORM)
-    public static void sendersThatMovedNothingTakeTurnsToLookAgain(GameTestHelper helper) {
-        int idle = ServerConfig.LINK_IDLE_INTERVAL_TICKS.get();
-        barrel(helper, SOURCE);
-        barrel(helper, NEAR);
-        pad(helper, SOURCE_PAD, Direction.NORTH);
-        pad(helper, NEAR_PAD, Direction.NORTH);
-        linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            carry(helper, channel, TransferKind.ITEM);
-            PadChannel out = face(helper, SOURCE_PAD).link(channel, TransferKind.ITEM);
-            out.setRole(false, true);
-            out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
-            face(helper, NEAR_PAD).link(channel, TransferKind.ITEM).setRole(true, false);
-        }
-        helper.runAfterDelay(idle + 5, () -> {
-            long now = helper.getLevel().getGameTime();
-            Map<Long, Integer> ticks = new HashMap<>();
-            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                long until = face(helper, SOURCE_PAD).link(channel, TransferKind.ITEM).quietUntil();
-                helper.assertTrue(until >= now && until <= now + idle, "a sender that moved nothing looks again in "
-                        + (until - now) + " ticks, not within " + idle);
-                ticks.merge(until, 1, Integer::sum);
-            }
-            assertTheyTakeTurns(helper, "16 channels of one pad", ticks.values(), PadFace.CHANNELS);
-            for (Direction facing : Direction.values()) {
-                Map<Integer, Integer> turns = new HashMap<>();
-                for (int along = 0; along < 10; along++) {
-                    for (int up = 0; up < 5; up++) {
-                        BlockPos host = switch (facing.getAxis()) {
-                            case X -> new BlockPos(7, up, along);
-                            case Y -> new BlockPos(up, 7, along);
-                            case Z -> new BlockPos(along, up, 7);
-                        };
-                        turns.merge(PadChannel.quietTurn(host, facing, ITEMS), 1, Integer::sum);
-                    }
-                }
-                assertTheyTakeTurns(helper, "50 pads side by side that face " + facing, turns.values(), 50);
-            }
-            helper.succeed();
-        });
-    }
-
-    private static void assertTheyTakeTurns(GameTestHelper helper, String who, Collection<Integer> ticks, int senders) {
-        int most = Collections.max(ticks);
-        helper.assertTrue(most <= 2 * Math.ceilDiv(senders, PadChannel.QUIET_TURNS), who + " moved nothing and "
-                + most + " of them look again in the same tick");
     }
 
     /**

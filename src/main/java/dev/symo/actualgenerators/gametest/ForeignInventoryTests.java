@@ -679,6 +679,105 @@ public final class ForeignInventoryTests {
     }
 
     /**
+     * A full store is asked about an item once in a pass and not once for every pad that sends it: fifty senders behind 250
+     * full barrels asked each of them fifty times in the tick they all looked again ({@code knowledge/pipe-benchmark.md}).
+     * The next pass asks it again, and what it has room for by then arrives.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aFullStoreIsAskedOnceAPassNotOnceASender(GameTestHelper helper) {
+        int slots = 27;
+        ItemStack cobble = new ItemStack(Items.COBBLESTONE);
+        DeepSlots full = behindAPad(helper, NEAR, new DeepSlots(slots, 64, true));
+        for (int slot = 0; slot < slots; slot++) {
+            full.with(slot, cobble, 64);
+        }
+        List<BlockPos> sources = List.of(SOURCE, NEAR.east(), NEAR.east(2));
+        for (BlockPos source : sources) {
+            behindAPad(helper, source, new DeepSlots(1, 64, true).with(0, cobble, 64));
+        }
+        linkAll(helper, SOURCE_PAD, NEAR_PAD, NEAR_PAD.east(), NEAR_PAD.east(2));
+        carry(helper, ITEMS, TransferKind.ITEM);
+        items(helper, NEAR_PAD).setRole(true, false);
+        for (BlockPos source : sources) {
+            PadChannel out = items(helper, source.south());
+            out.setRole(false, true);
+            out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+        }
+        long time = helper.getLevel().getGameTime();
+        full.asked = 0;
+        helper.assertTrue(!manager(helper).passNow(face(helper, SOURCE_PAD).networkId(), time), "the rig: a full store takes nothing");
+        helper.assertTrue(full.asked == slots, "a full store of " + slots + " slots was asked " + full.asked + " times in one pass of "
+                + sources.size() + " senders with the same item; once through its slots is " + slots);
+
+        full.with(0, cobble, 0);
+        manager(helper).passNow(face(helper, SOURCE_PAD).networkId(), time + 1_000);
+        int sent = sources.size() * items(helper, SOURCE_PAD).amount();
+        helper.assertValueEqual(full.total(), (slots - 1) * 64L + sent, "what is in the store after the next pass, with room for a stack:"
+                + " it is asked again and every sender's " + items(helper, SOURCE_PAD).amount() + " arrive");
+        helper.succeed();
+    }
+
+    /**
+     * What a store refused counts only until something moves: a pad takes a stack out of a full store, and the next sender
+     * of the same pass that has the refused item is served, whatever other stores have refused it since.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aStoreThatGotRoomWithinThePassIsAskedAgain(GameTestHelper helper) {
+        ItemStack cobble = new ItemStack(Items.COBBLESTONE);
+        DeepSlots source = behindAPad(helper, SOURCE, new DeepSlots(1, 64, true).with(0, cobble, 64));
+        DeepSlots full = behindAPad(helper, NEAR, new DeepSlots(2, 64, true).with(0, cobble, 64).with(1, cobble, 64));
+        DeepSlots elsewhere = behindAPad(helper, NEAR.east(), new DeepSlots(1, 64, true));
+        topTier(helper, SOURCE_PAD);
+        topTier(helper, NEAR_PAD);
+        LinkTransfer.PassRefusals pass = new LinkTransfer.PassRefusals();
+        List<PadFace> toTheFull = List.of(face(helper, NEAR_PAD));
+        helper.assertValueEqual(send(helper, SOURCE_PAD, source, toTheFull, 64, pass), 0, "the rig: a full store takes nothing");
+        helper.assertValueEqual(send(helper, NEAR_PAD, full, List.of(face(helper, NEAR_PAD.east())), 64, pass), 64,
+                "the rig: a stack leaves the full store");
+        helper.assertValueEqual(send(helper, SOURCE_PAD, source, List.of(face(helper, NEAR_PAD.east())), 64, pass), 0,
+                "the rig: that stack fills the third store, which refuses the next");
+        helper.assertValueEqual(elsewhere.total(), 64L, "the rig: and holds that one stack");
+        helper.assertValueEqual(send(helper, SOURCE_PAD, source, toTheFull, 64, pass), 64,
+                "a store that got room for a stack within the pass is asked again, so what arrives of the 64 it refused before");
+        helper.succeed();
+    }
+
+    /**
+     * What a store refused says nothing about another count of the same item: one takes nothing under sixteen, one takes a
+     * single thing at a time and nothing of an offer of more.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aStoreIsAskedAgainAboutAnotherCount(GameTestHelper helper) {
+        ItemStack cobble = new ItemStack(Items.COBBLESTONE);
+        DeepSlots source = behindAPad(helper, SOURCE, new DeepSlots(1, 64, true).with(0, cobble, 64));
+        DeepSlots bulk = behindAPad(helper, NEAR, new DeepSlots(1, 64, true));
+        bulk.takesAtLeast = 16;
+        DeepSlots single = behindAPad(helper, NEAR.east(), new DeepSlots(1, 64, true));
+        single.takesAtMost = 1;
+        topTier(helper, SOURCE_PAD);
+        LinkTransfer.PassRefusals pass = new LinkTransfer.PassRefusals();
+        List<PadFace> toBulk = List.of(face(helper, NEAR_PAD));
+        for (int sender = 0; sender < 2; sender++) {
+            helper.assertValueEqual(send(helper, SOURCE_PAD, source, toBulk, 8, pass), 0, "the rig: 8 are too few for the store");
+        }
+        helper.assertValueEqual(bulk.asked, 1, "the rig: how often it was asked about the same 8 in one pass");
+        helper.assertValueEqual(send(helper, SOURCE_PAD, source, toBulk, 32, pass), 32,
+                "a store that takes 16 and more refused 8 and is asked about 32, so what arrives");
+
+        List<PadFace> toSingle = List.of(face(helper, NEAR_PAD.east()));
+        helper.assertValueEqual(send(helper, SOURCE_PAD, source, toSingle, 32, pass), 0, "the rig: 32 are too many for the store");
+        helper.assertValueEqual(send(helper, SOURCE_PAD, source, toSingle, 1, pass), 1,
+                "a store that takes one at a time refused 32 and is asked about 1, so what arrives");
+        helper.succeed();
+    }
+
+    /** One send of a pass, called by hand. */
+    private static int send(GameTestHelper helper, BlockPos pad, DeepSlots source, List<PadFace> receivers, int count,
+                            LinkTransfer.PassRefusals pass) {
+        return LinkTransfer.moveItems(items(helper, pad), Distribution.NEAREST_FIRST, source, receivers, ITEMS, count, pass, null);
+    }
+
+    /**
      * A pad that keeps a stock counts its block once a send, every item at once, sending or
      * receiving. It counted the whole block afresh for every source slot it looked at, so a
      * drawer controller's thousand slots were a million slot reads a send (review, 2026-12-12).

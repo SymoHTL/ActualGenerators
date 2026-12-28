@@ -46,6 +46,7 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -144,8 +145,10 @@ public final class PipeBenchmark {
 
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
-        if (runs(MOVERS)) {
-            event.register(PipeBenchmark.class);
+        for (Method test : PipeBenchmark.class.getDeclaredMethods()) {
+            if (test.isAnnotationPresent(GameTest.class) && runs(MOVERS, test.getName())) {
+                event.register(test);
+            }
         }
     }
 

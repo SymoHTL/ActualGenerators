@@ -268,6 +268,9 @@ public final class ForeignInventories {
         boolean givesOnly;
         /** Says yes to a simulated insert and no to the real one. */
         boolean breaksItsPromise;
+        /** Takes nothing of an offer of fewer or of more than these. */
+        int takesAtLeast = 1;
+        int takesAtMost = Integer.MAX_VALUE;
         /** How often a slot of it was offered something, simulated or not. */
         int asked;
         /** How often a slot of it was looked at. */
@@ -311,7 +314,7 @@ public final class ForeignInventories {
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
             asked++;
-            if (stack.isEmpty() || givesOnly) {
+            if (stack.isEmpty() || givesOnly || stack.getCount() < takesAtLeast || stack.getCount() > takesAtMost) {
                 return stack;
             }
             if (counts[slot] > 0 && !ItemStack.isSameItemSameComponents(kinds[slot], stack)) {
