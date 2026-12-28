@@ -268,9 +268,12 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
         return MachineLayout.BESIDE_SLOTS_Y;
     }
 
-    /** What the machine draws, on the line in the row of slots at the bottom. */
+    /**
+     * What the machine draws, on the line in the row of slots at the bottom. The Harvester's slots leave that line
+     * little room, so from 1,000 on it is written short; the energy bar's tooltip has every digit.
+     */
     protected final Component drawLine() {
-        return Component.translatable("gui.actualgenerators.rate.consuming", TextWidth.number(Math.abs(energyRate())));
+        return Component.translatable("gui.actualgenerators.draw", new Numbers.Brief(Math.abs((long) energyRate())));
     }
 
     /** Where one of the six numbers stands in the popover: a row for each axis, the length and then the offset. */

@@ -133,6 +133,47 @@ public final class Numbers {
         return grouped(count / 1000) + "k";
     }
 
+    /**
+     * A number for a line with little room, written as {@link #compact} does ("810", "1.2k", "12k").
+     * It is an argument of its own kind so that a test measures the line at the widest this can get, and not at the
+     * millions a plain number is measured at. A translation takes no other kinds than numbers and text.
+     */
+    public static final class Brief extends Number {
+        /** The widest an {@code int} gets, and a rate a tick is one. */
+        public static final String WIDEST = "888M";
+
+        private final long value;
+
+        public Brief(long value) {
+            this.value = value;
+        }
+
+        @Override
+        public int intValue() {
+            return (int) value;
+        }
+
+        @Override
+        public long longValue() {
+            return value;
+        }
+
+        @Override
+        public float floatValue() {
+            return value;
+        }
+
+        @Override
+        public double doubleValue() {
+            return value;
+        }
+
+        @Override
+        public String toString() {
+            return compact(value);
+        }
+    }
+
     /** A factor as a player reads it: "2" rather than "2.0", "1.5" and "2.25" as they are. */
     public static String multiplier(double value) {
         return trimmed(value, 2);

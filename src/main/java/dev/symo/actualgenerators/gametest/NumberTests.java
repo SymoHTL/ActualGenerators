@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.AmountExpression;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
+import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.recipe.RecipePage;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -136,6 +137,24 @@ public final class NumberTests {
         if (!wrong.isEmpty()) {
             helper.fail("numbers in the wrong marks: " + String.join("; ", wrong));
         }
+        helper.succeed();
+    }
+
+    /** A line that writes its number short is measured at the widest that can get, for every rate an {@code int} holds. */
+    @GameTest(template = EMPTY)
+    public static void aBriefNumberIsNeverWiderThanItIsMeasuredAt(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (long unit = 1; unit <= 1_000_000_000L; unit *= 10) {
+            for (int times = 1; times <= 888; times++) {
+                String text = new Numbers.Brief(Math.min(Integer.MAX_VALUE, unit * times)).toString();
+                if (TextWidth.width(text) > TextWidth.width(Numbers.Brief.WIDEST)) {
+                    wrong.add(text);
+                }
+            }
+        }
+        helper.assertValueEqual(String.join(", ", wrong), "", "short numbers wider than " + Numbers.Brief.WIDEST);
+        helper.assertValueEqual(new Numbers.Brief(810).toString(), "810", "a number below a thousand");
+        helper.assertValueEqual(new Numbers.Brief(12_345).toString(), "12k", "a number from a thousand on");
         helper.succeed();
     }
 

@@ -221,6 +221,9 @@ public final class TextWidth {
 
     /** A number is measured at its widest (as written when there is no widest); anything else says what it says. */
     private static String argument(Object arg, java.util.Map<String, String> lang, String widest) {
+        if (widest != null && arg instanceof Numbers.Brief) {
+            return Numbers.Brief.WIDEST;
+        }
         if (widest != null && isNumber(arg)) {
             return widest;
         }

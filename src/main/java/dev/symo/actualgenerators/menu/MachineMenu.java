@@ -868,7 +868,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
                 continue;
             }
             if (slot.y - 1 < top + MachineLayout.LINE_HEIGHT && top < slot.y + 17) {
-                right = Math.min(right, slot.x - 1);
+                right = Math.min(right, slot.x - 2);
             }
         }
         return MachineLayout.readoutLine(line, top, right);
