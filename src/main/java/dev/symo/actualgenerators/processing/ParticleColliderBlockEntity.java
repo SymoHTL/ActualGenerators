@@ -270,7 +270,7 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         drivenAt = now;
         if (!inserted && speed >= BeamSpeed.ofLight(lotBeam)) {
             inserted = true;
-            strike(ModSounds.COLLIDER_INSERT, 1.0F, 1.0F);
+            strike(ModSounds.COLLIDER_INSERT, 0.6F, 1.0F);
         }
         return fastEnough(beam);
     }

@@ -140,24 +140,25 @@ def swept(seconds, seed, hertz):
 
 
 def collider_insert():
-    """The particle is let in: it rushes up from behind for a third of a second, and the magnets close on it."""
-    out = silence(0.95)
-    rush = swept(0.36, 301, lambda t: 240 + 1500 * (t / 0.36) ** 2)
-    add(out, shaped(rush, lambda t: (t / 0.36) ** 2.2 * min(1.0, (0.36 - t) / 0.012)), 0, 7.5)
-    add(out, warm(tone(0.5, lambda t: 62 + 75 * math.exp(-t * 28), decay=0.11, attack=0.002), 2.4), 0.345, 1.0)
-    add(out, low(struck(0.45, 148, ((1, 0.8, 0.1), (1.62, 0.4, 0.06), (2.7, 0.2, 0.035)), 302, 0.9), 1500), 0.345, 0.75)
-    return faded(room(warm(out, 1.7), 1.6, 0.26), 0.02, 0.3)
+    """No rush: a great switch is thrown, and the current through the magnets swells and dies away."""
+    out = silence(0.9)
+    for at, gain in ((0.0, 0.6), (0.055, 1.0)):
+        add(out, low(struck(0.3, 196, ((1, 0.8, 0.05), (1.47, 0.5, 0.035), (2.9, 0.25, 0.02)), at, 1.0), 2000), at, gain)
+    surge = warm(low(add(tone(0.8, 100, "saw"), tone(0.8, 50.3, "square"), 0, 0.6), 640), 2.0)
+    add(out, shaped(surge, lambda t: min(1.0, t / 0.07) * math.exp(-t / 0.22)), 0.05, 0.9)
+    return faded(room(warm(out, 1.5), 1.5, 0.24), 0.001, 0.3)
 
 
 def collider_strike():
-    """Working note."""
+    """The air is drawn in for a fifth of a second and comes back as one deep blow, with the hall's steel ringing under it."""
     out = silence(1.0)
-    add(out, high(noise(0.035, 171, 0.006, 0.0002), 600), 0, 1.4)
-    arc = low(high(noise(0.36, 172), 420), 3400)
-    add(out, shaped(arc, lambda t: abs(math.sin(math.pi * 84 * t)) ** 2.4 * max(0.0, 1 - t / 0.35) ** 1.2), 0.004, 1.3)
-    add(out, warm(tone(0.95, lambda t: 40 + 85 * math.exp(-t * 11), decay=0.3, attack=0.004), 3.2), 0.004, 1.25)
-    add(out, low(noise(0.7, 173, 0.16, 0.004), 320), 0.01, 1.5)
-    return faded(room(warm(out, 1.3), 2.0, 0.3), 0.001, 0.45)
+    drawn_in = swept(0.2, 311, lambda t: 300 + 1300 * (t / 0.2) ** 2)
+    add(out, shaped(drawn_in, lambda t: (t / 0.2) ** 3 * min(1.0, (0.2 - t) / 0.006)), 0, 3.2)
+    add(out, high(noise(0.03, 312, 0.005, 0.0002), 500), 0.2, 1.0)
+    add(out, warm(tone(0.78, lambda t: 34 + 95 * math.exp(-t * 14), decay=0.28, attack=0.003), 3.4), 0.2, 1.3)
+    add(out, low(struck(0.75, 92, ((1, 0.7, 0.3), (1.51, 0.4, 0.2), (2.23, 0.25, 0.12)), 313, 0.6), 900), 0.2, 0.6)
+    add(out, low(noise(0.6, 314, 0.14, 0.003), 420), 0.2, 1.4)
+    return faded(room(warm(out, 1.8), 2.0, 0.3), 0.01, 0.4)
 
 
 def arcs(seconds, many, seed, longest):
