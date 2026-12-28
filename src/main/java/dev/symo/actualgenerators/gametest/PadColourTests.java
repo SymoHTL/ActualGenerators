@@ -3,8 +3,8 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterWindowText;
+import dev.symo.actualgenerators.menu.InjectorWindowText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
@@ -100,13 +100,13 @@ public final class PadColourTests {
                 below(wrong, "a pad's network line, in reach " + inReach, pad.tone().colour,
                         WindowColours.ground(PadWindowText.networkLook(true, inReach, colour).fill()), 4.0);
             }
-            below(wrong, "an injector's network line", EnergyInjectorMenu.networkLine(true, "Main", colour).tone().colour,
+            below(wrong, "an injector's network line", InjectorWindowText.network(true, "Main").tone().colour,
                     WindowColours.ground(PadWindowText.networkLook(true, true, colour).fill()), 4.0);
         }
         // Not linked looks the same in both windows: red words on the bare panel, in a red frame.
         WindowColours.Look none = PadWindowText.networkLook(false, false, 0);
         for (PadWindowText.Line line : List.of(PadWindowText.network(LogicPadMenu.NETWORK_BUTTON, null),
-                EnergyInjectorMenu.networkLine(false, "", 0))) {
+                InjectorWindowText.network(false, ""))) {
             on(wrong, "a line with no network", line, none.fill());
             below(wrong, "a line with no network", line.tone().colour, none.fill(), WindowColours.WORDS);
         }

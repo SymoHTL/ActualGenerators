@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.menu;
 
 import java.util.Locale;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import java.util.List;
 
 /**
  * Where the fixed parts of a machine window sit.
@@ -272,19 +271,6 @@ public final class MachineLayout {
     /** The tab that opens a block's statistics, last in the bay: under the upgrade tab, or under the Build tab where there is one. */
     public static final Box STATISTICS_TAB = new Box("statistics tab", WIDTH, BUILD_TAB.y(), BAY_WIDTH, 22);
     public static final Box STATISTICS_TAB_UNDER_TWO = STATISTICS_TAB.down(24);
-
-    /**
-     * Everything every machine window draws, whatever machine it belongs to; a window with no
-     * redstone mode ({@code MachineMenu.hasRedstoneButton()} false) draws no {@link #REDSTONE_BUTTON}.
-     */
-    public static List<Box> chrome() {
-        return chrome(HEIGHT);
-    }
-
-    /** The same for a window this tall: "Inventory" stands lower. */
-    public static List<Box> chrome(int windowHeight) {
-        return List.of(WindowText.TITLE, WindowText.inventoryBox(windowHeight), ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
-    }
 
     /** The ramp bar, drawn only by machines that have a speed to ramp. */
     public static Box ramp() {

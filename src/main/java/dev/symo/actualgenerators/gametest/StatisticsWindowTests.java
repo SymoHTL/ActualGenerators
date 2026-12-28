@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkReach;
+import dev.symo.actualgenerators.menu.ChartPlace;
+import dev.symo.actualgenerators.menu.InjectorWindowText;
+import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.network.WindowLeadsBackPayload;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -643,7 +647,91 @@ public final class StatisticsWindowTests {
                 .thenSucceed();
     }
 
+    /**
+     * The injector's chart: the newest second at the right edge, as tall as it is of the chart's height, a second before
+     * the window was open not drawn, and the place under the mouse the column that is drawn there, in both charts.
+     */
+    @GameTest(template = PLATFORM)
+    public static void anInjectorsChartSaysWhatCameWhen(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        helper.setBlock(at, ModBlocks.ENERGY_INJECTOR.get());
+        ServerPlayer player = testPlayer(helper);
+        player.setPos(helper.absoluteVec(new Vec3(2.5, 1, 3.5)));
+        rightClick(helper, player, at, false);
+        EnergyInjectorMenu client = new EnergyInjectorMenu(player.containerMenu.containerId, player.getInventory(), LogicPadTests.openedWith(player));
+        int last = EnergyInjectorMenu.FLOW_SECONDS - 1;
+        helper.assertTrue(!client.isCounted(last) && client.flowTop() > 0, "a chart before its first second has nothing in it, and a height all the same");
+        int[] in = {400, 60, 2_000};
+        for (int second = 0; second < in.length; second++) {
+            client.setData(EnergyInjectorMenu.DATA_FLOW_IN, in[second]);
+            client.setData(EnergyInjectorMenu.DATA_FLOW_OUT, 20 * second);
+            client.setData(EnergyInjectorMenu.DATA_FLOW_SECOND, 7 + second);
+        }
+        List<String> said = new ArrayList<>();
+        for (int column = 0; column <= last; column++) {
+            if (client.isCounted(column)) {
+                said.add(EnergyInjectorMenu.secondsAgo(column) + "s:" + client.flowPerTick(true, column) + "/" + client.flowPerTick(false, column));
+            }
+        }
+        helper.assertValueEqual(String.join(" ", said), "2s:20.0/0.0 1s:3.0/1.0 0s:100.0/2.0", "the seconds of the chart from left to right, FE a tick in and out");
+        helper.assertValueEqual(client.flowTop(), 120.0, "FE a tick at the chart's top, over the most there was");
+        for (ChartPlace chart : List.of(InjectorWindowText.CHART, StatisticsMenu.CHART)) {
+            MachineLayout.Box box = chart.box();
+            helper.assertValueEqual(chart.columnX(0) + " " + chart.columnX(chart.columns()), box.x() + " " + (box.x() + box.width()), "where the columns begin and end");
+            helper.assertTrue(chart.height(0) == box.y() + box.height() - 1 && chart.height(1) == box.y() + 1, "nought is at the foot and the top is inside: " + box);
+            for (int x = box.x(); x < box.x() + box.width(); x++) {
+                int column = chart.columnAt(x + 0.5);
+                helper.assertTrue(chart.columnX(column) <= x && x < chart.columnX(column + 1), "the column under the mouse at " + x + " is said to be " + column
+                        + ", which goes from " + chart.columnX(column) + " to " + chart.columnX(column + 1));
+            }
+        }
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ every word
+
+    /** Every line that is the injector's own, in every language, at its longest: each name, count, rate, reach and moment. */
+    @GameTest(template = PLATFORM)
+    public static void everyLineOfAnInjectorFits(GameTestHelper helper) {
+        Map<String, String> failures = new LinkedHashMap<>();
+        int[] measured = {0};
+        // While the mouse is on the chart, which moment that is stands in place of its two ends' words.
+        List<MachineLayout.Box> boxes = new ArrayList<>(InjectorWindowText.chrome());
+        for (int column = 0; column < EnergyInjectorMenu.FLOW_SECONDS; column++) {
+            boxes.add(InjectorWindowText.CHART.momentBelow(column, 2));
+        }
+        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+            PadWindowTests.LineCheck check = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), boxes, failures, measured);
+            check.fits("the button of one on no network", InjectorWindowText.network(false, ""));
+            check.fits("the button that asks whether to leave", InjectorWindowText.leaving());
+            PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH).forEach(name -> check.fits("a network", InjectorWindowText.network(true, name)));
+            for (int pads : new int[] {0, 1, 12, 999, 9_999, Short.MAX_VALUE}) {
+                check.fitsAsWritten("its pads", InjectorWindowText.pads(pads));
+            }
+            for (boolean in : new boolean[] {true, false}) {
+                check.fitsAsWritten("a row", InjectorWindowText.way(in));
+                for (double rate = 0.05; rate < 1e18; rate *= 7.77) {
+                    check.fitsAsWritten("a rate", InjectorWindowText.rate(in, rate));
+                }
+            }
+            check.fitsAsWritten("where the chart begins", InjectorWindowText.from());
+            check.fitsAsWritten("now", InjectorWindowText.now());
+            check.fitsAsWritten("a chart with nothing in it", InjectorWindowText.nothingYet());
+            for (int column = 0; column < EnergyInjectorMenu.FLOW_SECONDS; column++) {
+                check.fitsAsWritten("a moment", InjectorWindowText.moment(column));
+            }
+            check.fitsAsWritten("the word for the reach", InjectorWindowText.reachWord());
+            for (int upgrades = 0; upgrades < Integer.SIZE; upgrades++) {
+                check.fits("a reach", InjectorWindowText.reach(new LinkReach(upgrades, false)));
+            }
+            check.fits("a reach", InjectorWindowText.reach(new LinkReach(0, true)));
+        }
+        if (!failures.isEmpty()) {
+            helper.fail(PadWindowTests.LineCheck.report("the injector's own text", failures));
+        }
+        helper.assertTrue(measured[0] > 400, "the sweep measured " + measured[0] + " lines, too few to mean anything");
+        helper.succeed();
+    }
 
     /**
      * Every line the window draws, in every language, at its longest numbers: its tabs and ranges, each

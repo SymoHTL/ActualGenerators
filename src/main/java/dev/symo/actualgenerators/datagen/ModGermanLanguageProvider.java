@@ -506,6 +506,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.injector.network.leave.armed.hint", "Das Netzwerk verliert Strom und Reichweite dieses Injektors");
         add("gui.actualgenerators.injector.network.pick.hint", "Links: Netzwerk wählen");
         add("gui.actualgenerators.injector.usage", "Verbrauch: %s FE/t");
+        add("gui.actualgenerators.injector.reach", "Reichweite");
         add("gui.actualgenerators.leaking", "Verliert: %s FE/t");
         add("gui.actualgenerators.levels", "Level: %s");
         add("gui.actualgenerators.link.amount", "Menge: %s je Sendung");
@@ -649,6 +650,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.reach.blocks", "%s Blöcke");
         add("gui.actualgenerators.link.reach.blocks.one", "%s Block");
         add("gui.actualgenerators.link.reach.dimension", "die ganze Dimension");
+        add("gui.actualgenerators.link.reach.dimension.short", "ganze Dimension");
         add("gui.actualgenerators.link.reach.every", "jede Dimension");
         add("gui.actualgenerators.link.redstone.in", "Redstone für In: %s");
         add("gui.actualgenerators.link.redstone.out", "Redstone für Out: %s");

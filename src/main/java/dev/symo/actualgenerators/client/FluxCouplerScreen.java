@@ -69,7 +69,7 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
                     Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
                 }
             }
-            Chrome.charge(graphics, leftPos, topPos, menu.chargeHeld(), menu.chargeCapacity(), menu.isActive() && menu.chargeHeld() > 0);
+            Chrome.charge(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL, menu.chargeHeld(), menu.chargeCapacity(), menu.isActive() && menu.chargeHeld() > 0);
             renderArrows(graphics);
             Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, menu.isActive() ? WindowColours.ON : WindowColours.OFF,
                     FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);

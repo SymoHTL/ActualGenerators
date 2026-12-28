@@ -64,7 +64,8 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
         heights = new int[picked.size()][Series.COLUMNS];
         for (int line = 0; line < heights.length; line++) {
             for (int column = 0; column < Series.COLUMNS; column++) {
-                heights[line][column] = StatisticsMenu.height(menu.value(picked.get(line), column) / (step * StatisticsMenu.GRID));
+                heights[line][column] = !menu.isCounted(column) ? StepChart.NOTHING
+                        : StatisticsMenu.CHART.height(menu.value(picked.get(line), column) / (step * StatisticsMenu.GRID));
             }
         }
         most = 0;
@@ -85,10 +86,10 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
 
     /** The counted column of the chart under the mouse, or -1. */
     private int columnUnder(int mouseX, int mouseY) {
-        if (!over(mouseX, mouseY, StatisticsMenu.CHART)) {
+        if (!over(mouseX, mouseY, StatisticsMenu.CHART.box())) {
             return -1;
         }
-        int column = (mouseX - left - StatisticsMenu.CHART.x()) * Series.COLUMNS / StatisticsMenu.CHART.width();
+        int column = StatisticsMenu.CHART.columnAt(mouseX - left);
         return menu.isCounted(column) ? column : -1;
     }
 
@@ -147,43 +148,19 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
         return page.kind() != null ? Icons.kind(page.kind()) : page == Page.PADS ? Icons.SIDES : Icons.STORED;
     }
 
-    /** The ground, a line for each mark, and the picked lines as steps: a column is a stretch of time and not a moment. */
+    /** The ground, a line for each mark, and the picked lines. */
     private void drawChart(GuiGraphics graphics, int hovered) {
-        MachineLayout.Box chart = StatisticsMenu.CHART;
-        int x = left + chart.x();
-        int y = top + chart.y();
-        Paint.fill(graphics, x, y, chart.width(), chart.height(), WindowColours.CHART);
-        for (int line = 0; line <= StatisticsMenu.GRID; line++) {
-            Paint.fill(graphics, x, top + StatisticsMenu.height(line / (double) StatisticsMenu.GRID), chart.width(), 1, WindowColours.CHART_GRID);
-        }
+        StepChart.ground(graphics, left, top, StatisticsMenu.CHART);
         // The first pick on top.
         for (int line = heights.length - 1; line >= 0; line--) {
-            int colour = WindowColours.line(picked.get(line).pick());
-            int before = -1;
-            for (int column = 0; column < Series.COLUMNS; column++) {
-                if (!menu.isCounted(column)) {
-                    continue;
-                }
-                int at = heights[line][column];
-                int from = left + StatisticsMenu.columnX(column);
-                graphics.fill(from, top + at, left + StatisticsMenu.columnX(column + 1), top + at + 1, colour);
-                if (before >= 0 && before != at) {
-                    graphics.fill(from, top + Math.min(before, at), from + 1, top + Math.max(before, at) + 1, colour);
-                }
-                before = at;
-            }
+            StepChart.line(graphics, left, top, StatisticsMenu.CHART, heights[line], WindowColours.line(picked.get(line).pick()));
         }
         if (hovered >= 0) {
-            int middle = left + (StatisticsMenu.columnX(hovered) + StatisticsMenu.columnX(hovered + 1)) / 2;
-            Paint.fill(graphics, middle, y, 1, chart.height(), WindowColours.CHART_POINTER);
+            StepChart.pointer(graphics, left, top, StatisticsMenu.CHART, hovered);
             for (int line = heights.length - 1; line >= 0; line--) {
-                int at = top + heights[line][hovered];
-                Paint.fill(graphics, middle - 2, at - 2, 5, 5, WindowColours.CHART);
-                Paint.fill(graphics, middle - 1, at - 1, 3, 3, WindowColours.line(picked.get(line).pick()));
+                StepChart.dot(graphics, left, top, StatisticsMenu.CHART, hovered, heights[line][hovered], WindowColours.line(picked.get(line).pick()));
             }
-            MachineLayout.Box moment = StatisticsMenu.moment(hovered);
-            Paint.round(graphics, left + moment.x(), top + moment.y(), moment.width(), moment.height(), WindowColours.HULL);
-            Paint.ring(graphics, left + moment.x(), top + moment.y(), moment.width(), moment.height(), WindowColours.EDGE_HOVERED);
+            StepChart.moment(graphics, left, top, StatisticsMenu.CHART.moment(hovered));
         }
     }
 

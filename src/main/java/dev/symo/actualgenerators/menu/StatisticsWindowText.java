@@ -101,17 +101,24 @@ public final class StatisticsWindowText {
     }
 
     public static Line now() {
-        return PadWindowText.aligned(StatisticsMenu.NOW, Align.RIGHT, 0, Tone.MUTED, tr("now"));
+        return now(StatisticsMenu.NOW);
+    }
+
+    static Line now(MachineLayout.Box box) {
+        return PadWindowText.aligned(box, Align.RIGHT, 0, Tone.MUTED, tr("now"));
     }
 
     /** Over the column the mouse is on: how long it is over. */
     public static Line moment(int column, long secondsAgo) {
-        MachineLayout.Box box = StatisticsMenu.moment(column);
-        return PadWindowText.aligned(PadWindowText.part(box, "text", 2, 2, box.width() - 4, 8), Align.CENTRE, 0, Tone.LIGHT,
-                secondsAgo == 0 ? tr("now") : ago(secondsAgo));
+        MachineLayout.Box box = StatisticsMenu.CHART.moment(column);
+        return moment(PadWindowText.part(box, "text", 2, 2, box.width() - 4, 8), secondsAgo);
     }
 
-    private static Component ago(long seconds) {
+    static Line moment(MachineLayout.Box box, long secondsAgo) {
+        return PadWindowText.aligned(box, Align.CENTRE, 0, Tone.LIGHT, secondsAgo == 0 ? tr("now") : ago(secondsAgo));
+    }
+
+    static Component ago(long seconds) {
         return tr("ago", time(seconds));
     }
 
@@ -131,9 +138,12 @@ public final class StatisticsWindowText {
 
     /** In the chart where there is no line to draw. */
     public static Line chartEmpty(boolean counted, boolean anything) {
-        MachineLayout.Box chart = StatisticsMenu.CHART;
-        return PadWindowText.aligned(PadWindowText.part(chart, "text", 3, 36, chart.width() - 6, 8), Align.CENTRE, 0, Tone.NAME,
-                tr(!counted ? "empty.new" : anything ? "empty.picks" : "empty.quiet"));
+        return chartEmpty(StatisticsMenu.CHART, !counted ? "empty.new" : anything ? "empty.picks" : "empty.quiet");
+    }
+
+    static Line chartEmpty(ChartPlace chart, String why) {
+        MachineLayout.Box box = chart.box();
+        return PadWindowText.aligned(PadWindowText.part(box, "text", 3, box.height() / 2 - 4, box.width() - 6, 8), Align.CENTRE, 0, Tone.NAME, tr(why));
     }
 
     // ------------------------------------------------------------------ the list

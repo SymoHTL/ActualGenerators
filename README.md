@@ -503,7 +503,8 @@ Moving things is not free. An **Energy Injector** is linked onto a network the
 same way a pad is, and pays FE for every send of items, fluids or chemicals the
 network makes; energy, redstone and what a block pushes into a pad are free. A network
 whose injectors are flat sends none of those, and still carries power.
-An injector's window says what it paid a tick, over the last second.
+An injector's window has what comes in and goes out a tick and draws both over the
+last two minutes; point at its network to see what the pads cost it.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**

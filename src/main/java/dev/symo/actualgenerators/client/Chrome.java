@@ -137,8 +137,7 @@ final class Chrome {
     }
 
     /** A buffer's charge, filled from the bottom; nothing for what holds none. */
-    static void charge(GuiGraphics graphics, int left, int top, long stored, long capacity, boolean flows) {
-        MachineLayout.Box bar = MachineLayout.ENERGY_FILL;
+    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, long stored, long capacity, boolean flows) {
         Paint.energy(graphics, left + bar.x(), top + bar.y(), bar.width(), bar.height(),
                 capacity <= 0 ? 0 : stored / (double) capacity, flows);
     }

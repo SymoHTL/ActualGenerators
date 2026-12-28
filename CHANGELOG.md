@@ -90,8 +90,8 @@ guide is in English.
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
   filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays for the items, fluids and chemicals a network moves (energy moves free), says in its window what
-  it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
+  pays for the items, fluids and chemicals a network moves (energy moves free), draws in its window what
+  came in and went out over the last two minutes, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
   the spread is the sending pad's. Priority decides before the spread, whichever it is: the
   receivers of the highest priority are served first, and a lower one gets what they have no

@@ -590,6 +590,35 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return true;
     }
 
+    /** Where a window has what every machine's has; one that is taller may stand them lower. */
+    public MachineLayout.Box redstoneButton() {
+        return MachineLayout.REDSTONE_BUTTON;
+    }
+
+    public MachineLayout.Box configButton() {
+        return MachineLayout.CONFIG_BUTTON;
+    }
+
+    /** The coloured part of the energy bar. */
+    public MachineLayout.Box energyFill() {
+        return MachineLayout.ENERGY_FILL;
+    }
+
+    /** What of all this the window draws, each at its full extent. */
+    public List<MachineLayout.Box> sharedChrome() {
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(WindowText.TITLE, WindowText.inventoryBox(windowHeight())));
+        if (hasEnergyBar()) {
+            boxes.add(energyFill().grow(1));
+        }
+        if (hasRedstoneButton()) {
+            boxes.add(redstoneButton());
+        }
+        if (hasSideConfig()) {
+            boxes.add(configButton());
+        }
+        return boxes;
+    }
+
     /**
      * True when this machine's window draws the progress arrow.
      *
@@ -626,10 +655,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      */
     @Nullable
     public Icons.Icon icon(MachineLayout.Box button) {
-        if (button.equals(MachineLayout.REDSTONE_BUTTON)) {
+        if (button.equals(redstoneButton())) {
             return hasRedstoneButton() ? Icons.redstone(redstoneMode()) : null;
         }
-        if (button.equals(MachineLayout.CONFIG_BUTTON)) {
+        if (button.equals(configButton())) {
             return hasSideConfig() ? Icons.SIDES : null;
         }
         if (button.equals(modeButton())) {
@@ -824,7 +853,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * than spilling.
      */
     public MachineLayout.Box readoutBox(int line) {
-        int right = (hasTank() ? MachineLayout.TANK_FILL : hasGauge() ? MachineLayout.GAUGE_FILL : MachineLayout.ENERGY_FILL).x() - 4;
+        int right = (hasTank() ? MachineLayout.TANK_FILL : hasGauge() ? MachineLayout.GAUGE_FILL : energyFill()).x() - 4;
         MachineLayout.Box bar = progressBox();
         int top = lineTops()[line];
         if (hasProgressArrow() && bar.y() < top + MachineLayout.LINE_HEIGHT && top < bar.y() + bar.height()) {

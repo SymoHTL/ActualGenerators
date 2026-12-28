@@ -114,9 +114,9 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     /** Under the chart and its numbers. */
     public static final MachineLayout.Box CHART_GLASS = new MachineLayout.Box("chart's glass", 5, 45, 286, 99);
-    public static final MachineLayout.Box CHART = new MachineLayout.Box("chart", 32, 50, 254, 80);
-    /** Lines across the chart over the one for nought. */
+    /** Lines across a chart over the one for nought. */
     public static final int GRID = 3;
+    public static final ChartPlace CHART = new ChartPlace(new MachineLayout.Box("chart", 32, 50, 254, 80), Series.COLUMNS, GRID);
     public static final MachineLayout.Box FROM = new MachineLayout.Box("from", 32, 134, 120, 8);
     public static final MachineLayout.Box NOW = new MachineLayout.Box("now", 226, 134, 60, 8);
     public static final MachineLayout.Box UNIT = new MachineLayout.Box("unit", 4, 135, 26, 8);
@@ -151,24 +151,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     /** The number at a line across the chart, the lowest first. */
     public static MachineLayout.Box mark(int line) {
-        return new MachineLayout.Box("mark " + line, 4, height(line / (double) GRID) - 4, 26, 8);
-    }
-
-    /** How far down a part of the chart's height is. */
-    public static int height(double part) {
-        return CHART.y() + CHART.height() - 1 - (int) Math.round(part * (CHART.height() - 2));
-    }
-
-    /** Where a column of the chart begins; the one after the last is its right edge. */
-    public static int columnX(int column) {
-        return CHART.x() + column * CHART.width() / Series.COLUMNS;
-    }
-
-    /** Over the chart while the mouse is on it: which moment that is. */
-    public static MachineLayout.Box moment(int column) {
-        int width = 92;
-        int middle = (columnX(column) + columnX(column + 1)) / 2;
-        return new MachineLayout.Box("moment", Math.clamp(middle - width / 2, CHART.x(), CHART.x() + CHART.width() - width), CHART.y() + 1, width, 11);
+        return new MachineLayout.Box("mark " + line, 4, CHART.height(line / (double) GRID) - 4, 26, 8);
     }
 
     /** A row by its place: the left half from the top, then the right. */
@@ -178,7 +161,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     /** Everything the window draws, for the layout test. */
     public static List<MachineLayout.Box> chrome(List<Page> pages) {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, CHART, FROM, NOW, UNIT, SCROLL_BAR));
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, CHART.box(), FROM, NOW, UNIT, SCROLL_BAR));
         for (Range range : Range.values()) {
             boxes.add(range(range));
         }

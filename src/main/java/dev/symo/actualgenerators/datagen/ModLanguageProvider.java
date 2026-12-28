@@ -962,6 +962,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.reach.blocks", "%s blocks");
         add("gui.actualgenerators.link.reach.blocks.one", "%s block");
         add("gui.actualgenerators.link.reach.dimension", "the whole dimension");
+        add("gui.actualgenerators.link.reach.dimension.short", "whole dimension");
         add("gui.actualgenerators.link.reach.every", "every dimension");
         add("gui.actualgenerators.link.channel.hint", "Click: show this channel");
         add("gui.actualgenerators.link.kind.item", "Items");
@@ -1432,6 +1433,7 @@ public class ModLanguageProvider extends LanguageProvider {
 
         add("block.actualgenerators.energy_injector", "Energy Injector");
         add("gui.actualgenerators.injector.usage", "Usage: %s FE/t");
+        add("gui.actualgenerators.injector.reach", "Reach");
         add("gui.actualgenerators.injector.serving", "Paying for %s pads");
         add("gui.actualgenerators.injector.serving.one", "Paying for %s pad");
         add("gui.actualgenerators.injector.network.leave.armed.hint", "The network loses this injector's power and reach");

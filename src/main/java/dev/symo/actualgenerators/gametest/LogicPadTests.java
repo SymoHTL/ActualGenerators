@@ -484,9 +484,9 @@ public final class LogicPadTests {
                             "what the injector says it paid in the last second is what its buffer lost");
                     EnergyInjectorMenu window = new EnergyInjectorMenu(0, testPlayer(helper).getInventory(), injector);
                     helper.assertValueEqual(window.paidOverTheLastSecond(), lost, "and the window is told the same");
-                    helper.assertValueEqual(window.readoutLines().get(1).getString(),
+                    helper.assertValueEqual(window.networkTooltip().get(2).getString(),
                             Component.translatable("gui.actualgenerators.injector.usage", EnergyInjectorMenu.perTick(lost)).getString(),
-                            "which it writes as FE a tick on its second line");
+                            "which it writes as FE a tick over its network button");
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0,
                         "cobblestone still to send"))

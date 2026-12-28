@@ -172,12 +172,12 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         }
         renderMachineExtras(graphics, mouseX, mouseY);
         if (menu.hasRedstoneButton()) {
-            Chrome.iconButton(graphics, leftPos, topPos, MachineLayout.REDSTONE_BUTTON, Chrome.redstoneColour(menu.redstoneMode()),
-                    menu.icon(MachineLayout.REDSTONE_BUTTON), mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, menu.redstoneButton(), Chrome.redstoneColour(menu.redstoneMode()),
+                    menu.icon(menu.redstoneButton()), mouseX, mouseY);
         }
         if (menu.hasSideConfig()) {
-            Chrome.iconButton(graphics, leftPos, topPos, MachineLayout.CONFIG_BUTTON,
-                    sideConfigOpen ? menu.accent() : WindowColours.KEY, menu.icon(MachineLayout.CONFIG_BUTTON), mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, menu.configButton(),
+                    sideConfigOpen ? menu.accent() : WindowColours.KEY, menu.icon(menu.configButton()), mouseX, mouseY);
         }
         if (menu.hasModeButton()) {
             Chrome.iconButton(graphics, leftPos, topPos, menu.modeButton(), modeColour(),
@@ -271,7 +271,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         } else if (hoveredTierSlot(mouseX, mouseY)) {
             Chrome.tooltip(graphics, font, tierTooltip(), mouseX, mouseY);
         } else if (menu.hasEnergyBar()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.ENERGY_FILL)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.energyFill())) {
             Chrome.tooltip(graphics, font, energyTooltip(), mouseX, mouseY);
         } else if (menu.hasTank() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
             Chrome.tooltip(graphics, font, tankTooltip(), mouseX, mouseY);
@@ -279,13 +279,13 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.OVERCLOCK_FILL)) {
             Chrome.tooltip(graphics, font, rampTooltip(), mouseX, mouseY);
         } else if (menu.hasRedstoneButton()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.REDSTONE_BUTTON)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.redstoneButton())) {
             Chrome.tooltip(graphics, font, Chrome.cycleTooltip(
                             Component.translatable("gui.actualgenerators.redstone", Chrome.redstoneName(menu.redstoneMode())),
                             List.of(RedstoneMode.values()), menu.redstoneMode(), Chrome::redstoneName),
                     mouseX, mouseY);
         } else if (menu.hasSideConfig()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.CONFIG_BUTTON)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.configButton())) {
             Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.side_config"),
                     Component.translatable("gui.actualgenerators.side_config.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
@@ -613,7 +613,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     private void renderEnergyBar(GuiGraphics graphics) {
         if (menu.hasEnergyBar()) {
-            Chrome.charge(graphics, leftPos, topPos, menu.energyStored(), menu.energyCapacity(), menu.energyRate() != 0);
+            Chrome.charge(graphics, leftPos, topPos, menu.energyFill(), menu.energyStored(), menu.energyCapacity(), menu.energyRate() != 0);
         }
     }
 
@@ -812,7 +812,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             return true;
         }
         if (menu.hasRedstoneButton()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.REDSTONE_BUTTON)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.redstoneButton())) {
             // A button that cycles: a left click one on, a right click one back.
             pressButton(button == 1 ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE);
             return true;
@@ -829,7 +829,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             return true;
         }
         if (menu.hasSideConfig()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.CONFIG_BUTTON)) {
+                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.configButton())) {
             sideConfigOpen = !sideConfigOpen;
             sidesRemembered = sideConfigOpen;
             playClick();

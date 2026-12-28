@@ -83,7 +83,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
             return;
         }
         if (gear.takesCrystal()) {
-            Chrome.charge(graphics, leftPos, topPos, GearPower.energy(stack), GearPower.capacity(stack), false);
+            Chrome.charge(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL, GearPower.energy(stack), GearPower.capacity(stack), false);
         }
         if (stack.getItem() instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {

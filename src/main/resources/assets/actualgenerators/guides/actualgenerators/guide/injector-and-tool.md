@@ -120,6 +120,10 @@ The injector **auto-pulls energy by default**, as only the Surge Bank also does:
 generator or a bank, it fills without a pad. A pad on the same network can feed it too, since
 energy moves free.
 
+Its window says what comes in and what goes out a tick and draws both over the last two minutes, from the moment
+it is opened. Point at the graph and both rows show that second. Point at the network to see how many pads it pays for
+and what they cost it.
+
 Injectors are drawn by the tool like pads, but they are not part of the reach and get no line to
 the centre.
 

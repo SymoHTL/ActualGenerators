@@ -12,7 +12,6 @@ import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
@@ -42,7 +41,6 @@ import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
 import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
@@ -1185,13 +1183,9 @@ public final class MachineFrameworkTests {
      * bay when it is a controller's.
      */
     static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
-        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome(menu.windowHeight()));
-        if (!menu.hasEnergyBar()) {
-            chrome.remove(MachineLayout.ENERGY_FILL.grow(1));
-        }
-        if (!menu.hasRedstoneButton()) {
-            chrome.remove(MachineLayout.REDSTONE_BUTTON);
-        }
+        List<MachineLayout.Box> chrome = new ArrayList<>(menu.sharedChrome());
+        helper.assertTrue(chrome.containsAll(List.of(WindowText.TITLE, WindowText.inventoryBox(menu.windowHeight()))),
+                name + ": the title and the inventory's label are not among what is looked at: " + chrome);
         if (menu.hasRamp()) {
             chrome.add(MachineLayout.ramp());
         }
@@ -1218,9 +1212,7 @@ public final class MachineFrameworkTests {
             // A controller's Build tab hangs off the right edge, so its window is that much wider.
             width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
         }
-        if (!menu.hasSideConfig()) {
-            chrome.remove(MachineLayout.CONFIG_BUTTON);
-        } else {
+        if (menu.hasSideConfig()) {
             chrome.add(menu.sidePanel());
             width = Math.max(width, menu.sidePanel().x() + menu.sidePanel().width());
         }
@@ -2811,13 +2803,12 @@ public final class MachineFrameworkTests {
      * controller's size steppers (the letter and the number, at both ends of every slider, each
      * inside its stepper and clear of the arrows), the resize popover (the question with the
      * controller's own names for its smallest and largest size, every plan it can be told and
-     * both buttons, each inside the panel) and the Energy Injector's network button (no
-     * network, and the widest names a player can type, cut inside the button) and the popover a
+     * both buttons, each inside the panel) and the popover a
      * machine's area is set in, at the largest area a config allows. Every line is
      * the menu's, measured in every shipped language.
      */
     @GameTest(template = EMPTY)
-    public static void theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords(GameTestHelper helper) {
+    public static void theSizeRowAndThePopoversFitTheirWords(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         List<String> windows = new ArrayList<>();
@@ -2874,18 +2865,6 @@ public final class MachineFrameworkTests {
                     areaPopover(name, language, failures, measured);
                 }
             }
-            if (player.containerMenu instanceof EnergyInjectorMenu) {
-                seen.merge("injectors", 1, Integer::sum);
-                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
-                    PadWindowTests.LineCheck button = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                            List.of(EnergyInjectorMenu.NETWORK_BUTTON), failures, measured);
-                    button.fits("the network button with no network", EnergyInjectorMenu.networkLine(false, "", 0));
-                    button.fits("the network button that asks whether to leave", EnergyInjectorMenu.leaveLine());
-                    for (String network : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
-                        button.fits("the network button with a name", EnergyInjectorMenu.networkLine(true, network, 0xFFFFFF));
-                    }
-                }
-            }
             return 0;
         });
         ActualGenerators.LOGGER.info("[control text] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
@@ -2894,7 +2873,6 @@ public final class MachineFrameworkTests {
         }
         helper.assertTrue(seen.getOrDefault("controllers", 0) >= 5 && seen.getOrDefault("steppers", 0) >= 16,
                 "the walk found the controllers and their steppers: " + seen);
-        helper.assertValueEqual(seen.getOrDefault("injectors", 0), 1, "Energy Injector windows walked");
         helper.assertValueEqual(seen.getOrDefault("area popovers", 0), 4, "windows with an area to set walked");
         helper.succeed();
     }
@@ -3005,10 +2983,6 @@ public final class MachineFrameworkTests {
                     + " by " + DialogText.OVERLAY_HEIGHT);
         }
         // What the overlap test walks holds the boxes measured here.
-        if (!MachineLayout.chrome().containsAll(List.of(WindowText.TITLE, WindowText.INVENTORY))) {
-            failures.putIfAbsent("machine chrome", "a machine window's chrome has no title or no inventory label: "
-                    + MachineLayout.chrome());
-        }
         if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
             failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
         }
@@ -3471,10 +3445,10 @@ public final class MachineFrameworkTests {
         // The buttons the window has, by what the menu says of itself.
         Set<MachineLayout.Box> buttons = new java.util.LinkedHashSet<>();
         if (menu.hasRedstoneButton()) {
-            buttons.add(MachineLayout.REDSTONE_BUTTON);
+            buttons.add(menu.redstoneButton());
         }
         if (menu.hasSideConfig()) {
-            buttons.add(MachineLayout.CONFIG_BUTTON);
+            buttons.add(menu.configButton());
         }
         if (menu.hasModeButton()) {
             buttons.add(menu.modeButton());
@@ -3509,7 +3483,7 @@ public final class MachineFrameworkTests {
         }
         int presses = 0;
         if (menu.hasRedstoneButton()) {
-            presses += pictureCycle(name, MachineLayout.REDSTONE_BUTTON, RedstoneMode.values().length, menu,
+            presses += pictureCycle(name, menu.redstoneButton(), RedstoneMode.values().length, menu,
                     () -> menu.clickMenuButton(player, MachineMenu.BUTTON_CYCLE_REDSTONE), wrong);
         }
         if (menu.hasModeButton()) {
