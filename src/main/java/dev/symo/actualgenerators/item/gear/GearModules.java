@@ -23,6 +23,8 @@ public final class GearModules {
     public static final int TOOL_SLOTS = 5;
     /** The bits below hold how the drill digs ({@link TuningDrillItem#mode}); a tool's switches come after them. */
     private static final int TOOL_SWITCHES = 8;
+    /** Past every module's switch: set while the Servo in these leggings does not step up a block. */
+    private static final int NO_STEP = 1 << 16;
 
     private GearModules() {
     }
@@ -155,6 +157,15 @@ public final class GearModules {
         if (kind != null && kind.modules().contains(module)) {
             set(gear, setting(gear) ^ bit(kind, module));
         }
+    }
+
+    /** Whether the Servo in these leggings steps up a block: a switch of its own, whatever its slider says. */
+    public static boolean stepsUp(ItemStack leggings) {
+        return (setting(leggings) & NO_STEP) == 0;
+    }
+
+    public static void flipStep(ItemStack leggings) {
+        set(leggings, setting(leggings) ^ NO_STEP);
     }
 
     /** A line for each module in it: at work, switched off, or what it rests for. */

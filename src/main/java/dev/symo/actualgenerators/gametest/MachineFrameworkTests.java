@@ -4,10 +4,12 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.Distribution;
@@ -3271,6 +3273,9 @@ public final class MachineFrameworkTests {
             for (int place = 0; place < kind.modules().size(); place++) {
                 worn.put(GearMenu.moduleButton(kind, place), GearMenu.icon(kind.modules().get(place)));
             }
+            if (kind.modules().contains(GearModule.SERVO)) {
+                worn.put(GearMenu.stepButton(), GearMenu.stepIcon());
+            }
             worn.forEach((box, icon) -> {
                 if (pictureFits(name, box, icon, wrong)) {
                     seen.merge("the gear's buttons", 1, Integer::sum);
@@ -3321,8 +3326,8 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
         helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length
-                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum(),
-                "buttons in the windows of the tools and the suit");
+                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 1,
+                "buttons in the windows of the tools and the suit, the Servo's second one with them");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
@@ -3335,6 +3340,12 @@ public final class MachineFrameworkTests {
         PadWindowTests.LineCheck words = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), GearMenu.textBoxes(gear), failures, measured);
         words.fitsSqueezed("the title of " + stack, WindowText.title(stack.getHoverName()));
         fillModules(stack, gear, 0);
+        for (SuitLook look : SuitLook.values()) {
+            if (gear instanceof ArcSuitItem) {
+                look.on(stack);
+                saidFits(words, stack, -1, stack.getItem() + " as " + look.id());
+            }
+        }
         List<Block> kinds = List.of(Blocks.STONE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CHISELED_RED_SANDSTONE);
         for (int grade = -1; grade < (gear.takesCrystal() ? ModItems.fluxCrystals().size() : 0); grade++) {
             if (grade >= 0) {

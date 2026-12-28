@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-23T23:45:32.2391409	Tags for minecraft:item mod id actualgenerators
+// 1.21.1	2026-12-28T15:49:59.3259364	Tags for minecraft:item mod id actualgenerators
 0db42dad97fb93c4b7cb2aec7a24b15e385f5ac1 data/actualgenerators/tags/item/blast_fuel.json
 06d7b566752609e868b3bd8b97d05a2c357aeea0 data/c/tags/item/dusts.json
 f3f28c6a58f1d7ad2f3c8a647f95a113ebdd48cb data/c/tags/item/dusts/aluminum.json
@@ -62,3 +62,4 @@ a909a0db97c50c4608777b154e34835abea329fd data/minecraft/tags/item/head_armor.jso
 c441ce4e501d1ba1ce85fadad15fc72cf365f76e data/minecraft/tags/item/leg_armor.json
 f7593b1b781e2945fb8125d5e8164de888225601 data/minecraft/tags/item/pickaxes.json
 f7593b1b781e2945fb8125d5e8164de888225601 data/minecraft/tags/item/shovels.json
+bd7c0f5a3b3506074da2a51319476c3d4e1fd850 data/minecraft/tags/item/trimmable_armor.json

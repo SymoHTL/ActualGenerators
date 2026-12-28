@@ -1,8 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModDataComponents;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
@@ -26,17 +24,12 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * One piece of the Arc Suit. By itself it is leather; the Flux Crystal in the worn chestplate makes
  * all four pieces what they are ({@link ArcSuit}). Each piece takes modules of its own.
  */
 public class ArcSuitItem extends ArmorItem implements Gear {
-    /** What the suit looks like worn, by the crystal in the chestplate (none, then the ladder) and the layer. */
-    private static final Map<Integer, ResourceLocation> WORN = new ConcurrentHashMap<>();
-
     private final GearModule.Host host;
 
     public ArcSuitItem(Holder<ArmorMaterial> material, Type type, Properties properties) {
@@ -133,16 +126,24 @@ public class ArcSuitItem extends ArmorItem implements Gear {
         return slotChanged || !oldStack.is(newStack.getItem());
     }
 
-    /** Worn, every piece glows in the colour of the crystal in the chestplate, and is dark without one. */
+    /** Worn, every piece shines in the colour of the crystal in the chestplate, and is dark without one. The boxes: {@link SuitShape}. */
     @Override
-    public @Nullable ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+        return SuitShape.texture(SuitLook.of(stack), wornCrystal(entity));
+    }
+
+    /** The crystal in the chestplate this one wears, by its place in the ladder; -1 for none. */
+    public static int wornCrystal(@Nullable Entity entity) {
         ItemStack chest = entity instanceof LivingEntity wearer ? wearer.getItemBySlot(EquipmentSlot.CHEST) : ItemStack.EMPTY;
-        int grade = chest.getItem() instanceof ArcSuitItem ? GearPower.grade(chest) : -1;
-        return WORN.computeIfAbsent((grade + 1) * 2 + (innerModel ? 1 : 0), key -> {
-            String colour = grade < 0 ? "empty" : ModItems.fluxCrystals().get(grade).getId().getPath().replace("_flux_crystal", "");
-            return ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
-                    "textures/models/armor/arc_suit_" + colour + "_layer_" + (innerModel ? 2 : 1) + ".png");
-        });
+        return chest.getItem() instanceof ArcSuitItem ? GearPower.grade(chest) : -1;
+    }
+
+    /**
+     * The crystal the picture of this piece shows ({@link GearPower#SHOWN_CRYSTAL}): a chestplate its own, any other the one in
+     * the chestplate that is worn by whoever has the picture in front of them.
+     */
+    public static float shownCrystal(ItemStack piece, @Nullable LivingEntity looks) {
+        return piece.getItem() instanceof ArcSuitItem suit && suit.takesCrystal() ? GearPower.shownValue(piece) : wornCrystal(looks) + 1;
     }
 
     @Override

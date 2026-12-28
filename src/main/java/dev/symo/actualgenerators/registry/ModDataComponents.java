@@ -128,8 +128,8 @@ public final class ModDataComponents {
     /**
      * What a player set on a tool or a piece of the Arc Suit: how a Tuning Drill digs
      * ({@code TuningDrillItem.Mode} by its place, in the lowest eight bits), and one bit for each
-     * module that is switched off, a tool's from the ninth on. Nothing set is nought, so a fresh one
-     * carries none.
+     * module that is switched off, a tool's from the ninth on; the seventeenth is set while the Servo
+     * does not step up. Nothing set is nought, so a fresh one carries none.
      */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> GEAR_SETTING =
             DATA_COMPONENTS.registerComponentType("gear_setting", builder -> builder
@@ -139,6 +139,12 @@ public final class ModDataComponents {
     /** How much of its speed the Servo in a pair of Arc Leggings uses, in per cent; all of it with nothing set. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_LEVEL =
             DATA_COMPONENTS.registerComponentType("servo_level", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** What a piece of the Arc Suit looks like ({@code SuitLook}), by its place; the first look with nothing set. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SUIT_LOOK =
+            DATA_COMPONENTS.registerComponentType("suit_look", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 

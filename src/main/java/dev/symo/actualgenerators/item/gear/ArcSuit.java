@@ -98,7 +98,8 @@ public final class ArcSuit {
         set(player, Attributes.KNOCKBACK_RESISTANCE, grade < 0 ? 0 : GearStats.standsFirm(grade) * share, AttributeModifier.Operation.ADD_VALUE);
         boolean servo = works(player, GearModule.SERVO);
         double faster = servo ? GearStats.servoSpeed(grade) * servoLevel(player) / 100 : 0;
-        set(player, Attributes.STEP_HEIGHT, servo ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
+        boolean steps = servo && GearModules.stepsUp(player.getItemBySlot(EquipmentSlot.LEGS));
+        set(player, Attributes.STEP_HEIGHT, steps ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.MOVEMENT_SPEED, faster, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         set(player, NeoForgeMod.CREATIVE_FLIGHT, works(player, GearModule.FLIGHT) ? 1 : 0, AttributeModifier.Operation.ADD_VALUE);
         MobEffectInstance sight = player.getEffect(MobEffects.NIGHT_VISION);

@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.GearMenu;
@@ -102,6 +103,13 @@ public class GearScreen extends WindowScreen<GearMenu> {
             Chrome.slider(graphics, leftPos, topPos, GearMenu.servoSlider(), servoStep(stack) / (double) GearMenu.SERVO_STEPS,
                     GearModules.isOn(stack, GearModule.SERVO) ? Accents.GEAR : WindowColours.OFF, held >= 0 || over(mouseX, mouseY, GearMenu.servoSlider()));
         }
+        if (GearMenu.hasServo(stack)) {
+            Chrome.iconButton(graphics, leftPos, topPos, GearMenu.stepButton(), GearModules.stepsUp(stack) ? WindowColours.ON : WindowColours.OFF,
+                    GearMenu.stepIcon(), mouseX, mouseY);
+        }
+        if (stack.getItem() instanceof ArcSuitItem) {
+            Chrome.box(graphics, leftPos, topPos, GearMenu.LOOK_BUTTON, Chrome.BUTTON_EDGE, WindowColours.KEY, mouseX, mouseY);
+        }
         for (PadWindowText.Line line : menu.lines()) {
             Chrome.drawLine(graphics, font, leftPos, topPos, line);
         }
@@ -180,6 +188,12 @@ public class GearScreen extends WindowScreen<GearMenu> {
         if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
             return grey(GearMenu.servoTip(stack));
         }
+        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.stepButton())) {
+            return grey(GearMenu.stepTip(stack));
+        }
+        if (stack.getItem() instanceof ArcSuitItem && over(mouseX, mouseY, GearMenu.LOOK_BUTTON)) {
+            return Chrome.cycleTooltip(GearMenu.look(stack), List.of(SuitLook.values()), SuitLook.of(stack), SuitLook::label);
+        }
         for (PadWindowText.Line line : menu.lines()) {
             if (over(mouseX, mouseY, line.box())) {
                 return grey(menu.tipOf(line.box()));
@@ -230,6 +244,10 @@ public class GearScreen extends WindowScreen<GearMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ItemStack stack = menu.gear();
+        if ((button == 0 || button == 1) && minecraft != null && stack.getItem() instanceof ArcSuitItem && over(mouseX, mouseY, GearMenu.LOOK_BUTTON)) {
+            Chrome.press(minecraft, menu.containerId, button == 1 ? GearMenu.BUTTON_LOOK_BACK : GearMenu.BUTTON_LOOK);
+            return true;
+        }
         if (button == 0 && minecraft != null && stack.getItem() instanceof Gear gear) {
             int pressed = buttonAt(stack, gear, mouseX, mouseY);
             if (pressed >= 0) {
@@ -264,6 +282,9 @@ public class GearScreen extends WindowScreen<GearMenu> {
             if (GearMenu.switchedAt(stack, place) != null && over(mouseX, mouseY, GearMenu.moduleButton(gear, place))) {
                 return GearMenu.BUTTON_MODULE + place;
             }
+        }
+        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.stepButton())) {
+            return GearMenu.BUTTON_STEP;
         }
         return -1;
     }
