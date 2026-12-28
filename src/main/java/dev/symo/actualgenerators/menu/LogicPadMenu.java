@@ -79,6 +79,13 @@ import java.util.function.ToIntFunction;
  * says. The redstone tab is the short one: no Push, no spread and one number, and on Out's card the three things a sender
  * can read off its block.
  *
+ * <p>A left click does the thing. The redstone modes and the spreads are buttons that cycle,
+ * a left click the next and a right click the one
+ * before, each its own id ({@link #redstonePress}, {@link #spreadPress}): the server steps from
+ * what the pad is set to, so two quick clicks are two steps. A number steps by 1, 8 (shift or right)
+ * or 64 (ctrl), or is typed: a click on the value opens it for the keyboard and a
+ * {@link dev.symo.actualgenerators.network.SetPadNumberPayload} carries what was typed, which
+ * {@link #setNumber} clamps the way the steppers would.
  *
  * <p>A pad can be set up before it is on any network. What a channel carries is nobody's setting: a kind is on it while a
  * pad of the network has a card on for it there, which only the server knows and which comes through the container data,

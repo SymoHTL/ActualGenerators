@@ -67,9 +67,8 @@ import java.util.OptionalLong;
  *
  * <p>A left click does the thing. A right click is the bigger step on a stepper, the choice
  * before on a button that cycles, the window of the Filter in the slot and leaving on the
- * network's key, nothing else. A
- * click on a number opens it for typing, with sums and
- * suffixes ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
+ * network's key, nothing else. A click on a number opens it for typing, with sums and suffixes
+ * ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
  */
 public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
