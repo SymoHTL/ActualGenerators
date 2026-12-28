@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -578,7 +579,7 @@ final class Chrome {
         Font font = Minecraft.getInstance().font;
         float scale = MachineLayout.countScale(font.width(text));
         graphics.pose().pushPose();
-        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
+        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, Layers.ON_ITEM);
         graphics.pose().scale(scale, scale, 1);
         graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
         graphics.pose().popPose();
@@ -637,7 +638,7 @@ final class Chrome {
             drawFluid(graphics, entry.fluid(), x, y);
         } else if (entry.isChemical()) {
             drawChemical(graphics, entry.chemical().orElseThrow(), x, y);
-        } else if (!entry.item().isEmpty()) {
+        } else if (Layers.isItem(entry)) {
             graphics.renderItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
             // A tag, a mod or a name with nothing under it: a sign where the picture would be.
@@ -707,10 +708,13 @@ final class Chrome {
         };
     }
 
-    /** {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them, whatever they are. */
+    /**
+     * {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them,
+     * whatever they are, and a sign on one ({@link #drawCount}) over it.
+     */
     static void drawRaised(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 100);
+        graphics.pose().translate(0, 0, Layers.lift(entry));
         drawEntry(graphics, entry, x, y);
         graphics.pose().popPose();
     }

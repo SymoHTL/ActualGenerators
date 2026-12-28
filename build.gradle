@@ -1028,6 +1028,7 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
         def bars = 0
         def seen = 0
         def glides = 0
+        def lifts = 0
         sources.files.sort { it.name }.each { file ->
             def text = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
             bars += (text =~ /\bmouse\s*\.\s*scrollbar\s*\(/).size()
@@ -1051,6 +1052,14 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
                     offenders << "${file.name}: ${heard} without the window's own, so no bar and no text hears of it"
                 }
             }
+            // How far something is lifted is said in menu/Layers, so that a tag icon is never below the item icon.
+            text.readLines().findAll { it =~ /\bgraphics\s*\.\s*pose\s*\(\s*\)\s*\.\s*translate\s*\(/ }.each { line ->
+                lifts++
+                def last = line.substring(0, line.lastIndexOf(')')).split(',').last().trim()
+                if (!(last =~ /^(0|0\.0F|Layers\.\w+(\(\w+\))?)$/)) {
+                    offenders << "${file.name}: lifts by a number of its own, not by one of Layers: ${line.trim()}"
+                }
+            }
             if (file.name in bases) {
                 seen++
                 def parts = ['mouse.drag(', 'mouse.release('] + (file.name == 'DialogScreen.java' ? [] : ['mouse.frame(', 'mouse.press('])
@@ -1060,8 +1069,8 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
                 }
             }
         }
-        if (bars < 8 || glides < 6 || seen != bases.size()) {
-            throw new GradleException("checkWindowsShareTheirParts: ${bars} scrollbars, ${glides} bars that fill and ${seen} of ${bases.size()} base screens found; the check is not reading them")
+        if (bars < 8 || glides < 6 || lifts < 8 || seen != bases.size()) {
+            throw new GradleException("checkWindowsShareTheirParts: ${bars} scrollbars, ${glides} bars that fill, ${lifts} lifts and ${seen} of ${bases.size()} base screens found; the check is not reading them")
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkWindowsShareTheirParts: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.WindowColours;
@@ -29,8 +30,6 @@ import java.util.List;
  * calculator's picture is one draw call ({@link BoxPicture}).
  */
 public final class PageDrawing {
-    /** Over an item in a slot, where the game writes a count. */
-    private static final float OVER_ITEMS = 200.0F;
     /** What a press with shift, or the right button, steps by. */
     private static final int BIG_STEP = 8;
 
@@ -133,7 +132,7 @@ public final class PageDrawing {
     /** What stands over them: the numbers at the slots. */
     public static void drawCounts(GuiGraphics graphics, CalculatorPage page) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, OVER_ITEMS);
+        graphics.pose().translate(0.0F, 0.0F, Layers.ON_ITEM);
         for (CalculatorPage.Slot slot : page.slots()) {
             Chrome.drawLine(graphics, Minecraft.getInstance().font, 0, 0, slot.label());
         }

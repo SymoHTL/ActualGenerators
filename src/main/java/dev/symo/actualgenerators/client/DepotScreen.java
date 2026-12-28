@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.menu.DepotMenu;
 import dev.symo.actualgenerators.menu.DepotMenu.Cell;
 import dev.symo.actualgenerators.menu.DepotMenu.Take;
@@ -79,7 +80,9 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
             if (at < cells.size()) {
                 Cell cell = cells.get(at);
                 graphics.renderItem(cell.stack(), x, y);
-                graphics.renderItemDecorations(font, cell.stack(), x, y, "");
+                // As a pile where there is one: a charge's bar then stands over the number.
+                boolean pile = cell.count() > 1 && cell.stack().getItem() instanceof StackedBar;
+                graphics.renderItemDecorations(font, pile ? cell.stack().copyWithCount(2) : cell.stack(), x, y, "");
                 if (cell.count() > 1) {
                     Chrome.drawCount(graphics, Numbers.compact(cell.count()), x, y);
                 }

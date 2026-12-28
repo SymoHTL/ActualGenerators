@@ -12,6 +12,7 @@ import com.mojang.math.Axis;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.recipe.Calculator;
 import net.minecraft.client.Minecraft;
@@ -56,8 +57,6 @@ public final class BoxPicture {
     /** The angles an item model of a block has in a slot. */
     private static final float PITCH = 30.0F;
     private static final float TURN = 225.0F;
-    /** Over the page and the items' depth, under every tooltip. */
-    private static final float DEPTH = 150.0F;
     /** How much of the picture box the structure may fill. */
     private static final double FILLS = 0.94;
 
@@ -102,7 +101,7 @@ public final class BoxPicture {
         graphics.flush();
         PoseStack pose = graphics.pose();
         pose.pushPose();
-        pose.translate(box.x() + box.width() / 2.0F, box.y() + box.height() / 2.0F, DEPTH);
+        pose.translate(box.x() + box.width() / 2.0F, box.y() + box.height() / 2.0F, Layers.ITEM);
         Lighting.setupFor3DItems();
         RenderType type = Sheets.cutoutBlockSheet();
         type.setupRenderState();

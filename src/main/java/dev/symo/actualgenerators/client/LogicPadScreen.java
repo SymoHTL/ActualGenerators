@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.BoxLeft;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadCards;
@@ -148,7 +149,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         if (editing == EDIT_LABEL && editor != null) {
             // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
             graphics.pose().pushPose();
-            graphics.pose().translate(0.0F, 0.0F, 300.0F);
+            graphics.pose().translate(0.0F, 0.0F, Layers.OVERLAY);
             Paint.together(graphics, () -> drawLabelList(graphics, mouseX, mouseY));
             graphics.pose().popPose();
             List<Component> says = chosenLabel != null ? answerTooltip(mouseX, mouseY) : binTooltip(mouseX, mouseY);
@@ -234,7 +235,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     /** Over the pictures of the Filter's glass: a cross on what is kept out, a sign on what stands for many, and how many more there are. */
     private void drawEntryMarks(GuiGraphics graphics, LogicPadMenu.FilterShown shown) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 300);
+        graphics.pose().translate(0, 0, Layers.ON_ITEM);
         for (int place = 0; place < shown.entries().size(); place++) {
             if (shown.entries().get(place).blacklist()) {
                 MachineLayout.Box box = LogicPadMenu.filterPlace(place);

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.StoreMenu;
@@ -40,7 +41,7 @@ public abstract class StoreScreen<M extends StoreMenu<?>> extends MultiblockScre
     /** The light over a cell under the mouse, as over a slot. */
     protected static void lightUp(GuiGraphics graphics, int x, int y) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 250);
+        graphics.pose().translate(0, 0, Layers.LIGHT);
         graphics.fill(x, y, x + 16, y + 16, 0x80FFFFFF);
         graphics.pose().popPose();
     }

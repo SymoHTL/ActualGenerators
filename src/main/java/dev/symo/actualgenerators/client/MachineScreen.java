@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
@@ -48,13 +49,6 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     private record ShortenedLine(MachineLayout.Box box, Component full) {
     }
 
-    /**
-     * Where the overlay is drawn: above the items in the slots (vanilla raises them to 150 and
-     * their counts to 200) and above every shadowed string (a shadow puts its text 0.03 above
-     * the fill it sits on, which is how the ramp's percentage showed through the resize popover),
-     * below the tooltips at 400.
-     */
-    private static final float OVERLAY_Z = 300.0F;
 
     /** How often the blocks round the machine are looked at again while the side panel is out, in ticks. */
     private static final int NEIGHBOUR_TICKS = 10;
@@ -99,7 +93,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /**
      * The layers, fixed: the background and chrome ({@link #renderBg}), the slots and labels
-     * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link #OVERLAY_Z}
+     * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link Layers#OVERLAY}
      * so nothing drawn before it can poke through), and the tooltips last. Final so that no
      * window can draw after the overlay: the fix for a thing showing through a popover is this
      * order, never a special case in the window that had it.
@@ -111,7 +105,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             renderSideConfigPanel(graphics, mouseX, mouseY);
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, OVERLAY_Z);
+        graphics.pose().translate(0.0F, 0.0F, Layers.OVERLAY);
         renderOverlay(graphics, mouseX, mouseY);
         graphics.pose().popPose();
         // Ours first: an upgrade slot's tooltip replaces the plain item one rather than
@@ -578,7 +572,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             return;
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 100.0F);
+        graphics.pose().translate(0.0F, 0.0F, Layers.SLOT);
         graphics.renderItem(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
         Chrome.drawCount(graphics, Numbers.compact(stack.getCount()), slot.x, slot.y);
         graphics.pose().popPose();
@@ -684,7 +678,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         }
         // Over the pictures of the neighbours, which stand well in front of the panel.
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, OVERLAY_Z - 50);
+        graphics.pose().translate(0, 0, Layers.ON_ITEM);
         Paint.together(graphics, () -> {
             for (RelativeSide side : RelativeSide.all()) {
                 if (!menu.sideBlocked(side)) {
