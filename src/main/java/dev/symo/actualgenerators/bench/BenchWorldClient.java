@@ -84,7 +84,7 @@ public final class BenchWorldClient {
 
     @SubscribeEvent
     public static void frameStarts(RenderFrameEvent.Pre event) {
-        if (!BenchWorld.ON) {
+        if (!BenchWorld.ON && !Showroom.ON) {
             return;
         }
         long now = System.nanoTime();
@@ -94,7 +94,7 @@ public final class BenchWorldClient {
 
     @SubscribeEvent
     public static void frameEnds(RenderFrameEvent.Post event) {
-        if (!BenchWorld.ON || interval == 0) {
+        if (!BenchWorld.ON && !Showroom.ON || interval == 0) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();

@@ -4,8 +4,16 @@
     python tools/sparkreport.py                          newest profile in run/config/spark, against the one before it
     python tools/sparkreport.py new.sparkprofile         one profile on its own
     python tools/sparkreport.py old.sparkprofile new.sparkprofile
+    python tools/sparkreport.py --callers glBindVertexArray [--depth N (4)]    who calls a frame, instead of the tables
     options: --top N (20)   --thread NAME (only that thread)   --mod ID (actualgenerators)   --selftest
 
+Every figure is a share of the thread's sampled time, so two sessions of different lengths compare;
+the number in brackets is the change against the older profile in percentage points. "self" is time
+in the frame itself, "incl" is the frame and everything it called, counted once however deep it
+recurses. "--callers" takes the end of a frame's name and gives its inclusive time by who called it,
+the nearest caller first: a graphics call that is hot says nothing until one knows whose it is.
+No dependencies: the protobuf wire format is decoded by hand (spark_sampler.proto and
+spark.proto in the spark repository).
 """
 import gzip
 import re
@@ -258,6 +266,21 @@ def analyse(t, sources):
     return r
 
 
+def callers(t, wanted, depth):
+    """Inclusive time of every frame whose name ends in wanted, by the chain of callers above it, nearest first."""
+    nodes = t["nodes"]
+    names = [LAMBDA.sub("$$Lambda", n["cls"]) + "." + n["method"] for n in nodes]
+    chains = defaultdict(float)
+    stack = [(c, ()) for c in t["children"]]
+    while stack:
+        i, above = stack.pop()
+        if names[i].endswith(wanted):
+            chains[above] += sum(nodes[i]["times"])
+            continue  # What it calls is in its own time already, a call of itself too.
+        stack.extend((c, (names[i], *above)[:depth]) for c in nodes[i]["children"])
+    return chains
+
+
 def pct(part, total):
     return 100.0 * part / total if total else 0.0
 
@@ -354,6 +377,18 @@ def report(new_path, new, old_path=None, old=None, top=20, only=None, mod=MOD):
               b["method_self"] if b else None, b["total"] if b else 0, short)
 
 
+def callers_report(path, data, wanted, depth, top=20, only=None):
+    header(path, data)
+    for t in data["threads"]:
+        chains = callers(t, wanted, depth)
+        if not chains or only and t["name"] != only:
+            continue
+        total = sum(t["times"])
+        print(f"\n== {t['name']}   {wanted}: {pct(sum(chains.values()), total):.1f}% incl, called by")
+        for above, time in sorted(chains.items(), key=lambda c: -c[1])[:top]:
+            print(f"  {pct(time, total):5.2f}%  {' < '.join(short(name) for name in above) or '(nothing)'}")
+
+
 # --- self-check: a profile written by hand through the same wire format -------------------------
 
 def enc_varint(n):
@@ -414,13 +449,24 @@ def selftest():
         report(Path("new.sparkprofile"), parse(meta + t.replace(b"snownee.jade.Bar", b"snownee.jade.Baz") + source + win),
                Path("old.sparkprofile"), data)
     assert "0.0% (-30.0)  snownee.jade.Bar.tick" in out.getvalue(), out.getvalue()
+    # who calls a frame: one time for each way to it, the nearest caller first, and a frame in itself once
+    hot = [n("a.Game", "frame", [100.0], [1, 3, 5]), n("a.World", "draw", [50.0], [2]), n("org.lwjgl.GL", "bind", [50.0], []),
+           n("a.Screen", "draw", [30.0], [4]), n("org.lwjgl.GL", "bind", [30.0], [6]), n("a.Other", "rebind", [20.0], []),
+           n("org.lwjgl.GL", "bind", [25.0], [])]
+    called = parse(enc(2, 2, enc_str(1, "Render thread") + b"".join(hot) + enc(4, 2, struct.pack("<d", 100.0)) + enc(5, 2, enc_varint(0))))
+    who = callers(called["threads"][0], "GL.bind", 1)
+    assert who == {("a.World.draw",): 50.0, ("a.Screen.draw",): 30.0}, dict(who)
+    out = io.StringIO()
+    with redirect_stdout(out):
+        callers_report(Path("new.sparkprofile"), called, "GL.bind", 2)
+    assert "GL.bind: 80.0% incl" in out.getvalue() and "50.00%  a.World.draw < a.Game.frame" in out.getvalue(), out.getvalue()
     print("\nselftest ok")
 
 
 def main(argv):
     if "--selftest" in argv:
         return selftest()
-    top, only, mod, paths = 20, None, MOD, []
+    top, only, mod, wanted, depth, paths = 20, None, MOD, None, 4, []
     it = iter(argv)
     for a in it:
         if a == "--top":
@@ -429,6 +475,10 @@ def main(argv):
             only = next(it)
         elif a == "--mod":
             mod = next(it)
+        elif a == "--callers":
+            wanted = next(it)
+        elif a == "--depth":
+            depth = int(next(it))
         else:
             paths.append(Path(a))
     if not paths:
@@ -436,6 +486,8 @@ def main(argv):
         if not paths:
             sys.exit(f"no profiles in {PROFILE_DIR}")
     new_path = paths[-1]
+    if wanted:
+        return callers_report(new_path, parse(new_path.read_bytes()), wanted, depth, top, only)
     old_path = paths[0] if len(paths) > 1 else None
     report(new_path, parse(new_path.read_bytes()), old_path, parse(old_path.read_bytes()) if old_path else None,
            top, only, mod)

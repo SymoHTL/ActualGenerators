@@ -3,8 +3,6 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
-import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -59,7 +57,7 @@ public final class ShowroomWorld extends BenchStations.Station {
     /** The spawner stands in the middle of the room: a mob appears up to four blocks from it. */
     private static final BlockPos SPAWNER = new BlockPos(11, 2, 15);
     private static final int REACH = 4;
-    private static final BlockPos PYLON = SPAWNER.south(2);
+    private static final BlockPos PYLON = pylonOf(SPAWNER);
 
     private final ShowroomStations.Base base;
     private final ShowroomStations.Watch watch = new ShowroomStations.Watch();
@@ -86,6 +84,7 @@ public final class ShowroomWorld extends BenchStations.Station {
     }
 
     /** Where a player gets all three in view: north of them, a little up. */
+    @Override
     public BlockPos viewpoint() {
         return new BlockPos(size().getX() / 2, 8, -7);
     }
@@ -99,7 +98,9 @@ public final class ShowroomWorld extends BenchStations.Station {
         watch.start(helper.getLevel().getGameTime());
         cobblestone(helper, network);
         field(helper, network);
-        darkRoom(helper, network);
+        PadFace pylon = pad(helper, darkRoom(helper, SPAWNER).south(), Direction.NORTH, network);
+        ShowroomStations.take(pylon, ShowroomStations.POWER, TransferKind.ENERGY, 0);
+        ShowroomStations.send(pylon, ShowroomStations.PRODUCTS, TransferKind.ITEM);
         LogicPadTests.manager(helper).wake(network);
     }
 
@@ -138,39 +139,44 @@ public final class ShowroomWorld extends BenchStations.Station {
         return WorldMachineRigs.around(HARVESTER);
     }
 
-    /** Tinted glass in front: a player looks in and no light gets in, or the spawner would stand still. */
-    private void darkRoom(GameTestHelper helper, UUID network) {
-        BlockPos low = SPAWNER.offset(-REACH - 1, -1, -REACH - 1);
-        BlockPos high = SPAWNER.offset(REACH + 1, 3, REACH + 1);
+    /**
+     * A room round a zombie spawner, three zombies in it, and an Arc Pylon whose area is the whole room by an Iron Tier
+     * Upgrade; hands back the pylon's place. Tinted glass in front: a player looks in and no light gets in, or the
+     * spawner would stand still.
+     */
+    static BlockPos darkRoom(GameTestHelper helper, BlockPos spawner) {
+        BlockPos low = spawner.offset(-REACH - 1, -1, -REACH - 1);
+        BlockPos high = spawner.offset(REACH + 1, 3, REACH + 1);
         for (BlockPos at : BlockPos.betweenClosed(low, high)) {
             boolean wall = at.getX() == low.getX() || at.getX() == high.getX() || at.getZ() == low.getZ() || at.getZ() == high.getZ();
             boolean window = at.getZ() == low.getZ() && at.getY() > low.getY() && at.getY() < high.getY()
-                    && Math.abs(at.getX() - SPAWNER.getX()) < REACH;
+                    && Math.abs(at.getX() - spawner.getX()) < REACH;
             if (wall || at.getY() == low.getY() || at.getY() == high.getY()) {
                 helper.setBlock(at, window ? Blocks.TINTED_GLASS : Blocks.STONE_BRICKS);
             }
         }
-        helper.setBlock(SPAWNER, Blocks.SPAWNER);
-        EnergyBalanceTests.at(helper, SPAWNER, SpawnerBlockEntity.class).setEntityId(EntityType.ZOMBIE, helper.getLevel().getRandom());
+        helper.setBlock(spawner, Blocks.SPAWNER);
+        EnergyBalanceTests.at(helper, spawner, SpawnerBlockEntity.class).setEntityId(EntityType.ZOMBIE, helper.getLevel().getRandom());
         for (int across = -1; across <= 1; across++) {
-            helper.spawn(EntityType.ZOMBIE, SPAWNER.offset(across * 2, 0, -2));
+            helper.spawn(EntityType.ZOMBIE, spawner.offset(across * 2, 0, -2));
         }
 
-        helper.setBlock(PYLON, ModBlocks.ARC_PYLON.get());
-        ArcPylonBlockEntity pylon = EnergyBalanceTests.at(helper, PYLON, ArcPylonBlockEntity.class);
+        BlockPos at = pylonOf(spawner);
+        helper.setBlock(at, ModBlocks.ARC_PYLON.get());
+        ArcPylonBlockEntity pylon = EnergyBalanceTests.at(helper, at, ArcPylonBlockEntity.class);
         pylon.tierSlot().setStackInSlot(0, new ItemStack(ModItems.IRON_TIER_UPGRADE.get()));
         int wide = 2 * REACH + 1;
-        pylon.setArea(new WorkArea(wide, 3, wide, 0, 1, SPAWNER.getZ() - PYLON.getZ()));
-        PadFace pad = pad(helper, PYLON.south(), Direction.NORTH, network);
-        ShowroomStations.take(pad, ShowroomStations.POWER, TransferKind.ENERGY, 0);
-        ShowroomStations.send(pad, ShowroomStations.PRODUCTS, TransferKind.ITEM);
+        pylon.setArea(new WorkArea(wide, 3, wide, 0, 1, spawner.getZ() - at.getZ()));
+        return at;
+    }
+
+    static BlockPos pylonOf(BlockPos spawner) {
+        return spawner.south(2);
     }
 
     /** A pad on a machine's top, which lets its items out there, and the power it takes. */
     private PadFace onTop(GameTestHelper helper, BlockPos at, UUID network) {
-        MachineBlockEntity machine = EnergyBalanceTests.at(helper, at, MachineBlockEntity.class);
-        machine.sideConfig().set(TransferKind.ITEM, RelativeSide.TOP, IoMode.OUTPUT);
-        machine.invalidateCapabilitiesOnSideChange();
+        ShowroomStations.openTop(helper, at, IoMode.OUTPUT);
         PadFace pad = pad(helper, at.above(), Direction.DOWN, network);
         ShowroomStations.take(pad, ShowroomStations.POWER, TransferKind.ENERGY, 0);
         return pad;

@@ -72,7 +72,7 @@ guide is in English.
   Chamber and the Drilling Rig on the fourth, the Particle Collider on the fifth.
 - Every multiblock has its controller in the middle of the front of its lowest course, but for the
   Geothermal Fissure Tap, which has it in a side of its cap. Each is one connected surface once it
-  stands. Reactor Glass is see-through.
+  stands, a wall drawn with one quad a block. Reactor Glass is see-through.
 - Machines are heard while they work: the crusher at the frequency of its material, the collider
   at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.

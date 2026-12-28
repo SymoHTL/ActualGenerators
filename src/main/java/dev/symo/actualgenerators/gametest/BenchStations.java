@@ -320,6 +320,15 @@ public final class BenchStations {
             return null;
         }
 
+        /** What waits until the blocks of other mods have ticked once: run a few ticks after the build, for most stations nothing. */
+        public void finish() {
+        }
+
+        /** Where a player gets it in view, from its corner: above its front, unless a station says otherwise. */
+        public BlockPos viewpoint() {
+            return new BlockPos(claim().getX() / 2, 8, -8);
+        }
+
         /** Ticks after {@link #enter} before a window is worth opening. */
         public int settleTicks() {
             return 100;

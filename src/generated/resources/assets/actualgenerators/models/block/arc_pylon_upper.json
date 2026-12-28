@@ -426,6 +426,7 @@
           "texture": "#upper_side"
         },
         "up": {
+          "cullface": "up",
           "texture": "#top"
         },
         "west": {

@@ -51,6 +51,9 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // running, laid new on every launch. It brings `-Pcompat` with it.
 def showroom = providers.gradleProperty('showroom').isPresent()
 def compat = providers.gradleProperty('compat').isPresent() || showroom
+// `-Pnosodium` leaves Sodium, ImmediatelyFast and EntityCulling (client_mods) off that client: the
+// game's own renderer, for a comparison, or if one of them ever keeps the client from starting.
+def nosodium = providers.gradleProperty('nosodium').isPresent()
 // `-Pbare` leaves JEI, Jade, GuideME and spark off the run: `./gradlew runGameTestServer -Pbare`
 // is a server with our jar alone, which is what "never a hard dependency" has to survive.
 def bare = providers.gradleProperty('bare').isPresent()
@@ -1394,6 +1397,8 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 // 'localRuntime' deps are present when running the game but are not published as dependencies.
 configurations {
+    // The mods that draw the world, on the dev client's classpath and on nothing else's.
+    clientMods
     runtimeClasspath.extendsFrom localRuntime
 }
 
@@ -1454,6 +1459,26 @@ dependencies {
     // rows are compared run to run with the room as it was.
     if (compat && !bench) {
         project.compat_curse_mods.split(',').each { localRuntime "curse.maven:${it.trim()}" }
+    }
+}
+
+if (compat && !bench && !nosodium) {
+    dependencies {
+        project.client_mods.split(',').each { clientMods "maven.modrinth:${it.trim()}" }
+    }
+    // Sodium stops the whole launch on an older NeoForge than it asks for, and the build's own is one:
+    // left off there, and the run says so, for its frames are then the game's own renderer's.
+    def built = project.neo_version.tokenize('.')*.toInteger()
+    def asked = project.client_mods_neo.tokenize('.')*.toInteger()
+    def tooOld = (0..2).findResult { built[it] == asked[it] ? null : built[it] < asked[it] } ?: false
+    def line = "client_mods are left off: they ask for NeoForge ${project.client_mods_neo}, this run is ${project.neo_version}" +
+            " (the flags: knowledge/pack-compat-run.md). Its frames compare with no pack's."
+    tasks.named('runClient') {
+        if (tooOld) {
+            doFirst { println line }
+        } else {
+            classpathProvider.from(configurations.clientMods)
+        }
     }
 }
 

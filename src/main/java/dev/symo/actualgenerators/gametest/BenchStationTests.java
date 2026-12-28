@@ -1,10 +1,18 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.bench.BenchBridge;
+import dev.symo.actualgenerators.bench.Showroom;
+import dev.symo.actualgenerators.bench.ShowroomFrames;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The gate of the bench world's stations ({@link BenchStations}): each is built once on this
@@ -118,11 +126,72 @@ public final class BenchStationTests {
      * hatch of every kind it takes, steel, aluminium, oxidised copper and stripped books in the
      * product chest, every generator drawn from, every redstone hatch's lamp lit; and the five plants
      * on its power, a product of each that hands one on in their chest. The collider is the slowest:
-     * its beam climbs for a minute first.
+     * its beam climbs for a minute first. Then the Factory's four halls that need no other mod, their
+     * gold followed from the chest to the ingots in the Depot, and the lever of their Tesla Array.
      */
     @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 4000)
     public static void theShowroomRunsOnItsOwn(GameTestHelper helper) {
         ShowroomStations.prove(helper);
+    }
+
+    /**
+     * The showroom laid as a launch lays it, in one go round one spawn: the ground flattened, the
+     * tap's room cut, every site built, none of them on another or in the way of the path. What a
+     * site does once it stands is the test above; the deletion of the last level and the light on
+     * a client's screen are nobody's. A site of other mods' blocks may be missing where they are.
+     */
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH)
+    public static void theShowroomIsLaidWhole(GameTestHelper helper) {
+        Showroom.Laid laid = Showroom.lay(helper.getLevel(), new BlockPos((BenchStations.all().size() + 6) * BenchStations.FAR_STEP,
+                helper.absolutePos(BlockPos.ZERO).getY(), BenchStations.FAR_Z));
+        laid.sites().reversed().forEach(site -> site.station().remove());
+        laid.tap().remove();
+        laid.base().remove();
+        List<String> allowed = laid.sites().stream().filter(site -> site.station().unavailable() != null)
+                .map(site -> site.name() + ": " + site.station().unavailable()).toList();
+        helper.assertValueEqual(laid.missing(), allowed, "what of the showroom does not stand");
+        helper.succeed();
+    }
+
+    /**
+     * The frames of the showroom's places ({@code /showroom frames}): those of the five seconds after
+     * the chunks have come and no others, a row a place; a place one turned away at, and one with a
+     * window open, is not run and says so, and after a {@code /showroom go} one walks off freely.
+     */
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH)
+    public static void theFramesOfAPlaceAreThoseOfOneWhoStandsThere(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        List<ShowroomFrames.Stop> stops = List.of(new ShowroomFrames.Stop("gate", 10, 70, 10, 0, 30),
+                new ShowroomFrames.Stop("farm", 20, 70, 10, 180, 30), new ShowroomFrames.Stop("tap", 30, 70, 10, 0, 20));
+        ShowroomFrames.everywhere(player, stops, (who, name) -> stops.stream().filter(stop -> stop.name().equals(name))
+                .forEach(stop -> who.moveTo(stop.x(), stop.y(), stop.z(), stop.yaw(), stop.pitch())));
+        List<String> rows = new ArrayList<>();
+        int at = 0;
+        for (int tick = 0; tick < 3 * (ShowroomFrames.SETTLE + ShowroomFrames.MEASURE) + 10; tick++, at++) {
+            String row = ShowroomFrames.tick(player, 12);
+            if (row != null) {
+                rows.add(row);
+                at = -1;
+            }
+            if (rows.size() == 1 && at == ShowroomFrames.SETTLE + 20) {
+                player.setYRot(90);
+            }
+            // While the chunks come a frame takes 50 ms; then 2 ms, and one in a hundred 12.
+            for (int frame = 0; frame < 5; frame++) {
+                BenchBridge.frame(at < ShowroomFrames.SETTLE ? 50_000_000L : tick % 20 == 0 && frame == 0 ? 12_000_000L : 2_000_000L,
+                        1_000_000L, rows.size() == 2, false, true, 2560, 1440);
+            }
+        }
+        helper.assertTrue(rows.size() == 3, "rows of three places: " + rows);
+        helper.assertTrue(rows.get(0).startsWith("[showroom] frames at=gate fps=476 frame_ms mean=2.10 worst1pct=12.00 max=12.00 render_ms mean=1.00 window=2560x1440 chunks=12"),
+                "the frames of a place one stood still at: " + rows.get(0));
+        helper.assertValueEqual(rows.get(1), "[showroom] frames at=farm NOT_RUN you moved or turned", "the row of a place one turned away at");
+        helper.assertValueEqual(rows.get(2), "[showroom] frames at=tap NOT_RUN a window was open", "the row of a place with a window open");
+        ShowroomFrames.at(player, stops.getFirst());
+        for (int tick = 0; tick < 2 * (ShowroomFrames.SETTLE + ShowroomFrames.MEASURE); tick++) {
+            helper.assertTrue(ShowroomFrames.tick(player, 12) == null, "somebody who walked off after /showroom go is measured");
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY, batch = BenchStations.BATCH)
