@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadAction;
@@ -9,6 +10,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -68,6 +70,10 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     /** The Filter's slot, at the end of the bottom row, where a machine has its redstone button. */
     public static final MachineLayout.Box FILTER_SLOT = new MachineLayout.Box("filter slot", MachineLayout.REDSTONE_BUTTON.x(),
             MachineLayout.row(ROWS), MachineLayout.PITCH, MachineLayout.PITCH);
+    /** From here on a rate is written short, "12.5M": all its digits are wider than the line. */
+    private static final int IN_FULL = 10_000_000;
+    /** From this size on a tank's line counts buckets. */
+    private static final int IN_BUCKETS = 100_000;
 
     /** Server side: reads live values straight off the hatch. */
     public HatchMenu(int containerId, Inventory playerInventory, HatchBlockEntity hatch) {
@@ -200,6 +206,12 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
         return data.get(DATA_DOOR) != 0;
     }
 
+    /** Its name on the line. "Geothermal Fissure Tap" is too long for it, in German too, and is said in short; the tab's tooltip has the whole. */
+    private Component shownName() {
+        return controllerBlock() == ModBlocks.GEOTHERMAL_TAP.get()
+                ? Component.translatable("gui.actualgenerators.hatch.geothermal_tap") : controllerName();
+    }
+
     @Override
     public Block controllerBlock() {
         return BuiltInRegistries.BLOCK.byId(wide(DATA_CONTROLLER_LO));
@@ -211,12 +223,6 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     }
 
     // ------------------------------------------------------------------ what the window shows
-
-    /** Nothing to ramp: a hatch does no work of its own. */
-    @Override
-    public boolean hasRamp() {
-        return false;
-    }
 
     /** An energy hatch shows the controller's buffer; the others have no energy in them. */
     @Override
@@ -267,18 +273,18 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     public List<Component> readoutLines() {
         List<Component> lines = new ArrayList<>(3);
         lines.add(formed()
-                ? controllerName()
+                ? shownName()
                 : Component.translatable("gui.actualgenerators.hatch.no_structure").withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.WRONG))));
         switch (kind()) {
             case FLUID -> {
                 lines.add(passesLine());
                 lines.add(isDoor()
                         ? Component.translatable("gui.actualgenerators.hatch.door.fluid", PadWindowText.buckets(tankFluid().getAmount()))
-                        : Component.translatable("gui.actualgenerators.hatch.tank",
-                                TextWidth.number(tankFluid().getAmount()), TextWidth.number(tankCapacity())));
+                        : tankLine(tankFluid().getAmount(), tankCapacity()));
             }
             case ENERGY -> {
-                lines.add(Component.translatable("gui.actualgenerators.hatch.flow", TextWidth.number(Math.max(0, energyRate()))));
+                int passes = Math.max(0, energyRate());
+                lines.add(Component.translatable("gui.actualgenerators.hatch.flow", passes < IN_FULL ? TextWidth.number(passes) : Numbers.scaled(passes)));
                 if (lent() > 0) {
                     lines.add(Component.translatable("gui.actualgenerators.hatch.lends", TextWidth.number(lent())));
                 }
@@ -287,7 +293,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
                 // With slots down the middle there is no room for it: the Filter's tooltip says the same.
                 if (isDoor()) {
                     lines.add(passesLine());
-                    lines.add(Component.translatable("gui.actualgenerators.hatch.door." + machine.direction().id()));
+                    lines.add(Component.translatable("gui.actualgenerators.hatch.door."
+                            + BuiltInRegistries.BLOCK.getKey(controllerBlock()).getPath() + "." + machine.direction().id()));
                 }
             }
             case REDSTONE -> {
@@ -298,6 +305,13 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
 
     private Component passesLine() {
         return Component.translatable("gui.actualgenerators.hatch.passes." + machine.direction().id(), filterLine());
+    }
+
+    /** What is in its tank: in millibuckets, in a large grade's in buckets, never more of them than are in it. */
+    private static Component tankLine(int amount, int capacity) {
+        return capacity < IN_BUCKETS
+                ? Component.translatable("gui.actualgenerators.hatch.tank", TextWidth.number(amount), TextWidth.number(capacity))
+                : Component.translatable("gui.actualgenerators.hatch.tank.buckets", Numbers.trimmed(amount / 100 / 10.0, 1), Numbers.trimmed(capacity / 100 / 10.0, 1));
     }
 
     /** What passes this hatch: everything, the one thing its Filter names, or what is on the list. */

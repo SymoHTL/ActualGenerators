@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.EnergyMeter;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -15,7 +16,11 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.stats.Ledger;
 import dev.symo.actualgenerators.stats.Subject;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenCustomHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -25,6 +30,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -57,6 +64,8 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
     private long countedEnergy;
     @NotSaved("true only while the racks hand their crystals' charge over")
     private boolean takingOver;
+    @NotSaved("counted with the crystals at every look at the box, and a load looks at it")
+    private int racks;
 
     public FluxVaultBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FLUX_VAULT.get(), pos, state, () -> 1L,
@@ -91,6 +100,109 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
             all += count;
         }
         return all;
+    }
+
+    /** Cells of the racks inside with no crystal in them. */
+    public int freeCells() {
+        return Math.max(0, racks * FluxRackBlockEntity.CELLS - crystalCount());
+    }
+
+    // The window puts crystals in and takes them out by the stack. What is in the racks at that moment
+    // counts and not the last look at them, for two players may have the window open. Each of the three
+    // is one pass over the inside, at most 343 positions, and a rack changes once however many of its
+    // cells do. The charge goes the way it goes by hand: a crystal brings what it holds, and one taken
+    // out leaves with what the vault had no room for, mostly nothing.
+
+    /**
+     * Puts crystals into the free cells, as many as there are, a rack after the other.
+     *
+     * @param from  the stacks to take them out of, in their order; what is no crystal is passed over
+     * @param touch whether the one who asks may put a crystal into the rack there by hand
+     * @return how many went in
+     */
+    public int putCrystals(List<ItemStack> from, int most, Predicate<BlockPos> touch) {
+        Handful crystals = new Handful(from, most);
+        for (BlockPos pos : inside()) {
+            if (crystals.isEmpty()) {
+                break;
+            }
+            FluxRackBlockEntity rack = rackAt(pos);
+            if (rack != null && rack.hasRoom() && touch.test(pos.immutable())) {
+                rack.fill(crystals);
+            }
+        }
+        return crystals.given;
+    }
+
+    /** The crystals of some stacks, handed over one by one and no more than so many. */
+    private static final class Handful implements Supplier<ItemStack> {
+        private final Iterator<ItemStack> stacks;
+        private final int most;
+        private ItemStack stack = ItemStack.EMPTY;
+        private int given;
+
+        Handful(List<ItemStack> from, int most) {
+            stacks = from.stream().filter(stack -> FluxCrystalItem.rung(stack) > 0).iterator();
+            this.most = most;
+        }
+
+        boolean isEmpty() {
+            while (stack.isEmpty() && stacks.hasNext()) {
+                stack = stacks.next();
+            }
+            return stack.isEmpty() || given >= most;
+        }
+
+        @Override
+        public ItemStack get() {
+            if (isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            given++;
+            return stack.split(1);
+        }
+    }
+
+    /** The crystals of one kind that are all the same, charge included: the most of them there are. */
+    public ItemStack mostAlike(int kind) {
+        var alike = new Object2IntLinkedOpenCustomHashMap<ItemStack>(ItemStackLinkedSet.TYPE_AND_TAG);
+        for (BlockPos pos : inside()) {
+            FluxRackBlockEntity rack = rackAt(pos);
+            for (int cell = 0; rack != null && cell < FluxRackBlockEntity.CELLS; cell++) {
+                ItemStack crystal = rack.crystal(cell);
+                if (FluxCrystalItem.rung(crystal) == kind + 1) {
+                    alike.addTo(crystal, 1);
+                }
+            }
+        }
+        ItemStack most = ItemStack.EMPTY;
+        int count = 0;
+        for (var same : alike.object2IntEntrySet()) {
+            if (same.getIntValue() > count) {
+                most = same.getKey();
+                count = same.getIntValue();
+            }
+        }
+        return most.copyWithCount(count);
+    }
+
+    /** Takes up to {@code most} crystals that are the same as {@code one} out of the racks; says how many. */
+    public int takeCrystals(ItemStack one, int most, Predicate<BlockPos> touch) {
+        int taken = 0;
+        for (BlockPos pos : inside()) {
+            if (taken >= most) {
+                break;
+            }
+            FluxRackBlockEntity rack = rackAt(pos);
+            if (rack != null && rack.count(one) > 0 && touch.test(pos.immutable())) {
+                taken += rack.take(one, most - taken);
+            }
+        }
+        return taken;
+    }
+
+    private @Nullable FluxRackBlockEntity rackAt(BlockPos pos) {
+        return level instanceof ServerLevel server ? LiveChunks.entityAt(server, pos, FluxRackBlockEntity.class) : null;
     }
 
     /** How often what the crystals are worth on their own the vault holds, because they stand together. */
@@ -133,11 +245,13 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
     protected void onStructureValidated(ServerLevel level) {
         super.onStructureValidated(level);
         int[] found = new int[crystals.length];
+        racks = 0;
         for (BlockPos pos : inside()) {
             FluxRackBlockEntity rack = FluxRackBlock.at(level, pos);
             if (rack == null) {
                 continue;
             }
+            racks++;
             for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
                 int content = FluxCrystalItem.rung(rack.crystal(cell));
                 if (content > 0) {

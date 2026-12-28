@@ -467,6 +467,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.together", "%1$s crystals: room \u00d7%2$s");
         add("gui.actualgenerators.flux_vault.together.one", "%1$s crystal: room \u00d7%2$s");
         add("gui.actualgenerators.flux_vault.no_crystals", "No crystal in its racks");
+        add("gui.actualgenerators.flux_vault.take.hint", "Click: a stack \u00b7 Right click: half \u00b7 Shift: into the inventory");
+        add("gui.actualgenerators.flux_vault.put_all", "Put in all the Flux Crystals you carry");
+        add("gui.actualgenerators.flux_vault.none_carried", "You carry none");
+        add("gui.actualgenerators.flux_vault.only_crystals", "Only Flux Crystals go into its racks");
+        add("gui.actualgenerators.flux_vault.free", "Free places: %s");
+        add("gui.actualgenerators.flux_vault.full", "Its racks are full");
         add("gui.actualgenerators.flux_vault.would_hold", "Holds %s racks at this size");
         add("gui.actualgenerators.flux_vault.would_hold.one", "Holds %s rack at this size");
         add("gui.actualgenerators.time.s", "%s s");
@@ -480,14 +486,15 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depot.would_hold.one", "Holds %s Crate at this size");
         add("gui.actualgenerators.depot.search", "Search");
         add("gui.actualgenerators.depot.count", "%s in here");
+        // What an item hatch says once it stands in the wall of a store: one line a store, by the store's own name.
+        add("gui.actualgenerators.hatch.door.depot.input", "Goes into the Depot");
+        add("gui.actualgenerators.hatch.door.depot.output", "Comes out of the Depot");
         add("gui.actualgenerators.hatch.door.fluid", "%s in the tank");
-        add("gui.actualgenerators.hatch.door.input", "Straight into the store");
-        add("gui.actualgenerators.hatch.door.output", "Straight out of the store");
         add("gui.actualgenerators.hatch.passes.input", "Takes: %s");
         add("gui.actualgenerators.hatch.passes.output", "Gives: %s");
         add("gui.actualgenerators.hatch.filter.all", "Everything");
         add("gui.actualgenerators.hatch.filter.only", "Only %s");
-        add("gui.actualgenerators.hatch.filter.listed", "As the Filter says");
+        add("gui.actualgenerators.hatch.filter.listed", "By its Filter");
         add("gui.actualgenerators.hatch.filter.slot", "Filter");
         add("gui.actualgenerators.hatch.filter.slot.hint", "Put a Filter here to say what may pass");
         add("item.actualgenerators.holds_energy", "Holds %s FE");
@@ -635,8 +642,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("block.actualgenerators.annihilation_furnace.floor_not_this", "This cannot hold what is on the floor");
         add("jade.actualgenerators.hatch.unformed", "Not formed");
         add("gui.actualgenerators.hatch.no_structure", "No structure");
+        add("gui.actualgenerators.hatch.geothermal_tap", "Fissure Tap");
         add("gui.actualgenerators.hatch.controller.hint", "Click: open its window");
         add("gui.actualgenerators.hatch.tank", "%s / %s mB");
+        add("gui.actualgenerators.hatch.tank.buckets", "%s / %s B");
         add("gui.actualgenerators.hatch.lends", "Lends: %s FE");
         add("gui.actualgenerators.hatch.flow", "Passes: %s FE/t");
         add("jade.actualgenerators.hatch.auto", "auto");

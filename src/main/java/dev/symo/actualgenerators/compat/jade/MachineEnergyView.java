@@ -3,11 +3,8 @@ package dev.symo.actualgenerators.compat.jade;
 import java.util.List;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
-import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
-import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.MachineSummary;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -43,7 +40,7 @@ public final class MachineEnergyView
 
     @Override
     public @Nullable List<ViewGroup<CompoundTag>> getGroups(Accessor<?> accessor) {
-        MachineEnergyStorage buffer = bufferOf(accessor.getTarget());
+        MachineEnergyStorage buffer = MachineSummary.bufferOf(accessor.getTarget());
         if (buffer == null || buffer.capacity() <= 0) {
             return null;
         }
@@ -55,17 +52,5 @@ public final class MachineEnergyView
     public List<ClientViewGroup<EnergyView>> getClientGroups(Accessor<?> accessor, List<ViewGroup<CompoundTag>> groups) {
         return ClientViewGroup.map(groups, tag -> EnergyView.read(tag, "FE"), (group, client) -> {
         });
-    }
-
-    /** The buffer behind what is looked at: a machine's own, or through an energy hatch its controller's. */
-    static @Nullable MachineEnergyStorage bufferOf(Object target) {
-        if (target instanceof HatchBlockEntity hatch) {
-            if (hatch.kind() != HatchKind.ENERGY) {
-                return null;
-            }
-            MultiblockControllerBlockEntity controller = hatch.controller();
-            return controller == null ? null : controller.energyStorage();
-        }
-        return target instanceof MachineBlockEntity machine ? machine.energyStorage() : null;
     }
 }

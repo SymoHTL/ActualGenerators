@@ -118,12 +118,6 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
     }
 
     @Override
-    public boolean hasRamp() {
-        // It converts nothing, so there is no speed to ramp and no bar that could ever move.
-        return false;
-    }
-
-    @Override
     protected Block machineBlock() {
         return ModBlocks.ENERGY_INJECTOR.get();
     }

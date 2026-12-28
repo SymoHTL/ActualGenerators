@@ -69,6 +69,10 @@ Its casing is Pressure Casing and inside it stand **Flux Racks**. A rack has fou
 an empty hand to take it out, or craft a rack together with one to four crystals. Kinds may be mixed, each
 cell shows its own. To make a vault better, swap the crystals and keep the racks.
 
+A standing vault's window does the same for all its racks at once. Click a crystal there to take a stack of it, right
+click for half of one, and hold Shift to send it to your inventory. Click with crystals on the cursor to put them in, and
+the button beside them puts in all you carry.
+
 A crystal in a standing vault holds ten times what it holds in your pocket, and **the whole vault
 doubles with every 200 crystals in it**, which is every 50 full racks:
 

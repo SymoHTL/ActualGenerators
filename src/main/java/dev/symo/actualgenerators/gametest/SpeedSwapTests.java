@@ -146,7 +146,7 @@ public final class SpeedSwapTests {
 
     @GameTest(template = PLATFORM, timeoutTicks = 600)
     public static void arcPylonKeepsItsShareThroughASpeedSwap(GameTestHelper helper) {
-        swap(helper, "arc_pylon", WorldMachineRigs.arcPylon(helper, MACHINE), MachineBlockEntity::progressFraction,
+        swap(helper, "arc_pylon", WorldMachineRigs.arcPylon(helper, MACHINE), machine -> ((ArcPylonBlockEntity) machine).pauseDone(),
                 machine -> machine.ticksForOperation(((ArcPylonBlockEntity) machine).baseTicks()));
     }
 

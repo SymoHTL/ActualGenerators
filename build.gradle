@@ -817,6 +817,8 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
     def sources = fileTree('src/main/java') {
         include '**/*.java'
         exclude '**/gametest/**', '**/bench/**', '**/datagen/**', '**/compat/**'
+        // What Jade is sent when somebody looks at a machine: no world keeps it.
+        exclude '**/machine/MachineSummary.java'
     }
     def list = file('frozen-save-keys.txt')
     def root = projectDir.toPath()

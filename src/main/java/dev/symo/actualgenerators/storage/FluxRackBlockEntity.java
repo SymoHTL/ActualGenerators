@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * What is in a Flux Rack's four cells: up to four Flux Crystals of any kind, each with its own
@@ -72,6 +73,53 @@ public class FluxRackBlockEntity extends BlockEntity {
         ItemStack old = crystals.set(cell, ItemStack.EMPTY);
         changed();
         return old;
+    }
+
+    /** Whether a cell is free. */
+    boolean hasRoom() {
+        return crystals.stream().anyMatch(ItemStack::isEmpty);
+    }
+
+    /**
+     * Fills the free cells as one change, however many of them.
+     *
+     * @param next hands over one crystal at a time, or nothing once there is no more
+     */
+    void fill(Supplier<ItemStack> next) {
+        boolean filled = false;
+        for (int cell = 0; cell < CELLS; cell++) {
+            if (crystals.get(cell).isEmpty()) {
+                ItemStack crystal = next.get();
+                if (crystal.isEmpty()) {
+                    break;
+                }
+                crystals.set(cell, crystal);
+                filled = true;
+            }
+        }
+        if (filled) {
+            changed();
+        }
+    }
+
+    /** How many of the four are the same as {@code one}, its charge included. */
+    int count(ItemStack one) {
+        return (int) crystals.stream().filter(crystal -> ItemStack.isSameItemSameComponents(crystal, one)).count();
+    }
+
+    /** Takes up to {@code most} crystals that are the same as {@code one} out, as one change; says how many. */
+    int take(ItemStack one, int most) {
+        int taken = 0;
+        for (int cell = 0; cell < CELLS && taken < most; cell++) {
+            if (ItemStack.isSameItemSameComponents(crystals.get(cell), one)) {
+                crystals.set(cell, ItemStack.EMPTY);
+                taken++;
+            }
+        }
+        if (taken > 0) {
+            changed();
+        }
+        return taken;
     }
 
     /** The crystals changed: the clients see it, and a vault round the rack counts again. */
@@ -203,11 +251,15 @@ public class FluxRackBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
-    /** A client draws the cells into the chunk: it lays the block again when they change. */
+    /**
+     * A client draws the cells into the chunk: it lays the block again when they change. It reads the
+     * tag of an empty rack as well, which has nothing in it: the game's own way passes an empty tag
+     * over, and the last crystal taken out stayed in the picture.
+     */
     @Override
     public void onDataPacket(Connection connection, ClientboundBlockEntityDataPacket packet, HolderLookup.Provider registries) {
         int shown = look();
-        super.onDataPacket(connection, packet, registries);
+        loadWithComponents(packet.getTag(), registries);
         if (level != null && look() != shown) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);

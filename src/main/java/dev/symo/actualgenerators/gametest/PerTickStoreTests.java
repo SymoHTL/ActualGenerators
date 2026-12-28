@@ -2,11 +2,15 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -17,6 +21,8 @@ import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,6 +33,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -443,6 +451,76 @@ public final class PerTickStoreTests {
                             + "tick, the hatch's pass is the cap (HatchBlockEntity, PerTickDoors): " + row);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Why a Flux Vault can show its +/- FE/t on every other tick only: its power comes from pads,
+     * and a pad sends once a Delay with that many ticks' worth: a diamond one starts at 2. The
+     * vault shows what came in on each tick, true to the tick: every other one at that Delay, every
+     * one at a Delay of 1, and the same FE either way.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 4 * READ + 80)
+    public static void aVaultShowsAPadsSendOnTheTickItComes(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.vault(helper, new BlockPos(5, 1, 1), 3);
+        StoreRigs.rack(helper, rig.inside(0, 0, 0), 4);
+        rig.lay(HatchKind.ENERGY);
+        BlockPos bank = new BlockPos(1, 1, 8);
+        helper.setBlock(bank, ModBlocks.SURGE_BANK.get());
+        SurgeBankBlockEntity source = EnergyBalanceTests.at(helper, bank, SurgeBankBlockEntity.class);
+        LogicPadTests.openEnergy(source);
+        LogicPadTests.pad(helper, bank.above(), Direction.DOWN);
+        LogicPadTests.pad(helper, rig.crown().above(), Direction.DOWN);
+        PadFace from = LogicPadTests.face(helper, bank.above(), Direction.DOWN);
+        PadFace to = LogicPadTests.face(helper, rig.crown().above(), Direction.DOWN);
+        from.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
+        to.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, new ItemStack(ModItems.DIAMOND_TIER_UPGRADE.get()));
+        PadChannel sends = from.link(0, TransferKind.ENERGY);
+        List<Long> atItsOwn = new ArrayList<>();
+        List<Long> everyTick = new ArrayList<>();
+        List<List<Long>> reading = new ArrayList<>();
+        FluxVaultBlockEntity[] vault = new FluxVaultBlockEntity[1];
+        // Between two ticks, where a window reads: the pads send at the very end of one, after the tests had their turn.
+        Consumer<ServerTickEvent.Pre> window = tick -> reading.stream().filter(figures -> figures.size() < READ)
+                .forEach(figures -> figures.add(vault[0].flow()));
+        Runnable full = () -> source.energyStorage().setEnergy(source.energyStorage().capacity());
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    sends.setRole(false, true);
+                    sends.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    to.link(0, TransferKind.ENERGY).setRole(true, false);
+                    LogicPadTests.linkAll(helper, from, to);
+                    LogicPadTests.manager(helper).setChannelKind(from.networkId(), 0, TransferKind.ENERGY, true);
+                    full.run();
+                    vault[0] = rig.vault();
+                    NeoForge.EVENT_BUS.addListener(window);
+                })
+                .thenExecuteFor(20, full)
+                .thenExecute(() -> reading.add(atItsOwn))
+                .thenExecuteFor(READ + 2, full)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(sends.delayTicks(), 2, "ticks between two sends a diamond pad starts with");
+                    sends.setDelay(1);
+                    helper.assertValueEqual(sends.delayTicks(), 1, "and the fewest a player can set");
+                })
+                .thenExecuteFor(20, full)
+                .thenExecute(() -> reading.add(everyTick))
+                .thenExecuteFor(READ + 2, full)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(window);
+                    LOG.info("[store] FE into a vault a tick, a pad at its own Delay of 2: {}", atItsOwn);
+                    LOG.info("[store] FE into a vault a tick, the same pad at a Delay of 1: {}", everyTick);
+                    helper.assertValueEqual(atItsOwn.stream().filter(fe -> fe > 0).count(), READ / 2L, "ticks of " + READ + " with FE in them at a Delay of 2");
+                    helper.assertValueEqual(everyTick.stream().filter(fe -> fe > 0).count(), (long) READ, "ticks of " + READ + " with FE in them at a Delay of 1");
+                    helper.assertValueEqual(sum(atItsOwn), sum(everyTick), "FE in " + READ + " ticks, at the one Delay and at the other");
+                })
+                .thenSucceed();
+    }
+
+    /** Ticks a vault's figure is read for. */
+    private static final int READ = 40;
+
+    private static long sum(List<Long> figures) {
+        return figures.stream().mapToLong(Long::longValue).sum();
     }
 
     private static String name(net.minecraft.world.level.block.Block block) {

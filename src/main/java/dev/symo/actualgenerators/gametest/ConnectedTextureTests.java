@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.machine.multiblock.ShellFace;
 import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -139,14 +140,7 @@ public final class ConnectedTextureTests {
         int controllers = 0;
         for (MultiblockPlan plan : MultiblockPlan.all()) {
             for (MultiblockPlan size : looked(plan)) {
-                Structure box = size.box();
-                Map<BlockPos, BlockState> laid = new HashMap<>();
-                for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
-                    BlockState state = size.stateAt(box, pos);
-                    if (state != null) {
-                        laid.put(pos.immutable(), state);
-                    }
-                }
+                Map<BlockPos, BlockState> laid = Laid.of(size).blocks();
                 for (Map.Entry<BlockPos, BlockState> spot : laid.entrySet()) {
                     BlockState state = spot.getValue();
                     Block block = state.getBlock();
@@ -177,6 +171,167 @@ public final class ConnectedTextureTests {
         helper.assertTrue(ends > 1000 && controllers >= 2 * 10, "blocks with an open end beside their like: " + ends + ", controllers: " + controllers);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " looks are not joined: " + String.join("; ", wrong));
         helper.succeed();
+    }
+
+    /**
+     * The defect that made the Growth Chamber look as if its textures were not connected.
+     * Its blocks were joined, and the plate they are joined with had a bolted flange across every
+     * single block: a wall seven courses high was a stack of seven boxes. No test had looked at the
+     * plate itself. So: a plate two blocks of a wall run on over has no line across it near its
+     * edges that comes once a block, neither way. Brick, winding and crystal come twice a block and
+     * more often, and nobody can tell from them where a block ends; nor from a hoop round the middle
+     * of a course.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void noWallShowsWhereItsBlocksEnd(GameTestHelper helper) {
+        Looks looks = new Looks();
+        Set<String> wrong = new TreeSet<>();
+        Set<String> plates = new TreeSet<>();
+        int borders = 0;
+        for (MultiblockPlan plan : MultiblockPlan.all()) {
+            for (MultiblockPlan size : looked(plan)) {
+                Laid laid = Laid.of(size);
+                for (Map.Entry<BlockPos, BlockState> spot : laid.blocks().entrySet()) {
+                    for (Direction face : Direction.values()) {
+                        String plate = isJoined(looks, spot.getValue()) && laid.shows(spot.getKey(), face)
+                                ? plate(looks, spot.getValue(), face) : null;
+                        for (int edge = 1; plate != null && edge < 4; edge += 2) {
+                            BlockPos past = spot.getKey().relative(ShellFace.edge(face, edge));
+                            BlockState beside = laid.getBlockState(past);
+                            if (!isJoined(looks, beside) || !laid.shows(past, face)
+                                    || !plate.equals(plate(looks, beside, face))) {
+                                continue;
+                            }
+                            borders++;
+                            plates.add(plate);
+                            if (hasALineABlock(plate, edge == 3)) {
+                                wrong.add(id(plan.block()) + ": " + plate + (edge == 3 ? " has a line across every course" : " has a line up every block"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        helper.assertTrue(borders > 5000 && plates.size() >= 8, "borders and plates looked at: " + borders + " and " + plates);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " walls show where their blocks end: " + String.join("; ", wrong));
+        helper.succeed();
+    }
+
+    /** Whether a block's faces are put together from what stands round it: not the game's own copper in an array's core. */
+    private static boolean isJoined(Looks looks, BlockState state) {
+        return state.hasProperty(MultiblockCasingBlock.FORMED) && looks.of(state).has("loader");
+    }
+
+    /** What a block's face is drawn from where its wall goes on; null for a picture laid by the piece (the tap's rings, the beam). */
+    private static @Nullable String plate(Looks looks, BlockState state, Direction face) {
+        if (face.getAxis().isHorizontal()) {
+            return looks.texture(state, "panel");
+        }
+        String top = looks.texture(state, "top");
+        if (top != null) {
+            return state.hasProperty(CoilPiece.COIL) ? null : top;
+        }
+        String end = looks.texture(state, "end_panel");
+        return end != null ? end : looks.texture(state, "panel");
+    }
+
+    /**
+     * Whether a texture has a line right across it in the quarter next to an edge, along its rows or
+     * its columns, that is not there half a block further as well: laid block by block, it says where
+     * each one ends.
+     */
+    private static boolean hasALineABlock(String texture, boolean rows) {
+        BufferedImage image = PadLookTests.image("textures/" + ResourceLocation.parse(texture).getPath() + ".png");
+        Set<Integer> lines = new HashSet<>();
+        for (int at = 0; at < 16; at++) {
+            int steps = 0;
+            Map<Integer, Integer> colours = new HashMap<>();
+            for (int along = 0; along < 16; along++) {
+                int here = rows ? image.getRGB(along, at) : image.getRGB(at, along);
+                int before = rows ? image.getRGB(along, (at + 15) % 16) : image.getRGB((at + 15) % 16, along);
+                steps += here == before ? 0 : 1;
+                colours.merge(here, 1, Integer::sum);
+            }
+            if (steps >= 12 && colours.values().stream().anyMatch(count -> count >= 12)) {
+                lines.add(at);
+            }
+        }
+        return lines.stream().anyMatch(line -> (line < 4 || line >= 12) && !lines.contains((line + 8) % 16));
+    }
+
+    /**
+     * A wall has its rim, two pixels wide, wherever it ends and nowhere else, at its inside corners
+     * too: the lid of a round vessel has a rim without gaps, and two walls that meet in a corner run
+     * on into each other. Every pixel is asked where it is, not how the client came by it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200)
+    public static void aWallHasItsRimWhereItEndsAndNowhereElse(GameTestHelper helper) {
+        Looks looks = new Looks();
+        Map<String, Integer> wrong = new java.util.TreeMap<>();
+        int faces = 0;
+        int insideCorners = 0;
+        for (MultiblockPlan plan : MultiblockPlan.all()) {
+            for (MultiblockPlan size : looked(plan)) {
+                Laid laid = Laid.of(size);
+                for (Map.Entry<BlockPos, BlockState> spot : laid.blocks().entrySet()) {
+                    BlockState state = spot.getValue();
+                    if (!isJoined(looks, state)) {
+                        continue;
+                    }
+                    JsonObject model = looks.of(state);
+                    boolean ownSurface = model.has("own_surface");
+                    boolean folds = !model.has("see_through");
+                    long ways = ShellFace.ways(laid, spot.getKey(), state, ownSurface, folds);
+                    for (Direction face : Direction.values()) {
+                        if (!laid.shows(spot.getKey(), face)) {
+                            continue;
+                        }
+                        faces++;
+                        List<ShellFace.Piece> pieces = ShellFace.pieces(ShellFace.way(ways, face));
+                        for (int u : NEAR_THE_EDGES) {
+                            for (int v : NEAR_THE_EDGES) {
+                                boolean ends = endsNear(laid, spot.getKey(), face, u, v, ownSurface, folds);
+                                List<ShellFace.Piece> over = pieces.stream()
+                                        .filter(piece -> u >= piece.u0() && u < piece.u1() && v >= piece.v0() && v < piece.v1()).toList();
+                                boolean rim = over.size() == 1 && over.getFirst().rim();
+                                insideCorners += ends && !endsNear(laid, spot.getKey(), face, u, 8, ownSurface, folds)
+                                        && !endsNear(laid, spot.getKey(), face, 8, v, ownSurface, folds) ? 1 : 0;
+                                if (over.size() != 1 || rim != ends) {
+                                    wrong.merge(id(plan.block()) + ": " + id(state.getBlock()) + (over.size() != 1 ? " is not drawn once over"
+                                            : ends ? " has no rim where its wall ends" : " has a rim in the middle of its wall"), 1, Integer::sum);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        helper.assertTrue(faces > 5000 && insideCorners > 100, "faces and pixels at inside corners looked at: " + faces + " and " + insideCorners);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " rims are not where their walls end: " + wrong);
+        helper.succeed();
+    }
+
+    /** Pixels in the rim's two rows on either side, and one in the middle. */
+    private static final int[] NEAR_THE_EDGES = {0, 1, 8, 14, 15};
+
+    /** Whether the wall a face lies in ends within a rim's width of one of its pixels. */
+    private static boolean endsNear(Laid laid, BlockPos pos, Direction face, int u, int v, boolean ownSurface, boolean folds) {
+        Direction right = ShellFace.edge(face, 1);
+        Direction down = ShellFace.edge(face, 3);
+        for (int du = -ShellFace.RIM; du <= ShellFace.RIM; du += ShellFace.RIM) {
+            for (int dv = -ShellFace.RIM; dv <= ShellFace.RIM; dv += ShellFace.RIM) {
+                BlockPos there = pos.relative(right, Math.floorDiv(u + du, 16)).relative(down, Math.floorDiv(v + dv, 16));
+                if (!there.equals(pos) && !isWall(laid, pos, there, ownSurface) && !(folds && isWall(laid, pos, there.relative(face), ownSurface))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWall(Laid laid, BlockPos pos, BlockPos there, boolean ownSurface) {
+        BlockState beside = laid.getBlockState(there);
+        return beside.hasProperty(MultiblockCasingBlock.FORMED) && (!ownSurface || beside.is(laid.getBlockState(pos).getBlock()));
     }
 
     /** Whether the top or the underside is seen and so is that of a block of the same kind next to it. */
@@ -220,6 +375,9 @@ public final class ConnectedTextureTests {
             JsonElement laidBy = looks.of(state).get("top_map");
             if (!Objects.equals(laidBy, looks.of(turned).get("top_map"))) {
                 wrong.add(what + " facing " + facing + " lays its top " + laidBy + " in a wall that lays it " + looks.of(turned).get("top_map"));
+            }
+            if (!sameRim(looks.texture(state, "front"), looks.texture(turned, "frame"))) {
+                wrong.add(what + " has a front whose edge is not that of a wall of " + id(wall.getBlock()));
             }
             JsonElement front = looks.of(state).get("front");
             if (front == null || !front.getAsString().equals(facing.getSerializedName()) || looks.texture(state, "front") == null) {
@@ -290,14 +448,7 @@ public final class ConnectedTextureTests {
         for (MultiblockPlan plan : MultiblockPlan.all()) {
             Block wall = MultiblockRigs.shellOf(plan.block());
             for (MultiblockPlan size : looked(plan)) {
-                Structure box = size.box();
-                Laid laid = new Laid(new HashMap<>());
-                for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
-                    BlockState state = size.stateAt(box, pos);
-                    if (state != null) {
-                        laid.blocks().put(pos.immutable(), state);
-                    }
-                }
+                Laid laid = Laid.of(size);
                 for (BlockPos pos : List.copyOf(laid.blocks().keySet())) {
                     BlockState stood = laid.blocks().get(pos);
                     if (!stood.is(wall)) {
@@ -331,6 +482,25 @@ public final class ConnectedTextureTests {
 
     /** A structure as it is laid, and nothing round it. */
     private record Laid(Map<BlockPos, BlockState> blocks) implements BlockGetter {
+        static Laid of(MultiblockPlan size) {
+            Structure box = size.box();
+            Laid laid = new Laid(new HashMap<>());
+            for (BlockPos pos : BlockPos.betweenClosed(box.min(), box.max())) {
+                BlockState state = size.stateAt(box, pos);
+                if (state != null) {
+                    laid.blocks().put(pos.immutable(), state);
+                }
+            }
+            return laid;
+        }
+
+        /** Whether a face of a block is there to be seen. */
+        boolean shows(BlockPos pos, Direction face) {
+            BlockPos before = pos.relative(face);
+            BlockState beside = getBlockState(before);
+            return !beside.isSolidRender(this, before) && !getBlockState(pos).skipRendering(beside, face);
+        }
+
         @Override
         public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
             return null;

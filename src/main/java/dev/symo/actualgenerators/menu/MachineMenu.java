@@ -545,13 +545,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
-     * True when this machine's window draws the overclock ramp bar.
+     * True when this machine's window draws the overclock ramp bar: the machine's own answer.
      *
      * <p>False for a machine that converts nothing, where the bar could never move — a battery is
-     * not slow, it is just full.
+     * not slow, it is just full — and for a multiblock that does not stand.
      */
-    public boolean hasRamp() {
-        return true;
+    public final boolean hasRamp() {
+        return machine.hasRamp();
     }
 
     /**

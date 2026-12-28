@@ -53,12 +53,6 @@ public class ElectricBlastFurnaceMenu extends MultiblockControllerMenu<ElectricB
         return true;
     }
 
-    /** The overclock ramp beside the upgrades, once they are there. */
-    @Override
-    public boolean hasRamp() {
-        return formed();
-    }
-
     @Override
     public double progress() {
         return share(DATA_PROGRESS_PERMILLE);

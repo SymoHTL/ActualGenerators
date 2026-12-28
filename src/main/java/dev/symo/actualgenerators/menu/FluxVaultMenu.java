@@ -2,32 +2,64 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.ConfigCardItem;
+import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.wrapper.PlayerMainInvWrapper;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The Flux Vault's window: the charge as a figure and a bar, what passes and how long that takes
  * to fill or to empty it, how many crystals of each kind are inside, and what their number makes
  * of them.
+ *
+ * <p>The five cells are used like the Depot's: a click takes a stack of that crystal into the hand,
+ * a right click half of one, with shift the stack goes into the inventory; whatever crystals are in
+ * the hand go in, one with the right button, on whichever cell. Shift on a crystal in the inventory
+ * puts it in as well, and the key beside the cells puts in all the player carries. Each rack is
+ * asked for as a click on it would be ({@link ConfigCardItem#mayTouch}): one behind a claim stays
+ * as it is.
  */
-public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
+public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements WindowAnswer.Holder {
     private static final int DATA_FLOW = MULTIBLOCK_DATA_SIZE;
     private static final int DATA_CRYSTALS = MULTIBLOCK_DATA_SIZE + 4;
     private static final int KINDS = 5;
-    public static final int DATA_SIZE = DATA_CRYSTALS + KINDS;
+    private static final int DATA_FREE = DATA_CRYSTALS + KINDS;
+    public static final int DATA_SIZE = DATA_FREE + 1;
+
+    /** Every crystal on the cursor goes in. */
+    public static final int BUTTON_PUT = SUBCLASS_BUTTON_START;
+    /** One of the crystals on the cursor goes in. */
+    public static final int BUTTON_PUT_ONE = SUBCLASS_BUTTON_START + 1;
+    /** Every crystal the player carries goes in, those on the cursor first. */
+    public static final int BUTTON_PUT_ALL = SUBCLASS_BUTTON_START + 2;
+    /** The first of the cells' numbers: see {@link #takeButton}. */
+    private static final int BUTTON_TAKE = SUBCLASS_BUTTON_START + 3;
 
     private static final int WIDE = 160;
     private static final MachineLayout.Box CHARGE = new MachineLayout.Box("vault charge", 8, 19, WIDE, 9);
@@ -36,7 +68,16 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
     private static final MachineLayout.Box TIME = new MachineLayout.Box("vault time", 80, 45, 88, 9);
     private static final MachineLayout.Box TOGETHER = new MachineLayout.Box("vault together", 8, 86, WIDE, 9);
 
+    /** The width of a cell with its count under it: a number of four digits and its point. */
+    private static final int PITCH = 28;
+    /** Beside the cells: puts in all the player carries. */
+    public static final MachineLayout.Box PUT_ALL = new MachineLayout.Box("put all crystals", 150, 56, 18, 18);
+
     private static final int TICKS_PER_SECOND = 20;
+
+    private final Inventory carrier;
+    private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
+    private final DataSlot answer;
 
     /** Server side: reads live values straight off the vault. */
     public FluxVaultMenu(int containerId, Inventory playerInventory, FluxVaultBlockEntity machine) {
@@ -51,6 +92,8 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
 
     private FluxVaultMenu(int containerId, Inventory playerInventory, FluxVaultBlockEntity machine, ContainerData data) {
         super(ModMenus.FLUX_VAULT.get(), containerId, playerInventory, machine, data);
+        carrier = playerInventory;
+        answer = addDataSlot(answers.slot(playerInventory.player));
     }
 
     @Override
@@ -76,15 +119,150 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
         return all;
     }
 
+    /** How many crystals more the racks inside take. */
+    public int freeCells() {
+        return data.get(DATA_FREE);
+    }
+
+    // ------------------------------------------------------------------ crystals in and out
+
+    /** The button a click on a kind's cell presses. */
+    public static int takeButton(int kind, DepotMenu.Take how) {
+        return BUTTON_TAKE + kind * DepotMenu.Take.values().length + how.ordinal();
+    }
+
+    /** Why a click on a cell would leave on the cursor what is there, or null; the window says it before the click. */
+    public @Nullable Component refused() {
+        if (!formed() || getCarried().isEmpty()) {
+            return null;
+        }
+        return FluxCrystalItem.rung(getCarried()) == 0 ? Component.translatable("gui.actualgenerators.flux_vault.only_crystals")
+                : freeCells() == 0 ? freeLine() : null;
+    }
+
+    /** Whether the key would put anything in. */
+    public boolean canPutAll() {
+        return formed() && freeCells() > 0 && allCarried().stream().anyMatch(stack -> FluxCrystalItem.rung(stack) > 0);
+    }
+
+    /** What the player carries: the cursor first, then the bag. */
+    private List<ItemStack> allCarried() {
+        List<ItemStack> stacks = new ArrayList<>(carrier.items.size() + 1);
+        stacks.add(getCarried());
+        stacks.addAll(carrier.items);
+        return stacks;
+    }
+
+    private Component freeLine() {
+        int free = freeCells();
+        return free == 0 ? Component.translatable("gui.actualgenerators.flux_vault.full")
+                : Component.translatable("gui.actualgenerators.flux_vault.free", Numbers.grouped(free));
+    }
+
+    /** What the key does, and how much there is room for, or why it does nothing. */
+    public List<Component> putAllTooltip() {
+        return List.of(Component.translatable("gui.actualgenerators.flux_vault.put_all"),
+                freeCells() == 0 || canPutAll() ? freeLine() : Component.translatable("gui.actualgenerators.flux_vault.none_carried"));
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id < BUTTON_PUT || id >= takeButton(KINDS, DepotMenu.Take.STACK)) {
+            return super.clickMenuButton(player, id);
+        }
+        if (!(player instanceof ServerPlayer server) || !formed() || !Costly.allows(server)) {
+            return false;
+        }
+        if (id >= BUTTON_TAKE) {
+            int ways = DepotMenu.Take.values().length;
+            return take(server, (id - BUTTON_TAKE) / ways, DepotMenu.Take.values()[(id - BUTTON_TAKE) % ways]);
+        }
+        return put(server, id == BUTTON_PUT_ALL ? allCarried() : List.of(getCarried()), id == BUTTON_PUT_ONE ? 1 : Integer.MAX_VALUE);
+    }
+
+    private boolean put(ServerPlayer player, List<ItemStack> from, int most) {
+        int put = reach(player, touch -> machine.putCrystals(from, most, touch));
+        if (getCarried().isEmpty()) {
+            setCarried(ItemStack.EMPTY);
+        }
+        player.getInventory().setChanged();
+        return put > 0;
+    }
+
+    private boolean take(ServerPlayer player, int kind, DepotMenu.Take how) {
+        boolean intoInventory = how == DepotMenu.Take.INTO_INVENTORY;
+        if (!intoInventory && !getCarried().isEmpty()) {
+            return false;
+        }
+        ItemStack alike = machine.mostAlike(kind);
+        int stack = Math.min(alike.getCount(), alike.getMaxStackSize());
+        int wanted = how == DepotMenu.Take.HALF ? (stack + 1) / 2 : stack;
+        PlayerMainInvWrapper inventory = new PlayerMainInvWrapper(player.getInventory());
+        if (intoInventory) {
+            wanted -= ItemHandlerHelper.insertItemStacked(inventory, alike.copyWithCount(wanted), true).getCount();
+        }
+        int most = wanted;
+        ItemStack taken = alike.copyWithCount(most <= 0 ? 0 : reach(player, touch -> machine.takeCrystals(alike, most, touch)));
+        if (taken.isEmpty()) {
+            return false;
+        }
+        if (!intoInventory) {
+            setCarried(taken);
+            return true;
+        }
+        ItemStack left = ItemHandlerHelper.insertItemStacked(inventory, taken, false);
+        if (!left.isEmpty()) {
+            player.drop(left, false);
+        }
+        return true;
+    }
+
+    /** Has the racks changed that this player may click on, and says so when a claim left none of them. */
+    private static int reach(ServerPlayer player, ToIntFunction<Predicate<BlockPos>> change) {
+        boolean[] claimed = {false};
+        int moved = change.applyAsInt(rack -> {
+            boolean may = ConfigCardItem.mayTouch(player, rack, Direction.UP);
+            claimed[0] |= !may;
+            return may;
+        });
+        if (moved == 0 && claimed[0]) {
+            WindowAnswer.tell(player, WindowAnswer.CLAIMED);
+        }
+        return moved;
+    }
+
+    /** Shift on a crystal of the inventory: into the racks, as many of the stack as there are free cells. */
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = slots.get(index);
+        if (player instanceof ServerPlayer server && formed() && FluxCrystalItem.rung(slot.getItem()) > 0 && Costly.allows(server)) {
+            ItemStack stack = slot.getItem();
+            put(server, List.of(stack), Integer.MAX_VALUE);
+            slot.setByPlayer(stack.isEmpty() ? ItemStack.EMPTY : stack);
+        }
+        // Never "again": what did not go in now has no other place to go.
+        return ItemStack.EMPTY;
+    }
+
+    @Override
+    public WindowAnswer.Shown answers() {
+        return answers;
+    }
+
     // ------------------------------------------------------------------ the window
 
-    /** Where a kind's crystal is drawn; its count stands under it. */
+    /** The cell of a kind; its count stands under it. */
     public static MachineLayout.Box crystalBox(int kind) {
-        return new MachineLayout.Box("crystal " + kind, 16 + kind * 32, 57, 16, 16);
+        return MachineLayout.slotFrame("crystal " + kind, 14 + kind * PITCH, 57);
     }
 
     private static MachineLayout.Box countBox(int kind) {
-        return new MachineLayout.Box("crystal count " + kind, 8 + kind * 32, 75, 32, 9);
+        return new MachineLayout.Box("crystal count " + kind, 8 + kind * PITCH, 76, PITCH, 9);
+    }
+
+    @Override
+    public @Nullable Icons.Icon icon(MachineLayout.Box button) {
+        return button.equals(PUT_ALL) ? Icons.IMPORT : super.icon(button);
     }
 
     @Override
@@ -94,6 +272,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
         for (int kind = 0; kind < KINDS; kind++) {
             chrome.add(crystalBox(kind));
         }
+        chrome.add(PUT_ALL);
         return chrome;
     }
 
@@ -114,6 +293,11 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
             lines.add(PadWindowText.aligned(countBox(kind), Align.CENTRE, 0, count > 0 ? Tone.TEXT : Tone.MUTED,
                     Component.literal(Numbers.grouped(count))));
         }
+        WindowAnswer said = WindowAnswer.byOrdinal(answer.get());
+        if (said != WindowAnswer.NONE) {
+            lines.add(said.line(TOGETHER));
+            return lines;
+        }
         int all = crystalCount();
         lines.add(PadWindowText.line(TOGETHER, all > 0 ? Tone.TEXT : Tone.MUTED, all > 0
                 ? Component.translatable(Counted.key("gui.actualgenerators.flux_vault.together", all), Numbers.grouped(all),
@@ -123,7 +307,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
     }
 
     /** How long what passes takes to fill the vault, or to empty it; nothing while nothing passes. */
-    private @org.jetbrains.annotations.Nullable Component time() {
+    private @Nullable Component time() {
         long flow = flow();
         long way = flow > 0 ? energyCapacity() - energyStored() : energyStored();
         if (flow == 0 || way <= 0) {
@@ -161,6 +345,9 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> {
         protected int own(int index) {
             if (index >= DATA_FLOW && index < DATA_FLOW + 4) {
                 return pieceOf(machine.flow(), DATA_FLOW, index);
+            }
+            if (index == DATA_FREE) {
+                return machine.freeCells();
             }
             return index >= DATA_CRYSTALS && index < DATA_CRYSTALS + KINDS ? machine.crystals(index - DATA_CRYSTALS) : 0;
         }

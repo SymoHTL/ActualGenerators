@@ -22,6 +22,7 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
+import generate_item_mockups
 import generate_tesla_textures
 
 TEXTURES = Path("src/main/resources/assets/actualgenerators/textures/block")
@@ -85,10 +86,15 @@ def flat(face, s=BIG // B):
 
 
 def candidates():
-    """Working note."""
-    tesla = [generate_tesla_textures.cable_top(True), texture("tesla_array_front_formed"), texture("tesla_coil_formed")]
+    """The name on the sheet, the picture at 288, the textures it may take colours from, and
+    whether it is a block."""
+    # The logo shows the block as it was when the logo was made: a standing coil's ends join since 2026-12-23, and
+    # the controller's front has the rim of its deck since 2026-12-28.
+    front = generate_item_mockups.machine_casing()
+    generate_item_mockups.tesla_array_gauge(front, True)
+    face = front.img.convert("RGBA")
+    tesla = [generate_tesla_textures.cable_top(True), face, texture("tesla_coil_formed")]
     bank = [texture("surge_bank_top"), texture("surge_bank_front"), texture("logic_pad")]
-    face = texture("tesla_array_front_formed")
     return [
         ("A  Tesla Array, as a block", block(*tesla), tesla, True),
         ("B  Surge Bank wearing a Logic Pad", block(*bank), bank, True),

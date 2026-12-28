@@ -379,6 +379,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         };
     }
 
+    /** Whether it works items off, so many at a time; a store keeps what is brought to it. */
+    public boolean worksThingsOff() {
+        return acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT);
+    }
+
+    /** Nothing ramps up before it stands. */
+    @Override
+    public boolean hasRamp() {
+        return isFormed() && super.hasRamp();
+    }
+
     /** Whether the preview shows the floor wanting a fluid poured on it. */
     public boolean floorTakesFluid() {
         return false;

@@ -477,6 +477,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.input", "Eingang");
         add("gui.actualgenerators.hatch.lends", "Leiht: %s FE");
         add("gui.actualgenerators.hatch.flow", "Durchsatz: %s FE/t");
+        add("gui.actualgenerators.hatch.geothermal_tap", "Spaltzapfer");
         add("gui.actualgenerators.hatch.level", "Gibt %s ab");
         add("gui.actualgenerators.hatch.mode.control", "Steuerung");
         add("gui.actualgenerators.hatch.mode.control.hint", "Ein Signal hier zählt als Signal am Controller");
@@ -493,6 +494,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.no_structure", "Keine Struktur");
         add("gui.actualgenerators.hatch.output", "Ausgang");
         add("gui.actualgenerators.hatch.tank", "%s / %s mB");
+        add("gui.actualgenerators.hatch.tank.buckets", "%s / %s B");
         add("gui.actualgenerators.impact", "Aufprall: %s FE");
         add("gui.actualgenerators.injector.serving", "Zahlt für %s Pads");
         add("gui.actualgenerators.injector.serving.one", "Zahlt für %s Pad");
@@ -725,6 +727,12 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.together", "%1$s Kristalle: Platz ×%2$s");
         add("gui.actualgenerators.flux_vault.together.one", "%1$s Kristall: Platz ×%2$s");
         add("gui.actualgenerators.flux_vault.no_crystals", "Kein Kristall in den Regalen");
+        add("gui.actualgenerators.flux_vault.take.hint", "Klick: ein Stapel · Rechtsklick: die Hälfte · Shift: ins Inventar");
+        add("gui.actualgenerators.flux_vault.put_all", "Alle Fluxkristalle einlegen, die du trägst");
+        add("gui.actualgenerators.flux_vault.none_carried", "Du trägst keinen");
+        add("gui.actualgenerators.flux_vault.only_crystals", "In die Regale kommen nur Fluxkristalle");
+        add("gui.actualgenerators.flux_vault.free", "Freie Plätze: %s");
+        add("gui.actualgenerators.flux_vault.full", "Die Regale sind voll");
         add("gui.actualgenerators.flux_vault.would_hold", "Fasst so %s Regale");
         add("gui.actualgenerators.flux_vault.would_hold.one", "Fasst so %s Regal");
         add("gui.actualgenerators.time.s", "%s s");
@@ -738,14 +746,14 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depot.would_hold.one", "Fasst so %s Kiste");
         add("gui.actualgenerators.depot.search", "Suche");
         add("gui.actualgenerators.depot.count", "%s hier drin");
+        add("gui.actualgenerators.hatch.door.depot.input", "Kommt ins Depot");
+        add("gui.actualgenerators.hatch.door.depot.output", "Kommt aus dem Depot");
         add("gui.actualgenerators.hatch.door.fluid", "%s im Tank");
-        add("gui.actualgenerators.hatch.door.input", "Direkt in den Speicher");
-        add("gui.actualgenerators.hatch.door.output", "Direkt aus dem Speicher");
         add("gui.actualgenerators.hatch.passes.input", "Nimmt: %s");
         add("gui.actualgenerators.hatch.passes.output", "Gibt: %s");
         add("gui.actualgenerators.hatch.filter.all", "Alles");
         add("gui.actualgenerators.hatch.filter.only", "Nur %s");
-        add("gui.actualgenerators.hatch.filter.listed", "Wie der Filter sagt");
+        add("gui.actualgenerators.hatch.filter.listed", "Laut Filter");
         add("gui.actualgenerators.hatch.filter.slot", "Filter");
         add("gui.actualgenerators.hatch.filter.slot.hint", "Ein Filter hier sagt, was durch darf");
         add("item.actualgenerators.holds_energy", "Hält %s FE");

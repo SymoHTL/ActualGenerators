@@ -36,12 +36,6 @@ public class CrystalChargerMenu extends InOutMachineMenu<CrystalChargerBlockEnti
     }
 
     @Override
-    public boolean hasRamp() {
-        // It transfers rather than converts, so there is no speed to ramp.
-        return false;
-    }
-
-    @Override
     public boolean hasModeButton() {
         return true;
     }

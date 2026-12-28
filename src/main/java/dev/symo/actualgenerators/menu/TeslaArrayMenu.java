@@ -78,12 +78,6 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         return true;
     }
 
-    /** Nothing warms up before there is a field; until then the preview row stands where the ramp goes. */
-    @Override
-    public boolean hasRamp() {
-        return machine.isFormed();
-    }
-
     @Override
     public List<MachineLayout.Box> extraChrome() {
         return machine.isFormed() ? List.of(SEED_BUTTON, SEED_MODE_BUTTON, WEATHER_LABEL, MachineLayout.BUILD_TAB) : super.extraChrome();
