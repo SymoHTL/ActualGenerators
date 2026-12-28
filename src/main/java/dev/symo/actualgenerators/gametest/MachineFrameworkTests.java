@@ -1132,38 +1132,38 @@ public final class MachineFrameworkTests {
         // The filter item's window and the tool's picker are windows too.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         FilterMenu filter = new FilterMenu(1, player.getInventory(), 0);
-        assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_empty", FilterMenu.emptyChrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome())) {
-            assertNothingOverlaps(helper, "filter_in_a_pad", FilterMenu.inAPad(page), filter.slots,
-                    FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        List<FilterContents.Entry> entries = new ArrayList<>(FilterTests.oneOfEveryKind());
+        entries.add(FilterContents.Entry.EMPTY);
+        for (List<MachineLayout.Box> list : List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome())) {
+            assertNothingOverlaps(helper, "filter", list, filter.slots, FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
         }
-        assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
-                FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_full", FilterMenu.fullChrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_list_entry", FilterMenu.listEntryChrome(), filter.slots,
-                FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
-            assertNothingOverlaps(helper, "filter_terms of " + entry.kind().getSerializedName(), FilterTermsLayout.chrome(entry),
-                    filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        for (FilterContents.Entry entry : entries) {
+            for (List<MachineLayout.Box> open : List.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry),
+                    FilterMenu.termsChrome(entry))) {
+                assertNothingOverlaps(helper, "filter with an entry open, " + entry.kind().getSerializedName(), open, filter.slots,
+                        FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+            }
         }
         NetworkPickerMenu picker = new NetworkPickerMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkPickerMenu.Snapshot.EMPTY);
         for (boolean searching : new boolean[]{false, true}) {
-            assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : ""),
-                    NetworkPickerMenu.chrome(searching), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+            for (boolean owns : new boolean[]{false, true}) {
+                for (boolean inviting : new boolean[]{false, true}) {
+                    assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : "") + (owns ? " for an owner" : " for a guest")
+                                    + (inviting ? " with a name to invite" : ""),
+                            NetworkPickerMenu.chrome(searching, owns, inviting), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+                }
+            }
         }
+        assertNothingOverlaps(helper, "network_picker on no network", NetworkPickerMenu.unlinkedChrome(), picker.slots,
+                NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
         NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkOverview.EMPTY, NetworkOverviewMenu.Tab.LIVE);
         for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
             for (boolean energy : new boolean[]{false, true}) {
                 assertNothingOverlaps(helper, "network_overview on " + tab + (energy ? " for energy" : ""),
-                        NetworkOverviewMenu.chrome(tab, energy), overview.slots, NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+                        NetworkOverviewMenu.chrome(tab, energy), overview.slots,
+                        NetworkOverviewMenu.WIDTH + MachineLayout.BAY_WIDTH, NetworkOverviewMenu.HEIGHT);
             }
         }
         assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);

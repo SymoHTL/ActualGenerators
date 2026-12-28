@@ -1010,6 +1010,60 @@ public final class Icons {
             "..#..",
             ".#.#.",
             "#...#");
+    // A Filter's entries: what one can stand for, and the arrow for what is pushed in.
+
+    public static final Icon TAG = new Icon("a label on a string",
+            ".......######",
+            "......#+++++#",
+            ".....#+++##+#",
+            "....#++++##+#",
+            "...#++++++++#",
+            "..#+++++++++#",
+            ".#+++++++++#.",
+            "#+++++++++#..",
+            "#++++++++#...",
+            ".#++++++#....",
+            "..#++++#.....",
+            "...#++#......",
+            "....##.......");
+
+    public static final Icon MOD = new Icon("a piece of a jigsaw",
+            "....###......",
+            "...#+++#.....",
+            "...#+++#.....",
+            "####+++####..",
+            "#+++++++++#..",
+            "#+++++++++##.",
+            "#+++++++++++#",
+            "#+++++++++++#",
+            "#+++++++++##.",
+            "#+++++++++#..",
+            "#+++++++++#..",
+            "#+++++++++#..",
+            "###########..");
+
+    public static final Icon NAME = new Icon("two letters on a line",
+            ".............",
+            "...##........",
+            "..#..#.......",
+            "..#..#.......",
+            ".#....#..##..",
+            ".#....#....#.",
+            ".######..###.",
+            "#......##..#.",
+            "#......##..#.",
+            "#......#.###.",
+            ".............",
+            "+++++++++++++",
+            ".............");
+
+    /** {@link #PUSH} small, on a row and before a word. */
+    public static final Icon PUSHED = new Icon("a small arrow through a wall",
+            "..+.#..",
+            "..+.##.",
+            "#######",
+            "..+.##.",
+            "..+.#..");
 
     /** The seed mode button's picture for a mode. */
     public static Icon seed(SeedMode mode) {

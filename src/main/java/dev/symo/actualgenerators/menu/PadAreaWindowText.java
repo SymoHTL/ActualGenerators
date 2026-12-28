@@ -64,15 +64,20 @@ public final class PadAreaWindowText {
                 head.gone() ? tr("network.gone") : Component.translatable("gui.actualgenerators.link.unlinked"));
     }
 
+    /** What the card's pad is called, where it has a name; every new one is called that too. */
+    public static Line label(String label) {
+        return new Line(PadAreaMenu.LABEL, Align.RIGHT, 0, Tone.MUTED, label, List.of(name -> tr("label.tip", name)));
+    }
+
     // ------------------------------------------------------------------ the list and what it takes
 
     /** The name of a kind, cut where the row ends; the whole of it is in the row's tooltip. */
     public static Line kind(int row, PadAreaMenu.Kind kind) {
-        return PadWindowText.cut(PadWindowText.part(PadAreaMenu.row(row), "name", 20, 5, 76, 8), Tone.PLAIN, kind.block().getName());
+        return PadWindowText.cut(PadWindowText.part(PadAreaMenu.row(row), "name", 22, 6, 130, 8), Tone.PLAIN, kind.block().getName());
     }
 
     public static Line count(int row, PadAreaMenu.Kind kind) {
-        return PadWindowText.aligned(PadWindowText.part(PadAreaMenu.row(row), "count", 97, 5, 35, 8), Align.RIGHT, 0, Tone.SOFT,
+        return PadWindowText.aligned(PadWindowText.part(PadAreaMenu.row(row), "count", 154, 6, 38, 8), Align.RIGHT, 0, Tone.SOFT,
                 Component.literal(PadWindowText.count(kind.count())), Component.literal(PadWindowText.compact(kind.count())));
     }
 
@@ -82,8 +87,8 @@ public final class PadAreaWindowText {
 
     /** How many of a thing the run takes: red where there are not that many. */
     public static Line cost(int index, PadSurvey.Cost cost, boolean endless) {
-        return PadWindowText.aligned(PadWindowText.part(PadAreaMenu.cost(index), "needed", 0, 19, 38, 8), Align.CENTRE, 0,
-                endless ? Tone.MUTED : cost.enough() ? Tone.GOOD : Tone.BAD, Component.literal(PadWindowText.compact(cost.needed())));
+        return PadWindowText.line(PadWindowText.part(PadAreaMenu.cost(index), "needed", 23, 8, 42, 8), endless ? Tone.MUTED : cost.enough() ? Tone.GOOD : Tone.BAD,
+                Component.literal(PadWindowText.compact(cost.needed())));
     }
 
     // ------------------------------------------------------------------ the facts under it

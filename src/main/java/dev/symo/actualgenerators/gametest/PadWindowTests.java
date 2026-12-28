@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.PadAction;
@@ -18,6 +19,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -29,6 +31,7 @@ import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
+import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.TextWidth;
@@ -60,6 +63,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
@@ -363,92 +367,85 @@ public final class PadWindowTests {
     }
 
     /**
+     * The network picker's text: a row's name, whose the network is and what is on it stand in boxes
+     * that never meet, all of them on the row and before its keys, whatever the names, the counts and
+     * the language; a name is drawn whole whenever the row has the room for it; and every other line of
+     * the window (the title, every button's word, the owner, the invited) fits the box it is drawn in,
+     * which lies in a box of the window. A long name once ran over the count of pads: the screen set the
+     * two strings at the two ends of the row with nothing between them, and no test could see a string
+     * the screen drew itself; {@code checkPadWindowTextIsFitted} now refuses one there too.
      */
     @GameTest(template = PLATFORM)
     public static void aNetworksNameAndItsCountsNeverMeetInThePicker(GameTestHelper helper) {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
-        int[] cut = {0};
-        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkPickerMenu.chrome(true));
-        // A row with nothing to forget is as long as its cross would let it be.
-        for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
-            chrome.add(NetworkPickerMenu.row(index, false));
+        int cut = 0;
+        int owned = 0;
+        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkPickerMenu.unlinkedChrome());
+        for (boolean each : new boolean[] {false, true}) {
+            chrome.addAll(NetworkPickerMenu.chrome(each, true, each));
+            chrome.addAll(NetworkPickerMenu.chrome(each, false, each));
+        }
+        // A row with fewer keys than all of them gives its words the room, and an empty list has its words on a row too.
+        for (int row = 0; row < NetworkPickerMenu.ROWS; row++) {
+            chrome.add(NetworkPickerMenu.row(row));
         }
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             Map<String, String> lang = language.getValue();
-            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
-            Consumer<PadWindowText.Line> fits = line -> {
-                measured[0]++;
-                Component text = line.fit(width);
-                int drawn = width.applyAsInt(text);
-                if (drawn > line.room()) {
-                    failures.putIfAbsent(line.box().name(), language.getKey() + ": \"" + TextWidth.worstCase(text, lang)
-                            + "\" is " + drawn + " pixels and its " + line.box().name() + " has " + line.room());
-                }
-                if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
-                    failures.putIfAbsent("where " + line.box().name(), line.box().name() + " " + line.box() + " lies in no box of the picker");
-                }
-            };
-            fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.injector")));
+            LineCheck check = new LineCheck(language.getKey(), lang, chrome, failures, measured);
+            check.fits("the title at an injector", PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.injector")));
             for (Direction face : Direction.values()) {
-                fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.pad",
+                check.fits("the title at a pad", PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.pad",
                         Component.translatable("gui.actualgenerators.facing." + face.getName()))));
             }
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
+            check.fits("Create", PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
+            check.fits("Leave", PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+            check.fits("Claim", PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
+            check.fits("Invite", PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
             for (Sharing sharing : Sharing.values()) {
-                fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
-                fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
+                check.fits("the sharing button", PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
+                check.fits("who else may use it", PickerWindowText.shared(sharing));
             }
-            answers().forEach(answer -> fits.accept(answer.line(NetworkPickerMenu.TITLE)));
-            fits.accept(PickerWindowText.search());
-            fits.accept(PickerWindowText.nothingFound());
-            fits.accept(PickerWindowText.inviteName());
-            PickerWindowText.empty().forEach(fits);
-            fits.accept(PickerWindowText.membersNone());
-            for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
-                fits.accept(PickerWindowText.owner(player));
-                for (int row = 0; row < NetworkPickerMenu.MEMBER_ROWS; row++) {
-                    fits.accept(PickerWindowText.member(row, player));
+            answers().forEach(answer -> check.fits("the answer " + answer, answer.line(NetworkPickerMenu.TITLE)));
+            check.fits("the search box", PickerWindowText.search());
+            check.fits("nothing found", PickerWindowText.nothingFound());
+            check.fits("the invite box", PickerWindowText.inviteName());
+            PickerWindowText.empty().forEach(line -> check.fits("no networks, " + line.box().name(), line));
+            PickerWindowText.unlinked(true).forEach(line -> check.fits(line.box().name(), line));
+            List<String> players = names(InviteMemberPayload.MAX_NAME_LENGTH);
+            for (boolean owns : new boolean[] {false, true}) {
+                check.fits("the line over the invited", PickerWindowText.members(owns, true));
+                check.fits("the line for nobody invited", PickerWindowText.members(owns, false));
+                for (String player : players) {
+                    check.fits("the owner", PickerWindowText.owner(player));
+                    for (int row = 0; row < NetworkPickerMenu.memberRows(owns); row++) {
+                        check.fits("an invited player", PickerWindowText.member(row, owns, player));
+                    }
                 }
             }
 
             List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
             networkNames.addAll(List.of("Base", "Showroom", "Ore processing", "i".repeat(LinkNetworkManager.MAX_NAME_LENGTH)));
-            for (int each = 0; each < 2 * NetworkPickerMenu.ROWS; each++) {
-                int index = each / 2;
-                boolean crossed = each % 2 == 1;
-                MachineLayout.Box row = NetworkPickerMenu.row(index, crossed);
-                for (String name : networkNames) {
-                    for (int pads : PICKER_COUNTS) {
-                        for (int injectors : PICKER_COUNTS) {
-                            PickerWindowText.Row text = PickerWindowText.row(index, crossed, name, pads, injectors, width);
-                            fits.accept(text.name());
-                            fits.accept(text.count());
-                            String what = language.getKey() + ": \"" + name + "\" with " + pads + " pads and " + injectors + " injectors";
-                            MachineLayout.Box nameBox = text.name().box();
-                            MachineLayout.Box countBox = text.count().box();
-                            if (nameBox.x() + nameBox.width() + PickerWindowText.GAP > countBox.x()) {
-                                failures.putIfAbsent("meet", what + ": the name's box ends at " + (nameBox.x() + nameBox.width())
-                                        + " and the counts start at " + countBox.x() + ", under " + PickerWindowText.GAP + " clear pixels apart");
-                            }
-                            if (!inside(nameBox, row) || !inside(countBox, row)) {
-                                failures.putIfAbsent("row", what + ": " + nameBox + " or " + countBox + " leaves its row " + row);
-                            }
-                            // The name comes first: it is cut only when it would not fit beside two bare numbers.
-                            Component bare = Component.literal(PadWindowText.compact(pads) + " \u00b7 " + PadWindowText.compact(injectors));
-                            int room = row.width() - (nameBox.x() - row.x()) - (row.x() + row.width() - countBox.x() - countBox.width());
-                            boolean fitsBesideBare = width.applyAsInt(Component.literal(name)) + PickerWindowText.GAP
-                                    + width.applyAsInt(bare) <= room;
-                            boolean whole = text.name().fit(width).getString().equals(name);
-                            if (!whole) {
-                                cut[0]++;
-                            }
-                            if (fitsBesideBare && !whole) {
-                                failures.putIfAbsent("cut", what + ": the name is drawn \"" + text.name().fit(width).getString()
-                                        + "\" though it fits whole beside \"" + bare.getString() + "\"");
+            List<String> owners = new ArrayList<>(players);
+            owners.addAll(List.of("", "Alex"));
+            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            for (String name : networkNames) {
+                check.fits("the network the block is on", PickerWindowText.current(name));
+                for (String owner : owners) {
+                    for (int[] counts : ON_A_ROW) {
+                        for (boolean mine : new boolean[] {false, true}) {
+                            LinkNetworkManager.Summary summary = new LinkNetworkManager.Summary(new UUID(0, 1), name, 0, counts[0], counts[1],
+                                    new LinkNetworkManager.Access(owner, Sharing.TEAM, mine));
+                            int index = measured[0] % NetworkPickerMenu.ROWS;
+                            PickerWindowText.Row row = PickerWindowText.row(index, summary, width);
+                            String what = language.getKey() + ": \"" + name + "\" of \"" + owner + "\" with " + counts[0] + " pads and " + counts[1] + " injectors";
+                            row.lines().forEach(line -> check.fits("a row's " + line.box().name(), line));
+                            meetingsOnARow(index, summary, row, what, failures);
+                            boolean whole = row.name().fit(width).getString().equals(name);
+                            cut += whole ? 0 : 1;
+                            owned += row.owner() == null ? 0 : 1;
+                            if (!whole && width.applyAsInt(Component.literal(name)) <= NetworkPickerMenu.rowLine(index, summary, 0).width()) {
+                                failures.putIfAbsent("cut", what + ": the name is drawn \"" + row.name().fit(width).getString() + "\" though its row has room for all of it");
                             }
                         }
                     }
@@ -456,12 +453,41 @@ public final class PadWindowTests {
             }
         }
         if (!failures.isEmpty()) {
-            helper.fail(failures.size() + " things wrong with the picker's text:\n  " + String.join("\n  ", failures.values()));
+            helper.fail(LineCheck.report("the picker's text", failures));
         }
         helper.assertTrue(measured[0] > 2_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
-        helper.assertTrue(cut[0] > 0, "no name of the sweep was ever cut, so nothing here tried a name too long for its row");
-        ActualGenerators.LOGGER.info("[picker] {} lines measured, {} names cut, none meets its counts", measured[0], cut[0]);
+        helper.assertTrue(cut > 0, "no name of the sweep was ever cut, so nothing here tried a name too long for its row");
+        helper.assertTrue(owned > 0, "no row of the sweep said whose its network is");
+        ActualGenerators.LOGGER.info("[picker] {} lines measured, {} names cut, {} owners said, none meets another", measured[0], cut, owned);
         helper.succeed();
+    }
+
+    /** Whether two lines of a row lie on each other or closer than {@link PickerWindowText#GAP}, or one leaves the row or runs under a key. */
+    private static void meetingsOnARow(int index, LinkNetworkManager.Summary summary, PickerWindowText.Row row, String what, Map<String, String> failures) {
+        List<MachineLayout.Box> pieces = new ArrayList<>(List.of(NetworkPickerMenu.rowColour(index), NetworkPickerMenu.rowView(index)));
+        if (NetworkPickerMenu.canRename(summary)) {
+            pieces.add(NetworkPickerMenu.rowRename(index));
+        }
+        if (NetworkPickerMenu.canDelete(summary)) {
+            pieces.add(NetworkPickerMenu.rowDelete(index));
+        }
+        int keys = pieces.size();
+        row.lines().forEach(line -> pieces.add(line.box()));
+        for (int at = keys; at < pieces.size(); at++) {
+            MachineLayout.Box box = pieces.get(at);
+            if (!inside(box, NetworkPickerMenu.row(index))) {
+                failures.putIfAbsent("row", what + ": " + box + " leaves its row " + NetworkPickerMenu.row(index));
+            }
+            for (int before = 0; before < at; before++) {
+                if (box.overlaps(pieces.get(before))) {
+                    failures.putIfAbsent("meet", what + ": " + box + " lies on " + pieces.get(before));
+                }
+            }
+        }
+        if (row.owner() != null && row.name().box().x() + row.name().box().width() + PickerWindowText.GAP > row.owner().box().x()) {
+            failures.putIfAbsent("gap", what + ": the name's box " + row.name().box() + " and the owner's " + row.owner().box() + " are under "
+                    + PickerWindowText.GAP + " clear pixels apart");
+        }
     }
 
     /**
@@ -574,16 +600,24 @@ public final class PadWindowTests {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
         List<MachineLayout.Box> chrome = new ArrayList<>();
-        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.fullChrome(),
-                FilterMenu.emptyChrome(), FilterMenu.inAPad(FilterMenu.chrome()), FilterMenu.itemEntryChrome(), FilterMenu.listEntryChrome())) {
-            chrome.addAll(page);
-        }
+        List.of(FilterMenu.chrome(), FilterMenu.fullChrome(), FilterMenu.emptyChrome(), FilterMenu.entryChrome(FilterContents.Entry.EMPTY))
+                .forEach(chrome::addAll);
         List<FilterContents.Entry> entries = FilterTests.oneOfEveryKind();
-        entries.forEach(entry -> chrome.addAll(FilterTermsLayout.chrome(entry)));
+        entries.forEach(entry -> Stream.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry),
+                FilterMenu.termsChrome(entry)).forEach(chrome::addAll));
+        // Everything an entry can say at once, and each of it alone.
+        List<FilterContents.Entry> said = new ArrayList<>();
+        for (FilterContents.Entry entry : entries) {
+            FilterTerms full = entry.terms().withAmount(2_147_483_647).withKeep(64).withSlots(SlotList.parse("1-9, 12"))
+                    .withDurability(10, 90).withEnchanted(FilterTerms.Enchanted.NO);
+            said.add(entry.withTerms(full));
+            said.add(entry.withTerms(entry.terms().withAmount(9_999)));
+            said.add(entry.withTerms(entry.terms().withEnchanted(FilterTerms.Enchanted.NO)));
+            said.add(entry.withTerms(entry.terms().withDurability(10, 100)));
+        }
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             LineCheck check = new LineCheck(language.getKey(), language.getValue(), chrome, failures, measured);
             FilterWindowText.fixed().forEach(check::fits);
-            check.fits(FilterWindowText.toThePad());
             answers().forEach(answer -> check.fits(answer.line(FilterMenu.TITLE)));
             for (FilterTermsLayout.Placed placed : entries.stream().flatMap(entry -> FilterTermsLayout.of(entry).stream()).distinct().toList()) {
                 check.fits(FilterWindowText.caption(placed));
@@ -595,7 +629,10 @@ public final class PadWindowTests {
                     }
                 }
             }
-            check.fits(FilterWindowText.inventory(Component.literal("Inventory")));
+            for (FilterContents.Entry entry : said) {
+                check.fits("what a row's entry says", FilterWindowText.rowTerms(0, entry));
+                FilterWindowText.said(entry).forEach(line -> check.placed("a condition under More", line));
+            }
             check.fits(FilterWindowText.dataStatus(Component.translatable("gui.actualgenerators.filter.entry.data.applied"), false));
             for (String name : names(50)) {
                 check.fits("the filter's name", FilterWindowText.title(name));
@@ -605,7 +642,8 @@ public final class PadWindowTests {
                 for (int row = 0; row < FilterMenu.ROWS; row++) {
                     check.placed("a row's label", FilterWindowText.rowLabel(row, Component.literal(name)));
                 }
-                for (int row = 0; row < FilterMenu.ENTRY_ROWS; row++) {
+                check.placed("the name on an entry's key", FilterWindowText.key(FilterContents.Entry.ofName(NamePattern.of(name))));
+                for (int row = 0; row < FilterMenu.PICK_ROWS; row++) {
                     check.fits("a tag's id", FilterWindowText.tag(row, name));
                     check.fits("a mod's name", FilterWindowText.mod(row, name));
                     check.fits("what a name fits", FilterWindowText.found(row, name));
@@ -635,16 +673,17 @@ public final class PadWindowTests {
     /** What an injector holds and can hold. */
     private static final long[][] CHARGES = {{0, 1_000_000}, {1, 1}, {999_999, 2_000_000}, {1_500_000, 2_000_000},
             {123_456_789_012L, 999_999_999_999L}, {Long.MAX_VALUE, Long.MAX_VALUE}};
+    /** What can have come in over ten minutes. */
+    private static final long[] AMOUNTS = {0, 9, 999, 1_000, 8_888, 9_949, 9_950, 10_000, 99_499, 99_500, 999_499, 999_500, 8_888_888, 888_888_888, 1_288_490_188_800L};
     /** What moves a tick: nothing, a trickle, a hopper's worth, and up to what no network has. */
     static final double[] RATES = {0, 0.004, 0.05, 0.4, 3.2, 9.96, 64, 999.9, 1_000, 12_345.6, 999_999.9, 1_500_000, 2.1e9, 9e15};
 
     /**
-     * Every line the network overview draws, in every shipped language: the head (the name and
-     * its counts, whose it is, where the centre is), the three tabs, every rate of every kind, a
+     * Every line the network overview draws, in every shipped language: the head (the name, its
+     * counts, whose it is, where the centre is), the kinds' tabs, every rate of every kind, a
      * channel by its colour and by any name, and what an injector holds and pays. The words
-     * that say why a pad moves nothing come first on its line and fit there. A row nobody bounds
-     * (a pad's label, its place at the world border, a mark for every link) is cut by the drawer
-     * and held to its place.
+     * that say why a pad moves nothing come first on its line and fit there. A line nobody bounds
+     * (a pad's label, its place at the world border) is cut by the drawer and held to its place.
      */
     @GameTest(template = PLATFORM)
     public static void everyLineOfTheOverviewFits(GameTestHelper helper) {
@@ -663,16 +702,12 @@ public final class PadWindowTests {
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             Map<String, String> lang = language.getValue();
             LineCheck head = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.LIVE, false), failures, measured);
-            head.fits(OverviewWindowText.back());
             head.fits("a pad that did not open", OverviewWindowText.refused());
-            for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
-                head.fits("the tab " + tab, OverviewWindowText.tab(tab));
-            }
-            for (String name : networkNames) {
-                for (int pads : PICKER_COUNTS) {
-                    for (int injectors : PICKER_COUNTS) {
-                        head.fits("the name and its counts", OverviewWindowText.title(name, pads, injectors));
-                    }
+            NetworkOverviewMenu.KINDS.forEach(kind -> head.fits("the tab " + kind, OverviewWindowText.kind(kind)));
+            networkNames.forEach(name -> head.fits("the name", OverviewWindowText.title(name)));
+            for (int pads : PICKER_COUNTS) {
+                for (int injectors : PICKER_COUNTS) {
+                    head.fits("the counts", OverviewWindowText.counts(pads, injectors));
                 }
             }
             for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
@@ -688,11 +723,12 @@ public final class PadWindowTests {
             }
             overviewsLiveTab(language.getKey(), lang, networkNames, failures, measured);
 
-            LineCheck pads = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.PADS, false), failures, measured);
+            // What stands in an empty list has a whole row for it, and a pad without a channel their room.
+            LineCheck pads = new LineCheck(language.getKey(), lang, withFirstRow(NetworkOverviewMenu.Tab.PADS), failures, measured);
             pads.fits("the search box", OverviewWindowText.search());
             pads.fits("no pad", OverviewWindowText.padsNone(false));
             pads.fits("no pad found", OverviewWindowText.padsNone(true));
-            LineCheck injectors = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.INJECTORS, false), failures, measured);
+            LineCheck injectors = new LineCheck(language.getKey(), lang, withFirstRow(NetworkOverviewMenu.Tab.INJECTORS), failures, measured);
             injectors.fits("no injector", OverviewWindowText.injectorsNone());
             GlobalPos here = GlobalPos.of(Level.OVERWORLD, new BlockPos(8, -64, 8));
             for (int row = 0; row < NetworkOverviewMenu.PAD_ROWS; row++) {
@@ -717,15 +753,18 @@ public final class PadWindowTests {
                     for (String label : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
                         NetworkOverview.Pad pad = new NetworkOverview.Pad(far, Direction.UP, true, true, false, false, Blocks.BARREL, everyLink, label);
                         pads.placed("a pad's name", OverviewWindowText.padName(row, pad));
-                        pads.placed("a pad's place and marks", OverviewWindowText.padState(row, overview, pad));
+                        pads.placed("a pad's state and place", OverviewWindowText.padState(row, overview, pad));
                     }
                 }
+                pads.fits("how many links more", OverviewWindowText.moreLinks(row, NetworkOverviewMenu.links(row, everyLink), everyLink.size()));
             }
             for (int row = 0; row < NetworkOverviewMenu.INJECTOR_ROWS; row++) {
                 injectors.fits("an unloaded injector", OverviewWindowText.injectorState(row, new NetworkOverview.Injector(here, false, 0, 0, 0)));
                 for (long[] charge : CHARGES) {
                     for (double rate : RATES) {
-                        injectors.fitsAsWritten("what an injector holds and pays", OverviewWindowText.injectorState(row,
+                        injectors.fitsAsWritten("what an injector holds", OverviewWindowText.injectorState(row,
+                                new NetworkOverview.Injector(here, true, charge[0], charge[1], (long) (rate * 20))));
+                        injectors.fitsAsWritten("what an injector pays", OverviewWindowText.injectorPays(row,
                                 new NetworkOverview.Injector(here, true, charge[0], charge[1], (long) (rate * 20))));
                     }
                 }
@@ -743,29 +782,132 @@ public final class PadWindowTests {
         helper.succeed();
     }
 
+    private static List<MachineLayout.Box> withFirstRow(NetworkOverviewMenu.Tab tab) {
+        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkOverviewMenu.chrome(tab, false));
+        chrome.add(NetworkOverviewMenu.row(tab, 0));
+        for (int row = 0; tab == NetworkOverviewMenu.Tab.PADS && row < NetworkOverviewMenu.PAD_ROWS; row++) {
+            chrome.add(NetworkOverviewMenu.padLine(row, 1, false));
+        }
+        return chrome;
+    }
+
+    /**
+     * What a pad does stands on its row as a piece a link, side by side and inside the row; where not all of
+     * them fit, the row says how many more there are, beside the last one.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aRowOfTheOverviewShowsWhatItsPadDoes(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int count = 0; count <= 16; count++) {
+            for (int ways = 1; ways < 8; ways++) {
+                List<NetworkOverview.Link> links = new ArrayList<>();
+                for (int channel = 0; channel < count; channel++) {
+                    links.add(new NetworkOverview.Link(channel, TransferKind.ITEM, (ways & 1) != 0, (ways & 2) != 0, (ways & 4) != 0));
+                }
+                List<MachineLayout.Box> boxes = NetworkOverviewMenu.links(0, links);
+                List<MachineLayout.Box> drawn = new ArrayList<>(boxes);
+                if (boxes.size() < count) {
+                    drawn.add(NetworkOverviewMenu.moreLinks(0, boxes));
+                }
+                String what = count + " links with " + NetworkOverviewMenu.arrows(new NetworkOverview.Link(0, TransferKind.ITEM, (ways & 1) != 0,
+                        (ways & 2) != 0, (ways & 4) != 0)) + ": ";
+                if (count > 0 && boxes.isEmpty()) {
+                    wrong.add(what + "none of them is shown");
+                }
+                for (int at = 0; at < drawn.size(); at++) {
+                    if (!inside(drawn.get(at), NetworkOverviewMenu.rowLinks(0))) {
+                        wrong.add(what + drawn.get(at) + " is outside its row's place for them");
+                    }
+                    if (at > 0 && drawn.get(at).x() < drawn.get(at - 1).x() + drawn.get(at - 1).width()) {
+                        wrong.add(what + drawn.get(at) + " lies over " + drawn.get(at - 1));
+                    }
+                }
+            }
+        }
+        PadColourTests.none(wrong);
+        helper.succeed();
+    }
+
+    /** What a window of the pads draws and nobody presses, by its name: words, pictures and bars. */
+    private static final java.util.regex.Pattern NOT_PRESSED = java.util.regex.Pattern.compile(".*picture|.*scrollbar|.* bar|.*line.*|.*title|.*caption"
+            + "|row \\d+ (label|marks|colour|energy|pays)|(hint|said|fact) \\d+|entry name|data status|network|label|current network"
+            + "|subtitle|centre|counts|total|peak|busiest");
+    /** How small a thing to press may be, slots and the cells of a grid aside, at every scale of the interface. */
+    private static final int LEAST_TARGET = 12;
+
+    /**
+     * Everything there is to press in the Filter's window, the overview's, the picker's and the one of a Config Card's
+     * box is at least twelve pixels wide and high. It goes through all the boxes a window says it draws: a smaller one is
+     * a word, a picture or a bar by its name, or it is reported, so a new button is held to this without being listed here.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whateverThePadsWindowsHaveToPressIsLargeEnough(GameTestHelper helper) {
+        Map<String, List<List<MachineLayout.Box>>> windows = new java.util.LinkedHashMap<>();
+        List<List<MachineLayout.Box>> filter = new ArrayList<>(List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome()));
+        for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
+            filter.addAll(List.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry), FilterMenu.termsChrome(entry)));
+        }
+        windows.put("the Filter", filter);
+        List<List<MachineLayout.Box>> overview = new ArrayList<>();
+        for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
+            overview.addAll(List.of(NetworkOverviewMenu.chrome(tab, false), NetworkOverviewMenu.chrome(tab, true)));
+        }
+        windows.put("the overview", overview);
+        List<List<MachineLayout.Box>> picker = new ArrayList<>(List.of(NetworkPickerMenu.unlinkedChrome()));
+        for (boolean owns : new boolean[] {false, true}) {
+            picker.addAll(List.of(NetworkPickerMenu.chrome(true, owns, true), NetworkPickerMenu.chrome(false, owns, false)));
+        }
+        windows.put("the picker", picker);
+        windows.put("the box of a Config Card", List.of(PadAreaMenu.chrome()));
+
+        Set<String> small = new java.util.TreeSet<>();
+        windows.forEach((window, lists) -> {
+            int pressed = 0;
+            for (List<MachineLayout.Box> list : lists) {
+                for (MachineLayout.Box box : list) {
+                    if (NOT_PRESSED.matcher(box.name()).matches()) {
+                        continue;
+                    }
+                    pressed++;
+                    if (Math.min(box.width(), box.height()) < LEAST_TARGET) {
+                        small.add(window + ": " + box);
+                    }
+                }
+            }
+            helper.assertTrue(pressed > 10, "only " + pressed + " things to press in " + window);
+        });
+        helper.assertTrue(small.isEmpty(), small.size() + " things to press under " + LEAST_TARGET + " pixels:\n  " + String.join("\n  ", small));
+        helper.succeed();
+    }
+
     /** The rates, the chart and the channels, for energy and for what has things to name. */
     private static void overviewsLiveTab(String code, Map<String, String> lang, List<String> names, Map<String, String> failures, int[] measured) {
         for (TransferKind kind : NetworkOverviewMenu.KINDS) {
             boolean energy = kind == TransferKind.ENERGY;
             LineCheck check = new LineCheck(code, lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.LIVE, energy), failures, measured);
             check.fits("the empty chart", OverviewWindowText.chartEmpty());
-            check.fits("no channel", OverviewWindowText.channelsNone());
+            check.fits("no channel", OverviewWindowText.channelsNone(energy));
             for (double rate : RATES) {
                 check.fitsAsWritten("what the channel moves", OverviewWindowText.total(kind, rate));
                 check.fitsAsWritten("the chart's top", OverviewWindowText.peak(kind, rate));
             }
-            for (int row = 0; row < (energy ? NetworkOverviewMenu.ENERGY_CHANNEL_ROWS : NetworkOverviewMenu.CHANNEL_ROWS); row++) {
+            for (int row = 0; row < NetworkOverviewMenu.CHANNEL_ROWS; row++) {
                 for (int channel = NetworkLedger.EVERY_CHANNEL; channel < 16; channel++) {
-                    check.fits("a channel's colour", OverviewWindowText.channelName(row, channel, ""));
+                    check.fits("a channel's colour", OverviewWindowText.channelName(row, energy, channel, ""));
                 }
                 for (String name : names) {
-                    check.fits("a channel's name", OverviewWindowText.channelName(row, 3, name));
+                    check.fits("a channel's name", OverviewWindowText.channelName(row, energy, 3, name));
                 }
                 for (double rate : RATES) {
                     check.fitsAsWritten("a channel's rate", OverviewWindowText.channelRate(row, kind, rate));
                 }
             }
             if (!energy) {
+                for (int cell = 0; cell < NetworkOverviewMenu.CELLS; cell++) {
+                    for (long amount : AMOUNTS) {
+                        check.fitsAsWritten("how much of a thing", OverviewWindowText.cellAmount(cell, amount));
+                    }
+                }
                 for (int seconds = 0; seconds <= NetworkLedger.KEPT; seconds++) {
                     check.fitsAsWritten("the busiest things", OverviewWindowText.busiest(true, 1, seconds, true));
                     check.fitsAsWritten("nothing moved", OverviewWindowText.busiest(true, 1, seconds, false));
@@ -776,6 +918,8 @@ public final class PadWindowTests {
         }
     }
 
+    /** Pads and injectors of a network in the picker: an empty one has a key more on its row. */
+    private static final int[][] ON_A_ROW = {{0, 0}, {1, 1}, {68, 1}, {9_999, 100_000}, {Integer.MAX_VALUE, Integer.MAX_VALUE}};
     /** What a row of the picker counts: nothing, 1, 68, and past what any world has. */
     private static final int[] PICKER_COUNTS = {0, 1, 68, 9_999, 100_000, Integer.MAX_VALUE};
 

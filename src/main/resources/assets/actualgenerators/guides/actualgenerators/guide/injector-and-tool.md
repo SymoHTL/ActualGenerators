@@ -42,9 +42,9 @@ paused and on a pad that is on no network yet, where they show what it would do.
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
 channels, colour and labels, until its owner clicks the cross on its row in the picker; there is no cross while anything is still on the
 network. The **pencil** on a row gives one of your networks another name: type it, then the green
-tick or Enter; Esc leaves it as it was. Its pads, labels and invited players stay. With more than six
+tick or Enter; Esc leaves it as it was. Its pads, labels and invited players stay. With more than eight
 networks a **search box** stands over the list: it looks in the names and in the owners' names, and
-Enter takes the first one found. The picker has a row of sixteen dye cells
+Enter takes the first one found. The picker has sixteen dye cells
 that paint the current network; a fresh network gets a colour of its own so two are told apart
 before anyone picks.
 
@@ -52,8 +52,8 @@ before anyone picks.
 
 A network belongs to whoever created it, and it is **private** until they say otherwise: nobody
 else sees it in their picker, can put a pad or injector on it, or can so much as open the window of
-one that is on it. A refused click says so on the action bar. The picker shows the owner under the
-colours, with a button that reads **Private** or **Public**; the owner clicks it to open the
+one that is on it. A refused click says so on the action bar. The picker shows the owner over the
+colours, and under them a button that reads **Private** or **Public**; the owner clicks it to open the
 network to everyone, and again to close it.
 
 With FTB Teams installed the button has a third state, **Team**: everyone in the owner's FTB team
@@ -129,17 +129,18 @@ the centre.
 
 ## The overview
 
-Every network row in the picker ends in an eye. Click it and the network is laid out in three tabs, under
-its name, its owner and its centre. Looking joins nothing; Back is the picker.
+Every network row in the picker ends in an eye. Click it and the network is laid out in three tabs at the
+right edge, under its name, its owner and its centre. Looking joins nothing; the arrow at the top left is the picker again.
 
 - **Live** is what the network moves. Pick items, fluids or energy (chemicals too with Mekanism) and a channel, or all
   channels. The rate is per tick, averaged over the last ten seconds; the chart has a column for every second and
-  holds two minutes; at the bottom are the things that move most, hover one for its rate. Counting starts when the window opens.
-- **Pads** is every pad on the network: the block it is on, its label or place, and a letter and
-  arrows per link in the channel's colour (I, F, E, R for the kind, C for a chemical; ▲ sends, ▼ receives, » door). The bar at
-  the front of the line is green in reach, red out of it and grey where the chunk is not loaded. "System off" stands
-  there for a pad on an ME or Refined Storage system without power or a channel. Type in the box to find a
-  pad by its label, its block or its place.
+  holds two minutes; at the bottom right are the things that move most, with how much of each came in during the last minute, hover one for
+  its rate. Counting starts when the window opens.
+- **Pads** is every pad on the network: the block it is on, its label or place, and a piece for each link in the channel's
+  colour with the kind's picture and an arrow for In, Out and Push; "+3" says how many more there are, and pointing at the line
+  names them all. Under the name stands how the pad does: "In reach", or what is wrong with it, such as "Paused", or "System off" for a pad on
+  an ME or Refined Storage system without power or a channel. The bar at the front of the line is green, red where something is wrong
+  and grey where the chunk is not loaded. Type in the box to find a pad by its label, its block or its place.
 - **Injectors** is every injector, what it holds and what it pays a tick.
 
 Click a pad or injector line and the block flashes red in the world for seven and a half seconds, through walls, tool in

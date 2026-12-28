@@ -19,18 +19,17 @@ The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one
 
 <RecipeFor id="actualgenerators:filter" />
 
-## One list, one button
+## A list, and the entry you click
 
-The window is a list of entries, one per row, with one button over it: **Add an entry**. Click it
-and it becomes four: **Item**, **Tag**, **Mod** and **Name**. Each opens the entry's page in the same
-window, and Back is the list again. A row shows the entry's picture and name, under it Allow or Block and
-the words In, Out and Push, green where the entry counts, and a × that removes it (twice, when the entry has
-item data or something set under More). Click a row to open
-its page; point at it to read everything it asks for. The wheel scrolls; a list holds 270 entries.
+At the left of the window is the list, a row for each entry; at the right the entry you clicked. With none open the
+four ways to add one stand there: **Item**, **Tag**, **Mod** and **Name**. A row shows the entry's picture and name, under
+it Allow or Block, an arrow for each of In, Out and Push it counts for and the numbers it has, and a × that removes it
+(twice, when the entry has item data or something set under More). Point at a row to read everything it asks for. The wheel
+scrolls; a list holds 270 entries. **Add an entry** at the top right, or Esc, closes the open entry.
 
 ## An item or fluid entry
 
-The page has a slot. Click it with an item in hand and that is the entry; right click and the entry
+The entry has a slot. Click it with an item in hand and that is the entry; right click and the entry
 is the **fluid** inside the item, so a water bucket right-clicked in is a water entry. Ingredients
 drag straight out of JEI onto the slot. An entry is an item or a fluid, never both; the channel's
 kind decides which entries the pad reads.
@@ -38,9 +37,9 @@ kind decides which entries the pad reads.
 With Mekanism, a right click with an item that holds a **chemical** makes an entry of that chemical,
 and a chemical drags out of JEI like a fluid. A tag works on chemicals too; there is no NBT to match.
 
-Under the slot, the item's data is text you can edit: its components as they are saved, one per
+**Data** opens the item's data in the list's place, as text you can edit: its components as they are saved, one per
 line. Change a line, delete one, or type components onto an item that had none, then **Apply**;
-text that is not a component list is refused with the reason and nothing changes. Beside the slot
+text that is not a component list is refused with the reason and nothing changes. Beside Allow and Block
 is the **NBT** button. Off, as it starts, the item is the item, whatever it is named or enchanted
 with. On, a stack must carry every component the entry was set with, and may carry
 more, so a "Rock"-named cobblestone entry passes a "Rock" with lore on it and not a plain one.
@@ -48,12 +47,12 @@ Applying data switches it on for you. That is Pipez's rule.
 
 ## A tag entry
 
-The page has the same slot and, under it, a box to **type a tag by name**: `c:ingots`,
+The entry has the same slot, and in the list's place a box opens to **type a tag by name**: `c:ingots`,
 `#minecraft:logs`, with or without the hash, and Enter sets it. A word is enough: the tags that have it
 in their name are listed as you type, and Enter takes the closest one. A tag the game knows nothing under
 still works as an entry, shown with a hash where the picture would be. Or set an item in the slot
 and every tag the item has is listed under the box; click one. Either way the entry stands for
-**everything under that tag**, and its picture walks through everything the tag holds, one a
+**everything under that tag**, the button with its name opens the tags again, and its picture walks through everything the tag holds, one a
 second, so you see what it lets through. A tag entry reads no NBT.
 
 ## A mod entry
@@ -69,14 +68,15 @@ click picks it. An item in the slot offers its own mod.
 - `*_ingot`: what ends in `_ingot`. A star stands for anything, and then the whole name has to fit.
 - `raw*|*ore`: one or the other.
 
-The page shows what the name finds. The **Tooltip** button also looks in enchantments, potion effects and
+Under the box stands what the name finds. The **Tooltip** button also looks in enchantments, potion effects and
 lore, so `mending` finds the book. A server reads names in its own language, mostly English, so with a game
 in another language use the English word or the id.
 
 ## More: numbers and conditions of one entry
 
-Every entry has a second page behind **More**. An empty box asks for nothing, and only the boxes that mean
-something for the entry are there: one that counts for Push alone has no Keep, no Amount and no slots.
+**Keep** and **Amount** stand on the open entry, the rest behind **More**, and what is set there is listed under that button. An
+empty box asks for nothing, and only the boxes that mean something for the entry are there: one that counts for Push
+alone has no Keep, no Amount and no slots.
 
 - **Keep**: how much of it stays. An In pad fills the block up to this much of it, an Out pad leaves this much
   behind, a pattern pushed in stops at it too. It stands in for the pad's own Keep, for this entry alone, and
