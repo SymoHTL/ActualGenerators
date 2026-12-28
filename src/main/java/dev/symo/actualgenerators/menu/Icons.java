@@ -475,6 +475,22 @@ public final class Icons {
             ".##....++....",
             ".............");
 
+    /** A stair of three: whether the Servo steps up a block. */
+    public static final Icon STAIRS = new Icon("a stair",
+            ".............",
+            ".............",
+            "........#####",
+            "........#+++#",
+            "........#+++#",
+            "....#####+++#",
+            "....#+++++++#",
+            "....#+++++++#",
+            "#####+++++++#",
+            "#+++++++++++#",
+            "#+++++++++++#",
+            "#############",
+            ".............");
+
     /** A spring between two plates: the Damper. */
     public static final Icon SPRING = new Icon("a spring under a plate",
             ".............",

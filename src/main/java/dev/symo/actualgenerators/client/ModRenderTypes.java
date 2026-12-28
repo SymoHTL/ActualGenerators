@@ -3,9 +3,12 @@ package dev.symo.actualgenerators.client;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.symo.actualgenerators.ActualGenerators;
+import net.minecraft.Util;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.OptionalDouble;
+import java.util.function.Function;
 
 /** Render types of our own. A subclass only because the state shards are protected. */
 public final class ModRenderTypes extends RenderType {
@@ -47,6 +50,21 @@ public final class ModRenderTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
+
+    /**
+     * The lights of a worn Arc Suit, laid over the armour they are part of. It is the game's own type for the eyes of a spider
+     * (its shader, so a shader pack takes it for the same thing), but moved towards the eye as armour is: without that every
+     * light would lie behind the armour that was drawn there just before.
+     */
+    public static final Function<ResourceLocation, RenderType> SUIT_GLOW = Util.memoize(texture -> create(ActualGenerators.MODID + "_suit_glow",
+            DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 1536, false, true,
+            CompositeState.builder()
+                    .setShaderState(RENDERTYPE_EYES_SHADER)
+                    .setTextureState(new TextureStateShard(texture, false, false))
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)));
 
     private ModRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
                            boolean affectsCrumbling, boolean sortOnUpload, Runnable setupState, Runnable clearState) {

@@ -55,6 +55,9 @@ guide is in English.
   holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).
+- The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
+  in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
+  of their own, whatever the speed is set to. Armour trims do not show on it.
 - Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
   you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what drops), **Seeder** (plants the tree again), **Live Edge** (a blow
   of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).

@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.SuitLook;
+import dev.symo.actualgenerators.item.gear.SuitShape;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
@@ -73,14 +75,11 @@ public class ModItemModelProvider extends ItemModelProvider {
                     .texture("layer0", modLoc("item/flux_coupler/holding_" + crystal));
             coupler.override().predicate(FluxCouplerItem.SHOWN_CRYSTAL, place + 1).model(holding).end();
         }
-        // Drill, cutter, caster and chestplate wear the crystal's colour the same way.
+        // Drill, cutter and caster wear the crystal's colour the same way, the suit its look as well.
         holdsACrystal(ModItems.TUNING_DRILL, "item/handheld");
         holdsACrystal(ModItems.ARC_CUTTER, "item/handheld");
         holdsACrystal(ModItems.ARC_CASTER, "item/handheld");
-        holdsACrystal(ModItems.ARC_CHESTPLATE, "item/generated");
-        basicItem(ModItems.ARC_HELMET.get());
-        basicItem(ModItems.ARC_LEGGINGS.get());
-        basicItem(ModItems.ARC_BOOTS.get());
+        ModItems.arcSuit().forEach(this::hasLooks);
         for (GearModule module : GearModule.values()) {
             basicItem(ModItems.gearModule(module).get());
         }
@@ -104,6 +103,20 @@ public class ModItemModelProvider extends ItemModelProvider {
                     .fluid(chemical.source().get())
                     .applyTint(true)
                     .end();
+        }
+    }
+
+    /** A model a look and crystal, {@code item/<piece>/<look>_<crystal>}: the look first, for the last one that fits is taken. */
+    private void hasLooks(DeferredItem<?> piece) {
+        String folder = "item/" + piece.getId().getPath() + "/";
+        ItemModelBuilder item = withExistingParent(piece.getId().getPath(), mcLoc("item/generated"))
+                .texture("layer0", modLoc(folder + SuitLook.BULWARK.id() + "_" + SuitShape.colour(-1)));
+        for (SuitLook look : SuitLook.values()) {
+            for (int grade = -1; grade < ModItems.fluxCrystals().size(); grade++) {
+                String path = folder + look.id() + "_" + SuitShape.colour(grade);
+                item.override().predicate(SuitLook.SHOWN, look.ordinal()).predicate(GearPower.SHOWN_CRYSTAL, grade + 1)
+                        .model(withExistingParent(path, mcLoc("item/generated")).texture("layer0", modLoc(path))).end();
+            }
         }
     }
 

@@ -156,6 +156,13 @@ fifths with Darmstadtium.
 <RecipeFor id="actualgenerators:arc_leggings" />
 <RecipeFor id="actualgenerators:arc_boots" />
 
+### Looks
+
+Each piece can look three ways: **Bulwark**, heavy plate; **Vector**, a glass visor and shields of light; **Stormcaller**, copper and
+two coils. The Look button in the piece's window changes it, a left click to the next and a right click to the one before. It costs
+nothing and changes nothing else, and you can mix them. The lights have the colour of the crystal in the chestplate and are out without
+one. The suit takes no armour trims.
+
 ### Modules
 
 Each goes into its own piece, by a right click with it in the inventory or in that piece's window,
@@ -171,7 +178,8 @@ piece.
 | Damper | Boots | Takes a fall | 0.05 % for each block that would hurt |
 
 The Servo has a slider in the leggings' window for how much of its speed it uses, in steps of ten; less speed costs less. At the top you walk
-60 % faster with Lead and twice as fast with Darmstadtium.
+60 % faster with Lead and twice as fast with Darmstadtium. Stepping up a block has a switch of its own below it and works at any speed, also
+at 0 %, where the Servo costs nothing.
 
 While the Flight Module works no fall hurts you, as in creative, and the Damper is not asked. When the crystal
 runs dry in the air both stop, so look at the charge before you go up.

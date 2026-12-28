@@ -1,6 +1,134 @@
 {
   "parent": "minecraft:item/generated",
+  "overrides": [
+    {
+      "model": "actualgenerators:item/arc_boots/bulwark_empty",
+      "predicate": {
+        "actualgenerators:crystal": 0.0,
+        "actualgenerators:suit_look": 0.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/bulwark_lead",
+      "predicate": {
+        "actualgenerators:crystal": 1.0,
+        "actualgenerators:suit_look": 0.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/bulwark_nickel",
+      "predicate": {
+        "actualgenerators:crystal": 2.0,
+        "actualgenerators:suit_look": 0.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/bulwark_silver",
+      "predicate": {
+        "actualgenerators:crystal": 3.0,
+        "actualgenerators:suit_look": 0.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/bulwark_lithium",
+      "predicate": {
+        "actualgenerators:crystal": 4.0,
+        "actualgenerators:suit_look": 0.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/bulwark_darmstadtium",
+      "predicate": {
+        "actualgenerators:crystal": 5.0,
+        "actualgenerators:suit_look": 0.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/vector_empty",
+      "predicate": {
+        "actualgenerators:crystal": 0.0,
+        "actualgenerators:suit_look": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/vector_lead",
+      "predicate": {
+        "actualgenerators:crystal": 1.0,
+        "actualgenerators:suit_look": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/vector_nickel",
+      "predicate": {
+        "actualgenerators:crystal": 2.0,
+        "actualgenerators:suit_look": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/vector_silver",
+      "predicate": {
+        "actualgenerators:crystal": 3.0,
+        "actualgenerators:suit_look": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/vector_lithium",
+      "predicate": {
+        "actualgenerators:crystal": 4.0,
+        "actualgenerators:suit_look": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/vector_darmstadtium",
+      "predicate": {
+        "actualgenerators:crystal": 5.0,
+        "actualgenerators:suit_look": 1.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/stormcaller_empty",
+      "predicate": {
+        "actualgenerators:crystal": 0.0,
+        "actualgenerators:suit_look": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/stormcaller_lead",
+      "predicate": {
+        "actualgenerators:crystal": 1.0,
+        "actualgenerators:suit_look": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/stormcaller_nickel",
+      "predicate": {
+        "actualgenerators:crystal": 2.0,
+        "actualgenerators:suit_look": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/stormcaller_silver",
+      "predicate": {
+        "actualgenerators:crystal": 3.0,
+        "actualgenerators:suit_look": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/stormcaller_lithium",
+      "predicate": {
+        "actualgenerators:crystal": 4.0,
+        "actualgenerators:suit_look": 2.0
+      }
+    },
+    {
+      "model": "actualgenerators:item/arc_boots/stormcaller_darmstadtium",
+      "predicate": {
+        "actualgenerators:crystal": 5.0,
+        "actualgenerators:suit_look": 2.0
+      }
+    }
+  ],
   "textures": {
-    "layer0": "actualgenerators:item/arc_boots"
+    "layer0": "actualgenerators:item/arc_boots/bulwark_empty"
   }
 }

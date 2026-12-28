@@ -71,6 +71,9 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(ItemTags.CHEST_ARMOR).add(ModItems.ARC_CHESTPLATE.get());
         tag(ItemTags.LEG_ARMOR).add(ModItems.ARC_LEGGINGS.get());
         tag(ItemTags.FOOT_ARMOR).add(ModItems.ARC_BOOTS.get());
+        // A trim is cut for the game's own armour and lies on none of the suit's boxes: a smithing table would take the template
+        // and nothing would be seen of it.
+        ModItems.arcSuit().forEach(piece -> tag(ItemTags.TRIMMABLE_ARMOR).remove(piece.get()));
     }
 
     private void ores() {

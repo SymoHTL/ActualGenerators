@@ -60,6 +60,11 @@ public final class GearPower {
         return FluxCrystalItem.rung(crystal(gear)) - 1;
     }
 
+    /** The metal of the crystal of this grade, as ids and textures have it: "lead". */
+    public static String metal(int grade) {
+        return ModItems.fluxCrystals().get(grade).getId().getPath().replace("_flux_crystal", "");
+    }
+
     /** The crystal its picture shows: 0 for none, else one more than its place in the ladder. */
     public static final ResourceLocation SHOWN_CRYSTAL = FluxCouplerItem.SHOWN_CRYSTAL;
 

@@ -1,0 +1,9 @@
+{
+  "remove": [
+    "actualgenerators:arc_helmet",
+    "actualgenerators:arc_chestplate",
+    "actualgenerators:arc_leggings",
+    "actualgenerators:arc_boots"
+  ],
+  "values": []
+}

@@ -270,7 +270,7 @@ public final class ArcSuitTests {
         }
         for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
             wearers.add(wearing(helper, full(grade)));
-            names.add(ModItems.fluxCrystals().get(grade).getId().getPath().replace("_flux_crystal", ""));
+            names.add(GearPower.metal(grade));
         }
         for (ServerPlayer wearer : wearers) {
             wearer.setPos(feet);

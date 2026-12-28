@@ -410,3 +410,46 @@ Columns: 5
  47  56  70	Holo rim
 164 243 174	Holo yes
 232  80  76	Holo no
+# --- Suit Copper: what is copper on the Stormcaller ---
+ 46  23  13	Suit Copper 1
+110  54  32	Suit Copper 2
+176  99  58	Suit Copper 3
+222 147  94	Suit Copper 4
+248 203 164	Suit Copper 5
+# --- Suit Off: its lamps without a crystal, worn ---
+ 14  17  22	Suit Off 1
+ 24  29  36	Suit Off 2
+ 38  45  55	Suit Off 3
+ 51  60  72	Suit Off 4
+ 65  76  90	Suit Off 5
+# --- Suit Off Icon: its lamps without a crystal, on an icon ---
+ 28  34  43	Suit Off Icon 1
+ 50  60  72	Suit Off Icon 2
+ 85  97 111	Suit Off Icon 3
+125 139 155	Suit Off Icon 4
+169 182 196	Suit Off Icon 5
+# The three metals of the Arc Suit have seven shades each.
+# --- Bulwark: the Arc Suit's first look, a cold blue steel ---
+ 12  15  20	Bulwark 1
+ 25  31  40	Bulwark 2
+ 43  53  67	Bulwark 3
+ 63  76  94	Bulwark 4
+102 119 142	Bulwark 5
+169 184 202	Bulwark 6
+240 245 250	Bulwark 7
+# --- Vector: the Arc Suit's second look, a paler steel ---
+ 11  14  19	Vector 1
+ 22  27  35	Vector 2
+ 48  59  73	Vector 3
+ 76  90 108	Vector 4
+125 141 161	Vector 5
+195 207 220	Vector 6
+248 251 254	Vector 7
+# --- Stormcaller: the Arc Suit's third look, gunmetal ---
+ 13  14  17	Stormcaller 1
+ 27  30  35	Stormcaller 2
+ 46  51  59	Stormcaller 3
+ 69  76  86	Stormcaller 4
+109 119 132	Stormcaller 5
+173 183 194	Stormcaller 6
+244 247 250	Stormcaller 7

@@ -1330,6 +1330,11 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.material.netherite", "Netherit");
         add("gui.actualgenerators.gear.servo.level", "Servo: %s%% seines Tempos");
         add("gui.actualgenerators.gear.servo.tip", "Ziehen, scrollen oder klicken. Weniger Tempo kostet weniger");
+        add("gui.actualgenerators.gear.step", "Steigt einen Block hoch");
+        add("gui.actualgenerators.gear.look", "Stil: %s");
+        add("gui.actualgenerators.gear.look.bulwark", "Bollwerk");
+        add("gui.actualgenerators.gear.look.vector", "Vektor");
+        add("gui.actualgenerators.gear.look.stormcaller", "Sturmrufer");
         add("gui.actualgenerators.gear.not_fed", "Kein Strom vom Harnisch");
         add("gui.actualgenerators.gear.tuned.tip", "Je mehr es von einem Block abgebaut hat, desto schneller geht er");
         add("gui.actualgenerators.gear.modules_draw", "Die Module, alle zugleich: %1$s%% des Kristalls pro Tick, %2$s min mit einem vollen");
