@@ -966,7 +966,7 @@ public final class StatisticsTests {
                 NetworkLedger into = counted == 0 ? null : ledger;
                 long start = System.nanoTime();
                 for (int send = 0; send < 500; send++) {
-                    if (LinkTransfer.moveItems(out, out.distribution(PadAction.OUT), source, receivers, ITEMS, 4, into) != 4) {
+                    if (LinkTransfer.moveItems(out, out.distribution(PadAction.OUT), source, receivers, ITEMS, 4, new LinkTransfer.PassRefusals(), into) != 4) {
                         throw new GameTestAssertException("the rig: a send of four moves four");
                     }
                     to.setItem(0, ItemStack.EMPTY);

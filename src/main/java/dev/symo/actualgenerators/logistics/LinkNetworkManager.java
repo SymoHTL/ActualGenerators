@@ -1897,6 +1897,8 @@ public class LinkNetworkManager extends SavedData {
                 if ((kinds & ChannelSettings.bit(kind)) == 0 || !paid && kind != TransferKind.ENERGY) {
                     continue;
                 }
+                // These sends come one after the other: nothing else of the pass moves anything between two of them.
+                LinkTransfer.PassRefusals refused = new LinkTransfer.PassRefusals();
                 for (PadFace sender : sendersFor(network, channel, kind, pads)) {
                     PadChannel link = sender.link(channel, kind);
                     // The spread is the sending pad's own: two senders on a channel may each go their way.
@@ -1908,7 +1910,7 @@ public class LinkNetworkManager extends SavedData {
                         List<PadFace> receivers = receiversFor(network, sender, channel, kind, true, false);
                         if (!receivers.isEmpty()
                                 && LinkTransfer.run(kind, channel, distribution, sender, receivers, power,
-                                        ledger)) {
+                                        refused, ledger)) {
                             moved = true;
                         } else {
                             link.movedNothing(quietUntil, network.woken);
