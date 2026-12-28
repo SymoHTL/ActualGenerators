@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.item.LinkingToolItem;
@@ -30,9 +29,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
@@ -62,15 +58,14 @@ import java.util.stream.IntStream;
  * <p>Everything drawn comes off the block entities the client already has loaded, which register
  * themselves as they load, so this never scans a chunk.
  *
- * <p>Through walls takes more than a see-through render type. NeoForge fires the translucent
- * stage from inside the section-layer pass, before that layer has cleared its state, so the depth
- * test is still on when this runs; and {@code RenderStateShard.NO_DEPTH_TEST} is a shard that
+ * <p>It is written down once a frame and sent at two moments ({@link WorldStages}): what a wall hides
+ * before the game's glass and water, what shows through walls after them. Through walls takes more
+ * than a see-through render type. NeoForge fires the translucent stage from inside the
+ * section-layer pass, before that layer has cleared its state, so the depth test is still on when
+ * this runs; and {@code RenderStateShard.NO_DEPTH_TEST}, which the font's see-through types have, is a shard that
  * does nothing in setup (only the other depth shards touch the GL state). The depth test has to
- * be switched off here, by hand, round the see-through batches, and switched back on after. The
- * depth-tested batches end before that, and their text goes through a buffer source of its own,
- * because the shared one is ended with the test off.
+ * be switched off here, by hand, round the see-through text, and switched back on after.
  */
-@EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class LinkOverlayRenderer {
     /** How far out pads are drawn. Past this a label is unreadable anyway. */
     private static final double DRAW_DISTANCE = 64;
@@ -81,13 +76,19 @@ public final class LinkOverlayRenderer {
     private static final long HIGHLIGHT_MILLIS = 7_500;
     private static final long FLASH_MILLIS = 250;
     /**
-     * What the world may hide, on buffer sources of their own. The shared source cannot carry
-     * either: it ends with the depth test off, and its one shared buffer holds a single line type
-     * at a time, so asking it for the see-through lines ended the solid ones mid-sphere
-     * ("Not building!" on the first frame).
+     * Lines and text on buffer sources of their own. The shared source cannot carry them: its one
+     * shared buffer holds a single line type at a time, so asking it for the see-through lines ended
+     * the solid ones mid-sphere ("Not building!" on the first frame); and the see-through ones wait
+     * for the next stage, while the game empties the shared source in between.
      */
     private static final MultiBufferSource.BufferSource SOLID_LINES = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 16));
     private static final MultiBufferSource.BufferSource SOLID_TEXT = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
+    private static final MultiBufferSource.BufferSource THROUGH_LINES = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 14));
+    private static final MultiBufferSource.BufferSource THROUGH_TEXT = MultiBufferSource.immediate(new ByteBufferBuilder(4096));
+    /** The names and triangles of this frame that are seen through walls. */
+    private static final List<Tag> THROUGH_LABELS = new ArrayList<>();
+    /** Whether anything of this frame waits to be drawn through walls. */
+    private static boolean waiting;
     /** Blocks the overview asked to be found, each with the moment it stops flashing. */
     private static final List<Highlight> HIGHLIGHTS = new ArrayList<>();
 
@@ -143,11 +144,7 @@ public final class LinkOverlayRenderer {
         }
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-            return;
-        }
+    static void before(RenderLevelStageEvent event) {
         ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
         profiler.push("actualgenerators_link_overlay");
         try {
@@ -155,6 +152,20 @@ public final class LinkOverlayRenderer {
         } finally {
             profiler.pop();
         }
+    }
+
+    /** The highlights always, the overlay's lines and names when asked. */
+    static void throughWalls(RenderLevelStageEvent event) {
+        if (!waiting) {
+            return;
+        }
+        waiting = false;
+        THROUGH_LINES.endBatch();
+        RenderSystem.disableDepthTest();
+        draw(THROUGH_LABELS, THROUGH_TEXT, Font.DisplayMode.SEE_THROUGH);
+        THROUGH_TEXT.endBatch();
+        RenderSystem.enableDepthTest();
+        THROUGH_LABELS.clear();
     }
 
     private static void render(RenderLevelStageEvent event) {
@@ -179,10 +190,13 @@ public final class LinkOverlayRenderer {
         Camera camera = event.getCamera();
         Vec3 cam = camera.getPosition();
         PoseStack pose = event.getPoseStack();
-        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
+        // Of a frame that never came to its glass: sent now, or it would pile up here.
+        THROUGH_LINES.endBatch();
+        THROUGH_LABELS.clear();
+        waiting = true;
         VertexConsumer solid = SOLID_LINES.getBuffer(RenderType.lines());
-        VertexConsumer lines = throughWalls ? buffers.getBuffer(ModRenderTypes.LINES_SEE_THROUGH) : solid;
-        MultiBufferSource.BufferSource text = throughWalls ? buffers : SOLID_TEXT;
+        VertexConsumer lines = throughWalls ? THROUGH_LINES.getBuffer(ModRenderTypes.LINES_SEE_THROUGH) : solid;
+        MultiBufferSource.BufferSource text = throughWalls ? THROUGH_TEXT : SOLID_TEXT;
         Font.DisplayMode mode = throughWalls ? Font.DisplayMode.SEE_THROUGH : Font.DisplayMode.NORMAL;
         Map<UUID, Seen> networks = new HashMap<>();
         List<Tag> labels = new ArrayList<>();
@@ -197,7 +211,7 @@ public final class LinkOverlayRenderer {
         }
         // The overview's finds: a red box, through walls, on for a quarter second and off for the next.
         if (!HIGHLIGHTS.isEmpty() && flashOn()) {
-            VertexConsumer through = buffers.getBuffer(ModRenderTypes.LINES_SEE_THROUGH);
+            VertexConsumer through = THROUGH_LINES.getBuffer(ModRenderTypes.LINES_SEE_THROUGH);
             for (Highlight highlight : HIGHLIGHTS) {
                 if (highlight.at.dimension().equals(level.dimension())) {
                     LevelRenderer.renderLineBox(pose, through, new AABB(highlight.at.pos()).inflate(0.03), 1.0F, 0.2F, 0.2F, 1.0F);
@@ -208,19 +222,13 @@ public final class LinkOverlayRenderer {
 
         // Hidden by the world: the reach always, the rest when the player asked for that.
         draw(reachLabels, SOLID_TEXT, Font.DisplayMode.NORMAL);
-        if (!throughWalls) {
+        if (throughWalls) {
+            THROUGH_LABELS.addAll(labels);
+        } else {
             draw(labels, SOLID_TEXT, Font.DisplayMode.NORMAL);
         }
         SOLID_LINES.endBatch();
         SOLID_TEXT.endBatch();
-        // Through walls: the highlights always, the overlay's lines and names when asked.
-        RenderSystem.disableDepthTest();
-        buffers.endBatch(ModRenderTypes.LINES_SEE_THROUGH);
-        if (throughWalls) {
-            draw(labels, buffers, Font.DisplayMode.SEE_THROUGH);
-            buffers.endBatch();
-        }
-        RenderSystem.enableDepthTest();
     }
 
     /** The held tool's overlay: pads and injectors with names and labels, centres with lines, reach globes. */

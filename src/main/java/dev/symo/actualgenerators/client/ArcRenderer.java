@@ -1,19 +1,16 @@
 package dev.symo.actualgenerators.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.world.LightQuads;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
@@ -23,8 +20,8 @@ import java.util.List;
  * The arcs of an Arc Pylon, from its ball through every mob they struck.
  *
  * <p>Cost: nothing while nobody strikes. A flash is at most eight arcs of eight jumps for
- * {@link #LIFE} ticks, two strands of crossed quads a piece, all in one batch; a pylon sends one
- * every four ticks at most.
+ * {@link #LIFE} ticks, two strands of crossed quads a piece, all in the one batch of {@link
+ * WorldLight}; a pylon sends one every four ticks at most.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class ArcRenderer {
@@ -60,49 +57,28 @@ public final class ArcRenderer {
         FLASHES.clear();
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (FLASHES.isEmpty() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
-                || Minecraft.getInstance().level == null) {
+    static void light(WorldLight light, RenderLevelStageEvent event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (FLASHES.isEmpty() || level == null) {
             return;
         }
-        ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
-        profiler.push("actualgenerators_arcs");
-        try {
-            render(event, Minecraft.getInstance().level.getGameTime());
-        } finally {
-            profiler.pop();
-        }
-    }
-
-    private static void render(RenderLevelStageEvent event, long now) {
+        long now = level.getGameTime();
         // A flash from before a change of dimension is as old as the other clock makes it: gone either way.
         FLASHES.removeIf(flash -> now - flash.born() >= LIFE || now < flash.born());
-        if (FLASHES.isEmpty()) {
-            return;
-        }
-        Vec3 camera = event.getCamera().getPosition();
-        PoseStack pose = event.getPoseStack();
-        pose.pushPose();
-        pose.translate(-camera.x, -camera.y, -camera.z);
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer buffer = buffers.getBuffer(ModRenderTypes.CLOUD);
-        Matrix4f matrix = pose.last().pose();
+        light.from(0, 0, 0);
         for (Flash flash : FLASHES) {
             float alpha = 1.0F - (now - flash.born()) / (float) LIFE;
             // The way crackles: another one every second tick.
             int seed = (int) (flash.born() * 31 + (now - flash.born()) / 2);
             for (List<Vector3f> arc : flash.arcs()) {
-                if (!arc.isEmpty() && camera.distanceToSqr(new Vec3(arc.getFirst())) < DRAW_RANGE * DRAW_RANGE) {
-                    seed = draw(matrix, buffer, arc, seed, alpha);
+                if (!arc.isEmpty() && light.camera().distanceToSqr(new Vec3(arc.getFirst())) < DRAW_RANGE * DRAW_RANGE) {
+                    seed = draw(light, arc, seed, alpha);
                 }
             }
         }
-        buffers.endBatch(ModRenderTypes.CLOUD);
-        pose.popPose();
     }
 
-    private static int draw(Matrix4f matrix, VertexConsumer buffer, List<Vector3f> arc, int seed, float alpha) {
+    private static int draw(LightQuads light, List<Vector3f> arc, int seed, float alpha) {
         for (int jump = 1; jump < arc.size(); jump++) {
             Vector3f from = arc.get(jump - 1);
             Vector3f to = arc.get(jump);
@@ -122,25 +98,25 @@ public final class ArcRenderer {
                     next.add(new Vector3f(side).mul((hash(seed++) * 2 - 1) * WANDER));
                     next.add(new Vector3f(up).mul((hash(seed++) * 2 - 1) * WANDER));
                 }
-                strand(matrix, buffer, at, next, side, HALO, 0.35F, 0.62F, 1.0F, alpha * 0.30F);
-                strand(matrix, buffer, at, next, up, HALO, 0.35F, 0.62F, 1.0F, alpha * 0.30F);
-                strand(matrix, buffer, at, next, side, CORE, 0.88F, 0.95F, 1.0F, alpha);
-                strand(matrix, buffer, at, next, up, CORE, 0.88F, 0.95F, 1.0F, alpha);
+                strand(light, at, next, side, HALO, 0.35F, 0.62F, 1.0F, alpha * 0.30F);
+                strand(light, at, next, up, HALO, 0.35F, 0.62F, 1.0F, alpha * 0.30F);
+                strand(light, at, next, side, CORE, 0.88F, 0.95F, 1.0F, alpha);
+                strand(light, at, next, up, CORE, 0.88F, 0.95F, 1.0F, alpha);
                 at = next;
             }
         }
         return seed;
     }
 
-    private static void strand(Matrix4f matrix, VertexConsumer buffer, Vector3f from, Vector3f to, Vector3f side,
+    private static void strand(LightQuads light, Vector3f from, Vector3f to, Vector3f side,
                                float wide, float red, float green, float blue, float alpha) {
         float x = side.x * wide;
         float y = side.y * wide;
         float z = side.z * wide;
-        buffer.addVertex(matrix, from.x - x, from.y - y, from.z - z).setColor(red, green, blue, alpha);
-        buffer.addVertex(matrix, to.x - x, to.y - y, to.z - z).setColor(red, green, blue, alpha);
-        buffer.addVertex(matrix, to.x + x, to.y + y, to.z + z).setColor(red, green, blue, alpha);
-        buffer.addVertex(matrix, from.x + x, from.y + y, from.z + z).setColor(red, green, blue, alpha);
+        light.corner(from.x - x, from.y - y, from.z - z, red, green, blue, alpha);
+        light.corner(to.x - x, to.y - y, to.z - z, red, green, blue, alpha);
+        light.corner(to.x + x, to.y + y, to.z + z, red, green, blue, alpha);
+        light.corner(from.x + x, from.y + y, from.z + z, red, green, blue, alpha);
     }
 
     /** 0 to 1, the same for the same seed. */

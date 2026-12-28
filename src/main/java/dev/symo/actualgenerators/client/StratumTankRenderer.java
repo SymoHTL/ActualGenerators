@@ -82,11 +82,10 @@ public final class StratumTankRenderer {
         drawnIn = null;
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
+    /** Before the world's own translucent blocks ({@link WorldStages}): water in front of a tank is drawn over it. */
+    static void render(RenderLevelStageEvent event) {
         ClientLevel level = Minecraft.getInstance().level;
-        // Before the world's own translucent blocks: water in front of a tank is drawn over it.
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || level == null) {
+        if (level == null) {
             return;
         }
         ProfilerFiller profiler = level.getProfiler();

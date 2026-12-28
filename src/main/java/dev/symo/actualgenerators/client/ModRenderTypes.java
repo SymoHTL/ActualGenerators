@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -13,6 +14,22 @@ import java.util.function.Function;
 /** Render types of our own. A subclass only because the state shards are protected. */
 public final class ModRenderTypes extends RenderType {
 
+    /**
+     * No depth test. The game's own {@code NO_DEPTH_TEST} does nothing at all, it only says that a type sets none up; and where these are drawn,
+     * inside the game's translucent layer, the test is on. So the faint lines of an area behind a wall were never seen (2026-12-28).
+     */
+    private static final DepthTestStateShard THROUGH_WALLS = new DepthTestStateShard(ActualGenerators.MODID + "_through_walls", 519) {
+        @Override
+        public void setupRenderState() {
+            RenderSystem.disableDepthTest();
+        }
+
+        @Override
+        public void clearRenderState() {
+            RenderSystem.enableDepthTest();
+        }
+    };
+
     /** Lines drawn over everything: no depth test, so a pad behind a wall still shows. */
     public static final RenderType LINES_SEE_THROUGH = create(ActualGenerators.MODID + "_lines_see_through",
             DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536, false, false,
@@ -22,7 +39,7 @@ public final class ModRenderTypes extends RenderType {
                     .setLayeringState(VIEW_OFFSET_Z_LAYERING)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
-                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setDepthTestState(THROUGH_WALLS)
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
@@ -34,13 +51,13 @@ public final class ModRenderTypes extends RenderType {
                     .setLayeringState(VIEW_OFFSET_Z_LAYERING)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
-                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setDepthTestState(THROUGH_WALLS)
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
     /**
-     * The Tesla Array's storm: flat translucent quads the world hides like anything else, drawn
-     * in one batch. No depth write, so the cloud, the rain and a bolt do not fight each other.
+     * The Tesla Array's storm and every light ({@link WorldLight}): flat translucent quads the world hides like anything
+     * else, drawn in one batch. No depth write, so the cloud, the rain and a bolt do not fight each other.
      */
     public static final RenderType CLOUD = create(ActualGenerators.MODID + "_storm",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, true,
@@ -48,6 +65,15 @@ public final class ModRenderTypes extends RenderType {
                     .setShaderState(POSITION_COLOR_SHADER)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    /** The depth of what {@link #CLOUD} has just drawn, for Fabulous graphics, which sort their layers by it. */
+    static final RenderType CLOUD_DEPTH = create(ActualGenerators.MODID + "_storm_depth",
+            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, true,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setWriteMaskState(DEPTH_WRITE)
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 

@@ -509,6 +509,51 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// When something of ours is drawn into the world is decided in one class (client/WorldStages). The game's stained glass
+// and water write their depth, so what the world can hide and is drawn after them only is gone behind them: an arc, the
+// storm, the previews and the lines of the Linking Tool all were (2026-12-28). So nobody else asks for a stage of the frame, and whoever
+// draws after that layer also draws before it. What a class draws at which of the two calls is not seen here.
+def checkWhatIsDrawnIsSeenThroughGlass = tasks.register('checkWhatIsDrawnIsSeenThroughGlass') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def stages = file('src/main/java/dev/symo/actualgenerators/client/WorldStages.java')
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def files = 0
+        def strip = { String text -> text.replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '') }
+        sources.each { file ->
+            files++
+            def code = strip(file.getText('UTF-8'))
+            if (file != stages && (code =~ /RenderLevelStageEvent\s*\.\s*Stage/
+                    || code =~ /@SubscribeEvent[^;{]*\(\s*RenderLevelStageEvent\b/ || code =~ /addListener\([^;]*RenderLevelStageEvent/)) {
+                offenders << "${root.relativize(file.toPath())} draws at a stage of its own choice: let client/WorldStages call it"
+            }
+        }
+        def code = strip(stages.getText('UTF-8'))
+        def drawnIn = { String method ->
+            def body = code =~ /(?s)void\s+${method}\(RenderLevelStageEvent \w+\)\s*\{(.*?)\n    \}/
+            if (!body.find()) {
+                throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass: WorldStages has no method ${method}; nothing was checked")
+            }
+            (body.group(1) =~ /(\w+)\.\w+\(event/).collect { it[1] } as Set
+        }
+        def before = drawnIn('beforeTheGlass')
+        def after = drawnIn('throughWalls') + drawnIn('afterTheGlass')
+        if (files == 0 || before.isEmpty() || after.isEmpty()) {
+            throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass: nothing found that is drawn into the world; nothing was checked")
+        }
+        (after - before).each {
+            offenders << "${it} is drawn after the game's glass and water and not before them: behind stained glass it is not seen"
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWhatIsDrawnIsSeenThroughGlass: ${files} sources, ${before.size()} things drawn into the world, all of them before the glass")
+    }
+}
+tasks.named('check') { dependsOn checkWhatIsDrawnIsSeenThroughGlass }
+
 // Whether a place is there is asked in one spot (machine/LiveChunks). The game's own questions say
 // yes to a chunk that is only kept in memory or still being read: what is taken out of one is not
 // saved, and looking into one makes the server read it on the spot. Thirteen places still asked the
