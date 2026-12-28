@@ -13,6 +13,8 @@ public final class Layers {
     public static final float ITEM = 150.0F;
     /** How far a block's picture reaches out of that, to either side: it is drawn 16 long and seen from a corner. */
     public static final float ITEM_REACH = 16.0F;
+    /** What a flat item's own small picture is lifted by, over what an item stands at already: before the item and behind its number. */
+    public static final float ON_PICTURE = 25.0F;
     /** What lies on an item: its number, the sign of what stands for many, a cross, the arrow of a side. */
     public static final float ON_ITEM = 200.0F;
     /** The light under the mouse, over the item and its number. */

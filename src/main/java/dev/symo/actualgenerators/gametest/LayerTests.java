@@ -57,6 +57,10 @@ public final class LayerTests {
                         + (stands + Layers.ITEM_REACH));
             }
         }
+        float small = Layers.ITEM + Layers.ON_PICTURE;
+        if (small - Layers.ITEM_REACH / 2 <= Layers.ITEM + 1 || small + Layers.ITEM_REACH / 2 >= Layers.ON_ITEM) {
+            wrong.add("the small ore on a map does not lie between the map and its number: " + small);
+        }
         if (Layers.LIGHT <= Layers.ON_ITEM) {
             wrong.add("the light under the mouse lies under the number of a cell");
         }
