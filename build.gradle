@@ -588,7 +588,7 @@ def checkNoWindowDrawsItsBackgroundTwice = tasks.register('checkNoWindowDrawsIts
         def screens = 0
         sources.each { file ->
             def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
-            if (code =~ /\bvoid\s+render\s*\(\s*GuiGraphics\b/) {
+            if (code =~ /\bvoid\s+render(?:Window|Inside)?\s*\(\s*GuiGraphics\b/) {
                 screens++
             }
             code.eachLine { line ->

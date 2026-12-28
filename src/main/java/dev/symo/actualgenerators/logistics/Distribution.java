@@ -15,26 +15,15 @@ import java.util.Locale;
  */
 public enum Distribution {
     /** The closest pad is filled before the next one is offered anything. The default. */
-    NEAREST_FIRST("NF"),
+    NEAREST_FIRST,
     /** Each send goes whole to the next pad in line, the line moving along by one each send. */
-    ROUND_ROBIN("RR"),
+    ROUND_ROBIN,
     /** Each send goes whole to a pad picked at random. */
-    RANDOM("RN"),
+    RANDOM,
     /** Everyone gets a share of every send, and who is served first moves along by one each send. */
-    EVEN_SPLIT("ES");
+    EVEN_SPLIT;
 
     private static final Distribution[] VALUES = values();
-
-    private final String shortLabel;
-
-    Distribution(String shortLabel) {
-        this.shortLabel = shortLabel;
-    }
-
-    /** Two letters for the button. */
-    public String shortLabel() {
-        return shortLabel;
-    }
 
     /** Whether a send is shared out across every receiver rather than handed to one. */
     public boolean splits() {

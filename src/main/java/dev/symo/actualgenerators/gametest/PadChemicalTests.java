@@ -340,18 +340,19 @@ public final class PadChemicalTests {
             List<TransferKind> tabs = LogicPadMenu.tabs(chemicals);
             helper.assertValueEqual(tabs.size(), chemicals ? 5 : 4, "tabs with" + (chemicals ? "" : "out") + " a mod that has chemicals");
             helper.assertValueEqual(tabs.contains(TransferKind.CHEMICAL), chemicals, "the chemicals tab is there");
-            int end = 0;
-            for (TransferKind kind : tabs) {
-                MachineLayout.Box tab = LogicPadMenu.tabButton(kind, chemicals);
-                helper.assertTrue(tab.x() >= end && tab.x() >= LogicPadMenu.LINK_PANEL.x()
-                                && tab.x() + tab.width() <= LogicPadMenu.LINK_PANEL.x() + LogicPadMenu.LINK_PANEL.width(),
-                        kind + "'s tab lies over the panel and beside the one before: " + tab);
-                end = tab.x() + tab.width();
-                int carryEnd = LogicPadMenu.carryBox(kind).x() - LogicPadMenu.tabButton(kind).x() + LogicPadMenu.carryBox(kind).width();
-                helper.assertTrue(carryEnd < LogicPadMenu.tabGlyph(chemicals)
-                                && LogicPadMenu.tabGlyph(chemicals) + LogicPadMenu.GLYPH_WIDTH < LogicPadMenu.tabArrow(chemicals)
-                                && LogicPadMenu.tabArrow(chemicals) + LogicPadMenu.ARROW_WIDTH < tab.width(),
-                        "on a tab " + tab.width() + " wide the carry box, the picture and the triangles stand clear of one another");
+            for (TransferKind open : tabs) {
+                int end = LogicPadMenu.LINK_PANEL.x();
+                for (TransferKind kind : tabs) {
+                    MachineLayout.Box tab = LogicPadMenu.tabButton(kind, open, chemicals);
+                    helper.assertTrue(tab.x() >= end && tab.x() + tab.width() <= LogicPadMenu.LINK_PANEL.x() + LogicPadMenu.LINK_PANEL.width(),
+                            kind + "'s tab lies over the panel and beside the one before, " + open + "'s open: " + tab);
+                    end = tab.x() + tab.width();
+                    MachineLayout.Box lamp = LogicPadMenu.carryBox(kind, open, chemicals);
+                    MachineLayout.Box picture = LogicPadMenu.tabPicture(kind, open, chemicals);
+                    int words = kind == open ? LogicPadMenu.tabLine(open, chemicals).box().x() : end;
+                    helper.assertTrue(lamp.x() > tab.x() && lamp.x() + lamp.width() < picture.x() && picture.x() + picture.width() < words && words <= end,
+                            "on a tab " + tab.width() + " wide the lamp, the picture and the word stand clear of one another");
+                }
             }
         }
         helper.succeed();

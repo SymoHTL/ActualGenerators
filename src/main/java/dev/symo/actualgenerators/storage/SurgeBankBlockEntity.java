@@ -58,7 +58,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     /** What went into the bank less what left it, a count a tick; its own leak is not in it. */
     @NotSaved("a reading of the last tick: counted again from the first FE after a load")
     private final EnergyMeter passed = new EnergyMeter();
-    @NotSaved("the charge as the last change or a load left it: what the next change is measured from")
+    /** The charge as the last change or a load left it: what the next change is measured from. */
     private long countedEnergy;
     @NotSaved("true only while the bank takes its own leak out of the buffer")
     private boolean ownLeak;

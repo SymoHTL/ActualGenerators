@@ -12,24 +12,13 @@ import java.util.Locale;
  */
 public enum SignalSource {
     /** The redstone signal the block gives off toward the pad, as a lamp in the pad's place would see it. */
-    SIGNAL("RS"),
+    SIGNAL,
     /** The block's comparator reading: how full a chest is, what a jukebox plays. */
-    COMPARATOR("CP"),
+    COMPARATOR,
     /** How much of what the pad's filter lets through the block holds, against the pad's Full-at number. */
-    STOCK("ST");
+    STOCK;
 
     private static final SignalSource[] VALUES = values();
-
-    private final String shortLabel;
-
-    SignalSource(String shortLabel) {
-        this.shortLabel = shortLabel;
-    }
-
-    /** Two letters, for a button. */
-    public String shortLabel() {
-        return shortLabel;
-    }
 
     public SignalSource next() {
         return VALUES[(ordinal() + 1) % VALUES.length];

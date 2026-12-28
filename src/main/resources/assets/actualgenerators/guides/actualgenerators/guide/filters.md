@@ -11,8 +11,9 @@ item_ids:
 
 A **Filter** is an item. Set it up in its own window, then drop it into the pad's filter slot: one
 slot per channel and kind (items, fluids, Mekanism's chemicals, and the redstone tab's stock), shown
-on the tab you have open, at the end of its row of switches. No filter, or a blank one, lets everything through.
-Right-click the Filter in the slot with an empty hand to open its window right there; Esc or **To the pad** leads
+on the tab you have open, beside In, Out and Push. No filter, or a blank one, lets everything through.
+What the Filter in the slot holds is shown at the bottom right of the pad's window, the blocked entries with a
+red cross. Click there, or right-click the Filter in the slot with an empty hand, to open its window; Esc or **To the pad** leads
 back. One player at a time can have it open.
 The item and fluid [hatches](multiblocks.md) of a multiblock have a slot for one too.
 

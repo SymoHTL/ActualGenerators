@@ -994,6 +994,23 @@ public final class Icons {
             "..##.....",
             "...#.....");
 
+    /** {@link #SPREAD} small, before a word. */
+    public static final Icon FORK = new Icon("a line that forks",
+            "..#..",
+            "..#..",
+            "..#..",
+            ".#.#.",
+            "#...#",
+            "#...#");
+
+    /** On something that is kept out. */
+    public static final Icon BARRED = new Icon("a small cross",
+            "#...#",
+            ".#.#.",
+            "..#..",
+            ".#.#.",
+            "#...#");
+
     /** The seed mode button's picture for a mode. */
     public static Icon seed(SeedMode mode) {
         return switch (mode) {

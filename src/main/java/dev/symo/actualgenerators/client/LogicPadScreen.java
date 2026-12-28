@@ -3,7 +3,9 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.ChannelSettings;
+import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
@@ -48,65 +50,40 @@ import java.util.OptionalLong;
 /**
  * The pad's window, drawn from the job it does.
  *
- * <p>Along the top the label box and the three upgrade slots; under them the palette of sixteen
- * channels, each cell the channel's colour with a triangle for what this pad sends and receives
- * on it, the chosen one standing taller; under that the band with the channel's name, which a
- * click opens for typing. Then four tabs, one per kind, each with a box that says whether the
- * channel carries the kind, and the panel the open tab joins: In, Out and Push, under each the
- * button for the redstone mode it listens to and beside them the one for the spread, the Filter
- * slot, the four numbers with their steppers, and the rate they make. The network line sits where the inventory's caption
- * was. The redstone tab trades Push for the three sources and drops the spread.
+ * <p>In the header the pad's picture or the way back, the label's box, the network's key and the tier. At the left the
+ * sixteen channels, each cell with a strip of the channel's colour and a triangle for what this pad sends and receives on
+ * it; beside them what the chosen one does: the band with its name, a tab for each kind with the lamp that says whether the
+ * channel carries it, and of the open kind In, Out and Push, under each the redstone mode it listens to, the Filter slot,
+ * the spread, the four numbers and the rate they make. The redstone tab trades Push for the three things a sender can
+ * read and drops the spread. Under it the player's slots and what the slot's Filter holds.
  *
- * <p>No text is drawn here but through {@link Chrome#drawLine}: every line is the menu's, with the
- * box it must stay in, so {@code PadWindowTests.everyLineOfThePadWindowFits} sees what is drawn
- * (and {@code checkPadWindowTextIsFitted} in the build refuses a {@code drawString} in this file).
+ * <p>Where a thing stands is the menu's, and what the mouse is on is {@link LogicPadMenu#targetAt}: a click and a tooltip
+ * know no other place. No text is drawn here but through {@link Chrome#drawLine}: every line is the menu's, with the box it
+ * must stay in, so {@code PadWindowTests.everyLineOfThePadWindowFits} sees what is drawn (and
+ * {@code checkPadWindowTextIsFitted} in the build refuses a {@code drawString} in this file). The grounds go out in one
+ * draw, then the items, then the words in one.
  *
  * <p>A left click does the thing. A right click is the bigger step on a stepper, the choice
- * before on a button that cycles and leaving on the network line, nothing else. A click on a number opens it for typing, with sums and
+ * before on a button that cycles, the window of the Filter in the slot and leaving on the network's key, nothing else. A
+ * click on a number opens it for typing, with sums and
  * suffixes ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
  */
 public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     /** The Guide tab is there only in a game with GuideME; the guide is never needed. */
     private static final boolean HAS_GUIDE = net.neoforged.fml.ModList.get().isLoaded("guideme");
-    /** One picture per redstone mode, by ordinal: a flat line, a lit dot, an unlit ring, a cross. */
-    private static final String[][] REDSTONE_ICONS = {
-            {
-                    ".....",
-                    ".....",
-                    "#####",
-                    ".....",
-                    "....."},
-            {
-                    ".###.",
-                    "#####",
-                    "#####",
-                    "#####",
-                    ".###."},
-            {
-                    ".###.",
-                    "#...#",
-                    "#...#",
-                    "#...#",
-                    ".###."},
-            {
-                    "#...#",
-                    ".#.#.",
-                    "..#..",
-                    ".#.#.",
-                    "#...#"}};
+    /** How much of its own light an entry of the Filter's glass gives up to the ground behind it: shown, and not there to take. */
+    private static final int ENTRY_FADE = WindowColours.at(WindowColours.WELL, 0x40);
 
-    /** A redstone button's picture: the torch, a gap, the mode's seven-wide chip. */
-    private static final int REDSTONE_ART_WIDTH = 17;
-    /** The chosen palette cell stands this much taller than the rest, down into the band. */
-    private static final int SELECTED_DROP = 3;
+    private final ItemStack padPicture = ModItems.LOGIC_PAD.toStack();
+    private final ItemStack filterPicture = ModItems.FILTER.toStack();
+    private final ItemStack tierPicture = ModItems.IRON_TIER_UPGRADE.toStack();
 
     /** The number being typed, while one is; or the label or the channel's name, by {@link #editing}. */
     private @Nullable EditBox editor;
     private int editing = -1;
     private static final int EDIT_LABEL = -2;
     private static final int EDIT_CHANNEL = -3;
-    private static final int SUGGESTIONS = 6;
     /** A label the network already knows, typed or picked: the two-way question stands until it is answered. */
     private @Nullable String chosenLabel;
     /** The banner counts the player has already looked at, packed; the banner hides until they change. */
@@ -151,7 +128,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         chosenLabel = chosen;
     }
 
-    /** No title and no "Inventory": the label box stands where the one would be, the network line where the other was. */
+    /** No title and no "Inventory": the label's box stands where the one would be. */
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
     }
@@ -159,19 +136,19 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    protected MachineLayout.@Nullable Box firstPlace() {
-        return null;
+    protected MachineLayout.Box firstPlace() {
+        return MachineLayout.WIDE_HEADER_PICTURE;
     }
 
     @Override
     protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.renderWindow(graphics, mouseX, mouseY, partialTick);
-        // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
-        graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 300.0F);
-        drawLabelList(graphics, mouseX, mouseY);
-        graphics.pose().popPose();
-        if (editing == EDIT_LABEL) {
+        if (editing == EDIT_LABEL && editor != null) {
+            // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
+            graphics.pose().pushPose();
+            graphics.pose().translate(0.0F, 0.0F, 300.0F);
+            Paint.together(graphics, () -> drawLabelList(graphics, mouseX, mouseY));
+            graphics.pose().popPose();
             return; // The popover has the window: nothing under it explains itself while it is up.
         }
         List<Component> lines = tooltipAt(mouseX, mouseY);
@@ -186,61 +163,157 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        Chrome.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        MachineLayout.Box panel = LogicPadMenu.LINK_PANEL;
-        Chrome.box(graphics, leftPos, topPos, panel, Chrome.BUTTON_EDGE, Chrome.PANEL, -1, -1);
+        LogicPadMenu.Target under = editing == EDIT_LABEL ? null : targetAt(mouseX, mouseY);
+        Paint.together(graphics, () -> drawGrounds(graphics, under, mouseX, mouseY));
+        drawPictures(graphics, mouseX, mouseY);
+        Paint.together(graphics, () -> drawWords(graphics));
+    }
+
+    /** Everything under the items. */
+    private void drawGrounds(GuiGraphics graphics, LogicPadMenu.@Nullable Target under, int mouseX, int mouseY) {
+        drawBay(graphics, mouseX, mouseY);
+        Chrome.window(graphics, leftPos, topPos, imageWidth, imageHeight, MachineLayout.WIDE_HEADER_HEIGHT, Accents.PADS);
+        Chrome.glass(graphics, leftPos, topPos, LogicPadMenu.CHANNELS_GLASS, WindowColours.EDGE);
+        Chrome.glass(graphics, leftPos, topPos, LogicPadMenu.LINK_PANEL, Accents.PADS);
+        Chrome.glass(graphics, leftPos, topPos, LogicPadMenu.PLAYER_GLASS, WindowColours.EDGE);
         for (Slot slot : menu.slots) {
             if (slot.isActive()) {
                 Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
             }
         }
-        // Empty slots show a faded picture of what they take, so none is a mystery.
-        for (Slot slot : menu.slots) {
-            if (slot.isActive() && !slot.hasItem()) {
-                if (slot instanceof LogicPadMenu.FilterSlot) {
-                    hint(graphics, slot, ModItems.FILTER.toStack());
-                } else if (slot instanceof LogicPadMenu.UpgradeSlot) {
-                    hint(graphics, slot, ModItems.IRON_TIER_UPGRADE.toStack());
-                }
-            }
-        }
-
-        PadFace pad = menu.face();
-        drawBand(graphics, mouseX, mouseY);
-        drawPalette(graphics, pad, mouseX, mouseY);
-        drawTabs(graphics, pad, mouseX, mouseY);
-        drawRoles(graphics, mouseX, mouseY);
-        drawStrips(graphics, mouseX, mouseY);
-        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-            drawField(graphics, field, mouseX, mouseY);
-        }
-        line(graphics, menu.rateLine());
-        drawNetwork(graphics, mouseX, mouseY);
         drawLabelBox(graphics, mouseX, mouseY);
-        drawBay(graphics, mouseX, mouseY);
+        drawNetwork(graphics, mouseX, mouseY);
+        drawChannels(graphics, mouseX, mouseY);
+        drawBand(graphics, under);
+        drawTabs(graphics, under, mouseX, mouseY);
+        drawRoles(graphics, mouseX, mouseY);
+        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+            drawField(graphics, field, under, mouseX, mouseY);
+        }
+        PadWindowText.Tone state = menu.rateLine().tone();
+        MachineLayout.Box lamp = LogicPadMenu.RATE_LAMP;
+        Paint.lamp(graphics, leftPos + lamp.x(), topPos + lamp.y(),
+                state == PadWindowText.Tone.MUTED ? WindowColours.INK_UNLIT : state.colour, state == PadWindowText.Tone.GOOD);
+        drawFilterGlass(graphics, under);
     }
 
-    /** A line of the menu's, drawn where it belongs; returns where its run starts. */
-    private int line(GuiGraphics graphics, PadWindowText.Line line) {
-        return Chrome.drawLine(graphics, font, leftPos, topPos, line);
+    /** The items: the header's, what an empty slot takes, and what the slot's Filter holds. */
+    private void drawPictures(GuiGraphics graphics, int mouseX, int mouseY) {
+        renderFirstPlace(graphics, padPicture, mouseX, mouseY);
+        for (Slot slot : menu.slots) {
+            if (slot.isActive() && !slot.hasItem() && (slot instanceof LogicPadMenu.FilterSlot || slot instanceof LogicPadMenu.UpgradeSlot)) {
+                Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, slot instanceof LogicPadMenu.FilterSlot ? filterPicture : tierPicture);
+            }
+        }
+        LogicPadMenu.FilterShown shown = menu.filterShown();
+        List<FilterContents.Entry> entries = shown.entries();
+        if (entries.isEmpty()) {
+            return;
+        }
+        for (int place = 0; place < entries.size(); place++) {
+            MachineLayout.Box box = LogicPadMenu.filterPlace(place);
+            Chrome.drawRaised(graphics, entries.get(place), leftPos + box.x() + 1, topPos + box.y() + 1);
+        }
+        Chrome.fade(graphics, leftPos, topPos, LogicPadMenu.FILTER_WELL, ENTRY_FADE);
+        Paint.together(graphics, () -> drawEntryMarks(graphics, shown));
+    }
+
+    /** Over the pictures of the Filter's glass: a cross on what is kept out, a sign on what stands for many, and how many more there are. */
+    private void drawEntryMarks(GuiGraphics graphics, LogicPadMenu.FilterShown shown) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 300);
+        for (int place = 0; place < shown.entries().size(); place++) {
+            if (shown.entries().get(place).blacklist()) {
+                MachineLayout.Box box = LogicPadMenu.filterPlace(place);
+                Paint.fill(graphics, leftPos + box.x() + 1, topPos + box.y() + 1, 7, 7, WindowColours.WELL);
+                glyph(graphics, Icons.BARRED, box.x() + 2, box.y() + 2, WindowColours.WRONG);
+            }
+        }
+        graphics.pose().popPose();
+        for (int place = 0; place < shown.entries().size(); place++) {
+            FilterContents.Entry entry = shown.entries().get(place);
+            String sign = entry.hasPicture() ? Chrome.groupSign(entry) : "";
+            if (!sign.isEmpty()) {
+                MachineLayout.Box box = LogicPadMenu.filterPlace(place);
+                Chrome.drawCount(graphics, sign, leftPos + box.x() + 1, topPos + box.y() + 1);
+            }
+        }
+        if (shown.more() > 0) {
+            MachineLayout.Box last = LogicPadMenu.filterPlace(LogicPadMenu.FILTER_PLACES - 1);
+            Chrome.drawCount(graphics, "+" + Numbers.grouped(shown.more()), leftPos + last.x() + 1, topPos + last.y() - 3);
+        }
+    }
+
+    private void drawWords(GuiGraphics graphics) {
+        if (editing != EDIT_LABEL) {
+            line(graphics, menu.labelLine(showsBanner()));
+        }
+        drawNetworkWords(graphics);
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            line(graphics, menu.cellLine(channel));
+        }
+        if (editing != EDIT_CHANNEL) {
+            line(graphics, menu.bandLine());
+        }
+        line(graphics, menu.bandNumberLine());
+        lineIfAny(graphics, menu.tabLine());
+        TransferKind kind = menu.activeKind();
+        for (PadAction action : PadAction.values()) {
+            if (LogicPadMenu.hasAction(kind, action)) {
+                line(graphics, LogicPadMenu.roleLine(action, menu.roleOn(action)));
+            }
+        }
+        if (kind == TransferKind.REDSTONE) {
+            for (SignalSource source : SignalSource.values()) {
+                line(graphics, LogicPadMenu.sourceLine(source, source == menu.source()));
+            }
+        } else {
+            line(graphics, menu.spreadLine());
+        }
+        lineIfAny(graphics, menu.filterWordLine());
+        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+            if (LogicPadMenu.fieldApplies(field, kind) && editing != field) {
+                line(graphics, menu.captionLine(field));
+                line(graphics, menu.valueLine(field));
+            }
+        }
+        line(graphics, menu.rateLine());
+        for (PadWindowText.Line words : menu.filterLines()) {
+            line(graphics, words);
+        }
+    }
+
+    private void line(GuiGraphics graphics, PadWindowText.Line line) {
+        Chrome.drawLine(graphics, font, leftPos, topPos, line);
+    }
+
+    private void lineIfAny(GuiGraphics graphics, PadWindowText.@Nullable Line line) {
+        if (line != null) {
+            line(graphics, line);
+        }
     }
 
     private void glyph(GuiGraphics graphics, Icons.Icon icon, int x, int y, int colour) {
         Chrome.glyph(graphics, icon, leftPos + x, topPos + y, colour);
     }
 
-    // ------------------------------------------------------------------ the label box and the bay
+    private void glyph(GuiGraphics graphics, Icons.Icon icon, MachineLayout.Box at, int colour) {
+        glyph(graphics, icon, at.x(), at.y(), colour);
+    }
+
+    private static boolean is(LogicPadMenu.@Nullable Target target, LogicPadMenu.Part part, int which) {
+        return target != null && target.part() == part && target.which() == which;
+    }
+
+    // ------------------------------------------------------------------ the header and the bay
 
     private void drawLabelBox(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
-        if (editing == EDIT_LABEL) {
-            Chrome.typingGround(graphics, leftPos, topPos, box);
-        } else {
-            PadWindowText.Line words = menu.labelLine(showsBanner());
-            Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, words.tone().ground, mouseX, mouseY);
-            line(graphics, words);
+        boolean typing = editing == EDIT_LABEL;
+        Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, Chrome.WELL, typing ? -1 : mouseX, typing ? -1 : mouseY);
+        if (!typing) {
+            glyph(graphics, Icons.PENCIL, LogicPadMenu.LABEL_PENCIL, WindowColours.INK_ASIDE);
         }
-        glyph(graphics, Icons.DOWN, box.x() + box.width() - 8, box.y() + 5, WindowColours.INK_UNLIT);
     }
 
     private boolean showsBanner() {
@@ -248,58 +321,79 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return banner != 0 && banner != bannerSeen;
     }
 
+    /** The network's key: lit in the network's colour, red out of its reach, and with no network dark in a red frame. */
+    private void drawNetwork(GuiGraphics graphics, int mouseX, int mouseY) {
+        MachineLayout.Box box = LogicPadMenu.NETWORK_BUTTON;
+        Chrome.box(graphics, leftPos, topPos, box, isLeaving() ? WindowColours.Look.ARMED : menu.networkLook(), mouseX, mouseY);
+        if (menu.isLinked() && !isLeaving()) {
+            PadFace pad = menu.face();
+            MachineLayout.Box sample = LogicPadMenu.NETWORK_SAMPLE;
+            Chrome.swatch(graphics, leftPos + sample.x(), topPos + sample.y(), sample.width(), sample.height(),
+                    pad == null ? Chrome.ACCENT : Chrome.networkColour(pad.networkColour()));
+        }
+    }
+
+    private void drawNetworkWords(GuiGraphics graphics) {
+        if (isLeaving()) {
+            line(graphics, LogicPadMenu.leaveLine());
+            return;
+        }
+        PadWindowText.NetworkWords words = menu.networkWords(font::width);
+        line(graphics, words.name());
+        if (words.counts() != null) {
+            Chrome.drawLine(graphics, font, leftPos, topPos, words.counts(), Chrome.inkFor(menu.networkLook().fill()));
+        }
+    }
+
+    private boolean isLeaving() {
+        return menu.isLinked() && armed(LogicPadMenu.BUTTON_NETWORK_LEAVE);
+    }
+
     /**
-     * Under the open label box, on a panel of its own over the palette: the network's labels that
+     * Under the open label box, on a panel of its own over the channels: the network's labels that
      * start with what is typed, the hovered one lit, or the two-way question with the label named
      * over it. Nothing under the panel can be seen or reached while it is up.
      */
     private void drawLabelList(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (editing != EDIT_LABEL || editor == null) {
-            return;
-        }
         if (chosenLabel != null) {
-            MachineLayout.Box last = LogicPadMenu.LABEL_PUSH_BUTTON;
-            popoverPanel(graphics, last.y() + last.height());
+            popoverPanel(graphics, LogicPadMenu.LABEL_PUSH_BUTTON);
+            popoverButton(graphics, LogicPadMenu.LABEL_PULL_BUTTON, Chrome.ACCENT, mouseX, mouseY);
+            popoverButton(graphics, LogicPadMenu.LABEL_PUSH_BUTTON, Chrome.STEPPER, mouseX, mouseY);
             line(graphics, PadWindowText.labelCaption(LogicPadMenu.LABEL_CAPTION, chosenLabel));
-            popoverButton(graphics, LogicPadMenu.LABEL_PULL_BUTTON, Chrome.ACCENT, "gui.actualgenerators.link.label.pull", mouseX, mouseY);
-            popoverButton(graphics, LogicPadMenu.LABEL_PUSH_BUTTON, Chrome.STEPPER, "gui.actualgenerators.link.label.push", mouseX, mouseY);
+            line(graphics, PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PULL_BUTTON), "gui.actualgenerators.link.label.pull"));
+            line(graphics, PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PUSH_BUTTON), "gui.actualgenerators.link.label.push"));
             return;
         }
         List<String> rows = suggestions();
-        MachineLayout.Box last = LogicPadMenu.labelRow(Math.max(0, rows.size() - 1));
-        popoverPanel(graphics, last.y() + last.height());
+        popoverPanel(graphics, LogicPadMenu.labelRow(Math.max(0, rows.size() - 1)));
+        for (int index = 0; index < rows.size(); index++) {
+            popoverButton(graphics, LogicPadMenu.labelRow(index), Chrome.DARK, mouseX, mouseY);
+        }
         if (rows.isEmpty()) {
             line(graphics, PadWindowText.labelNone(LogicPadMenu.labelRowText(0), !menu.labels().isEmpty()));
-            return;
         }
         for (int index = 0; index < rows.size(); index++) {
-            MachineLayout.Box row = LogicPadMenu.labelRow(index);
-            boolean hovered = over(mouseX, mouseY, row);
-            Chrome.box(graphics, leftPos, topPos, row, hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
-                    hovered ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
             line(graphics, PadWindowText.labelRow(LogicPadMenu.labelRowText(index), rows.get(index)));
         }
     }
 
-    /** The popover's own panel: from under the label box down to {@code bottom} (window-relative), a little wider than its rows. */
-    private void popoverPanel(GuiGraphics graphics, int bottom) {
+    /** The popover's own panel: from under the label box down past its last row, a little wider than its rows. */
+    private void popoverPanel(GuiGraphics graphics, MachineLayout.Box last) {
         MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
         int top = box.y() + box.height() - 1;
-        Chrome.panel(graphics, leftPos + box.x() - 3, topPos + top, box.width() + 6, bottom - top + 3);
+        Chrome.panel(graphics, leftPos + last.x() - 4, topPos + top, last.width() + 8, last.y() + last.height() - top + 4);
     }
 
-    private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, String key, int mouseX, int mouseY) {
-        boolean hovered = over(mouseX, mouseY, box);
-        Chrome.box(graphics, leftPos, topPos, box, hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
-        line(graphics, PadWindowText.popover(LogicPadMenu.buttonText(box), key));
+    private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
+        Chrome.box(graphics, leftPos, topPos, box, over(mouseX, mouseY, box) ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
     }
 
-    /** The network's labels that start with what is typed (every one while nothing is), at most six. */
+    /** The network's labels that start with what is typed (every one while nothing is), as many as there are rows. */
     private List<String> suggestions() {
         String typed = editor == null ? "" : editor.getValue().strip().toLowerCase(Locale.ROOT);
         List<String> rows = new ArrayList<>();
         for (String label : menu.labels()) {
-            if (rows.size() < SUGGESTIONS && label.toLowerCase(Locale.ROOT).startsWith(typed)) {
+            if (rows.size() < LogicPadMenu.LABEL_ROWS && label.toLowerCase(Locale.ROOT).startsWith(typed)) {
                 rows.add(label);
             }
         }
@@ -332,88 +426,41 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return Chrome.isArmed(asked, button);
     }
 
-    private void hint(GuiGraphics graphics, Slot slot, ItemStack ghost) {
-        graphics.setColor(1.0F, 1.0F, 1.0F, 0.3F);
-        graphics.renderFakeItem(ghost, leftPos + slot.x, topPos + slot.y);
-        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
-    }
-
-    // ------------------------------------------------------------------ the channel
+    // ------------------------------------------------------------------ the channels
 
     /**
-     * Sixteen cells: the colour, faded while the channel carries nothing, a triangle up when this
-     * pad sends on it and one down when it receives. The chosen cell stands taller, framed white,
-     * and reaches into the band under it.
+     * Sixteen cells: a strip of the colour and the number, dark while the channel carries nothing, a triangle up when this
+     * pad sends on it and one down when it receives, each half as bright while it is held. The chosen one is lit in its
+     * colour, lifted where that is too dark to be a light.
      */
-    private void drawPalette(GuiGraphics graphics, @Nullable PadFace pad, int mouseX, int mouseY) {
+    private void drawChannels(GuiGraphics graphics, int mouseX, int mouseY) {
         int chosen = menu.activeChannel();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             MachineLayout.Box cell = LogicPadMenu.channelCell(channel);
-            int colour = menu.channelKinds(channel) == 0 ? Chrome.dim(Chrome.channelColour(channel)) : Chrome.channelColour(channel);
-            boolean selected = channel == chosen;
-            MachineLayout.Box drawn = selected
-                    ? new MachineLayout.Box(cell.name(), cell.x(), cell.y(), cell.width(), cell.height() + SELECTED_DROP)
-                    : cell;
-            Chrome.box(graphics, leftPos, topPos, drawn, selected ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
-                    colour, mouseX, mouseY);
+            int x = leftPos + cell.x();
+            int y = topPos + cell.y();
+            int colour = Chrome.channelColour(channel);
+            boolean used = menu.channelKinds(channel) != 0;
+            boolean hovered = over(mouseX, mouseY, cell);
+            int ground = LogicPadMenu.cellGround(colour, used);
+            if (channel == chosen) {
+                int light = WindowColours.readableOn(WindowColours.PANEL, colour, WindowColours.PICTURES);
+                Paint.glow(graphics, x, y, cell.width(), cell.height(), light, 80);
+                Paint.round(graphics, x, y, cell.width(), cell.height(), light);
+            } else {
+                Paint.round(graphics, x, y, cell.width(), cell.height(), hovered ? WindowColours.EDGE_HOVERED : WindowColours.PANEL_LINE);
+            }
+            Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, cell.height() - 2, ground);
+            Paint.fill(graphics, x + 1, y + 1, LogicPadMenu.CELL_STRIP, cell.height() - 2, used ? colour : WindowColours.towards(colour, WindowColours.WELL, 0.55F));
+            if (hovered && channel != chosen) {
+                Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, cell.height() - 2, WindowColours.HOVER);
+            }
             LogicPadMenu.Arrows arrows = menu.arrows(channel);
-            int ink = Chrome.inkFor(colour);
-            if (arrows.sends()) {
-                glyph(graphics, Icons.UP, cell.x() + 2, cell.y() + 2, arrowInk(arrows.sendsHeld(), ink, colour));
-            }
             if (arrows.receives()) {
-                glyph(graphics, Icons.DOWN, cell.x() + 2, cell.y() + 9, arrowInk(arrows.receivesHeld(), ink, colour));
+                glyph(graphics, Icons.DOWN, LogicPadMenu.cellArrow(channel, false, arrows.sends()), arrowInk(arrows.receivesHeld(), WindowColours.WAY_IN, ground));
             }
-        }
-    }
-
-    /** The band: the channel's colour as a swatch, its name, a pencil; or, while it is typed, the editor. */
-    private void drawBand(GuiGraphics graphics, int mouseX, int mouseY) {
-        MachineLayout.Box band = LogicPadMenu.CHANNEL_BAND;
-        boolean nameable = menu.isLinked() && menu.mayChangeNetwork();
-        Chrome.box(graphics, leftPos, topPos, band, Chrome.BUTTON_EDGE, Chrome.DARK, nameable ? mouseX : -1, nameable ? mouseY : -1);
-        Chrome.swatch(graphics, leftPos + band.x() + 1, topPos + band.y() + 1, 5, band.height() - 2, Chrome.channelColour(menu.activeChannel()));
-        if (editing == EDIT_CHANNEL) {
-            MachineLayout.Box text = LogicPadMenu.BAND_TEXT;
-            Chrome.swatch(graphics, leftPos + text.x() - 1, topPos + band.y() + 1, text.width() + 2, band.height() - 2, Chrome.WELL);
-            return;
-        }
-        line(graphics, menu.bandLine());
-        if (nameable) {
-            glyph(graphics, Icons.PENCIL, band.x() + band.width() - 7, band.y() + 3, WindowColours.INK_ASIDE);
-        }
-    }
-
-    /**
-     * One tab per kind: light and joined to the panel when open, grey when not. On each, the box
-     * that says whether the channel carries the kind (ticked in the network's colour), the kind's
-     * picture, and a triangle for each way this pad moves it on this channel.
-     */
-    private void drawTabs(GuiGraphics graphics, @Nullable PadFace pad, int mouseX, int mouseY) {
-        int channel = menu.activeChannel();
-        for (TransferKind kind : LogicPadMenu.tabs()) {
-            MachineLayout.Box box = LogicPadMenu.tabButton(kind);
-            boolean open = kind == menu.activeKind();
-            int fill = Chrome.tabGround(open);
-            Chrome.tab(graphics, leftPos, topPos, box, open, mouseX, mouseY);
-            int ink = Chrome.inkFor(fill);
-            int x = box.x();
-            int y = box.y();
-            Chrome.kindPicture(graphics, kind, leftPos + x + LogicPadMenu.tabGlyph(), topPos + y + 3);
-            LogicPadMenu.Arrows arrows = menu.arrows(channel, kind);
             if (arrows.sends()) {
-                glyph(graphics, Icons.UP, x + LogicPadMenu.tabArrow(), y + 3, arrowInk(arrows.sendsHeld(), ink, fill));
-            }
-            if (arrows.receives()) {
-                glyph(graphics, Icons.DOWN, x + LogicPadMenu.tabArrow(), y + 8, arrowInk(arrows.receivesHeld(), ink, fill));
-            }
-
-            MachineLayout.Box carry = LogicPadMenu.carryBox(kind);
-            boolean carried = menu.channelCarries(channel, kind);
-            int carryFill = carried ? networkFill() : Chrome.DARK;
-            Chrome.box(graphics, leftPos, topPos, carry, Chrome.BUTTON_EDGE, carryFill, mouseX, mouseY);
-            if (carried) {
-                glyph(graphics, Icons.CHECK, carry.x() + 2, carry.y() + 3, Chrome.inkFor(carryFill));
+                glyph(graphics, Icons.UP, LogicPadMenu.cellArrow(channel, true, arrows.receives()), arrowInk(arrows.sendsHeld(), WindowColours.WAY_OUT, ground));
             }
         }
     }
@@ -423,109 +470,134 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return held ? WindowColours.between(ink, ground) : ink;
     }
 
-    /** The network's colour once there is one, the accent before that. */
-    private int networkFill() {
-        PadFace pad = menu.face();
-        return pad != null && pad.isLinked() ? Chrome.networkColour(pad.networkColour()) : Chrome.ACCENT;
+    /** The band: the channel's colour washing out to the right under its name, a pencil where the name can be typed. */
+    private void drawBand(GuiGraphics graphics, LogicPadMenu.@Nullable Target under) {
+        MachineLayout.Box band = LogicPadMenu.CHANNEL_BAND;
+        int x = leftPos + band.x();
+        int y = topPos + band.y();
+        int colour = Chrome.channelColour(menu.activeChannel());
+        Paint.fill(graphics, x, y, band.width(), band.height(), WindowColours.WELL);
+        if (editing == EDIT_CHANNEL) {
+            Paint.fill(graphics, x, y, 3, band.height(), colour);
+            return;
+        }
+        Paint.across(graphics, x, y, band.width(), band.height(), WindowColours.at(colour, LogicPadMenu.BAND_WASH), WindowColours.at(colour, 0));
+        Paint.fill(graphics, x, y, 3, band.height(), colour);
+        if (isNameable()) {
+            if (is(under, LogicPadMenu.Part.BAND, 0)) {
+                Paint.fill(graphics, x, y, band.width(), band.height(), WindowColours.HOVER);
+            }
+            glyph(graphics, Icons.PENCIL, LogicPadMenu.BAND_PENCIL, WindowColours.INK_ASIDE);
+        }
+    }
+
+    private boolean isNameable() {
+        return menu.isLinked() && menu.mayChangeNetwork();
+    }
+
+    /** One tab per kind: the open one lit, each with its lamp, green while the channel carries the kind, and the kind's picture. */
+    private void drawTabs(GuiGraphics graphics, LogicPadMenu.@Nullable Target under, int mouseX, int mouseY) {
+        TransferKind open = menu.activeKind();
+        boolean chemicals = Chemicals.present();
+        for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+            boolean overTheLamp = is(under, LogicPadMenu.Part.CARRY, kind.ordinal());
+            // The lamp is a button of its own on the tab: under the mouse it lights, and not the tab.
+            Chrome.tab(graphics, leftPos, topPos, LogicPadMenu.tabButton(kind, open, chemicals), kind == open, overTheLamp ? -1 : mouseX, overTheLamp ? -1 : mouseY);
+            MachineLayout.Box lamp = LogicPadMenu.carryBox(kind, open, chemicals);
+            int x = leftPos + lamp.x();
+            int y = topPos + lamp.y();
+            boolean carried = menu.channelCarries(menu.activeChannel(), kind);
+            Paint.round(graphics, x, y, lamp.width(), lamp.height(), overTheLamp ? WindowColours.EDGE_HOVERED : WindowColours.OUTLINE);
+            if (carried) {
+                Paint.glow(graphics, x + 1, y + 1, lamp.width() - 2, lamp.height() - 2, WindowColours.GOOD, 70);
+            }
+            Paint.fill(graphics, x + 1, y + 1, lamp.width() - 2, lamp.height() - 2, carried ? WindowColours.GOOD : WindowColours.KEY_LIGHT);
+            MachineLayout.Box picture = LogicPadMenu.tabPicture(kind, open, chemicals);
+            glyph(graphics, Icons.kind(kind), picture.x(), picture.y(), LogicPadMenu.tabInk(kind, kind == open));
+        }
     }
 
     // ------------------------------------------------------------------ the open tab
 
-    /** In, Out and Push, green in a white edge when on; on the redstone tab the three sources stand where Push would. */
-    private void drawRoles(GuiGraphics graphics, int mouseX, int mouseY) {
-        PadChannel link = menu.link();
-        role(graphics, LogicPadMenu.BUTTON_INSERT, mouseX, mouseY);
-        role(graphics, LogicPadMenu.BUTTON_EXTRACT, mouseX, mouseY);
-        if (menu.activeKind() != TransferKind.REDSTONE) {
-            role(graphics, LogicPadMenu.BUTTON_PUSH, mouseX, mouseY);
-            return;
-        }
-        SignalSource picked = link == null ? SignalSource.SIGNAL : link.signalSource();
-        for (SignalSource source : SignalSource.values()) {
-            boolean on = source == picked;
-            PadWindowText.Line letters = menu.sourceLine(source);
-            Chrome.box(graphics, leftPos, topPos, LogicPadMenu.sourceSegment(source),
-                    on ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, on ? Chrome.STEPPER : letters.tone().ground, mouseX, mouseY);
-            line(graphics, letters);
-        }
-    }
-
-    private void role(GuiGraphics graphics, int button, int mouseX, int mouseY) {
-        MachineLayout.Box box = LogicPadMenu.roleButton(button);
-        Chrome.box(graphics, leftPos, topPos, box, menu.roleLook(button), mouseX, mouseY);
-        int x = line(graphics, LogicPadMenu.roleLine(button));
-        int y = topPos + box.y();
-        int ink = WindowColours.INK_WHITE;
-        switch (button) {
-            case LogicPadMenu.BUTTON_INSERT -> Chrome.glyph(graphics, Icons.DOWN, x, y + 5, ink);
-            case LogicPadMenu.BUTTON_EXTRACT -> Chrome.glyph(graphics, Icons.UP, x, y + 4, ink);
-            default -> Chrome.glyph(graphics, Icons.PUSH, x, y + 3, ink);
-        }
-    }
-
     /**
-     * Under each role the button for the redstone mode it listens to (a torch, and the mode's
-     * picture on its colour), then, not on the redstone tab, the spread's: buttons that cycle.
+     * In, Out and Push, lit in the colour of their way when on, and under each the key for the redstone mode it listens to:
+     * a role that is off keeps its mode and shows it unlit. Then the spread; on the redstone tab the three sources instead.
      */
-    private void drawStrips(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void drawRoles(GuiGraphics graphics, int mouseX, int mouseY) {
         TransferKind kind = menu.activeKind();
         for (PadAction action : PadAction.values()) {
             if (!LogicPadMenu.hasAction(kind, action)) {
                 continue;
             }
-            MachineLayout.Box box = LogicPadMenu.redstoneButton(action);
+            MachineLayout.Box box = LogicPadMenu.roleButton(action);
+            WindowColours.Look look = menu.roleLook(action);
+            Chrome.box(graphics, leftPos, topPos, box, look, mouseX, mouseY);
+            int x = Chrome.lineStart(font, LogicPadMenu.roleLine(action, menu.roleOn(action)));
+            int ink = WindowColours.pictureInk(look.fill());
+            switch (action) {
+                case IN -> glyph(graphics, Icons.DOWN, x, box.y() + 6, ink);
+                case OUT -> glyph(graphics, Icons.UP, x, box.y() + 6, ink);
+                case PUSH -> glyph(graphics, Icons.PUSH, x, box.y() + 1, ink);
+            }
             RedstoneMode mode = menu.redstoneMode(action);
-            // A role that is off keeps its mode and shows it unlit.
-            boolean on = menu.roleOn(action);
-            Chrome.box(graphics, leftPos, topPos, box, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-            Chrome.icon(graphics, leftPos, topPos, box, Icons.redstone(mode), on ? Chrome.redstoneColour(mode) : WindowColours.KEY);
+            Chrome.iconButton(graphics, leftPos, topPos, LogicPadMenu.redstoneButton(action),
+                    menu.roleOn(action) ? Chrome.redstoneColour(mode) : WindowColours.KEY, Icons.redstone(mode), mouseX, mouseY);
         }
         if (kind == TransferKind.REDSTONE) {
+            for (SignalSource source : SignalSource.values()) {
+                Chrome.choice(graphics, leftPos, topPos, LogicPadMenu.sourceButton(source), source == menu.source(), mouseX, mouseY);
+            }
             return;
         }
         MachineLayout.Box spread = LogicPadMenu.SPREAD_BUTTON;
-        Chrome.box(graphics, leftPos, topPos, spread, Chrome.BUTTON_EDGE, Chrome.SPREAD, mouseX, mouseY);
-        glyph(graphics, Icons.SPREAD, spread.x() + 3, spread.y() + 3, Chrome.inkFor(Chrome.SPREAD));
-        line(graphics, menu.spreadLine());
+        Chrome.box(graphics, leftPos, topPos, spread, WindowColours.Look.plain(WindowColours.KEY), mouseX, mouseY);
+        glyph(graphics, Icons.FORK, spread.x() + 2, spread.y() + 3, WindowColours.pictureInk(WindowColours.KEY));
     }
 
     /**
      * A number: its caption, a minus, its value sunk in a box, a plus. While it is typed, the
      * editor takes the caption's room and the minus's too: a sum needs more than a value's width.
      */
-    private void drawField(GuiGraphics graphics, int field, int mouseX, int mouseY) {
+    private void drawField(GuiGraphics graphics, int field, LogicPadMenu.@Nullable Target under, int mouseX, int mouseY) {
         if (!LogicPadMenu.fieldApplies(field, menu.activeKind())) {
             return;
         }
-        if (menu.canNudge(field, false)) {
-            MachineLayout.Box minus = LogicPadMenu.fieldMinus(field);
-            Chrome.box(graphics, leftPos, topPos, minus, Chrome.BUTTON_EDGE, Chrome.PANEL, mouseX, mouseY);
-            glyph(graphics, Icons.MINUS, minus.x() + 2, minus.y() + 4, WindowColours.TEXT);
+        boolean typing = editing == field && editor != null;
+        if (menu.canNudge(field, false) && !typing) {
+            stepper(graphics, LogicPadMenu.fieldMinus(field), Icons.MINUS, mouseX, mouseY);
         }
         if (menu.canNudge(field, true)) {
-            MachineLayout.Box plus = LogicPadMenu.fieldPlus(field);
-            Chrome.box(graphics, leftPos, topPos, plus, Chrome.BUTTON_EDGE, Chrome.PANEL, mouseX, mouseY);
-            glyph(graphics, Icons.PLUS, plus.x() + 2, plus.y() + 4, WindowColours.TEXT);
+            stepper(graphics, LogicPadMenu.fieldPlus(field), Icons.PLUS, mouseX, mouseY);
         }
-
-        MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);
-        MachineLayout.Box value = LogicPadMenu.fieldValue(field);
-        if (editing == field && editor != null) {
-            Chrome.typingGround(graphics, leftPos, topPos, new MachineLayout.Box(value.name(), caption.x(), value.y(),
-                    value.x() + value.width() - caption.x(), value.height()));
-            return;
+        if (typing) {
+            Chrome.typingGround(graphics, leftPos, topPos, typingBox(field));
+        } else {
+            Chrome.value(graphics, leftPos, topPos, LogicPadMenu.fieldValue(field), is(under, LogicPadMenu.Part.NUMBER, field));
         }
-        line(graphics, menu.captionLine(field));
-        Chrome.value(graphics, leftPos, topPos, value, overAny(mouseX, mouseY, value, caption));
-        line(graphics, menu.valueLine(field));
     }
 
-    /** The network line is a button in the network's colour, red out of reach, and an outlined warning without one. */
-    private void drawNetwork(GuiGraphics graphics, int mouseX, int mouseY) {
-        boolean leaving = menu.isLinked() && armed(LogicPadMenu.BUTTON_NETWORK_LEAVE);
-        Chrome.box(graphics, leftPos, topPos, LogicPadMenu.NETWORK_BUTTON,
-                leaving ? WindowColours.Look.ARMED : menu.networkLook(), mouseX, mouseY);
-        line(graphics, leaving ? LogicPadMenu.leaveLine() : menu.networkLine());
+    private void stepper(GuiGraphics graphics, MachineLayout.Box box, Icons.Icon sign, int mouseX, int mouseY) {
+        Chrome.box(graphics, leftPos, topPos, box, WindowColours.Look.plain(Chrome.STEPPER), mouseX, mouseY);
+        glyph(graphics, sign, box.x() + (box.width() - sign.width()) / 2, box.y() + (box.height() - sign.height()) / 2, WindowColours.TEXT);
+    }
+
+    /** Where a number is typed: from its caption to the end of its value. */
+    private static MachineLayout.Box typingBox(int field) {
+        MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);
+        MachineLayout.Box value = LogicPadMenu.fieldValue(field);
+        return new MachineLayout.Box(value.name(), caption.x(), value.y(), value.x() + value.width() - caption.x(), value.height());
+    }
+
+    /** The glass of what the slot's Filter holds; it lights under the mouse while a click opens the Filter. */
+    private void drawFilterGlass(GuiGraphics graphics, LogicPadMenu.@Nullable Target under) {
+        boolean opens = menu.opensFilter();
+        Chrome.glass(graphics, leftPos, topPos, LogicPadMenu.FILTER_GLASS, opens ? Accents.PADS : WindowColours.EDGE);
+        MachineLayout.Box well = LogicPadMenu.FILTER_WELL;
+        Paint.round(graphics, leftPos + well.x(), topPos + well.y(), well.width(), well.height(), WindowColours.WELL);
+        if (opens && is(under, LogicPadMenu.Part.FILTER, 0)) {
+            MachineLayout.Box glass = LogicPadMenu.FILTER_GLASS;
+            Paint.fill(graphics, leftPos + glass.x() + 1, topPos + glass.y() + 1, glass.width() - 2, glass.height() - 2, WindowColours.HOVER);
+        }
     }
 
     private static Component kindName(@Nullable TransferKind kind) {
@@ -538,10 +610,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     private void openEditor(int field) {
         closeEditor();
-        MachineLayout.Box caption = LogicPadMenu.fieldCaption(field);
-        MachineLayout.Box value = LogicPadMenu.fieldValue(field);
-        int width = value.x() + value.width() - caption.x() - 6;
-        EditBox box = new EditBox(font, leftPos + caption.x() + 3, topPos + value.y() + 3, width, 9,
+        MachineLayout.Box ground = typingBox(field);
+        EditBox box = new EditBox(font, leftPos + ground.x() + 3, topPos + ground.y() + 4, ground.width() - 6, 9,
                 Component.translatable("gui.actualgenerators.link.caption." + switch (field) {
                     case LogicPadMenu.FIELD_KEEP -> "keep";
                     case LogicPadMenu.FIELD_AMOUNT -> "amount";
@@ -596,7 +666,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     private void openLabelEditor() {
         closeEditor();
         MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
-        EditBox field = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 14, 9,
+        EditBox field = new EditBox(font, leftPos + box.x() + 4, topPos + box.y() + 4, box.width() - 8, 9,
                 Component.translatable("gui.actualgenerators.link.label"));
         Chrome.dressTextBox(field, PadWindowText.labelHint().fit(font::width));
         field.setMaxLength(LinkNetworkManager.MAX_LABEL_LENGTH);
@@ -716,15 +786,21 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         }
     }
 
+    /** Escape shuts the box that is typed in, and what was typed is forgotten. */
+    @Override
+    protected boolean closeInner() {
+        if (editor == null) {
+            return false;
+        }
+        leaveEditor(BoxLeft.ESCAPE);
+        return true;
+    }
+
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (editor != null) {
+        if (editor != null && key != GLFW.GLFW_KEY_ESCAPE) {
             if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
                 leaveEditor(BoxLeft.ENTER);
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                leaveEditor(BoxLeft.ESCAPE);
                 return true;
             }
             if (key == GLFW.GLFW_KEY_TAB && editing == EDIT_LABEL) {
@@ -759,116 +835,99 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return lines;
     }
 
-    private List<Component> tooltipAt(int mouseX, int mouseY) {
-        if (editing == EDIT_LABEL) {
-            return List.of();
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.LABEL_BOX)) {
-            if (showsBanner()) {
-                return List.of(bannerText(menu.missingFilters()), hint("gui.actualgenerators.link.label.banner.hint"));
-            }
-            return List.of(menu.label().isEmpty()
-                    ? Component.translatable("gui.actualgenerators.link.label")
-                    : Component.literal(menu.label()), hint("gui.actualgenerators.link.label.hint"));
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.EXPORT_TAB)) {
-            return List.of(Component.translatable("gui.actualgenerators.link.export"), hint("gui.actualgenerators.link.export.hint"));
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.IMPORT_TAB)) {
-            return armed(LogicPadMenu.PRESS_IMPORT) ? Chrome.askedAgain(menu, LogicPadMenu.PRESS_IMPORT)
-                    : List.of(Component.translatable("gui.actualgenerators.link.import"), hint("gui.actualgenerators.link.import.hint"));
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.PAUSE_TAB)) {
-            return menu.paused()
-                    ? List.of(tr("pause.paused").withStyle(ChatFormatting.RED), hint("gui.actualgenerators.link.pause.paused.hint"))
-                    : List.of(tr("pause.running"), hint("gui.actualgenerators.link.pause.running.hint"));
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.RESET_TAB)) {
-            return armed(LogicPadMenu.BUTTON_RESET) ? Chrome.askedAgain(menu, LogicPadMenu.BUTTON_RESET)
-                    : List.of(tr("reset"), hint("gui.actualgenerators.link.reset.hint"));
-        }
-        if (HAS_GUIDE && over(mouseX, mouseY, LogicPadMenu.GUIDE_TAB)) {
-            return List.of(Component.translatable("gui.actualgenerators.link.guide"), hint("gui.actualgenerators.link.guide.hint"));
-        }
-        if (menu.isLinked() && over(mouseX, mouseY, LogicPadMenu.STATISTICS_TAB)) {
-            return StatisticsScreen.tabTooltip();
-        }
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            if (over(mouseX, mouseY, LogicPadMenu.channelCell(channel))) {
-                return channelTooltip(channel);
-            }
-        }
-        if (editing != EDIT_CHANNEL && over(mouseX, mouseY, LogicPadMenu.CHANNEL_BAND)) {
-            return bandTooltip();
-        }
-        for (TransferKind kind : LogicPadMenu.tabs()) {
-            if (over(mouseX, mouseY, LogicPadMenu.carryHit(kind))) {
-                return carryTooltip(kind);
-            }
-            if (over(mouseX, mouseY, LogicPadMenu.tabButton(kind))) {
-                return tabTooltip(kind);
-            }
-        }
-        if (hoveredSlot instanceof LogicPadMenu.FilterSlot && hoveredSlot.isActive() && !hoveredSlot.hasItem()) {
-            boolean stock = menu.activeKind() == TransferKind.REDSTONE;
-            return List.of(Component.translatable(stock
-                            ? "gui.actualgenerators.link.filter.slot.stock" : "gui.actualgenerators.link.filter.slot"),
-                    hint(stock ? "gui.actualgenerators.link.filter.slot.stock.hint" : "gui.actualgenerators.link.filter.slot.hint"));
-        }
+    /** What the mouse is on; a tab of the bay that only one other mod gives something to do is not there without it. */
+    private LogicPadMenu.@Nullable Target targetAt(double mouseX, double mouseY) {
+        LogicPadMenu.Target target = menu.targetAt(mouseX - leftPos, mouseY - topPos);
+        return target != null && target.part() == LogicPadMenu.Part.GUIDE && !HAS_GUIDE ? null : target;
+    }
 
-        TransferKind kind = menu.activeKind();
-        PadChannel link = menu.link();
-        if (over(mouseX, mouseY, LogicPadMenu.INSERT_BUTTON)) {
-            return roleTooltip("insert", link != null && link.insertEnabled(), null);
+    private List<Component> tooltipAt(int mouseX, int mouseY) {
+        LogicPadMenu.Target target = targetAt(mouseX, mouseY);
+        if (target != null) {
+            return tooltip(target, mouseX, mouseY);
         }
-        if (over(mouseX, mouseY, LogicPadMenu.EXTRACT_BUTTON)) {
-            return roleTooltip("extract", link != null && link.extractEnabled(), null);
+        if (hoveredSlot instanceof LogicPadMenu.FilterSlot && !hoveredSlot.hasItem()) {
+            return emptySlotTooltip();
         }
-        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LogicPadMenu.PUSH_BUTTON)) {
-            return roleTooltip("push", link != null && link.pushEnabled(), tr("push.free"));
-        }
-        if (kind == TransferKind.REDSTONE) {
-            SignalSource picked = link == null ? SignalSource.SIGNAL : link.signalSource();
-            for (SignalSource source : SignalSource.values()) {
-                if (over(mouseX, mouseY, LogicPadMenu.sourceSegment(source))) {
-                    return List.of(tr("source", Component.translatable(source.translationKey())),
-                            segmentHint(source == picked));
-                }
-            }
-        }
-        for (PadAction action : PadAction.values()) {
-            if (LogicPadMenu.hasAction(kind, action) && over(mouseX, mouseY, LogicPadMenu.redstoneButton(action))) {
-                RedstoneMode mode = menu.redstoneMode(action);
-                return Chrome.cycleTooltip(tr("redstone." + action.name().toLowerCase(Locale.ROOT), Chrome.redstoneName(mode)),
-                        List.of(RedstoneMode.values()), mode, Chrome::redstoneName);
-            }
-        }
-        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LogicPadMenu.SPREAD_BUTTON)) {
-            Distribution spread = menu.spread();
-            return Chrome.cycleTooltip(tr("spread", Component.translatable(spread.translationKey())),
-                    List.of(Distribution.values()), spread, each -> Component.translatable(each.translationKey()));
-        }
-        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-            if (field == editing || !LogicPadMenu.fieldApplies(field, kind)) {
-                continue;
-            }
-            if (overAny(mouseX, mouseY, LogicPadMenu.fieldCaption(field), LogicPadMenu.fieldValue(field))) {
-                return fieldTooltip(field, kind, field == LogicPadMenu.FIELD_DELAY
-                        ? "gui.actualgenerators.link.value.hint.delay" : "gui.actualgenerators.link.value.hint");
-            }
-            if (menu.canNudge(field, false) && over(mouseX, mouseY, LogicPadMenu.minusHit(field))
-                    || menu.canNudge(field, true) && over(mouseX, mouseY, LogicPadMenu.plusHit(field))) {
-                return fieldTooltip(field, kind, "gui.actualgenerators.link.stepper.hint");
-            }
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
-            return menu.isLinked() && armed(LogicPadMenu.BUTTON_NETWORK_LEAVE)
-                    ? Chrome.askedAgain(menu, LogicPadMenu.BUTTON_NETWORK_LEAVE) : networkTooltip(menu.face());
+        if (hoveredSlot instanceof LogicPadMenu.UpgradeSlot && !hoveredSlot.hasItem() && menu.face() instanceof PadFace pad) {
+            return List.of(Component.translatable("gui.actualgenerators.tier.slot", pad.tier().displayName()), hint("gui.actualgenerators.tier.hint"));
         }
         if (menu.answer() != WindowAnswer.NONE && over(mouseX, mouseY, LogicPadMenu.RATE_LINE)) {
             return List.of(menu.answer().whole());
         }
         return List.of();
+    }
+
+    private List<Component> tooltip(LogicPadMenu.Target target, int mouseX, int mouseY) {
+        TransferKind kind = menu.activeKind();
+        int which = target.which();
+        return switch (target.part()) {
+            case LABEL -> showsBanner()
+                    ? List.of(bannerText(menu.missingFilters()), hint("gui.actualgenerators.link.label.banner.hint"))
+                    : List.of(menu.label().isEmpty() ? Component.translatable("gui.actualgenerators.link.label") : Component.literal(menu.label()),
+                            hint("gui.actualgenerators.link.label.hint"));
+            case NETWORK -> isLeaving() ? Chrome.askedAgain(menu, LogicPadMenu.BUTTON_NETWORK_LEAVE) : networkTooltip(menu.face());
+            case EXPORT -> List.of(Component.translatable("gui.actualgenerators.link.export"), hint("gui.actualgenerators.link.export.hint"));
+            case IMPORT -> armed(LogicPadMenu.PRESS_IMPORT) ? Chrome.askedAgain(menu, LogicPadMenu.PRESS_IMPORT)
+                    : List.of(Component.translatable("gui.actualgenerators.link.import"), hint("gui.actualgenerators.link.import.hint"));
+            case PAUSE -> menu.paused()
+                    ? List.of(tr("pause.paused").withStyle(ChatFormatting.RED), hint("gui.actualgenerators.link.pause.paused.hint"))
+                    : List.of(tr("pause.running"), hint("gui.actualgenerators.link.pause.running.hint"));
+            case RESET -> armed(LogicPadMenu.BUTTON_RESET) ? Chrome.askedAgain(menu, LogicPadMenu.BUTTON_RESET)
+                    : List.of(tr("reset"), hint("gui.actualgenerators.link.reset.hint"));
+            case GUIDE -> List.of(Component.translatable("gui.actualgenerators.link.guide"), hint("gui.actualgenerators.link.guide.hint"));
+            case STATISTICS -> StatisticsScreen.tabTooltip();
+            case CHANNEL -> channelTooltip(which);
+            case BAND -> editing == EDIT_CHANNEL ? List.of() : bandTooltip();
+            case CARRY -> carryTooltip(TransferKind.byOrdinal(which));
+            case TAB -> tabTooltip(TransferKind.byOrdinal(which));
+            case ROLE -> roleTooltip(PadAction.byOrdinal(which));
+            case SOURCE -> {
+                SignalSource source = SignalSource.byOrdinal(which);
+                yield List.of(tr("source", Component.translatable(source.translationKey())), segmentHint(source == menu.source()));
+            }
+            case REDSTONE -> {
+                PadAction action = PadAction.byOrdinal(which);
+                RedstoneMode mode = menu.redstoneMode(action);
+                yield Chrome.cycleTooltip(tr("redstone." + action.name().toLowerCase(Locale.ROOT), Chrome.redstoneName(mode)),
+                        List.of(RedstoneMode.values()), mode, Chrome::redstoneName);
+            }
+            case SPREAD -> {
+                Distribution spread = menu.spread();
+                yield Chrome.cycleTooltip(tr("spread", Component.translatable(spread.translationKey())),
+                        List.of(Distribution.values()), spread, each -> Component.translatable(each.translationKey()));
+            }
+            case NUMBER -> which == editing ? List.of() : fieldTooltip(which, kind, which == LogicPadMenu.FIELD_DELAY
+                    ? "gui.actualgenerators.link.value.hint.delay" : "gui.actualgenerators.link.value.hint");
+            case MINUS, PLUS -> which == editing ? List.of() : fieldTooltip(which, kind, "gui.actualgenerators.link.stepper.hint");
+            case FILTER -> filterTooltip(mouseX, mouseY);
+        };
+    }
+
+    /** The empty Filter slot: what a Filter in it is for, and that one goes there. */
+    private List<Component> emptySlotTooltip() {
+        boolean stock = menu.activeKind() == TransferKind.REDSTONE;
+        return List.of(Component.translatable(stock ? "gui.actualgenerators.link.filter.slot.stock" : "gui.actualgenerators.link.filter.slot"),
+                hint(stock ? "gui.actualgenerators.link.filter.slot.stock.hint" : "gui.actualgenerators.link.filter.slot.hint"));
+    }
+
+    /** The Filter's glass: the entry under the mouse by its name, and that a click opens the Filter. */
+    private List<Component> filterTooltip(int mouseX, int mouseY) {
+        LogicPadMenu.FilterShown shown = menu.filterShown();
+        List<Component> lines = new ArrayList<>();
+        for (int place = 0; place < shown.entries().size(); place++) {
+            if (over(mouseX, mouseY, LogicPadMenu.filterPlace(place))) {
+                FilterContents.Entry entry = shown.entries().get(place);
+                lines.add(entry.blacklist() ? tr("filter.kept_out", Chrome.entryLabel(entry)).withStyle(ChatFormatting.RED) : Chrome.entryLabel(entry));
+            }
+        }
+        if (menu.opensFilter()) {
+            if (lines.isEmpty()) {
+                lines.add(tr("filter.slot"));
+            }
+            lines.add(hint("gui.actualgenerators.link.filter.open"));
+        }
+        return lines;
     }
 
     /** The channel's name (and its dye's), then what it carries with this pad's part in each kind. */
@@ -959,10 +1018,15 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     }
 
     /** A role: on or off, then what a click does; turning one on where the kind is not carried carries it too. */
-    private List<Component> roleTooltip(String role, boolean on, @Nullable Component note) {
-        MutableComponent headline = tr(role, onOff(on));
-        if (note != null) {
-            headline.append(Component.literal(" · ").withStyle(ChatFormatting.GRAY)).append(note.copy().withStyle(ChatFormatting.GRAY));
+    private List<Component> roleTooltip(PadAction action) {
+        boolean on = menu.roleOn(action);
+        MutableComponent headline = tr(switch (action) {
+            case IN -> "insert";
+            case OUT -> "extract";
+            case PUSH -> "push";
+        }, onOff(on));
+        if (action == PadAction.PUSH) {
+            headline.append(Component.literal(" · ").withStyle(ChatFormatting.GRAY)).append(tr("push.free").withStyle(ChatFormatting.GRAY));
         }
         Component how;
         if (on) {
@@ -1047,22 +1111,6 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     // ------------------------------------------------------------------ input
 
-    /** The buttons that cycle, the redstone modes and the spread: a left click one on, a right click one back. */
-    private boolean clickCycle(double mouseX, double mouseY, boolean back) {
-        TransferKind kind = menu.activeKind();
-        for (PadAction action : PadAction.values()) {
-            if (LogicPadMenu.hasAction(kind, action) && over(mouseX, mouseY, LogicPadMenu.redstoneButton(action))) {
-                press(LogicPadMenu.redstonePress(action, back));
-                return true;
-            }
-        }
-        if (kind != TransferKind.REDSTONE && over(mouseX, mouseY, LogicPadMenu.SPREAD_BUTTON)) {
-            press(LogicPadMenu.spreadPress(back));
-            return true;
-        }
-        return false;
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (editor != null && editing == EDIT_LABEL) {
@@ -1084,149 +1132,90 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             // A click anywhere else is the player moving on, with what they typed.
             leaveEditor(BoxLeft.CLICK);
         }
+        LogicPadMenu.Target target = targetAt(mouseX, mouseY);
         if (button == 1) {
-            // A right click is the bigger step on a stepper, one back on a button that cycles, the window of the
-            // Filter in the slot, and leaving on the network line, the second time; nothing else.
+            // On the Filter in the slot its window; else what the place has for a right click, and nothing where it has none.
             if (menu.opensFilter() && hoveredSlot != null && hoveredSlot == menu.openFilterSlot()) {
                 press(LogicPadMenu.BUTTON_FILTER);
                 return true;
             }
-            for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-                if (LogicPadMenu.fieldApplies(field, menu.activeKind()) && clickStepper(field, mouseX, mouseY, true)) {
-                    return true;
-                }
-            }
-            if (clickCycle(mouseX, mouseY, true)) {
-                return true;
-            }
-            if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
-                if (menu.isLinked()) {
-                    pressAsked(LogicPadMenu.BUTTON_NETWORK_LEAVE);
-                }
-                return true;
-            }
-            return super.mouseClicked(mouseX, mouseY, button);
+            return target != null && pressRight(target) || super.mouseClicked(mouseX, mouseY, button);
         }
-        if (button != 0) {
-            return super.mouseClicked(mouseX, mouseY, button);
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.LABEL_BOX)) {
-            bannerSeen = menu.missingFilters();
-            openLabelEditor();
-            return true;
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.EXPORT_TAB)) {
-            press(LogicPadMenu.BUTTON_EXPORT);
-            return true;
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.IMPORT_TAB)) {
-            if (minecraft != null && !Chrome.onlyAsks(minecraft, asked, menu, LogicPadMenu.PRESS_IMPORT)) {
-                Chrome.click(minecraft);
-                String text = minecraft.keyboardHandler.getClipboard();
-                if (text.length() > PadSnapshot.LONGEST_TEXT) {
-                    text = text.substring(0, PadSnapshot.LONGEST_TEXT);
-                }
-                PacketDistributor.sendToServer(new ImportPadConfigPayload(menu.containerId, text));
-            }
-            return true;
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.PAUSE_TAB)) {
-            press(LogicPadMenu.BUTTON_PAUSE);
-            return true;
-        }
-        if (HAS_GUIDE && over(mouseX, mouseY, LogicPadMenu.GUIDE_TAB)) {
-            if (minecraft != null && minecraft.player != null) {
-                dev.symo.actualgenerators.compat.guideme.GuideCompat.open(minecraft.player, LogicPadMenu.GUIDE_PAGE);
-            }
-            return true;
-        }
-        if (menu.isLinked() && over(mouseX, mouseY, LogicPadMenu.STATISTICS_TAB)) {
-            press(LogicPadMenu.BUTTON_STATISTICS);
-            return true;
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.RESET_TAB)) {
-            pressAsked(LogicPadMenu.BUTTON_RESET);
-            return true;
-        }
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            if (over(mouseX, mouseY, LogicPadMenu.channelCell(channel))) {
-                press(LogicPadMenu.BUTTON_CHANNEL_BASE + channel);
-                return true;
-            }
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.CHANNEL_BAND)) {
-            if (menu.isLinked() && menu.mayChangeNetwork()) {
-                openChannelEditor();
-            }
-            return true;
-        }
-        for (TransferKind kind : LogicPadMenu.tabs()) {
-            if (over(mouseX, mouseY, LogicPadMenu.carryHit(kind))) {
-                press(LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal());
-                return true;
-            }
-            if (over(mouseX, mouseY, LogicPadMenu.tabButton(kind))) {
-                press(LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
-                return true;
-            }
-        }
-        TransferKind kind = menu.activeKind();
-        if (over(mouseX, mouseY, LogicPadMenu.INSERT_BUTTON)) {
-            press(LogicPadMenu.BUTTON_INSERT);
-            return true;
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.EXTRACT_BUTTON)) {
-            press(LogicPadMenu.BUTTON_EXTRACT);
-            return true;
-        }
-        if (kind == TransferKind.REDSTONE) {
-            for (SignalSource source : SignalSource.values()) {
-                if (over(mouseX, mouseY, LogicPadMenu.sourceSegment(source))) {
-                    press(LogicPadMenu.BUTTON_SOURCE_BASE + source.ordinal());
-                    return true;
-                }
-            }
-        } else if (over(mouseX, mouseY, LogicPadMenu.PUSH_BUTTON)) {
-            press(LogicPadMenu.BUTTON_PUSH);
-            return true;
-        }
-        if (clickCycle(mouseX, mouseY, false)) {
-            return true;
-        }
-        for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-            if (!LogicPadMenu.fieldApplies(field, kind)) {
-                continue;
-            }
-            if (clickStepper(field, mouseX, mouseY, false)) {
-                return true;
-            }
-            if (overAny(mouseX, mouseY, LogicPadMenu.fieldValue(field), LogicPadMenu.fieldCaption(field))) {
-                openEditor(field);
-                return true;
-            }
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.NETWORK_BUTTON)) {
-            press(LogicPadMenu.BUTTON_NETWORK_PICK);
+        if (button == 0 && target != null) {
+            pressLeft(target);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** A click on a field's minus or plus: the step by the modifiers, the bigger one for a right click. */
-    private boolean clickStepper(int field, double mouseX, double mouseY, boolean right) {
-        if (over(mouseX, mouseY, LogicPadMenu.plusHit(field))) {
-            if (menu.canNudge(field, true)) {
-                press(LogicPadMenu.nudgeButton(field, stepIndex(right), true));
+    /** A right click is the bigger step on a stepper, one back on a button that cycles, and leaving on the network's key, the second time. */
+    private boolean pressRight(LogicPadMenu.Target target) {
+        switch (target.part()) {
+            case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(target.which(), stepIndex(true), target.part() == LogicPadMenu.Part.PLUS));
+            case REDSTONE -> press(LogicPadMenu.redstonePress(PadAction.byOrdinal(target.which()), true));
+            case SPREAD -> press(LogicPadMenu.spreadPress(true));
+            case NETWORK -> {
+                if (menu.isLinked()) {
+                    pressAsked(LogicPadMenu.BUTTON_NETWORK_LEAVE);
+                }
             }
-            return true;
-        }
-        if (over(mouseX, mouseY, LogicPadMenu.minusHit(field))) {
-            if (menu.canNudge(field, false)) {
-                press(LogicPadMenu.nudgeButton(field, stepIndex(right), false));
+            default -> {
+                return false;
             }
-            return true;
         }
-        return false;
+        return true;
+    }
+
+    private void pressLeft(LogicPadMenu.Target target) {
+        int which = target.which();
+        switch (target.part()) {
+            case LABEL -> {
+                bannerSeen = menu.missingFilters();
+                openLabelEditor();
+            }
+            case NETWORK -> press(LogicPadMenu.BUTTON_NETWORK_PICK);
+            case EXPORT -> press(LogicPadMenu.BUTTON_EXPORT);
+            case IMPORT -> importClipboard();
+            case PAUSE -> press(LogicPadMenu.BUTTON_PAUSE);
+            case RESET -> pressAsked(LogicPadMenu.BUTTON_RESET);
+            case GUIDE -> {
+                if (minecraft != null && minecraft.player != null) {
+                    dev.symo.actualgenerators.compat.guideme.GuideCompat.open(minecraft.player, LogicPadMenu.GUIDE_PAGE);
+                }
+            }
+            case STATISTICS -> press(LogicPadMenu.BUTTON_STATISTICS);
+            case CHANNEL -> press(LogicPadMenu.BUTTON_CHANNEL_BASE + which);
+            case BAND -> {
+                if (isNameable()) {
+                    openChannelEditor();
+                }
+            }
+            case CARRY -> press(LogicPadMenu.BUTTON_CARRY_BASE + which);
+            case TAB -> press(LogicPadMenu.BUTTON_TAB_BASE + which);
+            case ROLE -> press(LogicPadMenu.rolePress(PadAction.byOrdinal(which)));
+            case REDSTONE -> press(LogicPadMenu.redstonePress(PadAction.byOrdinal(which), false));
+            case SOURCE -> press(LogicPadMenu.BUTTON_SOURCE_BASE + which);
+            case SPREAD -> press(LogicPadMenu.spreadPress(false));
+            case NUMBER -> openEditor(which);
+            case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(which, stepIndex(false), target.part() == LogicPadMenu.Part.PLUS));
+            case FILTER -> {
+                if (menu.opensFilter()) {
+                    press(LogicPadMenu.BUTTON_FILTER);
+                }
+            }
+        }
+    }
+
+    private void importClipboard() {
+        if (minecraft == null || Chrome.onlyAsks(minecraft, asked, menu, LogicPadMenu.PRESS_IMPORT)) {
+            return;
+        }
+        Chrome.click(minecraft);
+        String text = minecraft.keyboardHandler.getClipboard();
+        if (text.length() > PadSnapshot.LONGEST_TEXT) {
+            text = text.substring(0, PadSnapshot.LONGEST_TEXT);
+        }
+        PacketDistributor.sendToServer(new ImportPadConfigPayload(menu.containerId, text));
     }
 
     /** Ctrl is the big step, shift (or the right button) the middle one. */
@@ -1253,14 +1242,5 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     private boolean over(double mouseX, double mouseY, MachineLayout.Box box) {
         return Chrome.isOver(mouseX, mouseY, leftPos, topPos, box);
-    }
-
-    private boolean overAny(double mouseX, double mouseY, MachineLayout.Box... boxes) {
-        for (MachineLayout.Box box : boxes) {
-            if (over(mouseX, mouseY, box)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

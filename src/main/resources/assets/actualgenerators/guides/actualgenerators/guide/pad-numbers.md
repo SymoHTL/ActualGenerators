@@ -7,9 +7,9 @@ navigation:
 
 # The four numbers
 
-Under the switches sit four quiet numbers, per pad, per channel and per kind: **Keep**, **Amt**,
-**Prio** and **Delay**. Each is a caption, a value and two small arrows. The arrows step by one, by
-eight with shift or a right click, by sixty-four with ctrl. Counts step by the kind's unit: an item,
+Under the switches sit four quiet numbers, per pad, per channel and per kind: **Keep**, **Amount**,
+**Priority** and **Delay**. Each is a caption, a minus, a value and a plus. The two buttons step by one, by
+eight with shift or a right click, by sixty-four with ctrl; one that can go no further is not there. Counts step by the kind's unit: an item,
 a bucket, a thousand FE.
 
 A value drawn in dark grey is one the pad's tier decided; one drawn in white is a number you set.
@@ -25,7 +25,7 @@ that does not work out turns red and stays put. Sums, brackets and suffixes all 
 - `2s`: seconds, for Delay. `40t` is the same thing in ticks.
 - Units are ignored: `500 mB` and `20 FE` read as 500 and 20.
 
-Whatever you type is clamped exactly as the arrows would clamp it.
+Whatever you type is clamped exactly as the buttons would clamp it.
 
 ## Priority
 

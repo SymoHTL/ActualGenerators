@@ -191,8 +191,8 @@ final class Chrome {
         } else {
             Paint.key(graphics, x, y, box.width(), box.height(), fill, hovered);
         }
-        if (edge == SELECTED_EDGE) {
-            Paint.ring(graphics, x, y, box.width(), box.height(), SELECTED_EDGE);
+        if (edge == SELECTED_EDGE || edge == WARN) {
+            Paint.ring(graphics, x, y, box.width(), box.height(), edge);
         }
     }
 
@@ -335,6 +335,17 @@ final class Chrome {
         graphics.drawString(font, line.text().getString(), 0, 0, WindowColours.rgb(WindowColours.towards(colour, WindowColours.INK_WHITE, 0.45F)), false);
         graphics.pose().popPose();
         return x - left;
+    }
+
+    /** {@link #drawLine} in another ink than its tone's: words on a key that is lit in a colour of its own. */
+    static void drawLine(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line, int ink) {
+        Component text = line.fit(font::width);
+        graphics.drawString(font, text, left + line.x(font.width(text)) + line.lead(), top + line.box().y(), WindowColours.rgb(ink), true);
+    }
+
+    /** Where the run of a line starts, for the picture before its words when that is drawn with the grounds. */
+    static int lineStart(Font font, PadWindowText.Line line) {
+        return line.x(font.width(line.fit(font::width)));
     }
 
     /** Where the pill of that line begins, without drawing it. */
@@ -545,8 +556,7 @@ final class Chrome {
     // ------------------------------------------------------------------ the kinds' pictures
 
     /**
-     * A kind's picture with its corner at the given place, on a dark plate two pixels wider all round: the drop, the
-     * bolt, the torch and the flask are as bright as the tabs and buttons they stand on.
+     * A kind's picture in its own colour, with its corner at the given place.
      */
     static void kindPicture(GuiGraphics graphics, TransferKind kind, int x, int y) {
         glyph(graphics, Icons.kind(kind), x, y, WindowColours.kindInk(kind));
@@ -700,6 +710,29 @@ final class Chrome {
             case NAME -> Component.translatable("gui.actualgenerators.filter.name", entry.terms().name().text());
             case DAMAGED -> Component.translatable("gui.actualgenerators.filter.damaged");
             case ENCHANTED -> Component.translatable("gui.actualgenerators.filter.enchanted");
+        };
+    }
+
+    /** {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them, whatever they are. */
+    static void drawRaised(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 100);
+        drawEntry(graphics, entry, x, y);
+        graphics.pose().popPose();
+    }
+
+    /** Takes what stands over the window in that box some way back into its ground; the ground itself stays as it is. */
+    static void fade(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int colour) {
+        graphics.fill(RenderType.guiGhostRecipeOverlay(), left + box.x(), top + box.y(), left + box.x() + box.width(), top + box.y() + box.height(), colour);
+    }
+
+    /** The sign of an entry that stands for a tag, a mod or a name, for the corner of its picture; nothing for one thing. */
+    static String groupSign(FilterContents.Entry entry) {
+        return switch (entry.kind()) {
+            case TAG -> "#";
+            case MOD -> "@";
+            case NAME -> "?";
+            default -> "";
         };
     }
 
