@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -49,16 +48,8 @@ import java.util.function.Function;
  * channel and per network. Nothing here knows what it is drawing for.
  */
 final class Chrome {
-    static final ResourceLocation SHEET =
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/machine.png");
-
-
     static final int PANEL = WindowColours.PANEL;
-    /** The progress bar on the window sheet ({@code art/mockups/generate_progress_bar.py}). */
-
     static final int TEXT = WindowColours.rgb(WindowColours.TEXT);
-    static final int BAD = WindowColours.rgb(WindowColours.TEXT_BAD);
-    static final int LABEL = WindowColours.rgb(WindowColours.INK_WHITE);
 
     static final int BUTTON_EDGE = WindowColours.EDGE;
     static final int ON = WindowColours.ON;
@@ -66,15 +57,12 @@ final class Chrome {
     static final int DARK = WindowColours.ROW;
     static final int STEPPER = WindowColours.STEPPER;
     static final int ACCENT = WindowColours.ACCENT;
-    static final int SPREAD = WindowColours.SPREAD;
     static final int WARN = WindowColours.WARN;
     static final int SELECTED_EDGE = WindowColours.PICKED_EDGE;
     static final int HOVER = WindowColours.HOVER;
     /** Under what is typed, behind a picture, under a row in trouble. */
     static final int WELL = WindowColours.WELL;
     static final int INK_LIGHT = WindowColours.INK_LIGHT;
-    static final int BOLT_RED = WindowColours.BOLT_RED;
-    static final int DROP_BLUE = WindowColours.DROP_BLUE;
     static final int REDSTONE_RED = WindowColours.REDSTONE_RED;
 
     private Chrome() {

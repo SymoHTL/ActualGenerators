@@ -14,8 +14,6 @@ from pathlib import Path
 
 from PIL import Image
 
-import generate_progress_bar as progress_bar
-
 OUT_DIR = Path("src/main/resources/assets/actualgenerators/textures/item")
 BLOCK_DIR = Path("src/main/resources/assets/actualgenerators/textures/block")
 
@@ -485,72 +483,6 @@ def enchantment_combustor_bottom():
     c.dot(7, 8, VOID[2])
     c.dot(8, 7, VOID[2])
     c.save("enchantment_combustor_bottom", BLOCK_DIR)
-
-
-GUI_DIR = Path("src/main/resources/assets/actualgenerators/textures/gui")
-
-# Vanilla container chrome, so the machine GUI sits next to a chest without clashing.
-GUI_BG = (198, 198, 198)
-GUI_LIGHT = (255, 255, 255)
-GUI_DARK = (85, 85, 85)
-SLOT_BG = (139, 139, 139)
-SLOT_DARK = (55, 55, 55)
-
-
-class Sheet:
-    """A 256x256 GUI sheet: the window itself plus the sprites drawn on top of it."""
-
-    def __init__(self, size=256):
-        self.img = Image.new("RGBA", (size, size), TRANSPARENT)
-        self.px = self.img.load()
-        self.size = size
-
-    def dot(self, x, y, colour):
-        if 0 <= x < self.size and 0 <= y < self.size:
-            self.px[x, y] = colour if len(colour) == 4 else colour + (255,)
-
-    def rect(self, x0, y0, x1, y1, colour):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                self.dot(x, y, colour)
-
-    def paint(self, art, ramp, ox=0, oy=0):
-        """A pixel map, as Canvas.paint: digits index the ramp, '.' leaves the sheet alone."""
-        for y, row in enumerate(art):
-            for x, char in enumerate(row):
-                if char != ".":
-                    self.dot(ox + x, oy + y, ramp[int(char)])
-
-    def panel(self, x0, y0, x1, y1):
-        """Raised panel: lit from the upper left, like every vanilla container."""
-        self.rect(x0, y0, x1, y1, GUI_BG)
-        self.rect(x0, y0, x1, y0, GUI_LIGHT)
-        self.rect(x0, y0, x0, y1, GUI_LIGHT)
-        self.rect(x0, y1, x1, y1, GUI_DARK)
-        self.rect(x1, y0, x1, y1, GUI_DARK)
-
-    def slot(self, x, y):
-        """An 18x18 sunken slot at its top-left corner."""
-        self.rect(x, y, x + 17, y + 17, SLOT_BG)
-        self.rect(x, y, x + 17, y, SLOT_DARK)
-        self.rect(x, y, x, y + 17, SLOT_DARK)
-        self.rect(x, y + 17, x + 17, y + 17, GUI_LIGHT)
-        self.rect(x + 17, y, x + 17, y + 17, GUI_LIGHT)
-
-    def sunken(self, x0, y0, x1, y1, fill):
-        self.rect(x0, y0, x1, y1, fill)
-        self.rect(x0, y0, x1, y0, SLOT_DARK)
-        self.rect(x0, y0, x0, y1, SLOT_DARK)
-        self.rect(x0, y1, x1, y1, GUI_LIGHT)
-        self.rect(x1, y0, x1, y1, GUI_LIGHT)
-
-    def save(self, name):
-        GUI_DIR.mkdir(parents=True, exist_ok=True)
-        self.img.save(GUI_DIR / f"{name}.png")
-        print(f"wrote {GUI_DIR / name}.png")
-
-
-GUI_WIDTH, GUI_HEIGHT = 176, 194
 
 
 def machine_casing_block(formed=False, ramp=CASING, name="machine_casing", brace=None):
@@ -1101,117 +1033,6 @@ def annihilation_furnace_front(formed):
     c.save("annihilation_furnace_front_formed" if formed else "annihilation_furnace_front", BLOCK_DIR)
 
 
-def gui_chrome(s):
-    """Everything every machine window has: the frame, the energy bar, the player inventory.
-
-    Nothing machine-specific is baked in. How many slots a machine shows, whether it has a
-    progress arrow, whether it has a gauge -- all of that varies per machine, so those pieces are
-    sprites blitted at runtime and the window underneath stays the same for every one of them.
-    """
-    s.panel(0, 0, GUI_WIDTH - 1, GUI_HEIGHT - 1)
-
-    # Energy bar.
-    s.sunken(151, 17, 164, 71, SLOT_DARK)
-
-    # Player inventory and hotbar. Pushed down so the "Inventory" label has a line of its own
-    # instead of sitting on top of the upgrade row.
-    for row in range(3):
-        for column in range(9):
-            s.slot(7 + column * 18, 111 + row * 18)
-    for column in range(9):
-        s.slot(7 + column * 18, 169)
-
-
-def gui_sprites(s):
-    """The overlays drawn on top of a window at runtime.
-
-    These sit at identical coordinates on every sheet, so screen code can share one set of
-    constants no matter which window a machine uses.
-    """
-    # The progress bar, its trough and the arrow of a thing that only moves on (24x13 each).
-    for place, piece in progress_bar.pieces().items():
-        s.img.paste(piece, place)
-
-    # Energy fill (12x53) at (176, 16), bright at the top so a full bar reads as full.
-    for y in range(53):
-        ramp = FLUX[4] if y < 6 else (FLUX[3] if y < 26 else FLUX[2])
-        for x in range(12):
-            s.dot(176 + x, 16 + y, ramp)
-        s.dot(176, 16 + y, FLUX[1])
-        s.dot(176 + 11, 16 + y, FLUX[1])
-
-    # Overclock fill (46x16) at (176, 180) and its frame (48x18) at (176, 198). The ramp is the
-    # one number that moves while you watch it, so it gets a bar you can actually read.
-    for y in range(16):
-        for x in range(46):
-            shade = 4 if y < 2 else (3 if y < 8 else (2 if y < 14 else 1))
-            s.dot(176 + x, 180 + y, VOID[shade])
-    # A leading edge, so a part-filled bar has a visible head rather than a soft fade.
-    for y in range(16):
-        s.dot(176 + 45, 180 + y, VOID[4])
-    s.sunken(176, 198, 223, 215, SLOT_DARK)
-
-    # Water fill (16x53) at (176, 80). Darker than the energy bar and banded, so a column of
-    # water never gets mistaken for a charge level.
-    for y in range(53):
-        base = FLUX[1] if y % 6 < 3 else FLUX[0]
-        for x in range(16):
-            s.dot(176 + x, 80 + y, base)
-        s.dot(176, 80 + y, FLUX[0])
-        s.dot(176 + 15, 80 + y, FLUX[0])
-    # Surface highlight along the top of the fill.
-    for x in range(1, 15):
-        s.dot(176 + x, 80, FLUX[3])
-        s.dot(176 + x, 81, FLUX[2])
-
-    # Light fill (16x53) at (192, 80): the Photovore's meal, warm rather than electric so it
-    # never reads as another energy bar.
-    for y in range(53):
-        base = HEAT[3] if y % 6 < 3 else HEAT[2]
-        for x in range(16):
-            s.dot(192 + x, 80 + y, base)
-        s.dot(192, 80 + y, HEAT[1])
-        s.dot(192 + 15, 80 + y, HEAT[1])
-    for x in range(1, 15):
-        s.dot(192 + x, 80, HEAT[4])
-        s.dot(192 + x, 81, HEAT[3])
-
-    # Empty-slot hints (16x16 each) at (176, 136), in UpgradeType order.
-    for i, (accent, stacked) in enumerate(
-            ((FLUX, False), (COPPER, False), (VOID, False), (VERDIGRIS, True))):
-        ghost_icon(s, 176 + i * GHOST_SIZE, 136, accent, stacked)
-
-    # Slot frame (18x18) at (176, 154), drawn behind every machine slot.
-    s.slot(176, 154)
-
-    s.paint(GEAR, GEAR_GREY, 200, 154)
-    s.paint(GEAR, FLUX, 208, 154)
-
-    # Empty tier-slot hint (16x16) at (240, 136), after the four upgrade hints.
-    ghost_tier(s, 240, 136)
-
-    # Gauge frame (18x55) at (208, 16), for generators that read the world.
-    s.sunken(208, 16, 225, 70, SLOT_DARK)
-
-
-GHOST_SIZE = 16
-# How much of the accent survives; the rest is the slot underneath, so the hint reads as
-# engraved into the slot rather than as an item sitting in it.
-GHOST_STRENGTH = 0.34
-
-# A gear small enough to sit in the corner of a 16x16 entry: a ring with four teeth.
-GEAR = [
-    "..1..1..",
-    ".111111.",
-    "11133111",
-    ".13..31.",
-    ".13..31.",
-    "11133111",
-    ".111111.",
-    "..1..1..",
-]
-GEAR_GREY = [(40, 40, 40), (70, 70, 70), (110, 110, 110), (150, 150, 150), (190, 190, 190)]
-
 # A chevron over a bar: the block itself goes up a grade. Shared by the four tier items and the
 # tier slot's hint, so the hint is recognisably the item that belongs there.
 TIER_ART = [
@@ -1232,44 +1053,6 @@ TIER_ART = [
     "....00000000....",
     "................",
 ]
-
-
-def _faded(colour):
-    return tuple(round(c * GHOST_STRENGTH + b * (1.0 - GHOST_STRENGTH)) for c, b in zip(colour, SLOT_BG))
-
-
-def ghost_icon(s, x, y, accent, stacked):
-    """A washed-out upgrade chip, drawn straight onto the slot colour so it needs no blending."""
-    for dy in range(GHOST_SIZE):
-        for dx in range(GHOST_SIZE):
-            s.dot(x + dx, y + dy, SLOT_BG)
-
-    def put(x0, y0, x1, y1, colour):
-        faded = _faded(colour)
-        for py in range(y0, y1 + 1):
-            for px in range(x0, x1 + 1):
-                s.dot(x + px, y + py, faded)
-
-    # Chip body, one pixel in from the chip item so the hint sits inside the slot.
-    put(2, 2, 13, 12, CASING[0])
-    put(3, 3, 12, 11, CASING[2])
-
-    # The accent core is what names the upgrade.
-    put(5, 5, 10, 9, accent[0])
-    if stacked:
-        for row, shade in ((5, 3), (6, 1), (7, 3), (8, 1), (9, 4)):
-            put(6, row, 9, row, accent[shade])
-    else:
-        put(6, 6, 9, 8, accent[2])
-        put(7, 7, 8, 7, accent[4])
-
-
-def ghost_tier(s, x, y):
-    """A washed-out tier chevron, the hint for an empty tier slot."""
-    for dy in range(GHOST_SIZE):
-        for dx in range(GHOST_SIZE):
-            s.dot(x + dx, y + dy, SLOT_BG)
-    s.paint(TIER_ART, [_faded(colour) for colour in TRIM], x, y)
 
 
 def tier_upgrade(name, ramp):
@@ -1749,14 +1532,6 @@ def metal_dust(name, ramp):
 metal_dust.ART = METAL_DUST_ART
 
 
-def machine_gui():
-    """The one window every machine uses. Everything specific to a machine is a sprite."""
-    s = Sheet()
-    gui_chrome(s)
-    gui_sprites(s)
-    s.save("machine")
-
-
 # The pad's ring, twelve by twelve at (2, 2) of the texture. Written out because a ring this
 # small is drawn, not computed. Its body (the "2", "3" and "4" outside the eye) is what the
 # pad's model tints by channel; the eye and the four corners are the other two things a tint
@@ -2123,8 +1898,6 @@ def main():
     geothermal_tap_front(True)
     geothermal_tap_top()
     geothermal_tap_bottom()
-
-    machine_gui()
 
 
 if __name__ == "__main__":
