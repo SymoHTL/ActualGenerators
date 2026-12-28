@@ -7,9 +7,7 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.IoMode;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
-import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -103,11 +101,6 @@ public final class ShowroomStores extends BenchStations.Station {
         return new Vec3i(26, 9, 14);
     }
 
-    /** Where a player gets all three in view: north of them, a little up. */
-    public BlockPos viewpoint() {
-        return new BlockPos(claim().getX() / 2, 8, -8);
-    }
-
     @Override
     void raise(GameTestHelper helper) {
         UUID showroom = base.network();
@@ -139,15 +132,16 @@ public final class ShowroomStores extends BenchStations.Station {
         return StoreRigs.depot(helper, DEPOT, SIZE);
     }
 
-    private static BlockPos lamp(BlockPos corner) {
-        return corner.offset(-1, 0, SIZE / 2);
+    private static BlockPos lamp(StoreRigs.Store store) {
+        return store.corner().offset(-1, 0, store.size() / 2);
     }
 
-    /** A redstone hatch in the floor's west edge that tells how full the store is, a lamp behind it. */
-    private static void fill(GameTestHelper helper, BlockPos corner, HatchSignal says) {
-        BlockPos hatch = lamp(corner).east();
-        ShowroomStations.signal(helper, hatch, lamp(corner));
+    /** A redstone hatch in the floor's west edge that tells how full the store is, a lamp behind it; hands back the lamp. */
+    static BlockPos fill(GameTestHelper helper, StoreRigs.Store store, HatchSignal says) {
+        BlockPos hatch = lamp(store).east();
+        ShowroomStations.signal(helper, hatch, lamp(store));
         EnergyBalanceTests.at(helper, hatch, HatchBlockEntity.class).setMode(says);
+        return lamp(store);
     }
 
     /** Racks of every crystal there is. The first one's are charged, and the vault takes that over. */
@@ -162,7 +156,7 @@ public final class ShowroomStores extends BenchStations.Station {
             }
             spot++;
         }
-        fill(helper, VAULT, HatchSignal.ENERGY);
+        fill(helper, store, HatchSignal.ENERGY);
         store.lay(HatchKind.ENERGY);
         helper.setBlock(INJECTOR.north(), ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.OUTPUT, MachineTier.NONE).get());
         store.hatch(INJECTOR.north()).setAuto(true);
@@ -176,9 +170,7 @@ public final class ShowroomStores extends BenchStations.Station {
 
         BlockPos charger = store.floor().east();
         helper.setBlock(charger, ModBlocks.CRYSTAL_CHARGER.get());
-        MachineBlockEntity machine = EnergyBalanceTests.at(helper, charger, MachineBlockEntity.class);
-        machine.sideConfig().set(TransferKind.ITEM, RelativeSide.TOP, IoMode.BOTH);
-        machine.invalidateCapabilitiesOnSideChange();
+        ShowroomStations.openTop(helper, charger, IoMode.BOTH);
         store.hatch(store.floor()).setAuto(true);
         PadFace crystals = pad(helper, charger.above(), Direction.DOWN, network, false);
         ShowroomStations.take(crystals, EMPTIES, TransferKind.ITEM, 0);
@@ -189,7 +181,7 @@ public final class ShowroomStores extends BenchStations.Station {
 
     private void tank(GameTestHelper helper) {
         StoreRigs.Store store = tankRig(helper);
-        fill(helper, TANK, HatchSignal.ITEMS);
+        fill(helper, store, HatchSignal.ITEMS);
         List<FlowingFluid> fluids = List.of(Fluids.WATER, Fluids.LAVA, ModFluids.THERMAL_BRINE.source().get());
         for (int along = 0; along < fluids.size(); along++) {
             BlockPos at = TANK.offset(along + 1, SIZE - 1, 1);
@@ -210,7 +202,7 @@ public final class ShowroomStores extends BenchStations.Station {
         for (BlockPos at : store.inside()) {
             helper.setBlock(at, ModBlocks.CRATE.get());
         }
-        fill(helper, DEPOT, HatchSignal.ITEMS);
+        fill(helper, store, HatchSignal.ITEMS);
         store.lay(HatchKind.ITEM);
         ShowroomStations.take(pad(helper, store.crown().above(), Direction.DOWN, network, false), STOCK, TransferKind.ITEM, 0);
         IItemHandler goods = ShowroomStations.chest(helper, GOODS);
@@ -262,21 +254,21 @@ public final class ShowroomStores extends BenchStations.Station {
 
         var vault = vaultRig(helper).vault();
         watch.stands("Flux Vault", vault, now);
-        watch.lit("Flux Vault", helper, lamp(VAULT), now);
+        watch.lit("Flux Vault", helper, lamp(vaultRig(helper)), now);
         long holds = vault.energyStorage().stored();
         watch.see("power coming into the Flux Vault", held >= 0 && holds > held, now, "it holds " + holds + " FE");
         held = holds;
 
         StratumTankBlockEntity tank = tankRig(helper).tank();
         watch.stands("Stratum Tank", tank, now);
-        watch.lit("Stratum Tank", helper, lamp(TANK), now);
+        watch.lit("Stratum Tank", helper, lamp(tankRig(helper)), now);
         watch.see("lava, Thermal Brine and water in the Stratum Tank, from the bottom up", tank.tank().fluids().stream().map(FluidStack::getFluid)
                 .toList().equals(List.of(Fluids.LAVA, ModFluids.THERMAL_BRINE.source().get(), Fluids.WATER)), now);
         watch.see("a full cauldron at the Stratum Tank", helper.getBlockState(TANK.offset(SIZE, 0, SIZE / 2)).is(Blocks.WATER_CAULDRON), now);
 
         DepotStock stock = depotRig(helper).depot().stock();
         watch.stands("Depot", depotRig(helper).depot(), now);
-        watch.lit("Depot", helper, lamp(DEPOT), now);
+        watch.lit("Depot", helper, lamp(depotRig(helper)), now);
         watch.see("a charged crystal from the vault's charger in the Depot", holdsCharged(stock), now);
         IItemHandler chest = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(NUGGET_CHEST), null);
         watch.see("iron blocks out of the Depot as nuggets", chest != null && ShowroomStations.holds(chest, Items.IRON_NUGGET), now);

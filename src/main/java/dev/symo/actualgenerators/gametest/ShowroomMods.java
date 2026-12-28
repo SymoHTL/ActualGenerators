@@ -16,7 +16,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -27,14 +26,10 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.LeverBlock;
-import net.minecraft.world.level.block.StandingSignBlock;
-import net.minecraft.world.level.block.entity.SignBlockEntity;
-import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -79,7 +74,9 @@ import static dev.symo.actualgenerators.gametest.CompatTests.nobody;
 import static dev.symo.actualgenerators.gametest.CompatTests.providerAt;
 import static dev.symo.actualgenerators.gametest.CompatTests.stateOf;
 import static dev.symo.actualgenerators.gametest.ShowroomStations.POWER;
+import static dev.symo.actualgenerators.gametest.ShowroomStations.door;
 import static dev.symo.actualgenerators.gametest.ShowroomStations.send;
+import static dev.symo.actualgenerators.gametest.ShowroomStations.sign;
 import static dev.symo.actualgenerators.gametest.ShowroomStations.take;
 
 /**
@@ -192,6 +189,8 @@ public final class ShowroomMods extends BenchStations.Station {
     private static final int STORED = 512;
     /** What the full barrel is short of, so that the pads are seen filling it. */
     private static final int LEFT_FOR_THE_PADS = 10;
+    /** How a sign is turned that a player reads looking north. */
+    private static final int FROM_THE_SOUTH = 0;
 
     private static final List<Direction> SIX = List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST,
             Direction.UP, Direction.DOWN);
@@ -218,6 +217,7 @@ public final class ShowroomMods extends BenchStations.Station {
     }
 
     /** Where a player gets it in view: south of it, a little up, looking north. */
+    @Override
     public BlockPos viewpoint() {
         return new BlockPos(14, 8, 32);
     }
@@ -392,12 +392,9 @@ public final class ShowroomMods extends BenchStations.Station {
         helper.setBlock(LEVER.below(), Blocks.STONE);
         helper.setBlock(LEVER, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
                 .setValue(LeverBlock.FACING, Direction.EAST).setValue(LeverBlock.POWERED, true));
-        ResonanceCrusherBlockEntity crusher = ShowroomStations.machine(helper, CREATE_CRUSHER,
-                ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
-        for (UpgradeType type : List.of(UpgradeType.STACK, UpgradeType.SPEED)) {
-            Item upgrade = type == UpgradeType.STACK ? ModItems.STACK_UPGRADE.get() : ModItems.SPEED_UPGRADE.get();
-            crusher.upgradeInventory().insertItem(type.ordinal(), new ItemStack(upgrade, 64), false);
-        }
+        ShowroomStations.machine(helper, CREATE_CRUSHER, ModBlocks.RESONANCE_CRUSHER.get(), ResonanceCrusherBlockEntity.class);
+        ShowroomStations.upgrade(helper, CREATE_CRUSHER, UpgradeType.STACK, 64);
+        ShowroomStations.upgrade(helper, CREATE_CRUSHER, UpgradeType.SPEED, 64);
         PadFace onTop = ShowroomStations.pad(helper, CREATE_CRUSHER.above(), Direction.DOWN, showroom, true);
         take(onTop, ORE, TransferKind.ITEM, 2 * ShowroomStations.KEEP);
         take(onTop, POWER, TransferKind.ENERGY, 0);
@@ -525,19 +522,19 @@ public final class ShowroomMods extends BenchStations.Station {
     }
 
     private void signs(GameTestHelper helper) {
-        sign(helper, new BlockPos(2, 3, 4), "Mekanism cable", "bank > cable", "> cube > door", "> infusers");
-        sign(helper, new BlockPos(9, 3, 4), "Flux Networks", "bank > plug", "point > bank", "> base");
-        sign(helper, new BlockPos(17, 3, 4), "LaserIO", "bank > node", "node > bank", "> base");
-        sign(helper, new BlockPos(25, 3, 4), "Mekanism pipe", "full hatch", "> pipe >", "empty hatch");
-        sign(helper, new BlockPos(4, 3, 9), "Super Factory", "Manager: ore,", "dust and power", "no side named");
-        sign(helper, new BlockPos(10, 3, 9), "Create funnel", "flip the lever:", "dust drops", "into the hopper");
-        sign(helper, new BlockPos(13, 3, 8), "raw iron for", "both crushers", "", "");
-        sign(helper, new BlockPos(2, 3, 15), "AE2 terminal:", "ask for iron", "dust or", "Infused Alloy");
-        sign(helper, new BlockPos(8, 3, 16), "pattern 1:", "raw iron >", "crusher", "> dust back");
-        sign(helper, new BlockPos(13, 3, 20), "pattern 2:", "whole, to one", "infuser: 2 pads", "in, 1 pad out");
-        sign(helper, new BlockPos(2, 3, 24), "cobble split:", "barrel, dank,", "smelter", "");
-        sign(helper, new BlockPos(14, 3, 24), "drawer, bin,", "hopper, smelter", "> out chest", "");
-        sign(helper, new BlockPos(21, 3, 24), "Powah + cube", "> infusers", "rest > base", "");
+        sign(helper, new BlockPos(2, 3, 4), FROM_THE_SOUTH, "Mekanism cable", "bank > cable", "> cube > door", "> infusers");
+        sign(helper, new BlockPos(9, 3, 4), FROM_THE_SOUTH, "Flux Networks", "bank > plug", "point > bank", "> base");
+        sign(helper, new BlockPos(17, 3, 4), FROM_THE_SOUTH, "LaserIO", "bank > node", "node > bank", "> base");
+        sign(helper, new BlockPos(25, 3, 4), FROM_THE_SOUTH, "Mekanism pipe", "full hatch", "> pipe >", "empty hatch");
+        sign(helper, new BlockPos(4, 3, 9), FROM_THE_SOUTH, "Super Factory", "Manager: ore,", "dust and power", "no side named");
+        sign(helper, new BlockPos(10, 3, 9), FROM_THE_SOUTH, "Create funnel", "flip the lever:", "dust drops", "into the hopper");
+        sign(helper, new BlockPos(13, 3, 8), FROM_THE_SOUTH, "raw iron for", "both crushers", "", "");
+        sign(helper, new BlockPos(2, 3, 15), FROM_THE_SOUTH, "AE2 terminal:", "ask for iron", "dust or", "Infused Alloy");
+        sign(helper, new BlockPos(8, 3, 16), FROM_THE_SOUTH, "pattern 1:", "raw iron >", "crusher", "> dust back");
+        sign(helper, new BlockPos(13, 3, 20), FROM_THE_SOUTH, "pattern 2:", "whole, to one", "infuser: 2 pads", "in, 1 pad out");
+        sign(helper, new BlockPos(2, 3, 24), FROM_THE_SOUTH, "cobble split:", "barrel, dank,", "smelter", "");
+        sign(helper, new BlockPos(14, 3, 24), FROM_THE_SOUTH, "drawer, bin,", "hopper, smelter", "> out chest", "");
+        sign(helper, new BlockPos(21, 3, 24), FROM_THE_SOUTH, "Powah + cube", "> infusers", "rest > base", "");
     }
 
     /**
@@ -546,6 +543,7 @@ public final class ShowroomMods extends BenchStations.Station {
      * off the machine) and on the smelter, the dank opened and docked, and the stores' first
      * contents. Run once, a few ticks after the build.
      */
+    @Override
     public void finish() {
         GameTestHelper helper = helper();
         UUID showroom = base.network();
@@ -660,7 +658,7 @@ public final class ShowroomMods extends BenchStations.Station {
      * The face of a machine power goes in through: the first of {@code first} that takes it (a face that wears a
      * pad already), else the bottom as Mekanism ships it, else any; never one of {@code never}.
      */
-    private static Direction powerFace(GameTestHelper helper, BlockPos machine, List<Direction> first, List<Direction> never) {
+    static Direction powerFace(GameTestHelper helper, BlockPos machine, List<Direction> first, List<Direction> never) {
         List<Direction> order = new ArrayList<>(first);
         order.addAll(SIX.reversed());
         for (Direction side : order) {
@@ -678,7 +676,7 @@ public final class ShowroomMods extends BenchStations.Station {
      * of what the machine is fed. An empty machine has nothing to hand out, so this is all that tells that face
      * from the rest; that it is the right one is the proof's alloy and stone arriving.
      */
-    private static Direction faceThatOnlyGives(GameTestHelper helper, BlockPos machine, List<Item> fed) {
+    static Direction faceThatOnlyGives(GameTestHelper helper, BlockPos machine, List<Item> fed) {
         StringBuilder seen = new StringBuilder();
         for (Direction side : SIX) {
             IItemHandler items = helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(machine), side);
@@ -696,7 +694,7 @@ public final class ShowroomMods extends BenchStations.Station {
     }
 
     /** What a pad is set to move that the block behind it has no door for on that face, or null. */
-    private static @Nullable String nothingBehind(PadFace pad) {
+    static @Nullable String nothingBehind(PadFace pad) {
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY)) {
                 var link = pad.link(channel, kind);
@@ -763,15 +761,8 @@ public final class ShowroomMods extends BenchStations.Station {
         watch.see("the Powah cell holds power", energyHeld(helper, POWAH_CELL) > 0, now);
         watch.see("the bank that hands power back holds some", energyHeld(helper, RETURN_BANK) > 0, now);
 
-        List<String> away = new ArrayList<>();
-        for (PadFace pad : pads) {
-            if (!pad.inReach()) {
-                away.add(String.format(Locale.ROOT, "the pad at %s is %.1f from the network's centre, its reach %d",
-                        pad.hostPos().subtract(helper.absolutePos(BlockPos.ZERO)).toShortString(),
-                        Math.sqrt(Vec3.atCenterOf(pad.hostPos()).distanceToSqr(pad.networkCenter())), pad.range()));
-            }
-        }
-        watch.see("every pad of the mods area in reach", !pads.isEmpty() && away.isEmpty(), now, String.join(", ", away));
+        String away = ShowroomStations.outOfReach(helper, pads);
+        watch.see("every pad of the mods area in reach", !pads.isEmpty() && away.isEmpty(), now, away);
 
         // A pad stands only where the machine has a door for what the pad moves, and a machine wears no more pads
         // than it has slots.
@@ -906,16 +897,6 @@ public final class ShowroomMods extends BenchStations.Station {
         take(ShowroomStations.pad(helper, at.above(), Direction.DOWN, showroom, true), POWER, TransferKind.ENERGY, 0);
     }
 
-    /** A door: the block behind pushes into the pad, and the pad hands it to the channel's receivers. */
-    private static void door(PadFace pad, int channel, TransferKind kind) {
-        var link = pad.link(channel, kind);
-        link.setRole(false, false);
-        link.setPush(true);
-        if (kind == TransferKind.ENERGY) {
-            link.setDistribution(Distribution.EVEN_SPLIT);
-        }
-    }
-
     /** Sends what a rig's last bank holds back onto the base's power, slowly, so it is seen held. */
     private static void backHome(PadFace pad) {
         send(pad, POWER, TransferKind.ENERGY);
@@ -932,7 +913,7 @@ public final class ShowroomMods extends BenchStations.Station {
         }
     }
 
-    private static boolean craftable(Object grid, Item item) {
+    static boolean craftable(Object grid, Item item) {
         return Boolean.TRUE.equals(call(AE2_CRAFTING, call(AE2_GRID, grid, "getCraftingService"), "isCraftable", key(item)));
     }
 
@@ -953,18 +934,5 @@ public final class ShowroomMods extends BenchStations.Station {
         T parsed = property.getValue(value).orElseThrow(
                 () -> new GameTestAssertException("the rig: " + property.getName() + " cannot be " + value));
         return state.setValue(property, parsed);
-    }
-
-    /** A standing sign facing south, four short lines. */
-    private static void sign(GameTestHelper helper, BlockPos at, String... lines) {
-        helper.setBlock(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, 0));
-        if (helper.getBlockEntity(at) instanceof SignBlockEntity sign) {
-            SignText text = new SignText();
-            for (int line = 0; line < lines.length && line < 4; line++) {
-                text = text.setMessage(line, Component.literal(lines[line]));
-            }
-            sign.setText(text, true);
-            sign.setWaxed(true);
-        }
     }
 }

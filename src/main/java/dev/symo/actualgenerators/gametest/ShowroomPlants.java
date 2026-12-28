@@ -1,9 +1,9 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -112,6 +112,7 @@ public final class ShowroomPlants extends BenchStations.Station {
     }
 
     /** Where a player gets all five in view: south of them, above the ring, looking north. */
+    @Override
     public BlockPos viewpoint() {
         return new BlockPos(25, 14, 32);
     }
@@ -158,23 +159,26 @@ public final class ShowroomPlants extends BenchStations.Station {
     /** A plant with a hatch of every kind it takes, a lamp behind the redstone one, and its power. */
     private void plant(GameTestHelper helper, Kind kind, BlockPos corner, UUID showroom) {
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, kind, STOP);
-        MultiblockRigs.buildPlant(helper, corner, kind, STOP, pos -> true);
-        for (MultiblockRigs.PlantDoor door : hatches.doors()) {
+        lamps.put(kind, plant(helper, kind, corner, STOP));
+        if (kind == Kind.REACTING && hatches.fluidIn() != null) {
             // Poured in once, so it goes into the grade that holds a thousand buckets.
-            boolean water = door.kind() == HatchKind.FLUID && door.direction() == HatchDirection.INPUT && kind == Kind.REACTING;
-            helper.setBlock(door.at(), water ? ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get()
-                    : ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get());
-            if (water) {
-                HatchBlockEntity tank = EnergyBalanceTests.at(helper, door.at(), HatchBlockEntity.class);
-                tank.tank().fill(new FluidStack(Fluids.WATER, tank.tank().getCapacity()), IFluidHandler.FluidAction.EXECUTE);
-            }
+            helper.setBlock(hatches.fluidIn(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+            HatchBlockEntity tank = EnergyBalanceTests.at(helper, hatches.fluidIn(), HatchBlockEntity.class);
+            tank.tank().fill(new FluidStack(Fluids.WATER, tank.tank().getCapacity()), IFluidHandler.FluidAction.EXECUTE);
         }
-        BlockPos signal = signalOf(kind, corner);
-        BlockPos lamp = kind == Kind.COLLIDING ? signal.above() : signal.south();
-        lamps.put(kind, ShowroomStations.signal(helper, signal, lamp));
         boolean ring = kind == Kind.COLLIDING;
         ShowroomStations.take(pad(helper, hatches.power().relative(hatches.powerAway()), hatches.powerAway().getOpposite(),
                 ring ? network : showroom, true), ring ? RING_POWER : ShowroomStations.POWER, TransferKind.ENERGY, 0);
+    }
+
+    /** A plant with a hatch of every kind it takes, and a lamp behind the redstone one; hands back the lamp. */
+    static BlockPos plant(GameTestHelper helper, Kind kind, BlockPos corner, int stop) {
+        MultiblockRigs.buildPlant(helper, corner, kind, stop, pos -> true);
+        for (MultiblockRigs.PlantDoor door : MultiblockRigs.PlantHatches.of(corner, kind, stop).doors()) {
+            helper.setBlock(door.at(), ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get());
+        }
+        BlockPos signal = signalOf(kind, corner, stop);
+        return ShowroomStations.signal(helper, signal, kind == Kind.COLLIDING ? signal.above() : signal.south());
     }
 
     /** Over four sources of water in the ground, which never run dry; what the Refinery boils down is theirs. */
@@ -205,12 +209,12 @@ public final class ShowroomPlants extends BenchStations.Station {
     }
 
     /** A block of casing no door is in: the back of the top course, the back of the derrick's floor, the box's front edge. */
-    private static BlockPos signalOf(Kind kind, BlockPos corner) {
-        int side = MultiblockRigs.plantSide(kind, STOP);
+    private static BlockPos signalOf(Kind kind, BlockPos corner, int stop) {
+        int side = MultiblockRigs.plantSide(kind, stop);
         return switch (kind) {
             case DRILLING -> corner.offset(1, 0, side - 1);
-            case COLLIDING -> corner.offset(side / 2 + 1, MultiblockRigs.plantTall(kind, STOP) - 1, 0);
-            default -> corner.offset(side / 2, MultiblockRigs.plantTall(kind, STOP) - 1, side - 1);
+            case COLLIDING -> corner.offset(side / 2 + 1, MultiblockRigs.plantTall(kind, stop) - 1, 0);
+            default -> corner.offset(side / 2, MultiblockRigs.plantTall(kind, stop) - 1, side - 1);
         };
     }
 

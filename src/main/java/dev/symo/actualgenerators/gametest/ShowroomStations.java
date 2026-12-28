@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.gametest;
 
-import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
@@ -26,6 +25,7 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -40,6 +40,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
+import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -49,6 +50,7 @@ import net.minecraft.gametest.framework.GameTestInfo;
 import net.minecraft.gametest.framework.GameTestListener;
 import net.minecraft.gametest.framework.GameTestRunner;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
@@ -61,6 +63,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.material.Fluids;
@@ -76,6 +81,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -83,6 +89,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The showroom's first two stations ({@code bench/Showroom}; the plants are {@link ShowroomPlants}, the machines
@@ -224,11 +231,6 @@ public final class ShowroomStations {
             return helper().getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper().absolutePos(PRODUCT_CHEST), null);
         }
 
-        /** Where a player gets the whole base in view: north of it, a little up. */
-        public BlockPos viewpoint() {
-            return new BlockPos(claim().getX() / 2, 8, -8);
-        }
-
         @Override
         void raise(GameTestHelper helper) {
             ServerLevel level = helper.getLevel();
@@ -262,52 +264,29 @@ public final class ShowroomStations {
         }
 
         private void electricBlastFurnace(GameTestHelper helper) {
-            BlockPos inlet = MultiblockRigs.furnaceInlet(ELECTRIC, STOP);
-            BlockPos outlet = MultiblockRigs.furnaceOutlet(ELECTRIC, STOP);
-            BlockPos power = MultiblockRigs.furnacePower(ELECTRIC, STOP);
-            int side = ElectricBlastFurnaceBlockEntity.side(STOP);
-            BlockPos roof = ELECTRIC.offset(side / 2, ElectricBlastFurnaceBlockEntity.tall(STOP) - 1, side / 2);
-            MultiblockRigs.buildElectricFurnace(helper, ELECTRIC, STOP, ModBlocks.CONSTANTAN_HEATING_COIL.get(), pos -> true);
-            helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
-            helper.setBlock(outlet, ModBlocks.ITEM_OUTPUT_HATCH.get());
-            helper.setBlock(power, ModBlocks.ENERGY_INPUT_HATCH.get());
-            lamps.put("Electric Blast Furnace", signal(helper, roof, roof.above()));
-            take(pad(helper, inlet.west(), Direction.EAST, false), ALUMINIUM_CHARGE, TransferKind.ITEM, KEEP);
-            send(pad(helper, outlet.east(), Direction.WEST, false), PRODUCTS, TransferKind.ITEM);
-            take(pad(helper, power.south(), Direction.NORTH, true), POWER, TransferKind.ENERGY, 0);
+            lamps.put("Electric Blast Furnace", smelter(helper, ELECTRIC, STOP));
+            take(pad(helper, MultiblockRigs.furnaceInlet(ELECTRIC, STOP).west(), Direction.EAST, false), ALUMINIUM_CHARGE,
+                    TransferKind.ITEM, KEEP);
+            send(pad(helper, MultiblockRigs.furnaceOutlet(ELECTRIC, STOP).east(), Direction.WEST, false), PRODUCTS, TransferKind.ITEM);
+            take(pad(helper, MultiblockRigs.furnacePower(ELECTRIC, STOP).south(), Direction.NORTH, true), POWER, TransferKind.ENERGY, 0);
         }
 
         private void annihilationFurnace(GameTestHelper helper) {
             int height = annihilationHeight();
-            int middle = height / 2;
-            BlockPos inlet = ANNIHILATION.offset(0, middle, 1);
-            BlockPos outlet = ANNIHILATION.offset(ANNIHILATION_WIDTH - 1, middle, 1);
-            BlockPos signal = ANNIHILATION.offset(1, middle, ANNIHILATION_WIDTH - 1);
-            MultiblockRigs.buildBox(helper, ANNIHILATION, ModBlocks.ANNIHILATION_FURNACE.get(),
-                    ANNIHILATION_WIDTH, height, ANNIHILATION_WIDTH, pos -> true);
-            helper.setBlock(ANNIHILATION.offset(1, 1, 1), ModBlocks.CORIUM.get());
-            helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
-            helper.setBlock(outlet, ModBlocks.ENERGY_OUTPUT_HATCH.get());
-            lamps.put("Annihilation Furnace", signal(helper, signal, signal.south()));
-            take(pad(helper, inlet.west(), Direction.EAST, false), COBBLE, TransferKind.ITEM, KEEP);
-            send(pad(helper, outlet.east(), Direction.WEST, true), POWER, TransferKind.ENERGY);
+            lamps.put("Annihilation Furnace", annihilation(helper, ANNIHILATION, ANNIHILATION_WIDTH, height));
+            take(pad(helper, annihilationIn(ANNIHILATION, ANNIHILATION_WIDTH, height).west(), Direction.EAST, false), COBBLE,
+                    TransferKind.ITEM, KEEP);
+            send(pad(helper, annihilationOut(ANNIHILATION, ANNIHILATION_WIDTH, height).east(), Direction.WEST, true), POWER,
+                    TransferKind.ENERGY);
         }
 
         private void teslaArray(GameTestHelper helper) {
-            TeslaShape.Layout layout = TeslaShape.layout(TESLA_SIZE);
-            BlockPos power = TESLA_CENTRE.east(edge(layout, 1, 0));
-            BlockPos water = TESLA_CENTRE.west(edge(layout, -1, 0));
-            BlockPos signal = TESLA_CENTRE.south(edge(layout, 0, 1));
-            Set<BlockPos> hatches = Set.of(power, water, signal);
-            MultiblockRigs.buildArray(helper, TESLA_CENTRE, TESLA_SIZE, pos -> !hatches.contains(pos));
-            helper.setBlock(power, ModBlocks.ENERGY_OUTPUT_HATCH.get());
-            // The netherite grade: a seeding's water is more than the plain hatch holds. Poured in
-            // once, as a player pours buckets; seeding is off until the player turns it on.
-            helper.setBlock(water, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
-            HatchBlockEntity tank = EnergyBalanceTests.at(helper, water, HatchBlockEntity.class);
+            ArrayDoors doors = array(helper, TESLA_CENTRE, TESLA_SIZE);
+            // Poured in once, as a player pours buckets; seeding is off until the player turns it on.
+            HatchBlockEntity tank = EnergyBalanceTests.at(helper, doors.water(), HatchBlockEntity.class);
             tank.tank().fill(new FluidStack(Fluids.WATER, tank.tank().getCapacity()), IFluidHandler.FluidAction.EXECUTE);
-            lamps.put("Tesla Array", signal(helper, signal, signal.south()));
-            send(pad(helper, power.east(), Direction.WEST, true), POWER, TransferKind.ENERGY);
+            lamps.put("Tesla Array", doors.lamp());
+            send(pad(helper, doors.power().east(), Direction.WEST, true), POWER, TransferKind.ENERGY);
         }
 
         /** The multiblocks' chests: what the furnaces burn and smelt, and the one that takes every product. */
@@ -372,8 +351,7 @@ public final class ShowroomStations {
             send(chargerPad, PRODUCTS, TransferKind.ITEM);
             supply(helper, CHARGER, CRYSTALS, () -> new ItemStack(ModItems.LEAD_FLUX_CRYSTAL.get()));
 
-            helper.setBlock(SIPHON.east(), Blocks.SPAWNER);
-            machine(helper, SIPHON, ModBlocks.SPAWNER_SIPHON.get(), SpawnerSiphonBlockEntity.class);
+            siphon(helper, SIPHON);
             send(onTop(helper, SIPHON), POWER, TransferKind.ENERGY);
 
             // Its larder: everything within two blocks, no lower than its floor, but the pad on top.
@@ -399,15 +377,7 @@ public final class ShowroomStations {
          * into the injector: the network pays its own way once power flows.
          */
         private void bootstrap(GameTestHelper helper) {
-            machine(helper, HYDROSTATIC, ModBlocks.HYDROSTATIC_GENERATOR.get(), HydrostaticGeneratorBlockEntity.class);
-            for (int y = 1; y <= WATER_ABOVE; y++) {
-                for (Direction side : Direction.Plane.HORIZONTAL) {
-                    helper.setBlock(HYDROSTATIC.above(y).relative(side), Blocks.GLASS);
-                }
-            }
-            for (int y = 1; y <= WATER_ABOVE; y++) {
-                helper.setBlock(HYDROSTATIC.above(y), Blocks.WATER);
-            }
+            hydrostatic(helper, HYDROSTATIC);
             EnergyInjectorBlockEntity injector = machine(helper, INJECTOR, ModBlocks.ENERGY_INJECTOR.get(), EnergyInjectorBlockEntity.class);
             if (LogicPadTests.manager(helper).joinInjector(injector, network) == null) {
                 throw new GameTestAssertException("the rig: the injector could not join " + network);
@@ -426,10 +396,8 @@ public final class ShowroomStations {
 
         /** Takes the machine's place in the room: {@code GameTestHelper.relativePos} mirrors x and z (gametest-traps). */
         private PadFace onTop(GameTestHelper helper, BlockPos at, boolean diamond) {
-            MachineBlockEntity machine = EnergyBalanceTests.at(helper, at, MachineBlockEntity.class);
-            if (machine.itemsForSide(null) != null) {
-                machine.sideConfig().set(TransferKind.ITEM, RelativeSide.TOP, IoMode.BOTH);
-                machine.invalidateCapabilitiesOnSideChange();
+            if (EnergyBalanceTests.at(helper, at, MachineBlockEntity.class).itemsForSide(null) != null) {
+                openTop(helper, at, IoMode.BOTH);
             }
             return pad(helper, at.above(), Direction.DOWN, diamond);
         }
@@ -499,15 +467,8 @@ public final class ShowroomStations {
             }
             lamps.forEach((name, lamp) -> watch.lit(name, helper, lamp, now));
 
-            List<String> away = new ArrayList<>();
-            for (PadFace pad : pads) {
-                if (!pad.inReach()) {
-                    away.add(String.format(Locale.ROOT, "the pad at %s is %.1f from the network's centre, its reach %d",
-                            pad.hostPos().subtract(helper.absolutePos(BlockPos.ZERO)).toShortString(),
-                            Math.sqrt(Vec3.atCenterOf(pad.hostPos()).distanceToSqr(pad.networkCenter())), pad.range()));
-                }
-            }
-            watch.see("every pad of the base in reach", !pads.isEmpty() && away.isEmpty(), now, String.join(", ", away));
+            String away = outOfReach(helper, pads);
+            watch.see("every pad of the base in reach", !pads.isEmpty() && away.isEmpty(), now, away);
 
             IItemHandler products = products();
             for (Item product : List.of(ModItems.STEEL_INGOT.get(), ModOres.BAUXITE.ingot().get(), Items.EXPOSED_COPPER, Items.BOOK)) {
@@ -567,6 +528,7 @@ public final class ShowroomStations {
         }
 
         /** Where a player stands to see it: on the plate's south edge, facing the tap. */
+        @Override
         public BlockPos viewpoint() {
             return capCentre().south(3);
         }
@@ -659,6 +621,135 @@ public final class ShowroomStations {
     static <T> T machine(GameTestHelper helper, BlockPos at, Block block, Class<T> type) {
         helper.setBlock(at, block);
         return EnergyBalanceTests.at(helper, at, type);
+    }
+
+    /** A machine's top face set to let items through, so that a pad on it has something to move. */
+    static void openTop(GameTestHelper helper, BlockPos at, IoMode mode) {
+        MachineBlockEntity machine = EnergyBalanceTests.at(helper, at, MachineBlockEntity.class);
+        machine.sideConfig().set(TransferKind.ITEM, RelativeSide.TOP, mode);
+        machine.invalidateCapabilitiesOnSideChange();
+    }
+
+    /** So many upgrades of a kind in a machine. */
+    static void upgrade(GameTestHelper helper, BlockPos at, UpgradeType type, int count) {
+        Item upgrade = switch (type) {
+            case SPEED -> ModItems.SPEED_UPGRADE.get();
+            case OVERCLOCK -> ModItems.OVERCLOCK_UPGRADE.get();
+            case ENERGY -> ModItems.ENERGY_UPGRADE.get();
+            case STACK -> ModItems.STACK_UPGRADE.get();
+        };
+        EnergyBalanceTests.at(helper, at, MachineBlockEntity.class).upgradeInventory()
+                .insertItem(type.ordinal(), new ItemStack(upgrade, count), false);
+    }
+
+    /** A Hydrostatic Generator under a column of still water in a glass tube. */
+    static void hydrostatic(GameTestHelper helper, BlockPos at) {
+        machine(helper, at, ModBlocks.HYDROSTATIC_GENERATOR.get(), HydrostaticGeneratorBlockEntity.class);
+        for (int y = 1; y <= WATER_ABOVE; y++) {
+            for (Direction side : Direction.Plane.HORIZONTAL) {
+                helper.setBlock(at.above(y).relative(side), Blocks.GLASS);
+            }
+        }
+        for (int y = 1; y <= WATER_ABOVE; y++) {
+            helper.setBlock(at.above(y), Blocks.WATER);
+        }
+    }
+
+    /** A Spawner Siphon with the spawner it holds shut east of it. */
+    static void siphon(GameTestHelper helper, BlockPos at) {
+        helper.setBlock(at.east(), Blocks.SPAWNER);
+        machine(helper, at, ModBlocks.SPAWNER_SIPHON.get(), SpawnerSiphonBlockEntity.class);
+    }
+
+    /** An Electric Blast Furnace with a hatch of every kind it takes and a lamp on its roof; hands back the lamp. */
+    static BlockPos smelter(GameTestHelper helper, BlockPos corner, int stop) {
+        int side = ElectricBlastFurnaceBlockEntity.side(stop);
+        BlockPos roof = corner.offset(side / 2, ElectricBlastFurnaceBlockEntity.tall(stop) - 1, side / 2);
+        MultiblockRigs.buildElectricFurnace(helper, corner, stop, ModBlocks.CONSTANTAN_HEATING_COIL.get(), pos -> true);
+        helper.setBlock(MultiblockRigs.furnaceInlet(corner, stop), ModBlocks.ITEM_INPUT_HATCH.get());
+        helper.setBlock(MultiblockRigs.furnaceOutlet(corner, stop), ModBlocks.ITEM_OUTPUT_HATCH.get());
+        helper.setBlock(MultiblockRigs.furnacePower(corner, stop), ModBlocks.ENERGY_INPUT_HATCH.get());
+        return signal(helper, roof, roof.above());
+    }
+
+    /** An Annihilation Furnace with Corium on its whole floor, a hatch of every kind it takes and a lamp behind it; hands back the lamp. */
+    static BlockPos annihilation(GameTestHelper helper, BlockPos corner, int width, int height) {
+        MultiblockRigs.buildBox(helper, corner, ModBlocks.ANNIHILATION_FURNACE.get(), width, height, width, pos -> true);
+        for (BlockPos at : BlockPos.betweenClosed(corner.offset(1, 1, 1), corner.offset(width - 2, 1, width - 2))) {
+            helper.setBlock(at, ModBlocks.CORIUM.get());
+        }
+        helper.setBlock(annihilationIn(corner, width, height), ModBlocks.ITEM_INPUT_HATCH.get());
+        helper.setBlock(annihilationOut(corner, width, height), ModBlocks.ENERGY_OUTPUT_HATCH.get());
+        BlockPos signal = corner.offset(width / 2, height / 2, width - 1);
+        return signal(helper, signal, signal.south());
+    }
+
+    /** Its item hatch, half way up the west wall. */
+    static BlockPos annihilationIn(BlockPos corner, int width, int height) {
+        return corner.offset(0, height / 2, width / 2);
+    }
+
+    /** Its energy hatch, half way up the east wall. */
+    static BlockPos annihilationOut(BlockPos corner, int width, int height) {
+        return corner.offset(width - 1, height / 2, width / 2);
+    }
+
+    /** Where a Tesla Array gives its power, takes its water, and shows that it works. */
+    record ArrayDoors(BlockPos power, BlockPos water, BlockPos lamp) {
+    }
+
+    /** A Tesla Array with a hatch of every kind it takes; the water's is the netherite grade, since a storm takes more than the plain one holds. */
+    static ArrayDoors array(GameTestHelper helper, BlockPos centre, int size) {
+        TeslaShape.Layout layout = TeslaShape.layout(size);
+        BlockPos power = centre.east(edge(layout, 1, 0));
+        BlockPos water = centre.west(edge(layout, -1, 0));
+        BlockPos signal = centre.south(edge(layout, 0, 1));
+        Set<BlockPos> hatches = Set.of(power, water, signal);
+        MultiblockRigs.buildArray(helper, centre, size, pos -> !hatches.contains(pos));
+        helper.setBlock(power, ModBlocks.ENERGY_OUTPUT_HATCH.get());
+        helper.setBlock(water, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+        return new ArrayDoors(power, water, signal(helper, signal, signal.south()));
+    }
+
+    /** A door: the block behind pushes into the pad, and the pad hands it to the channel's receivers. */
+    static void door(PadFace pad, int channel, TransferKind kind) {
+        PadChannel link = pad.link(channel, kind);
+        link.setRole(false, false);
+        link.setPush(true);
+        if (kind == TransferKind.ENERGY) {
+            link.setDistribution(Distribution.EVEN_SPLIT);
+        }
+    }
+
+    /** A standing sign with four short lines, turned as its block state counts: 0 to be read from the south, 8 from the north. */
+    static void sign(GameTestHelper helper, BlockPos at, int turned, String... lines) {
+        sign(helper.getLevel(), helper.absolutePos(at), turned, lines);
+    }
+
+    /** The same at a place in the world, for the showroom's own ground. */
+    public static void sign(ServerLevel level, BlockPos at, int turned, String... lines) {
+        level.setBlockAndUpdate(at, Blocks.OAK_SIGN.defaultBlockState().setValue(StandingSignBlock.ROTATION, turned));
+        if (level.getBlockEntity(at) instanceof SignBlockEntity sign) {
+            SignText text = new SignText();
+            for (int line = 0; line < lines.length && line < 4; line++) {
+                text = text.setMessage(line, Component.literal(lines[line]));
+            }
+            sign.setText(text, true);
+            sign.setWaxed(true);
+        }
+    }
+
+    /** The pads that do not reach their network, each with how far it is; empty when all of them do. */
+    static String outOfReach(GameTestHelper helper, List<PadFace> pads) {
+        List<String> away = new ArrayList<>();
+        for (PadFace pad : pads) {
+            if (!pad.inReach()) {
+                away.add(String.format(Locale.ROOT, "the pad at %s is %.1f from the network's centre, its reach %d",
+                        pad.hostPos().subtract(helper.absolutePos(BlockPos.ZERO)).toShortString(),
+                        Math.sqrt(Vec3.atCenterOf(pad.hostPos()).distanceToSqr(pad.networkCenter())), pad.range()));
+            }
+        }
+        return String.join(", ", away);
     }
 
     /** A redstone hatch reporting WORKING, and a lamp behind it; hands back the lamp. */
@@ -754,6 +845,16 @@ public final class ShowroomStations {
             since = now;
         }
 
+        /** Whether a check has not held yet, for one that is dear to ask. */
+        boolean waitsFor(String check) {
+            return !seen.containsKey(check);
+        }
+
+        /** What the check of a multiblock's shape and hatches is called. */
+        static String standing(String name) {
+            return name + " formed with a hatch of every kind it takes";
+        }
+
         void see(String check, boolean holds, long now, String why) {
             if (!holds && !why.isEmpty()) {
                 this.why.put(check, why);
@@ -772,7 +873,7 @@ public final class ShowroomStations {
 
         void stands(String name, MultiblockControllerBlockEntity controller, long now) {
             String missing = hatchesMissing(controller);
-            String check = name + " formed with a hatch of every kind it takes";
+            String check = standing(name);
             if (missing != null) {
                 why.put(check, missing);
             }
@@ -814,6 +915,38 @@ public final class ShowroomStations {
     // ------------------------------------------------------------------ the gate
 
     /**
+     * One site of the showroom on the ground round the base: what {@code /showroom go} calls it, what
+     * the log calls it, the station, where its corner goes from the base's, which way a player looks
+     * who goes there, what the news say of it (nothing for a hall: one line speaks for the Factory),
+     * and whether it stands only among the pack's mods.
+     */
+    public record Site(String place, String name, BenchStations.Station station, UnaryOperator<BlockPos> beside, float yaw,
+                       @Nullable String news, boolean amongMods) {
+        static Site hall(ShowroomFactory.Hall hall) {
+            return new Site(hall.place(), "the Factory's " + hall.place() + " hall", hall,
+                    base -> hall.originIn(ShowroomFactory.originBeside(base)), 0, null, hall.amongMods());
+        }
+    }
+
+    /** Every site beside the base and the tap, in the order they are built. The gate and the showroom both walk this list. */
+    public static List<Site> sites(Base base, ShowroomFactory factory) {
+        Vec3i size = base.claim();
+        List<Site> sites = new ArrayList<>(List.of(
+                new Site("plants", "the plants", new ShowroomPlants(base), at -> ShowroomPlants.originBeside(at, size), 180,
+                        "the five plants stand south-east of the base, the Growth Chamber, the Drilling Rig and the Particle"
+                                + " Collider among them", false),
+                new Site("world", "the machines that work an area", new ShowroomWorld(base), ShowroomWorld::originBeside, 0,
+                        "the Block Shifter, the Harvester and the Arc Pylon stand west of the base; the Pump is among the plants", false),
+                new Site("stores", "the stores", new ShowroomStores(base), at -> ShowroomStores.originBeside(at, size), 0,
+                        "the Flux Vault, the Stratum Tank and the Depot stand east of the base", false),
+                new Site("mods", "the other mods' rigs", new ShowroomMods(base), at -> ShowroomMods.originBeside(at, size), 180,
+                        "the other mods' rigs stand south of the base, on its power and stock; a sign at each says what to look at",
+                        true)));
+        factory.halls().forEach(hall -> sites.add(Site.hall(hall)));
+        return sites;
+    }
+
+    /**
      * Builds the base far from every test and the tap on the first chunk east of it that has a
      * heat pocket, and waits until every check of both has held once. Nothing is fed: the test
      * only forces the chunks and looks. Whatever happens, both are taken down at the end.
@@ -823,9 +956,10 @@ public final class ShowroomStations {
     }
 
     /**
-     * The same, at {@code x}, and with the mods area south of the base when {@code withMods}
-     * ({@link ShowroomMods}, {@code -Pcompat} only): its rigs seen running, then the lever pulled
-     * and both AE2 jobs asked for at the terminal, as a player does there first.
+     * The same, at {@code x}, and with the areas that need other mods when {@code withMods}
+     * ({@link ShowroomMods} and the Factory's Workshop, {@code -Pcompat} only): their rigs seen
+     * running, then the lever pulled and both AE2 jobs asked for at the terminal, as a player does
+     * there first. The last thing in both runs is the lever of the Factory's Tesla Array.
      */
     static void prove(GameTestHelper real, int x, boolean withMods) {
         ServerLevel level = real.getLevel();
@@ -833,14 +967,14 @@ public final class ShowroomStations {
         level.setWeatherParameters(6_000, 0, false, false);
         Base base = new Base();
         Tap tap = new Tap(base);
-        ShowroomPlants plants = new ShowroomPlants(base);
-        ShowroomWorld world = new ShowroomWorld(base);
-        ShowroomStores stores = new ShowroomStores(base);
-        ShowroomMods mods = withMods ? new ShowroomMods(base) : null;
+        ShowroomFactory factory = new ShowroomFactory();
+        List<Site> sites = sites(base, factory).stream().filter(site -> withMods || !site.amongMods()).toList();
         int z = BenchStations.FAR_Z;
+        BlockPos baseColumn = new BlockPos(x, 0, z);
         ChunkPos pocket = null;
-        BlockPos storesColumn = ShowroomStores.originBeside(new BlockPos(x, 0, z), base.claim());
-        int firstX = (storesColumn.getX() + stores.claim().getX() + BenchStations.MARGIN * 2) >> 4;
+        int eastEdge = sites.stream().mapToInt(site -> site.beside().apply(baseColumn).getX() + site.station().claim().getX()).max()
+                .orElseThrow();
+        int firstX = (eastEdge + BenchStations.MARGIN * 2) >> 4;
         for (int step = 0; step < 16 && pocket == null; step++) {
             ChunkPos candidate = new ChunkPos(firstX + step, z >> 4);
             if (hasPocket(level, candidate)) {
@@ -852,25 +986,17 @@ public final class ShowroomStations {
             return;
         }
         BlockPos tapColumn = tapOrigin(pocket, 0);
-        Set<ChunkPos> chunks = new LinkedHashSet<>(BenchStations.chunksOver(new BlockPos(x, 0, z), base.claim(), BenchStations.MARGIN));
+        Set<ChunkPos> chunks = new LinkedHashSet<>(BenchStations.chunksOver(baseColumn, base.claim(), BenchStations.MARGIN));
         chunks.addAll(BenchStations.chunksOver(tapColumn, tap.claim(), BenchStations.MARGIN));
-        chunks.addAll(BenchStations.chunksOver(ShowroomPlants.originBeside(new BlockPos(x, 0, z), base.claim()), plants.claim(),
-                BenchStations.MARGIN));
-        chunks.addAll(BenchStations.chunksOver(ShowroomWorld.originBeside(new BlockPos(x, 0, z)), world.claim(), BenchStations.MARGIN));
-        chunks.addAll(BenchStations.chunksOver(storesColumn, stores.claim(), BenchStations.MARGIN));
-        if (mods != null) {
-            chunks.addAll(BenchStations.chunksOver(ShowroomMods.originBeside(new BlockPos(x, 0, z), base.claim()), mods.claim(),
-                    BenchStations.MARGIN));
-        }
+        sites.forEach(site -> chunks.addAll(BenchStations.chunksOver(site.beside().apply(baseColumn), site.station().claim(),
+                BenchStations.MARGIN)));
+        Map<String, BenchStations.Station> stations = new LinkedHashMap<>();
+        stations.put("base", base);
+        stations.put("tap", tap);
+        sites.forEach(site -> stations.put(site.place(), site.station()));
         Runnable end = () -> {
-            if (mods != null) {
-                mods.remove();
-            }
-            stores.remove();
-            world.remove();
-            plants.remove();
-            tap.remove();
-            base.remove();
+            // The last built is the first taken down: the others stand on the networks the first ones made.
+            List.copyOf(stations.values()).reversed().forEach(BenchStations.Station::remove);
             chunks.forEach(chunk -> level.setChunkForced(chunk.x, chunk.z, false));
         };
         real.testInfo.addListener(new GameTestListener() {
@@ -884,8 +1010,7 @@ public final class ShowroomStations {
 
             @Override
             public void testFailed(GameTestInfo test, GameTestRunner runner) {
-                LOGGER.info("[showroom] at the failure: base: {}; tap: {}; plants: {}; world: {}; stores: {}{}", base.did(), tap.did(), plants.did(),
-                        world.did(), stores.did(), mods == null ? "" : "; mods: " + mods.did());
+                stations.forEach((name, station) -> LOGGER.info("[showroom] at the failure: {}: {}", name, station.did()));
                 end.run();
             }
 
@@ -903,37 +1028,31 @@ public final class ShowroomStations {
                     }
                 })
                 .thenExecute(() -> {
+                    long started = System.nanoTime();
                     base.build(level, BenchStations.groundOrigin(level, x, z));
                     tap.build(level, BenchStations.groundOrigin(level, tapColumn.getX(), tapColumn.getZ()));
                     BlockPos baseOrigin = base.origin();
                     if (baseOrigin == null) {
                         throw new GameTestAssertException("showroom: the base stands nowhere");
                     }
-                    plants.build(level, ShowroomPlants.originBeside(baseOrigin, base.claim()));
-                    world.build(level, ShowroomWorld.originBeside(baseOrigin));
-                    stores.build(level, ShowroomStores.originBeside(baseOrigin, base.claim()));
-                    if (mods != null) {
-                        mods.build(level, ShowroomMods.originBeside(baseOrigin, base.claim()));
-                    }
+                    sites.forEach(site -> site.station().build(level, site.beside().apply(baseOrigin)));
+                    LOGGER.info("[showroom] {} stations laid in {} ms", stations.size(), (System.nanoTime() - started) / 1_000_000);
                 });
+        ShowroomMods mods = sites.stream().map(Site::station).filter(ShowroomMods.class::isInstance).map(ShowroomMods.class::cast)
+                .findFirst().orElse(null);
         if (mods != null) {
-            sequence = sequence.thenIdle(5).thenWaitUntil(mods::assertThePadsSentFirst).thenExecute(mods::finish);
+            sequence = sequence.thenIdle(5).thenWaitUntil(mods::assertThePadsSentFirst);
         }
-        sequence = sequence.thenWaitUntil(() -> {
-            String baseWrong = base.wrong();
-            String tapWrong = tap.wrong();
-            String plantsWrong = plants.wrong();
-            String worldWrong = world.wrong();
-            String storesWrong = stores.wrong();
-            String modsWrong = mods == null ? null : mods.wrong();
-            if (baseWrong != null || tapWrong != null || plantsWrong != null || worldWrong != null || storesWrong != null
-                    || modsWrong != null) {
-                throw new GameTestAssertException("showroom: base: " + (baseWrong == null ? "all seen" : baseWrong)
-                        + " / tap: " + (tapWrong == null ? "all seen" : tapWrong)
-                        + " / plants: " + (plantsWrong == null ? "all seen" : plantsWrong)
-                        + " / world: " + (worldWrong == null ? "all seen" : worldWrong)
-                        + " / stores: " + (storesWrong == null ? "all seen" : storesWrong)
-                        + (mods == null ? "" : " / mods: " + (modsWrong == null ? "all seen" : modsWrong)));
+        sequence = sequence.thenExecute(() -> sites.forEach(site -> site.station().finish())).thenWaitUntil(() -> {
+            List<String> wrong = new ArrayList<>();
+            stations.forEach((name, station) -> {
+                String missing = station.wrong();
+                if (missing != null) {
+                    wrong.add(name + ": " + missing);
+                }
+            });
+            if (!wrong.isEmpty()) {
+                throw new GameTestAssertException("showroom: " + String.join(" / ", wrong));
             }
         });
         if (mods != null) {
@@ -946,15 +1065,11 @@ public final class ShowroomStations {
                     .thenWaitUntil(mods::assertJobsDone)
                     .thenExecute(mods::assertJobsDelivered);
         }
-        sequence.thenExecute(() -> {
-                    LOGGER.info("[showroom] base: {}", base.did());
-                    LOGGER.info("[showroom] tap: {}", tap.did());
-                    LOGGER.info("[showroom] plants: {}", plants.did());
-                    LOGGER.info("[showroom] world: {}", world.did());
-                    LOGGER.info("[showroom] stores: {}", stores.did());
-                    if (mods != null) {
-                        LOGGER.info("[showroom] mods: {}", mods.did());
-                    }
+        sequence.thenExecute(() -> factory.power().assertItKeepsUp())
+                .thenExecute(() -> factory.power().pullTheLever())
+                .thenWaitUntil(() -> factory.power().assertTheArrayRuns())
+                .thenExecute(() -> {
+                    stations.forEach((name, station) -> LOGGER.info("[showroom] {}: {}", name, station.did()));
                     end.run();
                 })
                 .thenSucceed();
@@ -963,14 +1078,20 @@ public final class ShowroomStations {
     /**
      * Nothing of ours feeds the showroom: the bench's upkeep runs a station's {@code tick}, and
      * {@code begin} and {@code opened} are where a station primes and stocks; neither station
-     * of the showroom may declare one.
+     * of the showroom may declare one, nor a class it is built on.
      */
     static void assertNothingIsFedByCode() {
-        for (Class<?> station : List.of(Base.class, Tap.class, ShowroomPlants.class, ShowroomWorld.class, ShowroomStores.class,
-                ShowroomMods.class)) {
-            for (Method method : station.getDeclaredMethods()) {
+        Base base = new Base();
+        Set<Class<?>> kinds = new LinkedHashSet<>(List.of(Base.class, Tap.class));
+        sites(base, new ShowroomFactory()).forEach(site -> {
+            for (Class<?> kind = site.station().getClass(); kind != BenchStations.Station.class; kind = kind.getSuperclass()) {
+                kinds.add(kind);
+            }
+        });
+        for (Class<?> kind : kinds) {
+            for (Method method : kind.getDeclaredMethods()) {
                 if (List.of("tick", "begin", "opened").contains(method.getName())) {
-                    throw new GameTestAssertException(station.getSimpleName() + " declares " + method.getName()
+                    throw new GameTestAssertException(kind.getSimpleName() + " declares " + method.getName()
                             + ": a showroom station is built and then left to run as a player's base runs");
                 }
             }

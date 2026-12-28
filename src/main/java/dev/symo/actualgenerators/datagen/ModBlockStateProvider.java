@@ -641,7 +641,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
         model.element()
                 .from(2, 2, 0)
                 .to(14, 14, 2)
-                .allFaces((direction, face) -> face.texture("#pad"))
+                .allFaces((direction, face) -> {
+                    face.texture("#pad");
+                    if (direction == Direction.NORTH) {
+                        face.cullface(direction); // Its back, against the block it is on.
+                    }
+                })
                 .end();
         for (int part = 0; part < PadLook.PARTS; part++) {
             String texture = PadLook.texture(part);
@@ -718,8 +723,14 @@ public class ModBlockStateProvider extends BlockStateProvider {
                     int left = side == Direction.NORTH || side == Direction.SOUTH ? 8 - x : 8 - z;
                     face.uvs(left, 16 - part.high(), 16 - left, 16 - part.low());
                 }
-                if (side == Direction.DOWN && part.low() + lift == 0) {
-                    face.cullface(Direction.DOWN);
+                int out = switch (side) {
+                    case DOWN -> 16 - part.low() - lift;
+                    case UP -> part.high() + lift;
+                    case NORTH, SOUTH -> 8 + z;
+                    case WEST, EAST -> 8 + x;
+                };
+                if (out == 16) {
+                    face.cullface(side); // It ends where its block does: a block there hides it.
                 }
                 face.end();
             }

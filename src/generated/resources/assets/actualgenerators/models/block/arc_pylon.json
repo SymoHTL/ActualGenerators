@@ -8,18 +8,22 @@
           "texture": "#bottom"
         },
         "east": {
+          "cullface": "east",
           "texture": "#side"
         },
         "north": {
+          "cullface": "north",
           "texture": "#front"
         },
         "south": {
+          "cullface": "south",
           "texture": "#side"
         },
         "up": {
           "texture": "#foot"
         },
         "west": {
+          "cullface": "west",
           "texture": "#side"
         }
       },
