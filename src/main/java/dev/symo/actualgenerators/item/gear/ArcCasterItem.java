@@ -42,6 +42,7 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -102,14 +103,14 @@ public class ArcCasterItem extends ArcToolItem {
                 player.getBoundingBox().expandTowards(end.subtract(eye)).inflate(1.0), target -> canBeHit(player, target));
 
         List<Vector3f> points = new ArrayList<>();
-        points.add(muzzle(player, hand, eye, look).toVector3f());
+        points.add(nearTheHand(player, inTheLeftArm(player, hand), eye, look).toVector3f());
         points.add((hit == null ? end : middle(hit.getEntity())).toVector3f());
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS,
                 0.4F, 1.6F + level.random.nextFloat() * 0.3F);
         if (hit != null) {
             jump(level, player, caster, hit.getEntity(), grade, on, points);
         }
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new ArcPayload(List.of(points)));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, thrown(player, hand, points));
     }
 
     /** Hits the first one, and goes on to the nearest monster in sight from there, weaker every time. */
@@ -199,11 +200,22 @@ public class ArcCasterItem extends ArcToolItem {
         return reach;
     }
 
-    /** Where the arc is seen to leave the barrel: before the hand that holds it. */
-    private static Vec3 muzzle(ServerPlayer player, InteractionHand hand, Vec3 eye, Vec3 look) {
-        boolean right = (player.getMainArm() == HumanoidArm.RIGHT) == (hand == InteractionHand.MAIN_HAND);
-        Vec3 aside = Vec3.directionFromRotation(0, player.getYRot() + (right ? 90 : -90));
-        return eye.add(look.scale(1.1)).add(aside.scale(0.35)).add(0, -0.25, 0);
+    /** What everybody who sees the shooter is told of a shot: where the arc went, and whose barrel it left. */
+    public static ArcPayload thrown(Player player, InteractionHand hand, List<Vector3f> points) {
+        return new ArcPayload(List.of(points), Optional.of(new ArcPayload.Barrel(player.getId(), inTheLeftArm(player, hand))));
+    }
+
+    private static boolean inTheLeftArm(Player player, InteractionHand hand) {
+        return (player.getMainArm() == HumanoidArm.LEFT) == (hand == InteractionHand.MAIN_HAND);
+    }
+
+    /**
+     * About where the hand is that holds it, for whoever does not see it drawn (the hidden hand of F1, a shooter out of sight). Everybody else
+     * sees the arc leave the barrel itself, and only their own client knows where that is ({@link CasterMuzzle}).
+     */
+    private static Vec3 nearTheHand(ServerPlayer player, boolean left, Vec3 eye, Vec3 look) {
+        Vec3 aside = Vec3.directionFromRotation(0, player.getYRot() + (left ? -90 : 90));
+        return eye.add(look.scale(0.6)).add(aside.scale(0.3)).add(0, -0.25, 0);
     }
 
     /** It shoots; a blow with it is a blow with the hand. */

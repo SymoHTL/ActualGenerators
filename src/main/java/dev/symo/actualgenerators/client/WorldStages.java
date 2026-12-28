@@ -29,7 +29,10 @@ public final class WorldStages {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         RenderLevelStageEvent.Stage stage = event.getStage();
-        if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+        if (stage == RenderLevelStageEvent.Stage.AFTER_SKY) {
+            CasterMuzzles.worldBegins();
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            CasterMuzzles.entitiesAreDrawn();
             beforeTheGlass(event);
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             throughWalls(event);
