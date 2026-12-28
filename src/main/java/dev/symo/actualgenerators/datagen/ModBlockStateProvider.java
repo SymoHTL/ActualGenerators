@@ -619,7 +619,17 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 .element()
                 .from(2, 2, 7)
                 .to(14, 14, 9)
-                .allFaces((direction, face) -> face.texture("#pad"))
+                // Its narrow sides read the plate's rim, as a placed pad's do. The game's own choice for a plate in the middle
+                // of the block is the rows 7 and 8, straight through the ring.
+                .allFaces((direction, face) -> {
+                    face.texture("#pad");
+                    switch (direction.getAxis()) {
+                        case X -> face.uvs(0, 2, 2, 14);
+                        case Y -> face.uvs(2, 0, 14, 2);
+                        case Z -> {
+                        }
+                    }
+                })
                 .end()
                 .transforms()
                 .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.85f).end()

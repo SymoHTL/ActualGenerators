@@ -24,7 +24,7 @@ from functools import lru_cache
 from PIL import Image, ImageDraw, ImageFont
 
 from generate_item_mockups import (CASING, COPPER, Canvas, FLUX, GOLD, LEAD_GEM, LEAD_METAL, LITHIUM_GEM,
-                                   LITHIUM_METAL, NICKEL, NICKEL_GEM, STEEL, flux_crystal_art)
+                                   LITHIUM_METAL, NICKEL, NICKEL_GEM, STEEL)
 from generate_new_machine_candidates import (CANDIDATES, INK, KEY, MUTED, PANEL, RAMPS, front, marked, pixels,
                                              shaded, texture)
 from generate_ore_textures import palette
@@ -97,6 +97,53 @@ def counts(blocks, edge):
 
 
 # ---------------------------------------------------------------- the blocks that stand inside
+
+def flux_crystal_art(gem, metal):
+    """The Flux Crystal as it was when this sheet was made: a cut gem in a cup of its metal."""
+    c = Canvas()
+    body = (
+        (7, 2, 8, 2),
+        (6, 3, 9, 3),
+        (5, 4, 10, 5),
+        (4, 6, 11, 9),
+        (5, 10, 10, 11),
+        (6, 12, 9, 12),
+        (7, 13, 8, 13),
+    )
+    for x0, y0, x1, y1 in body:
+        c.rect(x0, y0, x1, y1, gem[2])
+
+    # Facets: a lit left shoulder, a shadowed right one, and a highlight down the middle.
+    c.rect(6, 4, 7, 5, gem[3])
+    c.rect(5, 6, 6, 9, gem[3])
+    c.rect(9, 6, 10, 9, gem[1])
+    c.rect(8, 10, 9, 11, gem[1])
+    c.vline(7, 3, 12, gem[4])
+    c.dot(8, 4, gem[4])
+    c.dot(8, 9, gem[4])
+
+    # Girdle, so the silhouette does not bleed into a bright inventory background.
+    c.hline(7, 8, 13, gem[0])
+    c.dot(4, 6, gem[0])
+    c.dot(4, 9, gem[0])
+    c.dot(11, 6, gem[0])
+    c.dot(11, 9, gem[0])
+
+    # The cup: the gem's lower three rows in the metal, lit from the top left like the gem, and
+    # the two ends of the girdle above it turned into the cup's rim.
+    c.rect(5, 10, 10, 11, metal[2])
+    c.rect(6, 12, 9, 12, metal[1])
+    c.rect(7, 13, 8, 13, metal[0])
+    c.rect(5, 10, 6, 10, metal[4])
+    c.rect(7, 10, 8, 10, metal[3])
+    c.dot(10, 10, metal[1])
+    c.dot(5, 11, metal[3])
+    c.dot(10, 11, metal[0])
+    c.dot(9, 11, metal[1])
+    c.dot(4, 9, metal[1])
+    c.dot(11, 9, metal[0])
+    return c
+
 
 def cased_gem(gem, metal):
     """Look 2: a glass cube in a frame of its metal, the crystal in the middle of it."""

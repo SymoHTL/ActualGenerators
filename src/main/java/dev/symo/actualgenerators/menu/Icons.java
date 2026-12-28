@@ -507,6 +507,22 @@ public final class Icons {
             "...##........",
             ".............");
 
+    /** The Booster, as on its item; the bolt is energy's sign. */
+    public static final Icon ROCKET = new Icon("a rocket",
+            "......#......",
+            ".....###.....",
+            "....#####....",
+            "....#...#....",
+            "....#...#....",
+            "....#####....",
+            "....#####....",
+            "..#.#####.#..",
+            ".##.#####.##.",
+            ".##.#####.##.",
+            ".#..+++++..#.",
+            ".....+++.....",
+            "......+......");
+
     /** A box round a block: the area a machine works. */
     public static final Icon AREA = new Icon("a box round a block",
             "+++.+++++.+++",

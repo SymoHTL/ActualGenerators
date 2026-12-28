@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -513,6 +514,14 @@ public final class PadLookTests {
         String texture = model.getAsJsonObject("textures").get("pad").getAsString();
         if (!(ActualGenerators.MODID + ":block/logic_pad").equals(texture)) {
             wrong.add("the item's plate wears " + texture);
+        }
+        // The sides of the plate, two pixels wide, show the plate's rim and nothing of the ring.
+        JsonObject faces = model.getAsJsonArray("elements").get(0).getAsJsonObject().getAsJsonObject("faces");
+        for (Direction side : List.of(Direction.UP, Direction.DOWN, Direction.EAST, Direction.WEST)) {
+            JsonArray uv = faces.getAsJsonObject(side.getSerializedName()).getAsJsonArray("uv");
+            if (uv == null || uv.get(2).getAsInt() > 2 && uv.get(3).getAsInt() > 2) {
+                wrong.add("the " + side.getSerializedName() + " side of the item reads the ring: " + uv);
+            }
         }
         String parent = json("models/item/logic_pad.json").get("parent").getAsString();
         if (!(ActualGenerators.MODID + ":block/logic_pad_item").equals(parent)) {

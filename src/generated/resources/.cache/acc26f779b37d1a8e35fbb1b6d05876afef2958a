@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-28T00:52:42.86027	Item Models: actualgenerators
+// 1.21.1	2026-12-28T15:51:54.5675326	Item Models: actualgenerators
 1c4981e8825337f1702227a710b71f4824419082 assets/actualgenerators/models/item/aluminum_dust.json
 d253e6e1100200054119dccd6ae1f7eae6b80d3e assets/actualgenerators/models/item/aluminum_ingot.json
 8b4572aaabb8519da3268bc88f4863ad51154a24 assets/actualgenerators/models/item/arc_boots.json
@@ -51,7 +51,7 @@ c896df64abc8004cfa117333552f204d1cb6c201 assets/actualgenerators/models/item/flu
 6df52bacf60967e70d96f5c5c89f117e0787570a assets/actualgenerators/models/item/focus_module.json
 ab6d3e0dcb206ac4616a61f53798747a4423dea5 assets/actualgenerators/models/item/gold_dust.json
 e5c0300567dc446ff55be8061107ea8d4e5b3115 assets/actualgenerators/models/item/gold_tier_upgrade.json
-4526d52995a72ef6934a8828bef6bdec76c63373 assets/actualgenerators/models/item/hammer.json
+c58a441c50f3ddedf3489cfe81c35a879d2ce061 assets/actualgenerators/models/item/hammer.json
 56e7ff13cb75c98965063b7620b85d4de75db968 assets/actualgenerators/models/item/induction_module.json
 852b2490177082181dc02c7113ca10962a26a5ca assets/actualgenerators/models/item/iron_dust.json
 3ea9c68cc0670c59b9c3b25c256a862b2b95a4a3 assets/actualgenerators/models/item/iron_tier_upgrade.json
@@ -91,7 +91,7 @@ e170d2994c3f8b24cb113717ddd6ebacef9cade7 assets/actualgenerators/models/item/sil
 51767123e67d56f3da06e4ddcb1c2cb8c0ec1d03 assets/actualgenerators/models/item/steel_ingot.json
 8107bbacbcb4b51cd0c65a2e3bde74c278f5bdd5 assets/actualgenerators/models/item/stun_module.json
 8349865cb3a0b89a5431ee9b0063d2d2f961786c assets/actualgenerators/models/item/thermal_brine_bucket.json
-86077f18b4c77bf67957b53e2e47d9981f76f286 assets/actualgenerators/models/item/thermal_probe.json
+1a5a5f6af3c91999cd845b2710be5640df1d2dd8 assets/actualgenerators/models/item/thermal_probe.json
 ba2371a72234f5bfd256488fe24fad3408282eae assets/actualgenerators/models/item/thermal_sludge_bucket.json
 4bbefab62df16f0c200fcaa8573df984693ffa8d assets/actualgenerators/models/item/tungsten_dust.json
 b70d16749fd55b665004d46cc0f4a58ca9e2cd50 assets/actualgenerators/models/item/tungsten_ingot.json
