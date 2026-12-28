@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -74,15 +75,14 @@ public final class PadLookTests {
     private static final BlockPos FAR = new BlockPos(4, 1, 1);
     private static final BlockPos FAR_PAD = new BlockPos(4, 1, 2);
     private static final List<BlockPos> PADS = List.of(SOURCE_PAD, NEAR_PAD, FAR_PAD);
-    /** As far past the near pad as the first one is before it: a pad joining between them moves no centre. */
-    private static final BlockPos BEYOND = new BlockPos(3, 1, 1);
-    private static final BlockPos BEYOND_PAD = new BlockPos(3, 1, 2);
     private static final String ASSETS = "assets/" + ActualGenerators.MODID + "/";
 
     private PadLookTests() {
     }
 
     /**
+     * Every change to what a pad does, by its own window, by another pad's, by a label, a card or
+     * a pad joining: the pad looks as it is set, and its clients were told.
      */
     @GameTest(template = PLATFORM)
     public static void whatAPadDoesIsToldToItsClientsAfterEveryChange(GameTestHelper helper) {
@@ -103,7 +103,6 @@ public final class PadLookTests {
         int channel = menu.activeChannel();
         TransferKind kind = menu.activeKind();
         int bit = 1 << channel;
-        int carry = LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal();
         PadChannel link = source.link(channel, kind);
         look(wrong, helper, "a fresh pad on a network", source, 0, 0, Corners.NONE);
 
@@ -134,17 +133,6 @@ public final class PadLookTests {
         menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
         look(wrong, helper, "running again", source, bit, bit, Corners.DARK);
 
-        // What the channel carries is the network's, switched from ANOTHER pad's window.
-        LogicPadMenu other = window(helper, owner, NEAR_PAD);
-        helper.assertTrue(other.activeChannel() == channel && other.activeKind() == kind,
-                "the rig: the second pad's window opens on the first one's channel and kind");
-        other.clickMenuButton(owner, carry);
-        helper.assertTrue(!manager.channelCarries(network, channel, kind), "the rig: the carry box switched the kind off");
-        look(wrong, helper, "the channel's kind switched off in another pad's window", source, 0, 0, Corners.NONE);
-        other.clickMenuButton(owner, carry);
-        helper.assertTrue(manager.channelCarries(network, channel, kind), "the rig: the carry box switched the kind on again");
-        look(wrong, helper, "the channel's kind switched on again in another pad's window", source, bit, bit, Corners.DARK);
-
         // A second channel, and Push, which is sending as much as Out is.
         int second = channel == 5 ? 6 : 5;
         menu = window(helper, owner, SOURCE_PAD);
@@ -172,15 +160,8 @@ public final class PadLookTests {
         Corners farAsks = asks(far.link(channel, kind).redstoneMode(PadAction.IN));
         look(wrong, helper, "In on a pad on no network", far, 0, bit, farAsks);
 
-        // A pad that joins brings a channel nobody uses its kind, and with it every pad its job there.
-        other = window(helper, owner, NEAR_PAD);
-        other.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + channel);
-        other.clickMenuButton(owner, carry);
-        helper.assertTrue(!manager.channelCarries(network, channel, kind), "the rig: the kind is off before the third pad joins");
-        look(wrong, helper, "the kind switched off under two labelled pads", source, 1 << second, 0, Corners.NONE);
         manager.join(far, network);
-        helper.assertTrue(manager.channelCarries(network, channel, kind), "the rig: the joining pad brought its kind");
-        look(wrong, helper, "a pad joined and brought the channel its kind", source, bit | 1 << second, 0, Corners.DARK);
+        look(wrong, helper, "a pad joined beside it", source, bit | 1 << second, 0, Corners.DARK);
         look(wrong, helper, "the pad that joined", far, 0, bit, farAsks);
 
         // Leaving: the pad keeps its settings and looks like what it would do.
@@ -203,57 +184,6 @@ public final class PadLookTests {
 
         if (!wrong.isEmpty()) {
             helper.fail(wrong.size() + " wrong of what a pad shows and what its clients were told: " + String.join("; ", wrong));
-        }
-        helper.succeed();
-    }
-
-    /**
-     * A pad that joins brings a channel nobody uses its kind, and a pad already there does
-     * something it did not do a moment ago, though nobody touched it. The pad that joins stands
-     * midway between the two already on the network, so the network's centre stays where it is
-     * and nothing else about the join sends the others to their clients.
-     */
-    @GameTest(template = PLATFORM)
-    public static void aPadThatJoinsAndBringsAKindTellsThePadsAlreadyThere(GameTestHelper helper) {
-        barrel(helper, SOURCE);
-        barrel(helper, NEAR);
-        barrel(helper, BEYOND);
-        LinkNetworkManager manager = manager(helper);
-        ServerPlayer owner = testPlayer(helper, "look_joins");
-        UUID network = manager.create("Joins", helper.getLevel().dimension(), owner);
-        PadFace first = face(helper, SOURCE_PAD);
-        PadFace middle = face(helper, NEAR_PAD);
-        PadFace last = face(helper, BEYOND_PAD);
-        manager.join(first, network);
-        manager.join(last, network);
-        Vec3 centre = first.networkCenter();
-
-        List<String> wrong = new ArrayList<>();
-        List<PadFace> all = List.of(first, middle, last);
-        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
-        int channel = menu.activeChannel();
-        TransferKind kind = menu.activeKind();
-        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
-        mode(menu, owner, first.link(channel, kind), PadAction.OUT, RedstoneMode.ALWAYS);
-        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal());
-        helper.assertTrue(!manager.channelCarries(network, channel, kind), "the rig: the channel carries nothing before the join");
-        looks(wrong, "Out set on a channel that carries nothing", first, new PadLook(0, 0, Corners.NONE), all);
-
-        LogicPadMenu apart = window(helper, owner, NEAR_PAD);
-        helper.assertTrue(apart.activeChannel() == channel && apart.activeKind() == kind,
-                "the rig: the joining pad's window opens on the first one's channel and kind");
-        apart.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-        mode(apart, owner, middle.link(channel, kind), PadAction.IN, RedstoneMode.ALWAYS);
-        manager.join(middle, network);
-        helper.assertTrue(manager.channelCarries(network, channel, kind), "the rig: the joining pad brought its kind");
-        helper.assertTrue(centre.equals(first.networkCenter()),
-                "the rig: the join left the network's centre where it was, at " + centre + ", not " + first.networkCenter());
-        looks(wrong, "a pad joined and brought the channel its kind", first, new PadLook(1 << channel, 0, Corners.NONE), all);
-        looks(wrong, "the pad that joined", middle, new PadLook(0, 1 << channel, Corners.NONE), all);
-
-        owner.containerMenu = owner.inventoryMenu;
-        if (!wrong.isEmpty()) {
-            helper.fail(wrong.size() + " wrong of what the pads show after one joined: " + String.join("; ", wrong));
         }
         helper.succeed();
     }
@@ -584,6 +514,14 @@ public final class PadLookTests {
         String texture = model.getAsJsonObject("textures").get("pad").getAsString();
         if (!(ActualGenerators.MODID + ":block/logic_pad").equals(texture)) {
             wrong.add("the item's plate wears " + texture);
+        }
+        // The sides of the plate, two pixels wide, show the plate's rim and nothing of the ring.
+        JsonObject faces = model.getAsJsonArray("elements").get(0).getAsJsonObject().getAsJsonObject("faces");
+        for (Direction side : List.of(Direction.UP, Direction.DOWN, Direction.EAST, Direction.WEST)) {
+            JsonArray uv = faces.getAsJsonObject(side.getSerializedName()).getAsJsonArray("uv");
+            if (uv == null || uv.get(2).getAsInt() > 2 && uv.get(3).getAsInt() > 2) {
+                wrong.add("the " + side.getSerializedName() + " side of the item reads the ring: " + uv);
+            }
         }
         String parent = json("models/item/logic_pad.json").get("parent").getAsString();
         if (!(ActualGenerators.MODID + ":block/logic_pad_item").equals(parent)) {

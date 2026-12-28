@@ -19,7 +19,8 @@ public final class ModSoundProvider extends SoundDefinitionsProvider {
     public void registerSounds() {
         for (DeferredHolder<SoundEvent, ? extends SoundEvent> sound : ModSounds.SOUND_EVENTS.getEntries()) {
             ResourceLocation id = sound.getId();
-            add(id, definition().subtitle(ModSounds.subtitle(id)).with(sound(id.withPath(ModSounds.file(id)))));
+            add(id, definition().subtitle(ModSounds.subtitle(id))
+                    .with(sound(id.withPath(ModSounds.file(id))).attenuationDistance(ModSounds.reach(sound.get()))));
         }
     }
 }

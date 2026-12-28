@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.gametest.ForeignInventories.Flasks;
 import dev.symo.actualgenerators.gametest.ForeignInventories.Tanks;
 import dev.symo.actualgenerators.logistics.FilterContents.Entry;
 import dev.symo.actualgenerators.logistics.FilterTerms;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PatternParts;
@@ -66,7 +67,7 @@ public final class FilterMoveTests {
                 .thenExecute(() -> {
                     topTier(helper, SOURCE_PAD);
                     send(helper, TransferKind.ITEM);
-                    items(helper, SOURCE_PAD).setKeep(10);
+                    items(helper, SOURCE_PAD).setKeep(PadAction.OUT, 10);
                     filter(helper, SOURCE_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withTerms(FilterTerms.NONE.withKeep(45)), Entry.ofItem(GOLD));
                 })
                 .thenIdle(100)
@@ -87,7 +88,7 @@ public final class FilterMoveTests {
                 .thenExecute(() -> {
                     topTier(helper, SOURCE_PAD);
                     send(helper, TransferKind.ITEM);
-                    items(helper, NEAR_PAD).setKeep(30);
+                    items(helper, NEAR_PAD).setKeep(PadAction.IN, 30);
                     filter(helper, NEAR_PAD, TransferKind.ITEM, Entry.ofItem(IRON).withTerms(FilterTerms.NONE.withKeep(8)),
                             Entry.ofItem(GOLD).withTerms(FilterTerms.NONE.withKeep(64)), Entry.ofItem(DIRT));
                 })
@@ -355,7 +356,7 @@ public final class FilterMoveTests {
                 .thenSucceed();
     }
 
-    /** The redstone tab's stock counts only the slots an entry names. */
+    /** The redstone tab's stock counts only the slots an entry names, and is full at the number of its sending side. */
     @GameTest(template = PLATFORM)
     public static void aStockReadingCountsTheSlotsAnEntryNames(GameTestHelper helper) {
         behindAPad(helper, NEAR, new DeepSlots(3, 1_000, false).with(0, IRON, 500).with(2, IRON, 1_000));
@@ -363,7 +364,8 @@ public final class FilterMoveTests {
         send(helper, TransferKind.ITEM);
         PadChannel link = face(helper, NEAR_PAD).link(ITEMS, TransferKind.REDSTONE);
         link.setSignalSource(SignalSource.STOCK);
-        link.setKeep(1_000);
+        link.setKeep(PadAction.IN, 3_000);
+        link.setKeep(PadAction.OUT, 1_000);
         PadFace pad = face(helper, NEAR_PAD);
         filter(helper, NEAR_PAD, TransferKind.REDSTONE, Entry.ofItem(IRON));
         helper.assertValueEqual(pad.readSignal(ITEMS), 15, "1.500 iron of 1.000");

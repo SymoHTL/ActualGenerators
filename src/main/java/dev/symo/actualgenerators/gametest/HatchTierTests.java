@@ -9,6 +9,8 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
+import dev.symo.actualgenerators.menu.HatchMenu;
+import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.core.BlockPos;
@@ -49,6 +51,33 @@ public class HatchTierTests {
     private static final BlockPos CORNER = new BlockPos(1, 1, 1);
     /** The middle of the east wall of a 3x7x3 box. */
     private static final BlockPos WALL = CORNER.offset(2, 3, 1);
+
+    /**
+     * An item hatch's window with every number of slots the config allows: no slot under another, under a button of the
+     * bottom row or over the glass. Six columns, which only a config makes, once stood in the button for the sides.
+     */
+    @GameTest(template = "empty")
+    public static void noSlotOfAHatchStandsInAnotherThing(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int slots = 1; slots <= ServerConfig.MOST_HATCH_SLOTS; slots++) {
+            List<MachineLayout.Box> there = new ArrayList<>(List.of(MachineLayout.CONFIG_BUTTON, HatchMenu.FILTER_SLOT,
+                    MachineLayout.readoutLine(0, MachineLayout.BESIDE_SLOTS_Y[0], HatchMenu.FILTER_SLOT.x())));
+            for (int slot = 0; slot < slots; slot++) {
+                MachineLayout.Box frame = HatchMenu.slotFrame(slots, slot);
+                for (MachineLayout.Box other : there) {
+                    if (frame.overlaps(other)) {
+                        wrong.add(slots + " slots: " + frame.name() + " meets the " + other.name());
+                    }
+                }
+                if (!MachineLayout.CONTENT.holds(frame)) {
+                    wrong.add(slots + " slots: " + frame.name() + " is not on the glass");
+                }
+                there.add(frame);
+            }
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join(", ", wrong.subList(0, Math.min(5, wrong.size()))));
+        helper.succeed();
+    }
 
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aGradedEnergyHatchLendsTheBufferAndTheBufferKeepsItsChargeWhenItGoes(GameTestHelper helper) {

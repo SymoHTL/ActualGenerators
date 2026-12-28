@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
@@ -35,12 +36,6 @@ public class CrystalChargerMenu extends InOutMachineMenu<CrystalChargerBlockEnti
     }
 
     @Override
-    public boolean hasRamp() {
-        // It transfers rather than converts, so there is no speed to ramp.
-        return false;
-    }
-
-    @Override
     public boolean hasModeButton() {
         return true;
     }
@@ -52,6 +47,11 @@ public class CrystalChargerMenu extends InOutMachineMenu<CrystalChargerBlockEnti
             return true;
         }
         return super.clickMenuButton(player, id);
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_INPUT ? isDischarging() ? "empty" : "full" : super.haltWord(why);
     }
 
     @Override

@@ -10,18 +10,21 @@ import net.minecraft.world.inventory.Slot;
 
 import java.util.List;
 
-/**
- * A hatch's window: the machine window as the menu lays it out, plus one thing of its own -- the
- * controller's name on the first line is a link, and a click on it opens the controller's window.
- */
+/** A hatch's window: the machine window as the menu lays it out, with the {@link ControllerTab} beside it. */
 public class HatchScreen extends MachineScreen<HatchMenu> {
     public HatchScreen(HatchMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
 
     @Override
-    protected void renderMachineExtras(GuiGraphics graphics) {
-        super.renderMachineExtras(graphics);
+    protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
+        ControllerTab.drawGround(graphics, leftPos, topPos, menu, mouseX, mouseY);
+    }
+
+    @Override
+    protected void renderSlotHints(GuiGraphics graphics) {
+        super.renderSlotHints(graphics);
+        ControllerTab.drawPicture(graphics, leftPos, topPos, menu);
         for (Slot slot : menu.slots) {
             if (slot instanceof HatchMenu.FilterSlot && !slot.hasItem()) {
                 Chrome.slotHint(graphics, leftPos + slot.x, topPos + slot.y, ModItems.FILTER.toStack());
@@ -32,17 +35,14 @@ public class HatchScreen extends MachineScreen<HatchMenu> {
     @Override
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (hoveredSlot instanceof HatchMenu.FilterSlot && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
-            graphics.renderComponentTooltip(font, List.of(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.hatch.filter.slot"),
                     Component.translatable("gui.actualgenerators.hatch.filter.slot.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
             return true;
         }
-        if (overControllerLine(mouseX, mouseY)) {
-            graphics.renderTooltip(font, List.of(
-                    menu.controllerName().getVisualOrderText(),
-                    Component.translatable("gui.actualgenerators.hatch.controller.hint").getVisualOrderText()),
-                    mouseX, mouseY);
+        if (ControllerTab.isOver(menu, leftPos, topPos, mouseX, mouseY)) {
+            Chrome.tooltip(graphics, font, ControllerTab.tooltip(menu), mouseX, mouseY);
             return true;
         }
         return super.renderCustomTooltips(graphics, mouseX, mouseY);
@@ -50,14 +50,10 @@ public class HatchScreen extends MachineScreen<HatchMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (overControllerLine(mouseX, mouseY)) {
+        if (ControllerTab.isOver(menu, leftPos, topPos, mouseX, mouseY)) {
             pressButton(HatchMenu.BUTTON_CONTROLLER);
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private boolean overControllerLine(double mouseX, double mouseY) {
-        return menu.formed() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.readoutBox(0));
     }
 }

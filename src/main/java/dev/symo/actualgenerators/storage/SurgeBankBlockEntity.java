@@ -8,12 +8,13 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -56,7 +57,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     /** What went into the bank less what left it, a count a tick; its own leak is not in it. */
     @NotSaved("a reading of the last tick: counted again from the first FE after a load")
     private final EnergyMeter passed = new EnergyMeter();
-    @NotSaved("the charge as the last change left it, which a load sets again: what the next change is measured from")
+    /** The charge as the last change or a load left it: what the next change is measured from. */
     private long countedEnergy;
     @NotSaved("true only while the bank takes its own leak out of the buffer")
     private boolean ownLeak;
@@ -119,11 +120,17 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
     }
 
     @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        // What the save holds did not pass on the tick of the next FE.
+        countedEnergy = energy.stored();
+    }
+
+    @Override
     protected void bufferChanged() {
         long stored = energy.stored();
         long moved = stored - countedEnergy;
         countedEnergy = stored;
-        // A load sets the charge before the block has a level: that is no FE passing.
         if (level != null && !level.isClientSide && !ownLeak) {
             passed.add(level.getGameTime(), moved);
             if (!sharing) {
@@ -133,9 +140,10 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         }
     }
 
+    /** Nothing of its own to do: it holds, shares and leaks, and no signal stops that. Gate: {@code SurgeBankTests.aBankHeldByRedstoneLeaksLikeAnyOther}. */
     @Override
-    public @Nullable WorkSound workSound() {
-        return null;
+    public boolean hasWork() {
+        return false;
     }
 
     @Override

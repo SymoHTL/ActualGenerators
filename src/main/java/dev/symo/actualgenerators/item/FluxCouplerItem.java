@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
@@ -186,7 +187,7 @@ public class FluxCouplerItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
             int slot = inventorySlot(player, hand);
-            serverPlayer.openMenu(
+            Windows.open(serverPlayer,
                     new SimpleMenuProvider((id, inventory, viewer) -> new FluxCouplerMenu(id, inventory, slot),
                             stack.getHoverName()),
                     buffer -> buffer.writeVarInt(slot));
@@ -365,6 +366,6 @@ public class FluxCouplerItem extends Item {
         tooltip.add(Component.translatable("item.actualgenerators.flux_coupler." + (active ? "on" : "off"))
                 .withStyle(active ? ChatFormatting.GREEN : ChatFormatting.RED));
         tooltip.add(Component.translatable("item.actualgenerators.flux_coupler.hint")
-                .withStyle(ChatFormatting.DARK_GRAY));
+                .withStyle(ChatFormatting.GRAY));
     }
 }

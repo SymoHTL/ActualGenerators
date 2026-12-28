@@ -4,14 +4,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.gear.DrillReach;
+import dev.symo.actualgenerators.item.gear.JoinedOutline;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import it.unimi.dsi.fastutil.floats.FloatArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -20,33 +24,36 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The game's own outline round every block a Tuning Drill would take with the one looked at.
+ * One outline round everything a Tuning Drill would take with the block looked at, and fainter where something is before it.
  *
- * <p>Cost: nothing without a drill in hand or in its one-block setting. Which blocks go is worked
- * out when the look, the setting or a crouch changes and else every {@link #KEPT} ticks; a frame
- * draws the shapes that were found, at most a whole vein ({@code veinBlocks}) of them.
+ * <p>Cost: nothing without a drill in hand or in its one-block setting. A frame draws the lines that were found, twice: 28 for
+ * nine blocks, 44 for twenty-five, and for the longest vein (128 with a Wide Field) at most 1,536. Which blocks go is worked out
+ * when the look, the setting, a crouch, the crystal, a module or what the charge is good for changes, at most 128 x 26 blocks
+ * looked at. Once a tick the blocks found are held against the world, one lookup each, and once a second the question is asked anew.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class DrillOutline {
-    /** Ticks an answer is kept: a block that went meanwhile stays outlined that long at most. */
-    private static final int KEPT = 4;
+    /** Ticks an answer is kept while none of its blocks changes: an ore that was set beside them meanwhile is not seen that long. */
+    private static final int KEPT = 20;
     /** The game's own outline: black, two fifths of it. */
     private static final float ALPHA = 0.4F;
+    /** Behind something it is light and faint: black on dark stone is no line. */
+    private static final float BEHIND_ALPHA = 0.3F;
 
-    private record Asked(BlockPos pos, Direction face, TuningDrillItem.Mode mode, boolean crouching) {
-    }
-
-    private record Outlined(BlockPos pos, VoxelShape shape) {
-    }
-
-    private static Asked asked;
+    private static @Nullable DrillReach.Question asked;
+    private static @Nullable ClientLevel askedIn;
     private static long askedAt;
-    private static List<Outlined> outlined = List.of();
+    private static long checkedAt;
+    private static List<BlockState> there = List.of();
+    private static List<BlockPos> goes = List.of();
+    /** From the block that is looked at, {@link JoinedOutline#NUMBERS} a line. */
+    private static FloatArrayList lines = new FloatArrayList();
 
     private DrillOutline() {
     }
@@ -64,43 +71,82 @@ public final class DrillOutline {
             return;
         }
         look(level, player, drill, event.getTarget());
-        if (outlined.isEmpty()) {
+        if (lines.isEmpty()) {
             return;
         }
-        Vec3 camera = event.getCamera().getPosition();
-        VertexConsumer lines = event.getMultiBufferSource().getBuffer(RenderType.lines());
-        for (Outlined block : outlined) {
-            draw(event.getPoseStack(), lines, block.shape(), block.pos().getX() - camera.x, block.pos().getY() - camera.y,
-                    block.pos().getZ() - camera.z);
-        }
+        Vec3 from = Vec3.atLowerCornerOf(event.getTarget().getBlockPos()).subtract(event.getCamera().getPosition());
+        draw(event.getPoseStack().last(), event.getMultiBufferSource().getBuffer(ModRenderTypes.LINES_SEE_THROUGH), from, 1, BEHIND_ALPHA);
+        draw(event.getPoseStack().last(), event.getMultiBufferSource().getBuffer(RenderType.lines()), from, 0, ALPHA);
     }
 
     private static void look(ClientLevel level, LocalPlayer player, ItemStack drill, BlockHitResult target) {
-        Asked now = new Asked(target.getBlockPos(), target.getDirection(), TuningDrillItem.mode(drill), player.isSecondaryUseActive());
         long time = level.getGameTime();
-        if (now.equals(asked) && time >= askedAt && time < askedAt + KEPT) {
+        boolean sameBlock = asked != null && askedIn == level && asked.hit().equals(target.getBlockPos()) && asked.face() == target.getDirection();
+        if (sameBlock && time == checkedAt) {
+            return;
+        }
+        checkedAt = time;
+        DrillReach.Question now = DrillReach.question(player, drill, target.getBlockPos(), target.getDirection());
+        if (sameBlock && now.equals(asked) && time >= askedAt && time < askedAt + KEPT && isAllThere(level)) {
             return;
         }
         asked = now;
+        askedIn = level;
         askedAt = time;
-        List<Outlined> found = new ArrayList<>();
-        for (BlockPos pos : DrillReach.alongWith(level, player, drill, now.pos(), now.face())) {
-            found.add(new Outlined(pos, level.getBlockState(pos).getShape(level, pos, CollisionContext.of(player))));
-        }
-        outlined = found;
+        goes = DrillReach.alongWith(level, player, drill, now.hit(), now.face());
+        there = goes.stream().map(level::getBlockState).toList();
+        lines = goes.isEmpty() ? new FloatArrayList() : linesOf(level, player, now.hit());
     }
 
-    private static void draw(PoseStack poseStack, VertexConsumer lines, VoxelShape shape, double x, double y, double z) {
-        PoseStack.Pose pose = poseStack.last();
-        shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> {
-            float dx = (float) (x2 - x1);
-            float dy = (float) (y2 - y1);
-            float dz = (float) (z2 - z1);
-            float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-            lines.addVertex(pose, (float) (x1 + x), (float) (y1 + y), (float) (z1 + z)).setColor(0.0F, 0.0F, 0.0F, ALPHA)
-                    .setNormal(pose, dx / length, dy / length, dz / length);
-            lines.addVertex(pose, (float) (x2 + x), (float) (y2 + y), (float) (z2 + z)).setColor(0.0F, 0.0F, 0.0F, ALPHA)
-                    .setNormal(pose, dx / length, dy / length, dz / length);
-        });
+    private static boolean isAllThere(ClientLevel level) {
+        for (int place = 0; place < goes.size(); place++) {
+            if (level.getBlockState(goes.get(place)) != there.get(place)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whole blocks and the one looked at are one body; a slab or a fence has its own lines. */
+    private static FloatArrayList linesOf(ClientLevel level, LocalPlayer player, BlockPos hit) {
+        List<BlockPos> whole = new ArrayList<>();
+        if (Block.isShapeFullBlock(level.getBlockState(hit).getShape(level, hit, CollisionContext.of(player)))) {
+            whole.add(hit);
+        }
+        FloatArrayList own = new FloatArrayList();
+        for (int place = 0; place < goes.size(); place++) {
+            BlockPos at = goes.get(place);
+            VoxelShape shape = there.get(place).getShape(level, at, CollisionContext.of(player));
+            if (Block.isShapeFullBlock(shape)) {
+                whole.add(at);
+            } else {
+                BlockPos off = at.subtract(hit);
+                shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> own.addElements(own.size(), new float[] {(float) x1 + off.getX(), (float) y1 + off.getY(),
+                        (float) z1 + off.getZ(), (float) x2 + off.getX(), (float) y2 + off.getY(), (float) z2 + off.getZ()}));
+            }
+        }
+        FloatArrayList all = JoinedOutline.of(whole, hit);
+        all.addAll(own);
+        return all;
+    }
+
+    private static void draw(PoseStack.Pose pose, VertexConsumer into, Vec3 from, float light, float alpha) {
+        float x = (float) from.x;
+        float y = (float) from.y;
+        float z = (float) from.z;
+        for (int line = 0; line < lines.size(); line += JoinedOutline.NUMBERS) {
+            float x1 = lines.getFloat(line);
+            float y1 = lines.getFloat(line + 1);
+            float z1 = lines.getFloat(line + 2);
+            float x2 = lines.getFloat(line + 3);
+            float y2 = lines.getFloat(line + 4);
+            float z2 = lines.getFloat(line + 5);
+            float length = Mth.sqrt(Mth.square(x2 - x1) + Mth.square(y2 - y1) + Mth.square(z2 - z1));
+            float dx = (x2 - x1) / length;
+            float dy = (y2 - y1) / length;
+            float dz = (z2 - z1) / length;
+            into.addVertex(pose, x1 + x, y1 + y, z1 + z).setColor(light, light, light, alpha).setNormal(pose, dx, dy, dz);
+            into.addVertex(pose, x2 + x, y2 + y, z2 + z).setColor(light, light, light, alpha).setNormal(pose, dx, dy, dz);
+        }
     }
 }

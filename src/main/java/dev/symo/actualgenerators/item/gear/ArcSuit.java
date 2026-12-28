@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -15,6 +16,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForgeMod;
@@ -24,12 +26,16 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 
+import java.util.List;
 import java.util.Map;
 
 /**
  * The Arc Suit on its wearer. The four pieces are leather on their own; what the crystal in the
  * chestplate adds is put on the player as attribute modifiers, worked out again when a piece or
  * the crystal changes and never otherwise.
+ *
+ * <p>Armour stops counting where the game caps it, and fire, falls, magic and most of an explosion pass it by. So the suit
+ * takes a share off whatever gets past it as well ({@link #onDamage}), of everything but the void and /kill.
  *
  * <p>Nothing here runs every tick: a hit and a fall are paid for when they come, and the modules
  * once a second ({@link #pass}).
@@ -46,6 +52,7 @@ public final class ArcSuit {
     /** Slower than this, squared and in blocks a tick, nobody is walking. */
     private static final double STANDS = 1.0E-4;
 
+    private static final List<GearModule> SUIT = List.of(GearModule.forTheSuit());
     private static final ResourceLocation MODIFIER = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "arc_suit");
 
     private ArcSuit() {
@@ -57,6 +64,11 @@ public final class ArcSuit {
         return chest.getItem() instanceof ArcSuitItem ? chest : ItemStack.EMPTY;
     }
 
+    /** The crystal every piece this player wears lives off, or -1. */
+    public static int feeding(Player wearer) {
+        return gradeOf(wearer, chestOf(wearer));
+    }
+
     /** The crystal that counts, or -1: nothing in it, or nothing left. */
     private static int gradeOf(Player wearer, ItemStack chest) {
         return chest.isEmpty() || !GearPower.canPay(wearer, chest, 0) ? -1 : GearPower.grade(chest);
@@ -64,7 +76,7 @@ public final class ArcSuit {
 
     /** This module is worn, switched on and has something to run on. */
     public static boolean works(Player wearer, GearModule module) {
-        return ArcSuitItem.isOn(wearer.getItemBySlot(module.piece().getSlot()), module) && gradeOf(wearer, chestOf(wearer)) >= 0;
+        return module.piece() != null && GearModules.isOn(wearer.getItemBySlot(module.piece().getSlot()), module) && gradeOf(wearer, chestOf(wearer)) >= 0;
     }
 
     /** Puts on the player what the suit gives now. Cheap when nothing changed: seven numbers compared. */
@@ -85,8 +97,10 @@ public final class ArcSuit {
         set(player, Attributes.ARMOR_TOUGHNESS, grade < 0 ? 0 : GearStats.toughness(grade) * share, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.KNOCKBACK_RESISTANCE, grade < 0 ? 0 : GearStats.standsFirm(grade) * share, AttributeModifier.Operation.ADD_VALUE);
         boolean servo = works(player, GearModule.SERVO);
-        set(player, Attributes.STEP_HEIGHT, servo ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.MOVEMENT_SPEED, servo ? GearStats.servoSpeed() : 0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        double faster = servo ? GearStats.servoSpeed(grade) * servoLevel(player) / 100 : 0;
+        boolean steps = servo && GearModules.stepsUp(player.getItemBySlot(EquipmentSlot.LEGS));
+        set(player, Attributes.STEP_HEIGHT, steps ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
+        set(player, Attributes.MOVEMENT_SPEED, faster, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         set(player, NeoForgeMod.CREATIVE_FLIGHT, works(player, GearModule.FLIGHT) ? 1 : 0, AttributeModifier.Operation.ADD_VALUE);
         MobEffectInstance sight = player.getEffect(MobEffects.NIGHT_VISION);
         if (sight != null && isOurs(sight) && !works(player, GearModule.SIGHT)) {
@@ -111,15 +125,16 @@ public final class ArcSuit {
 
     /** Sight's own: it shows no bubbles and never lasts longer than one is given. A potion's or a beacon's is left alone. */
     private static boolean isOurs(MobEffectInstance sight) {
-        return sight.isAmbient() && !sight.isVisible() && !sight.showIcon() && sight.getDuration() <= SIGHT_TICKS;
+        return sight.isAmbient() && !sight.isVisible() && !sight.showIcon() && !sight.isInfiniteDuration() && sight.getDuration() <= SIGHT_TICKS;
     }
 
     /** Once a second: what works is paid for, and what ran out of charge stops. */
-    static void pass(ServerPlayer player, ItemStack chest) {
+    public static void pass(ServerPlayer player, ItemStack chest) {
         long due = 0;
-        for (GearModule module : GearModule.values()) {
-            if (works(player, module) && isBusy(player, module)) {
-                due += (long) GearStats.moduleEnergy(module) * PASS_TICKS;
+        for (GearModule module : SUIT) {
+            GearCost cost = module.draws();
+            if (cost != null && works(player, module) && isBusy(player, module)) {
+                due += Math.ceilDiv(GearPower.cost(chest, cost) * PASS_TICKS * level(player, module), 100);
             }
         }
         if (due > 0) {
@@ -134,6 +149,27 @@ public final class ArcSuit {
         refresh(player);
     }
 
+    private static int servoLevel(Player wearer) {
+        return ArcSuitItem.servoLevel(wearer.getItemBySlot(EquipmentSlot.LEGS));
+    }
+
+    /** How much of itself a module gives and costs, in per cent: the Servo has a slider for it. */
+    private static int level(Player wearer, GearModule module) {
+        return module == GearModule.SERVO ? servoLevel(wearer) : 100;
+    }
+
+    /** What the modules that are switched on cost in a tick in which every one of them is at work, in millionths of the crystal. */
+    public static double drawAtMost(Player wearer) {
+        double share = 0;
+        for (GearModule module : SUIT) {
+            GearCost cost = module.draws();
+            if (cost != null && works(wearer, module)) {
+                share += cost.share() * level(wearer, module) / 100.0;
+            }
+        }
+        return share;
+    }
+
     /** Whether a module does something this second: only then does it draw. */
     private static boolean isBusy(ServerPlayer player, GearModule module) {
         return switch (module) {
@@ -141,7 +177,7 @@ public final class ArcSuit {
             case BREATHER -> player.getEyeInFluidType().canDrownIn(player);
             case SERVO -> player.getKnownMovement().horizontalDistanceSqr() > STANDS && !player.getAbilities().flying;
             case FLIGHT -> player.getAbilities().flying && !player.isCreative() && !player.isSpectator();
-            case DAMPER -> false;
+            default -> false;
         };
     }
 
@@ -155,26 +191,48 @@ public final class ArcSuit {
         }
     }
 
-    /** A hit is paid for by what the suit took off it: its share of all the armour the player has on. */
-    @SubscribeEvent
-    static void onHurt(LivingDamageEvent.Post event) {
+    /**
+     * Whatever hurts its wearer, after armour, enchantments and effects: the suit takes its share off what is left, as far as
+     * the charge pays for it. Paid for with it is what its armour took, its part of all the armour the player has on.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    static void onDamage(LivingDamageEvent.Pre event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
         ItemStack chest = chestOf(player);
         int grade = gradeOf(player, chest);
-        float taken = event.getReduction(DamageContainer.Reduction.ARMOR);
-        if (grade < 0 || taken <= 0) {
+        if (grade < 0) {
+            return;
+        }
+        if (!Float.isFinite(event.getNewDamage())) {
+            // Of endless damage there is no share to take off. Armour makes no number at all of it, which would leave the
+            // wearer with a health that is none either: neither alive nor dead.
+            event.setNewDamage(Float.MAX_VALUE);
             return;
         }
         double armour = 0;
+        double worn = 0;
         for (ArmorItem.Type type : SHARE.keySet()) {
             if (player.getItemBySlot(type.getSlot()).getItem() instanceof ArcSuitItem piece) {
                 armour += Math.max(piece.getDefense(), GearStats.armour(grade) * SHARE.get(type) / WHOLE);
+                worn += GearStats.shareOf(type);
             }
         }
-        double share = Math.min(1, armour / Math.max(1, player.getAttributeValue(Attributes.ARMOR)));
-        GearPower.pay(player, chest, Math.round(taken * share * GearStats.energyPerDamage()));
+        double byArmour = event.getContainer().getReduction(DamageContainer.Reduction.ARMOR)
+                * Math.min(1, armour / Math.max(1, player.getAttributeValue(Attributes.ARMOR)));
+        double off = event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) ? 0
+                : Math.max(0, event.getNewDamage()) * GearStats.blocks(grade) * worn;
+        long each = GearPower.cost(chest, GearCost.DAMAGE);
+        if (each > 0 && !player.hasInfiniteMaterials()) {
+            off = Math.clamp(GearPower.energy(chest) / (double) each - byArmour, 0, off);
+        }
+        if (byArmour + off > 0) {
+            GearPower.pay(player, chest, Math.round((byArmour + off) * each));
+        }
+        if (off > 0) {
+            event.setNewDamage((float) (event.getNewDamage() - off));
+        }
     }
 
     /** The Damper takes the blocks of a fall that would hurt, as many as there is charge for. */
@@ -189,10 +247,10 @@ public final class ArcSuit {
             return;
         }
         ItemStack chest = chestOf(player);
-        int each = GearStats.damperEnergy();
+        long each = GearPower.cost(chest, GearCost.FALL);
         int taken = player.hasInfiniteMaterials() || each <= 0 ? blocks : (int) Math.min(blocks, GearPower.energy(chest) / each);
         if (taken > 0) {
-            GearPower.pay(player, chest, (long) taken * each);
+            GearPower.pay(player, chest, taken * each);
             event.setDistance(taken == blocks ? (float) Math.min(event.getDistance(), safe) : event.getDistance() - taken);
         }
     }

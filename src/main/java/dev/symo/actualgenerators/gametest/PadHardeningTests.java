@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,11 +20,15 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -102,7 +107,6 @@ public final class PadHardeningTests {
                     far(level, source);
                     far[0] = farPad(level, source);
                     manager.join(far[0], network[0]);
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     far[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     far[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     manager.relabel(far[0], "both", true, owner);
@@ -172,7 +176,6 @@ public final class PadHardeningTests {
                         pads[index] = farPad(level, index == 0 ? source : target);
                         manager.join(pads[index], network[0]);
                     }
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     pads[1].link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -223,10 +226,16 @@ public final class PadHardeningTests {
         return laidPad(level, barrel.south());
     }
 
-    /** A pad on the block north of it. */
-    private static PadFace laidPad(ServerLevel level, BlockPos at) {
-        level.setBlock(at, ModBlocks.LOGIC_PAD.get().defaultBlockState()
-                .setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.NORTH), true), Block.UPDATE_ALL);
+    /**
+     * A pad on the block north of it, which has to stand there. A pad in the air falls off at its block's first tick after its
+     * chunk comes back, and whether a test sees that is luck: one was red once in many runs for it (2026-12-28).
+     */
+    static PadFace laidPad(ServerLevel level, BlockPos at) {
+        BlockState pads = ModBlocks.LOGIC_PAD.get().defaultBlockState().setValue(LogicPadBlock.FACE_PROPERTIES.get(Direction.NORTH), true);
+        if (!pads.canSurvive(level, at)) {
+            throw new GameTestAssertException("the rig: nothing behind the pad far away");
+        }
+        level.setBlock(at, pads, Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {
             pad.addFace(Direction.NORTH);
             PadFace face = pad.face(Direction.NORTH);
@@ -432,6 +441,25 @@ public final class PadHardeningTests {
                 .thenSucceed();
     }
 
+    /** A label given writes to every pad wearing it, so a tick answers as many as it does other presses that reach far, and no more. */
+    @GameTest(template = PLATFORM)
+    public static void aStormOfLabelsIsAnsweredNoFasterThanClicks(GameTestHelper helper) {
+        List<PadFace> pads = labelled(helper);
+        ServerPlayer player = testPlayer(helper, "ag-label-storm");
+        LogicPadBlockEntity block = (LogicPadBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(0, 2, 2)));
+        LogicPadMenu window = new LogicPadMenu(1, player.getInventory(), block, Direction.NORTH);
+        player.containerMenu = window;
+        int answered = 0;
+        for (int press = 0; press < 40; press++) {
+            String before = pads.getFirst().label();
+            window.setLabel(before.equals("one") ? "two" : "one", true);
+            answered += pads.getFirst().label().equals(before) ? 0 : 1;
+        }
+        player.containerMenu = player.inventoryMenu;
+        helper.assertValueEqual(answered, Costly.A_TICK, "labels given in one tick and answered");
+        helper.succeed();
+    }
+
     /** Three pads of one label, each with a blank Filter in the first slot; the first one stands at (0, 2, 2). */
     private static List<PadFace> labelled(GameTestHelper helper) {
         List<BlockPos> at = List.of(new BlockPos(0, 2, 2), new BlockPos(2, 2, 2), new BlockPos(4, 2, 2));
@@ -514,19 +542,19 @@ public final class PadHardeningTests {
             helper.assertTrue(!manager.hasTooManyEmpty(player), "with " + count + " empty networks there is room for one more");
             made.add(manager.create("Empty " + count, helper.getLevel().dimension(), player));
         }
-        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, false);
+        NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
         NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
         picker.create(player, "One too many");
         PadFace pad = face(helper, at.south());
         boolean refused = !pad.isLinked();
-        List<String> heard = LogicPadTests.heard(player);
+        WindowAnswer said = picker.answer();
         manager.delete(made.removeFirst(), player);
         picker.create(player, "With room again");
         boolean made2 = pad.isLinked();
         manager.delete(pad.networkId(), player);
         made.forEach(id -> manager.delete(id, player));
         helper.assertTrue(refused, "a network over the " + LinkNetworkManager.MOST_EMPTY_NETWORKS + " empty ones was made");
-        helper.assertTrue(heard.contains("message.actualgenerators.network.too_many_empty"), "the player is told why: " + heard);
+        helper.assertValueEqual(said, WindowAnswer.TOO_MANY_EMPTY, "what the window says to it");
         helper.assertTrue(made2, "with one deleted the next is made");
         helper.succeed();
     }
@@ -574,7 +602,6 @@ public final class PadHardeningTests {
         PadFace sender = face(helper, from.south());
         PadFace receiver = face(helper, to.south());
         LinkNetworkManager manager = manager(helper);
-        manager.setChannelKind(sender.networkId(), ITEMS, TransferKind.ITEM, true);
         sender.link(ITEMS, TransferKind.ITEM).setRole(false, true);
         sender.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         receiver.link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -604,16 +631,19 @@ public final class PadHardeningTests {
             throw new GameTestAssertException("the rig: no injector");
         }
         manager(helper).joinInjector(injector, manager(helper).create("Mine", helper.getLevel().dimension(), owner));
-        RedstoneMode was = injector.redstoneMode();
-        RedstoneMode other = was == RedstoneMode.WITH_SIGNAL ? RedstoneMode.ALWAYS : RedstoneMode.WITH_SIGNAL;
+        IoMode was = injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP);
+        IoMode other = was == IoMode.DISABLED ? IoMode.INPUT : IoMode.DISABLED;
+        injector.sideConfig().set(TransferKind.ENERGY, RelativeSide.TOP, other);
+        List<Integer> sides = injector.sideConfig().toOrdinals();
+        injector.sideConfig().set(TransferKind.ENERGY, RelativeSide.TOP, was);
         ItemStack card = new ItemStack(ModItems.CONFIG_CARD.get());
-        card.set(ModDataComponents.MACHINE_CONFIG.get(), new MachineConfigSnapshot(injector.sideConfig().toOrdinals(), other.ordinal(), List.of()));
+        card.set(ModDataComponents.MACHINE_CONFIG.get(), new MachineConfigSnapshot(sides, 0, List.of()));
         stranger.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
         LogicPadTests.rightClick(helper, stranger, at, false);
-        helper.assertValueEqual(injector.redstoneMode(), was, "the injector's redstone setting after a stranger's card");
+        helper.assertValueEqual(injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP), was, "the injector's top side after a stranger's card");
         owner.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
         LogicPadTests.rightClick(helper, owner, at, false);
-        helper.assertValueEqual(injector.redstoneMode(), other, "the same after its owner's card");
+        helper.assertValueEqual(injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP), other, "the same after its owner's card");
         helper.succeed();
     }
 

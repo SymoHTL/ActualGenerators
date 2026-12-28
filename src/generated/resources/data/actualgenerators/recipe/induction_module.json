@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "C": {
+      "item": "actualgenerators:copper_heating_coil"
+    },
+    "F": {
+      "item": "minecraft:furnace"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "CFC",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:induction_module"
+  }
+}

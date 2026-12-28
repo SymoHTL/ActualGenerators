@@ -168,7 +168,6 @@ public final class EntangledTests {
         PadFace round = face(helper, OTHER_PAD, Direction.SOUTH);
         PadFace last = face(helper, endPad, Direction.SOUTH);
         linkAll(helper, face(helper, SOURCE_PAD), face(helper, NEAR_PAD), round, last);
-        LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
         sends(face(helper, SOURCE_PAD));
         topTier(helper, SOURCE_PAD);
         items(helper, NEAR_PAD).setRole(true, false);
@@ -218,7 +217,6 @@ public final class EntangledTests {
                 .thenIdle(25)
                 .thenExecute(() -> {
                     linkAll(helper, face(helper, SOURCE_PAD), door);
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
                     sends(face(helper, SOURCE_PAD));
                     door.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                 })
@@ -294,7 +292,6 @@ public final class EntangledTests {
         all[0] = door;
         System.arraycopy(receivers, 0, all, 1, receivers.length);
         linkAll(helper, all);
-        LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
         for (PadFace receiver : receivers) {
             receiver.link(ITEMS, TransferKind.ITEM).setRole(true, false);
         }

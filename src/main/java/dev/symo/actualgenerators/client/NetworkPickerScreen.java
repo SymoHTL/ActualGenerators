@@ -2,12 +2,19 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.menu.Accents;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
+import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
+import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.network.RenameNetworkPayload;
+import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,6 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -33,26 +41,8 @@ import java.util.UUID;
  * must not close a window somebody is typing a name into.
  */
 public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
-    /** The crown on an invited player's line: make them the owner. */
-    private static final String[] CROWN = {
-            "#.#.#",
-            "##.##",
-            "#####",
-            "#####"};
-
-    /** The eye at the end of a network's row: look, without joining. */
-    private static final String[] EYE = {
-            ".###.",
-            "#.#.#",
-            ".###."};
-
-    /** The cross before it: forget the network, once it is empty and if it is yours. */
-    private static final String[] CROSS = {
-            "#...#",
-            ".#.#.",
-            "..#..",
-            ".#.#.",
-            "#...#"};
+    private static final ItemStack PAD = new ItemStack(ModItems.LOGIC_PAD.get());
+    private static final ItemStack INJECTOR = new ItemStack(ModItems.ENERGY_INJECTOR.get());
 
     private EditBox nameField;
     /** What the name box was given to start with. The suggestion moves on with the list while the window is open. */
@@ -68,12 +58,20 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     /** The box on the row of the network that is given a new name, while it is. */
     private @Nullable EditBox renameField;
     private @Nullable UUID renaming;
+    private String renamedFrom = "";
     private int scroll;
     private int memberScroll;
     /** The colour last clicked, shown at once; the list itself is a snapshot from when the window opened. */
     private int pickedColour = -1;
+    /** Leaving, a cross and a crown ask before they do it. */
+    private final SecondPress asked = new SecondPress();
     /** The last snapshot the widgets were made for. */
     private int seenVersion;
+    /** What stands in the window besides the boxes to type in, written again only when it has changed. */
+    private final List<PadWindowText.Line> words = new ArrayList<>();
+    private boolean stale = true;
+    private WindowAnswer wordedAnswer = WindowAnswer.NONE;
+    private boolean wordedInviting;
 
     public NetworkPickerScreen(NetworkPickerMenu menu, Inventory playerInventory, Component title) {
         super(menu, title, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
@@ -91,6 +89,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         searchField = null;
         renameField = null;
         renaming = null;
+        asked.forget();
         seenVersion = menu.version();
         addInviteFieldIfOwner();
         matchSearchField();
@@ -108,7 +107,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         if (menu.searches() && searchField == null) {
             searchField = field(NetworkPickerMenu.SEARCH_FIELD, LinkNetworkManager.MAX_NAME_LENGTH,
                     Component.translatable("gui.actualgenerators.picker.search"));
-            searchField.setHint(PickerWindowText.search().fit(font::width).copy().withStyle(ChatFormatting.DARK_GRAY));
+            Chrome.dressTextBox(searchField, PickerWindowText.search().fit(font::width));
             searchField.setValue(searched);
             searchField.setResponder(this::search);
             addRenderableWidget(searchField);
@@ -127,6 +126,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         }
         searched = typed;
         shown = menu.found(typed);
+        stale = true;
         scroll = Mth.clamp(scroll, 0, Math.max(0, shown.size() - rows()));
     }
 
@@ -148,9 +148,11 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     private void startRenaming(int row, LinkNetworkManager.Summary summary) {
         stopRenaming();
         renaming = summary.id();
-        renameField = field(NetworkPickerMenu.rowName(row, NetworkPickerMenu.canDelete(summary)), LinkNetworkManager.MAX_NAME_LENGTH,
+        renameField = field(NetworkPickerMenu.rowName(row, summary), LinkNetworkManager.MAX_NAME_LENGTH,
                 Component.translatable("gui.actualgenerators.picker.rename.name"));
         renameField.setValue(summary.name());
+        renamedFrom = summary.name();
+        stale = true;
         addRenderableWidget(renameField);
         setFocused(renameField);
     }
@@ -164,14 +166,18 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         }
         renameField = null;
         renaming = null;
+        stale = true;
     }
 
-    /** The name as it was, or none at all, asks for nothing. */
-    private void takeNewName() {
-        if (renameField != null && renaming != null && !renameField.getValue().isBlank()) {
+    /** The name as it was, or none at all, asks for nothing. Whether another one was sent. */
+    private boolean takeNewName() {
+        boolean another = renameField != null && renaming != null && !renameField.getValue().isBlank()
+                && !renameField.getValue().equals(renamedFrom);
+        if (another) {
             PacketDistributor.sendToServer(new RenameNetworkPayload(menu.containerId, renaming, renameField.getValue()));
         }
         stopRenaming();
+        return another;
     }
 
     private void addInviteFieldIfOwner() {
@@ -179,14 +185,14 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             inviteField = field(NetworkPickerMenu.INVITE_FIELD, InviteMemberPayload.MAX_NAME_LENGTH,
                     Component.translatable("gui.actualgenerators.picker.invite.name"));
             // The box says what goes in it: the Invite button beside it is there once a name is.
-            inviteField.setHint(PickerWindowText.inviteName().fit(font::width).copy().withStyle(ChatFormatting.DARK_GRAY));
+            Chrome.dressTextBox(inviteField, PickerWindowText.inviteName().fit(font::width));
             addRenderableWidget(inviteField);
         }
     }
 
     private EditBox field(MachineLayout.Box box, int maxLength, Component label) {
         EditBox field = new EditBox(font, left + box.x() + 3, top + box.y() + 3, box.width() - 6, box.height() - 6, label);
-        field.setBordered(false);
+        Chrome.dressTextBox(field);
         field.setMaxLength(maxLength);
         return field;
     }
@@ -195,6 +201,9 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     private void catchUp() {
         if (menu.version() != seenVersion) {
             seenVersion = menu.version();
+            stale = true;
+            // The row that was asked about may be another one's now.
+            asked.forget();
             memberScroll = 0;
             if (inviteField != null) {
                 inviteField.setValue("");
@@ -207,136 +216,195 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     // ------------------------------------------------------------------ drawing
 
-    /** The panel goes under the widgets, so it is part of the background. */
+    @Override
+    protected MachineLayout.Box firstPlace() {
+        return MachineLayout.WIDE_HEADER_PICTURE;
+    }
+
+    /** The window goes under the widgets, so it is part of the background: the grounds in one draw, then the block's picture, then the words. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         catchUp();
         super.renderBackground(graphics, mouseX, mouseY, partialTick);
-        Chrome.panel(graphics, left, top, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
-        Chrome.drawLine(graphics, font, left, top, PickerWindowText.title(title));
-        Chrome.box(graphics, left, top, NetworkPickerMenu.NAME_FIELD, Chrome.BUTTON_EDGE, 0xFF000000, -1, -1);
-        labelled(graphics, NetworkPickerMenu.CREATE_BUTTON, Chrome.ON, "gui.actualgenerators.picker.create", mouseX, mouseY);
-        drawNetworks(graphics, mouseX, mouseY);
-        if (menu.current() != null) {
-            drawCurrent(graphics, mouseX, mouseY);
+        word();
+        Paint.together(graphics, () -> {
+            Chrome.window(graphics, left, top, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT, MachineLayout.WIDE_HEADER_HEIGHT, Accents.PADS);
+            if (WayBack.leads(menu)) {
+                WayBack.draw(graphics, left, top, firstPlace(), mouseX, mouseY);
+            }
+            groundNetworks(graphics, mouseX, mouseY);
+            Chrome.glass(graphics, left, top, NetworkPickerMenu.CURRENT_GLASS, WindowColours.EDGE);
+            if (menu.current() != null) {
+                groundCurrent(graphics, mouseX, mouseY);
+            }
+        });
+        if (!WayBack.leads(menu)) {
+            graphics.renderItem(menu.isInjector() ? INJECTOR : PAD, left + firstPlace().x(), top + firstPlace().y());
         }
-        if (menu.canLeave()) {
-            labelled(graphics, NetworkPickerMenu.LEAVE_BUTTON, Chrome.WARN, "gui.actualgenerators.picker.leave", mouseX, mouseY);
-        }
+        Paint.together(graphics, () -> words.forEach(line -> Chrome.drawLine(graphics, font, left, top, line)));
     }
 
-    /** A button with its word on it, the word one of the menu's lines. */
-    private void labelled(GuiGraphics graphics, MachineLayout.Box box, int fill, String key, int mouseX, int mouseY) {
-        Chrome.box(graphics, left, top, box, Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
-        Chrome.drawLine(graphics, font, left, top, PickerWindowText.button(box, key));
+    /** A button in its colour, or red once it has asked. */
+    private void asking(GuiGraphics graphics, MachineLayout.Box box, int button, Icons.Icon picture, int mouseX, int mouseY) {
+        Chrome.iconButton(graphics, left, top, box, Chrome.isArmed(asked, button) ? WindowColours.ARMED : WindowColours.KEY, picture, mouseX, mouseY);
     }
 
-    private void drawNetworks(GuiGraphics graphics, int mouseX, int mouseY) {
-        List<LinkNetworkManager.Summary> choices = menu.choices();
-        if (choices.isEmpty()) {
-            for (var line : PickerWindowText.empty()) {
-                Chrome.drawLine(graphics, font, left, top, line);
-            }
+    private void key(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
+        Chrome.box(graphics, left, top, box, WindowColours.Look.plain(fill), mouseX, mouseY);
+    }
+
+    // ------------------------------------------------------------------ the words
+
+    private void word() {
+        if (!stale && wordedAnswer == menu.answer() && wordedInviting == canInvite()) {
+            return;
         }
-        if (searchField != null) {
-            Chrome.box(graphics, left, top, NetworkPickerMenu.SEARCH_FIELD, Chrome.BUTTON_EDGE, 0xFF000000, -1, -1);
-            if (shown.isEmpty()) {
-                Chrome.drawLine(graphics, font, left, top, PickerWindowText.nothingFound());
-            }
+        stale = false;
+        wordedAnswer = menu.answer();
+        wordedInviting = canInvite();
+        words.clear();
+        words.add(menu.answer() == WindowAnswer.NONE ? PickerWindowText.title(title) : menu.answer().line(NetworkPickerMenu.TITLE));
+        words.add(PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
+        if (menu.choices().isEmpty()) {
+            words.addAll(PickerWindowText.empty());
+        } else if (searchField != null && shown.isEmpty()) {
+            words.add(PickerWindowText.nothingFound());
         }
-        for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
-            if (at(index) < 0) {
+        for (int row = 0; row < NetworkPickerMenu.ROWS; row++) {
+            if (at(row) < 0) {
                 continue;
             }
-            LinkNetworkManager.Summary summary = choices.get(at(index));
-            boolean crossed = NetworkPickerMenu.canDelete(summary);
-            boolean renamed = summary.id().equals(renaming);
-            MachineLayout.Box row = NetworkPickerMenu.row(index, crossed);
-            boolean current = summary.id().equals(menu.current());
-            // The tool's last network is framed white on the plain fill; it is never the current one.
-            boolean remembered = summary.id().equals(menu.remembered());
-            Chrome.box(graphics, left, top, row, current || remembered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE,
-                    current ? Chrome.ACCENT : Chrome.DARK, mouseX, mouseY);
-            int x = left + row.x();
-            int y = top + row.y();
-            graphics.fill(x + 3, y + 3, x + 11, y + 11, Chrome.networkColour(colourOf(summary)));
-            // The name and the counts are two of the menu's lines, in boxes that do not meet.
-            if (renamed) {
-                Chrome.box(graphics, left, top, NetworkPickerMenu.rowName(index, crossed), Chrome.SELECTED_EDGE, 0xFF000000, -1, -1);
-            } else {
-                PickerWindowText.Row text = PickerWindowText.row(index, crossed, summary.name(), summary.pads(),
-                        summary.injectors(), font::width);
-                Chrome.drawLine(graphics, font, left, top, text.name());
-                Chrome.drawLine(graphics, font, left, top, text.count());
+            LinkNetworkManager.Summary summary = menu.choices().get(at(row));
+            // The name's place is the box it is typed in, while it is.
+            if (!summary.id().equals(renaming)) {
+                words.addAll(PickerWindowText.row(row, summary, font::width).lines());
             }
-            if (crossed) {
-                MachineLayout.Box bin = NetworkPickerMenu.rowDelete(index);
-                Chrome.box(graphics, left, top, bin, Chrome.BUTTON_EDGE, Chrome.WARN, mouseX, mouseY);
-                Chrome.glyph(graphics, CROSS, left + bin.x() + 4, top + bin.y() + 4, 0xFFFFFFFF);
-            }
-            if (NetworkPickerMenu.canRename(summary)) {
-                // A pencil, and a tick while the name is typed.
-                MachineLayout.Box pencil = NetworkPickerMenu.rowRename(index);
-                Chrome.box(graphics, left, top, pencil, Chrome.BUTTON_EDGE, renamed ? Chrome.ON : Chrome.DARK, mouseX, mouseY);
-                Chrome.glyph(graphics, renamed ? LogicPadScreen.CHECK_GLYPH : LogicPadScreen.PENCIL_GLYPH,
-                        left + pencil.x() + 4, top + pencil.y() + 4, 0xFFFFFFFF);
-            }
-            MachineLayout.Box eye = NetworkPickerMenu.rowView(index);
-            Chrome.box(graphics, left, top, eye, Chrome.BUTTON_EDGE, Chrome.DARK, mouseX, mouseY);
-            Chrome.glyph(graphics, EYE, left + eye.x() + 4, top + eye.y() + 5, 0xFFFFFFFF);
+        }
+        LinkNetworkManager.Summary current = currentSummary();
+        if (current == null) {
+            words.addAll(PickerWindowText.unlinked(!menu.choices().isEmpty()));
+        } else {
+            wordCurrent(current);
         }
     }
 
-    /** The network the block is on: its colours, whose it is, who else may use it, who is invited. */
-    private void drawCurrent(GuiGraphics graphics, int mouseX, int mouseY) {
+    private void wordCurrent(LinkNetworkManager.Summary current) {
+        boolean owns = menu.owns();
+        LinkNetworkManager.Access access = current.access();
+        words.add(PickerWindowText.current(current.name()));
+        words.add(access.ownerName().isEmpty() ? PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim")
+                : PickerWindowText.owner(access.ownerName()));
+        // Who else may use it is still a fact a guest reads: the word, and no button round it.
+        words.add(owns ? PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, access.sharing().key()) : PickerWindowText.shared(access.sharing()));
+        words.add(canInvite() ? PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite")
+                : PickerWindowText.members(owns, !menu.members().isEmpty()));
+        for (int index = 0; index < memberRows(); index++) {
+            words.add(PickerWindowText.member(index, owns, menu.members().get(memberScroll + index).name()));
+        }
+        words.add(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+    }
+
+    // ------------------------------------------------------------------ the grounds
+
+    private void groundNetworks(GuiGraphics graphics, int mouseX, int mouseY) {
+        Chrome.glass(graphics, left, top, NetworkPickerMenu.LIST_GLASS, Accents.PADS);
+        Chrome.glass(graphics, left, top, NetworkPickerMenu.NEW_GLASS, WindowColours.EDGE);
+        Chrome.typingGround(graphics, left, top, NetworkPickerMenu.NAME_FIELD);
+        key(graphics, NetworkPickerMenu.CREATE_BUTTON, WindowColours.KEY, mouseX, mouseY);
+        if (searchField != null) {
+            Chrome.typingGround(graphics, left, top, NetworkPickerMenu.SEARCH_FIELD);
+        }
+        for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
+            if (at(index) >= 0) {
+                groundNetwork(graphics, index, menu.choices().get(at(index)), mouseX, mouseY);
+            }
+        }
+        Chrome.scrollbar(graphics, left, top, NetworkPickerMenu.LIST_BAR, scroll, shown.size(), rows());
+    }
+
+    /** The network the block is on is lit; the tool's last one is framed white, and is never that one. */
+    private void groundNetwork(GuiGraphics graphics, int index, LinkNetworkManager.Summary summary, int mouseX, int mouseY) {
+        boolean renamed = summary.id().equals(renaming);
+        MachineLayout.Box row = NetworkPickerMenu.row(index);
+        boolean elsewhere = renamed || overKey(index, summary, mouseX, mouseY);
+        Chrome.box(graphics, left, top, row, WindowColours.Look.picked(summary.id().equals(menu.current())), elsewhere ? -1 : mouseX, elsewhere ? -1 : mouseY);
+        if (summary.id().equals(menu.remembered())) {
+            Paint.ring(graphics, left + row.x(), top + row.y(), row.width(), row.height(), WindowColours.PICKED_EDGE);
+        }
+        MachineLayout.Box colour = NetworkPickerMenu.rowColour(index);
+        Paint.fill(graphics, left + colour.x(), top + colour.y(), colour.width(), colour.height(), Chrome.networkColour(colourOf(summary)));
+        if (renamed) {
+            Chrome.typingGround(graphics, left, top, NetworkPickerMenu.rowName(index, summary));
+        }
+        if (NetworkPickerMenu.canDelete(summary)) {
+            Chrome.iconButton(graphics, left, top, NetworkPickerMenu.rowDelete(index), WindowColours.KEY, Icons.CROSS, mouseX, mouseY);
+        }
+        if (NetworkPickerMenu.canRename(summary)) {
+            // A pencil, and a tick while the name is typed.
+            Chrome.iconButton(graphics, left, top, NetworkPickerMenu.rowRename(index), renamed ? WindowColours.ON : WindowColours.KEY,
+                    renamed ? Icons.CHECK : Icons.PENCIL, mouseX, mouseY);
+        }
+        Chrome.iconButton(graphics, left, top, NetworkPickerMenu.rowView(index), WindowColours.KEY, Icons.EYE, mouseX, mouseY);
+    }
+
+    private boolean overKey(int index, LinkNetworkManager.Summary summary, double mouseX, double mouseY) {
+        return over(mouseX, mouseY, NetworkPickerMenu.rowView(index))
+                || NetworkPickerMenu.canRename(summary) && over(mouseX, mouseY, NetworkPickerMenu.rowRename(index))
+                || NetworkPickerMenu.canDelete(summary) && over(mouseX, mouseY, NetworkPickerMenu.rowDelete(index));
+    }
+
+    /**
+     * The network the block is on. The palette, the switch and the invite box are the owner's: nobody else is shown
+     * a control that a click does nothing on.
+     */
+    private void groundCurrent(GuiGraphics graphics, int mouseX, int mouseY) {
         boolean owns = menu.owns();
         LinkNetworkManager.Access access = currentAccess();
-        String shared = access.sharing().key();
-        if (owns) {
-            // The palette, the switch and the invite box are the owner's: nobody else is shown
-            // a control a click on does nothing with. The network's colour is on its row.
-            int shown = currentColour();
-            for (int dye = 0; dye < NetworkPickerMenu.COLOURS; dye++) {
-                int rgb = NetworkPickerMenu.dyeColour(dye);
-                Chrome.box(graphics, left, top, NetworkPickerMenu.colourCell(dye),
-                        rgb == shown ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, Chrome.networkColour(rgb), mouseX, mouseY);
-            }
-            labelled(graphics, NetworkPickerMenu.SHARED_BUTTON, switch (access.sharing()) {
-                case PRIVATE -> Chrome.OFF;
-                case TEAM -> Chrome.ACCENT;
-                case PUBLIC -> Chrome.ON;
-            }, shared, mouseX, mouseY);
-            Chrome.box(graphics, left, top, NetworkPickerMenu.INVITE_FIELD, Chrome.BUTTON_EDGE, 0xFF000000, -1, -1);
-            if (canInvite()) {
-                labelled(graphics, NetworkPickerMenu.INVITE_BUTTON, Chrome.ON, "gui.actualgenerators.picker.invite", mouseX, mouseY);
-            }
-        } else {
-            // Who else may use it is still a fact a guest reads: the word, and no button round it.
-            Chrome.drawLine(graphics, font, left, top, PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, shared));
-        }
+        int painted = currentColour();
+        MachineLayout.Box name = NetworkPickerMenu.CURRENT;
+        Chrome.swatch(graphics, left + name.x(), top + name.y(), 8, 8, Chrome.networkColour(painted));
         if (access.ownerName().isEmpty()) {
-            labelled(graphics, NetworkPickerMenu.OWNER_LINE, Chrome.ACCENT, "gui.actualgenerators.picker.claim", mouseX, mouseY);
-        } else {
-            Chrome.drawLine(graphics, font, left, top, PickerWindowText.owner(access.ownerName()));
+            key(graphics, NetworkPickerMenu.OWNER_LINE, WindowColours.ACCENT, mouseX, mouseY);
         }
-        List<LinkNetworkManager.Member> members = menu.members();
-        if (members.isEmpty()) {
-            Chrome.drawLine(graphics, font, left, top, PickerWindowText.membersNone());
-        }
-        for (int index = 0; index < NetworkPickerMenu.MEMBER_ROWS && memberScroll + index < members.size(); index++) {
-            MachineLayout.Box row = NetworkPickerMenu.memberRow(index);
-            Chrome.box(graphics, left, top, row, Chrome.BUTTON_EDGE, Chrome.DARK, -1, -1);
-            Chrome.drawLine(graphics, font, left, top, PickerWindowText.member(index, members.get(memberScroll + index).name()));
-            if (owns) {
-                MachineLayout.Box crown = NetworkPickerMenu.memberTransfer(index);
-                Chrome.box(graphics, left, top, crown, Chrome.BUTTON_EDGE, Chrome.ACCENT, mouseX, mouseY);
-                Chrome.glyph(graphics, CROWN, left + crown.x() + 4, top + crown.y() + 4,
-                        Chrome.inkFor(Chrome.ACCENT) | 0xFF000000);
-                MachineLayout.Box remove = NetworkPickerMenu.memberRemove(index);
-                Chrome.box(graphics, left, top, remove, Chrome.BUTTON_EDGE, Chrome.WARN, mouseX, mouseY);
-                Chrome.glyph(graphics, CROSS, left + remove.x() + 4, top + remove.y() + 3, 0xFFFFFFFF);
+        if (owns) {
+            groundColours(graphics, painted, mouseX, mouseY);
+            key(graphics, NetworkPickerMenu.SHARED_BUTTON, switch (access.sharing()) {
+                case PRIVATE -> WindowColours.OFF;
+                case TEAM -> WindowColours.ACCENT;
+                case PUBLIC -> WindowColours.ON;
+            }, mouseX, mouseY);
+            Chrome.typingGround(graphics, left, top, NetworkPickerMenu.INVITE_FIELD);
+            if (canInvite()) {
+                key(graphics, NetworkPickerMenu.INVITE_BUTTON, WindowColours.ACCENT, mouseX, mouseY);
             }
         }
+        for (int index = 0; index < memberRows(); index++) {
+            Chrome.box(graphics, left, top, NetworkPickerMenu.memberRow(index, owns), WindowColours.EDGE, WindowColours.ROW, -1, -1);
+            if (owns) {
+                asking(graphics, NetworkPickerMenu.memberTransfer(index), NetworkPickerMenu.BUTTON_TRANSFER_BASE + memberScroll + index, Icons.CROWN, mouseX, mouseY);
+                asking(graphics, NetworkPickerMenu.memberRemove(index), NetworkPickerMenu.BUTTON_MEMBER_BASE + memberScroll + index, Icons.CROSS, mouseX, mouseY);
+            }
+        }
+        Chrome.scrollbar(graphics, left, top, NetworkPickerMenu.memberBar(owns), memberScroll, menu.members().size(), NetworkPickerMenu.memberRows(owns));
+        key(graphics, NetworkPickerMenu.LEAVE_BUTTON, Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_LEAVE) ? WindowColours.ARMED : WindowColours.KEY,
+                mouseX, mouseY);
+    }
+
+    /** The sixteen dyes, the network's own framed. */
+    private void groundColours(GuiGraphics graphics, int painted, int mouseX, int mouseY) {
+        for (int dye = 0; dye < NetworkPickerMenu.COLOURS; dye++) {
+            int rgb = NetworkPickerMenu.dyeColour(dye);
+            MachineLayout.Box cell = NetworkPickerMenu.colourCell(dye);
+            Paint.fill(graphics, left + cell.x() + 1, top + cell.y() + 1, cell.width() - 2, cell.height() - 2, Chrome.networkColour(rgb));
+            if (rgb == painted || over(mouseX, mouseY, cell)) {
+                Paint.ring(graphics, left + cell.x(), top + cell.y(), cell.width(), cell.height(), rgb == painted ? WindowColours.PICKED_EDGE : WindowColours.EDGE_HOVERED);
+            }
+        }
+    }
+
+    /** How many of the invited are in sight. */
+    private int memberRows() {
+        return Math.min(NetworkPickerMenu.memberRows(menu.owns()), menu.members().size() - memberScroll);
     }
 
     /** Whether Invite does anything: a name is in the box. */
@@ -355,20 +423,27 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     }
 
     private static Component hint(String key) {
-        return Component.translatable(key).withStyle(ChatFormatting.DARK_GRAY);
+        return Component.translatable(key).withStyle(ChatFormatting.GRAY);
     }
 
     @Override
     protected List<Component> tooltip(int mouseX, int mouseY) {
         List<Component> lines = new ArrayList<>();
+        if (menu.answer() != WindowAnswer.NONE && over(mouseX, mouseY, NetworkPickerMenu.TITLE)) {
+            lines.add(menu.answer().whole());
+            return lines;
+        }
+        if (menu.canLeave() && over(mouseX, mouseY, NetworkPickerMenu.LEAVE_BUTTON)) {
+            return Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_LEAVE) ? Chrome.askedAgain(menu, NetworkPickerMenu.BUTTON_LEAVE)
+                    : List.of(Component.translatable("gui.actualgenerators.picker.leave.tip"));
+        }
         List<LinkNetworkManager.Summary> choices = menu.choices();
         for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
             if (at(index) < 0) {
                 continue;
             }
             LinkNetworkManager.Summary summary = choices.get(at(index));
-            boolean crossed = NetworkPickerMenu.canDelete(summary);
-            if (crossed && over(mouseX, mouseY, NetworkPickerMenu.rowDelete(index))) {
+            if (NetworkPickerMenu.canDelete(summary) && over(mouseX, mouseY, NetworkPickerMenu.rowDelete(index))) {
                 lines.add(Component.translatable("gui.actualgenerators.picker.delete"));
                 lines.add(hint("gui.actualgenerators.picker.delete.hint"));
                 return lines;
@@ -385,10 +460,10 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                 lines.add(hint("gui.actualgenerators.picker.view.hint"));
                 return lines;
             }
-            if (summary.id().equals(renaming) && over(mouseX, mouseY, NetworkPickerMenu.rowName(index, crossed))) {
+            if (summary.id().equals(renaming) && over(mouseX, mouseY, NetworkPickerMenu.rowName(index, summary))) {
                 return lines;
             }
-            if (over(mouseX, mouseY, NetworkPickerMenu.row(index, crossed))) {
+            if (over(mouseX, mouseY, NetworkPickerMenu.row(index))) {
                 LinkNetworkManager.Access access = summary.access();
                 // The row cuts a long name and shortens the counts; here both are whole.
                 lines.add(Component.literal(summary.name()));
@@ -426,11 +501,11 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
             return lines;
         }
-        if (over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
-            if (!owns) {
-                lines.add(sharedLine(access));
-                return lines;
-            }
+        if (!owns && over(mouseX, mouseY, NetworkPickerMenu.SHARED_LINE)) {
+            lines.add(sharedLine(access));
+            return lines;
+        }
+        if (owns && over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
             // Three choices say themselves how the button turns; with two a click is all there is.
             lines.addAll(Chrome.cycleTooltip(sharedLine(access), menu.sharings(), access.sharing(),
                     sharing -> Component.translatable(sharing.key())));
@@ -445,8 +520,24 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             return lines;
         }
         List<LinkNetworkManager.Member> members = menu.members();
-        for (int index = 0; owns && index < NetworkPickerMenu.MEMBER_ROWS && memberScroll + index < members.size(); index++) {
+        for (int index = 0; index < memberRows(); index++) {
             String name = members.get(memberScroll + index).name();
+            if (over(mouseX, mouseY, NetworkPickerMenu.memberRow(index, owns))) {
+                // The row cuts a long name.
+                lines.add(Component.literal(name));
+                return lines;
+            }
+            if (!owns) {
+                continue;
+            }
+            int remove = NetworkPickerMenu.BUTTON_MEMBER_BASE + memberScroll + index;
+            int transfer = NetworkPickerMenu.BUTTON_TRANSFER_BASE + memberScroll + index;
+            if (Chrome.isArmed(asked, remove) && over(mouseX, mouseY, NetworkPickerMenu.memberRemove(index))) {
+                return Chrome.askedAgain(menu, remove);
+            }
+            if (Chrome.isArmed(asked, transfer) && over(mouseX, mouseY, NetworkPickerMenu.memberTransfer(index))) {
+                return Chrome.askedAgain(menu, transfer);
+            }
             if (over(mouseX, mouseY, NetworkPickerMenu.memberRemove(index))) {
                 lines.add(Component.translatable("gui.actualgenerators.picker.member.remove", name));
                 lines.add(hint("gui.actualgenerators.picker.member.remove.hint"));
@@ -496,9 +587,10 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             press(NetworkPickerMenu.BUTTON_SHARED_BACK);
             return true;
         }
-        if (renameField != null && !renameField.isMouseOver(mouseX, mouseY) && !clickedTheTick(mouseX, mouseY)) {
-            // A click anywhere else leaves the old name, and does what it does.
-            stopRenaming();
+        if (renameField != null && !renameField.isMouseOver(mouseX, mouseY) && !clickedTheTick(mouseX, mouseY) && takeNewName()) {
+            // A click anywhere else takes the new name. That is all it does: the list is on its way again, and a
+            // press of a row of the old one would be turned down.
+            return true;
         }
         if (button == 0) {
             if (over(mouseX, mouseY, NetworkPickerMenu.CREATE_BUTTON)) {
@@ -506,7 +598,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                 return true;
             }
             if (menu.canLeave() && over(mouseX, mouseY, NetworkPickerMenu.LEAVE_BUTTON)) {
-                press(NetworkPickerMenu.BUTTON_LEAVE);
+                pressAsked(NetworkPickerMenu.BUTTON_LEAVE);
                 return true;
             }
             for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
@@ -514,8 +606,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                     continue;
                 }
                 LinkNetworkManager.Summary summary = menu.choices().get(at(index));
-                boolean crossed = NetworkPickerMenu.canDelete(summary);
-                if (crossed && over(mouseX, mouseY, NetworkPickerMenu.rowDelete(index))) {
+                if (NetworkPickerMenu.canDelete(summary) && over(mouseX, mouseY, NetworkPickerMenu.rowDelete(index))) {
                     press(NetworkPickerMenu.BUTTON_DELETE_BASE + at(index));
                     return true;
                 }
@@ -531,7 +622,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                     press(NetworkPickerMenu.BUTTON_VIEW_BASE + at(index));
                     return true;
                 }
-                if (!summary.id().equals(renaming) && over(mouseX, mouseY, NetworkPickerMenu.row(index, crossed))) {
+                if (!summary.id().equals(renaming) && over(mouseX, mouseY, NetworkPickerMenu.row(index))) {
                     press(NetworkPickerMenu.BUTTON_PICK_BASE + at(index));
                     return true;
                 }
@@ -575,28 +666,26 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             invite();
             return true;
         }
-        List<LinkNetworkManager.Member> members = menu.members();
-        for (int index = 0; index < NetworkPickerMenu.MEMBER_ROWS && memberScroll + index < members.size(); index++) {
+        for (int index = 0; index < memberRows(); index++) {
             if (over(mouseX, mouseY, NetworkPickerMenu.memberRemove(index))) {
-                press(NetworkPickerMenu.BUTTON_MEMBER_BASE + memberScroll + index);
+                pressAsked(NetworkPickerMenu.BUTTON_MEMBER_BASE + memberScroll + index);
                 return true;
             }
             if (over(mouseX, mouseY, NetworkPickerMenu.memberTransfer(index))) {
-                press(NetworkPickerMenu.BUTTON_TRANSFER_BASE + memberScroll + index);
+                pressAsked(NetworkPickerMenu.BUTTON_TRANSFER_BASE + memberScroll + index);
                 return true;
             }
         }
         return false;
     }
 
-    /** The wheel scrolls whichever list is under it: the invited over their rows, the networks elsewhere. */
+    /** The wheel scrolls whichever list is under it: the invited over the network's own side, the networks elsewhere. */
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        MachineLayout.Box first = NetworkPickerMenu.memberRow(0);
-        MachineLayout.Box last = NetworkPickerMenu.memberRow(NetworkPickerMenu.MEMBER_ROWS - 1);
         int step = (int) Math.signum(scrollY);
-        if (menu.current() != null && mouseY >= top + first.y() && mouseY < top + last.y() + last.height()) {
-            int most = Math.max(0, menu.members().size() - NetworkPickerMenu.MEMBER_ROWS);
+        stale = true;
+        if (menu.current() != null && over(mouseX, mouseY, NetworkPickerMenu.CURRENT_GLASS)) {
+            int most = Math.max(0, menu.members().size() - NetworkPickerMenu.memberRows(menu.owns()));
             memberScroll = Mth.clamp(memberScroll - step, 0, most);
         } else if (renaming == null) {
             // The row a name is being typed on stays where it is.
@@ -607,11 +696,16 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     }
 
     @Override
-    public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE && renaming != null) {
-            stopRenaming();
-            return true;
+    protected boolean closeInner() {
+        if (renaming == null) {
+            return false;
         }
+        stopRenaming();
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
             int remembered = menu.rememberedRow();
             if (renaming != null) {
@@ -645,7 +739,15 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         }
     }
 
+    /** A press the menu asks about first. */
+    private void pressAsked(int button) {
+        if (minecraft != null && !Chrome.onlyAsks(minecraft, asked, menu, button)) {
+            press(button);
+        }
+    }
+
     private void press(int button) {
+        asked.forget();
         if (minecraft != null) {
             Chrome.press(minecraft, menu.containerId, menu.pressOf(button));
         }

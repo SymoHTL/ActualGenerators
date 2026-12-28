@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import net.minecraft.core.BlockPos;
@@ -171,7 +172,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
             return InteractionResult.SUCCESS;
         }
         if (level.getBlockEntity(pos) instanceof MenuProvider provider && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(provider);
+            Windows.open(serverPlayer, provider);
             return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;

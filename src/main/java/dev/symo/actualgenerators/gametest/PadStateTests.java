@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -25,6 +26,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.NonNullList;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -34,6 +36,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerSynchronizer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -106,7 +110,6 @@ public final class PadStateTests {
                     for (PadFace each : pads) {
                         manager.join(each, network[0]);
                     }
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     pads[1].link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -189,7 +192,6 @@ public final class PadStateTests {
                 .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is back"))
                 .thenExecuteAfter(50, () -> {
                     helper.assertValueEqual(pads[1].networkName(), "Back in no time", "the name the pad in the chunk says after a pass");
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     manager.delete(network[0], owner);
                     chunk.letGo();
                 })
@@ -280,8 +282,6 @@ public final class PadStateTests {
         for (BlockPos each : List.of(between, onward, last)) {
             manager.join(face(helper, each), network);
         }
-        manager.setChannelKind(network, 0, TransferKind.REDSTONE, true);
-        manager.setChannelKind(network, 1, TransferKind.REDSTONE, true);
         face(helper, first).link(0, TransferKind.REDSTONE).toggleExtract();
         face(helper, between).link(0, TransferKind.REDSTONE).toggleInsert();
         face(helper, onward).link(1, TransferKind.REDSTONE).toggleExtract();
@@ -316,7 +316,6 @@ public final class PadStateTests {
         linkAll(helper, door, face(helper, to.south()));
         LinkNetworkManager manager = manager(helper);
         UUID network = door.networkId();
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         door.link(ITEMS, TransferKind.ITEM).setPush(true);
         face(helper, to.south()).link(ITEMS, TransferKind.ITEM).setRole(true, false);
         // A network of its own, with its other pads in the far corner.
@@ -412,7 +411,7 @@ public final class PadStateTests {
         for (String name : List.of("First", "Second", "Third")) {
             made.add(manager.create(name, helper.getLevel().dimension(), player));
         }
-        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, false);
+        NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
         NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
         List<UUID> rows = listed(picker, made);
         helper.assertValueEqual(rows.size(), 3, "the rig: networks the player made on the list");
@@ -447,12 +446,12 @@ public final class PadStateTests {
         player.setPos(Vec3.atCenterOf(padAt.south()));
         List<NetworkPickerMenu> pickers = new ArrayList<>();
         for (boolean ofThePad : new boolean[] {true, false}) {
-            NetworkPickerMenu.open(player, helper.getLevel(), ofThePad ? padAt : injectorAt, ofThePad ? Direction.NORTH : null, false);
+            NetworkPickerMenu.open(player, helper.getLevel(), ofThePad ? new LinkedPlace(padAt, Direction.NORTH) : new LinkedPlace(injectorAt, null));
             pickers.add(LogicPadTests.picker(helper, player));
         }
         List<NetworkOverviewMenu> overviews = List.of(
-                new NetworkOverviewMenu(1, player.getInventory(), padAt, Direction.NORTH, false, overview, NetworkOverviewMenu.Tab.PADS),
-                new NetworkOverviewMenu(1, player.getInventory(), injectorAt, null, false, overview, NetworkOverviewMenu.Tab.PADS));
+                new NetworkOverviewMenu(1, player.getInventory(), padAt, Direction.NORTH, overview, NetworkOverviewMenu.Tab.PADS),
+                new NetworkOverviewMenu(1, player.getInventory(), injectorAt, null, overview, NetworkOverviewMenu.Tab.PADS));
         helper.assertTrue(pickers.stream().allMatch(each -> each.stillValid(player)) && overviews.stream().allMatch(each -> each.stillValid(player)),
                 "the rig: windows that stay open");
         helper.getLevel().setBlock(padAt, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
@@ -471,7 +470,7 @@ public final class PadStateTests {
         helper.succeed();
     }
 
-    /** The other hand is no slot of the Filter's window: the answer to an entry that was turned down left it out. */
+    /** The other hand is no slot of the bag: the answer to an entry that was turned down left it out. The window has a locked one for it. */
     @GameTest(template = PLATFORM)
     public static void anEntryTurnedDownIsTakenBackInTheOtherHandToo(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper, "ag-other-hand");
@@ -480,9 +479,32 @@ public final class PadStateTests {
         if (!(player.containerMenu instanceof FilterMenu window)) {
             throw new GameTestAssertException("the rig: the Filter's window does not open");
         }
+        List<Integer> told = new ArrayList<>();
+        window.setSynchronizer(new ContainerSynchronizer() {
+            @Override
+            public void sendInitialData(AbstractContainerMenu open, NonNullList<ItemStack> items, ItemStack carried, int[] data) {
+                open.slots.stream().filter(slot -> slot.container == player.getInventory()).forEach(slot -> told.add(slot.getContainerSlot()));
+            }
+
+            @Override
+            public void sendSlotChange(AbstractContainerMenu open, int slot, ItemStack stack) {
+                if (open.getSlot(slot).container == player.getInventory()) {
+                    told.add(open.getSlot(slot).getContainerSlot());
+                }
+            }
+
+            @Override
+            public void sendCarriedChange(AbstractContainerMenu open, ItemStack stack) {
+            }
+
+            @Override
+            public void sendDataChange(AbstractContainerMenu open, int index, int value) {
+            }
+        });
         helper.startSequence()
                 .thenExecuteAfter(1, () -> {
-                    LogicPadTests.forgetSlots(player);
+                    window.broadcastChanges();
+                    told.clear();
                     // More entries in one tick than a player is let in with: the ones past that are turned down.
                     List<Item> things = List.of(Items.STONE, Items.DIRT, Items.SAND, Items.GRAVEL, Items.CLAY, Items.IRON_INGOT,
                             Items.GOLD_INGOT, Items.COPPER_INGOT, Items.DIAMOND, Items.EMERALD, Items.COAL, Items.FLINT);
@@ -494,8 +516,7 @@ public final class PadStateTests {
                 })
                 .thenExecuteAfter(2, () -> {
                     window.broadcastChanges();
-                    helper.assertTrue(LogicPadTests.slotsTold(player).contains(Inventory.SLOT_OFFHAND),
-                            "the client is not told what its other hand holds; told of " + LogicPadTests.slotsTold(player));
+                    helper.assertTrue(told.contains(Inventory.SLOT_OFFHAND), "the client is not told what its other hand holds; told of " + told);
                 })
                 .thenSucceed();
     }
@@ -567,7 +588,6 @@ public final class PadStateTests {
                     PadFace to = padAt(level, chunk.at(13, 100, 4), Direction.EAST);
                     manager.join(from, network[0]);
                     manager.join(to, network[0]);
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     from.link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     from.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     to.link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -707,7 +727,7 @@ public final class PadStateTests {
         throw new GameTestAssertException("the rig: no barrel far away");
     }
 
-    private static PadFace padAt(ServerLevel level, BlockPos at, Direction towards) {
+    static PadFace padAt(ServerLevel level, BlockPos at, Direction towards) {
         BlockState plate = ModBlocks.LOGIC_PAD.get().defaultBlockState().setValue(LogicPadBlock.FACE_PROPERTIES.get(towards), true);
         level.setBlock(at, plate, Block.UPDATE_ALL);
         if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pad) {

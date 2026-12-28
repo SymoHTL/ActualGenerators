@@ -57,7 +57,7 @@ public enum Halt {
     NO_ORE,
     /** A Drilling Rig whose input hatches hold none of what the drill is washed with. */
     NO_MUD,
-    /** What is in the collider wants a faster beam than its ring can give; the number is that beam's. */
+    /** What is in the collider wants a faster particle than its ring can give; the number is that beam's, in TeV. */
     RING_TOO_SMALL,
     /** A machine that works an area is still going through it, a slice a tick. */
     LOOKING,
@@ -80,7 +80,9 @@ public enum Halt {
     /** An Arc Pylon that is to strike players only, on a server where nobody may hurt another. */
     PVP_OFF,
     /** The one hatch it has for something stands in a wall it shares, and works for the machine on the other side. */
-    HATCH_TAKEN;
+    HATCH_TAKEN,
+    /** A Pump that drains, while the block in its slot can not stand in the holes: it goes on, and they stay open. */
+    CANNOT_STAND;
 
     private static final Halt[] VALUES = values();
 
@@ -88,13 +90,32 @@ public enum Halt {
         return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
     }
 
+    /**
+     * Whether nothing is wrong: the machine waits for something that comes, and goes on by itself. Such a line is amber and
+     * not red.
+     */
+    public boolean isCalm() {
+        return switch (this) {
+            case NONE, REDSTONE, NO_INPUT, BUFFER_FULL, LOOKING, NOTHING_RIPE, NO_TARGET, NO_IMPACT -> true;
+            default -> false;
+        };
+    }
+
     /** The lang key of the line this reason reads as. */
     public String key() {
         return "gui.actualgenerators.halt." + name().toLowerCase(java.util.Locale.ROOT);
     }
 
+    /**
+     * The lang key of the sentence that says what to do about it, the status line's tooltip; a window with a sentence
+     * of its own for a reason adds a word to it ({@code MachineMenu.haltHelp}).
+     */
+    public String helpKey() {
+        return key() + ".help";
+    }
+
     /** The line itself, with the one number a line may have in it ({@code MachineBlockEntity.haltNumber}). */
     public MutableComponent line(int number) {
-        return Component.translatable(key(), Numbers.sent(number));
+        return Component.translatable(key(), this == RING_TOO_SMALL ? BeamSpeed.textOf(number) : Numbers.sent(number));
     }
 }

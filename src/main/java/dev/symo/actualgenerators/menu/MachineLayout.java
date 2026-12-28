@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.menu;
 
 import java.util.Locale;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
-import java.util.List;
 
 /**
  * Where the fixed parts of a machine window sit.
@@ -62,15 +61,64 @@ public final class MachineLayout {
         }
     }
 
-    /** The coloured part of each gauge; each is drawn inside a frame one pixel wider all round. */
-    public static final Box ENERGY_FILL = new Box("energy bar", 152, 18, 12, 53);
-    public static final Box OVERCLOCK_FILL = new Box("overclock bar", 84, 78, 46, 16);
-    public static final Box GAUGE_FILL = new Box("gauge", 130, 18, 16, 53);
-    /** A fluid tank the same shape as the gauge, to its left, for the machines that hold one. */
-    public static final Box TANK_FILL = new Box("tank", 108, 18, 16, 53);
+    // ------------------------------------------------------------------ the grid
 
-    /** The left-to-right progress arrow, where a machine that has one draws it. */
-    public static final Box PROGRESS_ARROW = new Box("progress arrow", 69, 36, 24, 13);
+    /**
+     * Every window of a machine stands on one grid ({@code everyMachineWindowStandsOnTheGrid}): columns of 18 from
+     * x {@link #COLUMN_X}, which are the player's own slots further down, and rows of 18 from y {@link #ROW_Y}. A frame,
+     * a bar and a button begin on a column; three rows of slots stand exactly as high as the energy bar; what has two or
+     * three things side by side has them round the middle, {@link #MIDDLE_X}.
+     */
+    public static final int COLUMN_X = 7;
+    public static final int PITCH = 18;
+    public static final int ROW_Y = 22;
+    public static final int MIDDLE_X = WIDTH / 2;
+
+    /** Where the frame of the slot in that column and row begins; the slot itself stands one further in. */
+    public static int column(int index) {
+        return COLUMN_X + index * PITCH;
+    }
+
+    public static int row(int index) {
+        return ROW_Y + index * PITCH;
+    }
+
+    /** The header of a window as wide as a pad's, which has keys in it, and the first place in it: the picture of the window, or the key that leads back. */
+    public static final int WIDE_HEADER_HEIGHT = 19;
+    public static final Box WIDE_HEADER_PICTURE = new Box("header picture", 6, 4, 16, 16);
+    public static final int HEADER_HEIGHT = 16;
+    public static final Box HEADER_PICTURE = new Box("header picture", 6, 3, 16, 16);
+    /** The glass a machine's own things stand on, and the glass under the player's slots. */
+    public static final Box CONTENT = new Box("content", 5, 20, 166, 76);
+    private static final Box PLAYER_GLASS = new Box("player's slots", 5, 110, 166, 80);
+
+    public static Box content(int windowHeight) {
+        return new Box(CONTENT.name(), CONTENT.x(), CONTENT.y(), CONTENT.width(), CONTENT.height() + windowHeight - HEIGHT);
+    }
+
+    public static Box playerGlass(int windowHeight) {
+        return PLAYER_GLASS.down(windowHeight - HEIGHT);
+    }
+
+    /** The coloured part of each gauge; each is drawn inside a frame one pixel wider all round. */
+    public static final Box ENERGY_FILL = new Box("energy bar", 152, 23, 16, 52);
+    public static final Box OVERCLOCK_FILL = new Box("overclock bar", 80, 78, 51, 15);
+    public static final Box GAUGE_FILL = new Box("gauge", 134, 23, 15, 52);
+    /** A fluid tank the same shape as the gauge, to its left, for the machines that hold one. */
+    public static final Box TANK_FILL = new Box("tank", 116, 23, 15, 52);
+
+    /** The progress bar between a slot that goes in and one that comes out, round the window's middle. */
+    public static final Box PROGRESS_ARROW = new Box("progress arrow", 70, 29, 36, 14);
+    /** The progress bar of a window with a square of results at its right: in the middle row, between two edges. */
+    public static Box progressInTheMiddleRow(int left, int right) {
+        return new Box("progress arrow", left, ROW_Y + PITCH + 2, right - left, 14);
+    }
+    /** The progress bar of a multiblock's window: under its lines, and how long it still takes beside it. */
+    public static final Box PROGRESS_UNDER_THE_LINES = new Box("progress arrow", 8, 59, 74, 13);
+    /** The slots of a window with one thing in and one out. */
+    public static final int IN_SLOT_X = 44;
+    public static final int OUT_SLOT_X = 116;
+    public static final int IN_OUT_SLOT_Y = 28;
 
     /**
      * The bay hanging off a controller window's right edge, and how wide it is.
@@ -80,14 +128,23 @@ public final class MachineLayout {
      * tabs hang off its window the same way.
      */
     public static final int BAY_WIDTH = 24;
+
+    /** The knob of a slider, whose middle goes from half of it inside the left end to half of it inside the right. */
+    public static final int SLIDER_KNOB = 6;
+
+    /** Which of {@code steps} steps after nothing a slider is at with its knob under the pointer. */
+    public static int sliderStep(Box slider, double x, int steps) {
+        double share = (x - slider.x() - SLIDER_KNOB / 2.0) / (slider.width() - SLIDER_KNOB);
+        return (int) Math.round(Math.clamp(share, 0, 1) * steps);
+    }
     /**
      * The side configuration panel, off the right edge: the kind tabs, the cross of faces, the two
      * auto toggles. Drawn beside the window, so it is a box here for the same reason the bay tabs
      * are: the layout test sees it, and JEI is told about it.
      */
-    public static final Box SIDE_PANEL = new Box("side panel", WIDTH + 4, 8, 62, 96);
+    public static final Box SIDE_PANEL = new Box("side panel", WIDTH + 4, 8, 74, 114);
     /** The Build or Resize tab: under the side panel, which a hatch's window opens with. */
-    public static final Box BUILD_TAB = new Box("build tab", WIDTH, SIDE_PANEL.y() + SIDE_PANEL.height() + 4, BAY_WIDTH, 24);
+    public static final Box BUILD_TAB = new Box("build tab", WIDTH, 30, BAY_WIDTH, 22);
     /**
      * The upgrade tab, first in the bay: the same place where the pad's window keeps Export.
      */
@@ -150,16 +207,18 @@ public final class MachineLayout {
      * "Inventory" label, right of it, the same place in every machine's window. Empty while it
      * works.
      */
-    public static final Box STATUS = new Box("status line", 60, 100, 108, 9);
+    public static final Box STATUS = new Box("status line", 60, 99, 108, 9);
 
     /** The status line of a window this tall. */
     public static Box status(int windowHeight) {
         return STATUS.down(windowHeight - HEIGHT);
     }
 
-    /** Where the readout's lines start, and the baseline of each of the three. */
-    public static final int TEXT_X = 12;
-    public static final int[] LINE_Y = {26, 40, 54};
+    /** Where the readout's lines start, and the top of each: one under the other. */
+    public static final int TEXT_X = 10;
+    public static final int[] LINE_Y = {25, 36, 47, 58};
+    /** The same in a window whose lines stand beside rows of slots: each in the middle of its row. */
+    public static final int[] BESIDE_SLOTS_Y = {ROW_Y + 5, ROW_Y + PITCH + 5, ROW_Y + 2 * PITCH + 5};
     /** A line of text is the font's height; the rest of the gap is air. */
     public static final int LINE_HEIGHT = 9;
 
@@ -178,53 +237,39 @@ public final class MachineLayout {
      * and both of them did it.
      */
     public static Box belowSlots(int index) {
-        return new Box("readout line " + (index + 1), 8, 56 + index * 10, 140, LINE_HEIGHT);
+        return new Box("readout line " + (index + 1), TEXT_X, 51 + index * 11, 138, LINE_HEIGHT);
     }
 
-    public static Box readoutLine(int index, int rightEdge) {
-        return new Box("readout line " + (index + 1), TEXT_X, LINE_Y[index],
+    public static Box readoutLine(int index, int top, int rightEdge) {
+        return new Box("readout line " + (index + 1), TEXT_X, top,
                 Math.max(0, rightEdge - TEXT_X), LINE_HEIGHT);
     }
 
     /** Buttons draw their own border, so these are already the full extent. */
-    public static final Box REDSTONE_BUTTON = new Box("redstone button", 151, 77, 18, 18);
-    public static final Box CONFIG_BUTTON = new Box("side config button", 133, 77, 18, 18);
+    public static final Box REDSTONE_BUTTON = new Box("redstone button", 151, 77, 18, 17);
+    public static final Box CONFIG_BUTTON = new Box("side config button", 133, 77, 17, 17);
 
     /**
      * The bottom row of a multiblock controller's window, left of the redstone button: the preview
      * button and the three size steppers before the box stands. It covers the ramp bar, so a
      * controller shows one or the other.
      */
-    public static final Box MULTIBLOCK_ROW = new Box("multiblock row", 8, 77, 124, 18);
-    public static final Box PREVIEW_BUTTON = new Box("preview button", 8, 77, 18, 18);
+    public static final Box MULTIBLOCK_ROW = new Box("multiblock row", 7, 77, 125, 17);
+    public static final Box PREVIEW_BUTTON = new Box("preview button", 7, 77, 17, 17);
 
     /** One size stepper: a letter, the number, and two arrows. */
     public static Box stepper(MultiblockControllerBlockEntity.Extent extent) {
-        return new Box(extent.name().toLowerCase(Locale.ROOT) + " stepper", 28 + extent.ordinal() * 35, 77, 33, 18);
+        return new Box(extent.name().toLowerCase(Locale.ROOT) + " stepper", 25 + extent.ordinal() * 36, 77, 35, 17);
     }
-    public static final Box MODE_BUTTON = new Box("mode button", 115, 77, 18, 18);
+    public static final Box MODE_BUTTON = new Box("mode button", 115, 77, 17, 17);
     /** The mode button of a window that has the ramp beside it: left of the ramp. */
-    public static final Box MODE_BUTTON_BY_THE_RAMP = new Box("mode button", 62, 77, 18, 18);
-    /** Off the right edge, under where the side panel ends: opens the area a world machine works in. */
-    public static final Box AREA_TAB = new Box("area tab", 176, 132, 24, 24);
-
-    /**
-     * Everything every machine window draws, whatever machine it belongs to; a window with no
-     * redstone mode ({@code MachineMenu.hasRedstoneButton()} false) draws no {@link #REDSTONE_BUTTON}.
-     */
-    public static List<Box> chrome() {
-        return chrome(HEIGHT);
-    }
-
-    /** The same for a window this tall: "Inventory" stands lower. */
-    public static List<Box> chrome(int windowHeight) {
-        return List.of(WindowText.TITLE, WindowText.inventoryBox(windowHeight), ENERGY_FILL.grow(1), REDSTONE_BUTTON, CONFIG_BUTTON);
-    }
-
-    /** The progress arrow, drawn only by machines with an operation to be part way through. */
-    public static Box arrow() {
-        return PROGRESS_ARROW;
-    }
+    public static final Box MODE_BUTTON_BY_THE_RAMP = new Box("mode button", 61, 77, 17, 17);
+    /** Off the right edge, under the upgrade tab: opens the area a world machine works in; its side panel stands under it. */
+    public static final Box AREA_TAB = new Box("area tab", WIDTH, 30, BAY_WIDTH, 22);
+    public static final Box SIDE_PANEL_UNDER_TWO_TABS = SIDE_PANEL_UNDER_TAB.down(24);
+    /** The tab that opens a block's statistics, last in the bay: under the upgrade tab, or under the Build tab where there is one. */
+    public static final Box STATISTICS_TAB = new Box("statistics tab", WIDTH, BUILD_TAB.y(), BAY_WIDTH, 22);
+    public static final Box STATISTICS_TAB_UNDER_TWO = STATISTICS_TAB.down(24);
 
     /** The ramp bar, drawn only by machines that have a speed to ramp. */
     public static Box ramp() {
@@ -239,6 +284,27 @@ public final class MachineLayout {
     /** The tank, drawn only by machines that hold a fluid. */
     public static Box tank() {
         return TANK_FILL.grow(1);
+    }
+
+    /** The room an arrow of a stepper takes at its end: down at the left, up at the right, the number between them. */
+    public static final int STEP_ARROW = 8;
+
+    /** The half of a stepper a press on which moves its number that way. */
+    public static Box stepHalf(Box stepper, boolean up) {
+        int half = stepper.width() / 2;
+        return up ? new Box(stepper.name() + " up", stepper.x() + half, stepper.y(), stepper.width() - half, stepper.height())
+                : new Box(stepper.name() + " down", stepper.x(), stepper.y(), half, stepper.height());
+    }
+
+    /** Where a stepper's words stand: all of it but its two arrows. */
+    public static Box stepWords(Box stepper) {
+        return new Box(stepper.name() + " number", stepper.x() + STEP_ARROW, stepper.y() + (stepper.height() - 7) / 2,
+                stepper.width() - 2 * STEP_ARROW, 8);
+    }
+
+    /** How much smaller a number in a slot's corner is drawn: as wide as the slot at the most. */
+    public static float countScale(int textWidth) {
+        return Math.min(1, 16F / textWidth);
     }
 
     /** The frame a slot draws, which is one pixel bigger than the 16x16 slot on every side. */

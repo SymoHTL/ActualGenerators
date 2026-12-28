@@ -4,6 +4,8 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.SuitLook;
+import dev.symo.actualgenerators.item.gear.SuitShape;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
@@ -23,6 +25,12 @@ public class ModItemModelProvider extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
+        // Held as the game holds its tools, their handle in the picture's lower left. The Thermal Probe is a device that stands
+        // upright in its picture, held like a clock. Gate: check() of art/mockups/generate_holo_icons.py.
+        handheldItem(ModItems.WRENCH.get());
+        handheldItem(ModItems.LINKING_TOOL.get());
+        handheldItem(ModItems.HAMMER.get());
+        basicItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.ENERGY_UPGRADE.get());
         basicItem(ModItems.SPEED_UPGRADE.get());
         basicItem(ModItems.OVERCLOCK_UPGRADE.get());
@@ -32,7 +40,6 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.DIAMOND_TIER_UPGRADE.get());
         basicItem(ModItems.NETHERITE_TIER_UPGRADE.get());
         basicItem(ModItems.ULTIMATE_TIER_UPGRADE.get());
-        basicItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.COAL_DUST.get());
         basicItem(ModItems.CALCITE_DUST.get());
         basicItem(ModItems.CALCITE_BLEND.get());
@@ -45,12 +52,9 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.SCINTILLATOR_CRYSTAL.get());
         basicItem(ModItems.DARMSTADTIUM_INGOT.get());
         basicItem(ModItems.MAGNET.get());
-        basicItem(ModItems.HAMMER.get());
-        basicItem(ModItems.WRENCH.get());
         basicItem(ModItems.IRON_DUST.get());
         basicItem(ModItems.COPPER_DUST.get());
         basicItem(ModItems.GOLD_DUST.get());
-        basicItem(ModItems.LINKING_TOOL.get());
         basicItem(ModItems.FILTER.get());
         basicItem(ModItems.CONFIG_CARD.get());
         for (var crystal : ModItems.fluxCrystals()) {
@@ -63,18 +67,19 @@ public class ModItemModelProvider extends ItemModelProvider {
         var crystals = ModItems.fluxCrystals();
         for (int place = 0; place < crystals.size(); place++) {
             String crystal = crystals.get(place).getId().getPath();
+            // In a folder of their own: a model beside the items' is taken for an item by the
+            // guide's checks (checkTheGuideNamesEveryItem, checkTheGuidePagesParse). One picture
+            // a crystal, the clip with a shard in that crystal's colors (generate_holo_icons.py,
+            // coupler), and not the crystal's own item texture under the clip.
             ItemModelBuilder holding = withExistingParent("item/flux_coupler/holding_" + crystal, mcLoc("item/generated"))
                     .texture("layer0", modLoc("item/flux_coupler/holding_" + crystal));
             coupler.override().predicate(FluxCouplerItem.SHOWN_CRYSTAL, place + 1).model(holding).end();
         }
-        // Drill, cutter, caster and chestplate wear the crystal's colour the same way.
+        // Drill, cutter and caster wear the crystal's colour the same way, the suit its look as well.
         holdsACrystal(ModItems.TUNING_DRILL, "item/handheld");
         holdsACrystal(ModItems.ARC_CUTTER, "item/handheld");
         holdsACrystal(ModItems.ARC_CASTER, "item/handheld");
-        holdsACrystal(ModItems.ARC_CHESTPLATE, "item/generated");
-        basicItem(ModItems.ARC_HELMET.get());
-        basicItem(ModItems.ARC_LEGGINGS.get());
-        basicItem(ModItems.ARC_BOOTS.get());
+        ModItems.arcSuit().forEach(this::hasLooks);
         for (GearModule module : GearModule.values()) {
             basicItem(ModItems.gearModule(module).get());
         }
@@ -98,6 +103,20 @@ public class ModItemModelProvider extends ItemModelProvider {
                     .fluid(chemical.source().get())
                     .applyTint(true)
                     .end();
+        }
+    }
+
+    /** A model a look and crystal, {@code item/<piece>/<look>_<crystal>}: the look first, for the last one that fits is taken. */
+    private void hasLooks(DeferredItem<?> piece) {
+        String folder = "item/" + piece.getId().getPath() + "/";
+        ItemModelBuilder item = withExistingParent(piece.getId().getPath(), mcLoc("item/generated"))
+                .texture("layer0", modLoc(folder + SuitLook.BULWARK.id() + "_" + SuitShape.colour(-1)));
+        for (SuitLook look : SuitLook.values()) {
+            for (int grade = -1; grade < ModItems.fluxCrystals().size(); grade++) {
+                String path = folder + look.id() + "_" + SuitShape.colour(grade);
+                item.override().predicate(SuitLook.SHOWN, look.ordinal()).predicate(GearPower.SHOWN_CRYSTAL, grade + 1)
+                        .model(withExistingParent(path, mcLoc("item/generated")).texture("layer0", modLoc(path))).end();
+            }
         }
     }
 

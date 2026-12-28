@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -325,8 +326,8 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
         OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
         OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
-        moved = tag.getLong(KEY_MOVED);
-        needed = tag.getLong(KEY_NEEDED);
+        moved = SavedCount.ofLong(tag, KEY_MOVED);
+        needed = SavedCount.ofLong(tag, KEY_NEEDED);
         started = tag.getLong(KEY_STARTED);
         discharging = tag.getBoolean(KEY_DISCHARGING);
     }

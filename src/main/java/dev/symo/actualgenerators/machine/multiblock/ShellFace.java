@@ -1,284 +1,223 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
- * How one face of a connected block is cut into quads.
+ * How one face of a formed shell block is put together: its rim along every edge the wall ends at,
+ * two pixels wide, the wall's plate along every edge it goes on over, and its own middle between
+ * them. The client's {@code ConnectedCasingModel} bakes these pieces; they stand here and not in the
+ * client so that a gametest can lay out a whole standing multiblock and read every pixel's origin.
  *
- * <p>{@link #cells} is what the face looks like: nine parts, a rim two pixels wide along each edge,
- * four corners and the middle, each with its own tile. {@link #lay} is what is drawn: the fewest
- * quads that give the same picture, pixel for pixel. A casing in the middle of a wall is its panel
- * nine times over, and so one quad; a wall's edge is its rim and the rest. Until 2026-12-28 every
- * face was drawn as its nine parts.
- *
- * <p>A face is cut along whole lines only, from edge to edge of the block: a quad's corner in the
- * middle of its neighbour's edge can let a pixel of what lies behind through.
- *
- * <p>The client's {@code ConnectedCasingModel} asks this class once for each look a block can have; it
- * lives outside the client so the gametests can compare the two pictures.
+ * <p>A wall goes on over an edge where a formed block stands past it, and where one stands in front
+ * of that place: the wall turns an inside corner there and runs on along the other face (the rounded
+ * vessel of a Growth Chamber is made of them). Where a wall goes on over both edges of a corner and
+ * not over the corner itself, as on a lid with its corners cut off, the two rims of the blocks beside
+ * it meet in that corner, and it is drawn from the rim too.
  */
 public final class ShellFace {
-    /** Sixteenths of a block. */
-    private static final int SIZE = 16;
-    private static final int RIM = 2;
-    private static final int[] BANDS = {0, RIM, SIZE - RIM, SIZE};
-    /** The ways to leave out lines of a side's two: both, the second, the first, none. */
-    private static final int[][] CUTS = {{0, 3}, {0, 1, 3}, {0, 2, 3}, {0, 1, 2, 3}};
+    /** How many pixels of a face its rim is wide. */
+    public static final int RIM = 2;
+    public static final int SIZE = 16;
 
     /**
-     * A tile a face is drawn with.
-     *
-     * @param pixels its pixels, {@code size} in a row from the top left; null for one whose pixels are
-     *               not to be compared, an animated one, which is then only ever equal to itself
+     * How much further along a rim is read where it runs on past the block's border and has no corner
+     * there. Along the top and the foot half a block, after which bolts and bricks come again; up a
+     * side only its own width, because a band across the foot of a block belongs at the foot.
      */
-    public record Tile<T>(T sprite, int size, int @Nullable [] pixels) {
-        private boolean comparable(Tile<T> other) {
-            return pixels != null && other.pixels != null && size == other.size && size % SIZE == 0;
-        }
+    private static final int ALONG_U = SIZE / 2;
+    private static final int ALONG_V = RIM;
+
+    private static final int CORNERS_FROM = 4;
+    private static final int BITS_A_FACE = 8;
+    private static final int FACE_MASK = (1 << BITS_A_FACE) - 1;
+    private static final int[] BANDS = {0, RIM, SIZE - RIM, SIZE};
+
+    /** Per face, what lies past the texture's u-min, u-max, v-min and v-max edges. */
+    private static final Direction[][] EDGES = new Direction[Direction.values().length][];
+    /** Every way a face can be laid, by {@link #index}. */
+    private static final List<List<Piece>> LAID = new ArrayList<>();
+    private static final int[] INDEX = new int[1 << BITS_A_FACE];
+
+    /**
+     * A part of a face, in pixels of the face, cut out of the block's own picture with its rim, out
+     * of the block's middle, or, being neither, out of the plate its wall runs on with.
+     *
+     * @param alongU how much further along the picture it is cut out: a rim that runs on past the
+     *               block's border has no corner there, and is a piece of the rim beside it once more
+     */
+    public record Piece(int u0, int v0, int u1, int v1, boolean rim, boolean middle, int alongU, int alongV) {
     }
 
-    /**
-     * One quad of a face: where it lies in sixteenths from the top left of the face's texture, and
-     * the part of its tile it is drawn with.
-     */
-    public record Piece<T>(int u0, int v0, int u1, int v1, Tile<T> tile, int fromU, int fromV, int toU, int toV) {
-        private static <T> Piece<T> inPlace(int u0, int v0, int u1, int v1, Tile<T> tile) {
-            return new Piece<>(u0, v0, u1, v1, tile, u0, v0, u1, v1);
-        }
-
-        private boolean isInPlace() {
-            return fromU == u0 && fromV == v0 && toU == u1 && toV == v1;
+    static {
+        EDGES[Direction.DOWN.ordinal()] = new Direction[]{Direction.WEST, Direction.EAST, Direction.SOUTH, Direction.NORTH};
+        EDGES[Direction.UP.ordinal()] = new Direction[]{Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH};
+        EDGES[Direction.NORTH.ordinal()] = new Direction[]{Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN};
+        EDGES[Direction.SOUTH.ordinal()] = new Direction[]{Direction.WEST, Direction.EAST, Direction.UP, Direction.DOWN};
+        EDGES[Direction.WEST.ordinal()] = new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.UP, Direction.DOWN};
+        EDGES[Direction.EAST.ordinal()] = new Direction[]{Direction.SOUTH, Direction.NORTH, Direction.UP, Direction.DOWN};
+        for (int way = 0; way < INDEX.length; way++) {
+            INDEX[way] = -1;
+            boolean possible = true;
+            for (int corner = 0; corner < 4; corner++) {
+                boolean bothGoOn = (way >> corner % 2 & 1) == 1 && (way >> 2 + corner / 2 & 1) == 1;
+                possible &= bothGoOn || (way >> CORNERS_FROM + corner & 1) == 0;
+            }
+            if (possible) {
+                INDEX[way] = LAID.size();
+                LAID.add(laid(way));
+            }
         }
     }
 
     private ShellFace() {
     }
 
-    /**
-     * The nine parts of a face whose edges are as {@code combo} says (a bit each for u-min, u-max,
-     * v-min and v-max): the {@code rim} along an edge with nothing formed past it, the wall's plate,
-     * {@code panel}, along one it runs on over. A corner with the rim along one edge only is the piece
-     * of that rim beside it once more, so the rim runs on into the next block's; the rim's own corner
-     * is for where two edges end. Eight parts where {@code centre} is null: the middle is a rack's
-     * cells, laid on their own.
-     */
-    public static <T> List<Piece<T>> cells(int combo, Tile<T> panel, Tile<T> rim, @Nullable Tile<T> centre) {
-        List<Piece<T>> parts = new ArrayList<>(9);
-        for (int u = 0; u < 3; u++) {
-            for (int v = 0; v < 3; v++) {
-                Piece<T> part = cell(combo, panel, rim, centre, u, v);
-                if (part != null) {
-                    parts.add(part);
-                }
-            }
-        }
-        return List.copyOf(parts);
+    /** The direction past one edge of a face's texture: 0 u-min, 1 u-max, 2 v-min, 3 v-max. */
+    public static Direction edge(Direction face, int edge) {
+        return EDGES[face.ordinal()][edge];
     }
 
-    private static <T> @Nullable Piece<T> cell(int combo, Tile<T> panel, Tile<T> rim, @Nullable Tile<T> centre, int u, int v) {
-        // Whether the wall runs on past the edge this part lies along; -1 for a part that lies along none.
-        int pastU = u == 0 ? combo & 1 : u == 2 ? combo >> 1 & 1 : -1;
-        int pastV = v == 0 ? combo >> 2 & 1 : v == 2 ? combo >> 3 & 1 : -1;
-        Tile<T> tile = pastU == 0 || pastV == 0 ? rim : pastU < 0 && pastV < 0 ? centre : panel;
-        if (tile == null) {
-            return null;
-        }
-        // The rim of the u edge runs on along v, that of the v edge along u.
-        int alongU = pastV == 0 && pastU > 0 ? u == 0 ? RIM : -RIM : 0;
-        int alongV = pastU == 0 && pastV > 0 ? v == 0 ? RIM : -RIM : 0;
-        return new Piece<>(BANDS[u], BANDS[v], BANDS[u + 1], BANDS[v + 1], tile,
-                BANDS[u] + alongU, BANDS[v] + alongV, BANDS[u + 1] + alongU, BANDS[v + 1] + alongV);
+    /** How many ways there are for the edges and corners of a face to be. */
+    public static int ways() {
+        return LAID.size();
+    }
+
+    /** The pieces of a face laid in one of the {@link #ways()}. */
+    public static List<Piece> pieces(int way) {
+        return LAID.get(way);
+    }
+
+    /** One face's way out of all six of {@link #ways(BlockGetter, BlockPos, BlockState, boolean, boolean)}. */
+    public static int way(long ways, Direction face) {
+        return Math.max(0, INDEX[(int) (ways >> face.ordinal() * BITS_A_FACE) & FACE_MASK]);
     }
 
     /**
-     * The fewest quads that draw what {@link #cells} says.
+     * How the six faces of a block lie in the walls round it, packed for the model's data. Read once
+     * when the block's chunk section is built: the six blocks round it, and for a face that is seen up
+     * to four more where the wall is flat and at most eight more round its ends. Never past the 26
+     * round the block.
      *
-     * @param holes whether the block is drawn with its holes: a part with nothing in it is then left out
+     * @param ownSurface whether it joins its own kind alone: the glasses, the Flux Rack, the Crate
+     * @param folds      whether its wall runs on round an inside corner: not a block with holes, whose
+     *                   rim is a leg or a beam and belongs there
      */
-    public static <T> List<Piece<T>> lay(int combo, Tile<T> panel, Tile<T> rim, @Nullable Tile<T> centre, boolean holes) {
-        List<Tile<T>> tiles = centre == null ? List.of(panel, rim) : List.of(centre, panel, rim);
-        Piece<T>[][] cells = grid();
-        for (int u = 0; u < 3; u++) {
-            for (int v = 0; v < 3; v++) {
-                cells[u][v] = cell(combo, panel, rim, centre, u, v);
+    public static long ways(BlockGetter level, BlockPos pos, BlockState state, boolean ownSurface, boolean folds) {
+        Around around = new Around(level, pos, state, ownSurface, folds);
+        long ways = 0;
+        for (Direction face : Direction.values()) {
+            BlockPos before = pos.relative(face);
+            if (!level.getBlockState(before).isSolidRender(level, before)) {
+                ways |= (long) around.way(face) << face.ordinal() * BITS_A_FACE;
             }
         }
-        if (centre == null) {
-            return round(cells, tiles);
+        return ways;
+    }
+
+    /** Whether a wall goes on from a block into the one beside it. */
+    private static boolean joins(BlockState state, BlockState beside, boolean ownSurface) {
+        if (!beside.hasProperty(MultiblockCasingBlock.FORMED) || !beside.getValue(MultiblockCasingBlock.FORMED)) {
+            return false;
         }
-        List<Piece<T>> best = null;
-        for (int[] cutU : CUTS) {
-            for (int[] cutV : CUTS) {
-                if (best != null && !holes && best.size() <= (cutU.length - 1) * (cutV.length - 1)) {
+        return !ownSurface || state.getValue(MultiblockCasingBlock.FORMED)
+                && state.getBlock() instanceof MultiblockCasingBlock own && own.surface() != null
+                && beside.getBlock() instanceof MultiblockCasingBlock casing && own.surface().equals(casing.surface());
+    }
+
+    /** The blocks round one, each asked for at most once. */
+    private static final class Around {
+        private final BlockGetter level;
+        private final BlockPos pos;
+        private final BlockState state;
+        private final boolean ownSurface;
+        private final boolean folds;
+        private int asked;
+        private int joined;
+
+        Around(BlockGetter level, BlockPos pos, BlockState state, boolean ownSurface, boolean folds) {
+            this.level = level;
+            this.pos = pos;
+            this.state = state;
+            this.ownSurface = ownSurface;
+            this.folds = folds;
+        }
+
+        int way(Direction face) {
+            Direction[] edges = EDGES[face.ordinal()];
+            int way = 0;
+            for (int edge = 0; edge < edges.length; edge++) {
+                Direction past = edges[edge];
+                way |= goesOn(face, past.getStepX(), past.getStepY(), past.getStepZ()) ? 1 << edge : 0;
+            }
+            for (int corner = 0; corner < 4; corner++) {
+                Direction u = edges[corner % 2];
+                Direction v = edges[2 + corner / 2];
+                if ((way >> corner % 2 & 1) == 1 && (way >> 2 + corner / 2 & 1) == 1
+                        && !goesOn(face, u.getStepX() + v.getStepX(), u.getStepY() + v.getStepY(), u.getStepZ() + v.getStepZ())) {
+                    way |= 1 << CORNERS_FROM + corner;
+                }
+            }
+            return way;
+        }
+
+        /** Whether the wall a face lies in goes on at a place beside it, there or in front of it. */
+        private boolean goesOn(Direction face, int x, int y, int z) {
+            return joinedAt(x, y, z) || folds && joinedAt(x + face.getStepX(), y + face.getStepY(), z + face.getStepZ());
+        }
+
+        private boolean joinedAt(int x, int y, int z) {
+            int bit = 1 << (x + 1) * 9 + (y + 1) * 3 + z + 1;
+            if ((asked & bit) == 0) {
+                asked |= bit;
+                if (joins(state, level.getBlockState(pos.offset(x, y, z)), ownSurface)) {
+                    joined |= bit;
+                }
+            }
+            return (joined & bit) != 0;
+        }
+    }
+
+    private static List<Piece> laid(int way) {
+        List<Piece> pieces = new ArrayList<>();
+        for (int bu = 0; bu < 3; bu++) {
+            for (int bv = 0; bv < 3; bv++) {
+                boolean middleU = bu == 1;
+                boolean middleV = bv == 1;
+                boolean endsU = !middleU && (way >> bu / 2 & 1) == 0;
+                boolean endsV = !middleV && (way >> 2 + bv / 2 & 1) == 0;
+                boolean corner = !middleU && !middleV;
+                if (corner && (way >> CORNERS_FROM + bu / 2 + bv & 1) == 1) {
+                    insideCorner(pieces, bu / 2, bv / 2);
                     continue;
                 }
-                List<Piece<T>> laid = cut(cells, tiles, cutU, cutV, holes);
-                if (laid != null && (best == null || laid.size() < best.size())) {
-                    best = laid;
-                }
+                // The rim of the u edge runs on along v, that of the v edge along u.
+                int alongU = corner && endsV && !endsU ? bu == 0 ? ALONG_U : -ALONG_U : 0;
+                int alongV = corner && endsU && !endsV ? bv == 0 ? ALONG_V : -ALONG_V : 0;
+                pieces.add(new Piece(BANDS[bu], BANDS[bv], BANDS[bu + 1], BANDS[bv + 1], endsU || endsV, middleU && middleV, alongU, alongV));
             }
         }
-        return List.copyOf(best);
+        return List.copyOf(pieces);
     }
 
-    @SuppressWarnings("unchecked")
-    private static <T> Piece<T>[][] grid() {
-        return (Piece<T>[][]) new Piece<?>[3][3];
-    }
-
-    /** The face cut along these lines, or null where a part between them is not one quad's picture. */
-    private static <T> @Nullable List<Piece<T>> cut(Piece<T>[][] cells, List<Tile<T>> tiles, int[] cutU, int[] cutV, boolean holes) {
-        List<Piece<T>> laid = new ArrayList<>();
-        for (int u = 0; u + 1 < cutU.length; u++) {
-            for (int v = 0; v + 1 < cutV.length; v++) {
-                if (holes && empty(cells, cutU[u], cutV[v], cutU[u + 1], cutV[v + 1])) {
-                    continue;
-                }
-                Piece<T> piece = one(cells, tiles, cutU[u], cutV[v], cutU[u + 1], cutV[v + 1]);
-                if (piece == null) {
-                    return null;
-                }
-                laid.add(piece);
-            }
-        }
-        return laid;
-    }
-
-    /** The rim round a middle that is laid on its own: a strip along the top and the bottom, and what is left of the sides. */
-    private static <T> List<Piece<T>> round(Piece<T>[][] cells, List<Tile<T>> tiles) {
-        List<Piece<T>> laid = new ArrayList<>();
-        for (int v = 0; v < 3; v += 2) {
-            Piece<T> strip = one(cells, tiles, 0, v, 3, v + 1);
-            if (strip != null) {
-                laid.add(strip);
-            } else {
-                laid.addAll(List.of(cells[0][v], cells[1][v], cells[2][v]));
-            }
-        }
-        laid.add(cells[0][1]);
-        laid.add(cells[2][1]);
-        return List.copyOf(laid);
-    }
-
-    /** One quad that draws the parts from band ({@code u0}, {@code v0}) up to ({@code u1}, {@code v1}), or null. */
-    private static <T> @Nullable Piece<T> one(Piece<T>[][] cells, List<Tile<T>> tiles, int u0, int v0, int u1, int v1) {
-        if (u1 - u0 == 1 && v1 - v0 == 1) {
-            return cells[u0][v0];
-        }
-        for (Tile<T> tile : tiles) {
-            if (fits(cells, tile, u0, v0, u1, v1)) {
-                return Piece.inPlace(BANDS[u0], BANDS[v0], BANDS[u1], BANDS[v1], tile);
-            }
-        }
-        // A straight rim: every row of it is the same, so its middle is drawn longer.
-        if (u1 - u0 == 1 && u0 != 1 && runs(cells, u0, v0, u1, v1, true)) {
-            Piece<T> middle = cells[u0][1];
-            return new Piece<>(BANDS[u0], BANDS[v0], BANDS[u1], BANDS[v1], middle.tile, middle.fromU, middle.fromV, middle.toU, middle.toV);
-        }
-        if (v1 - v0 == 1 && v0 != 1 && runs(cells, u0, v0, u1, v1, false)) {
-            Piece<T> middle = cells[1][v0];
-            return new Piece<>(BANDS[u0], BANDS[v0], BANDS[u1], BANDS[v1], middle.tile, middle.fromU, middle.fromV, middle.toU, middle.toV);
-        }
-        return null;
-    }
-
-    /** Whether a tile, drawn where it is, shows what every one of these parts does. */
-    private static <T> boolean fits(Piece<T>[][] cells, Tile<T> tile, int u0, int v0, int u1, int v1) {
-        for (int u = u0; u < u1; u++) {
-            for (int v = v0; v < v1; v++) {
-                Piece<T> cell = cells[u][v];
-                if (!(cell.tile.sprite.equals(tile.sprite) && cell.isInPlace())
-                        && !(cell.tile.comparable(tile) && same(cell, tile))) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    private static <T> boolean same(Piece<T> cell, Tile<T> tile) {
-        for (int v = 0; v < (cell.v1 - cell.v0) * tile.size / SIZE; v++) {
-            for (int u = 0; u < (cell.u1 - cell.u0) * tile.size / SIZE; u++) {
-                if (pixel(cell, u, v) != at(tile, cell.u0 * tile.size / SIZE + u, cell.v0 * tile.size / SIZE + v)) {
-                    return false;
-                }
-            }
-        }
-        return true;
-    }
-
-    /** Whether these parts of a rim, down the face ({@code down}) or across it, are one line of pixels over and over: that of its middle part. */
-    private static <T> boolean runs(Piece<T>[][] cells, int u0, int v0, int u1, int v1, boolean down) {
-        Piece<T> middle = down ? cells[u0][1] : cells[1][v0];
-        for (int u = u0; u < u1; u++) {
-            for (int v = v0; v < v1; v++) {
-                Piece<T> cell = cells[u][v];
-                if (!cell.tile.comparable(middle.tile)) {
-                    return false;
-                }
-                int scale = cell.tile.size / SIZE;
-                for (int y = 0; y < (cell.v1 - cell.v0) * scale; y++) {
-                    for (int x = 0; x < (cell.u1 - cell.u0) * scale; x++) {
-                        if (pixel(cell, x, y) != (down ? pixel(middle, x, 0) : pixel(middle, 0, y))) {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    private static <T> boolean empty(Piece<T>[][] cells, int u0, int v0, int u1, int v1) {
-        for (int u = u0; u < u1; u++) {
-            for (int v = v0; v < v1; v++) {
-                Piece<T> cell = cells[u][v];
-                if (cell.tile.pixels == null || cell.tile.size % SIZE != 0) {
-                    return false;
-                }
-                int scale = cell.tile.size / SIZE;
-                for (int y = 0; y < (cell.v1 - cell.v0) * scale; y++) {
-                    for (int x = 0; x < (cell.u1 - cell.u0) * scale; x++) {
-                        if (pixel(cell, x, y) >>> 24 != 0) {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    /** A pixel of a part, counted from the part's own top left. */
-    private static int pixel(Piece<?> cell, int u, int v) {
-        return at(cell.tile, cell.fromU * cell.tile.size / SIZE + u, cell.fromV * cell.tile.size / SIZE + v);
-    }
-
-    private static int at(Tile<?> tile, int x, int y) {
-        return tile.pixels[y * tile.size + x];
-    }
-
-    /** What pieces look like, {@code size} pixels in a row: what the gametests compare. A pixel nothing is drawn on is 0. */
-    public static int[] picture(List<? extends Piece<?>> pieces, int size) {
-        int[] picture = new int[size * size];
-        Arrays.fill(picture, 0);
-        for (Piece<?> piece : pieces) {
-            int scale = size / SIZE;
-            int wide = (piece.u1 - piece.u0) * scale;
-            int high = (piece.v1 - piece.v0) * scale;
-            for (int y = 0; y < high; y++) {
-                for (int x = 0; x < wide; x++) {
-                    // The middle of the pixel, as the graphics card samples it.
-                    float u = (piece.fromU + (piece.toU - piece.fromU) * (x + 0.5F) / wide) * piece.tile.size / SIZE;
-                    float v = (piece.fromV + (piece.toV - piece.fromV) * (y + 0.5F) / high) * piece.tile.size / SIZE;
-                    picture[(piece.v0 * scale + y) * size + piece.u0 * scale + x] = at(piece.tile, (int) u, (int) v);
-                }
-            }
-        }
-        return picture;
+    /**
+     * The corner a wall goes on past on both sides and not beyond: the rim that comes down one edge
+     * of the blocks beside it turns there and goes out along the other. Its inner line is the inner
+     * line of both, its last pixel the outermost of the picture.
+     */
+    private static void insideCorner(List<Piece> pieces, int cu, int cv) {
+        int outerU = cu * (SIZE - 1);
+        int outerV = cv * (SIZE - 1);
+        int innerU = cu == 0 ? 1 : SIZE - 2;
+        int innerV = cv == 0 ? 1 : SIZE - 2;
+        int fromV = cv * (SIZE - RIM);
+        pieces.add(new Piece(innerU, fromV, innerU + 1, fromV + RIM, true, false, 0, cv == 0 ? ALONG_V : -ALONG_V));
+        pieces.add(new Piece(outerU, innerV, outerU + 1, innerV + 1, true, false, cu == 0 ? ALONG_U : -ALONG_U, 0));
+        pieces.add(new Piece(outerU, outerV, outerU + 1, outerV + 1, true, false, 0, 0));
     }
 }

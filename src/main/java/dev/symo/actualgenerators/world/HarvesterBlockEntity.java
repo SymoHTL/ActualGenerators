@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.world;
 
 import dev.symo.actualgenerators.config.ServerConfig;
-import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
@@ -42,7 +41,6 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import org.jetbrains.annotations.Nullable;
 
@@ -80,8 +78,6 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
     private static final int MOST_LEFT_ALONE = 1024;
     /** So many saplings are remembered, by where they stand; the first ones are forgotten for more. */
     private static final int MOST_PLANTED = 1024;
-    /** So far under a tree's lowest foot its sapling may have stood: a mangrove's trunk begins above its roots. */
-    private static final int DEEPEST_SAPLING = 8;
 
     /** What the tree being felled grows from, kept because its leaves are gone before its last log is. */
     private @Nullable ResourceLocation sapling;
@@ -515,34 +511,17 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
      */
     private List<BlockPos> sownUnder(ServerLevel level, TreeFeller.Tree tree, List<BlockPos> roots) {
         BoundingBox feet = BoundingBox.encapsulatingPositions(tree.feet()).orElseThrow();
-        // One that stands on the earth stands where it was planted, and what is deeper is a tree on the floor below.
-        boolean onRoots = tree.feet().stream().anyMatch(foot -> TreeFeller.isRoot(level.getBlockState(foot.below())));
-        BoundingBox under = new BoundingBox(feet.minX(), feet.minY() - (onRoots ? DEEPEST_SAPLING : 0), feet.minZ(),
+        BoundingBox under = new BoundingBox(feet.minX(), feet.minY() - (TreeFeller.standsOnRoots(level, tree) ? TreeFeller.DEEPEST_SAPLING : 0), feet.minZ(),
                 feet.maxX(), feet.maxY(), feet.maxZ());
         List<BlockPos> seen = planted.keySet().stream().filter(under::isInside).toList();
         boolean sawAll = !seen.isEmpty() && box().isInside(feet.minX(), seen.getFirst().getY(), feet.minZ())
                 && box().isInside(feet.maxX(), seen.getFirst().getY(), feet.maxZ());
-        List<BlockPos> said = TreeFeller.sownAt(tree.feet());
-        if (onRoots) {
-            said = said.stream().map(foot -> groundUnder(level, foot, roots)).toList();
-        }
+        List<BlockPos> said = TreeFeller.sownUnder(level, tree, roots);
         boolean partOfSquare = seen.size() > 1 && seen.size() < said.size() && said.containsAll(seen);
         if (sawAll && !partOfSquare) {
             return seen;
         }
         return seen.isEmpty() || seen.stream().anyMatch(said::contains) ? said : seen;
-    }
-
-    /** Down from a trunk, through the roots that fall with it and the air or water between them. */
-    private static BlockPos groundUnder(ServerLevel level, BlockPos foot, List<BlockPos> roots) {
-        BlockPos place = foot;
-        for (int down = 0; down < DEEPEST_SAPLING; down++) {
-            if (!roots.contains(place.below()) && !level.getBlockState(place.below()).canBeReplaced()) {
-                return place;
-            }
-            place = place.below();
-        }
-        return foot;
     }
 
     /**
@@ -599,11 +578,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         if (grows == null) {
             return;
         }
-        BlockState young = grows.defaultBlockState();
-        if (young.hasProperty(BlockStateProperties.WATERLOGGED)) {
-            young = young.setValue(BlockStateProperties.WATERLOGGED, level.getFluidState(foot).is(Fluids.WATER));
-        }
-        if (young.canSurvive(level, foot) && AsPlayer.place(level, standIn(level), foot, young) && slot >= 0) {
+        if (TreeFeller.plant(level, standIn(level), foot, grows) && slot >= 0) {
             outputs.extractItem(slot, 1, false);
         }
     }

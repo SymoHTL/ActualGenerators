@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.stats.Book;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -20,9 +22,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A channel is a network-wide thing with a set of kinds (see {@link ChannelSettings}); this is
  * the pad's own business for one of them: whether it sends into the channel or receives out of it,
- * where it stands in the queue, how much it keeps in the block behind it, how much one send
+ * where it stands in the queue, how much it keeps in the block behind it either way, how much one send
  * carries, how long it waits between sends, what redstone each of In, Out and Push listens to
- * and how it spreads what it sends across the pads taking it. Every one of those is per kind, so
+ * and how it spreads what it sends and what it passes on across the pads taking it. Every one of those is per kind, so
  * a pad can pour energy on white while it trickles items on the same colour. What it lets
  * through is a Filter item in the pad's slot for this channel and kind, which the pad holds and
  * this reads.
@@ -48,12 +50,14 @@ public class PadChannel {
     private static final String KEY_PUSH = "Push";
     private static final String KEY_PRIORITY = "Priority";
     private static final String KEY_KEEP = "Keep";
+    private static final String KEY_KEEP_OUT = "KeepOut";
     private static final String KEY_AMOUNT = "Amount";
     private static final String KEY_DELAY = "Delay";
     private static final String KEY_REDSTONE_IN = "RedstoneIn";
     private static final String KEY_REDSTONE_OUT = "RedstoneOut";
     private static final String KEY_REDSTONE_PUSH = "RedstonePush";
     private static final String KEY_SPREAD = "Spread";
+    private static final String KEY_SPREAD_PUSH = "SpreadPush";
     private static final String KEY_SOURCE = "Source";
     /** The shape before a link was per kind: one entry per channel with a count per kind. */
     private static final String KEY_LEGACY_KEEPS = "Keeps";
@@ -67,8 +71,9 @@ public class PadChannel {
     private boolean extract;
     private boolean push;
     private int priority;
-    /** Zero is off. */
-    private int keep;
+    /** How far In fills the block behind the pad, and how much Out leaves in it. Zero is off. */
+    private int keepIn;
+    private int keepOut;
     /** What one send carries. Zero means the pad's tier ceiling, which is what "as much as I can" is. */
     private int amount;
     /** Ticks between sends. Zero means the pad's tier floor, which is as fast as it goes. */
@@ -78,11 +83,12 @@ public class PadChannel {
     private RedstoneMode redstoneOut;
     private RedstoneMode redstonePush;
     /**
-     * How this pad spreads what it sends or passes on across the receivers of equal priority. The
-     * sender's own, so two senders on one channel may each go their way, and set before the pad
+     * How this pad spreads across the receivers of equal priority, what it sends and what is pushed through it each
+     * for itself. The sender's own, so two senders on one channel may each go their way, and set before the pad
      * is on any network like the rest of it.
      */
     private Distribution spread = Distribution.NEAREST_FIRST;
+    private Distribution spreadPush = Distribution.NEAREST_FIRST;
     /** What a redstone sender reads off the block behind the pad. Nothing to the other kinds. */
     private SignalSource source = SignalSource.SIGNAL;
 
@@ -100,11 +106,22 @@ public class PadChannel {
     private long quietWake;
 
     /**
-     * The turn this link's spread is at: one on with every send for round robin and even split,
+     * The wait and the most a send carries, as last worked out from the pad's tier, its numbers and the config, with the
+     * {@link PadFace#changes} and the {@link ServerConfig#generation} they were worked out at: a network asks every sender of
+     * its when it is due on every pass, and going to the upgrade in the pad's slot for that was a sixth of what a pass took.
+     */
+    private int waits;
+    private int carries;
+    private int workedOutAt = -1;
+    private int workedOutUnder = -1;
+
+    /**
+     * The turn each of the link's two spreads is at: one on with every send for round robin and even split,
      * rolled for random. Every run of receivers of one priority reads its own start off it
      * ({@link Receivers#turned}). Not worth saving.
      */
-    private int roundRobinCursor;
+    private int turnOut;
+    private int turnPush;
 
     /** The receivers this link sends to, sorted; the network drops it when a pad changes. Not saved. */
     private @Nullable Receivers receivers;
@@ -112,8 +129,13 @@ public class PadChannel {
     private int slotHint;
     /** What is known of the slots of that block, for a pad on the same block that sends here. Not saved. */
     private @Nullable Shelves shelves;
+    /** The line of what this link sent last in its network's ledger, handed in again with the next send. Not saved. */
+    @Nullable Book.Line<?> counted;
+    /** What went through this link each way lately, while its network's ledger is kept. Not saved. */
+    @Nullable NetworkLedger.Ways ways;
 
-    PadChannel(PadFace pad, int index, TransferKind kind) {
+    /** @param pad null for a link that is only read and written again, on no pad */
+    PadChannel(@Nullable PadFace pad, int index, TransferKind kind) {
         this.pad = pad;
         this.index = index;
         this.kind = kind;
@@ -124,6 +146,10 @@ public class PadChannel {
         redstoneIn = PadAction.IN.startsWith(kind);
         redstoneOut = PadAction.OUT.startsWith(kind);
         redstonePush = PadAction.PUSH.startsWith(kind);
+    }
+
+    PadFace pad() {
+        return pad;
     }
 
     public int index() {
@@ -187,7 +213,7 @@ public class PadChannel {
     }
 
     public void setPush(boolean push) {
-        this.push = push;
+        this.push = push && PadAction.PUSH.worksWith(kind);
         pad.changed();
     }
 
@@ -197,17 +223,34 @@ public class PadChannel {
         pad.changed();
     }
 
+    /** What this link worked out of itself is no longer so. A link of a label or a text that is only being read is on no pad. */
+    private void touched() {
+        if (pad != null) {
+            pad.touched();
+        }
+    }
+
+    /** In, Out and Push off and every number as it was, without a word to the pad: for a pad being read. */
+    void switchOff() {
+        insert = false;
+        extract = false;
+        push = false;
+        touched();
+    }
+
     /** Back to nothing at all: off the channel, middle of the queue, no numbers, redstone and spread as a fresh pad has them. */
     public void clear() {
         insert = false;
         extract = false;
         push = false;
         priority = 0;
-        keep = 0;
+        keepIn = 0;
+        keepOut = 0;
         amount = 0;
         delay = 0;
         startRedstone();
         spread = Distribution.NEAREST_FIRST;
+        spreadPush = Distribution.NEAREST_FIRST;
         source = SignalSource.SIGNAL;
         pad.changed();
     }
@@ -218,27 +261,33 @@ public class PadChannel {
         extract = false;
         push = false;
         priority = 0;
-        keep = 0;
+        keepIn = 0;
+        keepOut = 0;
         amount = 0;
         delay = 0;
         startRedstone();
         spread = Distribution.NEAREST_FIRST;
+        spreadPush = Distribution.NEAREST_FIRST;
         source = SignalSource.SIGNAL;
+        touched();
     }
 
-    /** Every number back inside its bounds, as the arrows keep them: what a link loaded off the clipboard needs. */
+    /**
+     * Every number back inside what any pad may be set to: what a link loaded off the clipboard needs. Never inside what THIS
+     * pad's tier allows, which {@link #workOut} sees to: its upgrade may be on the way with the same paste, or missing for
+     * now, and a number cut to a smaller tier is lost for the pad and, over its label, for all that wear it.
+     */
     void sanitize() {
         priority = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
-        keep = Math.clamp(keep, 0, ceilingFor(kind));
+        keepIn = Math.clamp(keepIn, 0, ceilingFor(kind));
+        keepOut = Math.clamp(keepOut, 0, ceilingFor(kind));
         if (amount != 0) {
-            int ceiling = pad.amountCeiling(kind);
-            int next = Math.clamp(amount, unitFor(kind), ceiling);
-            amount = next >= ceiling ? 0 : next;
+            amount = Math.clamp(amount, unitFor(kind), ceilingFor(kind));
         }
         if (delay != 0) {
-            int next = Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
-            delay = next == pad.delayStart(kind) ? 0 : next;
+            delay = Math.clamp(delay, 1, MAX_DELAY_TICKS);
         }
+        touched();
     }
 
     // ------------------------------------------------------------------ numbers
@@ -260,22 +309,37 @@ public class PadChannel {
     /**
      * How much of this kind the pad keeps in the block behind it. Zero is off.
      *
-     * <p>Same number, both directions: a receiving pad stops filling its block at this many, and a
-     * sending pad leaves this many behind. The first is what makes a catalyst loop work, since a
-     * crafter that uses a rune without consuming it needs exactly one rune and never a second. The
-     * second is a stock that is never shipped out.
+     * <p>A number each way, each its own: In stops filling the block at its number, Out
+     * leaves its number in it. The first is what makes a catalyst loop work, since a crafter that uses a rune without
+     * consuming it needs exactly one rune and never a second. The second is a stock that is never shipped out, and
+     * what a redstone sender that reads a stock calls full. A push is what the block gave away: it keeps nothing.
      */
-    public int keepAmount() {
-        return keep;
+    public int keep(PadAction action) {
+        return switch (action) {
+            case IN -> keepIn;
+            case OUT -> keepOut;
+            case PUSH -> 0;
+        };
     }
 
-    public void nudgeKeep(int by) {
-        setKeep((long) keep + by);
+    public void nudgeKeep(PadAction action, int by) {
+        setKeep(action, (long) keep(action) + by);
     }
 
-    public void setKeep(long value) {
-        keep = (int) Math.clamp(value, 0, ceilingFor(kind));
+    public void setKeep(PadAction action, long value) {
+        int within = (int) Math.clamp(value, 0, ceilingFor(kind));
+        switch (action) {
+            case IN -> keepIn = within;
+            case OUT -> keepOut = within;
+            case PUSH -> throw new IllegalArgumentException("a push keeps nothing");
+        }
         pad.changed();
+    }
+
+    /** One number both ways, for a pad that is to hold a level. */
+    public void setKeep(long value) {
+        setKeep(PadAction.IN, value);
+        setKeep(PadAction.OUT, value);
     }
 
     /**
@@ -288,8 +352,8 @@ public class PadChannel {
      * a shorter wait than it starts with sends a smaller lot, and its rate stays its tier's.
      */
     public int amount() {
-        int ceiling = pad.amountCeiling(kind, delayTicks());
-        return amount <= 0 ? ceiling : Math.min(amount, ceiling);
+        workOut();
+        return carries;
     }
 
     /** Whether the amount is following the pad's tier rather than a number the player set. */
@@ -315,7 +379,22 @@ public class PadChannel {
      * which is one tick wherever the tier moves a unit a tick, and longer.
      */
     public int delayTicks() {
-        return delay <= 0 ? pad.delayStart(kind) : Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
+        workOut();
+        return waits;
+    }
+
+    /** {@link #waits} and {@link #carries} anew, where the pad or the config is no longer what they were worked out from. */
+    private void workOut() {
+        int changes = pad.changes();
+        int generation = ServerConfig.generation();
+        if (workedOutAt == changes && workedOutUnder == generation) {
+            return;
+        }
+        waits = delay <= 0 ? pad.delayStart(kind) : Math.clamp(delay, pad.delayFloor(kind), MAX_DELAY_TICKS);
+        int ceiling = pad.amountCeiling(kind, waits);
+        carries = amount <= 0 ? ceiling : Math.min(amount, ceiling);
+        workedOutAt = changes;
+        workedOutUnder = generation;
     }
 
     /** Whether the wait is the one the pad's tier starts with rather than a number the player set. */
@@ -375,14 +454,24 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ spread
 
-    /** How this pad spreads what it sends, or what is pushed into it, across the receivers. */
-    public Distribution distribution() {
-        return spread;
+    /** How this pad spreads what it sends, or what is pushed into it, across the receivers: a word for each. */
+    public Distribution distribution(PadAction action) {
+        return action == PadAction.PUSH ? spreadPush : spread;
     }
 
-    public void setDistribution(Distribution distribution) {
-        spread = distribution;
+    public void setDistribution(PadAction action, Distribution distribution) {
+        switch (action) {
+            case OUT -> spread = distribution;
+            case PUSH -> spreadPush = distribution;
+            case IN -> throw new IllegalArgumentException("what comes in goes nowhere else");
+        }
         pad.changed();
+    }
+
+    /** The same spread for what it sends and for what is pushed through it. */
+    public void setDistribution(Distribution distribution) {
+        setDistribution(PadAction.OUT, distribution);
+        setDistribution(PadAction.PUSH, distribution);
     }
 
     // ------------------------------------------------------------------ what a redstone sender reads
@@ -471,20 +560,20 @@ public class PadChannel {
 
     // ------------------------------------------------------------------ keep, both ways
 
-    /** What the block keeps of a thing: what its filter entry says, and without a word there the pad's own Keep; nought for none. */
-    int keepUnder(FilterRule rule) {
-        return rule.keep() > 0 ? rule.keep() : keep;
+    /** What the block keeps of a thing: what its filter entry says, and without a word there the pad's own Keep of that way; nought for none. */
+    int keepUnder(FilterRule rule, PadAction action) {
+        return rule.keep() > 0 ? rule.keep() : keep(action);
     }
 
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
-        int keep = keepUnder(itemRule(stack, PadAction.IN));
+        int keep = keepUnder(itemRule(stack, PadAction.IN), PadAction.IN);
         return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, countOf(stack, target));
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
-        int keep = keepUnder(itemRule(stack, PadAction.OUT));
+        int keep = keepUnder(itemRule(stack, PadAction.OUT), PadAction.OUT);
         return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, countOf(stack, source));
     }
 
@@ -500,25 +589,25 @@ public class PadChannel {
 
     /** How much more of this fluid a receiving pad may put into its block, in millibuckets. */
     public int acceptableAmount(FluidStack fluid, IFluidHandler target) {
-        int keep = keepUnder(fluidRule(fluid, PadAction.IN));
+        int keep = keepUnder(fluidRule(fluid, PadAction.IN), PadAction.IN);
         return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, amountOf(fluid, target));
     }
 
     /** How much of this fluid a sending pad may still drain out of its block. */
     public int surplusAmount(FluidStack fluid, IFluidHandler source) {
-        int keep = keepUnder(fluidRule(fluid, PadAction.OUT));
+        int keep = keepUnder(fluidRule(fluid, PadAction.OUT), PadAction.OUT);
         return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, amountOf(fluid, source));
     }
 
     /** How much more of this chemical a receiving pad may put into its block, in millibuckets. */
     public long acceptableAmount(ResourceLocation chemical, ChemicalStore target) {
-        int keep = keepUnder(chemicalRule(chemical, PadAction.IN));
+        int keep = keepUnder(chemicalRule(chemical, PadAction.IN), PadAction.IN);
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, keep - amountOf(chemical, target));
     }
 
     /** How much of this chemical a sending pad may still take out of its block. */
     public long surplusAmount(ResourceLocation chemical, ChemicalStore source) {
-        int keep = keepUnder(chemicalRule(chemical, PadAction.OUT));
+        int keep = keepUnder(chemicalRule(chemical, PadAction.OUT), PadAction.OUT);
         return keep <= 0 ? Long.MAX_VALUE : Math.max(0, amountOf(chemical, source) - keep);
     }
 
@@ -605,9 +694,9 @@ public class PadChannel {
     }
 
     /** The turn this send is at, and one on for the next. */
-    public int takeTurn() {
-        int turn = roundRobinCursor;
-        roundRobinCursor = turn == Integer.MAX_VALUE ? 0 : turn + 1;
+    public int takeTurn(PadAction action) {
+        int turn = peekTurn(action);
+        setTurn(action, turn == Integer.MAX_VALUE ? 0 : turn + 1);
         return turn;
     }
 
@@ -616,17 +705,25 @@ public class PadChannel {
      * will. A hopper simulates before it moves, and a turn that advanced for both put every item
      * on the same receiver.
      */
-    public int peekTurn() {
-        return roundRobinCursor;
+    public int peekTurn(PadAction action) {
+        return action == PadAction.PUSH ? turnPush : turnOut;
+    }
+
+    private void setTurn(PadAction action, int turn) {
+        if (action == PadAction.PUSH) {
+            turnPush = turn;
+        } else {
+            turnOut = turn;
+        }
     }
 
     /**
      * The turn random is at, then rolls the next one. The roll comes after for the same reason
      * the turn is peeked: the simulated push and the real one must agree.
      */
-    public int takeRandomTurn(RandomSource random) {
-        int turn = roundRobinCursor;
-        roundRobinCursor = random.nextInt() & Integer.MAX_VALUE;
+    public int takeRandomTurn(PadAction action, RandomSource random) {
+        int turn = peekTurn(action);
+        setTurn(action, random.nextInt() & Integer.MAX_VALUE);
         return turn;
     }
 
@@ -634,9 +731,10 @@ public class PadChannel {
 
     /** Whether there is anything here worth writing down. Most of a pad's are blank. */
     public boolean isBlank() {
-        return !insert && !extract && !push && priority == 0 && keep == 0 && amount == 0 && delay == 0
+        return !insert && !extract && !push && priority == 0 && keepIn == 0 && keepOut == 0 && amount == 0 && delay == 0
                 && redstoneIn == PadAction.IN.startsWith(kind) && redstoneOut == PadAction.OUT.startsWith(kind)
                 && redstonePush == PadAction.PUSH.startsWith(kind) && spread == Distribution.NEAREST_FIRST
+                && spreadPush == Distribution.NEAREST_FIRST
                 && source == SignalSource.SIGNAL;
     }
 
@@ -648,13 +746,15 @@ public class PadChannel {
         tag.putBoolean(KEY_EXTRACT, extract);
         tag.putBoolean(KEY_PUSH, push);
         tag.putInt(KEY_PRIORITY, priority);
-        tag.putInt(KEY_KEEP, keep);
+        tag.putInt(KEY_KEEP, keepIn);
+        tag.putInt(KEY_KEEP_OUT, keepOut);
         tag.putInt(KEY_AMOUNT, amount);
         tag.putInt(KEY_DELAY, delay);
         tag.putByte(KEY_REDSTONE_IN, (byte) redstoneIn.ordinal());
         tag.putByte(KEY_REDSTONE_OUT, (byte) redstoneOut.ordinal());
         tag.putByte(KEY_REDSTONE_PUSH, (byte) redstonePush.ordinal());
         tag.putByte(KEY_SPREAD, (byte) spread.ordinal());
+        tag.putByte(KEY_SPREAD_PUSH, (byte) spreadPush.ordinal());
         tag.putByte(KEY_SOURCE, (byte) source.ordinal());
         return tag;
     }
@@ -668,20 +768,26 @@ public class PadChannel {
         return tag.contains(KEY_KIND, Tag.TAG_BYTE) ? TransferKind.byOrdinal(tag.getByte(KEY_KIND)) : null;
     }
 
-    /** Reads an entry, this kind's count out of a per-channel one, so an old pad keeps its numbers. */
+    /**
+     * Reads an entry, this kind's count out of a per-channel one, so an old pad keeps its numbers. One written while
+     * Keep and spread were one word for both ways has that word both ways.
+     */
     public void load(CompoundTag tag) {
         insert = tag.getBoolean(KEY_INSERT);
         extract = tag.getBoolean(KEY_EXTRACT);
-        push = tag.getBoolean(KEY_PUSH);
+        push = tag.getBoolean(KEY_PUSH) && PadAction.PUSH.worksWith(kind);
         priority = tag.getInt(KEY_PRIORITY);
-        keep = tag.contains(KEY_KEEP, Tag.TAG_INT) ? tag.getInt(KEY_KEEP) : legacyCount(tag, KEY_LEGACY_KEEPS);
+        keepIn = tag.contains(KEY_KEEP, Tag.TAG_INT) ? tag.getInt(KEY_KEEP) : legacyCount(tag, KEY_LEGACY_KEEPS);
+        keepOut = tag.contains(KEY_KEEP_OUT, Tag.TAG_INT) ? tag.getInt(KEY_KEEP_OUT) : keepIn;
         amount = tag.contains(KEY_AMOUNT, Tag.TAG_INT) ? tag.getInt(KEY_AMOUNT) : legacyCount(tag, KEY_LEGACY_AMOUNTS);
         delay = tag.getInt(KEY_DELAY);
         redstoneIn = savedMode(tag, KEY_REDSTONE_IN, PadAction.IN);
         redstoneOut = savedMode(tag, KEY_REDSTONE_OUT, PadAction.OUT);
         redstonePush = savedMode(tag, KEY_REDSTONE_PUSH, PadAction.PUSH);
         spread = tag.contains(KEY_SPREAD, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD)) : Distribution.NEAREST_FIRST;
+        spreadPush = tag.contains(KEY_SPREAD_PUSH, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD_PUSH)) : spread;
         source = SignalSource.byOrdinal(tag.getByte(KEY_SOURCE));
+        touched();
     }
 
     /** An action's mode out of an entry; one that says nothing has the mode a fresh pad starts with. */

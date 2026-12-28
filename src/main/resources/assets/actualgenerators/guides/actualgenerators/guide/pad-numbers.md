@@ -7,16 +7,16 @@ navigation:
 
 # The four numbers
 
-Under the switches sit four quiet numbers, per pad, per channel and per kind: **Keep**, **Amt**,
-**Prio** and **Delay**. Each is a caption, a value and two small arrows. The arrows step by one, by
-eight with shift or a right click, by sixty-four with ctrl. Counts step by the kind's unit: an item,
+A card that is on has its numbers in it, per pad, per channel and per kind: **Keep** and **Priority** on In's,
+**Keep**, **Amount** and **Delay** on Out's. Push has none. Each is a name, a minus, a value and a plus. The two buttons step by one, by
+eight with shift or a right click, by sixty-four with ctrl; one that can go no further is not there. Counts step by the kind's unit: an item,
 a bucket, a thousand FE.
 
 A value drawn in dark grey is one the pad's tier decided; one drawn in white is a number you set.
 
 ## Typing a number
 
-Click the value (or its caption) and type. Enter sets it, Escape leaves it as it was, and a value
+Click the value (or its name) and type. Enter sets it, Escape leaves it as it was, and a value
 that does not work out turns red and stays put. Sums, brackets and suffixes all work:
 
 - `400k`, `1.5M`, `2G`: thousands, millions, billions. `B` is buckets and works on a fluid or a
@@ -25,7 +25,7 @@ that does not work out turns red and stays put. Sums, brackets and suffixes all 
 - `2s`: seconds, for Delay. `40t` is the same thing in ticks.
 - Units are ignored: `500 mB` and `20 FE` read as 500 and 20.
 
-Whatever you type is clamped exactly as the arrows would clamp it.
+Whatever you type is clamped exactly as the buttons would clamp it.
 
 ## Priority
 
@@ -37,15 +37,16 @@ Default 0.
 
 ## Keep
 
-A number of each item type, counted over the whole block behind the pad. The same number works both
-ways:
+A number of each item type, counted over the whole block behind the pad. In and Out each have one of their
+own:
 
-- A **receiving** pad stops filling its block once it holds this many of an item. This is what makes
+- **In's**: the pad stops filling its block once it holds this many of an item. This is what makes
   a catalyst loop work: a crafter that uses a rune without consuming it needs exactly one rune and
   never a second.
-- A **sending** pad leaves this many of each item behind and ships only the surplus.
+- **Out's**: the pad leaves this many of each item behind and ships only the surplus.
 
-Zero is off. Energy has no count and so no keep.
+Zero is no limit for In and nothing left behind for Out. With both on, Out's Keep above In's moves nothing out of
+what In brought. Energy has no count and so no keep.
 
 ## Amount
 
@@ -69,12 +70,13 @@ energy always), three ticks for items and four for fluids on an untiered pad.
 
 ## Rate
 
-**Rate = Amount / Delay.** Left alone, a pad moves exactly its tier's rate: an untiered pad four
+**Rate = Amount / Delay.** Hover over Out's head to see what yours come to; the head itself says what really went
+through. Left alone, a pad moves exactly its tier's rate: an untiered pad four
 items every ten ticks, 0.4 a tick; a netherite pad 640 items every five ticks, 128 a tick, or 128 every tick with Delay at 1. There is no third knob
 and no hidden interval underneath: every link keeps its own clock, and a network sleeps until the
 next sender on it is due. A sender that had nothing to move looks again two seconds later, or as
 soon as something wakes its network, and holds up no other sender meanwhile; an idle network costs
 nothing.
 
-Energy has an Amount and a Delay, and no keep. Redstone has one number, **Full**, where Keep sits:
+Energy has an Amount and a Delay, and no keep. Redstone has one number, **Full**, on Out's card:
 what the stock source calls fifteen. See [Redstone over the network](redstone.md).

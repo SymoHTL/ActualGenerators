@@ -13,8 +13,9 @@ is **per pad**: a pad in a gap with a second pad on its other face upgrades each
 How far a pad may stand from its network's centre is not the pad's to upgrade. Reach belongs to
 the network and is fitted in its Energy Injector; see [the injector and the tool](injector-and-tool.md).
 
-Drop the tier upgrade in its slot, or crouch and use it on the pad. It goes into that pad and no
-other: a [label](labels-and-cards.md) hands on settings, never an upgrade.
+Drop the tier upgrade in its slot, or crouch and use it on the pad. Does the pad wear a
+[label](labels-and-cards.md), every other pad with that label gets one too, out of your inventory, and
+taking it out of one takes it out of all of them.
 
 ## Tier
 

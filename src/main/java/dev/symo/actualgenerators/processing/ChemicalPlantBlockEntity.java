@@ -1,9 +1,11 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchFluidView;
@@ -151,7 +153,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     /**
      * What the window's third line and Jade say in place of what the lot makes, while there is
-     * something to say: a line of {@code gui.actualgenerators.plant.<name>} with two numbers.
+     * something to say: a line of {@code gui.actualgenerators.plant.<name>} with two numbers, or the collider's own.
      */
     public enum Note {
         NONE,
@@ -161,7 +163,7 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         DRILLING_DOWN,
         /** More rigs over the same ore: how many, this one with them. */
         SHARED,
-        /** The collider's beam is still climbing: TeV now, TeV the lot asks for. */
+        /** The collider's particle is still too slow to be let in: the speed it needs, in thousandths of light's. */
         BEAM_TOO_SLOW;
 
         private static final Note[] VALUES = values();
@@ -170,12 +172,10 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
             return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
         }
 
-        public String key() {
-            return "gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT);
-        }
-
         public Component line(int first, int second) {
-            return Component.translatable(key(), Numbers.sent(first), Numbers.sent(second));
+            return this == BEAM_TOO_SLOW ? BeamSpeed.insertionLine(first)
+                    : Component.translatable("gui.actualgenerators.plant." + name().toLowerCase(java.util.Locale.ROOT),
+                            Numbers.sent(first), Numbers.sent(second));
         }
     }
 
@@ -557,14 +557,14 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         // Before the chassis loads: it sizes the buffer, and a lot of a larger box needs a larger one.
-        lot = tag.getInt(KEY_LOT);
+        lot = SavedCount.of(tag, KEY_LOT);
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
         readFluids(tag.getList(KEY_PENDING_FLUIDS, Tag.TAG_COMPOUND), registries, pendingFluids);
         readFluids(tag.getList(KEY_CHARGE_FLUIDS, Tag.TAG_COMPOUND), registries, chargeFluids);
         readFluids(tag.getList(KEY_CARRIED, Tag.TAG_COMPOUND), registries, carried);
-        progress = tag.getInt(KEY_PROGRESS);
-        lotTicks = tag.getInt(KEY_LOT_TICKS);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
+        lotTicks = SavedCount.of(tag, KEY_LOT_TICKS);
         // A lot saved before there was a rate ran at its recipe's.
         rateUp = Math.max(1, tag.getInt(KEY_RATE_UP));
         rateDown = Math.max(1, tag.getInt(KEY_RATE_DOWN));

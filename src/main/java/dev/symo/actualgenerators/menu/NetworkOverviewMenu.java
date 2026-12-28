@@ -1,12 +1,12 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -40,13 +40,13 @@ import java.util.Set;
 /**
  * One network, looked at: what it moves right now, every pad on it (loaded or not, in reach or
  * not, and what each one does) and every injector, a tab for each. Opened from the picker's eye
- * on a network's row; Back is the picker again.
+ * on a network's row; the way back is the picker again.
  *
  * <p>Nothing in it changes the network. A pad's row opens that pad's own window from here ({@link
  * LogicPadMenu#openFromAfar}), and what is set there is set under that window's rules.
  *
  * <p><b>What it costs.</b> While it is open the network writes down what it moves ({@link
- * NetworkTraffic}); nobody looking, nothing is counted. The window is told once a second. The pads
+ * NetworkLedger}); nobody looking, nothing is counted. The window is told once a second. The pads
  * go over {@link #PADS_A_LOOK} a tick until all are there, then as many are looked at again every
  * {@link #LOOK_EVERY} ticks and only those that changed are sent.
  */
@@ -60,7 +60,6 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         }
     }
 
-    public static final int BUTTON_BACK = 0;
     public static final int BUTTON_TAB_BASE = 1;
     public static final int BUTTON_KIND_BASE = 10;
     /** The whole network, then the sixteen channels. */
@@ -76,108 +75,233 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     /** The seconds the chart holds: two minutes, a column each. */
     public static final int CHART_SECONDS = 120;
 
-    public static final int WIDTH = MachineLayout.WIDTH;
-    public static final int HEIGHT = 234;
+    public static final int WIDTH = 296;
+    public static final int HEIGHT = 240;
 
-    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
+    /** After the way back, with the network's colour before it. */
+    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 27, 8, 127, 9);
+    /** How many pads and injectors it has. */
+    public static final MachineLayout.Box COUNTS = new MachineLayout.Box("counts", 157, 8, 132, 9);
     /** Whose the network is and who may use it. */
-    public static final MachineLayout.Box SUBTITLE = new MachineLayout.Box("subtitle", 8, 17, 160, 9);
-    /**
-     * Where reach is measured from, on a line of its own: on the owner's line its three numbers
-     * never fitted, and the window said "Centre" and stopped.
-     */
-    public static final MachineLayout.Box CENTRE = new MachineLayout.Box("centre", 8, 28, 160, 9);
-    public static final MachineLayout.Box BACK_BUTTON = new MachineLayout.Box("back button", 8, 214, 60, 14);
-    /** Beside Back: why the pad just asked for did not open. */
-    public static final MachineLayout.Box NOTICE = new MachineLayout.Box("notice", 72, 217, 96, 9);
+    public static final MachineLayout.Box SUBTITLE = new MachineLayout.Box("subtitle", 8, 25, 136, 9);
+    /** Where reach is measured from; in its place, why the pad just asked for did not open. */
+    public static final MachineLayout.Box CENTRE = new MachineLayout.Box("centre", 147, 25, 141, 9);
 
     // ------------------------------------------------------------------ the Live tab
 
-    /** What moves on the picked channel, right of the kinds. */
-    public static final MachineLayout.Box TOTAL = new MachineLayout.Box("total", 90, 60, 78, 9);
-    public static final MachineLayout.Box CHART = new MachineLayout.Box("chart", 8, 73, CHART_SECONDS + 2, 38);
-    /** The chart's highest second, at its top right. */
-    public static final MachineLayout.Box PEAK = new MachineLayout.Box("peak", 133, 74, 35, 9);
-    public static final int CHANNEL_ROWS = 4;
-    /** Energy has no things to name, so its channels get their room. */
-    public static final int ENERGY_CHANNEL_ROWS = 8;
-    private static final int CHANNEL_Y = 113;
+    /** Under what moves on the picked channel, and its chart. */
+    public static final MachineLayout.Box CHART_GLASS = new MachineLayout.Box("chart's glass", 5, 57, 286, 72);
+    public static final MachineLayout.Box TOTAL = new MachineLayout.Box("total", 10, 61, 150, 9);
+    /** What the chart's highest second stands for. */
+    public static final MachineLayout.Box PEAK = new MachineLayout.Box("peak", 166, 61, 120, 9);
+    public static final MachineLayout.Box CHART = new MachineLayout.Box("chart", 9, 72, 278, 53);
+    /** Lines across the chart over the one for nought. */
+    public static final int GRID = 3;
+    public static final int CHANNEL_ROWS = 8;
+    private static final int CHANNEL_Y = 135;
     private static final int CHANNEL_HEIGHT = 12;
     /** Over the busiest things; and where there is no power, that instead. */
-    public static final MachineLayout.Box BUSIEST = new MachineLayout.Box("busiest", 8, 163, 160, 9);
-    public static final int CELLS_ACROSS = 8;
-    public static final int CELLS = 2 * CELLS_ACROSS;
+    public static final MachineLayout.Box BUSIEST_GLASS = new MachineLayout.Box("busiest's glass", 128, 132, 163, 103);
+    public static final MachineLayout.Box BUSIEST = new MachineLayout.Box("busiest", 132, 136, 156, 9);
+    public static final int CELLS_ACROSS = 4;
+    public static final int CELLS = 4 * CELLS_ACROSS;
 
     // ------------------------------------------------------------------ the lists
 
-    public static final int ROW_HEIGHT = 19;
-    public static final MachineLayout.Box SEARCH = new MachineLayout.Box("search", 8, 57, 158, 14);
-    public static final int PAD_ROWS = 7;
-    private static final int PAD_Y = 74;
+    /** Under the rows of the open list. */
+    public static final MachineLayout.Box LIST_GLASS = new MachineLayout.Box("list's glass", 5, 36, 286, 199);
+    public static final int ROW_HEIGHT = 22;
+    public static final MachineLayout.Box SEARCH = new MachineLayout.Box("search", 9, 39, 278, 14);
+    public static final int PAD_ROWS = 8;
+    private static final int PAD_Y = 56;
     public static final int INJECTOR_ROWS = 8;
-    private static final int INJECTOR_Y = 57;
+    private static final int INJECTOR_Y = 40;
+    /** How wide a pad's row is before the channels it works on, and after them. */
+    private static final int LINKS_X = 166;
+    private static final int LINKS_WIDTH = 85;
+    private static final int LINK_GAP = 2;
 
-    /** As wide as its word needs in either language. */
+    /** An ear at the window's right edge for each. */
     public static MachineLayout.Box tab(Tab tab) {
-        return switch (tab) {
-            case LIVE -> new MachineLayout.Box("live tab", 8, 40, 44, 13);
-            case PADS -> new MachineLayout.Box("pads tab", 54, 40, 44, 13);
-            case INJECTORS -> new MachineLayout.Box("injectors tab", 100, 40, 68, 13);
+        return new MachineLayout.Box(tab.name().toLowerCase(Locale.ROOT) + " tab", WIDTH, 6 + 24 * tab.ordinal(), MachineLayout.BAY_WIDTH, 22);
+    }
+
+    /** A kind's tab, as wide as its picture and its word need, those that are there side by side. */
+    public static MachineLayout.Box kind(TransferKind kind) {
+        int x = 5;
+        for (TransferKind before : KINDS) {
+            if (before == kind) {
+                break;
+            }
+            x += kindWidth(before) + 1;
+        }
+        return new MachineLayout.Box("kind " + kind, x, 37, kindWidth(kind), 17);
+    }
+
+    private static int kindWidth(TransferKind kind) {
+        return switch (kind) {
+            case ITEM -> 48;
+            case FLUID -> 51;
+            case ENERGY, REDSTONE -> 60;
+            case CHEMICAL -> 76;
         };
     }
 
-    public static MachineLayout.Box kind(int index) {
-        return new MachineLayout.Box("kind " + index, 8 + index * 20, 57, 18, 14);
+    /** Where a column of the chart begins, the last second at the right; the one before the first is its right edge. */
+    public static int columnX(int ago) {
+        return CHART.x() + 1 + (CHART_SECONDS - 1 - ago) * (CHART.width() - 2) / CHART_SECONDS;
     }
 
-    public static MachineLayout.Box channel(int index) {
-        return new MachineLayout.Box("channel " + index, 8, CHANNEL_Y + index * CHANNEL_HEIGHT, 158, CHANNEL_HEIGHT);
+    /** Behind the channels: they have the whole width where there are no things to name. */
+    public static MachineLayout.Box channelsGlass(boolean energy) {
+        return new MachineLayout.Box("channels' glass", 5, 132, energy ? 286 : 121, 103);
     }
 
-    public static MachineLayout.Box channelBar(int rows) {
-        return new MachineLayout.Box("channels' scrollbar", 168, CHANNEL_Y, 4, rows * CHANNEL_HEIGHT);
+    public static MachineLayout.Box channel(int index, boolean energy) {
+        return new MachineLayout.Box("channel " + index, 8, CHANNEL_Y + index * CHANNEL_HEIGHT, energy ? 275 : 110, CHANNEL_HEIGHT);
     }
 
+    public static MachineLayout.Box channelBar(boolean energy) {
+        return new MachineLayout.Box("channels' scrollbar", energy ? 285 : 120, CHANNEL_Y, 4, CHANNEL_ROWS * CHANNEL_HEIGHT);
+    }
+
+    /** One of the busiest things: its picture, and beside it how much of it came in. */
     public static MachineLayout.Box cell(int index) {
-        return new MachineLayout.Box("busiest " + index, 8 + index % CELLS_ACROSS * 18, 174 + index / CELLS_ACROSS * 18, 18, 18);
+        return new MachineLayout.Box("busiest " + index, 132 + index % CELLS_ACROSS * 39, 147 + index / CELLS_ACROSS * 21, 38, 20);
     }
 
     /** The rows of the pads' or the injectors' list. */
     public static MachineLayout.Box row(Tab tab, int index) {
-        return new MachineLayout.Box("row " + index, 8, (tab == Tab.PADS ? PAD_Y : INJECTOR_Y) + index * ROW_HEIGHT, 158, ROW_HEIGHT);
+        return new MachineLayout.Box("row " + index, 9, (tab == Tab.PADS ? PAD_Y : INJECTOR_Y) + index * ROW_HEIGHT, 272, ROW_HEIGHT - 1);
+    }
+
+    /** Down a row's left edge, in the colour of how the block stands. */
+    public static MachineLayout.Box rowBar(Tab tab, int index) {
+        return PadWindowText.part(row(tab, index), "bar", 1, 1, 2, ROW_HEIGHT - 3);
+    }
+
+    public static MachineLayout.Box rowPicture(Tab tab, int index) {
+        return PadWindowText.part(row(tab, index), "picture", 5, 2, 16, 16);
+    }
+
+    /** One of a row's two lines. */
+    public static MachineLayout.Box rowLine(Tab tab, int index, int line) {
+        return PadWindowText.part(row(tab, index), "line " + line, 24, 2 + 9 * line, LINKS_X - 28, 8);
+    }
+
+    /** The same for a pad; one that works on no channel has the room of them too. */
+    public static MachineLayout.Box padLine(int index, int line, boolean linked) {
+        MachineLayout.Box box = rowLine(Tab.PADS, index, line);
+        return linked ? box : new MachineLayout.Box(box.name() + " alone", box.x(), box.y(), box.width() + LINKS_WIDTH, box.height());
+    }
+
+    /** What stands at the right of an injector's row: how full it is, over what it pays. */
+    public static MachineLayout.Box rowEnergy(int index) {
+        return PadWindowText.part(row(Tab.INJECTORS, index), "energy", LINKS_X, 3, 100, 7);
+    }
+
+    public static MachineLayout.Box rowPays(int index) {
+        return PadWindowText.part(row(Tab.INJECTORS, index), "pays", LINKS_X, 12, 102, 8);
+    }
+
+    /** Where a pad's row has the channels it works on. */
+    public static MachineLayout.Box rowLinks(int index) {
+        return PadWindowText.part(row(Tab.PADS, index), "links", LINKS_X, 2, LINKS_WIDTH, 17);
+    }
+
+    /**
+     * A piece for each link of a pad's row, from the left: the channel's colour, the kind's picture and an arrow for each
+     * way it is switched on. As many as there is room for; where not all fit, room is left to say how many more there are.
+     */
+    public static List<MachineLayout.Box> links(int index, List<NetworkOverview.Link> links) {
+        List<MachineLayout.Box> boxes = new ArrayList<>();
+        int x = 0;
+        for (int each = 0; each < links.size(); each++) {
+            int width = 18 + ARROW_PITCH * arrows(links.get(each)).size();
+            boolean last = each == links.size() - 1;
+            if (x + width > (last ? LINKS_WIDTH : LINKS_WIDTH - MORE_WIDTH)) {
+                break;
+            }
+            boxes.add(PadWindowText.part(rowLinks(index), "link " + each, x, 0, width, 17));
+            x += width + LINK_GAP;
+        }
+        return boxes;
+    }
+
+    private static final int MORE_WIDTH = 20;
+    public static final int ARROW_PITCH = 8;
+
+    /** After the last piece that fitted: how many more there are. */
+    public static MachineLayout.Box moreLinks(int index, List<MachineLayout.Box> shown) {
+        MachineLayout.Box row = rowLinks(index);
+        int x = shown.isEmpty() ? 0 : shown.getLast().x() + shown.getLast().width() + LINK_GAP - row.x();
+        return PadWindowText.part(row, "more", x + 1, 5, MORE_WIDTH - 1, 8);
+    }
+
+    /** The ways a link is switched on, in the order every window has them. */
+    public static List<PadAction> arrows(NetworkOverview.Link link) {
+        List<PadAction> arrows = new ArrayList<>(3);
+        if (link.receive()) {
+            arrows.add(PadAction.IN);
+        }
+        if (link.send()) {
+            arrows.add(PadAction.OUT);
+        }
+        if (link.push()) {
+            arrows.add(PadAction.PUSH);
+        }
+        return arrows;
+    }
+
+    /** What a link's piece stands on: its channel's dye, taken down. */
+    public static int linkGround(int channel) {
+        return WindowColours.ground(WindowColours.opaque(OverviewWindowText.channelColour(channel)));
+    }
+
+    /** The colours of the three arrows on each channel's ground, lifted where they would drown in it. */
+    private static final int[][] ARROW_INKS = new int[PadFace.CHANNELS][PadAction.values().length];
+
+    static {
+        for (int channel = 0; channel < ARROW_INKS.length; channel++) {
+            for (PadAction action : PadAction.values()) {
+                ARROW_INKS[channel][action.ordinal()] = WindowColours.readableOn(linkGround(channel), FilterMenu.colour(action), WindowColours.PICTURES);
+            }
+        }
+    }
+
+    public static int arrowInk(int channel, PadAction action) {
+        return ARROW_INKS[Math.floorMod(channel, PadFace.CHANNELS)][action.ordinal()];
     }
 
     /** On a pad's row: opens its window from here. */
     public static MachineLayout.Box openButton(int index) {
         MachineLayout.Box row = row(Tab.PADS, index);
-        return new MachineLayout.Box("open button", row.x() + row.width() - 16, row.y() + 2, 15, 15);
+        return new MachineLayout.Box("open button", row.x() + row.width() - 19, row.y() + 2, 17, 17);
     }
 
     public static MachineLayout.Box listBar(Tab tab) {
-        int rows = rows(tab);
-        return new MachineLayout.Box("scrollbar", 168, row(tab, 0).y(), 4, rows * ROW_HEIGHT);
+        return new MachineLayout.Box("scrollbar", 284, row(tab, 0).y(), 4, rows(tab) * ROW_HEIGHT - 1);
     }
 
     public static int rows(Tab tab) {
         return tab == Tab.PADS ? PAD_ROWS : INJECTOR_ROWS;
     }
 
-    /** Everything the window draws on one tab, for the layout test. */
+    /** Everything the window draws on one tab, for the layout test: of a row its pieces, which the row lies under. */
     public static List<MachineLayout.Box> chrome(Tab tab, boolean energy) {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(TITLE, SUBTITLE, CENTRE, BACK_BUTTON, NOTICE));
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, COUNTS, SUBTITLE, CENTRE));
         for (Tab each : Tab.values()) {
             boxes.add(tab(each));
         }
         if (tab == Tab.LIVE) {
-            for (int index = 0; index < KINDS.size(); index++) {
-                boxes.add(kind(index));
+            for (TransferKind kind : KINDS) {
+                boxes.add(kind(kind));
             }
-            boxes.addAll(List.of(TOTAL, CHART, PEAK));
-            int rows = energy ? ENERGY_CHANNEL_ROWS : CHANNEL_ROWS;
-            for (int index = 0; index < rows; index++) {
-                boxes.add(channel(index));
+            boxes.addAll(List.of(TOTAL, PEAK, CHART));
+            for (int index = 0; index < CHANNEL_ROWS; index++) {
+                boxes.add(channel(index, energy));
             }
-            boxes.add(channelBar(rows));
+            boxes.add(channelBar(energy));
             if (!energy) {
                 boxes.add(BUSIEST);
                 for (int index = 0; index < CELLS; index++) {
@@ -190,7 +314,8 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
             boxes.add(SEARCH);
         }
         for (int index = 0; index < rows(tab); index++) {
-            boxes.add(row(tab, index));
+            boxes.addAll(List.of(rowBar(tab, index), rowPicture(tab, index), rowLine(tab, index, 0), rowLine(tab, index, 1)));
+            boxes.addAll(tab == Tab.PADS ? List.of(rowLinks(index), openButton(index)) : List.of(rowEnergy(index), rowPays(index)));
         }
         boxes.add(listBar(tab));
         return boxes;
@@ -225,7 +350,6 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** The pad or the injector it was opened at: what the picker needs to come back. */
     private final LinkedPlace place;
-    private final boolean returnToBlock;
     private final Player viewer;
     /** On the server; null on a client. */
     private final @Nullable LinkNetworkManager manager;
@@ -233,7 +357,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     private NetworkOverview overview;
     private Tab tab;
     private TransferKind kind = TransferKind.ITEM;
-    private int channel = NetworkTraffic.EVERY_CHANNEL;
+    private int channel = NetworkLedger.EVERY_CHANNEL;
     private boolean refused;
 
     /** The pads by their place in the list; null where one has gone. */
@@ -261,15 +385,14 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Server side. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
-                               boolean returnToBlock, NetworkOverview overview, Tab tab) {
-        this(containerId, playerInventory, new LinkedPlace(pos, face), returnToBlock, overview, tab);
+                               NetworkOverview overview, Tab tab) {
+        this(containerId, playerInventory, new LinkedPlace(pos, face), overview, tab);
     }
 
     private NetworkOverviewMenu(int containerId, Inventory playerInventory, LinkedPlace place,
-                                boolean returnToBlock, NetworkOverview overview, Tab tab) {
+                                NetworkOverview overview, Tab tab) {
         super(ModMenus.NETWORK_OVERVIEW.get(), containerId);
         this.place = place;
-        this.returnToBlock = returnToBlock;
         this.overview = overview;
         this.tab = tab;
         this.viewer = playerInventory.player;
@@ -285,19 +408,17 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Client side: what stands over the lists arrives in the opening packet and the rest after it. */
     public NetworkOverviewMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer), buffer.readBoolean(),
+        this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer),
                 NetworkOverview.STREAM_CODEC.decode(buffer), Tab.byOrdinal(buffer.readByte()));
     }
 
-    public static void open(ServerPlayer player, LinkedPlace place, boolean returnToBlock,
-                            NetworkOverview overview, Tab tab) {
-        player.openMenu(
-                new SimpleMenuProvider((id, inventory, viewer) ->
-                        new NetworkOverviewMenu(id, inventory, place, returnToBlock, overview, tab),
+    /** Opens the overview of a network the caller has asked about, for a player who stands by {@code place}. */
+    public static void open(ServerPlayer player, LinkedPlace place, NetworkOverview overview, Tab tab) {
+        Windows.open(player,
+                new SimpleMenuProvider((id, inventory, viewer) -> new NetworkOverviewMenu(id, inventory, place, overview, tab),
                         Component.literal(overview.name())),
                 buffer -> {
                     LinkedPlace.STREAM_CODEC.encode(buffer, place);
-                    buffer.writeBoolean(returnToBlock);
                     NetworkOverview.STREAM_CODEC.encode(buffer, overview);
                     buffer.writeByte(tab.ordinal());
                 });
@@ -321,7 +442,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** Keeps the network counting; and what the window has to be told, once a second and at once after a click. */
     public Optional<Live> lookAtTraffic() {
-        NetworkTraffic traffic = manager == null ? null : manager.watch(overview.id());
+        NetworkLedger traffic = manager == null ? null : manager.watch(overview.id());
         if (traffic == null || traffic.seconds() == toldSecond) {
             return Optional.empty();
         }
@@ -365,7 +486,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return Collections.unmodifiableList(places);
     }
 
-    private Live live(NetworkTraffic traffic) {
+    private Live live(NetworkLedger traffic) {
         List<Flow> flows = new ArrayList<>();
         for (int each = 0; each < PadFace.CHANNELS; each++) {
             for (TransferKind moved : KINDS) {
@@ -378,16 +499,16 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         List<FilterContents.Entry> named = List.of();
         List<Long> counts = List.of();
         if (tab == Tab.LIVE) {
-            List<NetworkTraffic.Moved> busiest = traffic.busiest(channel, kind, CELLS);
-            named = busiest.stream().map(NetworkTraffic.Moved::what).toList();
-            counts = busiest.stream().map(NetworkTraffic.Moved::amount).toList();
+            List<NetworkLedger.Moved> busiest = traffic.busiest(channel, kind, CELLS);
+            named = busiest.stream().map(NetworkLedger.Moved::what).toList();
+            counts = busiest.stream().map(NetworkLedger.Moved::amount).toList();
         }
         boolean news = !named.equals(toldThings);
         toldThings = named;
         NetworkOverview now = Objects.requireNonNull(manager).overview(overview.id());
         boolean moved = now != null && !now.equals(overview);
         overview = moved ? now : overview;
-        return new Live(tab, kind, channel, traffic.seconds(), traffic.kept(), flows, manager.power(overview.id()) > 0,
+        return new Live(tab, kind, channel, traffic.seconds(), traffic.kept(), flows, manager.pays(overview.id(), kind),
                 news ? Optional.of(named) : Optional.empty(), counts,
                 tab == Tab.INJECTORS ? manager.overviewInjectors(overview.id()) : List.of(),
                 moved ? Optional.of(overview) : Optional.empty(), refused);
@@ -397,10 +518,6 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     public boolean clickMenuButton(Player player, int id) {
         if (!(player instanceof ServerPlayer serverPlayer) || !(player.level() instanceof ServerLevel level)) {
             return false;
-        }
-        if (id == BUTTON_BACK) {
-            NetworkPickerMenu.open(serverPlayer, level, place.pos(), place.face(), returnToBlock);
-            return true;
         }
         refused = false;
         if (id >= BUTTON_TAB_BASE && id < BUTTON_TAB_BASE + Tab.values().length) {
@@ -422,19 +539,22 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return true;
     }
 
-    /**
-     * Opens a pad's own window from here. The pad has to be loaded, still on this network and in
-     * the player's own dimension, and the claim it stands in has to let them use it as if they
-     * stood before it.
-     */
+    /** Opens a pad's own window from here. */
     private boolean openPad(ServerPlayer player, PadRef ref) {
-        PadFace pad = manager == null || !ref.at().dimension().equals(player.level().dimension()) ? null : manager.loadedPad(ref);
-        if (pad == null || !overview.id().equals(pad.networkId())
-                || !ConfigCardItem.mayTouch(player, ref.at().pos(), ref.face())) {
-            return false;
+        return Windows.openFrom(player, this::reopen, viewer -> LogicPadMenu.openFromAfar(viewer, ref, new LogicPadMenu.Afar(place, overview.id())));
+    }
+
+    /** The overview again after a pad's window, on the same tab, kind and channel. */
+    private void reopen(ServerPlayer player) {
+        NetworkOverview now = manager != null && manager.canAccess(overview.id(), player) ? manager.overview(overview.id()) : null;
+        if (now == null) {
+            return;
         }
-        LogicPadMenu.openFromAfar(player, pad, new LogicPadMenu.Afar(place, returnToBlock, overview.id()));
-        return true;
+        open(player, place, now, tab);
+        if (player.containerMenu instanceof NetworkOverviewMenu again) {
+            again.kind = kind;
+            again.channel = channel;
+        }
     }
 
     // ------------------------------------------------------------------ the client's side
@@ -486,7 +606,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         if (column == null) {
             return 0;
         }
-        if (channel != NetworkTraffic.EVERY_CHANNEL) {
+        if (channel != NetworkLedger.EVERY_CHANNEL) {
             return column[at(channel, kind)];
         }
         long all = 0;
@@ -498,12 +618,12 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
 
     /** What a channel moves of the picked kind a tick: the middle of the last ten seconds, so a pad on a long Delay does not blink. */
     public double perTick(int channel) {
-        int over = Math.min(seconds(), NetworkTraffic.KEPT);
+        int over = Math.min(seconds(), NetworkLedger.KEPT);
         long sum = 0;
         for (int ago = 0; ago < over; ago++) {
             sum += second(channel, ago);
         }
-        return over == 0 ? 0 : sum / (double) (over * NetworkTraffic.SECOND);
+        return over == 0 ? 0 : sum / (double) (over * NetworkLedger.SECOND);
     }
 
     /** Over how many seconds the busiest things are counted. */
@@ -516,9 +636,14 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return things;
     }
 
+    /** How much of one of them came in over those seconds. */
+    public long thingAmount(int index) {
+        return index >= amounts.size() ? 0 : amounts.get(index);
+    }
+
     /** How much of one of them arrives a tick. */
     public double thingPerTick(int index) {
-        return kept == 0 || index >= amounts.size() ? 0 : amounts.get(index) / (double) (kept * NetworkTraffic.SECOND);
+        return kept == 0 || index >= amounts.size() ? 0 : amounts.get(index) / (double) (kept * NetworkLedger.SECOND);
     }
 
     /** Goes up whenever something was told, so the screen writes its lines again only then. */
@@ -541,7 +666,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
         return kind;
     }
 
-    /** The channel the Live tab is about, or {@link NetworkTraffic#EVERY_CHANNEL}. */
+    /** The channel the Live tab is about, or {@link NetworkLedger#EVERY_CHANNEL}. */
     public int channel() {
         return channel;
     }

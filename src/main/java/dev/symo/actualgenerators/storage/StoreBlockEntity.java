@@ -2,13 +2,16 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.stats.CountedBlock;
+import dev.symo.actualgenerators.stats.Counting;
+import dev.symo.actualgenerators.stats.Ledger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -33,11 +36,13 @@ import java.util.stream.Stream;
  * doors are its hatches and the front of the controller itself, both ways: the one controller
  * that has a door of its own (every other one's faces move nothing).
  */
-public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider {
+public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider, CountedBlock {
     public static final int SMALLEST = 3;
     private static final int STEP = 2;
 
     private final IntSupplier longest;
+    @NotSaved("statistics are never saved")
+    private final Counting<Ledger> counting = Counting.ofBlock();
 
     protected StoreBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state, LongSupplier capacity, IntSupplier longest) {
         super(type, pos, state, capacity);
@@ -165,7 +170,26 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         }
     }
 
+    // ------------------------------------------------------------------ statistics
+
+    /** What went through its doors and its window, and nothing else: a Crate that is broken did not move. */
+    @Override
+    public final Counting<Ledger> counting() {
+        return counting;
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        counting.unloaded(this);
+    }
+
     // ------------------------------------------------------------------ no work
+
+    @Override
+    public final boolean worksThingsOff() {
+        return false;
+    }
 
     @Override
     public final boolean acceptsUpgrade(UpgradeType type) {
@@ -182,10 +206,10 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
         return stop(isFormed() ? Halt.NONE : Halt.NOT_FORMED);
     }
 
-    /** It only holds what passes, and that has no sound. */
+    /** Nothing of its own to do: it only holds what passes. */
     @Override
-    public final @Nullable WorkSound workSound() {
-        return null;
+    public final boolean hasWork() {
+        return false;
     }
 
     @Override

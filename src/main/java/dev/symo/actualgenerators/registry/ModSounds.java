@@ -25,6 +25,8 @@ public final class ModSounds {
 
     private static final Set<ResourceLocation> ROUND = new HashSet<>();
     private static final Set<ResourceLocation> TOOL = new HashSet<>();
+    /** In blocks: a machine that is thirty across is heard from one end of it to the other. The game's own reach is sixteen. */
+    private static final float FAR_REACH = 32.0F;
 
     public static final DeferredHolder<SoundEvent, SoundEvent> MACHINE_HUM = round("machine.hum");
     public static final DeferredHolder<SoundEvent, SoundEvent> CRUSHER_WORK = round("crusher.work");
@@ -41,7 +43,8 @@ public final class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> MULTIBLOCK_FORMS = strike("multiblock.forms");
     public static final DeferredHolder<SoundEvent, SoundEvent> CHAMBER_CRACK = strike("chamber.crack");
     public static final DeferredHolder<SoundEvent, SoundEvent> RIG_CLANK = strike("rig.clank");
-    public static final DeferredHolder<SoundEvent, SoundEvent> COLLIDER_STRIKE = strike("collider.strike");
+    public static final DeferredHolder<SoundEvent, SoundEvent> COLLIDER_INSERT = farStrike("collider.insert");
+    public static final DeferredHolder<SoundEvent, SoundEvent> COLLIDER_STRIKE = farStrike("collider.strike");
 
     public static final DeferredHolder<SoundEvent, SoundEvent> TOOL_LINK = tool("tool.link");
     public static final DeferredHolder<SoundEvent, SoundEvent> TOOL_UNLINK = tool("tool.unlink");
@@ -83,6 +86,15 @@ public final class ModSounds {
         DeferredHolder<SoundEvent, SoundEvent> sound = strike(name);
         TOOL.add(sound.getId());
         return sound;
+    }
+
+    /** How many blocks a sound is heard over, for its line in {@code sounds.json}: the client fades it out over as many as the server sends it. */
+    public static int reach(SoundEvent sound) {
+        return Math.round(sound.getRange(1.0F));
+    }
+
+    private static DeferredHolder<SoundEvent, SoundEvent> farStrike(String name) {
+        return SOUND_EVENTS.register(name, id -> SoundEvent.createFixedRangeEvent(id, FAR_REACH));
     }
 
     private static DeferredHolder<SoundEvent, SoundEvent> strike(String name) {

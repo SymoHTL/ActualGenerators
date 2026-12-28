@@ -13,9 +13,11 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
+import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -507,6 +509,16 @@ public final class AnnihilationFurnaceTests {
                     player.containerMenu.clickMenuButton(player, HatchSignal.FORMED.ordinal());
                     helper.assertValueEqual(hatch(helper, redstoneHatch).mode(), HatchSignal.FORMED, "the row sets the mode");
                     helper.assertValueEqual(hatch(helper, redstoneHatch).emitted(), 15, "and a formed box is a full signal");
+
+                    // The tab beside it is the controller, as at every hatch, and the way back leads here.
+                    helper.assertValueEqual(((RedstoneHatchMenu) player.containerMenu).controllerBlock(), ModBlocks.ANNIHILATION_FURNACE.get(),
+                            "the block on the tab");
+                    player.containerMenu.clickMenuButton(player, RedstoneHatchMenu.BUTTON_CONTROLLER);
+                    helper.assertTrue(player.containerMenu instanceof AnnihilationFurnaceMenu, "the tab opens the controller's window, but "
+                            + player.containerMenu.getClass().getSimpleName());
+                    Windows.back(player);
+                    helper.assertTrue(player.containerMenu instanceof RedstoneHatchMenu, "and back is the redstone hatch, but "
+                            + player.containerMenu.getClass().getSimpleName());
                 })
                 .thenExecuteAfter(2, () -> {
                     helper.assertBlockProperty(lamp, RedstoneLampBlock.LIT, lit -> lit, "which lights the lamp beside it");

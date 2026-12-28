@@ -122,7 +122,6 @@ public final class DamagedNetworkTests {
         EnergyInjectorBlockEntity injector = (EnergyInjectorBlockEntity) helper.getBlockEntity(INJECTOR.offset(up));
         injector.energyStorage().setEnergy(injector.energyStorage().capacity());
         manager.joinInjector(injector, id);
-        manager.setChannelKind(id, LogicPadTests.ITEMS, TransferKind.ITEM, true);
         manager.setChannelName(id, 0, "ores");
         manager.invite(id, owner, UUID.randomUUID(), "ag-friend");
         manager.share(id, owner, Sharing.PUBLIC);

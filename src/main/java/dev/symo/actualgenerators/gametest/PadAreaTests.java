@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRun;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
@@ -20,6 +21,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadAreaWindowText;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -46,7 +48,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
@@ -76,7 +77,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.heard;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -121,7 +121,6 @@ public final class PadAreaTests {
     private static ServerPlayer withACard(GameTestHelper helper, ItemStack tier) {
         barrel(helper, SOURCE);
         linkAll(helper, SOURCE_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadFace source = face(helper, SOURCE_PAD);
         items(helper, SOURCE_PAD).setRole(true, false);
         items(helper, SOURCE_PAD).setKeep(5);
@@ -209,8 +208,9 @@ public final class PadAreaTests {
         return face(helper, ROW.get(index).north(), Direction.SOUTH);
     }
 
+    /** Things of this test alone: the next one stands five blocks away. */
     private static int onTheFloor(GameTestHelper helper) {
-        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(16)).stream()
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(2)).stream()
                 .mapToInt(item -> item.getItem().getCount()).sum();
     }
 
@@ -357,8 +357,10 @@ public final class PadAreaTests {
         helper.assertTrue(heard(player).contains(PadSnapshot.TOO_BIG_MESSAGE), "it says why, and said " + heard(player));
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         rightClick(helper, player, SOURCE_PAD, false);
-        padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_EXPORT);
-        helper.assertValueEqual(Collections.frequency(heard(player), PadSnapshot.TOO_BIG_MESSAGE), 2, "how often it was said, with Export");
+        LogicPadMenu window = padWindow(helper, player);
+        window.clickMenuButton(player, LogicPadMenu.BUTTON_EXPORT);
+        helper.assertValueEqual(window.answer(), WindowAnswer.TOO_BIG, "what the window says to Export");
+        helper.assertValueEqual(Collections.frequency(heard(player), PadSnapshot.TOO_BIG_MESSAGE), 1, "how often it was said over the hotbar");
         helper.succeed();
     }
 
@@ -450,7 +452,7 @@ public final class PadAreaTests {
                     for (int index = 0; index < ROW.size(); index++) {
                         PadFace pad = rowPad(helper, index);
                         helper.assertValueEqual(pad.networkId(), face(helper, SOURCE_PAD).networkId(), "the network of pad " + index);
-                        helper.assertValueEqual(pad.link(ITEMS, TransferKind.ITEM).keepAmount(), 5, "the Keep of pad " + index);
+                        helper.assertValueEqual(pad.link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 5, "the Keep of pad " + index);
                         helper.assertValueEqual(pad.label(), "row", "the label of pad " + index);
                         helper.assertValueEqual(FilterItem.contents(pad.filterHandler().getStackInSlot(0)),
                                 FilterItem.contents(goldFilter()), "the filter of pad " + index);
@@ -458,7 +460,7 @@ public final class PadAreaTests {
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left of six");
                     helper.assertValueEqual(carried(player, ModItems.FILTER.get()), 2, "filters left of seven");
                     helper.assertValueEqual(ended(player).done(), 5, "pads the window says were placed");
-                    helper.assertValueEqual(saidLast(player), List.of(WINDOW + "placed"), "what the action bar says");
+                    helper.assertTrue(!saidLast(player).contains(WINDOW + "placed"), "the window says it, and the line over the hotbar behind it says it too");
                     helper.assertValueEqual(window(player).state().found().own(), 5, "pads there afterwards");
                 })
                 .thenSucceed();
@@ -490,7 +492,6 @@ public final class PadAreaTests {
                     helper.assertTrue(player.getInventory().contains(stack -> ItemStack.matches(stack, set)), "the filter set for diamonds is still there");
                     helper.assertTrue(ended(player).end() == PadRun.End.SHORT && ended(player).lacked().is(ModItems.FILTER.get()),
                             "it says what ran out: " + ended(player));
-                    helper.assertValueEqual(saidLast(player), List.of(WINDOW + "placed", WINDOW + "ended.short"), "what the action bar says");
                     helper.assertTrue(!window(player).canPlace(), "with nothing to pay with there is no Place");
                 })
                 .thenSucceed();
@@ -655,7 +656,7 @@ public final class PadAreaTests {
                     whenOver(helper, player);
                     for (int index = 2; index < ROW.size(); index++) {
                         PadFace blank = rowPad(helper, index);
-                        helper.assertTrue(blank.networkId() == null && blank.link(ITEMS, TransferKind.ITEM).keepAmount() == 0
+                        helper.assertTrue(blank.networkId() == null && blank.link(ITEMS, TransferKind.ITEM).keep(PadAction.IN) == 0
                                 && blank.filterHandler().getStackInSlot(0).isEmpty(), "pad " + index + ", which stands there without a filter, is left as it is");
                     }
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 1, "pads left with the player");
@@ -752,7 +753,7 @@ public final class PadAreaTests {
                 .thenIdle(3)
                 .thenExecute(() -> {
                     whenOver(helper, player);
-                    helper.assertTrue(rowPad(helper, 0).networkId() == null && rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keepAmount() == 0,
+                    helper.assertTrue(rowPad(helper, 0).networkId() == null && rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN) == 0,
                             "with the switch off a pad that stands there is left as it is");
                     press(helper, player, PadAreaMenu.BUTTON_ALSO);
                     NeoForge.EVENT_BUS.addListener(claim);
@@ -762,9 +763,9 @@ public final class PadAreaTests {
                 .thenExecute(() -> {
                     NeoForge.EVENT_BUS.unregister(claim);
                     whenOver(helper, player);
-                    helper.assertValueEqual(rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keepAmount(), 5, "the Keep of the free pad");
-                    helper.assertValueEqual(rowPad(helper, 1).link(ITEMS, TransferKind.ITEM).keepAmount(), 0, "the Keep of the pad on another player's network");
-                    helper.assertValueEqual(rowPad(helper, 2).link(ITEMS, TransferKind.ITEM).keepAmount(), 0, "the Keep of the pad in a claim");
+                    helper.assertValueEqual(rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 5, "the Keep of the free pad");
+                    helper.assertValueEqual(rowPad(helper, 1).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 0, "the Keep of the pad on another player's network");
+                    helper.assertValueEqual(rowPad(helper, 2).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 0, "the Keep of the pad in a claim");
                     PadRun.Tally tally = ended(player);
                     helper.assertTrue(tally.setUp() == 3 && tally.foreign() == 1 && tally.refused() == 1, "each is counted for what it is: " + tally);
                 })
@@ -894,6 +895,9 @@ public final class PadAreaTests {
                     line.fits(PadAreaWindowText.title(head));
                     line.fits("the network " + (gone ? "that is gone" : name.isEmpty() ? "that is none" : "by its name"), PadAreaWindowText.network(head));
                 }
+            }
+            for (String label : PadWindowTests.names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
+                line.fits("the label", PadAreaWindowText.label(label));
             }
             for (int row = 0; row < PadAreaMenu.ROWS; row++) {
                 for (int count : counts) {

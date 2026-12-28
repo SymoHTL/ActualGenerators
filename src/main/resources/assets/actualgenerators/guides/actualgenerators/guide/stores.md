@@ -51,6 +51,8 @@ a store that stands, take a block out of the wall, set them down inside and clos
   [Logic Pad](logic-pads.md) or an AE2 Storage Bus there reaches everything. No other controller has one.
 - A **Redstone Hatch** tells how full the store is: on Energy for a vault, on Items for a tank or a
   Depot.
+- The tab on the side of the window opens the store's [statistics](injector-and-tool.md): what
+  went in and out over the last minute, ten minutes, hour or ten hours, by item or fluid, and how much was in it.
 
 What a vault and a tank hold leaves on the controller's item and is there again when you put it
 down. Made smaller than what is in it, a store keeps it all and takes nothing more until there is room.
@@ -66,6 +68,10 @@ Its casing is Pressure Casing and inside it stand **Flux Racks**. A rack has fou
 [Flux Crystal](energy-storage.md) goes into each: click a cell with a crystal to put it in and with
 an empty hand to take it out, or craft a rack together with one to four crystals. Kinds may be mixed, each
 cell shows its own. To make a vault better, swap the crystals and keep the racks.
+
+A standing vault's window does the same for all its racks at once. Click a crystal there to take a stack of it, right
+click for half of one, and hold Shift to send it to your inventory. Click with crystals on the cursor to put them in, and
+the button beside them puts in all you carry.
 
 A crystal in a standing vault holds ten times what it holds in your pocket, and **the whole vault
 doubles with every 200 crystals in it**, which is every 50 full racks:
@@ -116,7 +122,8 @@ names or else the lowest layer, and an input hatch empties it.
 A Depot keeps its items in **Crates**, one kind of item to a Crate and 65,536 of it. A kind that
 fills its Crate goes on in the next empty one. An ingot, its block and its nuggets are one kind:
 put blocks in and take nuggets out. An output hatch without a Filter gives out everything, a metal as
-ingots first, then as blocks, then as nuggets; put a Filter in it to say which.
+ingots first, then as blocks, then as nuggets; put a Filter in it to say which. Where a mod packs nine
+cobblestone into one block and back, that is one kind too, counted in cobblestone.
 
 | Width | Crates | Items |
 |---|---|---|

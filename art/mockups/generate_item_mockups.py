@@ -1,4 +1,6 @@
-"""Generates 16x16 item texture mockups from the shared palette.
+"""Generates the 16x16 textures of the machines and the first three dusts from the shared
+palette, and holds the ramps and the Canvas the other scripts draw with. The technical items
+and the Logic Pad are generate_holo_icons.py's.
 
 These are placeholders that keep datagen and code unblocked -- they are meant to be
 redrawn by hand in Aseprite. Run from the repo root:
@@ -9,12 +11,9 @@ Light comes from the upper left: highlights on top and left edges, shadow on the
 bottom and right, no anti-aliasing, no colours outside art/palette.gpl.
 """
 
-import math
 from pathlib import Path
 
 from PIL import Image
-
-import generate_progress_bar as progress_bar
 
 OUT_DIR = Path("src/main/resources/assets/actualgenerators/textures/item")
 BLOCK_DIR = Path("src/main/resources/assets/actualgenerators/textures/block")
@@ -30,7 +29,6 @@ HEAT = [(74, 20, 14), (128, 40, 20), (186, 74, 28), (228, 122, 44), (250, 180, 8
 # The Extreme Temperature Casing: steel burnt dark, a warm brown-grey under the heat's glow.
 SCORCH = [(30, 24, 24), (52, 42, 40), (76, 62, 58), (104, 86, 78), (140, 118, 104)]
 VOID = [(40, 20, 60), (64, 34, 92), (96, 56, 132), (132, 88, 172), (176, 138, 212)]
-ULTIMATE = [(40, 6, 78), (78, 16, 140), (116, 30, 190), (150, 50, 226), (190, 104, 250)]
 GOLD = [(92, 64, 10), (140, 102, 20), (196, 152, 36), (232, 196, 76), (250, 232, 150)]
 TRIM = [(38, 36, 38), (64, 61, 62), (92, 88, 89), (122, 118, 118), (156, 152, 151)]
 # What the Crude Blast Furnace makes, cooler and darker than Silver. Defined here because the
@@ -86,80 +84,6 @@ class Canvas:
         directory.mkdir(parents=True, exist_ok=True)
         self.img.save(directory / f"{name}.png")
         print(f"wrote {directory / name}.png")
-
-
-def upgrade_chip(name, accent, stacked=False):
-    """A circuit chip with contact pins; the accent ramp is what tells the upgrades apart.
-
-    """
-    c = Canvas()
-
-    # Contact pins down both sides.
-    for y in (4, 7, 10):
-        c.dot(0, y, SILVER[1])
-        c.dot(1, y, SILVER[3])
-        c.dot(14, y, SILVER[3])
-        c.dot(15, y, SILVER[1])
-
-    # Chip body with a dark outline.
-    c.rect(2, 2, 13, 12, CASING[0])
-    c.rect(3, 3, 12, 11, CASING[2])
-
-    # Bevel: lit from the upper left.
-    c.hline(3, 12, 3, CASING[4])
-    c.vline(3, 3, 11, CASING[3])
-    c.hline(3, 12, 11, CASING[1])
-    c.vline(12, 4, 11, CASING[1])
-
-    # The accent core.
-    c.rect(5, 5, 10, 9, accent[0])
-    if stacked:
-        # Three layers: one operation carrying several items.
-        c.hline(6, 9, 5, accent[3])
-        c.hline(6, 9, 6, accent[1])
-        c.hline(6, 9, 7, accent[3])
-        c.hline(6, 9, 8, accent[1])
-        c.hline(6, 9, 9, accent[4])
-    else:
-        c.rect(6, 6, 9, 8, accent[2])
-        c.hline(6, 9, 6, accent[3])
-        c.rect(7, 7, 8, 7, accent[4])
-        c.hline(6, 9, 8, accent[1])
-
-    # Traces running from the core out to the pins.
-    c.dot(4, 4, accent[1])
-    c.dot(11, 10, accent[1])
-
-    c.save(name)
-
-
-def config_card():
-    """A flat card with a data stripe -- deliberately not chip-shaped, so it reads as a tool."""
-    c = Canvas()
-
-    # Card body, corners clipped so it reads as rounded at this size.
-    c.rect(3, 2, 12, 13, NICKEL[0])
-    c.rect(4, 3, 11, 12, NICKEL[2])
-    for x, y in ((3, 2), (12, 2), (3, 13), (12, 13)):
-        c.dot(x, y, TRANSPARENT)
-
-    # Bevel.
-    c.hline(4, 11, 3, NICKEL[4])
-    c.vline(4, 3, 12, NICKEL[3])
-    c.hline(4, 11, 12, NICKEL[1])
-    c.vline(11, 4, 12, NICKEL[1])
-
-    # Magnetic stripe.
-    c.rect(4, 5, 11, 6, CASING[1])
-    c.hline(4, 11, 5, CASING[2])
-
-    # Stored-configuration readout: a little grid of contacts.
-    for y in (8, 10):
-        for x in (5, 7, 9):
-            c.dot(x, y, FLUX[3])
-            c.dot(x + 1, y, FLUX[1])
-
-    c.save("config_card")
 
 
 def machine_casing(ramp=CASING):
@@ -487,72 +411,6 @@ def enchantment_combustor_bottom():
     c.save("enchantment_combustor_bottom", BLOCK_DIR)
 
 
-GUI_DIR = Path("src/main/resources/assets/actualgenerators/textures/gui")
-
-# Vanilla container chrome, so the machine GUI sits next to a chest without clashing.
-GUI_BG = (198, 198, 198)
-GUI_LIGHT = (255, 255, 255)
-GUI_DARK = (85, 85, 85)
-SLOT_BG = (139, 139, 139)
-SLOT_DARK = (55, 55, 55)
-
-
-class Sheet:
-    """A 256x256 GUI sheet: the window itself plus the sprites drawn on top of it."""
-
-    def __init__(self, size=256):
-        self.img = Image.new("RGBA", (size, size), TRANSPARENT)
-        self.px = self.img.load()
-        self.size = size
-
-    def dot(self, x, y, colour):
-        if 0 <= x < self.size and 0 <= y < self.size:
-            self.px[x, y] = colour if len(colour) == 4 else colour + (255,)
-
-    def rect(self, x0, y0, x1, y1, colour):
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                self.dot(x, y, colour)
-
-    def paint(self, art, ramp, ox=0, oy=0):
-        """A pixel map, as Canvas.paint: digits index the ramp, '.' leaves the sheet alone."""
-        for y, row in enumerate(art):
-            for x, char in enumerate(row):
-                if char != ".":
-                    self.dot(ox + x, oy + y, ramp[int(char)])
-
-    def panel(self, x0, y0, x1, y1):
-        """Raised panel: lit from the upper left, like every vanilla container."""
-        self.rect(x0, y0, x1, y1, GUI_BG)
-        self.rect(x0, y0, x1, y0, GUI_LIGHT)
-        self.rect(x0, y0, x0, y1, GUI_LIGHT)
-        self.rect(x0, y1, x1, y1, GUI_DARK)
-        self.rect(x1, y0, x1, y1, GUI_DARK)
-
-    def slot(self, x, y):
-        """An 18x18 sunken slot at its top-left corner."""
-        self.rect(x, y, x + 17, y + 17, SLOT_BG)
-        self.rect(x, y, x + 17, y, SLOT_DARK)
-        self.rect(x, y, x, y + 17, SLOT_DARK)
-        self.rect(x, y + 17, x + 17, y + 17, GUI_LIGHT)
-        self.rect(x + 17, y, x + 17, y + 17, GUI_LIGHT)
-
-    def sunken(self, x0, y0, x1, y1, fill):
-        self.rect(x0, y0, x1, y1, fill)
-        self.rect(x0, y0, x1, y0, SLOT_DARK)
-        self.rect(x0, y0, x0, y1, SLOT_DARK)
-        self.rect(x0, y1, x1, y1, GUI_LIGHT)
-        self.rect(x1, y0, x1, y1, GUI_LIGHT)
-
-    def save(self, name):
-        GUI_DIR.mkdir(parents=True, exist_ok=True)
-        self.img.save(GUI_DIR / f"{name}.png")
-        print(f"wrote {GUI_DIR / name}.png")
-
-
-GUI_WIDTH, GUI_HEIGHT = 176, 194
-
-
 def machine_casing_block(formed=False, ramp=CASING, name="machine_casing", brace=None):
     """The wall block of every multiblock. Loose, the casing with a cross brace; formed, the
     bevelled plate whose rim the connected model shows where a structure ends (its middle is
@@ -660,8 +518,17 @@ def geothermal_casing_ring_corner():
 
 
 def tesla_array_front(formed=False):
-    """The controller's face: the field gauge over a spark gap, and the seeding valve under it."""
+    """The controller's face. In a standing array it is let into the deck it stands in, rim and
+    all: Polymer Decking, whose textures are generate_tesla_textures.py's."""
     c = machine_casing()
+    if formed:
+        c.img.paste(Image.open(BLOCK_DIR / "polymer_decking_formed.png").convert(c.img.mode))
+    tesla_array_gauge(c, formed)
+    c.save("tesla_array_front_formed" if formed else "tesla_array_front", BLOCK_DIR)
+
+
+def tesla_array_gauge(c, formed):
+    """What is let into that face: the field gauge over a spark gap, and the seeding valve under it."""
     c.rect(3, 3, 12, 9, CASING[0])
     c.rect(4, 4, 11, 8, FLUX[0])
     # The gradient the array reads, drawn as a line climbing to the right.
@@ -675,7 +542,6 @@ def tesla_array_front(formed=False):
     if formed:
         for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
             c.dot(x, y, HEAT[3])
-    c.save("tesla_array_front_formed" if formed else "tesla_array_front", BLOCK_DIR)
 
 
 # Thermal's way: the colour of the panel's face buttons on the face itself.
@@ -1093,184 +959,6 @@ def annihilation_furnace_front(formed):
     c.save("annihilation_furnace_front_formed" if formed else "annihilation_furnace_front", BLOCK_DIR)
 
 
-def gui_chrome(s):
-    """Everything every machine window has: the frame, the energy bar, the player inventory.
-
-    Nothing machine-specific is baked in. How many slots a machine shows, whether it has a
-    progress arrow, whether it has a gauge -- all of that varies per machine, so those pieces are
-    sprites blitted at runtime and the window underneath stays the same for every one of them.
-    """
-    s.panel(0, 0, GUI_WIDTH - 1, GUI_HEIGHT - 1)
-
-    # Energy bar.
-    s.sunken(151, 17, 164, 71, SLOT_DARK)
-
-    # Player inventory and hotbar. Pushed down so the "Inventory" label has a line of its own
-    # instead of sitting on top of the upgrade row.
-    for row in range(3):
-        for column in range(9):
-            s.slot(7 + column * 18, 111 + row * 18)
-    for column in range(9):
-        s.slot(7 + column * 18, 169)
-
-
-def gui_sprites(s):
-    """The overlays drawn on top of a window at runtime.
-
-    These sit at identical coordinates on every sheet, so screen code can share one set of
-    constants no matter which window a machine uses.
-    """
-    # The progress bar, its trough and the arrow of a thing that only moves on (24x13 each).
-    for place, piece in progress_bar.pieces().items():
-        s.img.paste(piece, place)
-
-    # Energy fill (12x53) at (176, 16), bright at the top so a full bar reads as full.
-    for y in range(53):
-        ramp = FLUX[4] if y < 6 else (FLUX[3] if y < 26 else FLUX[2])
-        for x in range(12):
-            s.dot(176 + x, 16 + y, ramp)
-        s.dot(176, 16 + y, FLUX[1])
-        s.dot(176 + 11, 16 + y, FLUX[1])
-
-    # Overclock fill (46x16) at (176, 180) and its frame (48x18) at (176, 198). The ramp is the
-    # one number that moves while you watch it, so it gets a bar you can actually read.
-    for y in range(16):
-        for x in range(46):
-            shade = 4 if y < 2 else (3 if y < 8 else (2 if y < 14 else 1))
-            s.dot(176 + x, 180 + y, VOID[shade])
-    # A leading edge, so a part-filled bar has a visible head rather than a soft fade.
-    for y in range(16):
-        s.dot(176 + 45, 180 + y, VOID[4])
-    s.sunken(176, 198, 223, 215, SLOT_DARK)
-
-    # Water fill (16x53) at (176, 80). Darker than the energy bar and banded, so a column of
-    # water never gets mistaken for a charge level.
-    for y in range(53):
-        base = FLUX[1] if y % 6 < 3 else FLUX[0]
-        for x in range(16):
-            s.dot(176 + x, 80 + y, base)
-        s.dot(176, 80 + y, FLUX[0])
-        s.dot(176 + 15, 80 + y, FLUX[0])
-    # Surface highlight along the top of the fill.
-    for x in range(1, 15):
-        s.dot(176 + x, 80, FLUX[3])
-        s.dot(176 + x, 81, FLUX[2])
-
-    # Light fill (16x53) at (192, 80): the Photovore's meal, warm rather than electric so it
-    # never reads as another energy bar.
-    for y in range(53):
-        base = HEAT[3] if y % 6 < 3 else HEAT[2]
-        for x in range(16):
-            s.dot(192 + x, 80 + y, base)
-        s.dot(192, 80 + y, HEAT[1])
-        s.dot(192 + 15, 80 + y, HEAT[1])
-    for x in range(1, 15):
-        s.dot(192 + x, 80, HEAT[4])
-        s.dot(192 + x, 81, HEAT[3])
-
-    # Empty-slot hints (16x16 each) at (176, 136), in UpgradeType order.
-    for i, (accent, stacked) in enumerate(
-            ((FLUX, False), (COPPER, False), (VOID, False), (VERDIGRIS, True))):
-        ghost_icon(s, 176 + i * GHOST_SIZE, 136, accent, stacked)
-
-    # Slot frame (18x18) at (176, 154), drawn behind every machine slot.
-    s.slot(176, 154)
-
-    s.paint(GEAR, GEAR_GREY, 200, 154)
-    s.paint(GEAR, FLUX, 208, 154)
-
-    # Empty tier-slot hint (16x16) at (240, 136), after the four upgrade hints.
-    ghost_tier(s, 240, 136)
-
-    # Gauge frame (18x55) at (208, 16), for generators that read the world.
-    s.sunken(208, 16, 225, 70, SLOT_DARK)
-
-
-GHOST_SIZE = 16
-# How much of the accent survives; the rest is the slot underneath, so the hint reads as
-# engraved into the slot rather than as an item sitting in it.
-GHOST_STRENGTH = 0.34
-
-# A gear small enough to sit in the corner of a 16x16 entry: a ring with four teeth.
-GEAR = [
-    "..1..1..",
-    ".111111.",
-    "11133111",
-    ".13..31.",
-    ".13..31.",
-    "11133111",
-    ".111111.",
-    "..1..1..",
-]
-GEAR_GREY = [(40, 40, 40), (70, 70, 70), (110, 110, 110), (150, 150, 150), (190, 190, 190)]
-
-# A chevron over a bar: the block itself goes up a grade. Shared by the four tier items and the
-# tier slot's hint, so the hint is recognisably the item that belongs there.
-TIER_ART = [
-    "................",
-    "................",
-    ".......00.......",
-    "......0440......",
-    ".....044340.....",
-    "....04433340....",
-    "...0443..3340...",
-    "..0443....3340..",
-    "..043......340..",
-    "..00........00..",
-    "................",
-    "....00000000....",
-    "....04444330....",
-    "....03333220....",
-    "....00000000....",
-    "................",
-]
-
-
-def _faded(colour):
-    return tuple(round(c * GHOST_STRENGTH + b * (1.0 - GHOST_STRENGTH)) for c, b in zip(colour, SLOT_BG))
-
-
-def ghost_icon(s, x, y, accent, stacked):
-    """A washed-out upgrade chip, drawn straight onto the slot colour so it needs no blending."""
-    for dy in range(GHOST_SIZE):
-        for dx in range(GHOST_SIZE):
-            s.dot(x + dx, y + dy, SLOT_BG)
-
-    def put(x0, y0, x1, y1, colour):
-        faded = _faded(colour)
-        for py in range(y0, y1 + 1):
-            for px in range(x0, x1 + 1):
-                s.dot(x + px, y + py, faded)
-
-    # Chip body, one pixel in from the chip item so the hint sits inside the slot.
-    put(2, 2, 13, 12, CASING[0])
-    put(3, 3, 12, 11, CASING[2])
-
-    # The accent core is what names the upgrade.
-    put(5, 5, 10, 9, accent[0])
-    if stacked:
-        for row, shade in ((5, 3), (6, 1), (7, 3), (8, 1), (9, 4)):
-            put(6, row, 9, row, accent[shade])
-    else:
-        put(6, 6, 9, 8, accent[2])
-        put(7, 7, 8, 7, accent[4])
-
-
-def ghost_tier(s, x, y):
-    """A washed-out tier chevron, the hint for an empty tier slot."""
-    for dy in range(GHOST_SIZE):
-        for dx in range(GHOST_SIZE):
-            s.dot(x + dx, y + dy, SLOT_BG)
-    s.paint(TIER_ART, [_faded(colour) for colour in TRIM], x, y)
-
-
-def tier_upgrade(name, ramp):
-    """A chevron over a bar in the material's colours: one per block, it upgrades the block itself."""
-    c = Canvas()
-    c.paint(TIER_ART, ramp)
-    c.save(name)
-
-
 def surge_bank_side():
     """Stacked cells down the flank, the way a battery reads at a glance."""
     c = machine_casing()
@@ -1332,191 +1020,6 @@ NICKEL_GEM = [(10, 58, 40), (18, 100, 64), (36, 150, 92), (86, 204, 132), (176, 
 SILVER_GEM = [(74, 40, 10), (128, 74, 16), (196, 124, 32), (238, 178, 76), (255, 228, 162)]
 LITHIUM_GEM = [(84, 14, 48), (140, 26, 76), (200, 48, 104), (240, 104, 150), (255, 190, 214)]
 DARMSTADTIUM_GEM = [(44, 12, 84), (84, 26, 140), (132, 48, 204), (180, 108, 240), (226, 188, 255)]
-FLUX_CRYSTALS = (
-    ("lead_flux_crystal", LEAD_GEM, LEAD_METAL),
-    ("nickel_flux_crystal", NICKEL_GEM, NICKEL),
-    ("silver_flux_crystal", SILVER_GEM, SILVER),
-    ("lithium_flux_crystal", LITHIUM_GEM, LITHIUM_METAL),
-    ("darmstadtium_flux_crystal", DARMSTADTIUM_GEM, DARMSTADTIUM),
-)
-
-
-def flux_crystal_art(gem, metal):
-    """A cut gem: a bright core, facet lines and a darker girdle, in a cup of its metal."""
-    c = Canvas()
-    body = (
-        (7, 2, 8, 2),
-        (6, 3, 9, 3),
-        (5, 4, 10, 5),
-        (4, 6, 11, 9),
-        (5, 10, 10, 11),
-        (6, 12, 9, 12),
-        (7, 13, 8, 13),
-    )
-    for x0, y0, x1, y1 in body:
-        c.rect(x0, y0, x1, y1, gem[2])
-
-    # Facets: a lit left shoulder, a shadowed right one, and a highlight down the middle.
-    c.rect(6, 4, 7, 5, gem[3])
-    c.rect(5, 6, 6, 9, gem[3])
-    c.rect(9, 6, 10, 9, gem[1])
-    c.rect(8, 10, 9, 11, gem[1])
-    c.vline(7, 3, 12, gem[4])
-    c.dot(8, 4, gem[4])
-    c.dot(8, 9, gem[4])
-
-    # Girdle, so the silhouette does not bleed into a bright inventory background.
-    c.hline(7, 8, 13, gem[0])
-    c.dot(4, 6, gem[0])
-    c.dot(4, 9, gem[0])
-    c.dot(11, 6, gem[0])
-    c.dot(11, 9, gem[0])
-
-    # The cup: the gem's lower three rows in the metal, lit from the top left like the gem, and
-    # the two ends of the girdle above it turned into the cup's rim.
-    c.rect(5, 10, 10, 11, metal[2])
-    c.rect(6, 12, 9, 12, metal[1])
-    c.rect(7, 13, 8, 13, metal[0])
-    c.rect(5, 10, 6, 10, metal[4])
-    c.rect(7, 10, 8, 10, metal[3])
-    c.dot(10, 10, metal[1])
-    c.dot(5, 11, metal[3])
-    c.dot(10, 11, metal[0])
-    c.dot(9, 11, metal[1])
-    c.dot(4, 9, metal[1])
-    c.dot(11, 9, metal[0])
-    return c
-
-
-def flux_crystals():
-    for name, gem, metal in FLUX_CRYSTALS:
-        flux_crystal_art(gem, metal).save(name)
-
-
-COUPLER_CLIP = [
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "..00........00..",
-    ".0430......0430.",
-    ".0320......0320.",
-    ".03200000000320.",
-    ".03344444444320.",
-    ".03222222222210.",
-    ".01111111111110.",
-    "..000000000000..",
-    "................",
-]
-# A, the coupler with nothing in it: digits are the casing, "a" to "e" the flux, darkest first.
-COUPLER_EMPTY = [
-    "................",
-    "................",
-    "..00........00..",
-    ".0430......0430.",
-    ".032c.e..e.c320.",
-    ".032dd.dd.dd320.",
-    ".032c..ee..c320.",
-    ".0320......0320.",
-    ".0320......0320.",
-    ".0320......0320.",
-    ".03200000000320.",
-    ".03344444444320.",
-    ".03222222222210.",
-    ".01111111111110.",
-    "..000000000000..",
-    "................",
-]
-
-
-# B's shard: "a" to "e" are the held crystal's gem ramp, darkest first.
-COUPLER_SHARD = [
-    "................",
-    ".......dc.......",
-    "......decb......",
-    ".....ddecbb.....",
-    ".....ddecbb.....",
-    ".....ddecba.....",
-    ".....cdecba.....",
-    ".....cdecba.....",
-    ".....ccdcba.....",
-    ".....bcdcba.....",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-    "................",
-]
-COUPLER_DIR = OUT_DIR / "flux_coupler"
-
-
-def coupler_clip():
-    c = Canvas()
-    c.paint(COUPLER_CLIP, CASING)
-    return c
-
-
-def coupler_empty():
-    """The coupler with nothing in it: the jaws stand tall and flux arcs between their tips."""
-    c = Canvas()
-    c.paint_ramps(COUPLER_EMPTY, {"01234": CASING, "abcde": FLUX})
-    return c
-
-
-def coupler_holding(gem):
-    """The clip with a shard of `gem` standing in it."""
-    c = coupler_clip()
-    c.paint_ramps(COUPLER_SHARD, {"abcde": gem})
-    return c
-
-
-def coupler_check():
-    """The shard stands on the bar between the jaws and covers none of the clip, every crystal's
-    picture shows the shard in that crystal's own colours, and no two are alike; or says so."""
-    clip = coupler_clip().img.load()
-    shard = [(x, y) for y, row in enumerate(COUPLER_SHARD) for x, char in enumerate(row) if char != "."]
-    assert len(shard) >= 30, f"the shard is {len(shard)} pixels, too few to read as a crystal"
-    for x, y in shard:
-        assert not clip[x, y][3], f"the shard covers the clip at {x}, {y}"
-    jaws = [x for x in range(SIZE) if clip[x, 8][3]]
-    inner = [x for x in jaws if x - 1 not in jaws or x + 1 not in jaws]
-    left, right = inner[1], inner[2]
-    assert all(left < x < right for x, _ in shard), f"the shard is not between the jaws ({left} and {right})"
-    foot = max(y for _, y in shard)
-    stands = [x for x, y in shard if y == foot]
-    assert all(clip[x, foot + 1][3] for x in stands), "the shard does not stand on the bar"
-    seen = set()
-    for name, gem, metal in FLUX_CRYSTALS:
-        held = coupler_holding(gem).img
-        own = {px[:3] for px in flux_crystal_art(gem, metal).img.getdata() if px[3]}
-        px = held.load()
-        for x, y in shard:
-            assert px[x, y][:3] in own, f"the coupler holding the {name} has a colour at {x}, {y} that the crystal has not"
-        seen.add(held.tobytes())
-    assert len(seen) == len(FLUX_CRYSTALS), "two crystals look alike in the coupler"
-    # The empty coupler: the same bar under taller jaws, and an arc that reaches from jaw to jaw.
-    empty = coupler_empty().img
-    assert empty.tobytes() not in seen, "the empty coupler looks like one holding a crystal"
-    bar = min(y for y in range(SIZE) if all(clip[x, y][3] for x in range(left, right + 1)))
-    for y in range(bar, SIZE):
-        for x in range(SIZE):
-            assert empty.getpixel((x, y)) == clip[x, y], f"the empty coupler's bar is not the held one's at {x}, {y}"
-    arc = [(x, y) for y, row in enumerate(COUPLER_EMPTY) for x, char in enumerate(row) if char in "abcde"]
-    assert arc, "the empty coupler has no arc between its jaws"
-    reach = {x for x, _ in arc}
-    assert min(reach) <= left + 1 and max(reach) >= right - 1, f"the arc does not reach from jaw to jaw ({min(reach)} to {max(reach)})"
-    assert max(y for _, y in arc) < bar, "the arc lies on the bar"
-
-
-def flux_coupler():
-    coupler_check()
-    coupler_empty().save("flux_coupler")
-    for name, gem, metal in FLUX_CRYSTALS:
-        coupler_holding(gem).save(f"holding_{name}", COUPLER_DIR)
 
 
 def crystal_charger_side():
@@ -1623,87 +1126,6 @@ def resonance_crusher_bottom():
     c.save("resonance_crusher_bottom", BLOCK_DIR)
 
 
-def thermal_probe():
-    """A probe rod with a hot bulb at the tip and a readout on the grip: it reads heat, it links nothing."""
-    c = Canvas()
-    # Grip, lower left, wrapped dark.
-    for i in range(4):
-        x, y = 2 + i, 13 - i
-        c.dot(x, y, VOID[2])
-        c.dot(x + 1, y, VOID[3])
-        c.dot(x, y - 1, VOID[1])
-    # The rod up to the bulb, lit on its upper-left edge.
-    for i in range(5):
-        x, y = 6 + i, 9 - i
-        c.dot(x, y, NICKEL[2])
-        c.dot(x, y - 1, NICKEL[4])
-        c.dot(x + 1, y, NICKEL[0])
-    # The bulb: hot at the core, dark at the rim.
-    c.rect(11, 2, 13, 4, HEAT[1])
-    c.dot(12, 3, HEAT[4])
-    c.dot(11, 3, HEAT[3])
-    c.dot(12, 2, HEAT[3])
-    c.dot(13, 4, HEAT[0])
-    # The readout on the grip: two lit segments.
-    c.dot(4, 9, FLUX[3])
-    c.dot(5, 8, FLUX[2])
-    c.save("thermal_probe")
-
-
-LINKING_TOOL = (
-    "................",
-    "........c.....d.",
-    "...........e....",
-    "..........edc...",
-    ".........ddccb..",
-    ".........4ccb...",
-    "........410a....",
-    ".......410....c.",
-    "......410.......",
-    ".....z10........",
-    "....zwv.........",
-    "...zwv..........",
-    "..zwv...........",
-    ".zwv............",
-    ".vv.............",
-    "................",
-)
-
-
-def linking_tool():
-    """Working note."""
-    c = Canvas()
-    c.paint_ramps(LINKING_TOOL, {"01234": STEEL, "vwxyz": VOID, "abcde": FLUX})
-    c.save("linking_tool")
-
-
-FILTER = (
-    "................",
-    ".....433330.....",
-    "...4300000030...",
-    "..410ff1ff1010..",
-    "..301111111100..",
-    ".40f1de1ff1ff30.",
-    ".30f1dc1ff1ff30.",
-    ".30111111111130.",
-    ".30f1ff1ff1ff30.",
-    ".30f1ff1ff1ff30.",
-    ".00111111111130.",
-    "..301ff1ff1f40..",
-    "..010ff1ff1410..",
-    "...0033333300...",
-    ".....000000.....",
-    "................",
-)
-
-
-def filter_item():
-    """Working note."""
-    c = Canvas()
-    c.paint_ramps(FILTER, {"01234": STEEL, "fghij": CASING, "abcde": FLUX})
-    c.save("filter")
-
-
 # The heap every dust is poured as; the ramp tells the metals apart.
 METAL_DUST_ART = (
     "................",
@@ -1739,221 +1161,6 @@ def metal_dust(name, ramp):
 
 
 metal_dust.ART = METAL_DUST_ART
-
-
-def machine_gui():
-    """The one window every machine uses. Everything specific to a machine is a sprite."""
-    s = Sheet()
-    gui_chrome(s)
-    gui_sprites(s)
-    s.save("machine")
-
-
-# The pad's ring, twelve by twelve at (2, 2) of the texture. Written out because a ring this
-# small is drawn, not computed. Its body (the "2", "3" and "4" outside the eye) is what the
-# pad's model tints by channel; the eye and the four corners are the other two things a tint
-# switches.
-PAD_RING = [
-    "....0000....",
-    "..00222200..",
-    ".0223333200.",
-    ".0234..4320.",
-    "0223.44.3220",
-    "0234.44.4320",
-    "0234.44.4320",
-    "0223.44.3220",
-    ".0234..4320.",
-    ".0223333200.",
-    "..00222200..",
-    "....0000....",
-]
-PAD_AT = 2
-PAD_EYE = [(x, y) for y in range(4, 8) for x in (5, 6)]
-PAD_CORNERS = [(1, 0), (0, 1), (1, 1), (10, 0), (11, 1), (10, 1),
-               (0, 10), (1, 11), (1, 10), (11, 10), (10, 11), (10, 10)]
-# A tint multiplies, so what it colours is a grey ramp: the ring's three shades, the rest white.
-PAD_GREY = {"2": 168, "3": 212, "4": 255}
-PAD_WEDGES = 16
-
-
-def pad_wedge(x, y, wedges=PAD_WEDGES):
-    """Which wedge of the ring a pixel lies in, clockwise from the top."""
-    angle = math.degrees(math.atan2(x - 5.5, 5.5 - y)) % 360
-    return int(angle * wedges // 360) % wedges
-
-
-def pad_body():
-    """Every pixel of the ring's body with its grey: (x, y) -> shade."""
-    return {(x, y): PAD_GREY[char]
-            for y, row in enumerate(PAD_RING) for x, char in enumerate(row)
-            if char in PAD_GREY and (x, y) not in PAD_EYE}
-
-
-def pad_parts(wedges=PAD_WEDGES):
-    """The overlays the pad's model lays over the plate and tints, by texture name.
-
-    `logic_pad_wedge_<n>` for the wedges of the ring and `logic_pad_corners`. Every pixel of the
-    ring's body is in exactly one wedge.
-    """
-    parts = {}
-    for wedge in range(wedges):
-        parts[f"logic_pad_wedge_{wedge}"] = {at: grey for at, grey in pad_body().items()
-                                             if pad_wedge(*at, wedges) == wedge}
-    parts["logic_pad_corners"] = {at: 255 for at in PAD_CORNERS}
-    return parts
-
-
-def pad_check(wedges=PAD_WEDGES):
-    """The wedges are the ring: each pixel once, none empty, the four quarters about alike;
-    the corners lie on flat plate, where a tint of the plate's colour hides them."""
-    parts = pad_parts(wedges)
-    rings = [parts[f"logic_pad_wedge_{n}"] for n in range(wedges)]
-    wrong = []
-    covered = [at for wedge in rings for at in wedge]
-    if sorted(covered) != sorted(pad_body()):
-        wrong.append("the wedges do not cover the ring's body once each")
-    if any(not wedge for wedge in rings):
-        wrong.append("a wedge holds no pixel")
-    quarters = [sum(len(rings[q * wedges // 4 + n]) for n in range(wedges // 4)) for q in range(4)]
-    # The ring is a pixel thinner on its shadow side, so a quarter may be one short.
-    if max(quarters) - min(quarters) > 1:
-        wrong.append(f"the four quarters hold {quarters} pixels, more than one apart")
-    plate = pad_plate().px
-    for x, y in PAD_CORNERS:
-        if PAD_RING[y][x] != ".":
-            wrong.append(f"the corner pixel {x},{y} lies on the ring")
-        if plate[PAD_AT + x, PAD_AT + y][:3] != CASING[2]:
-            wrong.append(f"the corner pixel {x},{y} is not flat plate")
-    if wrong:
-        raise SystemExit("logic pad: " + "; ".join(wrong))
-
-
-def pad_plate():
-    """The plate with nothing on it: the side of a pad that lies against its machine."""
-    c = Canvas()
-
-    # Plate with a bevel, lit upper left like everything else.
-    c.rect(0, 0, 15, 15, CASING[0])
-    c.rect(1, 1, 14, 14, CASING[2])
-    c.hline(1, 14, 1, CASING[4])
-    c.vline(1, 1, 14, CASING[3])
-    c.hline(1, 14, 14, CASING[1])
-    c.vline(14, 2, 14, CASING[1])
-
-    # Mounting screws.
-    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
-        c.dot(x, y, CASING[0])
-    return c
-
-
-PAD_FIRST_CHANNEL = (249, 255, 254)
-
-
-def pad_base():
-    """The Logic Pad in a hand: the placed pad with its ring on the first channel, the ring's
-    body tinted the way the model tints it (its grey times the channel's colour)."""
-    c = pad_off()
-    for (x, y), grey in pad_body().items():
-        c.dot(PAD_AT + x, PAD_AT + y, tuple(channel * grey // 255 for channel in PAD_FIRST_CHANNEL))
-    return c
-
-
-def pad_off():
-    """The placed pad with nothing on: what its overlays lie on.
-
-    The ring's outline and an unlit eye, and the ring's body in the plate's own colour: the
-    picture of a pad on no channel, so a renderer that knows no tint still shows a pad.
-    """
-    c = pad_plate()
-    # Of this only the ring's outline stays: its body and its eye are painted over below.
-    c.paint(PAD_RING, FLUX, PAD_AT, PAD_AT)
-    for (x, y), grey in pad_body().items():
-        c.dot(PAD_AT + x, PAD_AT + y, tuple(channel * grey // 255 for channel in CASING[2]))
-    for x, y in PAD_EYE:
-        c.dot(PAD_AT + x, PAD_AT + y, CASING[0])
-    return c
-
-
-def logic_pad():
-    """The pad itself: a thin plate with an emitter ring, so a linked face reads at a glance.
-
-    """
-    pad_check()
-    pad_base().save("logic_pad", BLOCK_DIR)
-    pad_off().save("logic_pad_off", BLOCK_DIR)
-    for name, spots in pad_parts().items():
-        c = Canvas()
-        for (x, y), grey in spots.items():
-            c.dot(PAD_AT + x, PAD_AT + y, (grey, grey, grey))
-        c.save(name, BLOCK_DIR)
-
-
-# The six-by-six box in the middle of a link card, where its emblem goes.
-CARD_EMBLEM = (5, 5)
-
-
-def link_card(ramp):
-    """The body the two cards of an Energy Injector's reach slots share: ten by twelve with
-    clipped corners, lit from the top left, the emblem's box left to the card.
-
-    """
-    c = Canvas()
-    c.rect(3, 2, 12, 13, ramp[0])
-    c.rect(4, 3, 11, 12, ramp[1])
-    for x, y in ((3, 2), (12, 2), (3, 13), (12, 13)):
-        c.dot(x, y, TRANSPARENT)
-
-    c.hline(4, 11, 3, ramp[3])
-    c.vline(4, 3, 12, ramp[2])
-    c.hline(4, 11, 12, ramp[0])
-    c.vline(11, 4, 12, ramp[0])
-    return c
-
-
-# The reach as two arcs round a source in the emblem's lower left corner. A map, not a
-# distance formula: at six pixels a formula's arcs come out with gaps.
-RANGE_EMBLEM = [
-    "ccc...",
-    "...c..",
-    "dd..c.",
-    "..d..c",
-    "e..d.c",
-    "ee.d.c",
-]
-
-
-def link_range_card():
-    """Working note."""
-    c = link_card(CASING)
-    x, y = CARD_EMBLEM
-    c.paint_ramps(RANGE_EMBLEM, {"abcde": FLUX}, x, y)
-    return c
-
-
-def link_range_upgrade():
-    link_range_card().save("link_range_upgrade")
-
-
-def unbound_link_card():
-    """Card-shaped like the config card, void-coloured: same slot family, different rules."""
-    c = link_card(VOID)
-
-    # An eye in the middle: the thing that costs a network its second card.
-    eye = [
-        ".0000.",
-        "023320",
-        "13.431",
-        "13.431",
-        "023320",
-        ".0000.",
-    ]
-    c.paint(eye, VOID, 5, 5)
-    c.dot(7, 7, FLUX[4])
-    c.dot(8, 7, FLUX[3])
-    c.dot(7, 8, FLUX[3])
-    c.dot(8, 8, FLUX[2])
-
-    c.save("unbound_link_card")
 
 
 def energy_injector_side():
@@ -2008,19 +1215,6 @@ def energy_injector_bottom():
 
 
 def main():
-    upgrade_chip("energy_upgrade", FLUX)
-    upgrade_chip("speed_upgrade", COPPER)
-    upgrade_chip("overclock_upgrade", VOID)
-    upgrade_chip("stack_upgrade", VERDIGRIS, stacked=True)
-    tier_upgrade("iron_tier_upgrade", SILVER)
-    tier_upgrade("gold_tier_upgrade", GOLD)
-    tier_upgrade("diamond_tier_upgrade", FLUX)
-    tier_upgrade("netherite_tier_upgrade", TRIM)
-    tier_upgrade("ultimate_tier_upgrade", ULTIMATE)
-    config_card()
-    linking_tool()
-    thermal_probe()
-    filter_item()
     metal_dust("iron_dust", SILVER)
     metal_dust("copper_dust", COPPER)
     metal_dust("gold_dust", GOLD)
@@ -2069,15 +1263,10 @@ def main():
     crystal_charger_front()
     crystal_charger_top()
     crystal_charger_bottom()
-    flux_crystals()
-    flux_coupler()
     energy_injector_side()
     energy_injector_front()
     energy_injector_top()
     energy_injector_bottom()
-    logic_pad()
-    link_range_upgrade()
-    unbound_link_card()
 
     machine_casing_block()
     machine_casing_block(True)
@@ -2115,8 +1304,6 @@ def main():
     geothermal_tap_front(True)
     geothermal_tap_top()
     geothermal_tap_bottom()
-
-    machine_gui()
 
 
 if __name__ == "__main__":

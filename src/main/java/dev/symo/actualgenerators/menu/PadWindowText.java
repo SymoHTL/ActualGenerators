@@ -2,16 +2,21 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.logistics.Distribution;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.SignalSource;
+import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.ToIntFunction;
 
 /**
@@ -42,45 +47,52 @@ public final class PadWindowText {
 
     /** A line's colour, and whether it is drawn with vanilla's shadow (white on a coloured button). */
     public enum Tone {
-        TEXT(0x404040, false),
-        MUTED(0x707070, false),
-        LIGHT(0xFFFFFF, true),
+        TEXT(WindowColours.TEXT, false, WindowColours.PANEL),
+        MUTED(WindowColours.TEXT_MUTED, false, WindowColours.PANEL),
+        /** White with vanilla's shadow, on a button's colour or a dark row. */
+        LIGHT(WindowColours.INK_WHITE, true, WindowColours.ROW),
         /** A count beside a name on a dark row. */
-        SOFT(0xCCCCCC, true),
-        BAD(0xA02020, false),
-        /** Red on the dark label box: the banner. */
-        ALERT(0xFF5050, false),
+        SOFT(WindowColours.TEXT_SOFT, true, WindowColours.ROW),
+        BAD(WindowColours.TEXT_BAD, false, WindowColours.PANEL),
+        /** Red in a box or a row that has trouble: that one is dark all over, red on grey is not read. */
+        ALERT(WindowColours.TEXT_ALERT, false, WindowColours.WELL),
         /** A name a player typed, on a dark box. */
-        NAME(0xF0E68C, false),
-        /** A number that is the tier's or switched off, on a light value box. */
-        FADED(0x3A3A3A, false),
-        /** A channel's dye name where the network has not named it. */
-        QUIET(0xA0A0A0, false),
+        NAME(WindowColours.TEXT_NAME, false, WindowColours.ROW),
+        /** A number that is the tier's or switched off, in its box. */
+        FADED(WindowColours.TEXT_FADED, false, WindowColours.VALUE),
+        /** Quieter than a name on the same dark box: a channel's dye, a box with nothing in it. */
+        QUIET(WindowColours.TEXT_QUIET, false, WindowColours.ROW),
         /** An unpicked segment's letters. */
-        DIM(0x9A9A9A, false),
+        DIM(WindowColours.TEXT_DIM, false, WindowColours.WELL),
+        /** What a box to type in says while it is empty. */
+        HINT(WindowColours.HINT, false, WindowColours.WELL),
         /** A caption whose number means nothing for the open kind. */
-        NA(0xA8A8A8, false),
-        /** A mark of something switched on, on the light panel. */
-        ON(0x4CA86B, false),
-        /** A mark of something set to refuse, on the light panel. */
-        WARN(0xA05050, false),
+        NA(WindowColours.TEXT_NOT_HERE, false, WindowColours.PANEL),
+        /** A mark of something switched on. */
+        ON(WindowColours.TEXT_GOOD, false, WindowColours.PANEL),
+        /** A mark of something set to refuse. */
+        WARN(WindowColours.TEXT_WARN, false, WindowColours.PANEL),
         /** A letter on a dark box, beside the number it names. */
-        INK(0xF4F4F4, false),
+        INK(WindowColours.INK_LIGHT, false, WindowColours.ROW),
         /** White with no shadow: a row of a dark list. */
-        PLAIN(0xFFFFFF, false),
-        /** A face's letter on its mode's colour. */
-        DARK(0x202020, false),
+        PLAIN(WindowColours.INK_WHITE, false, WindowColours.ROW),
         /** A figure that is better than usual: the weather over a Tesla Array. */
-        ACCENT(0x6FA8DC, false),
+        ACCENT(WindowColours.TEXT_GOOD, false, WindowColours.PANEL),
         /** A figure that pays: what flows into a vault. */
-        GOOD(0x1E7A34, false);
+        GOOD(WindowColours.TEXT_GOOD, false, WindowColours.PANEL);
 
         public final int colour;
         public final boolean shadow;
+        /**
+         * What a line in this tone stands on, opaque. A box whose words can be of two kinds (a label or its banner,
+         * a pad that works or one in trouble) is filled with this, so the ground goes with the words.
+         */
+        public final int ground;
 
-        Tone(int colour, boolean shadow) {
-            this.colour = colour;
+        Tone(int colour, boolean shadow, int ground) {
+            this.colour = WindowColours.rgb(colour);
             this.shadow = shadow;
+            this.ground = ground;
         }
     }
 
@@ -179,6 +191,16 @@ public final class PadWindowText {
         return Component.literal(text);
     }
 
+    /** A line in the middle of its box. */
+    static Line centred(Line line) {
+        return new Line(line.box(), Align.CENTRE, line.lead(), line.tone(), line.name(), line.forms());
+    }
+
+    /** A line in another tone. */
+    static Line toned(Line line, Tone tone) {
+        return new Line(line.box(), line.align(), line.lead(), tone, line.name(), line.forms());
+    }
+
     // ------------------------------------------------------------------ numbers as the window writes them
 
     /**
@@ -256,15 +278,12 @@ public final class PadWindowText {
     }
 
     public static Line labelEmpty(MachineLayout.Box box) {
-        return line(box, Tone.MUTED, tr("label.empty"));
+        return line(box, Tone.QUIET, tr("label.empty"));
     }
 
-    /** Pads wearing this label that were not given a filter. */
-    public static Line banner(MachineLayout.Box box, int filters) {
-        Component count = literal(compact(filters));
-        return line(box, Tone.ALERT,
-                Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), count),
-                tr("label.banner.filters.short", count));
+    /** The same words in the box while a label is typed. */
+    public static Line labelHint() {
+        return line(LogicPadMenu.LABEL_TEXT, Tone.HINT, tr("label.empty"));
     }
 
     /** A row of the popover's list: a label the network knows. */
@@ -291,6 +310,26 @@ public final class PadWindowText {
         return aligned(box, Align.CENTRE, 0, Tone.LIGHT, Component.translatable(key));
     }
 
+    /**
+     * Pads wearing this label that were not given a filter, or have another tier than it, or some of each. Pads of
+     * another tier are counted in every form; where both stand the tooltip has the numbers.
+     */
+    public static Line bannerInHeader(MachineLayout.Box box, int filters, int tiers) {
+        if (filters > 0 && tiers > 0) {
+            return line(box, Tone.ALERT, tr("label.banner.both"));
+        }
+        if (tiers > 0) {
+            Component count = literal(compact(tiers));
+            return line(box, Tone.ALERT,
+                    Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.tiers", tiers), count),
+                    tr("label.banner.tiers.short", count), tr("label.banner.tiers.bare", count));
+        }
+        Component count = literal(compact(filters));
+        return line(box, Tone.ALERT,
+                Component.translatable(Counted.key("gui.actualgenerators.link.label.banner.filters", filters), count),
+                tr("label.banner.filters.short", count), tr("label.banner.filters.bare"));
+    }
+
     // ------------------------------------------------------------------ the channel
 
     /** The name of a channel's dye, in our own words so every language we ship carries it. */
@@ -298,132 +337,233 @@ public final class PadWindowText {
         return tr("colour." + DyeColor.byId(Math.floorMod(channel, 16)).getName());
     }
 
-    /** The band under the palette: the network's name for the channel, or the dye's, quieter. */
-    public static Line band(MachineLayout.Box box, int channel, String name) {
-        if (name.isEmpty()) {
-            return line(box, Tone.QUIET, colourName(channel));
+    /** What the network calls the chosen channel, or, quieter, that it could have a name. */
+    public static Line channelName(MachineLayout.Box box, String name) {
+        return name.isEmpty() ? line(box, Tone.HINT, tr("channel.name")) : named(box, Tone.NAME, name, given -> given);
+    }
+
+    /** A channel's number in the middle of its cell. */
+    public static Line channelCell(MachineLayout.Box box, int channel, boolean used) {
+        return aligned(box, Align.CENTRE, 0, used ? Tone.TEXT : Tone.DIM, literal(Numbers.grouped(channel + 1)));
+    }
+
+    // ------------------------------------------------------------------ the kinds and the cards
+
+    /** Room before a word for a small picture and a gap: a kind's on its tab, a card's arrow, the fork of a spread, the lever. */
+    public static final int TAB_LEAD = 11;
+    public static final int ROLE_LEAD = 9;
+    public static final int KEY_LEAD = 10;
+
+    /** A kind on its tab, after its picture. */
+    public static Line tabWord(MachineLayout.Box box, TransferKind kind, boolean open) {
+        return aligned(box, Align.CENTRE, TAB_LEAD, open ? Tone.LIGHT : Tone.QUIET, tr("kind." + key(kind)));
+    }
+
+    private static String key(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** In, Out or Push in the head of its card: light on a lit one, quieter on one that is off. */
+    public static Line roleWord(MachineLayout.Box box, PadAction action, boolean on) {
+        return aligned(box, Align.LEFT, ROLE_LEAD, on ? Tone.LIGHT : Tone.QUIET, tr("button." + key(action)));
+    }
+
+    /** Why a card that is on moves nothing, in a word. */
+    public static Line held(MachineLayout.Box box, LogicPadMenu.Held held) {
+        return aligned(box, Align.RIGHT, 0, Tone.WARN, tr("held." + held.key()));
+    }
+
+    /** What a card moves in a tick, in the kind's unit; on the redstone tab its level. Quiet while that is nothing. */
+    public static Line moved(MachineLayout.Box box, TransferKind kind, float moved) {
+        Tone tone = moved > 0 ? Tone.GOOD : Tone.QUIET;
+        if (kind == TransferKind.REDSTONE) {
+            return aligned(box, Align.RIGHT, 0, tone, tr("level", literal(Numbers.grouped(Math.round(moved)))));
         }
-        return named(box, Tone.NAME, name, given -> given);
-    }
-
-    // ------------------------------------------------------------------ the open tab
-
-    /** Room before a role's word for its triangle: five pixels and a gap. */
-    public static final int ROLE_LEAD = 7;
-
-    /** IN, OUT or PUSH on its button, white, after its picture. */
-    public static Line role(MachineLayout.Box box, String key) {
-        return aligned(box, Align.CENTRE, ROLE_LEAD, Tone.LIGHT, tr("button." + key));
-    }
-
-    /** Two letters on a segment of a strip (a source, a spread): white when it is the one in use. */
-    public static Line segment(MachineLayout.Box box, String letters, boolean picked) {
-        return aligned(box, Align.CENTRE, 0, picked ? Tone.LIGHT : Tone.DIM, literal(letters));
-    }
-
-    private static final String[] CAPTIONS = {"caption.keep", "caption.amount", "caption.priority", "caption.delay"};
-
-    /** A number's caption; Keep's on the redstone tab is the stock source's "Full". */
-    public static Line caption(MachineLayout.Box box, int field, TransferKind kind) {
-        boolean applies = LogicPadMenu.fieldApplies(field, kind);
-        String key = field == LogicPadMenu.FIELD_KEEP && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
-        return line(box, applies ? Tone.MUTED : Tone.NA, tr(key));
+        String unit = "gui.actualgenerators.overview.rate." + key(kind);
+        long whole = Math.round((double) moved);
+        return aligned(box, Align.RIGHT, 0, tone, Component.translatable(unit, literal(rate(moved))), Component.translatable(unit, literal(compact(whole))),
+                Component.translatable("gui.actualgenerators.overview.rate", literal(kind.inMillibuckets() ? buckets(whole) : compact(whole))));
     }
 
     /**
-     * A number in its box, right-aligned: quiet when it is the tier's, off, or meaningless for the
-     * kind, white when the player set it.
+     * What a card does, in the lines its box has: said on it while it is off, and on the redstone tab under In's one
+     * setting. Each line is a line of the language's own, broken where that one breaks; where a kind's noun is too long
+     * for the end of a line, the word after it goes to the next.
      */
-    public static Line value(MachineLayout.Box box, int field, TransferKind kind, int value, boolean auto) {
-        boolean applies = LogicPadMenu.fieldApplies(field, kind);
-        boolean quiet = !applies || auto || (field == LogicPadMenu.FIELD_KEEP && value == 0);
-        return aligned(box, Align.RIGHT, 0, quiet ? Tone.FADED : Tone.LIGHT,
-                applies ? valueText(field, kind, value) : literal("-"));
+    static List<Line> sentence(IntFunction<MachineLayout.Box> box, PadAction action, TransferKind kind) {
+        if (kind == TransferKind.REDSTONE) {
+            return says(box, "redstone." + key(action), action == PadAction.IN ? 2 : 3, Component.empty());
+        }
+        Component noun = tr("noun." + key(kind));
+        return switch (action) {
+            case IN -> kind == TransferKind.CHEMICAL || kind == TransferKind.ENERGY ? says(box, "in.long", 3, noun) : says(box, "in", 2, noun);
+            case OUT -> says(box, "out", 4, noun);
+            case PUSH -> List.of(line(box.apply(0), Tone.MUTED, tr("says.push", noun), tr("says.push.short", noun)));
+        };
     }
 
-    /** A number as its box shows it: "64", "40t", "1.5k", "250mB", "off". */
+    private static List<Line> says(IntFunction<MachineLayout.Box> box, String what, int lines, Component noun) {
+        List<Line> said = new ArrayList<>(lines);
+        for (int index = 0; index < lines; index++) {
+            said.add(line(box.apply(index), Tone.MUTED, tr("says." + what + "." + (index + 1), noun)));
+        }
+        return said;
+    }
+
+    private static final String[] CAPTIONS = {"caption.keep", "caption.amount", "caption.priority", "caption.delay", "caption.keep.out"};
+
+    /** A number's caption; Out's Keep on the redstone tab is the stock source's "Full". */
+    public static Line caption(MachineLayout.Box box, int field, TransferKind kind) {
+        return line(box, Tone.QUIET, tr(captionKey(field, kind)));
+    }
+
+    /** The same for whoever reads the window out while the number is typed. */
+    public static Component captionOf(int field, TransferKind kind) {
+        return tr(captionKey(field, kind));
+    }
+
+    private static String captionKey(int field, TransferKind kind) {
+        return field == LogicPadMenu.FIELD_KEEP_OUT && kind == TransferKind.REDSTONE ? "caption.full" : CAPTIONS[field];
+    }
+
+    /** What stands before a key: "Redstone", or for the spread "To". */
+    public static Line keyName(MachineLayout.Box box, boolean redstone) {
+        return line(box, Tone.QUIET, tr(redstone ? "kind.redstone" : "caption.spread"));
+    }
+
+    /** A number in the middle of its box: quiet when it is the tier's or off, light when the player set it. */
+    public static Line value(MachineLayout.Box box, int field, TransferKind kind, int value, boolean auto) {
+        Tone tone = auto || value == 0 && isKeep(field) ? Tone.FADED : Tone.TEXT;
+        Component text = valueText(field, kind, value);
+        return field == LogicPadMenu.FIELD_DELAY ? aligned(box, Align.CENTRE, 0, tone, text, literal(Numbers.grouped(value) + "t"))
+                : aligned(box, Align.CENTRE, 0, tone, text);
+    }
+
+    private static boolean isKeep(int field) {
+        return field == LogicPadMenu.FIELD_KEEP_IN || field == LogicPadMenu.FIELD_KEEP_OUT;
+    }
+
+    /** A number as its box shows it: "64", "40 t", "1.5k", "250mB", "off". */
     public static Component valueText(int field, TransferKind kind, int value) {
         if (field == LogicPadMenu.FIELD_PRIORITY) {
             return literal(Numbers.grouped(value));
         }
         if (field == LogicPadMenu.FIELD_DELAY) {
-            return literal(Numbers.grouped(value) + "t");
+            return literal(Numbers.grouped(value) + " t");
         }
-        if (field == LogicPadMenu.FIELD_KEEP && value == 0) {
-            return tr(kind == TransferKind.REDSTONE ? "value.any" : "value.off");
+        if (isKeep(field) && value == 0) {
+            return tr(kind == TransferKind.REDSTONE ? "value.any" : field == LogicPadMenu.FIELD_KEEP_OUT ? "value.off.out" : "value.off");
         }
         return literal(kind.inMillibuckets() ? buckets(value) : compact(value));
     }
 
-    /** What the open link does, for the rate line: the state words, or the flow it moves. */
-    public record Flow(boolean linked, boolean carried, boolean paused, boolean insert, boolean extract,
-                       boolean push, SignalSource source, int amount, int delay) {
-        public boolean participates() {
-            return insert || extract || push;
-        }
+    /** What Out may send at the most, with the sum it comes from: "0.4 items/t (4/10t)". */
+    public static Component mostSent(TransferKind kind, int amount, int delay) {
+        int ticks = Math.max(1, delay);
+        return tr("rate." + key(kind), literal(rate(amount / (double) ticks)),
+                literal(kind.inMillibuckets() ? buckets(amount) : compact(amount)), literal(Numbers.grouped(ticks)));
     }
 
-    /**
-     * The line under the numbers: what this pad moves on the open tab, per tick, with the sum it
-     * comes from ("0.4 items/t (4/10t)"); or, when it moves nothing by the clock, why not.
-     */
-    public static Line rate(MachineLayout.Box box, TransferKind kind, Flow flow) {
-        String state = null;
-        if (!flow.linked() && !flow.participates()) {
-            state = "none";
-        } else if (flow.linked() && !flow.carried()) {
-            state = "uncarried";
-        } else if (!flow.participates()) {
-            state = "none";
-        } else if (flow.paused()) {
-            state = "paused";
-        } else if (kind == TransferKind.REDSTONE) {
-            state = flow.extract() ? flow.source().name().toLowerCase(Locale.ROOT) : "gives";
-        } else if (flow.push() && !flow.insert() && !flow.extract()) {
-            state = "push";
-        }
-        if (state != null) {
-            return line(box, Tone.MUTED, tr("rate." + state));
-        }
-        int delay = Math.max(1, flow.delay());
-        String amount = kind.inMillibuckets() ? buckets(flow.amount()) : compact(flow.amount());
-        return line(box, Tone.TEXT, tr("rate." + kind.name().toLowerCase(Locale.ROOT),
-                literal(rate(flow.amount() / (double) delay)), literal(amount), literal(Numbers.grouped(delay))));
+    /** What a redstone sender reads, in a word. */
+    public static Line sourceWord(MachineLayout.Box box, SignalSource source, boolean picked) {
+        return aligned(box, Align.CENTRE, 0, picked ? Tone.LIGHT : Tone.QUIET, tr("source." + key(source) + ".word"));
+    }
+
+    /** How a card spreads, in a word after the fork. */
+    public static Line spreadWord(MachineLayout.Box box, Distribution spread) {
+        return aligned(box, Align.CENTRE, KEY_LEAD, Tone.QUIET, tr("distribution." + key(spread) + ".word"));
+    }
+
+    /** What a card listens to, in a word after the lever; light while that holds it, its key is lit then. */
+    public static Line redstoneWord(MachineLayout.Box box, RedstoneMode mode, boolean holds) {
+        return aligned(box, Align.CENTRE, KEY_LEAD, holds ? Tone.LIGHT : Tone.QUIET, redstoneMode(mode));
+    }
+
+    /** What a redstone key says, in its tooltip's list too. */
+    public static Component redstoneMode(RedstoneMode mode) {
+        return tr("redstone." + key(mode) + ".word");
+    }
+
+    // ------------------------------------------------------------------ the Filter's glass
+
+    public static Line filterWord(MachineLayout.Box box) {
+        return line(box, Tone.QUIET, tr("filter.word"));
+    }
+
+    /** Under it: what a click does, or that there is none yet to click. */
+    public static Line filterClick(MachineLayout.Box box, boolean there) {
+        return line(box, Tone.MUTED, tr(there ? "filter.click" : "filter.put_in"));
+    }
+
+    /** How many entries it has, at the right end of its line. */
+    public static Line filterCount(MachineLayout.Box box, int entries) {
+        return aligned(box, Align.RIGHT, 0, Tone.TEXT, literal(Numbers.grouped(entries)));
+    }
+
+    /** What a tab does with no Filter, or with an empty one, in two lines; on energy's that it takes none. */
+    public static List<Line> filterSays(MachineLayout.Box first, MachineLayout.Box second, TransferKind kind, boolean there) {
+        boolean energy = kind == TransferKind.ENERGY;
+        String what = energy ? "filter.energy" : there ? "filter.blank" : "filter.none";
+        String so = energy ? "filter.energy.so" : kind == TransferKind.REDSTONE ? "filter.counts" : "filter.passes";
+        return List.of(aligned(first, Align.CENTRE, 0, Tone.MUTED, tr(what)), aligned(second, Align.CENTRE, 0, Tone.MUTED, tr(so)));
     }
 
     // ------------------------------------------------------------------ the network line
 
-    /** The network as the line sees it; null for a pad on none. */
-    public record Network(String name, int pads, int injectors, boolean inReach) {
+    /** The network as the line sees it, its colour RGB; null for a pad on none. */
+    public record Network(String name, int pads, int injectors, boolean inReach, int colour) {
     }
 
     /**
+     * The button under a network line, in every window: filled with the network's colour, red out of its reach; on no
+     * network the bare panel in a red frame.
      */
-    public static Line network(MachineLayout.Box box, @Nullable Network network) {
-        if (network == null) {
-            return line(box, Tone.BAD, tr("unlinked"));
-        }
-        Component pads = Component.translatable(Counted.key("gui.actualgenerators.link.pads", network.pads()),
-                literal(count(network.pads())));
-        Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
-                literal(count(network.injectors())));
-        Component away = tr("out_of_reach");
-        if (network.inReach()) {
-            return named(box, Tone.LIGHT, network.name(),
-                    name -> joined(name, pads, injectors),
-                    name -> joined(name, pads),
-                    name -> name);
-        }
-        return named(box, Tone.LIGHT, network.name(),
-                name -> joined(name, pads, away),
-                name -> joined(name, away));
+    public static WindowColours.Look networkLook(boolean linked, boolean inReach, int colour) {
+        return !linked ? new WindowColours.Look(WindowColours.WARN, WindowColours.PANEL)
+                : new WindowColours.Look(WindowColours.EDGE, inReach ? WindowColours.opaque(colour) : WindowColours.WARN);
     }
 
+    /** What the network line says while a second press leaves the network. */
+    public static Line leaving(MachineLayout.Box box) {
+        return line(box, Tone.LIGHT, tr("network.leave.armed"), tr("network.leave.armed.short"));
+    }
     private static Component joined(Component first, Component... rest) {
         MutableComponent text = Component.empty().append(first);
         for (Component part : rest) {
             text.append(DOT).append(part);
         }
         return text;
+    }
+
+    /** What a network's key says: its name at the left and, at the right, what is on it; no counts where there is no network. */
+    public record NetworkWords(Line name, @Nullable Line counts) {
+        public List<Line> lines() {
+            return counts == null ? List.of(name) : List.of(name, counts);
+        }
+    }
+
+    /** Between a network's name and its counts, and what a long name keeps before the counts are said shorter. */
+    private static final int NETWORK_GAP = 6;
+    private static final int NETWORK_NAME_LEAST = 40;
+
+    /**
+     * {@link #network} on a key in a header, in two runs. The counts are shortened first, down to the pads or to "out of
+     * reach", which is never dropped; the name has what is left, and is cut there.
+     */
+    public static NetworkWords networkInHeader(MachineLayout.Box box, @Nullable Network network, ToIntFunction<Component> width) {
+        if (network == null) {
+            return new NetworkWords(line(box, Tone.BAD, tr("unlinked")), null);
+        }
+        Component pads = Component.translatable(Counted.key("gui.actualgenerators.link.pads", network.pads()),
+                literal(count(network.pads())));
+        Component injectors = Component.translatable(Counted.key("gui.actualgenerators.link.injectors", network.injectors()),
+                literal(count(network.injectors())));
+        Component away = tr("out_of_reach");
+        int name = Math.min(NETWORK_NAME_LEAST, width.applyAsInt(literal(network.name()))) + NETWORK_GAP;
+        Component whole = network.inReach() ? joined(pads, injectors) : joined(pads, away);
+        Component counts = width.applyAsInt(whole) + name <= box.width() ? whole : network.inReach() ? pads : away;
+        int counted = Math.min(width.applyAsInt(counts), box.width() - name);
+        return new NetworkWords(named(part(box, "name", 0, 0, box.width() - counted - NETWORK_GAP, box.height()), Tone.LIGHT, network.name(), given -> given),
+                aligned(part(box, "counts", box.width() - counted, 0, counted, box.height()), Align.LEFT, 0, Tone.LIGHT, counts));
     }
 }

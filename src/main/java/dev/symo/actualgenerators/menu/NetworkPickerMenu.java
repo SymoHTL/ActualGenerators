@@ -2,17 +2,14 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.LinkingToolItem;
-import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
@@ -26,6 +23,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -59,7 +57,7 @@ import java.util.UUID;
  * it already; the screen frames that row and Enter picks it. Every pick and every new network is
  * remembered by the tool in hand.
  */
-public class NetworkPickerMenu extends AbstractContainerMenu {
+public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
     /**
      * The ids each list's buttons have to themselves. The networks a player may use and the
      * players a network lets on grow with the world, so a list's rows start at a multiple of this
@@ -93,116 +91,170 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Snapshots told apart, before the ids start again: as many as an int has room for. */
     private static final int SNAPSHOTS = 4096;
 
-    public static final int WIDTH = MachineLayout.WIDTH;
-    public static final int HEIGHT = 234;
-    public static final int ROWS = 6;
-    public static final int ROW_HEIGHT = 14;
-    private static final int ROW_Y = 40;
-    public static final int COLOURS = 16;
-    public static final int MEMBER_ROWS = 3;
-    private static final int MEMBER_Y = 174;
-    private static final int MEMBER_HEIGHT = 12;
+    public static final int WIDTH = 296;
+    public static final int HEIGHT = 240;
 
-    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
-    public static final MachineLayout.Box NAME_FIELD = new MachineLayout.Box("name field", 8, 20, 116, 14);
-    public static final MachineLayout.Box CREATE_BUTTON = new MachineLayout.Box("create button", 128, 20, 40, 14);
-    /** Under the colours: whose the network is (a Claim button while it is nobody's), and who else may use it. */
-    public static final MachineLayout.Box OWNER_LINE = new MachineLayout.Box("owner line", 8, 140, 100, 12);
-    public static final MachineLayout.Box SHARED_BUTTON = new MachineLayout.Box("shared button", 112, 140, 56, 12);
-    /** The owner's invite box and button; the invited are listed under them. */
-    public static final MachineLayout.Box INVITE_FIELD = new MachineLayout.Box("invite field", 8, 156, 116, 14);
-    public static final MachineLayout.Box INVITE_BUTTON = new MachineLayout.Box("invite button", 128, 156, 40, 14);
-    public static final MachineLayout.Box LEAVE_BUTTON = new MachineLayout.Box("leave button", 8, 214, 60, 14);
+    // At the left the networks, and under them the way to a new one; at the right the one the block is on.
+
+    public static final MachineLayout.Box LIST_GLASS = new MachineLayout.Box("list's glass", 5, 25, 168, 184);
+    public static final MachineLayout.Box NEW_GLASS = new MachineLayout.Box("new network's glass", 5, 212, 168, 23);
+    public static final MachineLayout.Box CURRENT_GLASS = new MachineLayout.Box("current network's glass", 176, 25, 115, 210);
+
+    public static final int ROWS = 8;
+    public static final int ROW_HEIGHT = 22;
+    private static final int ROW_Y = 29;
+    /** The keys behind a network's row, and how far each stands from the next. */
+    private static final int ROW_KEY = 15;
+    private static final int ROW_KEY_PITCH = 16;
+    public static final int COLOURS = 16;
+    private static final int COLOUR_CELL = 13;
+    /** The invited in sight: an owner has the colours and the invite box over them, a guest has their place. */
+    public static final int OWNER_MEMBER_ROWS = 5;
+    public static final int GUEST_MEMBER_ROWS = 9;
+    private static final int MEMBER_HEIGHT = 14;
+
+    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 27, 8, 262, 9);
+    public static final MachineLayout.Box LIST_BAR = new MachineLayout.Box("list's scrollbar", 167, ROW_Y, 4, ROWS * ROW_HEIGHT - 1);
+    public static final MachineLayout.Box NAME_FIELD = new MachineLayout.Box("name field", 9, 216, 100, 15);
+    public static final MachineLayout.Box CREATE_BUTTON = new MachineLayout.Box("create button", 112, 216, 57, 15);
+    /** The network the block is on, by its colour and its name. */
+    public static final MachineLayout.Box CURRENT = new MachineLayout.Box("current network", 180, 30, 107, 9);
+    /** Whose it is; a Claim button while it is nobody's. */
+    public static final MachineLayout.Box OWNER_LINE = new MachineLayout.Box("owner line", 180, 42, 107, 14);
+    /** Who else may use it: the owner's button, under the colours, and a guest's line. */
+    public static final MachineLayout.Box SHARED_BUTTON = new MachineLayout.Box("shared button", 180, 89, 107, 14);
+    public static final MachineLayout.Box SHARED_LINE = new MachineLayout.Box("shared line", 180, 57, 107, 9);
+    /** The owner's invite box; its button, there once a name is in the box, has the place of the line over the invited. */
+    public static final MachineLayout.Box INVITE_FIELD = new MachineLayout.Box("invite field", 180, 107, 107, 14);
+    public static final MachineLayout.Box INVITE_BUTTON = new MachineLayout.Box("invite button", 180, 124, 107, 14);
+    public static final MachineLayout.Box LEAVE_BUTTON = new MachineLayout.Box("leave button", 180, 217, 107, 14);
 
     /**
      * The search box, in the place of the first row, there only while there are more networks than
      * rows ({@link #searches}).
      */
-    public static final MachineLayout.Box SEARCH_FIELD = new MachineLayout.Box("search field", 8, ROW_Y, 160, ROW_HEIGHT - 1);
+    public static final MachineLayout.Box SEARCH_FIELD = new MachineLayout.Box("search field", 9, ROW_Y + 2, 156, 15);
 
-    /** A network's row; one with a cross behind it gives up the room for that. */
-    public static MachineLayout.Box row(int index, boolean crossed) {
-        return new MachineLayout.Box("row " + index, 8, ROW_Y + index * ROW_HEIGHT, crossed ? 122 : 134, ROW_HEIGHT - 1);
+    /** A network's row, a key that joins it; the pieces below stand on it. */
+    public static MachineLayout.Box row(int index) {
+        return new MachineLayout.Box("row " + index, 9, ROW_Y + index * ROW_HEIGHT, 156, ROW_HEIGHT - 1);
     }
 
-    /** The cross after a network's row: forget the network, when it is the player's and has nothing on it. */
-    public static MachineLayout.Box rowDelete(int index) {
-        return new MachineLayout.Box("row " + index + " delete", 132, ROW_Y + index * ROW_HEIGHT, 12, ROW_HEIGHT - 1);
+    /** Down a row's left edge, in the network's colour. */
+    public static MachineLayout.Box rowColour(int index) {
+        return PadWindowText.part(row(index), "colour", 1, 1, 5, ROW_HEIGHT - 3);
     }
 
-    /** The pencil behind a row of the player's own: call the network something else. */
-    public static MachineLayout.Box rowRename(int index) {
-        return new MachineLayout.Box("row " + index + " rename", 144, ROW_Y + index * ROW_HEIGHT, 12, ROW_HEIGHT - 1);
+    /** One of a row's two lines, up to the first of the keys that network has. */
+    public static MachineLayout.Box rowLine(int index, LinkNetworkManager.Summary summary, int line) {
+        int keys = 1 + (canRename(summary) ? 1 : 0) + (canDelete(summary) ? 1 : 0);
+        return PadWindowText.part(row(index), "line " + line, 10, 2 + 9 * line, 156 - 10 - 3 - keys * ROW_KEY_PITCH, 8);
     }
 
-    /** Where the new name is typed: on the row, past the network's colour. */
-    public static MachineLayout.Box rowName(int index, boolean crossed) {
-        MachineLayout.Box row = row(index, crossed);
-        return new MachineLayout.Box("row " + index + " name field", row.x() + 13, row.y(), row.width() - 13, row.height());
+    private static MachineLayout.Box rowKey(int index, String name, int fromTheRight) {
+        MachineLayout.Box row = row(index);
+        return new MachineLayout.Box("row " + index + " " + name, row.x() + row.width() - 2 - ROW_KEY - fromTheRight * ROW_KEY_PITCH, row.y() + 3,
+                ROW_KEY, ROW_KEY);
     }
 
     /** The eye at the end of a row: the network's overview. */
     public static MachineLayout.Box rowView(int index) {
-        return new MachineLayout.Box("row " + index + " view", 156, ROW_Y + index * ROW_HEIGHT, 12, ROW_HEIGHT - 1);
+        return rowKey(index, "view", 0);
     }
 
-    /** One of the sixteen colour cells, in dye order. */
+    /** The pencil before it on a row of the player's own: call the network something else. */
+    public static MachineLayout.Box rowRename(int index) {
+        return rowKey(index, "rename", 1);
+    }
+
+    /** The cross before that: forget the network, when it is the player's and has nothing on it. */
+    public static MachineLayout.Box rowDelete(int index) {
+        return rowKey(index, "delete", 2);
+    }
+
+    /** Where the new name is typed: on the row, past the network's colour. */
+    public static MachineLayout.Box rowName(int index, LinkNetworkManager.Summary summary) {
+        return PadWindowText.part(row(index), "name field", 8, 3, rowLine(index, summary, 0).width() + 2, 15);
+    }
+
+    /** One of the sixteen colour cells, in dye order, eight in a line. */
     public static MachineLayout.Box colourCell(int dye) {
-        return new MachineLayout.Box("colour " + dye, 8 + dye * 10, 128, 10, 10);
+        return new MachineLayout.Box("colour " + dye, 181 + dye % 8 * COLOUR_CELL, 59 + dye / 8 * COLOUR_CELL, COLOUR_CELL, COLOUR_CELL);
+    }
+
+    /** The line over the invited, higher up where no controls of the owner's are over it. */
+    public static MachineLayout.Box membersLine(boolean owns) {
+        return new MachineLayout.Box("line over the invited", 180, owns ? 127 : 74, 107, 9);
+    }
+
+    public static int memberRows(boolean owns) {
+        return owns ? OWNER_MEMBER_ROWS : GUEST_MEMBER_ROWS;
     }
 
     /** One invited player's line, the crown that makes them the owner, and the cross that takes them off. */
-    public static MachineLayout.Box memberRow(int index) {
-        return new MachineLayout.Box("member " + index, 8, MEMBER_Y + index * MEMBER_HEIGHT, 130, MEMBER_HEIGHT - 1);
+    public static MachineLayout.Box memberRow(int index, boolean owns) {
+        return new MachineLayout.Box("member " + index, 180, membersLine(owns).y() + 14 + index * MEMBER_HEIGHT, owns ? 69 : 101, MEMBER_HEIGHT - 1);
     }
 
     public static MachineLayout.Box memberTransfer(int index) {
-        return new MachineLayout.Box("member " + index + " transfer", 140, MEMBER_Y + index * MEMBER_HEIGHT, 12,
-                MEMBER_HEIGHT - 1);
+        return new MachineLayout.Box("member " + index + " transfer", 250, memberRow(index, true).y(), ROW_KEY, MEMBER_HEIGHT - 1);
     }
 
     public static MachineLayout.Box memberRemove(int index) {
-        return new MachineLayout.Box("member " + index + " remove", 156, MEMBER_Y + index * MEMBER_HEIGHT, 12,
-                MEMBER_HEIGHT - 1);
+        return new MachineLayout.Box("member " + index + " remove", 266, memberRow(index, true).y(), ROW_KEY, MEMBER_HEIGHT - 1);
+    }
+
+    public static MachineLayout.Box memberBar(boolean owns) {
+        return new MachineLayout.Box("invited's scrollbar", 283, memberRow(0, owns).y(), 4, memberRows(owns) * MEMBER_HEIGHT - 1);
     }
 
     /** The RGB a dye paints a network. */
     public static int dyeColour(int dye) {
-        return DyeColor.byId(dye).getTextureDiffuseColor() & 0xFFFFFF;
+        return WindowColours.rgb(DyeColor.byId(dye).getTextureDiffuseColor());
     }
 
     /**
-     * Everything the window draws, for the layout test: with the search box over the list or
-     * without it, every row with all it can have behind it.
+     * Everything the window draws, for the layout test: with the search box over the list or without it, for the owner of
+     * the network the block is on or for a guest of it, and with a name in the invite box or none. Of a row its pieces,
+     * which the row lies under, with every key it can have.
      */
-    public static List<MachineLayout.Box> chrome(boolean searching) {
-        List<MachineLayout.Box> boxes = new ArrayList<>();
-        boxes.add(TITLE);
-        boxes.add(NAME_FIELD);
-        boxes.add(CREATE_BUTTON);
+    public static List<MachineLayout.Box> chrome(boolean searching, boolean owns, boolean inviting) {
+        LinkNetworkManager.Summary full = new LinkNetworkManager.Summary(new UUID(0, 0), "", 0, 0, 0,
+                new LinkNetworkManager.Access("", Sharing.PRIVATE, true));
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, NAME_FIELD, CREATE_BUTTON, LIST_BAR,
+                CURRENT, OWNER_LINE, LEAVE_BUTTON));
         if (searching) {
             boxes.add(SEARCH_FIELD);
         }
         for (int index = searching ? 1 : 0; index < ROWS; index++) {
-            boxes.add(row(index, true));
-            boxes.add(rowDelete(index));
-            boxes.add(rowRename(index));
-            boxes.add(rowView(index));
+            boxes.addAll(List.of(rowColour(index), rowLine(index, full, 0), rowLine(index, full, 1), rowDelete(index), rowRename(index), rowView(index)));
         }
-        for (int dye = 0; dye < COLOURS; dye++) {
-            boxes.add(colourCell(dye));
+        if (owns) {
+            for (int dye = 0; dye < COLOURS; dye++) {
+                boxes.add(colourCell(dye));
+            }
+            boxes.addAll(List.of(SHARED_BUTTON, INVITE_FIELD));
+        } else {
+            boxes.add(SHARED_LINE);
         }
-        boxes.add(OWNER_LINE);
-        boxes.add(SHARED_BUTTON);
-        boxes.add(INVITE_FIELD);
-        boxes.add(INVITE_BUTTON);
-        for (int index = 0; index < MEMBER_ROWS; index++) {
-            boxes.add(memberRow(index));
-            boxes.add(memberTransfer(index));
-            boxes.add(memberRemove(index));
+        boxes.add(owns && inviting ? INVITE_BUTTON : membersLine(owns));
+        for (int index = 0; index < memberRows(owns); index++) {
+            boxes.add(memberRow(index, owns));
+            if (owns) {
+                boxes.addAll(List.of(memberTransfer(index), memberRemove(index)));
+            }
         }
-        boxes.add(LEAVE_BUTTON);
+        boxes.add(memberBar(owns));
         return boxes;
+    }
+
+    /** With the block on no network: the list, and in the other's place what to do. */
+    public static List<MachineLayout.Box> unlinkedChrome() {
+        return List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, NAME_FIELD, CREATE_BUTTON, LIST_BAR, unlinkedLine(0), unlinkedLine(1), unlinkedLine(2));
+    }
+
+    public static MachineLayout.Box unlinkedLine(int line) {
+        return new MachineLayout.Box("unlinked line " + line, 180, 30 + line * 11 + (line == 0 ? 0 : 3), 107, 9);
     }
 
     /**
@@ -248,55 +300,48 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /** The pad or the injector it was opened at. */
     private final LinkedPlace place;
-    /** Opened from the block's own window, which is reopened once the choice is made. */
-    private final boolean returnToBlock;
     private Snapshot snapshot;
+    private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
+    private final DataSlot answer;
     /** Counts the snapshots this window has been given, so the screen can tell a new one. */
     private int version;
 
     /** Server side. */
     public NetworkPickerMenu(int containerId, Inventory playerInventory, BlockPos pos, @Nullable Direction face,
-                             Snapshot snapshot, boolean returnToBlock) {
-        this(containerId, playerInventory, new LinkedPlace(pos, face), snapshot, returnToBlock);
+                             Snapshot snapshot) {
+        this(containerId, playerInventory, new LinkedPlace(pos, face), snapshot);
     }
 
-    private NetworkPickerMenu(int containerId, Inventory playerInventory, LinkedPlace place, Snapshot snapshot, boolean returnToBlock) {
+    private NetworkPickerMenu(int containerId, Inventory playerInventory, LinkedPlace place, Snapshot snapshot) {
         super(ModMenus.NETWORK_PICKER.get(), containerId);
         this.place = place;
         this.snapshot = snapshot;
-        this.returnToBlock = returnToBlock;
+        this.answer = addDataSlot(answers.slot(playerInventory.player));
     }
 
     /** Client side: the snapshot arrives in the opening packet. */
     public NetworkPickerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
         this(containerId, playerInventory, LinkedPlace.STREAM_CODEC.decode(buffer),
-                Snapshot.STREAM_CODEC.decode(buffer), buffer.readBoolean());
+                Snapshot.STREAM_CODEC.decode(buffer));
     }
 
-    /**
-     * Opens the picker for a pad ({@code face} given) or an injector ({@code face} null).
-     *
-     * @param returnToBlock whether to reopen the block's own window afterwards, for a picker opened from it
-     */
-    public static void open(ServerPlayer player, ServerLevel level, BlockPos pos, @Nullable Direction face,
-                            boolean returnToBlock) {
-        // Every way in asks (the overview's Back too): the block's network as it is now.
-        LinkedPlace place = new LinkedPlace(pos, face);
+    /** Opens the picker for a pad or an injector. */
+    public static void open(ServerPlayer player, ServerLevel level, LinkedPlace place) {
+        // Every way in asks (the way back from the overview too): the block's network as it is now.
         if (!LinkNetworkManager.admits(player, place.network(level))) {
             return;
         }
         Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, place);
-        Component title = face == null
+        Component title = place.face() == null
                 ? Component.translatable("gui.actualgenerators.picker.title.injector")
                 : Component.translatable("gui.actualgenerators.picker.title.pad",
-                Component.translatable("gui.actualgenerators.facing." + face.getName()));
-        player.openMenu(
+                Component.translatable("gui.actualgenerators.facing." + place.face().getName()));
+        Windows.open(player,
                 new SimpleMenuProvider((id, inventory, viewer) ->
-                        new NetworkPickerMenu(id, inventory, place, snapshot, returnToBlock), title),
+                        new NetworkPickerMenu(id, inventory, place, snapshot), title),
                 buffer -> {
                     LinkedPlace.STREAM_CODEC.encode(buffer, place);
                     Snapshot.STREAM_CODEC.encode(buffer, snapshot);
-                    buffer.writeBoolean(returnToBlock);
                 });
     }
 
@@ -392,6 +437,36 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
     /** Whether there is a network to leave: the Leave button is there only then. */
     public boolean canLeave() {
         return current() != null;
+    }
+
+    /** What the server answered a moment ago, shown for a while where the title is. */
+    public WindowAnswer answer() {
+        return WindowAnswer.byOrdinal(answer.get());
+    }
+
+    @Override
+    public WindowAnswer.Shown answers() {
+        return answers;
+    }
+
+    /**
+     */
+    @Override
+    public boolean asksTwice(int button) {
+        return button == BUTTON_LEAVE ? canLeave()
+                : row(button, BUTTON_MEMBER_BASE, members().size()) >= 0 || row(button, BUTTON_TRANSFER_BASE, members().size()) >= 0;
+    }
+
+    @Override
+    public List<Component> askedAgain(int button) {
+        if (button == BUTTON_LEAVE) {
+            return List.of(Component.translatable("gui.actualgenerators.picker.leave.armed"),
+                    Component.translatable("gui.actualgenerators.picker.leave.armed.hint"));
+        }
+        int heir = row(button, BUTTON_TRANSFER_BASE, members().size());
+        int member = heir >= 0 ? heir : row(button, BUTTON_MEMBER_BASE, members().size());
+        String key = heir >= 0 ? "gui.actualgenerators.picker.member.transfer.armed" : "gui.actualgenerators.picker.member.remove.armed";
+        return List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint"));
     }
 
     /** Who is invited onto the current network, as of the last snapshot. */
@@ -500,7 +575,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
             if (overview == null || !(player instanceof ServerPlayer serverPlayer)) {
                 return false;
             }
-            NetworkOverviewMenu.open(serverPlayer, place, returnToBlock, overview, NetworkOverviewMenu.Tab.LIVE);
+            Windows.openFrom(serverPlayer, viewer -> open(viewer, level, place),
+                    viewer -> NetworkOverviewMenu.open(viewer, place, overview, NetworkOverviewMenu.Tab.LIVE));
             return true;
         }
         int index = row(id, BUTTON_PICK_BASE, choices.size());
@@ -532,8 +608,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
         if (player.level() instanceof ServerLevel level) {
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
             if (manager.hasTooManyEmpty(player)) {
-                player.displayClientMessage(Component.translatable("message.actualgenerators.network.too_many_empty",
-                        Numbers.sent(LinkNetworkManager.MOST_EMPTY_NETWORKS)).withStyle(ChatFormatting.RED), true);
+                WindowAnswer.tell(player, WindowAnswer.TOO_MANY_EMPTY);
                 return;
             }
             UUID made = manager.create(name, level.dimension(), player);
@@ -565,20 +640,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu {
 
     /** The choice is made: back to the block's window if that is where this came from, else closed. */
     private void finish(Player player) {
-        if (returnToBlock && player instanceof ServerPlayer serverPlayer) {
-            PadFace pad = place.pad(player.level());
-            if (pad != null) {
-                serverPlayer.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()),
-                        buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
-                return;
-            }
-            EnergyInjectorBlockEntity injector = place.injector(player.level());
-            if (injector != null) {
-                serverPlayer.openMenu(injector);
-                return;
-            }
+        if (player instanceof ServerPlayer serverPlayer) {
+            Windows.back(serverPlayer);
         }
-        player.closeContainer();
     }
 
     /**

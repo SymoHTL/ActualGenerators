@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.Calculator.Act;
 import dev.symo.actualgenerators.recipe.CalculatorPage;
@@ -28,13 +29,6 @@ import java.util.List;
  * calculator's picture is one draw call ({@link BoxPicture}).
  */
 public final class PageDrawing {
-    private static final int GAUGE_U = 208;
-    private static final int ENERGY_U = 176;
-    private static final int GAUGE_V = 16;
-    private static final int GAUGE_WIDTH = 18;
-    private static final int GAUGE_HEIGHT = 55;
-    private static final int DIVIDER = 0xFF9A9A9A;
-    private static final int PICTURE = 0xFF2B2F36;
     /** Over an item in a slot, where the game writes a count. */
     private static final float OVER_ITEMS = 200.0F;
     /** What a press with shift, or the right button, steps by. */
@@ -47,26 +41,33 @@ public final class PageDrawing {
 
     /** Everything on the page but the ingredients themselves. */
     public static void draw(GuiGraphics graphics, RecipePage page, double mouseX, double mouseY) {
+        Paint.together(graphics, () -> drawChrome(graphics, page, mouseX, mouseY));
+        if (page.tool() != null) {
+            graphics.renderItem(new ItemStack(page.tool().block()), page.tool().icon().x(), page.tool().icon().y());
+        }
+    }
+
+    private static void drawChrome(GuiGraphics graphics, RecipePage page, double mouseX, double mouseY) {
         Font font = Minecraft.getInstance().font;
+        Paint.glass(graphics, 0, 0, page.width(), page.height(), WindowColours.EDGE_HOVERED);
         for (RecipePage.Cell cell : page.cells()) {
             if (cell.fluid()) {
-                graphics.blit(Chrome.SHEET, cell.frame().x(), cell.frame().y(), GAUGE_U, GAUGE_V, GAUGE_WIDTH, GAUGE_HEIGHT);
+                MachineLayout.Box frame = cell.frame();
+                Paint.well(graphics, frame.x(), frame.y(), frame.width(), frame.height());
             } else {
                 Chrome.slotFrame(graphics, cell.x(), cell.y());
             }
         }
         long lasts = Math.max(1, page.arrowTicks()) * 50L;
-        Chrome.progress(graphics, 0, 0, page.arrow(), (double) (Util.getMillis() % lasts) / lasts);
+        Chrome.progress(graphics, 0, 0, page.arrow(), (double) (Util.getMillis() % lasts) / lasts, true);
         if (page.energy() != null) {
-            energy(graphics, page.energy());
-        }
-        if (page.tool() != null) {
-            graphics.renderFakeItem(new ItemStack(page.tool().block()), page.tool().icon().x(), page.tool().icon().y());
+            MachineLayout.Box bar = page.energy().grow(-1);
+            Paint.energy(graphics, bar.x(), bar.y(), bar.width(), bar.height(), 1, true);
         }
         if (page.strip() != null) {
             RecipePage.Strip strip = page.strip();
             MachineLayout.Box line = strip.divider();
-            graphics.fill(line.x(), line.y(), line.x() + line.width(), line.y() + line.height(), DIVIDER);
+            graphics.fill(line.x(), line.y(), line.x() + line.width(), line.y() + line.height(), WindowColours.PANEL_LINE);
             if (strip.down()) {
                 button(graphics, strip.minus(), Chrome.STEPPER, mouseX, mouseY);
             }
@@ -79,12 +80,6 @@ public final class PageDrawing {
         }
     }
 
-    /** The bar of the machine's window, full: a frame one pixel larger all round, cut to the page's width. */
-    private static void energy(GuiGraphics graphics, MachineLayout.Box box) {
-        graphics.fill(box.x(), box.y(), box.x() + box.width(), box.y() + box.height(), Chrome.BUTTON_EDGE);
-        graphics.blit(Chrome.SHEET, box.x() + 1, box.y() + 1, ENERGY_U, GAUGE_V, box.width() - 2, box.height() - 2);
-    }
-
     /** What the page says where the mouse is, or nothing. */
     public static List<Component> tooltip(RecipePage page, double mouseX, double mouseY) {
         if (page.energy() != null && page.total() != null && Chrome.isOver(mouseX, mouseY, 0, 0, page.energy())) {
@@ -93,7 +88,7 @@ public final class PageDrawing {
         if (page.tool() != null && Chrome.isOver(mouseX, mouseY, 0, 0, page.tool().icon())) {
             return List.of(page.tool().block().getName(), page.tool().need().copy().withStyle(ChatFormatting.GRAY));
         }
-        return stripStep(page, mouseX, mouseY) == 0 ? List.of() : List.of(stepHint());
+        return stripStep(page, mouseX, mouseY) == 0 ? List.of() : List.of(CalculatorPage.stepHint());
     }
 
     /** Which way a click here steps the page's box: one up, one down, or nought for no button. */
@@ -113,7 +108,7 @@ public final class PageDrawing {
         CalculatorPage page = calculator.page();
         Font font = Minecraft.getInstance().font;
         MachineLayout.Box picture = page.picture();
-        graphics.fill(picture.x(), picture.y(), picture.x() + picture.width(), picture.y() + picture.height(), PICTURE);
+        graphics.fill(picture.x(), picture.y(), picture.x() + picture.width(), picture.y() + picture.height(), WindowColours.WELL);
         BoxPicture.draw(graphics, calculator, picture);
         for (CalculatorPage.Button button : page.buttons()) {
             int fill = button.act() == Act.TAB ? button.lit() ? Chrome.ACCENT : Chrome.OFF
@@ -122,7 +117,7 @@ public final class PageDrawing {
             Chrome.drawLine(graphics, font, 0, 0, button.line());
         }
         for (CalculatorPage.Icon icon : page.icons()) {
-            graphics.renderFakeItem(icon.stack(), icon.box().x(), icon.box().y());
+            graphics.renderItem(icon.stack(), icon.box().x(), icon.box().y());
         }
         for (CalculatorPage.Slot slot : page.slots()) {
             Chrome.slotFrame(graphics, slot.frame().x() + 1, slot.frame().y() + 1);
@@ -152,14 +147,7 @@ public final class PageDrawing {
         if (button == null) {
             return List.of();
         }
-        return switch (button.act()) {
-            case SIZE, UPGRADE -> List.of(stepHint());
-            case RATE -> calculator.boxesWanted() > 1
-                    ? List.of(Component.translatable("jei.actualgenerators.calculator.boxes.hint"),
-                            Component.translatable("jei.actualgenerators.calculator.set.hint").withStyle(ChatFormatting.DARK_GRAY))
-                    : List.of(Component.translatable("jei.actualgenerators.calculator.set.hint"));
-            case TAB, COIL, CHOICE -> List.of();
-        };
+        return CalculatorPage.hints(calculator, button);
     }
 
     private static CalculatorPage.@Nullable Button buttonAt(Calculator calculator, double mouseX, double mouseY) {
@@ -210,11 +198,6 @@ public final class PageDrawing {
     private static void button(GuiGraphics graphics, MachineLayout.Box box, int fill, double mouseX, double mouseY) {
         Chrome.box(graphics, 0, 0, box, Chrome.BUTTON_EDGE, fill, (int) Math.floor(mouseX), (int) Math.floor(mouseY));
     }
-
-    private static Component stepHint() {
-        return Component.translatable("jei.actualgenerators.step.hint").withStyle(ChatFormatting.GRAY);
-    }
-
     private static void clicked() {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }

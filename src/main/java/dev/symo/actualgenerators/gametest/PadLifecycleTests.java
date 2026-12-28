@@ -13,6 +13,7 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.Sharing;
+import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -43,7 +44,10 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
@@ -51,7 +55,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -184,9 +187,96 @@ public final class PadLifecycleTests {
     // ------------------------------------------------------------------ saved
 
     /**
+     * Keep and spread were one word for both ways until 2026-12-28, when each got a word of its own. A pad that was
+     * set up before goes on as it was: its number In and Out, its spread for what it sends and what it passes on.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aPadFromBeforeHasItsNumberAndSpreadBothWays(GameTestHelper helper) {
+        PadChannel link = LogicPadTests.detachedPad().link(ITEMS, TransferKind.ITEM);
+        link.setKeep(40);
+        link.setDistribution(Distribution.EVEN_SPLIT);
+        CompoundTag before = link.save();
+        helper.assertTrue(before.contains("KeepOut") && before.contains("SpreadPush"), "the rig: the words a save has now: " + before);
+        before.remove("KeepOut");
+        before.remove("SpreadPush");
+        PadChannel back = LogicPadTests.detachedPad().link(ITEMS, TransferKind.ITEM);
+        back.load(before);
+        helper.assertTrue(back.keep(PadAction.IN) == 40 && back.keep(PadAction.OUT) == 40, "the number of a pad from before: In "
+                + back.keep(PadAction.IN) + ", Out " + back.keep(PadAction.OUT));
+        helper.assertTrue(back.distribution(PadAction.OUT) == Distribution.EVEN_SPLIT && back.distribution(PadAction.PUSH) == Distribution.EVEN_SPLIT,
+                "the spread of a pad from before: Out " + back.distribution(PadAction.OUT) + ", Push " + back.distribution(PadAction.PUSH));
+
+        // Older still: a number a kind on the channel.
+        CompoundTag oldest = new CompoundTag();
+        oldest.putIntArray("Keeps", new int[]{7, 0, 0});
+        back.load(oldest);
+        helper.assertTrue(back.keep(PadAction.IN) == 7 && back.keep(PadAction.OUT) == 7, "the number of a pad from before the kinds: In "
+                + back.keep(PadAction.IN) + ", Out " + back.keep(PadAction.OUT));
+
+        // And a number that is only one way's stays that way's.
+        link.setKeep(PadAction.OUT, 0);
+        back.load(link.save());
+        helper.assertTrue(back.keep(PadAction.IN) == 40 && back.keep(PadAction.OUT) == 0, "a Keep for In alone: In "
+                + back.keep(PadAction.IN) + ", Out " + back.keep(PadAction.OUT));
+        helper.succeed();
+    }
+
+    /**
      * Everything a pad is told is in its save, and comes out of it: a field that is written and
      * not read, or read and not written, is a setting that is gone after the next restart.
      */
+    /**
+     * What a pad keeps worked out of itself, the wait and the most of each card and whether it reads the block behind it, against
+     * the same pad read anew from its save, which has nothing to go by but what the pad is; null while they say the same.
+     */
+    static @Nullable String wrongMemory(PadFace pad, HolderLookup.Provider registries) {
+        PadFace anew = LogicPadTests.detachedPad();
+        anew.load(pad.save(registries), registries);
+        if (pad.sensesContents() != anew.sensesContents()) {
+            return "the pad at " + pad.hostPos() + " says " + pad.sensesContents() + " to whether it reads the block behind it";
+        }
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            for (TransferKind kind : TransferKind.all()) {
+                PadChannel link = pad.link(channel, kind);
+                PadChannel should = anew.link(channel, kind);
+                if (link.delayTicks() != should.delayTicks() || link.amount() != should.amount()) {
+                    return "the pad at " + pad.hostPos() + " sends " + link.amount() + " of " + kind + " every " + link.delayTicks()
+                            + " ticks on channel " + channel + " and should send " + should.amount() + " every " + should.delayTicks();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A pad does not work its wait, its most and its reading out anew every tick: every way one of them changes is seen all the same. */
+    @GameTest(template = PLATFORM)
+    public static void whatAPadHasWorkedOutFollowsEveryChange(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        PadFace pad = face(helper, SOURCE_PAD);
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        PadChannel items = pad.link(3, TransferKind.ITEM);
+        PadChannel signal = pad.link(3, TransferKind.REDSTONE);
+        CompoundTag fresh = pad.save(registries);
+        Map<String, Runnable> changes = new LinkedHashMap<>();
+        changes.put("a tier goes in", () -> pad.upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, ModItems.NETHERITE_TIER_UPGRADE.toStack()));
+        changes.put("a shorter wait", () -> items.setDelay(2));
+        changes.put("a smaller lot", () -> items.setAmount(3));
+        changes.put("the tier comes out", () -> pad.upgradeHandler().extractItem(PadFace.SLOT_TIER, 1, false));
+        changes.put("redstone goes out", () -> signal.setRole(false, true));
+        changes.put("it reads what the block holds", () -> signal.setSignalSource(SignalSource.STOCK));
+        changes.put("the card goes off", () -> signal.setRole(false, false));
+        changes.put("the card comes back", () -> signal.setRole(false, true));
+        changes.put("the link is cleared", items::clear);
+        changes.put("it is read anew", () -> pad.load(fresh, registries));
+        changes.forEach((what, change) -> {
+            String before = items.amount() + " every " + items.delayTicks() + ", reads " + pad.sensesContents();
+            change.run();
+            String wrong = wrongMemory(pad, registries);
+            helper.assertTrue(wrong == null, what + " (before: " + before + "): " + wrong);
+        });
+        helper.succeed();
+    }
+
     @GameTest(template = PLATFORM)
     public static void aPadComesBackFromItsSaveAsItWas(GameTestHelper helper) {
         barrel(helper, SOURCE);
@@ -195,26 +285,27 @@ public final class PadLifecycleTests {
         PadFace pad = face(helper, SOURCE_PAD);
         fit(helper, pad);
         pad.setPlacer(UUID.randomUUID());
-        pad.setLocalKind(5, TransferKind.FLUID, true);
         PadChannel link = pad.link(5, TransferKind.FLUID);
         link.setRole(true, true);
         link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         link.setPush(true);
         link.setPriority(-5);
-        link.setKeep(3_000);
+        link.setKeep(PadAction.IN, 3_000);
+        link.setKeep(PadAction.OUT, 5_000);
         link.setAmount(1_000);
         link.setDelay(40);
         link.setRedstoneMode(PadAction.IN, RedstoneMode.WITHOUT_SIGNAL);
         link.setRedstoneMode(PadAction.OUT, RedstoneMode.WITHOUT_SIGNAL);
         link.setRedstoneMode(PadAction.PUSH, RedstoneMode.WITHOUT_SIGNAL);
-        link.setDistribution(Distribution.ROUND_ROBIN);
+        link.setDistribution(PadAction.OUT, Distribution.ROUND_ROBIN);
+        link.setDistribution(PadAction.PUSH, Distribution.EVEN_SPLIT);
         pad.setPaused(true);
         for (PadAction action : PadAction.values()) {
             // A mode that is the default comes back "right" out of a save that never held it.
             helper.assertTrue(link.redstoneMode(action) != action.startsWith(TransferKind.FLUID),
                     "the rig: " + action + " is set to something other than a fresh pad's mode");
         }
-        helper.assertTrue(link.priority() == -5 && link.keepAmount() > 0 && link.delayTicks() == 40,
+        helper.assertTrue(link.priority() == -5 && link.keep(PadAction.IN) == 3_000 && link.keep(PadAction.OUT) == 5_000 && link.delayTicks() == 40,
                 "the rig: the link took its numbers");
 
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
@@ -228,13 +319,15 @@ public final class PadLifecycleTests {
         PadChannel again = back.link(5, TransferKind.FLUID);
         helper.assertTrue(again.insertEnabled() && again.extractEnabled() && again.pushEnabled(), "IN, EX and PU");
         helper.assertValueEqual(again.priority(), -5, "priority");
-        helper.assertValueEqual(again.keepAmount(), link.keepAmount(), "keep");
+        helper.assertValueEqual(again.keep(PadAction.IN), 3_000, "what In fills to");
+        helper.assertValueEqual(again.keep(PadAction.OUT), 5_000, "what Out leaves");
         helper.assertValueEqual(again.amount(), link.amount(), "amount");
         helper.assertValueEqual(again.delayTicks(), 40, "delay");
         helper.assertValueEqual(again.redstoneMode(PadAction.IN), RedstoneMode.WITHOUT_SIGNAL, "In's redstone mode");
         helper.assertValueEqual(again.redstoneMode(PadAction.OUT), RedstoneMode.WITHOUT_SIGNAL, "Out's redstone mode");
         helper.assertValueEqual(again.redstoneMode(PadAction.PUSH), RedstoneMode.WITHOUT_SIGNAL, "Push's redstone mode");
-        helper.assertValueEqual(again.distribution(), Distribution.ROUND_ROBIN, "its spread");
+        helper.assertValueEqual(again.distribution(PadAction.OUT), Distribution.ROUND_ROBIN, "Out's spread");
+        helper.assertValueEqual(again.distribution(PadAction.PUSH), Distribution.EVEN_SPLIT, "Push's spread");
         helper.assertValueEqual(back.networkId(), pad.networkId(), "its network");
         helper.assertValueEqual(back.placer(), pad.placer(), "who placed it");
         helper.assertTrue(back.paused(), "that it is paused");
@@ -273,9 +366,9 @@ public final class PadLifecycleTests {
         injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_CARD, ModItems.UNBOUND_LINK_CARD.toStack(), false);
         helper.assertValueEqual(manager.reach(network), new LinkReach(4, true), "the rig: the injector's fitting is the network's reach");
         manager.setColour(network, 0x123456);
-        manager.setChannelKind(network, 3, TransferKind.ITEM, true);
-        manager.setChannelKind(network, 3, TransferKind.ENERGY, true);
         manager.setChannelName(network, 3, "Smelter feed");
+        face(helper, SOURCE_PAD).link(3, TransferKind.ITEM).setRole(true, false);
+        face(helper, NEAR_PAD).link(3, TransferKind.ENERGY).setRole(false, true);
         manager.share(network, owner, Sharing.PUBLIC);
         manager.invite(network, owner, UUID.randomUUID(), "save_member");
         manager.relabel(face(helper, SOURCE_PAD), "smelter in", false, owner);
@@ -324,7 +417,6 @@ public final class PadLifecycleTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel out = items(helper, SOURCE_PAD);
                     out.setRole(false, true);
                     out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -397,7 +489,6 @@ public final class PadLifecycleTests {
                     helper.assertTrue(helper.getBlockState(SOURCE_PAD).getValue(LogicPadBlock.WATERLOGGED),
                             "and the water is in the block");
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, OTHER_PAD).setRole(true, false);
@@ -516,7 +607,6 @@ public final class PadLifecycleTests {
                     }
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, OTHER_PAD).setRole(true, false);
@@ -538,7 +628,6 @@ public final class PadLifecycleTests {
         pad(helper, OTHER_PAD, Direction.NORTH);
         fit(helper, face(helper, SOURCE_PAD));
         linkAll(helper, SOURCE_PAD, OTHER_PAD);
-        carry(helper, ITEMS, TransferKind.FLUID);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, OTHER_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);

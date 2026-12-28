@@ -66,7 +66,7 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
         CompoundTag data = accessor.getServerData();
         if (data.contains(KEY_MODE)) {
             if (data.getBoolean(KEY_BLOCKED)) {
-                tooltip.add(Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.DARK_GRAY));
+                tooltip.add(Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.GRAY));
             } else {
                 IoMode mode = IoMode.byOrdinal(data.getInt(KEY_MODE));
                 MutableComponent line = Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(Locale.ROOT))

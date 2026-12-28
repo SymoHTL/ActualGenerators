@@ -59,26 +59,26 @@ public final class ShowroomFactory {
     static final int ARRAY = 14;
     static final int WATER = 15;
 
-    private record Channel(int number, String name, TransferKind... kinds) {
+    private record Channel(int number, String name) {
     }
 
     private static final List<Channel> CHANNELS = List.of(
-            new Channel(GENERATORS, "Generators", TransferKind.ENERGY),
-            new Channel(MACHINES, "Machines", TransferKind.ENERGY),
-            new Channel(STORE, "Into the store", TransferKind.ITEM, TransferKind.FLUID),
-            new Channel(STONE, "Cobblestone", TransferKind.ITEM),
-            new Channel(RAW_ORE, "Raw ore", TransferKind.ITEM),
-            new Channel(DUST, "Dust", TransferKind.ITEM),
-            new Channel(COAL, "Coal", TransferKind.ITEM),
-            new Channel(STEEL_MIX, "Steel mix", TransferKind.ITEM),
-            new Channel(GRAVEL, "Gravel", TransferKind.ITEM),
-            new Channel(PUMPED, "Pump", TransferKind.FLUID),
-            new Channel(DRILLING, "Drilling", TransferKind.ITEM, TransferKind.FLUID),
-            new Channel(JOBS, "AE2 jobs", TransferKind.ITEM, TransferKind.FLUID),
-            new Channel(RESULTS, "AE2 results", TransferKind.ITEM, TransferKind.FLUID),
-            new Channel(GOODS, "Goods", TransferKind.ITEM),
-            new Channel(ARRAY, "Array lever", TransferKind.REDSTONE),
-            new Channel(WATER, "Water", TransferKind.FLUID));
+            new Channel(GENERATORS, "Generators"),
+            new Channel(MACHINES, "Machines"),
+            new Channel(STORE, "Into the store"),
+            new Channel(STONE, "Cobblestone"),
+            new Channel(RAW_ORE, "Raw ore"),
+            new Channel(DUST, "Dust"),
+            new Channel(COAL, "Coal"),
+            new Channel(STEEL_MIX, "Steel mix"),
+            new Channel(GRAVEL, "Gravel"),
+            new Channel(PUMPED, "Pump"),
+            new Channel(DRILLING, "Drilling"),
+            new Channel(JOBS, "AE2 jobs"),
+            new Channel(RESULTS, "AE2 results"),
+            new Channel(GOODS, "Goods"),
+            new Channel(ARRAY, "Array lever"),
+            new Channel(WATER, "Water"));
 
     /** How far south the first hall's street lies from the base's corner, and how far west of it the first hall begins. */
     private static final int SOUTH = 62;
@@ -123,9 +123,6 @@ public final class ShowroomFactory {
         network = manager.create(NETWORK, helper.getLevel().dimension());
         manager.setColour(network, COLOUR);
         for (Channel channel : CHANNELS) {
-            for (TransferKind kind : channel.kinds()) {
-                manager.setChannelKind(network, channel.number(), kind, true);
-            }
             manager.setChannelName(network, channel.number(), channel.name());
         }
     }
@@ -235,7 +232,7 @@ public final class ShowroomFactory {
 
         /** A pad on one side of a block. Pads that wear the same label are set the same, and stay so. */
         final PadFace pad(String label, BlockPos on, Direction side) {
-            PadFace pad = ShowroomStations.pad(helper(), on.relative(side), side.getOpposite(), factory.network(), true);
+            PadFace pad = ShowroomStations.pad(helper(), on.relative(side), side.getOpposite(), factory.network());
             pads.put(pad, label);
             return pad;
         }

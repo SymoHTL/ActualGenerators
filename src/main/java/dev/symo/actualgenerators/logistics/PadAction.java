@@ -21,6 +21,11 @@ public enum PadAction {
         return VALUES[Math.floorMod(ordinal, VALUES.length)];
     }
 
+    /** Whether a pad does this with a kind at all: redstone is read and never pushed. */
+    public boolean worksWith(TransferKind kind) {
+        return this != PUSH || kind != TransferKind.REDSTONE;
+    }
+
     /**
      * The mode a link starts with. Out waits for a signal at the pad's block, In and Push take no
      * notice of redstone. On the redstone kind nothing takes notice: a sender that waited for a

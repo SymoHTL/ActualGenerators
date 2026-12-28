@@ -36,17 +36,7 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     // ------------------------------------------------------------------ what it does not have
 
     @Override
-    public final boolean hasRamp() {
-        return false;
-    }
-
-    @Override
     public final boolean hasEnergyBar() {
-        return false;
-    }
-
-    @Override
-    public final boolean hasRedstoneButton() {
         return false;
     }
 
@@ -87,10 +77,23 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
         }
         List<MachineLayout.Box> chrome = new ArrayList<>(super.extraChrome());
         chrome.addAll(storeChrome());
+        chrome.add(statisticsTab());
         for (PadWindowText.Line line : storeLines()) {
             chrome.add(line.box());
         }
         return chrome;
+    }
+
+    /** A store that does not stand has no doors: nothing goes through it. */
+    @Override
+    public final boolean hasStatistics() {
+        return formed();
+    }
+
+    /** Under the Build tab. */
+    @Override
+    public final MachineLayout.Box statisticsTab() {
+        return MachineLayout.STATISTICS_TAB_UNDER_TWO;
     }
 
     // ------------------------------------------------------------------ the list

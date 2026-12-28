@@ -597,7 +597,7 @@ def checkNoWindowDrawsItsBackgroundTwice = tasks.register('checkNoWindowDrawsIts
         def screens = 0
         sources.each { file ->
             def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
-            if (code =~ /\bvoid\s+render\s*\(\s*GuiGraphics\b/) {
+            if (code =~ /\bvoid\s+render(?:Window|Inside)?\s*\(\s*GuiGraphics\b/) {
                 screens++
             }
             code.eachLine { line ->
@@ -829,6 +829,8 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
     def sources = fileTree('src/main/java') {
         include '**/*.java'
         exclude '**/gametest/**', '**/bench/**', '**/datagen/**', '**/compat/**'
+        // What Jade is sent when somebody looks at a machine: no world keeps it.
+        exclude '**/machine/MachineSummary.java'
     }
     def list = file('frozen-save-keys.txt')
     def root = projectDir.toPath()
@@ -944,7 +946,7 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
             }
             // The game writes a container window's name and "Inventory" itself, at an x no test
             // measures, unless the window draws its labels as lines.
-            if (lines.any { it =~ /\bextends\s+AbstractContainerScreen\b/ } && !lines.any { it =~ /\bvoid\s+renderLabels\s*\(/ }) {
+            if (lines.any { it =~ /\bextends\s+(AbstractContainerScreen|WindowScreen)\b/ } && !lines.any { it =~ /\babstract\s+class\b/ } && !lines.any { it =~ /\bvoid\s+renderLabels\s*\(/ }) {
                 offenders << "client/${screen.name}: a container window with the game's own labels (no renderLabels of its own)"
             }
         }
@@ -956,6 +958,156 @@ def checkPadWindowTextIsFitted = tasks.register('checkPadWindowTextIsFitted') {
     }
 }
 tasks.named('check') { dependsOn checkPadWindowTextIsFitted }
+
+// A window's colours stand in menu/WindowColours and its frames, rows, buttons and boxes are drawn by Chrome, so
+// that a new look is one change (.claude/rules/windows.md, "Colours and drawing"). The pads' windows hold to it; the
+// machines' join when their files are clean: a name more in PARTS.
+def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroughChrome') {
+    def base = 'src/main/java/dev/symo/actualgenerators'
+    def parts = ['LogicPad', 'Filter', 'Network', 'Pad', 'Overview', 'Picker', 'EnergyInjector']
+    def windows = fileTree(base) {
+        parts.each { include "client/${it}*.java", "menu/${it}*.java" }
+        include 'client/Chrome.java'
+    }
+    def boxes = fileTree("${base}/client") { include '*.java' }
+    def menus = fileTree("${base}/menu") { include '*.java' }
+    inputs.files(windows, boxes, menus)
+    doLast {
+        def code = { file -> file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, { it.replaceAll(/[^\n]/, '') }).replaceAll(~/\/\/[^\n]*/, '') }
+        def offenders = []
+        def typed = 0
+        windows.files.sort { it.name }.each { file ->
+            code(file).readLines().eachWithIndex { line, i ->
+                if (line =~ /\b0x[0-9A-Fa-f]{6,8}\b/) {
+                    offenders << "${file.name}:${i + 1}: a colour of its own, not one of WindowColours: ${line.trim()}"
+                }
+                if (file.name != 'Chrome.java' && line =~ /\bgraphics\s*\.\s*(fill\w*|hLine|vLine|renderOutline)\s*\(/) {
+                    offenders << "${file.name}:${i + 1}: drawn by hand, not by a helper of Chrome: ${line.trim()}"
+                }
+            }
+        }
+        boxes.files.findAll { it.name != 'Chrome.java' }.each { file ->
+            def text = code(file)
+            def made = (text =~ /\bnew\s+EditBox\s*\(/).size()
+            typed += made
+            if (made > (text =~ /\bChrome\s*\.\s*dressTextBox\s*\(/).size() || text =~ /\.\s*setHint\s*\(/) {
+                offenders << "${file.name}: a box to type in without Chrome.dressTextBox, its hint is the game's dark grey"
+            }
+        }
+        menus.files.findAll { it.name != 'WindowAnswer.java' }.each { file ->
+            if (code(file) =~ /\bdisplayClientMessage\s*\(/) {
+                offenders << "${file.name}: an answer over the hotbar, behind the window it is meant for, not a WindowAnswer"
+            }
+        }
+        if (windows.files.size() < 18 || typed < 6 || menus.files.size() < 40) {
+            throw new GradleException("checkPadWindowsDrawThroughChrome: ${windows.files.size()} files, ${typed} boxes to type in and ${menus.files.size()} menus found; too few to have checked anything")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPadWindowsDrawThroughChrome: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPadWindowsDrawThroughChrome: ${windows.files.size()} files with no colour and no fill of their own, ${typed} boxes to type in dressed one way")
+    }
+}
+tasks.named('check') { dependsOn checkPadWindowsDrawThroughChrome }
+
+// Escape and the back key go one window back: menu/Windows opens every window of ours and keeps the way, and
+// WindowScreen (with slots) and SlotlessScreen (without) hear Escape. A window opened or a screen written past them
+// closes everything at once.
+def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
+    def base = 'src/main/java/dev/symo/actualgenerators'
+    def sources = fileTree(base) {
+        include '**/*.java'
+        exclude 'gametest/**'
+    }
+    def alone = ['WindowScreen.java', 'SlotlessScreen.java']
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def opened = 0
+        def screens = 0
+        sources.files.sort { it.name }.each { file ->
+            def text = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def opens = (text =~ /\bopenMenu\s*\(/).size()
+            opened += opens
+            if (opens > 0 && file.name != 'Windows.java') {
+                offenders << "${file.name}: opens a window by itself, not through Windows.open or Windows.openFrom"
+            }
+            if (text =~ /\bclass\s+\w+[^{]*?\sextends\s+AbstractContainerScreen\b/) {
+                screens++
+                if (!(file.name in alone)) {
+                    offenders << "${file.name}: a window with slots that is no WindowScreen, so Escape shuts every window"
+                }
+            }
+            if (file.name != 'WindowScreen.java' && text =~ /\bhasClickedOutside\s*\(/) {
+                offenders << "${file.name}: says by itself what is beside the window: a tab or a panel is named in isOverOwn"
+            }
+            if (file.name != 'Windows.java' && text =~ /\bcontainerMenu\s*=[^=]/) {
+                offenders << "${file.name}: sets a player's window by hand"
+            }
+        }
+        if (opened == 0 || screens == 0) {
+            throw new GradleException("checkWindowsKeepTheWayBack: ${opened} windows opened and ${screens} screens found; the check is not reading them")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWindowsKeepTheWayBack: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWindowsKeepTheWayBack: every window opened in one place, ${screens} classes of screens with slots of their own")
+    }
+}
+tasks.named('check') { dependsOn checkWindowsKeepTheWayBack }
+
+// The game's dark grey cannot be read on a tooltip's ground (2.6 to 1): what a click does is said in its normal grey.
+def checkNoTooltipIsDarkGrey = tasks.register('checkNoTooltipIsDarkGrey') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def grey = 0
+        sources.files.sort { it.name }.each { file ->
+            file.getText('UTF-8').readLines().eachWithIndex { line, i ->
+                grey += (line =~ /ChatFormatting\.GRAY\b/).size()
+                if (line =~ /\bDARK_GRAY\b|\u00a78|\\u00a78/) {
+                    offenders << "${file.name}:${i + 1}: ${line.trim()}"
+                }
+            }
+        }
+        if (grey == 0) {
+            throw new GradleException("checkNoTooltipIsDarkGrey: no grey line at all in ${sources.files.size()} files; the check is not reading them")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkNoTooltipIsDarkGrey: dark grey words, nobody reads them on a tooltip:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkNoTooltipIsDarkGrey: ${sources.files.size()} files, ${grey} grey lines, none of them dark")
+    }
+}
+tasks.named('check') { dependsOn checkNoTooltipIsDarkGrey }
+
+// An item's picture may depend on whoever looks at it: a piece of the Arc Suit has the light of the crystal in the chestplate
+// they wear. The game's renderFakeItem asks for nobody, and the suit's own window drew three of its four pieces dark.
+def checkPicturesKnowWhoLooks = tasks.register('checkPicturesKnowWhoLooks') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def pictures = 0
+        sources.files.sort { it.name }.each { file ->
+            file.getText('UTF-8').readLines().eachWithIndex { line, i ->
+                pictures += (line =~ /\.renderItem\(/).size()
+                if (line.contains('renderFakeItem')) {
+                    offenders << "${file.name}:${i + 1}: ${line.trim()}"
+                }
+            }
+        }
+        if (pictures == 0) {
+            throw new GradleException("checkPicturesKnowWhoLooks: no item drawn at all in ${sources.files.size()} files; the check is not reading them")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkPicturesKnowWhoLooks: drawn for nobody, use renderItem:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkPicturesKnowWhoLooks: ${pictures} places draw an item, all for the player who looks")
+    }
+}
+tasks.named('check') { dependsOn checkPicturesKnowWhoLooks }
 
 // Every item of ours is named in some guide page's item_ids (.claude/rules/words.md: every
 // feature gets a page), and every structure a page imports is one runData wrote. The list of

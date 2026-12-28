@@ -32,7 +32,7 @@ window has the same chrome, so once one is familiar they all are. See [the machi
 
 Nothing in this mod is a cable. Energy, items and fluids all travel through [Logic Pads](logic-pads.md):
 flat pads stuck onto a face, put on a named network with the Linking Tool. A working link is two
-pads, one Energy Injector, and two clicks in the pad window. The pages under Logic Pads walk
+pads, one Energy Injector, and a few clicks in the pad window. The pages under Logic Pads walk
 through it, and the Linking Tool draws the whole network in the world while you hold it.
 
 The pads, the injector and the tool take copper, amethyst and an ender pearl each, and the

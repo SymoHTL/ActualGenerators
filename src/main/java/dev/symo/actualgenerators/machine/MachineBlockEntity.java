@@ -39,7 +39,9 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
@@ -161,8 +163,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private long tickedAt = -1;
     @NotSaved("the game time of the next beat of the work sound: a machine at work says so again at once after a load")
     private long nextBeat;
-    @NotSaved("the game time the next strike may be heard at: a second at most")
-    private long quietUntilStrike;
+    @NotSaved("the game time each strike of this machine was heard at last: a second later it is heard again")
+    private @Nullable Map<SoundEvent, Long> struckAt;
 
     protected MachineBlockEntity(BlockEntityType<?> type,
                                  BlockPos pos,
@@ -251,6 +253,14 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      */
     public boolean usesWarmupRamp() {
         return false;
+    }
+
+    /**
+     * Whether there is a ramp to climb: what warms up, and what takes overclock upgrades. The one
+     * answer for its window and for a look at it; everything else never leaves a single speed.
+     */
+    public boolean hasRamp() {
+        return usesWarmupRamp() || acceptsUpgrade(UpgradeType.OVERCLOCK);
     }
 
     /** Output scale from the ramp: below one while warming up, exactly one for everything else. */
@@ -582,8 +592,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (didWork) {
             hurryTransferIfSlotsAreTight();
             hurryTransferIfBufferIsTight(workedEnergy);
-            beat(level, pos);
         }
+        beat(level, pos, didWork);
 
         ticksSinceAutoIo++;
         if (--autoIoCooldown <= 0) {
@@ -630,16 +640,38 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
+     * Whether it does work of its own, which is what a redstone signal holds and what is heard. One that only holds and
+     * hands on has no redstone button, is never held and makes no sound: its window, its tick and its sound ask here.
+     * Gate: {@code MachineSummaryTests.nothingIsSaidOfAMachineItCanNotHave}.
+     */
+    public boolean hasWork() {
+        return true;
+    }
+
+    /**
      * What this machine sounds like while it works, or null for one that makes no noise. Asked once
      * a beat, so a pitch that follows the work follows it here.
      */
     public @Nullable WorkSound workSound() {
-        return WorkSound.of(ModSounds.MACHINE_HUM, 0.12F);
+        return hasWork() ? WorkSound.of(ModSounds.MACHINE_HUM, 0.12F) : null;
+    }
+
+    /**
+     * Whether it is still heard though it does no work: a ring whose particle is slowing down. Asked every tick it stands
+     * still, so it is a sum over its own fields and no more, and it has to come to an end by itself.
+     */
+    protected boolean runsOn() {
+        return false;
+    }
+
+    /** Has the work sound said by this tick's beat, before its time: what it sounds like has changed at one stroke. */
+    protected final void soundAnew() {
+        nextBeat = 0;
     }
 
     /** Says the work sound again, a beat after the last: the one thing a machine at work sends to anybody. */
-    private void beat(ServerLevel level, BlockPos pos) {
-        if (level.getGameTime() < nextBeat) {
+    private void beat(ServerLevel level, BlockPos pos, boolean didWork) {
+        if (level.getGameTime() < nextBeat || !didWork && !runsOn()) {
             return;
         }
         nextBeat = level.getGameTime() + WorkSound.BEAT_TICKS;
@@ -649,10 +681,21 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
     }
 
-    /** One thing that happened in the work, heard once: a second apart at least, however fast the machine is. */
+    /**
+     * One thing that happened in the work, heard once: a second apart at least, however fast the machine is. Another thing that
+     * happens within that second is heard all the same.
+     */
     protected final void strike(Supplier<SoundEvent> sound, float volume, float pitch) {
-        if (level instanceof ServerLevel server && server.getGameTime() >= quietUntilStrike) {
-            quietUntilStrike = server.getGameTime() + WorkSound.STRIKE_TICKS;
+        if (!(level instanceof ServerLevel server)) {
+            return;
+        }
+        if (struckAt == null) {
+            struckAt = new HashMap<>();
+        }
+        long now = server.getGameTime();
+        Long last = struckAt.get(sound.get());
+        if (last == null || now - last >= WorkSound.STRIKE_TICKS) {
+            struckAt.put(sound.get(), now);
             server.playSound(null, worldPosition, sound.get(), SoundSource.BLOCKS, volume, pitch);
         }
     }
@@ -1245,7 +1288,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** Whether its redstone mode lets it work now; asked by itself for what happens to a machine between two ticks of it. */
     protected final boolean mayRun() {
-        return redstoneMode.canRun(powerUnread ? readPower() : powered);
+        return !hasWork() || redstoneMode.canRun(powerUnread ? readPower() : powered);
     }
 
     /** The redstone the machine last heard about, whatever its redstone mode makes of it. */

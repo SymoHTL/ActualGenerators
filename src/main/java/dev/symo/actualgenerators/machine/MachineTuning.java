@@ -8,6 +8,9 @@ package dev.symo.actualgenerators.machine;
  * itself, but only as far as the machine's current overclock ramp has climbed. Energy cost
  * rises superlinearly with the combined multiplier, so running hot is deliberately expensive.
  *
+ * <p>The last two are no scaling: whether and how much {@code stats/} counts is asked at every move,
+ * so it is read once with the rest.
+ *
  * <p>Instances are derived from the server config via {@code ServerConfig#tuning()}; tests
  * build them directly.
  */
@@ -25,7 +28,9 @@ public record MachineTuning(
         double generatorSpeedPenalty,
         double generatorWarmupFloor,
         int overclockRampTicks,
-        int overclockDecayTicks) {
+        int overclockDecayTicks,
+        boolean statisticsAlways,
+        int statisticsThings) {
 
     /** Used by tests and as a fallback before the server config has loaded. */
     public static final MachineTuning DEFAULT = new MachineTuning(
@@ -35,7 +40,8 @@ public record MachineTuning(
             0.5, 2.0, 16,
             2, 4,
             0.5, 0.5,
-            1200, 600);
+            1200, 600,
+            false, 64);
 
     public MachineTuning {
         if (maxSpeedUpgrades < 0 || maxOverclockUpgrades < 0 || maxEnergyUpgrades < 0 || maxStackUpgrades < 0) {

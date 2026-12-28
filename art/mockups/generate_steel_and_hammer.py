@@ -1,20 +1,21 @@
-"""Candidates for the steel ingot and the hammer, and the shipping of the picks.
+"""The candidates for the steel ingot and the hammer of 2026-09-09: the record of what was on offer. It writes no texture.
 
 New looks for the steel ingot and the hammer.
 The first steel ingot was a flat blob with a ragged tail and the hammer a box on a stick. Three
 of each, drawn as pixel maps, on one sheet at 8x with the 1x beside it:
 
     python art/mockups/generate_steel_and_hammer.py            -> candidates/steel_hammer.png
-    python art/mockups/generate_steel_and_hammer.py --ship B    -> textures/item/hammer.png
 
 Ingots: A a bar seen from the front-left, vanilla's slant, a light top edge; B the same bar a
 course thicker with a brushed streak across the top face; C a longer, flatter slab. Hammers: A a
 six-by-six sledge head on a diagonal handle, vanilla's tool diagonal; B a longer, flatter head
 with the handle wrapped under it; C a straight-down head on a vertical handle, a mallet.
 
+Neither comes from this sheet any more. The steel ingot is the same bar as the other three
+now, drawn and checked by generate_ore_textures.py. The hammer has been generate_holo_icons.py's
+since 2026-12-28, when every technical item took the holo glass.
 """
 
-import sys
 from pathlib import Path
 
 from PIL import Image
@@ -23,7 +24,6 @@ from generate_blast_furnace_textures import STEEL, WOOD
 from generate_item_mockups import Canvas
 
 ROOT = Path(__file__).resolve().parents[2]
-ITEMS = ROOT / "src/main/resources/assets/actualgenerators/textures/item"
 CANDIDATES = ROOT / "art/mockups/candidates"
 
 # The strap round B's handle and the wrap on C's: a darker leather.
@@ -192,13 +192,5 @@ def sheet():
     return path
 
 
-def ship(hammer_pick):
-    hammer(hammer_pick).img.save(ITEMS / "hammer.png")
-    print(f"shipped hammer {hammer_pick}")
-
-
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--ship":
-        ship(sys.argv[2].upper())
-    else:
-        print(sheet())
+    print(sheet())

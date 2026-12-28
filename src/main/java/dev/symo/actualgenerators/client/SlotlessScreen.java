@@ -1,5 +1,9 @@
 package dev.symo.actualgenerators.client;
 
+import org.lwjgl.glfw.GLFW;
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.client.gui.components.EditBox;
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -10,13 +14,14 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import java.util.List;
 
 /**
- * A window with a menu behind it and no slots in it: where it stands, its tooltip over everything else, and
- * the menu closed with it. What it shows is its menu's boxes, drawn in {@link #renderBackground}.
+ * A window with a menu behind it and no slots in it: where it stands, its tooltip over everything else, the menu closed
+ * with it, and Escape as in a {@link WindowScreen}. What it shows is its menu's boxes, drawn in {@link #renderBackground}.
  */
 abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen implements MenuAccess<M> {
     protected final M menu;
     private final int windowWidth;
     private final int windowHeight;
+    private final Arrival arrival = new Arrival();
     protected int left;
     protected int top;
 
@@ -39,17 +44,76 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
         top = (height - windowHeight) / 2;
     }
 
+    /** The first place of the header, where the way back is; null for a window that has none. */
+    protected MachineLayout.@Nullable Box firstPlace() {
+        return null;
+    }
+
+    /** Closes what is open inside the window. The first press of Escape does. */
+    protected boolean closeInner() {
+        return false;
+    }
+
     /** The lines for what is under the mouse, or none. */
     protected abstract List<Component> tooltip(int mouseX, int mouseY);
 
     /** The tooltip goes over the widgets, so it comes last. */
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        super.render(graphics, mouseX, mouseY, partialTick);
-        List<Component> tooltip = tooltip(mouseX, mouseY);
-        if (!tooltip.isEmpty()) {
-            graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+    public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        arrival.draw(graphics, () -> {
+            super.render(graphics, mouseX, mouseY, partialTick);
+            List<Component> tooltip = WayBack.isOver(menu, left, top, firstPlace(), mouseX, mouseY) ? WayBack.tooltip() : tooltip(mouseX, mouseY);
+            if (!tooltip.isEmpty()) {
+                Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
+            }
+        });
+    }
+
+    /** The world behind it is dimmed as behind a window with slots, and not blurred. */
+    @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        arrival.still(graphics, () -> renderTransparentBackground(graphics));
+    }
+
+    @Override
+    public void added() {
+        super.added();
+        arrival.comes();
+    }
+
+    @Override
+    public void removed() {
+        super.removed();
+        Arrival.leaves();
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (WayBack.isWaiting(menu)) {
+            return true;
         }
+        if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (!closeInner() && !WayBack.go(menu)) {
+                onClose();
+            }
+            return true;
+        }
+        boolean typing = getFocused() instanceof EditBox box && box.canConsumeInput();
+        if (!typing && minecraft != null && minecraft.options.keyInventory.isActiveAndMatches(InputConstants.getKey(key, scanCode))) {
+            // As in every window with slots.
+            onClose();
+            return true;
+        }
+        return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (WayBack.isOver(menu, left, top, firstPlace(), mouseX, mouseY)) {
+            WayBack.press(menu);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     protected final boolean over(double mouseX, double mouseY, MachineLayout.Box box) {

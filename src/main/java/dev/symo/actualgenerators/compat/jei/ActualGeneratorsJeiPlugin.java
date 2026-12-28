@@ -105,6 +105,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         bay(registration, dev.symo.actualgenerators.client.MachineScreen.class);
         bay(registration, dev.symo.actualgenerators.client.LogicPadScreen.class);
         bay(registration, dev.symo.actualgenerators.client.FilterScreen.class);
+        bay(registration, dev.symo.actualgenerators.client.GearScreen.class);
     }
 
     private static <T extends AbstractContainerScreen<?>> void bay(
@@ -127,18 +128,23 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                     areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
                             panel.width() + 2, panel.height() + 2));
                 }
+                if (gui instanceof dev.symo.actualgenerators.client.GearScreen gear && gear.hasPanel()) {
+                    // A tool's modules stand in the same place.
+                    MachineLayout.Box panel = dev.symo.actualgenerators.menu.GearMenu.panel().grow(1);
+                    areas.add(new Rect2i(gui.getGuiLeft() + panel.x(), gui.getGuiTop() + panel.y(), panel.width(), panel.height()));
+                }
                 return areas;
             }
 
-            /** What a Depot's list shows is an item like one in a slot: its recipe is a key press away. */
+            /** What a store's cells show is an item like one in a slot: its recipe is a key press away. */
             @Override
             public Optional<? extends IClickableIngredient<?>> getClickableIngredientUnderMouse(
                     IClickableIngredientFactory builder, T gui, double mouseX, double mouseY) {
-                if (!(gui instanceof dev.symo.actualgenerators.client.DepotScreen depot)) {
+                if (!(gui instanceof dev.symo.actualgenerators.client.StoreScreen<?> store)) {
                     return Optional.empty();
                 }
-                ItemStack shown = depot.itemAt(mouseX, mouseY);
-                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(depot.areaAt(mouseX, mouseY));
+                ItemStack shown = store.itemAt(mouseX, mouseY);
+                return shown == null ? Optional.empty() : builder.createBuilder(shown).buildWithArea(store.areaAt(mouseX, mouseY));
             }
 
             /** The arrow of a machine with pages opens them, as in the game's own furnace. */
@@ -146,7 +152,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
             public Collection<IGuiClickableArea> getGuiClickableAreas(T gui, double mouseX, double mouseY) {
                 return gui instanceof dev.symo.actualgenerators.client.MachineScreen<?> machine
                         && machine.getMenu().hasProgressArrow() && machine.getMenu().arrowOpensRecipes()
-                        ? List.of(new ArrowClick(machine.getMenu().machine().getBlockState().getBlock())) : List.of();
+                        ? List.of(new ArrowClick(machine.getMenu().machine().getBlockState().getBlock(), machine.getMenu().progressBox())) : List.of();
             }
         });
     }
@@ -155,10 +161,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
      * A click on a machine's arrow: every page the machine stands on, its calculator with them. The
      * window's own tooltip says so, so the viewer draws none over it.
      */
-    private record ArrowClick(Block machine) implements IGuiClickableArea {
+    private record ArrowClick(Block machine, MachineLayout.Box arrow) implements IGuiClickableArea {
         @Override
         public Rect2i getArea() {
-            MachineLayout.Box arrow = MachineLayout.PROGRESS_ARROW;
             return new Rect2i(arrow.x(), arrow.y(), arrow.width(), arrow.height());
         }
 

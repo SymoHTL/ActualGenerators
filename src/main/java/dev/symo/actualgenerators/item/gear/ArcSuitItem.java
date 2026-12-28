@@ -1,15 +1,10 @@
 package dev.symo.actualgenerators.item.gear;
 
-import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.registry.ModDataComponents;
-import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -17,7 +12,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SlotAccess;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickAction;
 import net.minecraft.world.inventory.Slot;
@@ -29,24 +23,18 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * One piece of the Arc Suit. By itself it is leather; the Flux Crystal in the worn chestplate makes
  * all four pieces what they are ({@link ArcSuit}). Each piece takes modules of its own.
  */
 public class ArcSuitItem extends ArmorItem implements Gear {
-    /** What the suit looks like worn, by the crystal in the chestplate (none, then the ladder) and the layer. */
-    private static final Map<Integer, ResourceLocation> WORN = new ConcurrentHashMap<>();
-
-    private final List<GearModule> modules;
+    private final GearModule.Host host;
 
     public ArcSuitItem(Holder<ArmorMaterial> material, Type type, Properties properties) {
         super(material, type, properties.stacksTo(1));
-        this.modules = Arrays.stream(GearModule.values()).filter(module -> module.piece() == type).toList();
+        this.host = GearModule.Host.of(type);
     }
 
     @Override
@@ -55,29 +43,20 @@ public class ArcSuitItem extends ArmorItem implements Gear {
     }
 
     @Override
-    public List<GearModule> modules() {
-        return modules;
+    public GearModule.Host host() {
+        return host;
     }
 
-    // ---- its modules
-
-    /** This module is in the piece and not switched off. */
-    public static boolean isOn(ItemStack piece, GearModule module) {
-        int place = piece.getItem() instanceof ArcSuitItem suit ? suit.modules.indexOf(module) : -1;
-        return place >= 0 && isSwitchedOn(piece, place)
-                && GearPower.in(piece, 1 + place).getItem() instanceof GearModuleItem item && item.module() == module;
+    /** How much of its speed the Servo in these leggings uses, in per cent. */
+    public static int servoLevel(ItemStack piece) {
+        return Math.clamp(piece.getOrDefault(ModDataComponents.SERVO_LEVEL.get(), 100), 0, 100);
     }
 
-    public static boolean isSwitchedOn(ItemStack piece, int place) {
-        return (piece.getOrDefault(ModDataComponents.GEAR_SETTING.get(), 0) >> place & 1) == 0;
-    }
-
-    public static void flip(ItemStack piece, int place) {
-        int off = piece.getOrDefault(ModDataComponents.GEAR_SETTING.get(), 0) ^ 1 << place;
-        if (off == 0) {
-            piece.remove(ModDataComponents.GEAR_SETTING.get());
+    public static void setServoLevel(ItemStack piece, int percent) {
+        if (percent >= 100) {
+            piece.remove(ModDataComponents.SERVO_LEVEL.get());
         } else {
-            piece.set(ModDataComponents.GEAR_SETTING.get(), off);
+            piece.set(ModDataComponents.SERVO_LEVEL.get(), Math.max(0, percent));
         }
     }
 
@@ -91,22 +70,10 @@ public class ArcSuitItem extends ArmorItem implements Gear {
                 : super.use(level, player, hand);
     }
 
-    /** A crystal or a module on the cursor goes in; an empty cursor on a piece that is worn opens its window. */
+    /** A crystal or a module on the cursor goes in, and what was there comes out. */
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack other, Slot slot, ClickAction action, Player player, SlotAccess access) {
-        if (GearPower.clickedWith(stack, other, slot, action, player, access)) {
-            return true;
-        }
-        int place = slot.getContainerSlot();
-        if (action != ClickAction.SECONDARY || !other.isEmpty() || slot.container != player.getInventory() || player.isCreative()
-                || place < Inventory.INVENTORY_SIZE || place >= Inventory.SLOT_OFFHAND) {
-            return false;
-        }
-        if (player instanceof ServerPlayer serverPlayer) {
-            // Not from inside the click: the window it was made in is still working on it.
-            serverPlayer.server.tell(new TickTask(serverPlayer.server.getTickCount(), () -> GearMenu.open(serverPlayer, place)));
-        }
-        return true;
+        return GearPower.clickedWith(stack, other, slot, action, player, access);
     }
 
     // ---- what it lives off
@@ -159,47 +126,41 @@ public class ArcSuitItem extends ArmorItem implements Gear {
         return slotChanged || !oldStack.is(newStack.getItem());
     }
 
-    /** Worn, every piece glows in the colour of the crystal in the chestplate, and is dark without one. */
+    /** Worn, every piece shines in the colour of the crystal in the chestplate, and is dark without one. The boxes: {@link SuitShape}. */
     @Override
-    public @Nullable ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+    public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+        return SuitShape.texture(SuitLook.of(stack), wornCrystal(entity));
+    }
+
+    /** The crystal in the chestplate this one wears, by its place in the ladder; -1 for none. */
+    public static int wornCrystal(@Nullable Entity entity) {
         ItemStack chest = entity instanceof LivingEntity wearer ? wearer.getItemBySlot(EquipmentSlot.CHEST) : ItemStack.EMPTY;
-        int grade = chest.getItem() instanceof ArcSuitItem ? GearPower.grade(chest) : -1;
-        return WORN.computeIfAbsent((grade + 1) * 2 + (innerModel ? 1 : 0), key -> {
-            String colour = grade < 0 ? "empty" : ModItems.fluxCrystals().get(grade).getId().getPath().replace("_flux_crystal", "");
-            return ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID,
-                    "textures/models/armor/arc_suit_" + colour + "_layer_" + (innerModel ? 2 : 1) + ".png");
-        });
+        return chest.getItem() instanceof ArcSuitItem ? GearPower.grade(chest) : -1;
+    }
+
+    /**
+     * The crystal the picture of this piece shows ({@link GearPower#SHOWN_CRYSTAL}): a chestplate its own, any other the one in
+     * the chestplate that is worn by whoever has the picture in front of them.
+     */
+    public static float shownCrystal(ItemStack piece, @Nullable LivingEntity looks) {
+        return piece.getItem() instanceof ArcSuitItem suit && suit.takesCrystal() ? GearPower.shownValue(piece) : wornCrystal(looks) + 1;
     }
 
     @Override
-    public Component costs() {
-        return Component.translatable("gui.actualgenerators.gear.costs.suit", Numbers.grouped(GearStats.energyPerDamage()));
+    public Component costs(ItemStack gear) {
+        return Component.translatable("gui.actualgenerators.gear.costs.suit", GearPower.saysPrice(gear, GearCost.DAMAGE));
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         if (takesCrystal()) {
             tooltip.add(GearPower.saysCharge(stack).copy().withStyle(ChatFormatting.GRAY));
-            if (GearPower.grade(stack) >= 0) {
-                tooltip.add(gives(GearPower.grade(stack)).copy().withStyle(ChatFormatting.GRAY));
-            }
-            tooltip.add(costs().copy().withStyle(ChatFormatting.GRAY));
+            GearWords.tooltip(stack, tooltip);
+            tooltip.add(costs(stack).copy().withStyle(ChatFormatting.GRAY));
         } else {
             tooltip.add(Component.translatable("gui.actualgenerators.gear.fed").withStyle(ChatFormatting.GRAY));
         }
-        for (int place = 0; place < modules.size(); place++) {
-            ItemStack module = GearPower.in(stack, 1 + place);
-            if (!module.isEmpty()) {
-                tooltip.add(Component.translatable(isSwitchedOn(stack, place) ? "gui.actualgenerators.gear.module.on"
-                        : "gui.actualgenerators.gear.module.off", module.getHoverName()).withStyle(ChatFormatting.GRAY));
-            }
-        }
-        tooltip.add(hint().copy().withStyle(ChatFormatting.DARK_GRAY));
-    }
-
-    /** What the whole suit gives with this crystal. */
-    public static Component gives(int grade) {
-        return Component.translatable("gui.actualgenerators.gear.suit", Numbers.sent(Math.round(GearStats.armour(grade))), Numbers.sent(Math.round(GearStats.toughness(grade))),
-                Numbers.sent(Math.round(GearStats.standsFirm(grade) * 100)));
+        GearModules.tooltip(stack, tooltip);
+        hints().forEach(hint -> tooltip.add(hint.copy().withStyle(ChatFormatting.GRAY)));
     }
 }

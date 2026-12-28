@@ -87,7 +87,7 @@ public abstract class HeldItemMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        if (!(index < ownSlots ? moveItemStackTo(stack, ownSlots, slots.size(), true) : moveItemStackTo(stack, 0, ownSlots, false))) {
+        if (!(index < ownSlots ? moveItemStackTo(stack, ownSlots, ownSlots + PlayerSlots.SHOWN, true) : moveItemStackTo(stack, 0, ownSlots, false))) {
             return ItemStack.EMPTY;
         }
         return BlockSlot.movedByAShiftClick(slot, stack, original);

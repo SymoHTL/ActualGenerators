@@ -363,6 +363,16 @@ public final class RecipePageTests {
         CalculatorPage page = calculator.page();
         String before = written(page);
         for (CalculatorPage.Button button : page.buttons()) {
+            if (CalculatorPage.hints(calculator, button).isEmpty()) {
+                walk.wrong("unsaid button", what + ": the mouse on " + button.box().name() + " is told nothing");
+            }
+            for (Component hint : CalculatorPage.hints(calculator, button)) {
+                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+                    if (!(hint.getContents() instanceof TranslatableContents said) || !language.getValue().containsKey(said.getKey())) {
+                        walk.wrong("unsaid button", what + ": the hint on " + button.box().name() + " has no words in " + language.getKey());
+                    }
+                }
+            }
             if (button.act() == Act.RATE || button.act() == Act.TAB) {
                 continue;
             }

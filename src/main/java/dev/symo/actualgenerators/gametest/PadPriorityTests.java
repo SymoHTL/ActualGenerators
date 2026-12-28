@@ -35,7 +35,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -80,8 +79,8 @@ public final class PadPriorityTests {
         helper.assertValueEqual(count(helper, FIRST, Items.COBBLESTONE), 128, "two of the four stacks went to one of the higher two");
         helper.assertValueEqual(count(helper, SECOND, Items.COBBLESTONE), 128, "and two to the other");
 
-        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(128);
-        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(128);
+        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(PadAction.IN, 128);
+        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(PadAction.IN, 128);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
                 "with both of the higher two at their Keep a push is still taken");
         helper.assertValueEqual(count(helper, LOW, Items.COBBLESTONE), 64,
@@ -104,8 +103,8 @@ public final class PadPriorityTests {
         helper.assertTrue(first > 0 && second > 0 && first + second == 40,
                 "forty rolls landed on both of the higher two and nowhere else: " + first + " and " + second);
 
-        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(first);
-        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(second);
+        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(PadAction.IN, first);
+        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(PadAction.IN, second);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 8), false).getCount(), 0,
                 "with both of the higher two at their Keep a push is still taken");
         helper.assertValueEqual(count(helper, LOW, Items.COBBLESTONE), 8,
@@ -124,14 +123,14 @@ public final class PadPriorityTests {
         helper.assertValueEqual(count(helper, SECOND, Items.COBBLESTONE), 32, "and half to the other");
 
         // One of the two full and the other not: the other takes the full one's share as well.
-        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(32);
+        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(PadAction.IN, 32);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
                 "nothing comes back to the pusher while one of them has room");
         helper.assertValueEqual(count(helper, SECOND, Items.COBBLESTONE), 96, "the other took the full one's share too");
         helper.assertValueEqual(count(helper, LOW, Items.COBBLESTONE), 0,
                 "even split: one of the higher two still has room, so the lower priority still gets nothing");
 
-        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(96);
+        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(PadAction.IN, 96);
         helper.assertValueEqual(door.insertItem(0, new ItemStack(Items.COBBLESTONE, 64), false).getCount(), 0,
                 "with both of the higher two at their Keep a push is still taken");
         helper.assertValueEqual(count(helper, LOW, Items.COBBLESTONE), 64,
@@ -277,8 +276,8 @@ public final class PadPriorityTests {
         barrel(helper, SECOND);
         PadChannel out = sender(helper, TransferKind.ITEM, spread);
         int amount = out.amount();
-        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(amount);
-        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(amount);
+        channel(helper, FIRST_PAD, TransferKind.ITEM).setKeep(PadAction.IN, amount);
+        channel(helper, SECOND_PAD, TransferKind.ITEM).setKeep(PadAction.IN, amount);
         stock(source, 4 * amount);
         helper.startSequence()
                 .thenWaitUntil(() -> helper.assertValueEqual(count(helper, SOURCE, Items.COBBLESTONE), 0,
@@ -400,24 +399,22 @@ public final class PadPriorityTests {
     /** The four pads on one network carrying this kind, the source pad pushing it by this spread. */
     private static void door(GameTestHelper helper, TransferKind kind, Distribution spread) {
         linkAll(helper, SOURCE_PAD, LOW_PAD, FIRST_PAD, SECOND_PAD);
-        carry(helper, ITEMS, kind);
         receivers(helper, kind);
         PadChannel pushing = channel(helper, SOURCE_PAD, kind);
         pushing.setRole(false, false);
         pushing.setPush(true);
         pushing.setRedstoneMode(PadAction.PUSH, RedstoneMode.ALWAYS);
-        pushing.setDistribution(spread);
+        pushing.setDistribution(PadAction.PUSH, spread);
     }
 
     /** The four pads on one paid network carrying this kind, the source pad sending it by this spread on its clock. */
     private static PadChannel sender(GameTestHelper helper, TransferKind kind, Distribution spread) {
         linkAll(helper, SOURCE_PAD, LOW_PAD, FIRST_PAD, SECOND_PAD);
-        carry(helper, ITEMS, kind);
         receivers(helper, kind);
         PadChannel out = channel(helper, SOURCE_PAD, kind);
         out.setRole(false, true);
         out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
-        out.setDistribution(spread);
+        out.setDistribution(PadAction.OUT, spread);
         return out;
     }
 

@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.registry.ModItems;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -47,6 +48,15 @@ public class PadSupply {
 
     public boolean endless() {
         return endless;
+    }
+
+    /**
+     * Whether the player can pay and be paid. Whoever left was saved with what they carried before their window
+     * closed, and whoever is dead has dropped it: what is taken from them is there twice, and what they are given is
+     * gone.
+     */
+    static boolean isThere(Player player) {
+        return player.isAlive() && !player.isRemoved() && !(player instanceof ServerPlayer there && there.hasDisconnected());
     }
 
     /** One of what this item is paid with: a Filter is always a blank one, a set one is somebody's and is never taken. */
@@ -112,8 +122,11 @@ public class PadSupply {
         return take(new ItemStack(ModItems.FILTER.get()), 1);
     }
 
-    /** Up to {@code count} of the sample as one stack, the player's own first; fewer when there are fewer. */
+    /** Up to {@code count} of the sample as one stack, the player's own first; fewer when there are fewer, none from a player who is gone. */
     ItemStack take(ItemStack sample, int count) {
+        if (!isThere(player)) {
+            return ItemStack.EMPTY;
+        }
         if (endless) {
             return sample.copyWithCount(count);
         }

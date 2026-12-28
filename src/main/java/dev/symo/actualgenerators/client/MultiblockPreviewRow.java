@@ -3,9 +3,11 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -16,7 +18,6 @@ import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The bottom row of a controller's window while no structure stands: the preview switch and the
@@ -35,23 +36,7 @@ import java.util.Locale;
  * there the player leaves the window to dig, and digs by the marks.
  */
 final class MultiblockPreviewRow {
-    /** The arrows' column inside a stepper: where a click steps rather than reads. */
-    private static final int ARROW_COLUMN = MultiblockControllerMenu.STEPPER_ARROWS;
 
-    private static final String[] UP = {"..#..", ".###.", "#####"};
-    private static final String[] DOWN = {"#####", ".###.", "..#.."};
-
-    /** A hammer: what the Build tab does, in eight by eight. */
-    private static final String[] HAMMER = {
-            "..#####.",
-            ".#######",
-            "..#####.",
-            "...##...",
-            "...##...",
-            "...##...",
-            "...##...",
-            "...##...",
-    };
 
     /** Ticks a shopping list is good for. */
     private static final int NEEDS_KEPT = 20;
@@ -87,6 +72,13 @@ final class MultiblockPreviewRow {
         return MultiblockPreview.isResizing(controller());
     }
 
+    /** @return whether the resize popover was up */
+    boolean closePopover() {
+        boolean up = resizing();
+        resizing(false);
+        return up;
+    }
+
     private void resizing(boolean up) {
         MultiblockPreview.setResizing(controller(), up);
     }
@@ -113,10 +105,7 @@ final class MultiblockPreviewRow {
         int top = screen.getGuiTop();
         MachineLayout.Box tab = MachineLayout.BUILD_TAB;
         boolean lit = menu.buildLeft() > 0 || resizing();
-        Chrome.box(graphics, left, top, tab, Chrome.BUTTON_EDGE, lit ? Chrome.ACCENT : Chrome.DARK,
-                mouseX, mouseY);
-        Chrome.glyph(graphics, HAMMER, left + tab.x() + 8, top + tab.y() + 8,
-                lit ? Chrome.INK_DARK : Chrome.INK_LIGHT);
+        Chrome.bayTab(graphics, left, top, tab, Icons.BUILD, lit, menu.accent(), Chrome.isOver(mouseX, mouseY, left, top, tab));
     }
 
     /** @return true if the click was the tab's */
@@ -163,16 +152,16 @@ final class MultiblockPreviewRow {
                         .withStyle(ChatFormatting.GRAY));
         if (menu.buildBlocked() > 0) {
             lines.add(Component.translatable("gui.actualgenerators.multiblock.build.blocked", Numbers.grouped(menu.buildBlocked()))
-                    .withStyle(ChatFormatting.DARK_RED));
+                    .withStyle(ChatFormatting.RED));
         }
         if (menu.buildRefused() > 0) {
             lines.add(Component.translatable("gui.actualgenerators.multiblock.build.refused", Numbers.grouped(menu.buildRefused()))
-                    .withStyle(ChatFormatting.DARK_RED));
+                    .withStyle(ChatFormatting.RED));
         }
         if (!formed || menu.rebuildWanted()) {
             lines.addAll(needLines());
         }
-        graphics.renderTooltip(Minecraft.getInstance().font, Chrome.lines(lines.toArray(new Component[0])),
+        Chrome.tooltip(graphics, Minecraft.getInstance().font, lines,
                 mouseX, mouseY);
         return true;
     }
@@ -260,9 +249,7 @@ final class MultiblockPreviewRow {
     }
 
     private void popoverButton(GuiGraphics graphics, MachineLayout.Box box, int fill, int mouseX, int mouseY) {
-        boolean hovered = Chrome.isOver(mouseX, mouseY, screen.getGuiLeft(), screen.getGuiTop(), box);
-        Chrome.box(graphics, screen.getGuiLeft(), screen.getGuiTop(), box,
-                hovered ? Chrome.SELECTED_EDGE : Chrome.BUTTON_EDGE, fill, mouseX, mouseY);
+        Chrome.box(graphics, screen.getGuiLeft(), screen.getGuiTop(), box, WindowColours.Look.plain(fill), mouseX, mouseY);
     }
 
     /** The eye and the steppers. */
@@ -280,20 +267,9 @@ final class MultiblockPreviewRow {
 
         for (Extent extent : menu.sliders()) {
             MachineLayout.Box box = stepperBox(extent);
-            int x = left + box.x();
-            int y = top + box.y();
-            Chrome.box(graphics, left, top, box, Chrome.BUTTON_EDGE, Chrome.DARK, -1, -1);
+            Chrome.stepper(graphics, left, top, box, menu.canStep(extent, false), menu.canStep(extent, true), mouseX, mouseY);
             for (PadWindowText.Line line : menu.stepperLines(extent)) {
                 Chrome.drawLine(graphics, font, left, top, line);
-            }
-            boolean overUp = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 1, 8, 8);
-            boolean overDown = MachineScreen.isOver(mouseX, mouseY, x + ARROW_COLUMN - 1, y + 9, 8, 8);
-            // An arrow is there only while a step that way changes the size.
-            if (menu.canStep(extent, true)) {
-                Chrome.glyph(graphics, UP, x + ARROW_COLUMN, y + 4, overUp ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
-            }
-            if (menu.canStep(extent, false)) {
-                Chrome.glyph(graphics, DOWN, x + ARROW_COLUMN, y + 11, overDown ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
             }
         }
     }
@@ -310,7 +286,7 @@ final class MultiblockPreviewRow {
         int top = screen.getGuiTop();
         Font font = Minecraft.getInstance().font;
         if (Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.PREVIEW_BUTTON)) {
-            graphics.renderTooltip(font, Chrome.lines(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.multiblock.preview"),
                     Component.translatable("gui.actualgenerators.multiblock.preview.hint").withStyle(ChatFormatting.GRAY)),
                     mouseX, mouseY);
@@ -318,8 +294,8 @@ final class MultiblockPreviewRow {
         }
         for (Extent extent : menu.sliders()) {
             if (Chrome.isOver(mouseX, mouseY, left, top, stepperBox(extent))) {
-                graphics.renderTooltip(font, Chrome.lines(
-                        Component.translatable("gui.actualgenerators.multiblock." + extent.name().toLowerCase(Locale.ROOT),
+                Chrome.tooltip(graphics, font, List.of(
+                        Component.translatable(menu.stepperName(extent),
                                 Numbers.grouped(menu.previewSize(extent)), Numbers.grouped(menu.sliderMin(extent)), Numbers.grouped(menu.sliderMax(extent))),
                         Component.translatable("gui.actualgenerators.multiblock.stepper.hint",
                                 Numbers.grouped(menu.sizeStep(extent)), Numbers.grouped(4 * menu.sizeStep(extent))).withStyle(ChatFormatting.GRAY)),
@@ -327,13 +303,11 @@ final class MultiblockPreviewRow {
                 return true;
             }
         }
-        if (resizing() && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
+        if (canRebuild() && resizing() && Chrome.isOver(mouseX, mouseY, left, top, MultiblockControllerMenu.REBUILD_BUTTON)) {
             List<Component> said = new java.util.ArrayList<>();
             said.add(Component.translatable("gui.actualgenerators.multiblock.rebuild.hint").withStyle(ChatFormatting.GRAY));
-            if (canRebuild()) {
-                said.addAll(needLines());
-            }
-            graphics.renderTooltip(font, Chrome.lines(said.toArray(new Component[0])), mouseX, mouseY);
+            said.addAll(needLines());
+            Chrome.tooltip(graphics, font, said, mouseX, mouseY);
             return true;
         }
         return resizing();
@@ -387,10 +361,8 @@ final class MultiblockPreviewRow {
         }
         for (Extent extent : menu.sliders()) {
             MachineLayout.Box box = stepperBox(extent);
-            int x = left + box.x() + ARROW_COLUMN - 1;
-            int y = top + box.y();
-            boolean up = MachineScreen.isOver(mouseX, mouseY, x, y + 1, 8, 8);
-            boolean down = MachineScreen.isOver(mouseX, mouseY, x, y + 9, 8, 8);
+            boolean up = Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.stepHalf(box, true));
+            boolean down = Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.stepHalf(box, false));
             if (up || down) {
                 if (!menu.canStep(extent, up)) {
                     return true;

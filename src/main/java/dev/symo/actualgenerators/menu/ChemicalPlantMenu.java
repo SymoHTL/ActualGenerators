@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,8 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Refinery's and the Chemical Reactor's window (design section 6), and the Growth Chamber's,
- * the Drilling Rig's and the Particle Collider's: the Electric Blast Furnace's without the heat
+ * The Refinery's and the Chemical Reactor's window (design section 6), and the Growth Chamber's and
+ * the Drilling Rig's; the Particle Collider's is this one with a gauge ({@link ParticleColliderMenu}).
+ * It is the Electric Blast Furnace's without the heat
  * line. The lot, the box, and what the running lot makes or what the machine has to say in its
  * place ({@link ChemicalPlantBlockEntity.Note}); the arrow,
  * the energy bar, and once the box stands the upgrade row and the ramp. No slots and no tank: the
@@ -42,7 +42,7 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
 
     /** Server side: reads live values straight off the machine. */
     public ChemicalPlantMenu(MenuType<?> type, int containerId, Inventory playerInventory, ChemicalPlantBlockEntity machine) {
-        this(type, containerId, playerInventory, machine, new MachineData(machine));
+        this(type, containerId, playerInventory, machine, new PlantData<>(machine, DATA_SIZE));
     }
 
     /** Client side: values arrive through the container data sync. */
@@ -51,11 +51,11 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
                 new SimpleContainerData(DATA_SIZE));
     }
 
-    private ChemicalPlantMenu(MenuType<?> type,
-                              int containerId,
-                              Inventory playerInventory,
-                              ChemicalPlantBlockEntity machine,
-                              ContainerData data) {
+    protected ChemicalPlantMenu(MenuType<?> type,
+                                int containerId,
+                                Inventory playerInventory,
+                                ChemicalPlantBlockEntity machine,
+                                ContainerData data) {
         super(type, containerId, playerInventory, machine, data);
     }
 
@@ -67,12 +67,6 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     @Override
     protected boolean showsProgress() {
         return true;
-    }
-
-    /** The overclock ramp beside the upgrades, once they are there. */
-    @Override
-    public boolean hasRamp() {
-        return formed();
     }
 
     @Override
@@ -114,9 +108,9 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
     }
 
     /** Live view of the machine, read by the server and mirrored to the client each tick. */
-    private static class MachineData extends MultiblockData<ChemicalPlantBlockEntity> {
-        MachineData(ChemicalPlantBlockEntity machine) {
-            super(machine, DATA_SIZE);
+    protected static class PlantData<P extends ChemicalPlantBlockEntity> extends MultiblockData<P> {
+        protected PlantData(P machine, int size) {
+            super(machine, size);
         }
 
         @Override
@@ -153,11 +147,9 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         if (structure == null) {
             return unformedLines();
         }
-        // The second line stops at the progress arrow, so the short one goes there; the batch at
-        // its widest ("Batch 8,888,888") did not fit it (theWindowsBuildButtonLaysEveryBlock).
         List<Component> lines = new ArrayList<>(3);
-        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())));
-        lines.add(Component.literal(structure.describe()));
+        lines.add(sizeLine(structure));
+        lines.add(batchLine(batch()));
         Component making = making();
         ChemicalPlantBlockEntity.Note note = note();
         if (note != ChemicalPlantBlockEntity.Note.NONE) {

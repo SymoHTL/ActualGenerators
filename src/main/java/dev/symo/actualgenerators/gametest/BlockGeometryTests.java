@@ -2,10 +2,11 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.ConnectedTextureTests.Looks;
+import dev.symo.actualgenerators.machine.multiblock.FaceQuads;
+import dev.symo.actualgenerators.machine.multiblock.FaceQuads.Piece;
+import dev.symo.actualgenerators.machine.multiblock.FaceQuads.Tile;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.ShellFace;
-import dev.symo.actualgenerators.machine.multiblock.ShellFace.Piece;
-import dev.symo.actualgenerators.machine.multiblock.ShellFace.Tile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -155,6 +156,8 @@ public final class BlockGeometryTests {
         Set<String> many = new TreeSet<>();
         Set<Face> looked = new HashSet<>();
         int joined = 0;
+        // Joined past every edge and every corner: the middle of a wall.
+        int within = ShellFace.way(0b1111L, Direction.values()[0]);
         for (BlockState state : connected(looks)) {
             for (Face face : faces(looks, state)) {
                 if (!looked.add(new Face("", face.panel, face.rim, face.centre, face.holes, face.plain))) {
@@ -163,15 +166,15 @@ public final class BlockGeometryTests {
                 Tile<String> panel = tile(tiles, face.panel);
                 Tile<String> rim = tile(tiles, face.rim);
                 Tile<String> centre = face.centre == null ? null : tile(tiles, face.centre);
-                for (int combo = 0; combo < 16; combo++) {
-                    List<Piece<String>> parts = ShellFace.cells(combo, panel, rim, centre);
-                    List<Piece<String>> laid = ShellFace.lay(combo, panel, rim, centre, face.holes);
+                for (int way = 0; way < ShellFace.ways(); way++) {
+                    List<Piece<String>> parts = FaceQuads.parts(way, panel, rim, centre);
+                    List<Piece<String>> laid = FaceQuads.lay(way, panel, rim, centre, face.holes);
                     if (panel.pixels() != null && rim.pixels() != null
-                            && !Arrays.equals(ShellFace.picture(parts, panel.size()), ShellFace.picture(laid, panel.size()))) {
-                        wrong.add(face.what + " joined " + combo);
+                            && !Arrays.equals(FaceQuads.picture(parts, panel.size()), FaceQuads.picture(laid, panel.size()))) {
+                        wrong.add(face.what + " laid the way " + way);
                     }
-                    if (laid.size() > parts.size() || combo == 15 && face.plain && laid.size() > 1) {
-                        many.add(face.what + " joined " + combo + " is " + laid.size());
+                    if (laid.size() > parts.size() || way == within && face.plain && laid.size() > 1) {
+                        many.add(face.what + " laid the way " + way + " is " + laid.size());
                     }
                 }
                 joined += face.plain ? 1 : 0;

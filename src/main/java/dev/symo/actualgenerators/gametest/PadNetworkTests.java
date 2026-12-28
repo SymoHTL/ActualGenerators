@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.Sharing;
@@ -82,7 +83,7 @@ public final class PadNetworkTests {
 
     private static NetworkPickerMenu open(GameTestHelper helper, ServerPlayer player, BlockPos pad) {
         player.setPos(helper.absoluteVec(new Vec3(2.5, 2.0, 2.5)));
-        NetworkPickerMenu.open(player, helper.getLevel(), helper.absolutePos(pad), Direction.NORTH, false);
+        NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(pad), Direction.NORTH));
         if (player.containerMenu instanceof NetworkPickerMenu picker) {
             return picker;
         }
@@ -308,20 +309,20 @@ public final class PadNetworkTests {
     public static void theSearchInThePickerFindsNamesAndOwners(GameTestHelper helper) {
         ServerPlayer player = testPlayer(helper, "ag-search");
         List<LinkNetworkManager.Summary> choices = new ArrayList<>();
-        for (String each : List.of("Base:Ada", "Iron smelter:Bo", "Ore line:Ada", "Quarry:Cy", "SMELTER two:Cy", "Storage:Bo")) {
+        for (String each : List.of("Base:Ada", "Iron smelter:Bo", "Ore line:Ada", "Quarry:Cy", "SMELTER two:Cy", "Storage:Bo", "Tunnel:Bo", "Workshop:Cy")) {
             choices.add(new LinkNetworkManager.Summary(UUID.randomUUID(), each.split(":")[0], 0, 0, 0,
                     new LinkNetworkManager.Access(each.split(":")[1], Sharing.PRIVATE, true)));
         }
         NetworkPickerMenu few = picker(helper, player, choices, null);
-        helper.assertTrue(!few.searches(), "six networks fit the six rows, so there is no search box");
+        helper.assertTrue(!few.searches(), "eight networks fit the eight rows, so there is no search box");
         choices.add(new LinkNetworkManager.Summary(UUID.randomUUID(), "Ada's farm", 0, 0, 0,
                 new LinkNetworkManager.Access("", Sharing.PUBLIC, false)));
         NetworkPickerMenu many = picker(helper, player, choices, null);
-        helper.assertTrue(many.searches(), "a seventh does not, so there is one");
+        helper.assertTrue(many.searches(), "a ninth does not, so there is one");
 
-        helper.assertValueEqual(many.found(" "), List.of(0, 1, 2, 3, 4, 5, 6), "nothing typed");
+        helper.assertValueEqual(many.found(" "), List.of(0, 1, 2, 3, 4, 5, 6, 7, 8), "nothing typed");
         helper.assertValueEqual(many.found("smelter"), List.of(1, 4), "a word of the name, in any case");
-        helper.assertValueEqual(many.found("ada"), List.of(0, 2, 6), "an owner, and a name with the owner's in it");
+        helper.assertValueEqual(many.found("ada"), List.of(0, 2, 8), "an owner, and a name with the owner's in it");
         helper.assertValueEqual(many.found(" QUA "), List.of(3), "with blanks round it");
         helper.assertValueEqual(many.found("nether"), List.of(), "what none of them has");
 
@@ -336,6 +337,6 @@ public final class PadNetworkTests {
                                             @Nullable UUID remembered) {
         return new NetworkPickerMenu(1, player.getInventory(), helper.absolutePos(SOURCE_PAD), Direction.NORTH,
                 new NetworkPickerMenu.Snapshot(List.copyOf(choices), Optional.empty(), false, List.of(),
-                        Optional.ofNullable(remembered), false), false);
+                        Optional.ofNullable(remembered), false));
     }
 }

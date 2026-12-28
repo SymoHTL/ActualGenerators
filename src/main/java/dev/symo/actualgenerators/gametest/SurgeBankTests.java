@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -9,7 +10,9 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -103,6 +106,45 @@ public final class SurgeBankTests {
                             "a bank nothing reached leaked %,d FE and showed a figure other than nought on %d ticks: "
                                     + "the leak has its own line in the window, the FE/t figure is what passes",
                             leaked, leaking[0]));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What a store held when it was loaded, or brought along on its own item, did not pass on the tick it came: the first
+     * FE after a load showed as the whole charge of a bank on that tick.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aChargeThatWasThereIsNoFePassing(GameTestHelper helper) {
+        helper.setBlock(BANK, ModBlocks.SURGE_BANK.get());
+        SurgeBankBlockEntity bank = bank(helper);
+        bank.energyStorage().setEnergy(bank.energyStorage().capacity() / 2);
+        BlockPos beside = BANK.above();
+        helper.setBlock(beside, ModBlocks.FLUX_VAULT.get());
+        if (!(helper.getBlockEntity(beside) instanceof FluxVaultBlockEntity vault)) {
+            throw new GameTestAssertException("the rig: no Flux Vault at " + beside);
+        }
+        ItemStack item = ModBlocks.FLUX_VAULT.toStack();
+        item.set(ModDataComponents.ENERGY.get(), 5_000_000L);
+        List<String> wrong = new ArrayList<>();
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> Saves.reload(helper, BANK))
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    // After the tick's block entities, so what passes now is what is shown now.
+                    SurgeBankBlockEntity loaded = bank(helper);
+                    helper.assertTrue(loaded != bank && loaded.energyStorage().stored() > 100, "the rig: the bank was loaded with its charge");
+                    shows(wrong, loaded, 0, "just loaded");
+                    loaded.energyStorage().receiveEnergy(100, false);
+                    shows(wrong, loaded, 100, "loaded with half its charge and given 100 FE");
+                    vault.applyComponentsFromItemStack(item);
+                    helper.assertTrue(vault.energyStorage().stored() == 5_000_000L, "the rig: the vault has the charge of its item, not "
+                            + vault.energyStorage().stored());
+                    if (vault.displayedEnergyRate() != 0) {
+                        wrong.add("a Flux Vault laid with 5,000,000 FE in its item shows " + vault.displayedEnergyRate() + " FE/t");
+                    }
+                    helper.assertTrue(wrong.isEmpty(), "a charge that was there counts as FE passing: " + wrong);
                 })
                 .thenSucceed();
     }
@@ -377,6 +419,37 @@ public final class SurgeBankTests {
                     }
                     helper.assertTrue(wrong.isEmpty(), "one alone lost " + lost + " of " + charge + "; " + wrong.size() + " pairs of "
                             + firsts.size() + " are no pool: " + wrong.subList(0, Math.min(8, wrong.size())));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A bank that a signal holds leaks all the same: a lever must not turn it into a store that loses nothing. Three
+     * banks with the same charge, one for each redstone mode, and none of them has a signal.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 500)
+    public static void aBankHeldByRedstoneLeaksLikeAnyOther(GameTestHelper helper) {
+        int charge = 1_000_000;
+        List<BlockPos> banks = List.of(new BlockPos(0, 1, 0), new BlockPos(2, 1, 0), new BlockPos(4, 1, 0));
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (RedstoneMode mode : RedstoneMode.values()) {
+                        BlockPos at = banks.get(mode.ordinal());
+                        helper.setBlock(at, ModBlocks.SURGE_BANK.get());
+                        bankAt(helper, at).setRedstoneMode(mode);
+                        bankAt(helper, at).energyStorage().setEnergy(charge);
+                    }
+                })
+                .thenIdle(LEAK_IDLE_TICKS + 100)
+                .thenExecute(() -> {
+                    long left = bankAt(helper, banks.getFirst()).energyStorage().stored();
+                    helper.assertTrue(left < charge, "the rig: a bank left alone bleeds");
+                    for (RedstoneMode mode : RedstoneMode.values()) {
+                        SurgeBankBlockEntity bank = bankAt(helper, banks.get(mode.ordinal()));
+                        helper.assertValueEqual(bank.energyStorage().stored(), left, "FE left in a bank set to " + mode);
+                        helper.assertTrue(bank.isLeaking(), "and it says so, set to " + mode);
+                        helper.assertValueEqual(bank.halt(), Halt.NONE, "what a bank set to " + mode + " says it waits for");
+                    }
                 })
                 .thenSucceed();
     }

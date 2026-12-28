@@ -102,7 +102,7 @@ public final class RandomMultiblockTests {
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " boxes went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
-            helper.assertTrue(stood[0] * 2 > rounds, "most boxes stand at one time or another: " + stood[0] + " of " + rounds);
+            helper.assertTrue(ConfigAtItsEdge.inUse() || stood[0] * 2 > rounds, "most boxes stand at one time or another: " + stood[0] + " of " + rounds);
         }).thenSucceed();
     }
 

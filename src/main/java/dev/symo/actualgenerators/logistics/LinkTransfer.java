@@ -64,6 +64,16 @@ public final class LinkTransfer {
     private LinkTransfer() {
     }
 
+    /** Whether this much FE pays for the least of a kind that a send may carry, an item or a millibucket. Energy moves free. */
+    static boolean pays(TransferKind kind, long power) {
+        return switch (kind) {
+            case ITEM -> power >= Math.max(1, ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10));
+            case FLUID, CHEMICAL -> power > 0
+                    && LinkNetworkManager.PowerBank.thousandths(power, ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10)) > 0;
+            case ENERGY, REDSTONE -> true;
+        };
+    }
+
     /** Runs one kind the channel carries, from this sender to these receivers. */
     public static boolean run(TransferKind kind,
                               int channel,
@@ -72,7 +82,7 @@ public final class LinkTransfer {
                               List<PadFace> receivers,
                               LinkNetworkManager.PowerBank power,
                               PassRefusals refused,
-                              @Nullable NetworkTraffic traffic) {
+                              @Nullable NetworkLedger ledger) {
         PadChannel link = sender.link(channel, kind);
         return switch (kind) {
             case ITEM -> {
@@ -82,7 +92,7 @@ public final class LinkTransfer {
                 }
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10);
                 int budget = clampToInt(Math.min(link.amount(), power.affords(fee)));
-                int carried = moveItems(link, distribution, items, receivers, channel, budget, refused, traffic);
+                int carried = moveItems(link, distribution, items, receivers, channel, budget, refused, ledger);
                 power.spend((long) carried * fee);
                 yield carried > 0;
             }
@@ -96,7 +106,7 @@ public final class LinkTransfer {
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = power.affordsThousandths(fee);
                 int budget = clampToInt(Math.min(link.amount(), affordable));
-                int carried = moveFluid(link, distribution, fluids, receivers, channel, budget, traffic);
+                int carried = moveFluid(link, distribution, fluids, receivers, channel, budget, ledger);
                 power.spend(Math.ceilDiv((long) carried * fee, 1000L));
                 yield carried > 0;
             }
@@ -109,7 +119,7 @@ public final class LinkTransfer {
                 int fee = ServerConfig.valueOr(ServerConfig.LINK_FE_PER_BUCKET, 10);
                 long affordable = power.affordsThousandths(fee);
                 long carried = moveChemical(link, distribution, chemicals, receivers, channel,
-                        Math.min(link.amount(), affordable), link.delayTicks(), traffic);
+                        Math.min(link.amount(), affordable), link.delayTicks(), ledger);
                 power.spend(Math.ceilDiv(carried * fee, 1000L));
                 yield carried > 0;
             }
@@ -121,9 +131,12 @@ public final class LinkTransfer {
                     yield false;
                 }
                 // Moving energy is free; only items and fluids pay the injectors.
-                long carried = moveEnergy(distribution, energy, receivers, channel, link.amount(), link.delayTicks());
-                if (traffic != null) {
-                    traffic.energy(channel, carried);
+                if (ledger != null) {
+                    ledger.energyLeaves();
+                }
+                long carried = moveEnergy(distribution, energy, receivers, channel, link.amount(), link.delayTicks(), ledger);
+                if (ledger != null) {
+                    ledger.energySent(link, PadAction.OUT, carried);
                 }
                 yield carried > 0;
             }
@@ -144,7 +157,7 @@ public final class LinkTransfer {
 
     /**
      * @param refused what the stores said no to in the sends of this pass before this one
-     * @return how many items actually arrived somewhere; each is written down in {@code traffic} where somebody watches.
+     * @return how many items actually arrived somewhere; each is written down in {@code ledger} where somebody watches.
      */
     public static int moveItems(PadChannel sender,
                                 Distribution distribution,
@@ -153,7 +166,7 @@ public final class LinkTransfer {
                                 int channel,
                                 int budget,
                                 PassRefusals refused,
-                                @Nullable NetworkTraffic traffic) {
+                                @Nullable NetworkLedger ledger) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -192,7 +205,7 @@ public final class LinkTransfer {
                 // A sending pad that keeps a stock leaves that much of this item behind, counted
                 // across the whole block rather than this one slot.
                 int available = Math.min(budget, probe.getCount());
-                int kept = sender.keepUnder(rule);
+                int kept = sender.keepUnder(rule, PadAction.OUT);
                 if (kept > 0) {
                     sourceStock = sourceStock == null ? Stock.of(source) : sourceStock;
                     available = Math.min(available, PadChannel.surplusOver(kept, sourceStock.of(probe)));
@@ -234,7 +247,7 @@ public final class LinkTransfer {
                         }
                         if (taking.passes()) {
                             room = Integer.MAX_VALUE;
-                            int keep = link.keepUnder(taking);
+                            int keep = link.keepUnder(taking, PadAction.IN);
                             if (keep > 0) {
                                 if (targetStock == null) {
                                     targetStock = new Stock[receivers.size()];
@@ -284,6 +297,9 @@ public final class LinkTransfer {
                         continue;
                     }
                     moved += arrived;
+                    if (ledger != null) {
+                        ledger.took(link, arrived);
+                    }
                     if (targetStock != null && targetStock[index] != null) {
                         targetStock[index].add(probe, arrived);
                     }
@@ -294,8 +310,8 @@ public final class LinkTransfer {
                 if (rule.amount() > 0) {
                     sent.add(probe, moved);
                 }
-                if (traffic != null) {
-                    traffic.item(channel, probe, moved);
+                if (ledger != null) {
+                    ledger.sent(sender, PadAction.OUT, probe, moved);
                 }
                 budget -= moved;
                 carried += moved;
@@ -395,6 +411,39 @@ public final class LinkTransfer {
                 held.put(item.copyWithCount(1), count);
             }
         }
+    }
+
+    /**
+     * Whether a send would find an item to offer: what the source gives when asked, the pad's filter and what it
+     * keeps back.
+     *
+     * @return null where so many slots were looked at and there are more
+     */
+    static @Nullable Boolean offersItem(PadChannel sender, IItemHandler source, int slots) {
+        Stock stock = null;
+        ItemStack kept = ItemStack.EMPTY;
+        int to = Math.min(source.getSlots(), slots);
+        for (int slot = 0; slot < to; slot++) {
+            ItemStack probe = source.extractItem(slot, 1, true);
+            if (probe.isEmpty() || ItemStack.isSameItemSameComponents(probe, kept)) {
+                continue;
+            }
+            FilterRule rule = sender.itemRule(probe, PadAction.OUT);
+            if (!rule.passes() || !rule.slot(slot)) {
+                continue;
+            }
+            int keep = sender.keepUnder(rule, PadAction.OUT);
+            if (keep <= 0) {
+                return true;
+            }
+            stock = stock == null ? Stock.of(source) : stock;
+            if (PadChannel.surplusOver(keep, stock.of(probe)) > 0) {
+                return true;
+            }
+            // Thirty slots of what it keeps are one question.
+            kept = probe;
+        }
+        return to < source.getSlots() ? null : false;
     }
 
     /** One item of a send and the receivers, by their place in the send's list, that took none of it. */
@@ -621,7 +670,7 @@ public final class LinkTransfer {
                                 List<PadFace> receivers,
                                 int channel,
                                 int budget,
-                                @Nullable NetworkTraffic traffic) {
+                                @Nullable NetworkLedger ledger) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -641,7 +690,7 @@ public final class LinkTransfer {
             }
             int moved = sendFluid(sender, distribution, source,
                     source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget, traffic);
+                    receivers, channel, budget, ledger);
             budget -= moved;
             carried += moved;
         }
@@ -649,7 +698,7 @@ public final class LinkTransfer {
             // A block that shows no tank and gives when asked: an endless source, a wrapper.
             carried += sendFluid(sender, distribution, source,
                     source.drain(budget, IFluidHandler.FluidAction.SIMULATE),
-                    receivers, channel, budget, traffic);
+                    receivers, channel, budget, ledger);
         }
         return carried;
     }
@@ -678,7 +727,7 @@ public final class LinkTransfer {
                                  List<PadFace> receivers,
                                  int channel,
                                  int budget,
-                                 @Nullable NetworkTraffic traffic) {
+                                 @Nullable NetworkLedger ledger) {
         FilterRule rule = available.isEmpty() ? FilterRule.STOP : sender.fluidRule(available, PadAction.OUT);
         if (!rule.passes()) {
             return 0;
@@ -741,11 +790,14 @@ public final class LinkTransfer {
             if (accepted > 0) {
                 budget -= accepted;
                 carried += accepted;
+                if (ledger != null) {
+                    ledger.took(link, accepted);
+                }
             }
             turns.offered(due, accepted);
         }
-        if (traffic != null) {
-            traffic.fluid(channel, available, carried);
+        if (ledger != null) {
+            ledger.sent(sender, PadAction.OUT, available, carried);
         }
         return carried;
     }
@@ -767,7 +819,7 @@ public final class LinkTransfer {
                                     int channel,
                                     long budget,
                                     int calls,
-                                    @Nullable NetworkTraffic traffic) {
+                                    @Nullable NetworkLedger ledger) {
         budget = Math.min(budget, sender.amount());
         if (budget <= 0 || receivers.isEmpty()) {
             return 0;
@@ -779,10 +831,10 @@ public final class LinkTransfer {
                 continue;
             }
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
-                    Math.max(calls, 1));
+                    Math.max(calls, 1), ledger);
             budget -= moved;
-            if (traffic != null) {
-                traffic.chemical(channel, chemical, moved);
+            if (ledger != null) {
+                ledger.sent(sender, PadAction.OUT, chemical, moved);
             }
             carried += moved;
         }
@@ -807,7 +859,8 @@ public final class LinkTransfer {
                                      List<PadFace> receivers,
                                      int channel,
                                      long budget,
-                                     int calls) {
+                                     int calls,
+                                     @Nullable NetworkLedger ledger) {
         FilterRule rule = sender.chemicalRule(chemical, PadAction.OUT);
         if (!rule.passes()) {
             return 0;
@@ -862,6 +915,9 @@ public final class LinkTransfer {
             }
             budget -= arrived;
             carried += arrived;
+            if (ledger != null) {
+                ledger.took(link, arrived);
+            }
             turns.offered(due, arrived);
         }
         return carried;
@@ -906,7 +962,8 @@ public final class LinkTransfer {
                                   List<PadFace> receivers,
                                   int channel,
                                   long budget,
-                                  int calls) {
+                                  int calls,
+                                  @Nullable NetworkLedger ledger) {
         if (budget <= 0 || receivers.isEmpty() || !source.canExtract()) {
             return 0;
         }
@@ -922,7 +979,8 @@ public final class LinkTransfer {
         long carried = 0;
 
         for (int index = turns.next(shared); index >= 0; index = turns.next(shared - carried)) {
-            IEnergyStorage handler = receivers.get(index).targetEnergy();
+            PadFace receiver = receivers.get(index);
+            IEnergyStorage handler = receiver.targetEnergy();
             if (handler == null || !handler.canReceive() || OneStore.areOne(source, handler)) {
                 continue;
             }
@@ -938,6 +996,9 @@ public final class LinkTransfer {
             for (int call = 0; call < calls && budget > 0 && allowance > 0; call++) {
                 int drawable = source.extractEnergy(clampToInt(Math.min(budget, allowance)), true);
                 if (drawable <= 0) {
+                    if (ledger != null) {
+                        ledger.energyTaken(receiver.link(channel, TransferKind.ENERGY), carried - before);
+                    }
                     return carried;
                 }
                 int fits = handler.receiveEnergy(drawable, true);
@@ -958,6 +1019,9 @@ public final class LinkTransfer {
                 budget -= accepted;
                 allowance -= accepted;
                 carried += accepted;
+            }
+            if (ledger != null) {
+                ledger.energyTaken(receiver.link(channel, TransferKind.ENERGY), carried - before);
             }
             turns.offered(due, carried - before);
         }
@@ -997,7 +1061,8 @@ public final class LinkTransfer {
                                       ItemStack stack,
                                       List<PadFace> receivers,
                                       int channel,
-                                      boolean simulate) {
+                                      boolean simulate,
+                                      @Nullable NetworkLedger ledger) {
         if (stack.isEmpty() || receivers.isEmpty() || !sender.allowsItem(stack, PadAction.PUSH)) {
             return stack;
         }
@@ -1025,6 +1090,9 @@ public final class LinkTransfer {
                     : insert(link, handler, remaining.copyWithCount(offered), false);
             int accepted = Math.max(0, offered - refused.getCount());
             turns.offered(due, accepted);
+            if (ledger != null) {
+                ledger.took(link, accepted);
+            }
             remaining.shrink(accepted);
         }
         return remaining;
@@ -1066,7 +1134,8 @@ public final class LinkTransfer {
                                 FluidStack fluid,
                                 List<PadFace> receivers,
                                 int channel,
-                                IFluidHandler.FluidAction action) {
+                                IFluidHandler.FluidAction action,
+                                @Nullable NetworkLedger ledger) {
         if (fluid.isEmpty() || receivers.isEmpty() || !sender.allowsFluid(fluid, PadAction.PUSH)) {
             return 0;
         }
@@ -1092,6 +1161,9 @@ public final class LinkTransfer {
             }
             int accepted = Math.max(0, handler.fill(fluid.copyWithAmount(promised + offered), action) - promised);
             turns.offered(due, accepted);
+            if (ledger != null) {
+                ledger.took(link, accepted);
+            }
             remaining -= accepted;
             carried += accepted;
         }
@@ -1105,7 +1177,8 @@ public final class LinkTransfer {
                                     long amount,
                                     List<PadFace> receivers,
                                     int channel,
-                                    boolean simulate) {
+                                    boolean simulate,
+                                    @Nullable NetworkLedger ledger) {
         if (amount <= 0 || receivers.isEmpty() || !sender.allowsChemical(chemical, PadAction.PUSH)) {
             return 0;
         }
@@ -1133,6 +1206,9 @@ public final class LinkTransfer {
             }
             long accepted = Math.max(0, store.insert(chemical, promised + offered, simulate) - promised);
             turns.offered(due, accepted);
+            if (ledger != null) {
+                ledger.took(link, accepted);
+            }
             remaining -= accepted;
         }
         return amount - remaining;
@@ -1142,7 +1218,9 @@ public final class LinkTransfer {
     public static int pushEnergy(Distribution distribution,
                                  int amount,
                                  List<PadFace> receivers,
-                                 boolean simulate) {
+                                 int channel,
+                                 boolean simulate,
+                                 @Nullable NetworkLedger ledger) {
         if (amount <= 0 || receivers.isEmpty()) {
             return 0;
         }
@@ -1163,6 +1241,9 @@ public final class LinkTransfer {
             int accepted = offered <= 0 ? 0
                     : Math.max(0, handler.receiveEnergy(promised + offered, simulate) - promised);
             turns.offered(due, accepted);
+            if (ledger != null) {
+                ledger.energyTaken(receiver.link(channel, TransferKind.ENERGY), accepted);
+            }
             remaining -= accepted;
             carried += accepted;
         }

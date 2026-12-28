@@ -14,10 +14,14 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeInventory;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import net.minecraft.ChatFormatting;
+import dev.symo.actualgenerators.stats.CountedBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -79,7 +83,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int DATA_HALT = DATA_AUTO + 1;
     public static final int BASE_DATA_SIZE = DATA_HALT + 1;
     /** The status line is bad news, in the red the furnace's cold line has. */
-    private static final int HALT_COLOUR = 0xA02020;
+    private static final int HALT_COLOUR = WindowColours.rgb(WindowColours.WRONG);
+    private static final int WAITS_COLOUR = WindowColours.rgb(WindowColours.WAITS);
+    private static final int WORKS_COLOUR = WindowColours.rgb(WindowColours.GOOD);
 
     /** The scale fractions are sent on, since a fraction cannot ride a 16-bit integer. */
     public static final int PERMILLE = 1000;
@@ -92,6 +98,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int BUTTON_TANK = 2;
     /** The redstone mode one back: a right click on the button {@link #BUTTON_CYCLE_REDSTONE} is a left click on. */
     public static final int BUTTON_CYCLE_REDSTONE_BACK = 3;
+    /** Opens what went through the block over time, where it is one that counts ({@link #hasStatistics}). */
+    public static final int BUTTON_STATISTICS = 4;
     /** Face buttons are {@code BUTTON_SIDES_START + kind * 6 + side}: the face's mode one on. See {@link #sideButton}. */
     public static final int BUTTON_SIDES_START = 100;
     /** The same faces, the mode one back: a right click. */
@@ -107,10 +115,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     public static final int UPGRADE_SLOT_X = 8;
     public static final int UPGRADE_SLOT_Y = 78;
     /** What an upgrade buys, what it costs, and a line that says nothing is fitted. */
-    public static final int BUYS_COLOUR = 0x1E7A34;
-    public static final int COSTS_COLOUR = 0xA02020;
-    public static final int MUTED_COLOUR = 0x707070;
-    private static final int PLAYER_INVENTORY_X = 8;
+    public static final int BUYS_COLOUR = WindowColours.rgb(WindowColours.TEXT_GOOD);
+    public static final int COSTS_COLOUR = WindowColours.rgb(WindowColours.TEXT_BAD);
+    public static final int MUTED_COLOUR = WindowColours.rgb(WindowColours.TEXT_MUTED);
+    private static final int PLAYER_INVENTORY_X = MachineLayout.column(0) + 1;
     /** The player's slots stand this far above the window's lower edge, however tall it is. */
     private static final int PLAYER_INVENTORY_UP = 82;
     private static final int HOTBAR_UP = 24;
@@ -205,7 +213,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * top of the bay in the rest.
      */
     public MachineLayout.Box sidePanel() {
-        return upgradeSlotCount + tierSlotCount > 0 ? MachineLayout.SIDE_PANEL_UNDER_TAB : MachineLayout.SIDE_PANEL;
+        return hasStatistics() ? MachineLayout.SIDE_PANEL_UNDER_TWO_TABS
+                : upgradeSlotCount + tierSlotCount > 0 ? MachineLayout.SIDE_PANEL_UNDER_TAB : MachineLayout.SIDE_PANEL;
     }
 
     /** The upgrade panel as this window draws it: a row for the tier and one for every upgrade it takes. */
@@ -512,19 +521,37 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return Halt.byOrdinal(data.get(DATA_HALT));
     }
 
+    /** What the player can do about this reason, in one or two sentences: the status line's tooltip. */
+    public MutableComponent haltHelp(Halt why) {
+        String word = haltWord(why);
+        return Component.translatable(why.helpKey() + (word.isEmpty() ? "" : "." + word));
+    }
+
+    /**
+     * The word a reason's sentence goes by where the same reason wants another remedy in this window: empty for the
+     * sentence every machine shares. Gate {@code everyReasonSaysWhatToDo}.
+     */
+    protected String haltWord(Halt why) {
+        return switch (why) {
+            case REDSTONE -> redstoneMode() == RedstoneMode.WITHOUT_SIGNAL ? "without_signal" : "with_signal";
+            case NO_ENERGY_HATCH -> isGenerator() ? "generator" : "";
+            default -> "";
+        };
+    }
+
     /** The number in that reason's line, in a window whose machine has such a reason. */
     protected int haltNumber() {
         return 0;
     }
 
     /**
-     * True when this machine's window draws the overclock ramp bar.
+     * True when this machine's window draws the overclock ramp bar: the machine's own answer.
      *
      * <p>False for a machine that converts nothing, where the bar could never move — a battery is
-     * not slow, it is just full.
+     * not slow, it is just full — and for a multiblock that does not stand.
      */
-    public boolean hasRamp() {
-        return true;
+    public final boolean hasRamp() {
+        return machine.hasRamp();
     }
 
     /**
@@ -558,16 +585,48 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
+     * True when this machine's window draws the redstone button: a signal holds work, and what has none of its own
+     * ({@link MachineBlockEntity#hasWork}) draws no button and refuses the click. A hatch has no redstone mode, only
+     * the auto-input and auto-output settings that the machines have too.
      */
-    public boolean hasRedstoneButton() {
-        return true;
+    public final boolean hasRedstoneButton() {
+        return machine.hasWork();
+    }
+
+    /** Where a window has what every machine's has; one that is taller may stand them lower. */
+    public MachineLayout.Box redstoneButton() {
+        return MachineLayout.REDSTONE_BUTTON;
+    }
+
+    public MachineLayout.Box configButton() {
+        return MachineLayout.CONFIG_BUTTON;
+    }
+
+    /** The coloured part of the energy bar. */
+    public MachineLayout.Box energyFill() {
+        return MachineLayout.ENERGY_FILL;
+    }
+
+    /** What of all this the window draws, each at its full extent. */
+    public List<MachineLayout.Box> sharedChrome() {
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(WindowText.TITLE, WindowText.inventoryBox(windowHeight())));
+        if (hasEnergyBar()) {
+            boxes.add(energyFill().grow(1));
+        }
+        if (hasRedstoneButton()) {
+            boxes.add(redstoneButton());
+        }
+        if (hasSideConfig()) {
+            boxes.add(configButton());
+        }
+        return boxes;
     }
 
     /**
      * True when this machine's window draws the progress arrow.
      *
      * <p>Same reason as {@link #hasGauge()}: the layout test has to know whether
-     * {@link MachineLayout#arrow()} is occupied, and it cannot ask a screen.
+     * {@link #progressBox()} is occupied, and it cannot ask a screen.
      */
     public boolean hasProgressArrow() {
         return false;
@@ -599,10 +658,10 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      */
     @Nullable
     public Icons.Icon icon(MachineLayout.Box button) {
-        if (button.equals(MachineLayout.REDSTONE_BUTTON)) {
+        if (button.equals(redstoneButton())) {
             return hasRedstoneButton() ? Icons.redstone(redstoneMode()) : null;
         }
-        if (button.equals(MachineLayout.CONFIG_BUTTON)) {
+        if (button.equals(configButton())) {
             return hasSideConfig() ? Icons.SIDES : null;
         }
         if (button.equals(modeButton())) {
@@ -710,11 +769,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
-     * Boxes this window draws beyond the shared chrome, so the layout test can see them. A
-     * screen with coordinates the test cannot see is a screen that will overlap sooner or later.
-     */
-    /**
-     * The lines down the left of the window, at most three.
+     * The lines down the left of the window: "Name: value", the name at the left and the value at the right end.
      *
      * <p>They live here rather than in the screen because a line is a fact about the machine, and
      * because a test cannot measure a string a client class builds: {@code MachineFrameworkTests}
@@ -726,16 +781,23 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /**
-     * How many readout lines this window has room for: three down the left of a window whose
-     * middle is empty, two under the slots of one whose middle is not, because the third would
-     * land on the row along the bottom.
+     * How many readout lines this window has room for: four down the left of a window whose
+     * middle is empty, three over a progress bar, two under the slots of one whose middle is not.
      */
     public int readoutLineCount() {
-        return MachineLayout.LINE_Y.length;
+        return lineTops().length;
+    }
+
+    /** The top of each line: one under the other, or each in the middle of a row of slots ({@link MachineLayout#BESIDE_SLOTS_Y}). */
+    protected int[] lineTops() {
+        return MachineLayout.LINE_Y;
     }
 
     /** A line of text and the box it has to stay inside. */
-    public record TextLine(MachineLayout.Box box, Component text) {
+    public record TextLine(MachineLayout.Box box, Component text, boolean right) {
+        public TextLine(MachineLayout.Box box, Component text) {
+            this(box, text, false);
+        }
     }
 
     /**
@@ -751,12 +813,34 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         for (int index = 0; index < lines.size() && index < readoutLineCount(); index++) {
             boxed.add(new TextLine(readoutBox(index), lines.get(index)));
         }
-        Halt halt = halt();
-        if (halt != Halt.NONE) {
-            boxed.add(new TextLine(MachineLayout.status(windowHeight()),
-                    halt.line(haltNumber()).withStyle(style -> style.withColor(HALT_COLOUR))));
+        TextLine status = statusLine();
+        if (status != null) {
+            boxed.add(status);
         }
         return boxed;
+    }
+
+    /** The one line that says why the machine stands, amber when it only waits, or that it works; null when there is nothing to say. */
+    public @Nullable TextLine statusLine() {
+        Halt halt = halt();
+        if (halt == Halt.NONE && !isWorking()) {
+            return null;
+        }
+        int colour = halt == Halt.NONE ? WORKS_COLOUR : halt.isCalm() ? WAITS_COLOUR : HALT_COLOUR;
+        MutableComponent words = halt == Halt.NONE ? Component.translatable("gui.actualgenerators.working") : halt.line(haltNumber());
+        return new TextLine(MachineLayout.status(windowHeight()), words.withStyle(style -> style.withColor(colour)), true);
+    }
+
+    /** Whether something goes on: FE moves, or what the machine does is on its way. Its lamp breathes and its bars run. */
+    public boolean isWorking() {
+        return halt() == Halt.NONE && (energyRate() != 0 || hasProgressArrow() && progress() > 0);
+    }
+
+    /** What the status line says when it is pointed at: the reason, and what to do about it. Empty while it works. */
+    public List<Component> statusTooltip() {
+        Halt halt = halt();
+        return halt == Halt.NONE ? List.of()
+                : List.of(halt.line(haltNumber()), haltHelp(halt).withStyle(ChatFormatting.GRAY));
     }
 
     /**
@@ -768,30 +852,64 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * than spilling.
      */
     public MachineLayout.Box readoutBox(int line) {
-        int right = hasTank() ? MachineLayout.TANK_FILL.x() - 1
-                : hasGauge() ? MachineLayout.GAUGE_FILL.x() - 1
-                : MachineLayout.ENERGY_FILL.x() - 1;
-        if (line == 1 && hasProgressArrow()) {
-            right = Math.min(right, MachineLayout.PROGRESS_ARROW.x());
+        int right = (hasTank() ? MachineLayout.TANK_FILL : hasGauge() ? MachineLayout.GAUGE_FILL : energyFill()).x() - 4;
+        MachineLayout.Box bar = progressBox();
+        int top = lineTops()[line];
+        if (hasProgressArrow() && bar.y() < top + MachineLayout.LINE_HEIGHT && top < bar.y() + bar.height()) {
+            right = Math.min(right, bar.x() - 2);
         }
         // And at the first slot standing in this line's row: a window with slots down the middle
         // should be writing somewhere else entirely (MachineLayout.belowSlots), and this makes
         // the test say so rather than letting the text run through the slot.
-        int top = MachineLayout.LINE_Y[line];
         for (Slot slot : slots) {
-            if (slot.x < 0) {
-                // In the upgrade panel, beside the window: nothing a line in the window can reach.
+            if (slot.x < 0 || !slot.isActive()) {
+                // In the upgrade panel, beside the window: nothing a line in the window can reach. Or
+                // not there: the slots of a hatch that is the door of a store.
                 continue;
             }
             if (slot.y - 1 < top + MachineLayout.LINE_HEIGHT && top < slot.y + 17) {
-                right = Math.min(right, slot.x - 1);
+                right = Math.min(right, slot.x - 2);
             }
         }
-        return MachineLayout.readoutLine(line, right);
+        return MachineLayout.readoutLine(line, top, right);
     }
 
+    /** Where this window draws how far it is with what it does, if it does ({@link #hasProgressArrow}). */
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.PROGRESS_ARROW;
+    }
+
+    /** The block itself, as the picture before its window's name. */
+    public ItemStack picture() {
+        return new ItemStack(machineBlock());
+    }
+
+    /** The colour this machine's window is lit in. */
+    public int accent() {
+        return Accents.of(machineBlock());
+    }
+
+    /**
+     * Boxes this window draws beyond the shared chrome, so the layout test can see them. A
+     * screen with coordinates the test cannot see is a screen that will overlap sooner or later.
+     */
     public List<MachineLayout.Box> extraChrome() {
         return List.of();
+    }
+
+    /** Whether the statistics tab hangs off the window: its block counts what goes through it. */
+    public boolean hasStatistics() {
+        return machine instanceof CountedBlock;
+    }
+
+    /** Where it hangs: under the upgrade tab. */
+    public MachineLayout.Box statisticsTab() {
+        return MachineLayout.STATISTICS_TAB;
+    }
+
+    /** What the statistics tab opens: the block's own. */
+    protected void openStatistics(ServerPlayer player) {
+        StatisticsMenu.openBlock(player, machine);
     }
 
     /** How far through the current operation, 0 to 1. Zero for machines with no operation. */
@@ -896,6 +1014,13 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         if (id == BUTTON_TANK) {
             IFluidHandler tank = machine.fluidsForSide(null);
             return hasTank() && tank != null && moveFluidThroughCursor(player, tank, tank);
+        }
+        if (id == BUTTON_STATISTICS) {
+            if (!hasStatistics() || !(player instanceof ServerPlayer serverPlayer)) {
+                return false;
+            }
+            Windows.openFrom(serverPlayer, Windows.of(machine), this::openStatistics);
+            return true;
         }
         if (!hasSideConfig() && id >= BUTTON_SIDES_START) {
             return false;

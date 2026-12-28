@@ -33,6 +33,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
@@ -51,6 +52,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -99,6 +101,8 @@ public final class DamagedSaveTests {
     private static final Set<String> ON_A_MOB = Set.of("ArcPylonBlockEntity.actualgenerators:dies_for", "ArcPylonBlockEntity.actualgenerators:fell_for");
     /** How many pairs of damages a block is loaded with in a round. */
     private static final int PAIRS = 300;
+    /** Figures of a window that may be below nothing: a colour, and what comes in less what goes out. */
+    private static final Set<String> SIGNED = Set.of("accent", "energyRate");
     /** Longer than any text of ours may be on the wire. */
     private static final String LONG = "long ".repeat(8_000);
     /** Written by the game about every block entity, and read by it alone. */
@@ -398,7 +402,11 @@ public final class DamagedSaveTests {
             player.gameMode.useItemOn(player, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
                     new BlockHitResult(at.getCenter(), Direction.UP, at, false));
             player.containerMenu.broadcastFullState();
+            String window = windowOfLess(player.containerMenu);
             player.closeContainer();
+            if (window != null) {
+                return window;
+            }
             when = "asked by its neighbours";
             String less = lessThanNothing(level, at);
             if (less != null) {
@@ -432,6 +440,25 @@ public final class DamagedSaveTests {
         }
         long took = System.nanoTime() - began;
         return took > SLOW_NANOS ? "it held the server up for more than a second, " + when : null;
+    }
+
+    /**
+     * Which figure of the open window is below nothing or no number, or null. A screen cuts pictures and bars by those figures,
+     * and one that is below nothing throws on the client: whoever opens the block is out of the game (a furnace's fire, 2026-12-28).
+     */
+    private static String windowOfLess(AbstractContainerMenu menu) throws ReflectiveOperationException {
+        for (Class<?> type = menu.getClass(); type.getName().startsWith(OURS); type = type.getSuperclass()) {
+            for (Method figure : type.getDeclaredMethods()) {
+                if (!SIGNED.contains(figure.getName()) && figure.getParameterCount() == 0 && Modifier.isPublic(figure.getModifiers()) && !Modifier.isStatic(figure.getModifiers())
+                        && Set.of(int.class, long.class, float.class, double.class).contains(figure.getReturnType())) {
+                    double says = ((Number) figure.invoke(menu)).doubleValue();
+                    if (!(says >= 0) || Double.isInfinite(says)) {
+                        return "its window's " + type.getSimpleName() + "." + figure.getName() + " is " + (says < 0 ? "below nothing" : "no number");
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Which side of the block holds less than nothing of what, or null. */

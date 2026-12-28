@@ -1069,9 +1069,6 @@ public final class TypicalBaseBenchmark {
                 onStores.put(store, pad(base, store.spot(), store.toStore()));
             }
             manager.joinInjector(injector, network);
-            for (int channel = 0; channel < CHANNELS; channel++) {
-                manager.setChannelKind(network, channel, TransferKind.ITEM, true);
-            }
             for (Machine machine : base.machines) {
                 take(pad(base, machine.at().above(), Direction.DOWN), machine.group().ordinal());
                 take(pad(base, machine.at().relative(machine.fuelSide()), machine.fuelSide().getOpposite()), FUEL_CHANNEL);
@@ -1143,8 +1140,8 @@ public final class TypicalBaseBenchmark {
         public String rate() {
             PadChannel link = sharing.link(FUEL_CHANNEL, TransferKind.ITEM);
             return link.amount() + " a send, a send every " + link.delayTicks() + " ticks (as the tier sets them), gold tier in every pad, "
-                    + "raw material and fuel " + word(link.distribution()) + ", the rest "
-                    + word(sorting.link(ARRIVALS_CHANNEL, TransferKind.ITEM).distribution()) + ", " + pads + " pads, " + CHANNELS + " channels";
+                    + "raw material and fuel " + word(link.distribution(PadAction.OUT)) + ", the rest "
+                    + word(sorting.link(ARRIVALS_CHANNEL, TransferKind.ITEM).distribution(PadAction.OUT)) + ", " + pads + " pads, " + CHANNELS + " channels";
         }
 
         private static String word(Distribution distribution) {

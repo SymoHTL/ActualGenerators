@@ -10,10 +10,14 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.stats.Book;
+import dev.symo.actualgenerators.stats.CountedBlock;
+import dev.symo.actualgenerators.stats.Counting;
+import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Subject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
@@ -54,7 +58,7 @@ import java.util.function.Consumer;
  * ({@link LinkReach}). The injector itself needs no reach: it pays from wherever it stands, and it
  * does not pull on the center.
  */
-public class EnergyInjectorBlockEntity extends MachineBlockEntity implements MenuProvider {
+public class EnergyInjectorBlockEntity extends MachineBlockEntity implements MenuProvider, CountedBlock {
     private static final String KEY_NETWORK = "Network";
     private static final String KEY_NETWORK_NAME = "NetworkName";
     private static final String KEY_NETWORK_COLOUR = "NetworkColour";
@@ -78,6 +82,16 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     /** What the network's passes took out of this buffer over the last second. */
     @NotSaved("a reading of the last second: counted again from the first send after a load")
     private final EnergyMeter paid = new EnergyMeter();
+
+    @NotSaved("statistics are never saved")
+    private final Counting<Ledger> counting = Counting.ofBlock();
+    /** Its lines in its network's ledger: what came into it from beside it, and what it paid or gave. */
+    @NotSaved("statistics are never saved")
+    @Nullable Book.Line<Subject.Place> fed;
+    @NotSaved("statistics are never saved")
+    @Nullable Book.Line<Subject.Place> spent;
+    /** The charge as the last change or a load left it: what the next change is measured from. */
+    private long countedEnergy;
 
     /** The range upgrades and the card, which make the reach of the network this injector is on. */
     private final ItemStackHandler linkUpgrades = new ItemStackHandler(2) {
@@ -166,9 +180,10 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         takeAll(linkUpgrades, to);
     }
 
+    /** Nothing of its own to do: the networks it is linked to spend what it holds, whatever redstone says. */
     @Override
-    public @Nullable WorkSound workSound() {
-        return null;
+    public boolean hasWork() {
+        return false;
     }
 
     @Override
@@ -282,6 +297,52 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
         }
     }
 
+    // ------------------------------------------------------------------ statistics
+
+    @Override
+    public Counting<Ledger> counting() {
+        return counting;
+    }
+
+    @Override
+    public TransferKind counts() {
+        return TransferKind.ENERGY;
+    }
+
+    @Override
+    public long held() {
+        return energy.stored();
+    }
+
+    /** What came in and what went out, however it did: the price of a pass and what leaves by a face are both a loss here. */
+    @Override
+    protected void bufferChanged() {
+        long came = energy.stored() - countedEnergy;
+        countedEnergy = energy.stored();
+        if (came == 0) {
+            return;
+        }
+        Ledger own = counting.open(this);
+        if (own != null) {
+            own.book(came > 0 ? Subject.ENERGY_IN : Subject.ENERGY_OUT).add(Math.abs(came));
+            own.holds(held());
+        }
+        if (networkId != null && Counting.anywhere() && level instanceof ServerLevel server) {
+            NetworkLedger network = LinkNetworkManager.get(server.getServer()).ledger(networkId);
+            if (network != null && came > 0) {
+                network.injectorFed(this, came);
+            } else if (network != null) {
+                network.injectorGave(this, -came);
+            }
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        counting.unloaded(this);
+    }
+
     /** All that passes took out of this buffer in the last {@link #USAGE_TICKS} ticks, this one included. */
     public long paidOverTheLastSecond() {
         return level == null ? 0 : paid.sum(level.getGameTime());
@@ -320,6 +381,7 @@ public class EnergyInjectorBlockEntity extends MachineBlockEntity implements Men
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        countedEnergy = energy.stored();
         UUID before = networkId;
         networkId = tag.hasUUID(KEY_NETWORK) ? tag.getUUID(KEY_NETWORK) : null;
         networkName = tag.getString(KEY_NETWORK_NAME);

@@ -22,7 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -345,9 +345,9 @@ public final class Showroom {
 
     // ------------------------------------------------------------------ the build
 
-    /** What a build laid, what of it does not stand and why, and the y of the ground it was laid on. */
+    /** What a build laid, what of it does not stand and why, the y of the ground it was laid on, and the room over that ground. */
     public record Laid(ShowroomStations.Base base, ShowroomStations.Tap tap, List<ShowroomStations.Site> sites,
-                       List<String> missing, int floor) {
+                       List<String> missing, int floor, AABB room) {
     }
 
     /**
@@ -452,7 +452,7 @@ public final class Showroom {
                 tap.standing() ? "standing" : "NOT standing", tapOrigin == null ? "-" : tapOrigin.toShortString(),
                 sites.size() - notBuilt.size(), sites.size(), notBuilt.isEmpty() ? "" : ", NOT standing: " + String.join(", ", notBuilt),
                 floor, changed, (System.nanoTime() - started) / 1_000_000);
-        return new Laid(base, tap, sites, missing, floor);
+        return new Laid(base, tap, sites, missing, floor, room(level, ground, floor));
     }
 
     /** Every two sites that want one column, and every stone of the path that would lie in a site. */
@@ -648,10 +648,15 @@ public final class Showroom {
                 }
             }
         }
-        // What a cleared chest or a broken crop dropped.
-        level.getEntitiesOfClass(ItemEntity.class, new AABB(area.minX(), floor - SOIL, area.minZ(),
-                area.maxX() + 1, level.getMaxBuildHeight(), area.maxZ() + 1)).forEach(Entity::discard);
+        // The animals the world was made with, which stand where a block is to be placed by hand, and
+        // what a cleared chest or a broken crop dropped.
+        level.getEntities((Entity) null, room(level, area, floor), entity -> !(entity instanceof Player)).forEach(Entity::discard);
         return changed;
+    }
+
+    /** Everything over the ground, from the soil up. */
+    private static AABB room(ServerLevel level, Area area, int floor) {
+        return new AABB(area.minX(), floor - SOIL, area.minZ(), area.maxX() + 1, level.getMaxBuildHeight(), area.maxZ() + 1);
     }
 
     /**

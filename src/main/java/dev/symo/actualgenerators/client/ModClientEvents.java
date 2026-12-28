@@ -2,7 +2,9 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
+import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
@@ -19,26 +21,39 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
+import net.neoforged.neoforge.registries.DeferredItem;
 
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class ModClientEvents {
 
     private ModClientEvents() {
+    }
+
+    @SubscribeEvent
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(ModKeys.GEAR);
     }
 
     @SubscribeEvent
@@ -59,7 +74,7 @@ public final class ModClientEvents {
         event.register(ModMenus.CHEMICAL_REACTOR.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.GROWTH_CHAMBER.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.DRILLING_RIG.get(), MultiblockScreen<ChemicalPlantMenu>::new);
-        event.register(ModMenus.PARTICLE_COLLIDER.get(), MultiblockScreen<ChemicalPlantMenu>::new);
+        event.register(ModMenus.PARTICLE_COLLIDER.get(), ParticleColliderScreen::new);
         event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
         event.register(ModMenus.BLOCK_SHIFTER.get(), AreaMachineScreen<BlockShifterMenu>::new);
@@ -79,11 +94,24 @@ public final class ModClientEvents {
         event.register(ModMenus.NETWORK_PICKER.get(), NetworkPickerScreen::new);
         event.register(ModMenus.NETWORK_OVERVIEW.get(), NetworkOverviewScreen::new);
         event.register(ModMenus.PAD_AREA.get(), PadAreaScreen::new);
+        event.register(ModMenus.STATISTICS.get(), StatisticsScreen::new);
     }
 
-    /** Corium's look: its own still and flowing sprites, untinted. The chemicals: water's, tinted. */
+    /** The Arc Suit's lights, on every player and mob that draws its armour. */
+    @SubscribeEvent
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        ArcSuitGlow.addToEveryWearer(event);
+    }
+
+    /** Corium's look: its own still and flowing sprites, untinted. The chemicals: water's, tinted. The Arc Suit: models of its own. */
     @SubscribeEvent
     public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer, ItemStack stack, EquipmentSlot slot, HumanoidModel<?> original) {
+                return stack.getItem() instanceof ArcSuitItem piece ? ArcSuitModel.worn(SuitLook.of(stack), piece.getType()) : original;
+            }
+        }, ModItems.arcSuit().toArray(new DeferredItem<?>[0]));
         event.registerFluidType(new IClientFluidTypeExtensions() {
             private static final ResourceLocation STILL =
                     ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "block/corium_still");
@@ -144,8 +172,16 @@ public final class ModClientEvents {
             // most three stacks looked at for every coupler a frame draws.
             ItemProperties.register(ModItems.FLUX_COUPLER.get(), FluxCouplerItem.SHOWN_CRYSTAL,
                     (stack, level, entity, seed) -> FluxCouplerItem.shownValue(stack));
-            for (var gear : ModItems.gear()) {
-                ItemProperties.register(gear.get(), GearPower.SHOWN_CRYSTAL, (stack, level, entity, seed) -> GearPower.shownValue(stack));
+            for (var tool : ModItems.gear()) {
+                if (!(tool.get() instanceof ArcSuitItem)) {
+                    ItemProperties.register(tool.get(), GearPower.SHOWN_CRYSTAL, (stack, level, entity, seed) -> GearPower.shownValue(stack));
+                }
+            }
+            // A piece without a crystal of its own shows the one in the chestplate of whoever looks at it: the same one
+            // component read a piece a frame. The item in a frame or a recipe is looked at by nobody.
+            for (var piece : ModItems.arcSuit()) {
+                ItemProperties.register(piece.get(), SuitLook.SHOWN, (stack, level, entity, seed) -> SuitLook.of(stack).ordinal());
+                ItemProperties.register(piece.get(), GearPower.SHOWN_CRYSTAL, (stack, level, entity, seed) -> ArcSuitItem.shownCrystal(stack, entity));
             }
         });
     }

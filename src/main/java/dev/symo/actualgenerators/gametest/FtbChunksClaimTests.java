@@ -130,14 +130,14 @@ public final class FtbChunksClaimTests {
             stranger.setPos(beside);
             stranger.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
             ConfigCardItem.applyPad(stranger, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
-            helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 0,
+            helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 0,
                     "the stranger's card set nothing on the pad it named in the owner's claim");
-            helper.assertTrue(!items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 0,
+            helper.assertTrue(!items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keep(PadAction.IN) == 0,
                     "nor on the pad its flood reached there");
 
             ConfigCardItem.applyPad(owner, helper.absolutePos(SOURCE_PAD), Direction.NORTH, true);
-            helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the owner's own card sets up the pad it names");
-            helper.assertTrue(items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keepAmount() == 5,
+            helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the owner's own card sets up the pad it names");
+            helper.assertTrue(items(helper, NEAR_PAD).extractEnabled() && items(helper, NEAR_PAD).keep(PadAction.IN) == 5,
                     "and the one its flood reaches");
         } finally {
             unclaimEverything(helper.getLevel().getServer());

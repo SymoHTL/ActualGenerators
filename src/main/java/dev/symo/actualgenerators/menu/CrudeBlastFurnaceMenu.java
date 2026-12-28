@@ -1,6 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
-import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -28,8 +28,8 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     public static final int DATA_DRAFT_PERMILLE = MULTIBLOCK_DATA_SIZE + 4;
     public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 5;
 
-    /** The flame, right of the arrow in its row; drawn only while the box stands. */
-    public static final MachineLayout.Box FLAME = new MachineLayout.Box("flame", 104, 36, 14, 14);
+    /** The flame, right of the bar in its row; drawn only while the box stands. */
+    public static final MachineLayout.Box FLAME = new MachineLayout.Box("flame", 86, 58, 11, 14);
 
     /** Server side: reads live values straight off the machine. */
     public CrudeBlastFurnaceMenu(int containerId, Inventory playerInventory, CrudeBlastFurnaceBlockEntity machine) {
@@ -50,6 +50,11 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     }
 
     @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.TOO_COLD ? "crude" : super.haltWord(why);
+    }
+
+    @Override
     protected Block machineBlock() {
         return ModBlocks.CRUDE_BLAST_FURNACE.get();
     }
@@ -57,11 +62,6 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     @Override
     protected boolean showsProgress() {
         return true;
-    }
-
-    @Override
-    public boolean hasRamp() {
-        return false;
     }
 
     @Override
@@ -119,16 +119,16 @@ public class CrudeBlastFurnaceMenu extends MultiblockControllerMenu<CrudeBlastFu
     @Override
     public List<Component> readoutLines() {
         MultiblockControllerBlockEntity.Structure structure = structure();
-        if (structure == null) {
-            return unformedLines();
-        }
-        List<Component> lines = new java.util.ArrayList<>();
-        if (lit()) {
-            lines.add(Component.translatable("gui.actualgenerators.blast.fire.lit"));
-        }
-        lines.add(Component.literal(structure.describe()));
-        lines.add(Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch())));
-        return lines;
+        // The flame says whether the fire burns and the status line what it waits for: no line repeats either.
+        return structure == null ? unformedLines() : List.of(sizeLine(structure), batchLine(batch()));
+    }
+
+    /** Right of the flame. */
+    @Override
+    protected MachineLayout.Box timeBox() {
+        MachineLayout.Box box = super.timeBox();
+        int left = FLAME.x() + FLAME.width() + 4;
+        return new MachineLayout.Box(box.name(), left, box.y(), box.x() + box.width() - left, box.height());
     }
 
     @Override

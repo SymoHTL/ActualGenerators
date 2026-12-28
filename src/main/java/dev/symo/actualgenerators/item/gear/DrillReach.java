@@ -27,7 +27,21 @@ import java.util.Set;
  * draws its outline from it, so what is outlined is what goes.
  */
 public final class DrillReach {
+    /** More than the longest vein, so a charge that is good for more is one answer. */
+    private static final long ANY_NUMBER = 4096;
+
     private DrillReach() {
+    }
+
+    /** Everything about the player and the drill that {@link #alongWith} asks: while it is the same, only the world changes the answer. */
+    public record Question(BlockPos hit, Direction face, TuningDrillItem.Mode mode, boolean crouching, boolean free, int grade, Set<GearModule> on,
+                           long pays) {
+    }
+
+    public static Question question(Player player, ItemStack drill, BlockPos hit, Direction face) {
+        long each = GearPower.cost(drill, GearCost.BLOCK);
+        return new Question(hit, face, TuningDrillItem.mode(drill), player.isSecondaryUseActive(), player.hasInfiniteMaterials(), GearPower.grade(drill),
+                GearModules.on(drill), each <= 0 ? ANY_NUMBER : Math.min(ANY_NUMBER, GearPower.energy(drill) / each));
     }
 
     /**
@@ -37,35 +51,46 @@ public final class DrillReach {
      */
     public static List<BlockPos> alongWith(Level level, Player player, ItemStack drill, BlockPos hit, Direction face) {
         TuningDrillItem.Mode mode = TuningDrillItem.mode(drill);
-        BlockState middle = level.getBlockState(hit);
-        if (mode == TuningDrillItem.Mode.SINGLE || player.isSecondaryUseActive() || !comesOut(level, player, drill, hit, middle)) {
+        if (mode == TuningDrillItem.Mode.SINGLE || player.isSecondaryUseActive()) {
             return List.of();
         }
-        List<BlockPos> found = mode == TuningDrillItem.Mode.FACE ? flat(level, player, drill, hit, middle, face)
-                : middle.is(Tags.Blocks.ORES) ? vein(level, player, drill, hit, middle) : List.of();
+        BlockState middle = level.getBlockState(hit);
+        if (!GearPower.canPay(player, drill, cost(level, drill, hit, middle)) || !comesOut(level, player, hit, middle)) {
+            return List.of();
+        }
+        Set<GearModule> on = GearModules.on(drill);
+        List<BlockPos> found = mode == TuningDrillItem.Mode.FACE ? flat(level, player, hit, middle, face, GearStats.faceReach(on))
+                : middle.is(Tags.Blocks.ORES) ? vein(level, player, hit, middle, GearStats.veinBlocks(on) - 1) : List.of();
         return player.hasInfiniteMaterials() ? found : paidFor(level, drill, hit, middle, found);
     }
 
     /** The drill digs it and something drops; in creative nothing has to. */
-    private static boolean comesOut(Level level, Player player, ItemStack drill, BlockPos pos, BlockState state) {
-        return GearPower.canPay(player, drill, cost(level, pos, state)) && TuningDrillItem.digs(state)
+    private static boolean comesOut(Level level, Player player, BlockPos pos, BlockState state) {
+        return TuningDrillItem.digs(state)
                 && (player.hasInfiniteMaterials() || player.hasCorrectToolForDrops(state, level, pos)) && state.getDestroySpeed(level, pos) >= 0;
     }
 
     /** FE this block costs: nothing for one that breaks at a touch. */
-    static int cost(Level level, BlockPos pos, BlockState state) {
-        return state.getDestroySpeed(level, pos) == 0 ? 0 : GearStats.energyPerBlock();
+    static long cost(Level level, ItemStack drill, BlockPos pos, BlockState state) {
+        return cost(level, GearPower.cost(drill, GearCost.BLOCK), pos, state);
     }
 
-    private static List<BlockPos> flat(Level level, Player player, ItemStack drill, BlockPos hit, BlockState middle, Direction face) {
+    private static long cost(Level level, long each, BlockPos pos, BlockState state) {
+        return state.getDestroySpeed(level, pos) == 0 ? 0 : each;
+    }
+
+    private static List<BlockPos> flat(Level level, Player player, BlockPos hit, BlockState middle, Direction face, int reach) {
         float hardest = middle.getDestroySpeed(level, hit) * GearStats.neighbourHardness();
-        List<BlockPos> found = new ArrayList<>(8);
-        int x = face.getAxis() == Direction.Axis.X ? 0 : 1;
-        int y = face.getAxis() == Direction.Axis.Y ? 0 : 1;
-        int z = face.getAxis() == Direction.Axis.Z ? 0 : 1;
+        List<BlockPos> found = new ArrayList<>();
+        int x = face.getAxis() == Direction.Axis.X ? 0 : reach;
+        int y = face.getAxis() == Direction.Axis.Y ? 0 : reach;
+        int z = face.getAxis() == Direction.Axis.Z ? 0 : reach;
         for (BlockPos at : BlockPos.betweenClosed(hit.offset(-x, -y, -z), hit.offset(x, y, z))) {
+            if (!LiveChunks.isThere(level, at)) {
+                continue;
+            }
             BlockState state = level.getBlockState(at);
-            if (!at.equals(hit) && !state.isAir() && !state.hasBlockEntity() && comesOut(level, player, drill, at, state)
+            if (!at.equals(hit) && !state.isAir() && !state.hasBlockEntity() && comesOut(level, player, at, state)
                     && state.getDestroySpeed(level, at) <= hardest) {
                 found.add(at.immutable());
             }
@@ -74,14 +99,13 @@ public final class DrillReach {
         return found;
     }
 
-    private static List<BlockPos> vein(Level level, Player player, ItemStack drill, BlockPos hit, BlockState middle) {
+    private static List<BlockPos> vein(Level level, Player player, BlockPos hit, BlockState middle, int most) {
         Set<TagKey<Block>> metals = metals(middle);
         List<BlockPos> found = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
         ArrayDeque<BlockPos> edge = new ArrayDeque<>();
         seen.add(hit);
         edge.add(hit);
-        int most = GearStats.veinBlocks() - 1;
         while (!edge.isEmpty() && found.size() < most) {
             BlockPos from = edge.poll();
             for (BlockPos at : BlockPos.betweenClosed(from.offset(-1, -1, -1), from.offset(1, 1, 1))) {
@@ -89,7 +113,7 @@ public final class DrillReach {
                     continue;
                 }
                 BlockState state = level.getBlockState(at);
-                if ((state.is(middle.getBlock()) || metals.stream().anyMatch(state::is)) && comesOut(level, player, drill, at, state)) {
+                if ((state.is(middle.getBlock()) || metals.stream().anyMatch(state::is)) && comesOut(level, player, at, state)) {
                     BlockPos kept = at.immutable();
                     seen.add(kept);
                     found.add(kept);
@@ -109,9 +133,10 @@ public final class DrillReach {
     }
 
     private static List<BlockPos> paidFor(Level level, ItemStack drill, BlockPos hit, BlockState middle, List<BlockPos> found) {
-        long left = GearPower.energy(drill) - cost(level, hit, middle);
+        long each = GearPower.cost(drill, GearCost.BLOCK);
+        long left = GearPower.energy(drill) - cost(level, each, hit, middle);
         for (int place = 0; place < found.size(); place++) {
-            left -= cost(level, found.get(place), level.getBlockState(found.get(place)));
+            left -= cost(level, each, found.get(place), level.getBlockState(found.get(place)));
             if (left < 0) {
                 return found.subList(0, place);
             }

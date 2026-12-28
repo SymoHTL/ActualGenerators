@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.StoreMenu;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowBlock;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -28,6 +29,7 @@ import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
+import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.KeepsContents;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
@@ -45,6 +47,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
@@ -54,8 +57,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -525,7 +533,7 @@ public class StoreTests {
                         throw new GameTestAssertException("a click on the Depot opens its window");
                     }
                     DepotBlockEntity depot = rig.depot();
-                    // Named, so that it has no packed form: a mod pack compresses plain dirt.
+                    // Named, so that it has no packed form beside it in the cells: a mod pack compresses plain dirt.
                     ItemStack named = new ItemStack(Items.DIRT, 30);
                     named.set(DataComponents.CUSTOM_NAME, Component.literal("Dirt"));
                     window.setCarried(named);
@@ -611,11 +619,17 @@ public class StoreTests {
                                 }
                             }
                         }
-                        for (int crystals : new int[]{0, 1, 9, 99, 999, 1_372, most * FluxRackBlockEntity.CELLS}) {
-                            charge.setData(first + 4, crystals);
-                            drawn(charge, language, failures, measured);
-                            charge.setData(first + 4, 0);
+                        for (int kind = 0; kind < ModItems.fluxCrystals().size(); kind++) {
+                            for (int crystals : new int[]{0, 1, 9, 99, 999, 1_372, most * FluxRackBlockEntity.CELLS}) {
+                                charge.setData(first + 4 + kind, crystals);
+                                drawn(charge, language, failures, measured);
+                            }
+                            charge.setData(first + 4 + kind, 0);
                         }
+                        player.containerMenu = charge;
+                        WindowAnswer.tell(player, WindowAnswer.CLAIMED);
+                        drawn(charge, language, failures, measured);
+                        player.containerMenu = player.inventoryMenu;
                         for (long figure : figures(Integer.MAX_VALUE)) {
                             wide(layers, first, 2, figure);
                             for (int from = 0; from < fluids.size(); from += 8) {
@@ -649,7 +663,7 @@ public class StoreTests {
     }
 
     /** Every power of ten up to {@code most}, the number under it, and those that round to one digit more. */
-    private static List<Long> figures(long most) {
+    static List<Long> figures(long most) {
         List<Long> figures = new ArrayList<>(List.of(0L, most));
         for (long power = 1; power <= most / 10; power *= 10) {
             for (long figure : new long[]{power, power * 10 - 1, power / 10 * 99 + power / 100 * 96, power / 1_000 * 1_577}) {
@@ -660,7 +674,7 @@ public class StoreTests {
     }
 
     /** Puts a number over the data values it travels in, as the wire does. */
-    private static void wide(MachineMenu<?> menu, int first, int pieces, long value) {
+    static void wide(MachineMenu<?> menu, int first, int pieces, long value) {
         for (int piece = 0; piece < pieces; piece++) {
             menu.setData(first + piece, (int) (value >> 16 * piece & 0xFFFF));
         }
@@ -1078,6 +1092,48 @@ public class StoreTests {
             throw new GameTestAssertException("the block at " + pos + " has no door on that side");
         }
         return handler;
+    }
+
+    /**
+     * What a kind is counted in, and what a hopper gets first, is the item people work with: a mod that packs dirt nine times over
+     * does not make a Crate of dirt one of packed dirt with nothing in it (seen among a pack's mods, 2026-12-28).
+     */
+    @GameTest(template = PLATFORM)
+    public static void aKindIsCountedInTheItemPeopleWorkWith(GameTestHelper helper) {
+        List<List<Item>> chains = List.of(
+                List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL, Items.MYCELIUM, Items.ROOTED_DIRT),
+                List.of(Items.IRON_NUGGET, Items.IRON_INGOT, Items.IRON_BLOCK),
+                List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
+                List.of(Items.GOLD_NUGGET, Items.CLOCK),
+                List.of(Items.STICK, Items.DIAMOND, Items.DIAMOND_BLOCK),
+                List.of(Items.COAL, Items.COAL_BLOCK));
+        List<RecipeHolder<?>> recipes = new ArrayList<>();
+        for (List<Item> chain : chains) {
+            for (int step = 1; step < chain.size(); step++) {
+                Item small = chain.get(step - 1);
+                Item large = chain.get(step);
+                String name = BuiltInRegistries.ITEM.getKey(large).getPath();
+                recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "packs_" + name), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(large), NonNullList.withSize(ItemFamily.TO_ONE, Ingredient.of(small)))));
+                recipes.add(new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "unpacks_" + name), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(small, ItemFamily.TO_ONE), NonNullList.of(Ingredient.EMPTY, Ingredient.of(large)))));
+            }
+        }
+        RecipeManager pack = new RecipeManager(helper.getLevel().registryAccess());
+        pack.replaceRecipes(recipes);
+        Map<Item, ItemFamily> families = ItemFamily.read(pack, helper.getLevel().registryAccess());
+        Map<Item, List<Item>> shown = new LinkedHashMap<>();
+        families.values().stream().distinct().forEach(family -> shown.put(family.forms().get(family.main()).getItem(),
+                family.inOrder().stream().map(ItemStack::getItem).toList()));
+        helper.assertValueEqual(shown, Map.of(
+                Items.DIRT, List.of(Items.DIRT, Items.COARSE_DIRT, Items.PODZOL),
+                Items.MYCELIUM, List.of(Items.MYCELIUM, Items.ROOTED_DIRT),
+                Items.IRON_INGOT, List.of(Items.IRON_INGOT, Items.IRON_BLOCK, Items.IRON_NUGGET),
+                Items.COPPER_INGOT, List.of(Items.COPPER_INGOT, Items.COPPER_BLOCK, Items.CUT_COPPER),
+                Items.CLOCK, List.of(Items.CLOCK, Items.GOLD_NUGGET),
+                Items.DIAMOND, List.of(Items.DIAMOND, Items.DIAMOND_BLOCK, Items.STICK),
+                Items.COAL, List.of(Items.COAL, Items.COAL_BLOCK)), "what each kind is counted in, and its forms as a door shows them");
+        helper.succeed();
     }
 
     /**

@@ -1,6 +1,6 @@
 """Mockup textures for the Growth Chamber, the Drilling Rig and the Particle Collider: their walls loose, formed, as the plate that runs on into the next
-block and with details, the three controllers' fronts, and the Scintillator Crystal. The
-Darmstadtium Ingot is generate_ore_textures.py's, with every other ingot. Run from the repo root:
+block and with details, and the three controllers' fronts. The Darmstadtium Ingot is
+generate_ore_textures.py's, with every other ingot, the Scintillator Crystal generate_holo_icons.py's. Run from the repo root:
 
     python art/mockups/generate_new_machine_textures.py             the textures, after check(), and a sheet to read
     python art/mockups/generate_new_machine_textures.py --selftest  check() seen failing on broken textures
@@ -10,9 +10,11 @@ check() is run before anything is written:
 - every texture is 16x16 and on its own ramps, and every ramp is in art/palette.gpl;
 - only the lattice has holes, its rim has none, and at least a third of its panel is open;
 - the drum, the magnet and the detector close their frame while they are loose;
-- a panel meets the next block: the bands repeat sideways, the cross and the rack both ways, the
-  pipe upwards, and a lid's plate is one colour along all four of its edges, with a strap round
-  its formed texture;
+- a panel meets the next block: the hoop repeats sideways, the cross and the rack both ways, the
+  pipe upwards; the drum's plate is one colour round all four edges and the magnet's above and
+  below its hoop, so no course shows; a lid's plate is one colour along its four edges, too;
+- what ends has a rim: the formed drum, magnet and lids differ from their plate all round, are
+  their plate inside it, and the rim repeats every half block, the step ShellFace runs it on by;
 - a detail tile is its panel outside the middle ten pixels, shows something, and no two are alike;
 - the tube's straight reads the same from both of its long sides and the bend's two ends are the
   straight's end, so the beam has no step however the pieces are turned;
@@ -28,17 +30,16 @@ from pathlib import Path
 
 from PIL import Image
 
-from generate_ebf_textures import check_item_alpha, check_on_ramps, check_opaque, check_size
+from generate_ebf_textures import check_on_ramps, check_opaque, check_size
 from generate_new_machine_candidates import (BLUE, KEY, RAMPS, autoclave_front, collider_front, cryostat, detector, drill_front,
                                              drill_pipe, flanged, lid, red_lattice)
 from generate_blast_furnace_textures import STEEL
-from generate_item_mockups import CASING, COPPER, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID, Canvas
+from generate_item_mockups import CASING, COPPER, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID
 from generate_ore_textures import palette
 from generate_refinery_reactor_candidates import GLASS
 
 ROOT = Path(__file__).resolve().parents[2]
 BLOCKS = ROOT / "src/main/resources/assets/actualgenerators/textures/block"
-ITEMS = ROOT / "src/main/resources/assets/actualgenerators/textures/item"
 SHEET = ROOT / "art/mockups/candidates/new_machine_textures.png"
 SIZE = 16
 CLEAR = (0, 0, 0, 0)
@@ -62,15 +63,16 @@ def ringed(tile, colour):
     return out
 
 
-def strapped(tile, light, dark):
-    """The end of a wall of bands: a strap down either side, lit from the left. It stops short of
-    the corners, which the model also draws along a top edge whose neighbours go on."""
+def ended(tile, light, dark, rim):
+    """The end of a wall: a strap down either side, lit from the left, and over them the rows of
+    `rim`, eight pixels that repeat, along the top and the foot."""
     out = tile.copy()
-    for y in range(2, SIZE - 2):
-        dot(out, 0, y, light)
-        dot(out, 1, y, dark)
-        dot(out, SIZE - 2, y, light)
-        dot(out, SIZE - 1, y, dark)
+    for y in range(SIZE):
+        for x, colour in ((0, light), (1, dark), (SIZE - 2, light), (SIZE - 1, dark)):
+            dot(out, x, y, colour)
+    for y, row in rim.items():
+        for x in range(SIZE):
+            dot(out, x, y, KEY[row[x % len(row)]])
     return out
 
 
@@ -96,13 +98,26 @@ def detail(base, ox, oy, rows):
 
 # ---------------------------------------------------------------- the vessel
 
+FLANGE = {0: "eeeeeeee", 1: "dddbaddd", 14: "dddbaddd", 15: "aaaaaaaa"}
+
+
 def drum():
-    return rgba(flanged())
+    """The loose block: a length of the vessel between its two flanges."""
+    return ringed(rgba(flanged()), STEEL[0])
+
+
+def plate(bolts=True):
+    """The vessel's side: one steel plate, with the bolts of its lid. A detail stands in their place."""
+    out = Image.new("RGBA", (SIZE, SIZE), STEEL[1] + (255,))
+    for x, y in ((3, 3), (11, 11)) if bolts else ():
+        for dx, dy, shade in ((0, 0, 3), (1, 0, 2), (0, 1, 0), (1, 1, 0)):
+            dot(out, x + dx, y + dy, STEEL[shade])
+    return out
 
 
 def drum_details():
     """A pressure gauge, a valve wheel, a patch riveted over the plate, a pilot light."""
-    base = drum()
+    base = plate(False)
     return [
         detail(base, 5, 7, (".aeea.",
                             "eYYYYd",
@@ -211,13 +226,26 @@ def pipe_end():
 
 # ---------------------------------------------------------------- the ring
 
+BAND = {0: "YYYYYYYY", 1: "vvvvvvvv", 14: "YYYYYYYY", 15: "vvvvvvvv"}
+
+
 def tank():
-    return rgba(cryostat())
+    """The loose block: the cryostat between its two silver bands."""
+    return ringed(rgba(cryostat()), BLUE[0])
+
+
+def hooped():
+    """The cryostat's side as the ring runs on: its blue, and one silver hoop round the middle."""
+    out = Image.new("RGBA", (SIZE, SIZE), BLUE[2] + (255,))
+    for y, colour in ((6, SILVER[3]), (7, SILVER[2]), (8, SILVER[0]), (9, BLUE[1])):
+        for x in range(SIZE):
+            dot(out, x, y, colour)
+    return out
 
 
 def tank_details():
     """A cable port, a relief valve, frost on the cold side."""
-    base = tank()
+    base = hooped()
     frost = base.copy()
     for x, y in ((3, 11), (4, 11), (5, 11), (6, 11), (8, 11), (9, 11), (10, 11), (12, 11), (4, 12), (5, 12), (9, 12), (10, 12), (5, 10), (10, 10)):
         dot(frost, x, y, BLUE[4])
@@ -347,36 +375,6 @@ def on_wall(drawn, wall, lit):
     return out
 
 
-# ---------------------------------------------------------------- the crystal
-
-def scintillator():
-    """A square bar of lead tungstate standing aslant, clear as glass, a spark of what went through it."""
-    c = Canvas()
-    rows = (
-        "................",
-        "..........bb....",
-        ".........bNNb...",
-        "........bNOOMb..",
-        ".......bNOONMb..",
-        "......bNOONMLb..",
-        ".....bNOJNMLb...",
-        "....bNOJJILb....",
-        "...bNOONJLb.....",
-        "..bNOONMLb......",
-        "..bOONMLb.......",
-        "..bMNMLb........",
-        "...bLLb.........",
-        "....bb..........",
-        "................",
-        "................",
-    )
-    for y, row in enumerate(rows):
-        assert len(row) == SIZE, f"row {y} of the crystal is {len(row)} wide"
-        for x, char in enumerate(row):
-            if char != ".":
-                c.dot(x, y, FLUX[0] if char == "b" else KEY[char])
-    return rgba(c.img)
-
 
 # ---------------------------------------------------------------- the list, and its checks
 
@@ -400,10 +398,10 @@ def everything():
     def block(name, image, ramps):
         out[name] = (BLOCKS, image, ramps)
 
-    drum_loose, drum_formed = ringed(drum(), STEEL[0]), strapped(drum(), STEEL[3], STEEL[0])
+    drum_loose, drum_formed = drum(), ended(plate(), STEEL[3], STEEL[0], FLANGE)
     block("pressure_casing", drum_loose, DRUM)
     block("pressure_casing_formed", drum_formed, DRUM)
-    block("pressure_casing_panel", drum(), DRUM)
+    block("pressure_casing_panel", plate(), DRUM)
     block("pressure_casing_top", ringed(rgba(lid(STEEL)), STEEL[0]), DRUM)
     block("pressure_casing_top_formed", lipped(rgba(lid(STEEL)), STEEL[3], STEEL[0]), DRUM)
     block("pressure_casing_top_panel", rgba(lid(STEEL)), DRUM)
@@ -414,9 +412,9 @@ def everything():
     block("drill_pipe_formed", pipe(), PIPE)
     block("drill_pipe_top", ringed(pipe_end(), CASING[1]), PIPE)
     block("drill_pipe_top_formed", pipe_end(), PIPE)
-    block("beam_magnet", ringed(tank(), BLUE[0]), TANK)
-    block("beam_magnet_formed", strapped(tank(), SILVER[3], SILVER[0]), TANK)
-    block("beam_magnet_panel", tank(), TANK)
+    block("beam_magnet", tank(), TANK)
+    block("beam_magnet_formed", ended(hooped(), SILVER[3], SILVER[0], BAND), TANK)
+    block("beam_magnet_panel", hooped(), TANK)
     block("beam_magnet_top", ringed(rgba(lid(BLUE)), BLUE[0]), TANK)
     block("beam_magnet_top_formed", lipped(rgba(lid(BLUE)), SILVER[3], SILVER[0]), TANK)
     block("beam_magnet_top_panel", rgba(lid(BLUE)), TANK)
@@ -437,13 +435,11 @@ def everything():
                                        ("particle_collider", collider_front(), extreme, extreme_formed)):
         block(f"{name}_front", on_wall(rgba(drawn), loose, False), FRONT)
         block(f"{name}_front_formed", on_wall(rgba(drawn), formed, True), FRONT)
-    out["scintillator_crystal"] = (ITEMS, scintillator(), (FLUX, GOLD))
     return out
 
 
 HOLED = ("derrick_frame",)
 CLOSED = {"pressure_casing": STEEL, "beam_magnet": BLUE, "detector": STEEL, "drill_pipe": CASING}
-SIDEWAYS = ("pressure_casing_panel", "beam_magnet_panel", "detector_panel", "derrick_frame_panel")
 FRONTS = {"growth_chamber": "pressure_casing", "drilling_rig": "extreme_temperature_casing", "particle_collider": "extreme_temperature_casing"}
 
 
@@ -462,9 +458,14 @@ def details_of(textures):
 
 
 def check_meets(textures):
-    """A panel's edge is what the next block's edge runs on from: the bands and the rack repeat, the
-    cross reaches the corner it leaves by at the corner it comes in."""
-    for name in ("pressure_casing_panel", "beam_magnet_panel", "detector_panel"):
+    """A panel's edge is what the next block's edge runs on from: the plate is one colour there, the
+    hoop and the rack repeat, the cross reaches the corner it leaves by at the corner it comes in."""
+    for name, sides in (("pressure_casing_panel", True), ("beam_magnet_panel", False)):
+        image = textures[name][1]
+        for x, y in pixels():
+            if y not in INNER or sides and x not in INNER:
+                assert image.getpixel((x, y)) == image.getpixel((0, 0)), f"{name} draws a line at every block's edge, at {x},{y}"
+    for name in ("beam_magnet_panel", "detector_panel"):
         image = textures[name][1]
         for x, y in pixels():
             assert image.getpixel((x, y)) == image.getpixel(((x + 8) % SIZE, y)), f"{name} does not repeat sideways at {x},{y}"
@@ -492,6 +493,25 @@ def check_lids(textures):
         assert not inner, f"{name}_formed is not its plate at {inner[0]}"
 
 
+def check_ends(textures):
+    """Where a wall ends it has its rim, and nothing of the rim stands inside it."""
+    for name in ("pressure_casing", "beam_magnet"):
+        plain, end = textures[f"{name}_panel"][1], textures[f"{name}_formed"][1]
+        for x, y in pixels():
+            here = end.getpixel((x, y))
+            if 2 <= x <= SIZE - 3 and 2 <= y <= SIZE - 3:
+                assert here == plain.getpixel((x, y)), f"{name}_formed is not its plate at {x},{y}"
+            elif y in (0, SIZE - 1):
+                assert here != plain.getpixel((x, y)), f"{name}_formed has no rim at {x},{y}"
+            elif x in (0, SIZE - 1) and y in INNER:
+                # The strap crosses the hoop, whose light row is the strap's own silver: one line, and not the plate's.
+                assert here == end.getpixel((x, 3)) != plain.getpixel((x, 3)), f"{name}_formed has no strap at {x},{y}"
+        for n in range(2, SIZE // 2 - 2):
+            for m in (0, 1, SIZE - 2, SIZE - 1):
+                assert end.getpixel((n, m)) == end.getpixel((n + 8, m)) and end.getpixel((m, n)) == end.getpixel((m, n + 8)), \
+                    f"{name}_formed: its rim does not come again half a block on, at {n}"
+
+
 def check_tube(textures):
     straight, bend = textures["beam_tube_formed"][1], textures["beam_tube_bend"][1]
     for x, y in pixels():
@@ -506,15 +526,13 @@ def check_tube(textures):
 def check(textures=None, colours=None):
     textures = textures or everything()
     colours = colours or palette()
-    for name, (directory, image, ramps) in textures.items():
+    for name, (_, image, ramps) in textures.items():
         check_size(name, image)
         check_on_ramps(name, image, ramps)
         for ramp in ramps:
             missing = [colour for colour in ramp if colour not in colours]
             assert not missing, f"{name}: a ramp with {missing[0]} is not in art/palette.gpl"
-        if directory == ITEMS:
-            check_item_alpha(name, image)
-        elif not name.startswith(HOLED):
+        if not name.startswith(HOLED):
             check_opaque(name, image)
     for name in ("derrick_frame", "derrick_frame_formed"):
         image = textures[name][1]
@@ -530,6 +548,7 @@ def check(textures=None, colours=None):
         assert not stray, f"{name} does not close its frame at {stray[0]}"
     check_meets(textures)
     check_lids(textures)
+    check_ends(textures)
     for panel, names in details_of(textures).items():
         plain = textures[panel][1]
         seen = []
@@ -574,7 +593,13 @@ def selftest():
         ("a hole in the derrick's leg", broken("derrick_frame_formed", spot(0, 9, CLEAR)), "a hole in a leg"),
         ("the lattice filled in", broken("derrick_frame_panel", lambda image: Image.new("RGBA", (SIZE, SIZE), HEAT[2] + (255,))), "is no lattice"),
         ("the loose drum without its line", broken("pressure_casing", spot(0, 8, SILVER[4])), "does not close its frame"),
-        ("a bolt more on one side of the flange", broken("pressure_casing_panel", spot(1, 2, STEEL[4])), "does not repeat sideways"),
+        ("a flange across every course of the drum", broken("pressure_casing_panel", lambda image: rgba(flanged())), "draws a line at every block's edge"),
+        ("a band along every block of the magnet", broken("beam_magnet_panel", spot(9, 15, SILVER[3])), "draws a line at every block's edge"),
+        ("a hoop with a gap", broken("beam_magnet_panel", spot(4, 7, BLUE[2])), "does not repeat sideways"),
+        ("the drum's end without its flange", broken("pressure_casing_formed", lambda image: plate()), "has no rim"),
+        ("the magnet's end without its strap", broken("beam_magnet_formed", spot(0, 8, SILVER[0])), "has no strap"),
+        ("a flange with one bolt more", broken("pressure_casing_formed", spot(3, 1, STEEL[4])), "does not come again half a block on"),
+        ("the magnet's end with another middle", broken("beam_magnet_formed", spot(8, 3, SILVER[4])), "is not its plate"),
         ("a pixel out of the cross", broken("derrick_frame_panel", spot(3, 3, CLEAR)), "the cross is broken"),
         ("a detail over the rim", broken("pressure_casing_panel_1", spot(1, 8, STEEL[4])), "is not pressure_casing_panel at"),
         ("a detail that shows nothing", broken("detector_panel_4", lambda image: rack()), "shows nothing"),
@@ -582,7 +607,6 @@ def selftest():
         ("the beam a pixel off in the straight", broken("beam_tube_formed", spot(8, 6, GLASS[1])), "not its own mirror image"),
         ("the bend's beam a pixel out at its end", broken("beam_tube_bend", spot(0, 6, GLASS[1])), "left end is not the straight's"),
         ("a front over the wall's rim", broken("drilling_rig_front_formed", spot(1, 1, STEEL[4])), "rim is not extreme_temperature_casing_formed's"),
-        ("the crystal at half alpha", broken("scintillator_crystal", spot(8, 6, FLUX[3] + (128,))), "half-clear"),
         ("the drum's lid with a bolt on its edge", broken("pressure_casing_top_panel", spot(0, 8, STEEL[4])), "does not run on into the next lid"),
         ("the magnet's lid without its strap", broken("beam_magnet_top_formed", lambda image: rgba(lid(BLUE))), "has no strap"),
         ("the strapped lid with another middle", broken("beam_magnet_top_formed", spot(8, 8, SILVER[4])), "is not its plate"),

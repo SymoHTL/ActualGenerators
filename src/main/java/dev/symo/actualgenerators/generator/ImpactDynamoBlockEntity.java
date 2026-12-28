@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.RelativeSide;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
@@ -260,8 +261,8 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
-        lastImpactEnergy = tag.getInt(KEY_LAST_ENERGY);
-        lastFallDistance = tag.getInt(KEY_LAST_DISTANCE);
-        warmTicks = tag.getInt(KEY_WARM_TICKS);
+        lastImpactEnergy = SavedCount.of(tag, KEY_LAST_ENERGY);
+        lastFallDistance = SavedCount.of(tag, KEY_LAST_DISTANCE);
+        warmTicks = SavedCount.of(tag, KEY_WARM_TICKS);
     }
 }

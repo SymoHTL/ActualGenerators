@@ -88,8 +88,8 @@ public class ResonanceCrusherMenu extends InOutMachineMenu<ResonanceCrusherBlock
     }
 
     /** Amber while it is learning a material, green once it knows it. */
-    private static final int CALIBRATING_COLOUR = 0x9A5B0F;
-    private static final int TUNED_COLOUR = 0x2E6B4A;
+    private static final int CALIBRATING_COLOUR = WindowColours.rgb(WindowColours.WAITS);
+    private static final int TUNED_COLOUR = WindowColours.rgb(WindowColours.GOOD);
 
     /**
      * The crusher's lines sit under the slots rather than beside them: its middle is full of

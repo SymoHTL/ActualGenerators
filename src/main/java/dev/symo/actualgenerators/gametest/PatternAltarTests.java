@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PatternParts;
 import dev.symo.actualgenerators.logistics.WholePush;
@@ -110,7 +111,7 @@ public final class PatternAltarTests {
         for (int keep = 0; keep < wanted.size(); keep++) {
             clear(helper);
             for (BlockPos pos : all()) {
-                LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setKeep(keep);
+                LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, keep);
             }
             helper.assertTrue(push(door, chests), "nine chests go into the altar, Keep " + keep + ": " + blocks(helper));
             helper.assertValueEqual(stacks(helper), wanted.get(keep), "the stacks with Keep " + keep + ": " + blocks(helper));
@@ -119,7 +120,7 @@ public final class PatternAltarTests {
         clear(helper);
         for (BlockPos pos : all()) {
             PadFace pad = LogicPadTests.face(helper, pos.south(), Direction.NORTH);
-            pad.link(CHANNEL, TransferKind.ITEM).setKeep(0);
+            pad.link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, 0);
             pad.filterHandler().setStackInSlot(PadFace.filterSlot(CHANNEL, TransferKind.ITEM), StoreRigs.filter(
                     FilterContents.Entry.ofItem(new ItemStack(Items.CHEST)).withTerms(FilterTerms.NONE.withKeep(1))));
         }
@@ -143,7 +144,7 @@ public final class PatternAltarTests {
                 }
             }
             door = door == null ? link(helper, pads, TransferKind.FLUID) : door;
-            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.FLUID).setKeep(keep));
+            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.FLUID).setKeep(PadAction.IN, keep));
             helper.assertTrue(pushFluids(door, List.of(new FluidStack(Fluids.WATER, 4_000))), "four buckets go in, Keep " + keep);
             helper.assertValueEqual(basins.stream().map(basin -> basin.amountOf(Fluids.WATER)).filter(amount -> amount > 0).toList(),
                     keep == 0 ? List.of(4_000) : List.of(1_000, 1_000, 1_000, 1_000), "what runs into the basins, Keep " + keep);
@@ -186,7 +187,7 @@ public final class PatternAltarTests {
         }
         PadFace door = link(helper, pads, TransferKind.ITEM);
         for (int keep : new int[] {4, 0}) {
-            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setKeep(keep));
+            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, keep));
             for (List<ItemStack> pattern : List.of(List.of(new ItemStack(Items.DIAMOND, 10), new ItemStack(Items.IRON_BLOCK)),
                     List.of(new ItemStack(Items.DIAMOND, 6), new ItemStack(Items.IRON_BLOCK)), List.of(new ItemStack(Items.DIAMOND, 16)))) {
                 if (keep == 0 && pattern.getFirst().getCount() == 6) {
@@ -217,7 +218,7 @@ public final class PatternAltarTests {
         }
         PadFace door = link(helper, pads, TransferKind.ITEM);
         for (int keep : new int[] {0, 8, 4}) {
-            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setKeep(keep));
+            pads.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, keep));
             helper.assertTrue(push(door, List.of(new ItemStack(Items.DIAMOND, 8))), "eight diamonds go in, Keep " + keep);
             List<Long> lies = two.stream().map(pos -> slotsAt(helper, pos).total()).sorted().toList();
             helper.assertValueEqual(lies, keep == 4 ? List.of(4L, 4L) : List.of(0L, 8L), "how many lie in the two machines, Keep " + keep);
@@ -274,7 +275,7 @@ public final class PatternAltarTests {
         core.link(CHANNEL, TransferKind.ITEM).setRole(false, false);
         onAChannel(helper, door, core, CHANNEL + 1);
         core.link(CHANNEL + 1, TransferKind.ITEM).setPriority(0);
-        core.link(CHANNEL + 1, TransferKind.ITEM).setKeep(1);
+        core.link(CHANNEL + 1, TransferKind.ITEM).setKeep(PadAction.IN, 1);
         helper.assertTrue(push(door, RECIPE), "the pattern goes into the core and what stands round it: " + blocks(helper));
         assertLaid(helper);
         helper.assertTrue(!push(door, RECIPE), "there is no room for the same again: " + blocks(helper));
@@ -385,7 +386,7 @@ public final class PatternAltarTests {
             }
             for (int keep = 0; keep <= 1; keep++) {
                 for (BlockPos pos : all()) {
-                    LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setKeep(keep);
+                    LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, keep);
                 }
                 helper.assertTrue(!push(door, RECIPE), "the pattern waits for the machine that takes it whole, on channel "
                         + channel + ", Keep " + keep + ": " + blocks(helper));
@@ -417,7 +418,7 @@ public final class PatternAltarTests {
             pads.add(padOn(helper, pos));
         }
         PadFace door = link(helper, pads, TransferKind.FLUID);
-        pads.forEach(pad -> pad.link(CHANNEL, TransferKind.FLUID).setKeep(4_000));
+        pads.forEach(pad -> pad.link(CHANNEL, TransferKind.FLUID).setKeep(PadAction.IN, 4_000));
         helper.assertTrue(!pushFluids(door, twoFluids), "two hatches of ours are two machines");
         for (PadFace pad : pads) {
             helper.assertTrue(pad.targetFluids() != null && pad.targetFluids().getFluidInTank(0).isEmpty(), "and neither got anything");
@@ -436,7 +437,7 @@ public final class PatternAltarTests {
         List<ForeignInventories.Tanks> tanks = new ArrayList<>();
         for (BlockPos pos : theirs) {
             tanks.add(ForeignInventories.install(helper, pos, new ForeignInventories.Tanks(8_000, FluidStack.EMPTY)));
-            LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.FLUID).setKeep(4_000);
+            LogicPadTests.face(helper, pos.south(), Direction.NORTH).link(CHANNEL, TransferKind.FLUID).setKeep(PadAction.IN, 4_000);
         }
         helper.assertTrue(pushFluids(door, twoFluids), "two tanks nobody knows take a fluid each");
         for (Fluid fluid : List.of(Fluids.WATER, Fluids.LAVA)) {
@@ -464,7 +465,7 @@ public final class PatternAltarTests {
                 LogicPadTests.manager(helper).join(pad, door.networkId());
                 onAChannel(helper, door, pad, CHANNEL + places.indexOf(place));
                 pad.link(CHANNEL + places.indexOf(place), TransferKind.ITEM).setPriority(pos.equals(place.getFirst()) ? 0 : -1);
-                pad.link(CHANNEL + places.indexOf(place), TransferKind.ITEM).setKeep(1);
+                pad.link(CHANNEL + places.indexOf(place), TransferKind.ITEM).setKeep(PadAction.IN, 1);
             }
         }
         List<ItemStack> recipe = List.of(new ItemStack(Items.CHEST), new ItemStack(Items.FURNACE, 3), new ItemStack(Items.DIAMOND));
@@ -529,7 +530,7 @@ public final class PatternAltarTests {
         pads.forEach(pad -> pad.link(CHANNEL, TransferKind.ITEM).setRole(false, false));
         for (PadFace pad : onTheChest) {
             pad.link(CHANNEL, TransferKind.ITEM).setRole(true, false);
-            pad.link(CHANNEL, TransferKind.ITEM).setKeep(1);
+            pad.link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, 1);
         }
         helper.assertTrue(!push(door, List.of(new ItemStack(Items.DIAMOND, 2))), "two pads on one chest that is to hold one take one");
         helper.assertTrue(push(door, List.of(new ItemStack(Items.DIAMOND))), "and one goes");
@@ -547,7 +548,7 @@ public final class PatternAltarTests {
         }
         PadFace door = link(helper, pads, TransferKind.ITEM);
         for (PadFace pad : pads) {
-            pad.link(CHANNEL, TransferKind.ITEM).setKeep(keep);
+            pad.link(CHANNEL, TransferKind.ITEM).setKeep(PadAction.IN, keep);
             pad.link(CHANNEL, TransferKind.ITEM).setPriority(pad == pads.getLast() ? core : core - 1);
         }
         return door;
@@ -592,7 +593,6 @@ public final class PatternAltarTests {
         manager.joinInjector(LogicPadTests.injectorAt(helper, INJECTOR), network);
         for (TransferKind kind : kinds) {
             receivers.forEach(receiver -> receiver.link(CHANNEL, kind).setRole(true, false));
-            manager.setChannelKind(network, CHANNEL, kind, true);
             door.link(CHANNEL, kind).setRole(false, false);
             door.link(CHANNEL, kind).setPush(true);
         }
@@ -605,7 +605,6 @@ public final class PatternAltarTests {
     }
 
     private static void onAChannel(GameTestHelper helper, PadFace door, PadFace pad, int channel, TransferKind kind) {
-        LogicPadTests.manager(helper).setChannelKind(door.networkId(), channel, kind, true);
         door.link(channel, kind).setRole(false, false);
         door.link(channel, kind).setPush(true);
         pad.link(channel, kind).setRole(true, false);

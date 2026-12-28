@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.ChatFormatting;
@@ -40,7 +41,9 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     public static final int DATA_PLAN_UP = BASE_DATA_SIZE + 8;
     public static final int DATA_PLAN_BLOCKED = BASE_DATA_SIZE + 9;
     /** Where a controller's own data starts: after the three sizes (a constant, so it can label a switch case). */
-    public static final int MULTIBLOCK_DATA_SIZE = BASE_DATA_SIZE + 10;
+    /** Ticks what runs still takes at the speed it has, in two halves; nought where nobody can say. */
+    public static final int DATA_TICKS_LEFT = BASE_DATA_SIZE + 10;
+    public static final int MULTIBLOCK_DATA_SIZE = BASE_DATA_SIZE + 12;
 
     /** A stepper click is {@code BUTTON_PREVIEW_START + extent.ordinal() * PREVIEW_SPAN + step + PREVIEW_HALF}. */
     public static final int BUTTON_PREVIEW_START = 300;
@@ -62,13 +65,11 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
      * their usual spots under them. Not part of {@link #extraChrome()}: it is a popover and owns
      * the window while it is up.
      */
-    public static final MachineLayout.Box REBUILD_PANEL = new MachineLayout.Box("rebuild panel", 4, 36, 168, 62);
-    public static final MachineLayout.Box REBUILD_LINE = new MachineLayout.Box("rebuild line", 8, 40, 160, 10);
-    public static final MachineLayout.Box REBUILD_PLAN = new MachineLayout.Box("rebuild plan", 8, 50, 160, 10);
-    public static final MachineLayout.Box REBUILD_BUTTON = new MachineLayout.Box("rebuild", 8, 61, 78, 13);
-    public static final MachineLayout.Box CANCEL_BUTTON = new MachineLayout.Box("cancel", 90, 61, 78, 13);
-    /** Where a stepper's two arrows begin, from its left edge: its number ends before them. */
-    public static final int STEPPER_ARROWS = 25;
+    public static final MachineLayout.Box REBUILD_PANEL = MachineLayout.CONTENT;
+    public static final MachineLayout.Box REBUILD_LINE = new MachineLayout.Box("rebuild line", 10, 27, 156, 10);
+    public static final MachineLayout.Box REBUILD_PLAN = new MachineLayout.Box("rebuild plan", 10, 39, 156, 10);
+    public static final MachineLayout.Box REBUILD_BUTTON = new MachineLayout.Box("rebuild", 10, 55, 77, 15);
+    public static final MachineLayout.Box CANCEL_BUTTON = new MachineLayout.Box("cancel", 89, 55, 77, 15);
     /**
      * Where a particular controller's own buttons start.
      *
@@ -101,6 +102,14 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
 
     /** No side panel: the controller's own faces move nothing, the hatches in the shell do, each from its own window. */
     @Override
+    protected String haltWord(Halt why) {
+        return switch (why) {
+            case NO_INPUT, NO_ROOM -> "hatch";
+            default -> super.haltWord(why);
+        };
+    }
+
+    @Override
     public boolean hasSideConfig() {
         return false;
     }
@@ -131,10 +140,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return min == max ? Numbers.grouped(min) : Numbers.grouped(min) + "-" + Numbers.grouped(max);
     }
 
-    /**
-     * No arrow before the structure stands: nothing can be in progress, and those twenty-four
-     * pixels are the middle readout line's while it is not there.
-     */
+    /** No bar before the structure stands: nothing can be in progress. */
     @Override
     public boolean hasProgressArrow() {
         return formed() && showsProgress();
@@ -143,6 +149,65 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     @Override
     public boolean arrowOpensRecipes() {
         return true;
+    }
+
+    @Override
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.PROGRESS_UNDER_THE_LINES;
+    }
+
+    /** Beside the bar: how long the running operation still takes, or what else {@link #besideTheBar} says. */
+    protected MachineLayout.Box timeBox() {
+        MachineLayout.Box bar = progressBox();
+        MachineLayout.Box line = readoutBox(0);
+        int left = bar.x() + bar.width() + 4;
+        return new MachineLayout.Box("time left", left, bar.y() + 2, line.x() + line.width() - left, MachineLayout.LINE_HEIGHT);
+    }
+
+    @Override
+    public List<TextLine> textLines() {
+        List<TextLine> lines = super.textLines();
+        Component beside = hasProgressArrow() ? besideTheBar() : null;
+        if (beside != null) {
+            lines.add(new TextLine(timeBox(), beside, true));
+        }
+        return lines;
+    }
+
+    /** The figure beside the bar, or null for none. */
+    protected @Nullable Component besideTheBar() {
+        int ticks = ticksLeft();
+        return ticks > 0 ? timeLeft(ticks) : null;
+    }
+
+    protected final int ticksLeft() {
+        return wide(DATA_TICKS_LEFT);
+    }
+
+    private static final int TICKS_A_SECOND = 20;
+    private static final int SECONDS_A_MINUTE = 60;
+
+    /** In seconds up to two minutes, in minutes past that; a part of one counts whole, so a short operation reads the same all through. */
+    private static Component timeLeft(int ticks) {
+        int seconds = Math.ceilDiv(ticks, TICKS_A_SECOND);
+        boolean minutes = seconds > 2 * SECONDS_A_MINUTE;
+        return Component.translatable(minutes ? "gui.actualgenerators.time_left.minutes" : "gui.actualgenerators.time_left.seconds",
+                        Numbers.grouped(minutes ? Math.ceilDiv(seconds, SECONDS_A_MINUTE) : seconds))
+                .withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.TEXT_MUTED)));
+    }
+
+    /** The first line of every multiblock that stands. */
+    protected static Component sizeLine(MultiblockControllerBlockEntity.Structure structure) {
+        return Component.translatable("gui.actualgenerators.multiblock.standing", structure.describe());
+    }
+
+    /** What a generator makes, nought while it makes nothing. */
+    protected final Component outputLine() {
+        return Component.translatable("gui.actualgenerators.output", TextWidth.number(Math.max(0, energyRate())));
+    }
+
+    protected static Component batchLine(int batch) {
+        return Component.translatable("gui.actualgenerators.multiblock.batch", Numbers.grouped(batch));
     }
 
     /** Whether this controller has work to show at all; the arrow is drawn once it is formed. */
@@ -275,17 +340,17 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
                                                         int down, int up) {
         List<PadWindowText.Line> lines = new java.util.ArrayList<>();
         lines.add(PadWindowText.line(PadWindowText.part(REBUILD_LINE, "text", 0, 1, REBUILD_LINE.width(), 8),
-                PadWindowText.Tone.LIGHT,
+                PadWindowText.Tone.TEXT,
                 Component.translatable("gui.actualgenerators.multiblock.rebuild.ask", standing, target)));
         MachineLayout.Box plan = PadWindowText.part(REBUILD_PLAN, "text", 0, 1, REBUILD_PLAN.width(), 8);
         if (blocked > 0) {
-            lines.add(PadWindowText.line(plan, PadWindowText.Tone.ALERT,
+            lines.add(PadWindowText.line(plan, PadWindowText.Tone.BAD,
                     Component.translatable("gui.actualgenerators.multiblock.rebuild.blocked", Numbers.grouped(blocked))));
         } else if (wanted) {
-            lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
+            lines.add(PadWindowText.line(plan, PadWindowText.Tone.TEXT,
                     Component.translatable("gui.actualgenerators.multiblock.rebuild.plan", Numbers.grouped(down), Numbers.grouped(up))));
         } else {
-            lines.add(PadWindowText.line(plan, PadWindowText.Tone.INK,
+            lines.add(PadWindowText.line(plan, PadWindowText.Tone.TEXT,
                     Component.translatable("gui.actualgenerators.multiblock.rebuild.same")));
         }
         if (wanted && blocked == 0 && down + up > 0) {
@@ -307,18 +372,19 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
     }
 
     /** What a stepper is called: its extent's initial, or S for the one number that is the shape. */
-    public String stepperLetter(Extent extent) {
-        return sliders().length == 1 ? "S" : extent.name().substring(0, 1);
+    public String stepperName(Extent extent) {
+        return "gui.actualgenerators.multiblock."
+                + (sliders().length == 1 && extent == Extent.WIDTH ? "size" : extent.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     /** A stepper's letter and its number, between the box's edge and its arrows. */
     public List<PadWindowText.Line> stepperLines(Extent extent) {
-        MachineLayout.Box box = stepperBox(extent);
+        MachineLayout.Box words = MachineLayout.stepWords(stepperBox(extent));
         return List.of(
-                PadWindowText.line(PadWindowText.part(box, "letter", 4, 5, 7, 8), PadWindowText.Tone.INK,
-                        Component.literal(stepperLetter(extent))),
-                PadWindowText.line(PadWindowText.part(box, "number", 12, 5, STEPPER_ARROWS - 12, 8), PadWindowText.Tone.LIGHT,
-                        Component.literal(Numbers.grouped(previewSize(extent)))));
+                PadWindowText.line(PadWindowText.part(words, "letter", 0, 0, 6, 8), PadWindowText.Tone.MUTED,
+                        Component.translatable(stepperName(extent) + ".letter")),
+                PadWindowText.aligned(PadWindowText.part(words, "number", 6, 0, words.width() - 6, 8), PadWindowText.Align.RIGHT, 0,
+                        PadWindowText.Tone.PLAIN, Component.literal(Numbers.grouped(previewSize(extent)))));
     }
 
     @Override
@@ -446,6 +512,12 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         }
         if (index == DATA_PLAN_BLOCKED) {
             return machine.planBlocked();
+        }
+        if (index == DATA_TICKS_LEFT) {
+            return MachineData.low(machine.ticksLeft());
+        }
+        if (index == DATA_TICKS_LEFT + 1) {
+            return MachineData.high(machine.ticksLeft());
         }
         int extent = index - DATA_PREVIEW;
         return extent >= 0 && extent < Extent.values().length ? machine.previewSize(Extent.values()[extent]) : -1;

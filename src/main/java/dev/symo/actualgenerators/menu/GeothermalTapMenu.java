@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 
 import net.minecraft.network.chat.Component;
@@ -51,10 +52,9 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         return true;
     }
 
-    /** Nothing warms up before there is a bore; until then the preview row stands where the ramp goes. */
     @Override
-    public boolean hasRamp() {
-        return machine.isFormed();
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_HEAT ? "depth" : super.haltWord(why);
     }
 
     @Override
@@ -94,18 +94,15 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         if (structure == null) {
             return unformedLines();
         }
-        int pocket = pocketPermille();
         int depth = depthPermille();
-        int rate = energyRate();
+        // Figures, never a second reason in red: the status line says why the tap stands still.
         return List.of(
-                // Figures, never a second reason in red: the status line says why the tap stands still.
-                Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10)),
+                sizeLine(structure),
+                Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocketPermille() + 5) / 10)),
                 depth > 0
-                        ? Component.translatable("gui.actualgenerators.tap.box", structure.describe(), Numbers.grouped((depth + 5) / 10))
+                        ? Component.translatable("gui.actualgenerators.depth_factor", Numbers.grouped((depth + 5) / 10))
                         : Component.translatable("gui.actualgenerators.depth_factor.none"),
-                rate > 0
-                        ? Component.translatable("gui.actualgenerators.rate.generating", TextWidth.number(rate))
-                        : Component.translatable("gui.actualgenerators.rate.idle"));
+                outputLine());
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

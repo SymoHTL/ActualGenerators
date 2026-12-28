@@ -689,10 +689,13 @@ public final class RandomLotTests {
             return 0;
         }
 
-        /** The same batch still, further on. */
+        /** The same batch still, further on. What a controller carried in from its item is none of it, and goes as a tank has room. */
         private static boolean same(Held one, Held other) {
-            return one.toString().replaceAll("lot=\\d+, progress=\\d+, fire=\\d+", "").equals(
-                    other.toString().replaceAll("lot=\\d+, progress=\\d+, fire=\\d+", "")) && other.progress() >= one.progress();
+            return batchOf(one).equals(batchOf(other)) && other.progress() >= one.progress();
+        }
+
+        private static String batchOf(Held held) {
+            return new Held(0, 0, 0, held.charge(), held.pending(), held.chargeFluids(), held.pendingFluids(), List.of()).toString();
         }
 
         /** What was taken and what is owed for it are a recipe's two sides, the same number of times. */
@@ -724,13 +727,14 @@ public final class RandomLotTests {
             fail(when + ": no recipe takes and makes this: " + held);
         }
 
-        /** What it holds, what is in its hatches and what it says. */
+        /** What it holds, what is in its hatches, what it says, and how far a collider has driven its beam: one that climbs is at work. */
         private String looks() {
             MultiblockControllerBlockEntity machine = standing();
             if (machine == null) {
                 return "no controller";
             }
-            return (machine.isFormed() ? "stands, says " : "does not stand, says ") + machine.halt() + " " + held() + " " + count(Held.NOTHING);
+            int beam = machine.saveWithFullMetadata(level.registryAccess()).getInt("Beam");
+            return (beam > 0 ? "beam " + beam + ", " : "") + (machine.isFormed() ? "stands, says " : "does not stand, says ") + machine.halt() + " " + held() + " " + count(Held.NOTHING);
         }
 
         private void fail(String what) {

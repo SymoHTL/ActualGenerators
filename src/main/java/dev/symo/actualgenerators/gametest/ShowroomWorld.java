@@ -183,7 +183,7 @@ public final class ShowroomWorld extends BenchStations.Station {
     }
 
     private PadFace pad(GameTestHelper helper, BlockPos at, Direction towards, UUID network) {
-        PadFace face = ShowroomStations.pad(helper, at, towards, network, false);
+        PadFace face = ShowroomStations.pad(helper, at, towards, network);
         pads.add(face);
         return face;
     }

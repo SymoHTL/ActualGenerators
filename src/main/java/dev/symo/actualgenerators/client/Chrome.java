@@ -1,20 +1,24 @@
 package dev.symo.actualgenerators.client;
 
-import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.WhatFits;
+import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -25,6 +29,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -42,93 +48,80 @@ import java.util.function.Function;
  * channel and per network. Nothing here knows what it is drawing for.
  */
 final class Chrome {
-    static final ResourceLocation SHEET =
-            ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "textures/gui/machine.png");
-    private static final int CHARGE_U = 176;
-    private static final int CHARGE_V = 16;
+    static final int PANEL = WindowColours.PANEL;
+    static final int TEXT = WindowColours.rgb(WindowColours.TEXT);
 
-    private static final int SLOT_SPRITE_U = 176;
-    private static final int SLOT_SPRITE_V = 154;
-    private static final int SLOT_SPRITE_SIZE = 18;
-
-    static final int PANEL = 0xFFC6C6C6;
-    /** The progress bar on the window sheet ({@code art/mockups/generate_progress_bar.py}). */
-    private static final int BAR_U = 176;
-    private static final int BAR_TROUGH_U = 200;
-    private static final int WAY_U = 224;
-    private static final int PANEL_LIGHT = 0xFFFFFFFF;
-    private static final int PANEL_DARK = 0xFF555555;
-    private static final int PANEL_EDGE = 0xFF000000;
-
-    static final int TEXT = 0x404040;
-    static final int MUTED = 0x707070;
-    static final int BAD = 0xA02020;
-    static final int LABEL = 0xFFFFFF;
-
-    static final int BUTTON_EDGE = 0xFF373737;
-    static final int ON = 0xFF4CA86B;
-    static final int OFF = 0xFF6B6B6B;
-    static final int DARK = 0xFF5A5A5A;
-    static final int STEPPER = 0xFF7A6A55;
-    static final int ACCENT = 0xFF6FA8DC;
-    static final int SPREAD = 0xFF8B6FD4;
-    static final int WARN = 0xFFA05050;
-    static final int SELECTED_EDGE = 0xFFFFFFFF;
-    static final int HOVER = 0x40FFFFFF;
-    static final int INK_DARK = 0xFF202020;
-    static final int INK_LIGHT = 0xFFF4F4F4;
-    static final int BOLT_RED = 0xFFE83030;
-    static final int DROP_BLUE = 0xFF6FC3FF;
-    static final int FLASK_VIOLET = 0xFFA45AE0;
-    /** The torch: a lit head on a stick, so it is not another red bolt. */
-    static final int REDSTONE_RED = 0xFFFF3B3B;
-    static final int TORCH_BROWN = 0xFF7A4A24;
+    static final int BUTTON_EDGE = WindowColours.EDGE;
+    static final int ON = WindowColours.ON;
+    static final int OFF = WindowColours.OFF;
+    static final int DARK = WindowColours.ROW;
+    static final int STEPPER = WindowColours.STEPPER;
+    static final int ACCENT = WindowColours.ACCENT;
+    static final int WARN = WindowColours.WARN;
+    static final int SELECTED_EDGE = WindowColours.PICKED_EDGE;
+    static final int HOVER = WindowColours.HOVER;
+    /** Under what is typed, behind a picture, under a row in trouble. */
+    static final int WELL = WindowColours.WELL;
+    static final int INK_LIGHT = WindowColours.INK_LIGHT;
+    static final int REDSTONE_RED = WindowColours.REDSTONE_RED;
 
     private Chrome() {
     }
 
+    /** The panel of upgrades or modules off a window's left edge, with a line above each of its rows. */
+    static void upgradePanel(GuiGraphics graphics, int left, int top, MachineLayout.Box panel, int rows) {
+        panel(graphics, left + panel.x(), top + panel.y(), panel.width(), panel.height());
+        for (int row = 0; row < rows; row++) {
+            Paint.fill(graphics, left + panel.x() + 4, top + MachineLayout.upgradeSlotY(row) - 7, panel.width() - 8, 1, WindowColours.PANEL_LINE);
+        }
+    }
+
     /** A plain vanilla-looking panel, so a window owes the machine sheet nothing. */
     static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
-        graphics.fill(x, y, x + width, y + height, PANEL_EDGE);
-        graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, PANEL);
-        graphics.fill(x + 1, y + 1, x + width - 2, y + 2, PANEL_LIGHT);
-        graphics.fill(x + 1, y + 1, x + 2, y + height - 2, PANEL_LIGHT);
-        graphics.fill(x + 2, y + height - 2, x + width - 1, y + height - 1, PANEL_DARK);
-        graphics.fill(x + width - 2, y + 2, x + width - 1, y + height - 1, PANEL_DARK);
+        Paint.hull(graphics, x, y, width, height);
+        Paint.glass(graphics, x + 3, y + 3, width - 6, height - 6, WindowColours.EDGE);
+    }
+
+    /** A window's own ground: the steel, and the line its name stands on in the machine's colour. */
+    static void window(GuiGraphics graphics, int x, int y, int width, int height, int header, int accent) {
+        Paint.hull(graphics, x, y, width, height);
+        Paint.header(graphics, x + 3, y + 3, width - 6, header, accent);
+    }
+
+    /** The glass under a group of things, its corners lit when it is what the window is about. */
+    static void glass(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int corners) {
+        Paint.glass(graphics, left + box.x(), top + box.y(), box.width(), box.height(), corners);
+    }
+
+    /** The player's own slots on their glass. */
+    static void playerSlots(GuiGraphics graphics, int left, int top, Iterable<Slot> slots) {
+        for (Slot slot : slots) {
+            if (slot.container instanceof Inventory && slot.isActive()) {
+                Paint.slot(graphics, left + slot.x, top + slot.y);
+            }
+        }
     }
 
     /** The frame round a 16x16 slot at the given slot position. */
     static void slotFrame(GuiGraphics graphics, int x, int y) {
-        graphics.blit(SHEET, x - 1, y - 1, SLOT_SPRITE_U, SLOT_SPRITE_V, SLOT_SPRITE_SIZE, SLOT_SPRITE_SIZE);
+        Paint.slot(graphics, x, y);
     }
 
     /** A faded picture of what an empty slot takes. */
     static void slotHint(GuiGraphics graphics, int x, int y, ItemStack picture) {
-        graphics.renderFakeItem(picture, x, y);
-        graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, 0x30FFFFFF);
+        graphics.renderItem(picture, x, y);
+        graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
     }
 
     /** The dark hollow a gauge or a bar fills, with its edge a pixel wider all round. */
     static void well(GuiGraphics graphics, int left, int top, MachineLayout.Box fill) {
-        int x = left + fill.x();
-        int y = top + fill.y();
-        graphics.fill(x - 1, y - 1, x + fill.width() + 1, y + fill.height() + 1, BUTTON_EDGE);
-        graphics.fill(x, y, x + fill.width(), y + fill.height(), 0xFF202020);
-    }
-
-    /** A vanilla button in its box. */
-    static Button placed(int left, int top, Button.Builder button, MachineLayout.Box box) {
-        return button.bounds(left + box.x(), top + box.y(), box.width(), box.height()).build();
+        Paint.well(graphics, left + fill.x() - 1, top + fill.y() - 1, fill.width() + 2, fill.height() + 2);
     }
 
     /** A buffer's charge, filled from the bottom; nothing for what holds none. */
-    static void charge(GuiGraphics graphics, int left, int top, long stored, long capacity) {
-        MachineLayout.Box bar = MachineLayout.ENERGY_FILL;
-        int filled = capacity <= 0 ? 0 : (int) (bar.height() * Math.clamp(stored / (double) capacity, 0.0, 1.0));
-        if (filled > 0) {
-            int gone = bar.height() - filled;
-            graphics.blit(SHEET, left + bar.x(), top + bar.y() + gone, CHARGE_U, CHARGE_V + gone, bar.width(), filled);
-        }
+    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, long stored, long capacity, boolean flows) {
+        Paint.energy(graphics, left + bar.x(), top + bar.y(), bar.width(), bar.height(),
+                capacity <= 0 ? 0 : stored / (double) capacity, flows);
     }
 
     /** Where in a list its window stands; nothing for a list that fits. */
@@ -139,29 +132,37 @@ final class Chrome {
         }
         int x = left + bar.x();
         int y = top + bar.y();
-        graphics.fill(x, y, x + bar.width(), y + bar.height(), DARK);
-        int thumb = Math.max(8, bar.height() * shown / total);
+        Paint.well(graphics, x, y, bar.width(), bar.height());
+        int thumb = thumb(bar, total, shown);
         int from = y + (bar.height() - thumb) * Math.min(at, most) / most;
-        graphics.fill(x, from, x + bar.width(), from + thumb, ACCENT);
+        Paint.key(graphics, x, from, bar.width(), thumb, ACCENT, false);
+    }
+
+    private static int thumb(MachineLayout.Box bar, int total, int shown) {
+        return Math.max(8, bar.height() * shown / total);
+    }
+
+    /** The first line a list shows with the pointer on its {@link #scrollbar} at this height. */
+    static int scrolledTo(int top, MachineLayout.Box bar, double mouseY, int total, int shown) {
+        int most = total - shown;
+        if (most <= 0) {
+            return 0;
+        }
+        int thumb = thumb(bar, total, shown);
+        return (int) Math.round(Math.clamp((mouseY - top - bar.y() - thumb / 2.0) / (bar.height() - thumb), 0.0, 1.0) * most);
     }
 
     /**
      * How far a thing in work is: the bar with stripes that point the way, filled from the left. Every window and every
      * recipe page draws it here.
      */
-    static void progress(GuiGraphics graphics, int left, int top, MachineLayout.Box box, double fraction) {
-        int x = left + box.x();
-        int y = top + box.y();
-        graphics.blit(SHEET, x, y, BAR_TROUGH_U, 0, box.width(), box.height());
-        int filled = (int) (box.width() * Math.clamp(fraction, 0.0, 1.0));
-        if (filled > 0) {
-            graphics.blit(SHEET, x, y, BAR_U, 0, filled, box.height());
-        }
+    static void progress(GuiGraphics graphics, int left, int top, MachineLayout.Box box, double fraction, boolean runs) {
+        Paint.progress(graphics, left + box.x(), top + box.y(), box.width(), box.height(), fraction, runs);
     }
 
     /** Where a thing only moves on and nothing is worked at: the way it goes. */
     static void way(GuiGraphics graphics, int left, int top, MachineLayout.Box box) {
-        graphics.blit(SHEET, left + box.x(), top + box.y(), WAY_U, 0, box.width(), box.height());
+        Paint.progress(graphics, left + box.x(), top + box.y(), box.width(), box.height(), 0, false);
     }
 
     /** A box with an edge and a fill, lit when the mouse is over it. */
@@ -169,18 +170,30 @@ final class Chrome {
                     int mouseX, int mouseY) {
         int x = left + box.x();
         int y = top + box.y();
-        graphics.fill(x, y, x + box.width(), y + box.height(), edge);
-        graphics.fill(x + 1, y + 1, x + box.width() - 1, y + box.height() - 1, fill);
-        if (isOver(mouseX, mouseY, left, top, box)) {
-            graphics.fill(x + 1, y + 1, x + box.width() - 1, y + box.height() - 1, HOVER);
+        boolean hovered = isOver(mouseX, mouseY, left, top, box);
+        if (fill == WELL) {
+            Paint.well(graphics, x, y, box.width(), box.height());
+            if (hovered) {
+                Paint.fill(graphics, x + 1, y + 1, box.width() - 2, box.height() - 2, HOVER);
+            }
+        } else {
+            Paint.key(graphics, x, y, box.width(), box.height(), fill, hovered);
         }
+        if (edge == SELECTED_EDGE || edge == WARN) {
+            Paint.ring(graphics, x, y, box.width(), box.height(), edge);
+        }
+    }
+
+    /** A button in the look its menu gives it. */
+    static void box(GuiGraphics graphics, int left, int top, MachineLayout.Box box, WindowColours.Look look, int mouseX, int mouseY) {
+        box(graphics, left, top, box, look.edge(), look.fill(), mouseX, mouseY);
     }
 
     /** A button with a label centred on it. */
     static void button(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box, int fill,
                        Component label, int mouseX, int mouseY) {
         box(graphics, left, top, box, BUTTON_EDGE, fill, mouseX, mouseY);
-        centred(graphics, font, left, top, box, label, LABEL, true);
+        centred(graphics, font, left, top, box, label, WindowColours.rgb(inkFor(fill)), false);
     }
 
     static void centred(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
@@ -216,13 +229,30 @@ final class Chrome {
     /** How small a readout that will not fit is drawn before it is cut instead. */
     static final float SQUEEZE = 0.75F;
 
+    /** A window's name: a long one, such as a netherite hatch's in German, is drawn as much smaller as its line asks, never under {@link #SQUEEZE}. */
+    static void drawTitle(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line) {
+        Component text = line.fit(font::width);
+        int width = font.width(text);
+        if (width <= line.room() || width * SQUEEZE > line.room()) {
+            drawLine(graphics, font, left, top, line);
+            return;
+        }
+        float scale = line.room() / (float) width;
+        graphics.pose().pushPose();
+        graphics.pose().translate(left + line.box().x() + line.lead(), top + line.box().y() + (1 - scale) * MachineLayout.LINE_HEIGHT / 2, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, text, 0, 0, line.tone().colour, line.tone().shadow);
+        graphics.pose().popPose();
+    }
+
     /**
      * A readout of a machine window in its box: at full size where that fits, at three quarters
      * where that does, and past that cut short with an ellipsis. Says whether it was cut, for
      * the tooltip that then carries the whole line.
      */
-    static boolean drawSqueezed(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box,
-                                Component line, int colour) {
+    static boolean drawSqueezed(GuiGraphics graphics, Font font, int left, int top, MachineMenu.TextLine text, int colour) {
+        Component line = text.text();
+        MachineLayout.Box box = text.box();
         if (line.getString().isEmpty()) {
             return false;
         }
@@ -230,12 +260,12 @@ final class Chrome {
         int y = top + box.y();
         int width = font.width(line);
         if (width <= box.width()) {
-            graphics.drawString(font, line, x, y, colour, false);
+            graphics.drawString(font, line, text.right() ? x + box.width() - width : x, y, colour, false);
             return false;
         }
         if (width * SQUEEZE <= box.width()) {
             graphics.pose().pushPose();
-            graphics.pose().translate(x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
+            graphics.pose().translate(text.right() ? x + box.width() - width * SQUEEZE : x, y + (1 - SQUEEZE) * MachineLayout.LINE_HEIGHT / 2, 0);
             graphics.pose().scale(SQUEEZE, SQUEEZE, 1);
             graphics.drawString(font, line, 0, 0, colour, false);
             graphics.pose().popPose();
@@ -246,68 +276,234 @@ final class Chrome {
         return true;
     }
 
+    /**
+     * A line that says a thing and its number ("Usage: 40 FE/t"): what it is quietly at the left, how much at the right edge
+     * of its box. A line without a colon, and one with no room for the two, is drawn as it is written.
+     */
+    static boolean drawReadout(GuiGraphics graphics, Font font, int left, int top, MachineLayout.Box box, Component line, int colour) {
+        String words = line.getString();
+        int colon = words.indexOf(": ");
+        if (colon > 0) {
+            String name = words.substring(0, colon);
+            Component value = Component.literal(words.substring(colon + 2)).withStyle(line.getStyle());
+            int valueWidth = font.width(value);
+            if (font.width(name) + READOUT_GAP + valueWidth <= box.width()) {
+                graphics.drawString(font, name, left + box.x(), top + box.y(), WindowColours.rgb(WindowColours.TEXT_MUTED), false);
+                graphics.drawString(font, value, left + box.x() + box.width() - valueWidth, top + box.y(), colour, false);
+                return false;
+            }
+        }
+        return drawSqueezed(graphics, font, left, top, new MachineMenu.TextLine(box, line), colour);
+    }
+
+    private static final int READOUT_GAP = 6;
+    /** The room of a pill left of its words: its edge, the lamp, a gap. And over and under them. */
+    private static final int PILL_LEAD = 11;
+    private static final int PILL_END = 3;
+
+    /**
+     * Why a machine stands, or that it works: a lamp and the words, in a pill that ends where the box of the words does.
+     * Returns where it begins, so nothing else is written under it.
+     */
+    static int pill(GuiGraphics graphics, Font font, int left, int top, MachineMenu.TextLine line, boolean breathes) {
+        MachineLayout.Box box = line.box();
+        int width = font.width(line.text());
+        float scale = Math.min(1, box.width() / (float) width);
+        int drawn = (int) Math.ceil(width * scale);
+        int colour = line.text().getStyle().getColor() == null ? WindowColours.TEXT : WindowColours.opaque(line.text().getStyle().getColor().getValue());
+        int x = left + box.x() + box.width() - drawn - PILL_LEAD;
+        int y = top + box.y() - 2;
+        int whole = drawn + PILL_LEAD + PILL_END;
+        Paint.round(graphics, x, y, whole, 12, WindowColours.at(colour, 44));
+        Paint.ring(graphics, x, y, whole, 12, WindowColours.at(colour, 110));
+        Paint.lamp(graphics, x + 4, y + 4, colour, breathes);
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + PILL_LEAD, y + 2 + (1 - scale) * 4, 0);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, line.text().getString(), 0, 0, WindowColours.rgb(WindowColours.towards(colour, WindowColours.INK_WHITE, 0.45F)), false);
+        graphics.pose().popPose();
+        return x - left;
+    }
+
+    /** {@link #drawLine} in another ink than its tone's: words on a key that is lit in a colour of its own. */
+    static void drawLine(GuiGraphics graphics, Font font, int left, int top, PadWindowText.Line line, int ink) {
+        Component text = line.fit(font::width);
+        graphics.drawString(font, text, left + line.x(font.width(text)) + line.lead(), top + line.box().y(), WindowColours.rgb(ink), line.tone().shadow);
+    }
+
+    /** Where the run of a line starts, for the picture before its words when that is drawn with the grounds. */
+    static int lineStart(Font font, PadWindowText.Line line) {
+        return line.x(font.width(line.fit(font::width)));
+    }
+
+    /** Where the pill of that line begins, without drawing it. */
+    static int pillStart(Font font, MachineMenu.TextLine line) {
+        return line.box().x() + line.box().width() - Math.min(font.width(line.text()), line.box().width()) - PILL_LEAD;
+    }
+
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {
         return mouseX >= left + box.x() && mouseX < left + box.x() + box.width()
                 && mouseY >= top + box.y() && mouseY < top + box.y() + box.height();
     }
 
-    /** The Reset tab's picture, on the pad window and the filter window: an arrow coming round on itself. */
-    static final String[] RESET_GLYPH = {
-            "..###.#",
-            ".#...##",
-            "#...###",
-            "#......",
-            "#.....#",
-            ".#...#.",
-            "..###.."};
-    /** How long a Reset tab stays armed for its second click. */
-    static final long RESET_ARMED_MILLIS = 3000;
-
-    /**
-     * One tab of a window's bay: a small panel hanging off the window's right edge with a 7x7
-     * glyph in the middle, lit when {@code fill} is not zero.
-     */
-    static void bayTab(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, String[] glyph, int fill,
+    /** One ear of a window with a picture on it, in the window's own colour. */
+    static void bayTab(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, Icons.Icon icon, boolean lit, int accent,
                        boolean hovered) {
+        bayEar(graphics, left, top, tab, lit, accent, hovered);
+        Paint.icon(graphics, icon.rows(), left + tab.x() + (tab.width() - icon.width()) / 2 - 1, top + tab.y() + (tab.height() - icon.height()) / 2,
+                WindowColours.pictureInk(accent), WindowColours.pictureShade(accent));
+    }
+
+    /** An ear: a piece of the window's frame hanging off the right edge, in that colour while what it opens is open. */
+    static void bayEar(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, boolean lit, int accent, boolean hovered) {
         int x = left + tab.x() - 4;
         int y = top + tab.y();
-        panel(graphics, x, y, tab.width() + 4, tab.height());
-        if (fill != 0) {
-            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, fill);
+        Paint.hull(graphics, x, y, tab.width() + 4, tab.height());
+        // Open towards the window: the ear is a piece of its frame.
+        Paint.fill(graphics, x, y + 1, 4, tab.height() - 2, WindowColours.HULL);
+        if (lit || hovered) {
+            Paint.fill(graphics, x + 2, y + 3, tab.width() - 1, tab.height() - 6, WindowColours.at(accent, lit ? 60 : 30));
+            Paint.ring(graphics, x + 1, y + 2, tab.width() + 1, tab.height() - 4, lit ? accent : WindowColours.EDGE_HOVERED);
         }
-        glyph(graphics, glyph, left + tab.x() + (tab.width() - 7) / 2, y + (tab.height() - 7) / 2,
-                fill != 0 ? inkFor(fill) : INK_DARK);
+    }
+
+    static void earItem(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, ItemStack picture) {
+        graphics.renderItem(picture, left + tab.x() + (tab.width() - 16) / 2 - 1, top + tab.y() + (tab.height() - 16) / 2);
+    }
+
+    /** How far a thing is turned up, from nothing at the left to all of it at the right, with a knob to take hold of. */
+    static void slider(GuiGraphics graphics, int left, int top, MachineLayout.Box box, double share, int accent, boolean hovered) {
+        int x = left + box.x();
+        int y = top + box.y();
+        int knob = (int) Math.round((box.width() - MachineLayout.SLIDER_KNOB) * Math.clamp(share, 0, 1));
+        Paint.well(graphics, x, y + 2, box.width(), box.height() - 4);
+        if (knob > 0) {
+            Paint.fill(graphics, x + 1, y + 3, knob, box.height() - 6, accent);
+        }
+        Paint.key(graphics, x + knob, y, MachineLayout.SLIDER_KNOB, box.height(), accent, hovered);
+    }
+
+    /** A tab of a panel under it: shut it is grey and lights under the mouse, open it is the panel's own and runs into it. */
+    static void tab(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean open, int mouseX, int mouseY) {
+        box(graphics, left, top, box, BUTTON_EDGE, tabGround(open), open ? -1 : mouseX, open ? -1 : mouseY);
+    }
+
+    /** What a tab's marks stand on. */
+    static int tabGround(boolean open) {
+        return open ? ACCENT : WindowColours.SHUT_TAB;
+    }
+
+    /**
+     * The glass of a card and its head, which a click switches: lit in the card's colour while it is on, with a line of it
+     * round the whole; off it keeps its colour at the left end of the head.
+     */
+    static void card(GuiGraphics graphics, int left, int top, MachineLayout.Box card, MachineLayout.Box head, int colour, boolean on, boolean hovered) {
+        Paint.glass(graphics, left + card.x(), top + card.y(), card.width(), card.height(), WindowColours.PANEL_LINE);
+        // A lit head covers the line round its card, one that is off lies inside it.
+        int under = on ? 0 : 1;
+        int x = left + head.x() + 1;
+        int y = top + head.y() + under;
+        int width = head.width() - 2;
+        int height = head.height() - under;
+        if (on) {
+            Paint.ring(graphics, left + card.x(), top + card.y(), card.width(), card.height(), WindowColours.towards(colour, WindowColours.PANEL, 0.45F));
+        }
+        Paint.fill(graphics, x, y, width, height, WindowColours.headGround(colour, on));
+        if (on) {
+            Paint.across(graphics, x, y, width, height, WindowColours.at(colour, WindowColours.HEAD_LIGHT), WindowColours.at(colour, 0));
+        }
+        Paint.fill(graphics, x, y, 3, height, on ? colour : WindowColours.towards(colour, WindowColours.PANEL, 0.35F));
         if (hovered) {
-            graphics.fill(x + 2, y + 2, x + tab.width() + 2, y + tab.height() - 2, HOVER);
+            Paint.fill(graphics, x, y, width, height, HOVER);
         }
+    }
+
+    /** A switch in its two places: on, its knob is light and at the right, in a groove of the colour. */
+    static void toggle(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int colour, boolean on) {
+        int x = left + box.x();
+        int y = top + box.y();
+        Paint.round(graphics, x, y, box.width(), box.height(), on ? colour : WindowColours.EDGE);
+        Paint.round(graphics, x + 1, y + 1, box.width() - 2, box.height() - 2, on ? WindowColours.between(colour, WELL) : WELL);
+        int knob = (box.width() - 4) / 2;
+        Paint.round(graphics, x + (on ? box.width() - 1 - knob : 1), y + 1, knob, box.height() - 2,
+                on ? WindowColours.towards(colour, WindowColours.INK_WHITE, 0.75F) : WindowColours.INK_UNLIT);
+    }
+
+    /** One of several, or a row of a list that is picked with a click: there is nothing to light on the one that is. */
+    static void choice(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean picked, int mouseX, int mouseY) {
+        box(graphics, left, top, box, WindowColours.Look.picked(picked), picked ? -1 : mouseX, picked ? -1 : mouseY);
+    }
+
+    /**
+     * A number with an arrow at each end, down at the left and up at the right. An arrow is there only while a press moves
+     * the number that way; the half a press would land on lights up.
+     */
+    static void stepper(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean down, boolean up, int mouseX, int mouseY) {
+        box(graphics, left, top, box, WindowColours.Look.plain(STEPPER), -1, -1);
+        for (boolean way : new boolean[]{false, true}) {
+            if (!(way ? up : down)) {
+                continue;
+            }
+            MachineLayout.Box half = MachineLayout.stepHalf(box, way);
+            boolean over = isOver(mouseX, mouseY, left, top, half);
+            if (over) {
+                swatch(graphics, left + half.x() + 1, top + half.y() + 1, half.width() - 2, half.height() - 2, HOVER);
+            }
+            Icons.Icon arrow = way ? Icons.UP : Icons.DOWN;
+            glyph(graphics, arrow, left + (way ? box.x() + box.width() - 2 - arrow.width() : box.x() + 2),
+                    top + box.y() + (box.height() - arrow.height()) / 2, over ? WindowColours.INK_WHITE : WindowColours.TEXT_SOFT);
+        }
+    }
+
+    /** A fluid in its glass, as high as the tank is full. */
+    static void tank(GuiGraphics graphics, int left, int top, MachineLayout.Box fill, FluidStack fluid, int capacity) {
+        well(graphics, left, top, fill);
+        if (!fluid.isEmpty() && capacity > 0) {
+            int height = Math.max(1, (int) ((long) fill.height() * Math.min(fluid.getAmount(), capacity) / capacity));
+            // A fluid's sprite is a picture of its own: what lies under it has to be on the screen first.
+            graphics.flush();
+            drawFluidColumn(graphics, fluid, left + fill.x(), top + fill.y() + fill.height() - height, fill.width(), height);
+        }
+        Paint.pane(graphics, left + fill.x(), top + fill.y(), fill.width(), fill.height());
+    }
+
+    /** The hollow a number stands in that can be clicked and typed over. */
+    static void value(GuiGraphics graphics, int left, int top, MachineLayout.Box box, boolean lit) {
+        box(graphics, left, top, box, BUTTON_EDGE, WELL, -1, -1);
+        if (lit) {
+            swatch(graphics, left + box.x() + 1, top + box.y() + 1, box.width() - 2, box.height() - 2, HOVER);
+        }
+    }
+
+    /** A plain piece of one colour: a network's or a channel's sample, a bar that says how a block stands, a chart's column. */
+    static void swatch(GuiGraphics graphics, int x, int y, int width, int height, int colour) {
+        graphics.fill(x, y, x + width, y + height, colour);
     }
 
     /** A picture drawn from rows of '#', one pixel per character. */
     static void glyph(GuiGraphics graphics, String[] rows, int x, int y, int colour) {
-        for (int row = 0; row < rows.length; row++) {
-            for (int column = 0; column < rows[row].length(); column++) {
-                if (rows[row].charAt(column) == '#') {
-                    graphics.fill(x + column, y + row, x + column + 1, y + row + 1, colour);
-                }
-            }
-        }
+        Paint.icon(graphics, rows, x, y, colour, colour);
+    }
+
+    static void glyph(GuiGraphics graphics, Icons.Icon icon, int x, int y, int colour) {
+        Paint.icon(graphics, icon.rows(), x, y, colour, WindowColours.towards(colour, WindowColours.PANEL, 0.45F));
     }
 
     /** A button's picture where {@link Icons.Icon#in} says it stands; nothing for no picture. */
     static void icon(GuiGraphics graphics, int left, int top, MachineLayout.Box button, @Nullable Icons.Icon icon,
-                     int ink) {
+                     int key) {
         if (icon == null) {
             return;
         }
         MachineLayout.Box at = icon.in(button);
-        glyph(graphics, icon.rows(), left + at.x(), top + at.y(), ink);
+        Paint.icon(graphics, icon, left + at.x(), top + at.y(), key);
     }
 
     /** A button in its colour wearing the picture its menu names, in the ink that reads on that colour. */
     static void iconButton(GuiGraphics graphics, int left, int top, MachineLayout.Box button, int fill,
                            @Nullable Icons.Icon icon, int mouseX, int mouseY) {
         box(graphics, left, top, button, BUTTON_EDGE, fill, mouseX, mouseY);
-        icon(graphics, left, top, button, icon, inkFor(fill));
+        icon(graphics, left, top, button, icon, fill);
     }
 
     /** Sends a menu button to the server, with the click a button makes. */
@@ -315,14 +511,86 @@ final class Chrome {
         if (minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(containerId, button);
         }
+        click(minecraft);
+    }
+
+    /**
+     * A press of a button the menu may ask about first ({@link SecondPress}): true when this one only asks, which it
+     * does with the click a button makes. The button is drawn {@link WindowColours.Look#ARMED} while {@link #isArmed},
+     * with {@link #askedAgain} for its tooltip.
+     */
+    static boolean onlyAsks(Minecraft minecraft, SecondPress asked, SecondPress.Asks menu, int button) {
+        if (asked.goesThrough(menu, button, Util.getMillis())) {
+            return false;
+        }
+        click(minecraft);
+        return true;
+    }
+
+    static boolean isArmed(SecondPress asked, int button) {
+        return asked.isArmed(button, Util.getMillis());
+    }
+
+    /** The tooltip of a button that has asked: what the second press does, in red, and what is lost with it. */
+    static List<Component> askedAgain(SecondPress.Asks menu, int button) {
+        List<Component> lines = new ArrayList<>();
+        for (Component line : menu.askedAgain(button)) {
+            lines.add(line.copy().withStyle(lines.isEmpty() ? ChatFormatting.RED : ChatFormatting.GRAY));
+        }
+        return lines;
+    }
+
+    /** The click a button makes, for a press that is no menu button or has only been asked back about. */
+    static void click(Minecraft minecraft) {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    }
+
+    // ------------------------------------------------------------------ boxes to type in
+
+    /**
+     * How every box to type in looks: no border of its own, light text, and a hint that reads. What it stands on
+     * is {@link #typingGround}. Gate {@code checkTextBoxesAreDressedOneWay} in {@code ./gradlew build}.
+     */
+    static void dressTextBox(EditBox box, Component hint) {
+        dressTextBox(box);
+        box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
+    }
+
+    /** A box that never stands empty for long says nothing while it is. */
+    static void dressTextBox(EditBox box) {
+        box.setBordered(false);
+        box.setTextColor(TYPED);
+    }
+
+    /** The ink of what is typed, and the red it turns while it cannot be taken. */
+    static final int TYPED = INK_LIGHT;
+    static final int TYPED_BAD = WindowColours.TEXT_ALERT;
+
+    /** What a box takes, right under it for as long as the text in it is red: Enter did nothing, and this is why. */
+    static void sayWhatFits(GuiGraphics graphics, Font font, EditBox box, WhatFits fits) {
+        // The game puts a tooltip 12 to the right of the pointer and 12 over it.
+        graphics.renderTooltip(font, fits.line(), box.getX() - 9, box.getY() + box.getHeight() + 18);
+    }
+
+    /** The dark ground under a box to type in, with its edge. */
+    static void typingGround(GuiGraphics graphics, int left, int top, MachineLayout.Box box) {
+        box(graphics, left, top, box, BUTTON_EDGE, WELL, -1, -1);
+    }
+
+    // ------------------------------------------------------------------ the kinds' pictures
+
+    /**
+     * A kind's picture in its own colour, with its corner at the given place.
+     */
+    static void kindPicture(GuiGraphics graphics, TransferKind kind, int x, int y) {
+        glyph(graphics, Icons.kind(kind), x, y, WindowColours.kindInk(kind));
     }
 
     // ------------------------------------------------------------------ colours
 
     /** A channel is a dye colour, which is quicker to tell apart than a number. */
     static int channelColour(int channel) {
-        return 0xFF000000 | DyeColor.byId(channel).getTextureDiffuseColor();
+        return WindowColours.opaque(DyeColor.byId(channel).getTextureDiffuseColor());
     }
 
     /** A channel's dye, in the pad window's own words, so every language we ship names all sixteen. */
@@ -332,39 +600,30 @@ final class Chrome {
 
     /** A network's colour as the manager hands it down (RGB), made opaque for drawing. */
     static int networkColour(int rgb) {
-        return 0xFF000000 | (rgb & 0xFFFFFF);
+        return WindowColours.opaque(rgb);
     }
 
-    /** A slot count past three digits, written short so it stays inside the slot: "1.2k", "16k". */
-    static String compactCount(long count) {
-        if (count >= 1_000_000) {
-            // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
-            long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
-            long tenths = count / (unit / 10);
-            return (tenths < 100 ? Numbers.tenths(tenths) : Numbers.grouped(count / unit)) + (unit == 1_000_000 ? "M" : "G");
-        }
-        if (count < 1000) {
-            return Numbers.grouped(count);
-        }
-        if (count < 10_000) {
-            return Numbers.decimal(count / 1000.0, 1) + "k";
-        }
-        return Numbers.grouped(count / 1000) + "k";
+    /** A count in the corner of a slot, smaller where it would run out of it. */
+    static void drawCount(GuiGraphics graphics, String text, int x, int y) {
+        Font font = Minecraft.getInstance().font;
+        float scale = MachineLayout.countScale(font.width(text));
+        graphics.pose().pushPose();
+        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
+        graphics.pose().scale(scale, scale, 1);
+        graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
+        graphics.pose().popPose();
     }
 
     static int dim(int colour) {
         int r = ((colour >> 16) & 0xFF) / 2 + 0x20;
         int g = ((colour >> 8) & 0xFF) / 2 + 0x20;
         int b = (colour & 0xFF) / 2 + 0x20;
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
+        return WindowColours.opaque(r << 16 | g << 8 | b);
     }
 
     /** Dark ink on a light colour, light ink on a dark one, so yellow and black both read. */
     static int inkFor(int colour) {
-        int r = (colour >> 16) & 0xFF;
-        int g = (colour >> 8) & 0xFF;
-        int b = colour & 0xFF;
-        return (r * 299 + g * 587 + b * 114) / 1000 > 128 ? INK_DARK : INK_LIGHT;
+        return WindowColours.inkFor(colour);
     }
 
     /** A redstone mode's name. */
@@ -387,16 +646,16 @@ final class Chrome {
                     .withStyle(picked ? ChatFormatting.WHITE : ChatFormatting.GRAY));
         }
         if (choices.size() > 2) {
-            lines.add(Component.translatable("gui.actualgenerators.cycle.hint").withStyle(ChatFormatting.DARK_GRAY));
+            lines.add(Component.translatable("gui.actualgenerators.cycle.hint").withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
 
     static int redstoneColour(RedstoneMode mode) {
         return switch (mode) {
-            case ALWAYS -> 0xFF8B8B8B;
-            case WITH_SIGNAL -> 0xFFC03030;
-            case WITHOUT_SIGNAL -> 0xFF50A050;
+            case ALWAYS -> WindowColours.MODE_ALWAYS;
+            case WITH_SIGNAL -> WindowColours.MODE_WITH_SIGNAL;
+            case WITHOUT_SIGNAL -> WindowColours.MODE_WITHOUT_SIGNAL;
         };
     }
 
@@ -409,7 +668,7 @@ final class Chrome {
         } else if (entry.isChemical()) {
             drawChemical(graphics, entry.chemical().orElseThrow(), x, y);
         } else if (!entry.item().isEmpty()) {
-            graphics.renderFakeItem(entry.item(), x, y);
+            graphics.renderItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
             // A tag, a mod or a name with nothing under it: a sign where the picture would be.
             graphics.drawString(Minecraft.getInstance().font, switch (entry.kind()) {
@@ -434,18 +693,19 @@ final class Chrome {
 
     /** An entry's own stock, small in the corner of its picture, where a stack has its count. */
     static void drawKeep(GuiGraphics graphics, int keep, int x, int y) {
-        Font font = Minecraft.getInstance().font;
-        String text = Numbers.scaled(keep);
-        float scale = Math.min(1, 16F / font.width(text));
-        graphics.pose().pushPose();
-        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
-        graphics.pose().scale(scale, scale, 1);
-        graphics.drawString(font, text, 0, 0, 0xFFFFFFFF, true);
-        graphics.pose().popPose();
+        drawCount(graphics, Numbers.scaled(keep), x, y);
     }
 
     static Component entryName(FilterContents.Entry entry) {
         return entry.pictureName();
+    }
+
+    /** How wide a tooltip of ours grows before a line of it goes on in the next. */
+    private static final int TOOLTIP_WIDTH = 200;
+
+    /** Every tooltip of our windows: as long as it is, no line runs off a small screen. */
+    static void tooltip(GuiGraphics graphics, Font font, List<? extends Component> lines, int mouseX, int mouseY) {
+        graphics.renderTooltip(font, lines.stream().flatMap(line -> font.split(line, TOOLTIP_WIDTH).stream()).toList(), mouseX, mouseY);
     }
 
     /** A tooltip's lines, as the game draws them. */
@@ -474,6 +734,29 @@ final class Chrome {
             case NAME -> Component.translatable("gui.actualgenerators.filter.name", entry.terms().name().text());
             case DAMAGED -> Component.translatable("gui.actualgenerators.filter.damaged");
             case ENCHANTED -> Component.translatable("gui.actualgenerators.filter.enchanted");
+        };
+    }
+
+    /** {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them, whatever they are. */
+    static void drawRaised(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 100);
+        drawEntry(graphics, entry, x, y);
+        graphics.pose().popPose();
+    }
+
+    /** Takes what stands over the window in that box some way back into its ground; the ground itself stays as it is. */
+    static void fade(GuiGraphics graphics, int left, int top, MachineLayout.Box box, int colour) {
+        graphics.fill(RenderType.guiGhostRecipeOverlay(), left + box.x(), top + box.y(), left + box.x() + box.width(), top + box.y() + box.height(), colour);
+    }
+
+    /** The sign of an entry that stands for a tag, a mod or a name, for the corner of its picture; nothing for one thing. */
+    static String groupSign(FilterContents.Entry entry) {
+        return switch (entry.kind()) {
+            case TAG -> "#";
+            case MOD -> "@";
+            case NAME -> "?";
+            default -> "";
         };
     }
 

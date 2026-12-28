@@ -33,8 +33,8 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        super.renderBg(graphics, partialTick, mouseX, mouseY);
+    protected void renderChrome(GuiGraphics graphics, int mouseX, int mouseY) {
+        super.renderChrome(graphics, mouseX, mouseY);
         preview.render(graphics, mouseX, mouseY);
         if (menu.formed()) {
             renderFormed(graphics, mouseX, mouseY);
@@ -51,6 +51,11 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
         return preview.renderTooltip(graphics, mouseX, mouseY)
                 || menu.formed() && renderFormedTooltip(graphics, mouseX, mouseY)
                 || super.renderCustomTooltips(graphics, mouseX, mouseY);
+    }
+
+    @Override
+    protected boolean closeInner() {
+        return preview.closePopover() || super.closeInner();
     }
 
     @Override

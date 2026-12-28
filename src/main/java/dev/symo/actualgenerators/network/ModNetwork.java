@@ -16,7 +16,7 @@ public final class ModNetwork {
      * A client with another one is turned away when it joins, instead of reading what we send as something else. Raised with every
      * change of what goes over the wire ({@code frozen-wire-forms.txt}, gate {@code WireFormTests}).
      */
-    public static final String PROTOCOL = "7";
+    public static final String PROTOCOL = "10";
 
     private ModNetwork() {
     }
@@ -50,13 +50,18 @@ public final class ModNetwork {
         registrar.playToClient(PickerSnapshotPayload.TYPE, PickerSnapshotPayload.STREAM_CODEC, PickerSnapshotPayload::handle);
         registrar.playToServer(SetPadNumberPayload.TYPE, SetPadNumberPayload.STREAM_CODEC, SetPadNumberPayload::handle);
         registrar.playToServer(SetPadLabelPayload.TYPE, SetPadLabelPayload.STREAM_CODEC, SetPadLabelPayload::handle);
+        registrar.playToServer(DeletePadLabelPayload.TYPE, DeletePadLabelPayload.STREAM_CODEC, DeletePadLabelPayload::handle);
         registrar.playToServer(ImportPadConfigPayload.TYPE, ImportPadConfigPayload.STREAM_CODEC, ImportPadConfigPayload::handle);
         registrar.playToServer(ApplyPadConfigPayload.TYPE, ApplyPadConfigPayload.STREAM_CODEC, ApplyPadConfigPayload::handle);
+        registrar.playToServer(OpenGearPayload.TYPE, OpenGearPayload.STREAM_CODEC, OpenGearPayload::handle);
         registrar.playToClient(ClipboardPayload.TYPE, ClipboardPayload.STREAM_CODEC, ClipboardPayload::handle);
         registrar.playToServer(SetChannelNamePayload.TYPE, SetChannelNamePayload.STREAM_CODEC, SetChannelNamePayload::handle);
         registrar.playToClient(ChannelNamesPayload.TYPE, ChannelNamesPayload.STREAM_CODEC, ChannelNamesPayload::handle);
         registrar.playToClient(ArcPayload.TYPE, ArcPayload.STREAM_CODEC, ArcPayload::handle);
         registrar.playToClient(TankFluidsPayload.TYPE, TankFluidsPayload.STREAM_CODEC, TankFluidsPayload::handle);
         registrar.playToClient(DepotListPayload.TYPE, DepotListPayload.STREAM_CODEC, DepotListPayload::handle);
+        registrar.playToServer(WindowBackPayload.TYPE, WindowBackPayload.STREAM_CODEC, WindowBackPayload::handle);
+        registrar.playToClient(WindowLeadsBackPayload.TYPE, WindowLeadsBackPayload.STREAM_CODEC, WindowLeadsBackPayload::handle);
+        registrar.playToClient(StatisticsPayload.TYPE, StatisticsPayload.STREAM_CODEC, StatisticsPayload::handle);
     }
 }

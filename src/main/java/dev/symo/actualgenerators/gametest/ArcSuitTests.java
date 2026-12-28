@@ -4,25 +4,52 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.menu.GearMenu;
+import dev.symo.actualgenerators.network.Costly;
+import dev.symo.actualgenerators.network.OpenGearPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.WitherSkull;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.network.handling.ServerPayloadContext;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
 
 import static dev.symo.actualgenerators.gametest.GearRigs.DARMSTADTIUM;
 import static dev.symo.actualgenerators.gametest.GearRigs.LEAD;
@@ -123,19 +150,153 @@ public final class ArcSuitTests {
     public static void aHitIsPaidForByWhatTheSuitTookOffIt(GameTestHelper helper) {
         ServerPlayer player = wearing(helper, full(LEAD));
         long before = GearPower.energy(chest(player));
-        // Fifteen armour and no toughness against ten: 15 - 10 / 2 = 10 twenty-fifths of it, four.
+        // Fifteen armour and no toughness against ten: 15 - 10 / 2 = 10 twenty-fifths of it, four. Of the six left, two fifths.
         player.hurt(player.damageSources().cactus(), 10);
-        helper.assertValueEqual(player.getHealth(), 14.0F, "health after ten damage, four of them the suit's");
-        helper.assertValueEqual(before - GearPower.energy(chest(player)), 4L * FOR_A_DAMAGE, "FE for the four");
+        helper.assertValueEqual(player.getHealth(), 16.4F, "health after ten damage, 6.4 of them the suit's");
+        helper.assertValueEqual(before - GearPower.energy(chest(player)), 32_000L, "FE for the 6.4");
 
         // With less than that left it still takes this one, and is leather for the next.
         player = wearing(helper, crystal(LEAD, FOR_A_DAMAGE));
         player.hurt(player.damageSources().cactus(), 10);
-        helper.assertValueEqual(player.getHealth(), 14.0F, "health after ten damage with the last of the charge");
+        helper.assertValueEqual(player.getHealth(), 14.0F, "health after ten damage with charge for one of the four its armour takes");
         helper.assertValueEqual(GearPower.energy(chest(player)), 0L, "FE left");
         helper.assertTrue(LogicPadTests.heard(player).contains("message.actualgenerators.gear.empty"), "the player is told: " + LogicPadTests.heard(player));
         player.doTick();
         helper.assertValueEqual(value(player, Attributes.ARMOR), 7.0, "armour of an empty suit");
+
+        // Magic asks no armour, and the suit takes as much of it as there is charge for.
+        player = wearing(helper, crystal(LEAD, FOR_A_DAMAGE));
+        player.hurt(player.damageSources().magic(), 10);
+        helper.assertValueEqual(player.getHealth(), 11.0F, "health after ten magic damage with charge for one of the suit's four");
+        helper.assertValueEqual(GearPower.energy(chest(player)), 0L, "FE left");
+
+        // The void and /kill are not damage it knows.
+        player = wearing(helper, full(DARMSTADTIUM));
+        player.hurt(player.damageSources().genericKill(), 10);
+        helper.assertValueEqual(player.getHealth(), 10.0F, "health after ten of what /kill does");
+        player.invulnerableTime = 0;
+        player.hurt(player.damageSources().fellOutOfWorld(), 4);
+        helper.assertValueEqual(player.getHealth(), 6.0F, "health after four of the void's");
+
+        // A piece takes its part of it: a chestplate alone 40 of 100.
+        player = wearing(helper, full(DARMSTADTIUM));
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
+            player.setItemSlot(slot, ItemStack.EMPTY);
+        }
+        player.doTick();
+        player.hurt(player.damageSources().magic(), 10);
+        helper.assertValueEqual(player.getHealth(), 13.8F, "health after ten magic damage in the chestplate alone, 40 of the 95 %");
+        helper.succeed();
+    }
+
+    /** Some mods deal endless damage to be sure. The suit has no share to take of that: the blow kills, and the server goes on. */
+    @GameTest(template = EMPTY)
+    public static void anEndlessBlowKills(GameTestHelper helper) {
+        for (float amount : new float[] {Float.POSITIVE_INFINITY, Float.MAX_VALUE}) {
+            for (boolean magic : new boolean[] {false, true}) {
+                String blow = amount + (magic ? " of magic" : " of a cactus");
+                ServerPlayer player = wearing(helper, full(DARMSTADTIUM));
+                try {
+                    player.hurt(magic ? player.damageSources().magic() : player.damageSources().cactus(), amount);
+                } catch (IllegalArgumentException stopped) {
+                    throw new GameTestAssertException("a blow of " + blow + " throws in the server's tick: " + stopped.getMessage());
+                }
+                helper.assertTrue(player.isDeadOrDying(), "a blow of " + blow + " leaves its wearer at " + player.getHealth() + " health");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** With nothing left in the chestplate's crystal the other pieces are fed by nothing, and their windows say so. */
+    @GameTest(template = EMPTY)
+    public static void aSpentCrystalFeedsNoPiece(GameTestHelper helper) {
+        for (boolean charged : new boolean[] {true, false}) {
+            ServerPlayer player = wearing(helper, crystal(LEAD, charged ? 100_000 : 0), GearModule.SERVO);
+            GearMenu.open(player, 37);
+            if (!(player.containerMenu instanceof GearMenu menu) || !GearMenu.hasServo(menu.gear())) {
+                throw new GameTestAssertException("the rig: the window of the leggings is not open");
+            }
+            String said = menu.lines().stream().map(line -> line.forms().getFirst().apply(Component.empty()).toString()).toList().toString();
+            helper.assertTrue(said.contains(charged ? "gear.fed" : "gear.not_fed") && !said.contains(charged ? "gear.not_fed" : "gear.fed"),
+                    "with a crystal that is " + (charged ? "charged" : "spent") + " the leggings say: " + said);
+        }
+        helper.succeed();
+    }
+
+    /** What hurts, as the game deals it: the source and how much of it. */
+    private record Blow(String name, Function<ServerPlayer, DamageSource> source, ToDoubleFunction<ServerPlayer> amount) {
+    }
+
+    /**
+     * How much the Arc Chestplate blocks: what the same blow takes from a player with nothing on, in
+     * netherite and in the suit with each crystal. The table is in the log as [gear].
+     */
+    @GameTest(template = ARENA)
+    public static void theSuitBlocksMoreOfAnyDamageTheBetterItsCrystal(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Vec3 feet = helper.absoluteVec(new Vec3(4.5, 2, 4.5));
+        Zombie zombie = new Zombie(level);
+        Skeleton skeleton = new Skeleton(EntityType.SKELETON, level);
+        Creeper creeper = new Creeper(EntityType.CREEPER, level);
+        WitherBoss wither = new WitherBoss(EntityType.WITHER, level);
+        Arrow arrow = new Arrow(EntityType.ARROW, level);
+        arrow.setOwner(skeleton);
+        WitherSkull skull = new WitherSkull(EntityType.WITHER_SKULL, level);
+        Explosion explosion = new Explosion(level, creeper, feet.x + 2, feet.y, feet.z, 3, false, Explosion.BlockInteraction.KEEP);
+        List<Blow> blows = List.of(
+                new Blow("a zombie", wearer -> wearer.damageSources().mobAttack(zombie), wearer -> zombie.getAttributeValue(Attributes.ATTACK_DAMAGE)),
+                new Blow("a skeleton's arrow", wearer -> wearer.damageSources().arrow(arrow, skeleton), wearer -> 4),
+                new Blow("a creeper at two blocks", wearer -> wearer.damageSources().explosion(explosion),
+                        wearer -> new ExplosionDamageCalculator().getEntityDamageAmount(explosion, wearer)),
+                new Blow("a fall of 23 blocks", wearer -> wearer.damageSources().fall(), wearer -> 20),
+                new Blow("a touch of lava", wearer -> wearer.damageSources().lava(), wearer -> 4),
+                new Blow("a Wither's skull", wearer -> wearer.damageSources().witherSkull(skull, wither), wearer -> 8),
+                new Blow("a moment of the Wither effect", wearer -> wearer.damageSources().wither(), wearer -> 1),
+                new Blow("a potion of Harming II", wearer -> wearer.damageSources().indirectMagic(skeleton, skeleton), wearer -> 12));
+        List<ServerPlayer> wearers = new ArrayList<>();
+        List<String> names = new ArrayList<>(List.of("nothing on", "netherite"));
+        wearers.add(LogicPadTests.testPlayer(helper));
+        ServerPlayer netherite = LogicPadTests.testPlayer(helper);
+        netherite.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+        netherite.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        netherite.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+        netherite.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+        wearers.add(netherite);
+        for (ServerPlayer plain : wearers) {
+            for (int tick = 0; tick < 61; tick++) {
+                plain.tick();
+            }
+            plain.doTick();
+        }
+        for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
+            wearers.add(wearing(helper, full(grade)));
+            names.add(GearPower.metal(grade));
+        }
+        for (ServerPlayer wearer : wearers) {
+            wearer.setPos(feet);
+            // So that no blow is cut off by the health there is.
+            Objects.requireNonNull(wearer.getAttribute(Attributes.MAX_HEALTH)).setBaseValue(1_000);
+        }
+        for (Blow blow : blows) {
+            double[] took = new double[wearers.size()];
+            StringBuilder row = new StringBuilder();
+            for (int each = 0; each < took.length; each++) {
+                ServerPlayer wearer = wearers.get(each);
+                wearer.setHealth(1_000);
+                wearer.invulnerableTime = 0;
+                wearer.hurt(blow.source().apply(wearer), (float) blow.amount().applyAsDouble(wearer));
+                took[each] = Math.round((1_000 - wearer.getHealth()) * 100) / 100.0;
+                row.append(' ').append(names.get(each)).append(' ').append(took[each]).append(',');
+            }
+            ActualGenerators.LOGGER.info("[gear] {}:{}", blow.name(), row);
+            helper.assertTrue(took[0] > 0, "the rig: " + blow.name() + " hurts a player with nothing on");
+            for (int each = 2; each < took.length; each++) {
+                double best = each == 2 ? took[0] * 0.6001 : took[each - 1];
+                helper.assertTrue(took[each] <= best, blow.name() + " takes " + took[each] + " from the suit with " + names.get(each)
+                        + ", more than the " + best + " it may:" + row);
+            }
+            helper.assertTrue(took[took.length - 1] < took[1] / 4, blow.name() + ": the best suit is not far above netherite:" + row);
+        }
         helper.succeed();
     }
 
@@ -145,20 +306,19 @@ public final class ArcSuitTests {
         ServerPlayer player = wearing(helper, full(LEAD), GearModule.SIGHT);
         long before = GearPower.energy(chest(player));
         ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
-        int place = ModItems.ARC_HELMET.get().modules().indexOf(GearModule.SIGHT);
         helper.startSequence()
                 .thenExecuteFor(A_PASS, player::doTick)
                 .thenExecute(() -> {
                     helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "sees in the dark after a second");
                     long paid = before - GearPower.energy(chest(player));
                     helper.assertTrue(paid == 400 || paid == 800, "FE for a second or two at 20 a tick: " + paid);
-                    ArcSuitItem.flip(helmet, place);
+                    GearModules.flip(helmet, GearModule.SIGHT);
                 })
                 .thenExecuteFor(A_PASS, player::doTick)
                 .thenExecute(() -> {
                     helper.assertTrue(!player.hasEffect(MobEffects.NIGHT_VISION), "switched off it is dark within a second");
                     player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 2_000));
-                    ArcSuitItem.flip(helmet, place);
+                    GearModules.flip(helmet, GearModule.SIGHT);
                 })
                 .thenExecuteFor(A_PASS, player::doTick)
                 .thenExecute(() -> {
@@ -166,7 +326,12 @@ public final class ArcSuitTests {
                     player.doTick();
                     MobEffectInstance potion = player.getEffect(MobEffects.NIGHT_VISION);
                     helper.assertTrue(potion != null && potion.getDuration() > 1_000, "the potion's own lasts on without the helmet: " + potion);
+                    // As a command or another mod gives it for good, quietly.
+                    player.removeEffect(MobEffects.NIGHT_VISION);
+                    player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, MobEffectInstance.INFINITE_DURATION, 0, true, false, false));
                 })
+                .thenExecuteFor(A_PASS, player::doTick)
+                .thenExecute(() -> helper.assertTrue(player.hasEffect(MobEffects.NIGHT_VISION), "one that never ends is not Sight's own either"))
                 .thenSucceed();
     }
 
@@ -209,7 +374,7 @@ public final class ArcSuitTests {
         helper.assertValueEqual(player.getHealth(), 20.0F, "health after a fall with the Flight Module on");
         helper.assertValueEqual(GearPower.energy(chest(player)), before, "the charge, the Damper not asked");
 
-        ArcSuitItem.flip(chest(player), 0);
+        GearModules.flip(chest(player), GearModule.FLIGHT);
         ArcSuit.refresh(player);
         player.causeFallDamage(23, 1, player.damageSources().fall());
         helper.assertValueEqual(player.getHealth(), 20.0F, "health after a fall with it switched off");
@@ -224,20 +389,20 @@ public final class ArcSuitTests {
     /** It flies while there is charge, pays only in the air, and lets go of the sky when it is spent or taken off. */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void flightIsPaidForInTheAirOnly(GameTestHelper helper) {
-        ServerPlayer player = wearing(helper, crystal(LEAD, 25_000), GearModule.FLIGHT);
+        ServerPlayer player = wearing(helper, crystal(LEAD, 4_000), GearModule.FLIGHT);
         ServerPlayer without = wearing(helper, full(LEAD));
         helper.assertTrue(player.mayFly(), "with the module and a crystal it may fly");
         helper.assertTrue(!without.mayFly(), "without the module it may not");
         helper.startSequence()
                 .thenExecuteFor(A_PASS, player::doTick)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(GearPower.energy(chest(player)), 25_000L, "the charge after a second on the ground");
+                    helper.assertValueEqual(GearPower.energy(chest(player)), 4_000L, "the charge after a second on the ground");
                     player.getAbilities().flying = true;
                 })
                 .thenExecuteFor(A_PASS, player::doTick)
                 .thenExecute(() -> {
                     long left = GearPower.energy(chest(player));
-                    helper.assertTrue(left == 15_000 || left == 5_000, "the charge after a second or two in the air at 500 a tick: " + left);
+                    helper.assertTrue(left == 2_400 || left == 800, "the charge after a second or two in the air at 80 a tick: " + left);
                 })
                 .thenExecuteFor(3 * A_PASS, player::doTick)
                 .thenExecute(() -> {
@@ -247,13 +412,49 @@ public final class ArcSuitTests {
                 .thenSucceed();
     }
 
-    /** A fifth faster and a step of one block, off again with the leggings. */
+    /**
+     * The speed upgrade and its slider: twice the walk with the best crystal, as much of it as the
+     * slider says, for as much of the FE. At nothing it still steps.
+     */
+    @GameTest(template = EMPTY)
+    public static void theServosSliderSetsItsSpeedAndItsPrice(GameTestHelper helper) {
+        double[] top = {0.16, 0.17, 0.18, 0.19, 0.2};
+        for (int grade = 0; grade < top.length; grade++) {
+            helper.assertValueEqual(value(wearing(helper, full(grade), GearModule.SERVO), Attributes.MOVEMENT_SPEED), top[grade],
+                    "how fast it walks at grade " + grade + " with the slider at the top");
+        }
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO);
+        GearMenu.open(player, 37);
+        if (!(player.containerMenu instanceof GearMenu menu) || !GearMenu.hasServo(menu.gear())) {
+            throw new GameTestAssertException("the rig: the window of the leggings is not open");
+        }
+        long whole = 0;
+        for (int step = GearMenu.SERVO_STEPS; step >= 0; step--) {
+            helper.assertTrue(menu.clickMenuButton(player, GearMenu.BUTTON_SERVO + step), "the window takes step " + step);
+            ArcSuit.refresh(player);
+            helper.assertValueEqual(value(player, Attributes.MOVEMENT_SPEED), Math.round(100 + 10 * step) / 1_000.0, "how fast it walks at step " + step);
+            helper.assertValueEqual(value(player, Attributes.STEP_HEIGHT), 1.1, "how high it steps at step " + step);
+            player.setKnownMovement(new Vec3(0.2, 0, 0));
+            long before = GearPower.energy(chest(player));
+            ArcSuit.pass(player, chest(player));
+            long paid = before - GearPower.energy(chest(player));
+            whole = step == GearMenu.SERVO_STEPS ? paid : whole;
+            helper.assertTrue(whole > 0, "the rig: walking costs something");
+            helper.assertValueEqual(paid, whole * step / GearMenu.SERVO_STEPS, "FE for a second of walking at step " + step);
+        }
+        helper.assertTrue(!menu.clickMenuButton(player, GearMenu.BUTTON_SERVO + GearMenu.SERVO_STEPS + 1), "there is no step past the top");
+        ItemStack kept = player.getItemBySlot(EquipmentSlot.LEGS).copy();
+        helper.assertValueEqual(ArcSuitItem.servoLevel(kept), 0, "the setting is the piece's own, so what it says");
+        helper.succeed();
+    }
+
+    /** Three fifths faster with the smallest crystal and a step of one block, off again with the leggings. */
     @GameTest(template = EMPTY, timeoutTicks = 100)
     public static void theServoWalksFasterAndStepsHigher(GameTestHelper helper) {
         ServerPlayer player = wearing(helper, full(LEAD), GearModule.SERVO);
         long before = GearPower.energy(chest(player));
         helper.assertValueEqual(value(player, Attributes.STEP_HEIGHT), 1.1, "how high it steps");
-        helper.assertValueEqual(value(player, Attributes.MOVEMENT_SPEED), 0.12, "how fast it walks");
+        helper.assertValueEqual(value(player, Attributes.MOVEMENT_SPEED), 0.16, "how fast it walks");
         helper.startSequence()
                 .thenExecuteFor(A_PASS, player::doTick)
                 .thenExecute(() -> helper.assertValueEqual(GearPower.energy(chest(player)), before, "the charge after a second of standing"))
@@ -284,25 +485,113 @@ public final class ArcSuitTests {
 
         player = wearing(helper, crystal(LEAD, 2_500), GearModule.DAMPER);
         player.causeFallDamage(10, 1, player.damageSources().fall());
-        helper.assertValueEqual(player.getHealth(), 15.0F, "health after a fall of ten blocks with charge for two of the seven that hurt");
-        helper.assertValueEqual(GearPower.energy(chest(player)), 500L, "FE left");
+        // The five that are left are damage like any other, and 500 FE take a tenth of a point off.
+        helper.assertValueEqual(player.getHealth(), 15.1F, "health after a fall of ten blocks with charge for two of the seven that hurt");
+        helper.assertValueEqual(GearPower.energy(chest(player)), 0L, "FE left");
 
         player = wearing(helper, full(LEAD));
         player.causeFallDamage(10, 1, player.damageSources().fall());
-        helper.assertValueEqual(player.getHealth(), 13.0F, "health after the same fall without the module");
+        helper.assertValueEqual(player.getHealth(), 15.8F, "health after the same fall without the module, two fifths of seven the suit's");
         helper.succeed();
     }
 
-    /** A right click with an empty cursor on a piece that is worn opens its window, and the suit goes on while it is open. */
+    /**
+     * A key opens the window, on what is in the hand and else on the suit that is worn, with a tab for
+     * each tool and piece at hand.
+     */
     @GameTest(template = EMPTY)
-    public static void aWornPieceOpensItsWindowWhereItIsWorn(GameTestHelper helper) {
+    public static void theKeyOpensWhatIsAtHandWithATabForEachPiece(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(LEAD), GearModule.forTheSuit());
+        player.inventoryMenu.clicked(6, 1, ClickType.PICKUP, player);
+        helper.assertTrue(player.containerMenu == player.inventoryMenu && player.inventoryMenu.getCarried().is(ModItems.ARC_CHESTPLATE.get()),
+                "a right click on a worn piece takes it off, as it does any other armour");
+        player.inventoryMenu.clicked(6, 0, ClickType.PICKUP, player);
+        helper.assertTrue(!chest(player).isEmpty(), "the rig: the chestplate is back on");
+
+        press(player);
+        helper.assertTrue(opened(player).gear() == chest(player), "the key opens the chestplate first");
+        List<EquipmentSlot> worn = List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
+        helper.assertValueEqual(opened(player).tabs().stream().map(tab -> tab.stack().getItem()).toList(),
+                worn.stream().map(slot -> player.getItemBySlot(slot).getItem()).toList(), "the tabs, from the head down");
+        for (EquipmentSlot slot : worn.reversed()) {
+            GearMenu before = opened(player);
+            GearMenu.Tab tab = before.tabs().get(worn.indexOf(slot));
+            boolean isAnother = !before.isOpen(tab);
+            helper.assertValueEqual(before.clickMenuButton(player, tab.button()), isAnother, "a press on the tab of the " + slot.getName());
+            helper.assertTrue(opened(player).gear() == player.getItemBySlot(slot), "the tab of the " + slot.getName() + " opens it");
+        }
+
+        // What is in the hand comes before what is worn, the other hand after the first.
+        player.closeContainer();
+        ItemStack drill = fitted(ModItems.TUNING_DRILL.toStack(), full(LEAD));
+        player.setItemInHand(InteractionHand.OFF_HAND, drill);
+        press(player);
+        helper.assertTrue(opened(player).gear() == player.getOffhandItem(), "with a drill in the other hand it opens that");
+        helper.assertValueEqual(opened(player).tabs().size(), 5, "tabs with a drill in the other hand");
+        player.closeContainer();
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.ARC_CASTER.toStack());
+        press(player);
+        helper.assertTrue(opened(player).gear() == player.getMainHandItem(), "with a caster in the hand it opens that");
+        player.closeContainer();
+
+        // One tool alone has no tab, and nothing at hand says so.
+        ServerPlayer bare = LogicPadTests.testPlayer(helper);
+        press(bare);
+        helper.assertTrue(bare.containerMenu == bare.inventoryMenu, "with nothing at hand no window opens");
+        helper.assertValueEqual(LogicPadTests.heard(bare), List.of("message.actualgenerators.gear.nothing_at_hand"), "what the player is told");
+        bare.setItemInHand(InteractionHand.MAIN_HAND, drill.copy());
+        press(bare);
+        helper.assertValueEqual(opened(bare).tabs().size(), 0, "tabs of a drill alone");
+        helper.succeed();
+    }
+
+    /** A client that sends the key without end is answered as often as for anything else that costs something. */
+    @GameTest(template = EMPTY)
+    public static void theKeyOpensNoMoreWindowsATickThanAnybodyCanLookAt(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.TUNING_DRILL.toStack());
+        Set<Integer> windows = new HashSet<>();
+        for (int time = 0; time < 5 * Costly.A_TICK; time++) {
+            press(player);
+            windows.add(opened(player).containerId);
+        }
+        helper.assertValueEqual(windows.size(), Costly.A_TICK, "windows opened by " + 5 * Costly.A_TICK + " presses in one tick");
+        helper.succeed();
+    }
+
+    private static void press(ServerPlayer player) {
+        OpenGearPayload.handle(new OpenGearPayload(), new ServerPayloadContext(player.connection, OpenGearPayload.TYPE.id()));
+    }
+
+    private static GearMenu opened(ServerPlayer player) {
+        if (player.containerMenu instanceof GearMenu menu) {
+            return menu;
+        }
+        throw new GameTestAssertException("no window of a tool is open, but " + player.containerMenu);
+    }
+
+    /** The bar's tooltip says what all of the modules at work take of the crystal, and how long that lasts. */
+    @GameTest(template = EMPTY)
+    public static void theChargeBarSaysWhatTheModulesTakeOfTheCrystal(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.forTheSuit());
+        press(player);
+        // Sight, Breather and Servo ten millionths each, Flight forty: seven thousandths of a per cent, for 1,000,000 / 70 ticks.
+        helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.007", "12")),
+                "with every module on it says " + opened(player).chargeTip());
+        ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), 50);
+        GearModules.flip(chest(player), GearModule.FLIGHT);
+        helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.0025", "33")),
+                "with the Servo at half and Flight switched off it says " + opened(player).chargeTip());
+        helper.succeed();
+    }
+
+    /** The suit goes on while a window is open on a piece of it. */
+    @GameTest(template = EMPTY)
+    public static void aWornPieceGoesOnWhileItsWindowIsOpen(GameTestHelper helper) {
         ServerPlayer player = wearing(helper, full(LEAD), GearModule.FLIGHT);
-        int worn = 6;
-        helper.assertTrue(player.inventoryMenu.slots.get(worn).getItem() == chest(player), "the rig: slot " + worn + " is the chestplate's");
-        player.inventoryMenu.clicked(worn, 1, ClickType.PICKUP, player);
+        press(player);
         helper.startSequence().thenExecuteAfter(2, () -> {
             helper.assertTrue(player.containerMenu instanceof GearMenu, "its window is open, not " + player.containerMenu);
-            helper.assertTrue(player.inventoryMenu.getCarried().isEmpty() && !chest(player).isEmpty(), "and the piece is still worn");
             GearMenu menu = (GearMenu) player.containerMenu;
             helper.assertTrue(menu.gear() == chest(player), "on the piece that is worn");
             int flight = ModItems.ARC_CHESTPLATE.get().modules().indexOf(GearModule.FLIGHT);

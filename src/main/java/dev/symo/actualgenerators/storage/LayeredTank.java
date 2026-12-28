@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.IntSupplier;
+import java.util.function.ObjIntConsumer;
 
 /**
  * One tank with several fluids in it, which share its room: the heaviest lies lowest, and every
@@ -26,15 +27,23 @@ public final class LayeredTank implements IFluidHandler {
     private final IntSupplier capacity;
     private final IntSupplier kinds;
     private final Runnable onChanged;
+    private final ObjIntConsumer<FluidStack> onMoved;
     /** The heaviest first; none is ever empty. */
     private final List<FluidStack> fluids = new ArrayList<>();
     @NotSaved("a counter for open windows: starts again with the world")
     private int changes;
 
     public LayeredTank(IntSupplier capacity, IntSupplier kinds, Runnable onChanged) {
+        this(capacity, kinds, onChanged, (fluid, amount) -> {
+        });
+    }
+
+    /** @param onMoved told of every fluid that went in, and with less than nought of every one that went out; {@link #set} moves none */
+    LayeredTank(IntSupplier capacity, IntSupplier kinds, Runnable onChanged, ObjIntConsumer<FluidStack> onMoved) {
         this.capacity = capacity;
         this.kinds = kinds;
         this.onChanged = onChanged;
+        this.onMoved = onMoved;
     }
 
     /** What is in it, the heaviest first. */
@@ -130,6 +139,7 @@ public final class LayeredTank implements IFluidHandler {
             fluids.get(found).grow(filled);
         }
         changed();
+        onMoved.accept(resource, filled);
         return filled;
     }
 
@@ -159,6 +169,7 @@ public final class LayeredTank implements IFluidHandler {
                 held.shrink(drained);
             }
             changed();
+            onMoved.accept(out, -drained);
         }
         return out;
     }

@@ -133,13 +133,13 @@ public final class SystemStoreTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     send(helper, TransferKind.CHEMICAL);
-                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(500);
+                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(PadAction.IN, 500);
                 })
                 .thenWaitUntil(() -> helper.assertTrue(system.holds(GAS) >= 500, "the gas goes into the system, up to what it is to keep"))
                 .thenIdle(20)
                 .thenExecute(() -> {
                     helper.assertValueEqual(system.holds(GAS), 500L, "the gas in the system while it keeps 500 mB");
-                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(0);
+                    link(helper, NEAR_PAD, TransferKind.CHEMICAL).setKeep(PadAction.IN, 0);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(system.holds(GAS), 700L, "all the gas in the system, in mB"))
                 .thenExecute(() -> {
@@ -201,8 +201,8 @@ public final class SystemStoreTests {
                     manager(helper).join(face(helper, THIRD_PAD), face(helper, SOURCE_PAD).networkId());
                     link(helper, SOURCE_PAD, TransferKind.ITEM).setDistribution(Distribution.EVEN_SPLIT);
                     link(helper, THIRD_PAD, TransferKind.ITEM).setRole(true, false);
-                    link(helper, THIRD_PAD, TransferKind.ITEM).setKeep(200);
-                    link(helper, NEAR_PAD, TransferKind.ITEM).setKeep(200);
+                    link(helper, THIRD_PAD, TransferKind.ITEM).setKeep(PadAction.IN, 200);
+                    link(helper, NEAR_PAD, TransferKind.ITEM).setKeep(PadAction.IN, 200);
                 })
                 .thenIdle(30)
                 .thenExecute(() -> helper.assertValueEqual(system.holds(IRON), 200L,
@@ -314,7 +314,6 @@ public final class SystemStoreTests {
         StandInSystem system = new StandInSystem(100_000);
         WayIn way = behindAPad(helper, NEAR, new WayIn(system));
         send(helper, TransferKind.ITEM);
-        manager(helper).setChannelKind(face(helper, SOURCE_PAD).networkId(), ITEMS, TransferKind.FLUID, true);
         for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID)) {
             link(helper, SOURCE_PAD, kind).setRole(false, false);
             link(helper, SOURCE_PAD, kind).setPush(true);

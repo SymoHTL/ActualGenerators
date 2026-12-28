@@ -58,27 +58,40 @@ public class PadAreaMenu extends AbstractContainerMenu {
     /** How often a window hears how far its run is. */
     private static final int TOLD_EVERY = 4;
 
-    public static final int WIDTH = 216;
-    public static final int HEIGHT = 226;
-    public static final int ROWS = 4;
-    private static final int ROW_Y = 32;
-    private static final int ROW_HEIGHT = 18;
+    public static final int WIDTH = 296;
+    public static final int HEIGHT = 240;
+    public static final int ROWS = 5;
+    private static final int ROW_Y = 39;
+    private static final int ROW_HEIGHT = 20;
     /** Pad, Filter and an upgrade a slot: the most kinds of thing one pad takes. */
     public static final int COSTS = 2 + PadFace.UPGRADE_SLOTS;
     public static final int FACTS = 6;
 
-    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 200, 9);
-    public static final MachineLayout.Box NETWORK = new MachineLayout.Box("network", 8, 18, 200, 9);
-    public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 144, ROW_Y, 4, ROWS * ROW_HEIGHT - 1);
-    /** Where the side panel would stand for its cross of faces to land beside the list. */
-    static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 150, ROW_Y - 13, 60, 76);
-    public static final MachineLayout.Box PLACE_BUTTON = new MachineLayout.Box("place button", 8, 204, 80, 16);
-    public static final MachineLayout.Box TAKE_OFF_BUTTON = new MachineLayout.Box("take off button", 92, 204, 80, 16);
-    public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 192, 204, 16, 16);
+    // At the left the kinds of block, and under them what there is to say and the buttons; at the right the sides, and what the pads take.
+
+    public static final MachineLayout.Box KINDS_GLASS = new MachineLayout.Box("kinds' glass", 5, 36, 208, 107);
+    public static final MachineLayout.Box FACTS_GLASS = new MachineLayout.Box("facts' glass", 5, 146, 208, 89);
+    public static final MachineLayout.Box SIDES_GLASS = new MachineLayout.Box("sides' glass", 216, 36, 75, 70);
+    public static final MachineLayout.Box COSTS_GLASS = new MachineLayout.Box("costs' glass", 216, 109, 75, 126);
+
+    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 27, 8, 262, 9);
+    /** The network and the label of the pad on the card. */
+    public static final MachineLayout.Box NETWORK = new MachineLayout.Box("network", 8, 25, 170, 9);
+    public static final MachineLayout.Box LABEL = new MachineLayout.Box("label", 184, 25, 104, 9);
+    public static final MachineLayout.Box SCROLLBAR = new MachineLayout.Box("scrollbar", 207, ROW_Y, 4, ROWS * ROW_HEIGHT - 1);
+    /** Where the side panel would stand for its cross of faces to land in the middle of the sides' glass. */
+    static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 216, 13, 74, 114);
+    public static final MachineLayout.Box PLACE_BUTTON = new MachineLayout.Box("place button", 9, 216, 88, 15);
+    public static final MachineLayout.Box TAKE_OFF_BUTTON = new MachineLayout.Box("take off button", 100, 216, 88, 15);
+    public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 191, 215, 17, 17);
 
     /** A row of the list of kinds. */
     public static MachineLayout.Box row(int index) {
-        return new MachineLayout.Box("row " + index, 8, ROW_Y + index * ROW_HEIGHT, 134, ROW_HEIGHT - 1);
+        return new MachineLayout.Box("row " + index, 9, ROW_Y + index * ROW_HEIGHT, 196, ROW_HEIGHT - 1);
+    }
+
+    public static MachineLayout.Box rowPicture(int index) {
+        return PadWindowText.part(row(index), "picture", 2, 1, 16, 16);
     }
 
     /** One face of the cross: the blocks' sides as the player saw them when the window opened. */
@@ -86,19 +99,23 @@ public class PadAreaMenu extends AbstractContainerMenu {
         return WindowText.face(CROSS, side);
     }
 
-    /** One thing a pad takes: its picture, and how many of it are needed under that. */
+    /** One thing a pad takes: its picture, and beside it how many of it are needed. */
     public static MachineLayout.Box cost(int index) {
-        return new MachineLayout.Box("cost " + index, 8 + index * 40, 110, 38, 28);
+        return new MachineLayout.Box("cost " + index, 220, 112 + index * 24, 67, 23);
+    }
+
+    public static MachineLayout.Box costPicture(int index) {
+        return PadWindowText.part(cost(index), "picture", 3, 3, 16, 16);
     }
 
     public static MachineLayout.Box fact(int index) {
-        return new MachineLayout.Box("fact " + index, 8, 142 + index * 10, 200, 9);
+        return new MachineLayout.Box("fact " + index, 9, 150 + index * 10, 200, 9);
     }
 
     /** Everything the window draws, for the test that no two things share a place. */
     public static List<MachineLayout.Box> chrome() {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(TITLE, NETWORK, SCROLLBAR, PLACE_BUTTON, TAKE_OFF_BUTTON,
-                ALSO_BUTTON));
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.WIDE_HEADER_PICTURE, TITLE, NETWORK, LABEL, SCROLLBAR, PLACE_BUTTON,
+                TAKE_OFF_BUTTON, ALSO_BUTTON));
         for (int index = 0; index < ROWS; index++) {
             boxes.add(row(index));
         }
@@ -229,7 +246,7 @@ public class PadAreaMenu extends AbstractContainerMenu {
         PadRun run = PadRun.of(player);
         State state = look(player, sites, card, 0, 1 << side.get3DDataValue(), false,
                 Optional.ofNullable(run).map(PadRun::tally));
-        player.openMenu(new SimpleMenuProvider(
+        Windows.open(player, new SimpleMenuProvider(
                 (id, inventory, viewer) -> new PadAreaMenu(id, head, state, sites, card, area, player),
                 PadAreaWindowText.titleOf(head.width(), head.height(), head.depth())), buffer -> {
             Head.STREAM_CODEC.encode(buffer, head);
@@ -272,6 +289,11 @@ public class PadAreaMenu extends AbstractContainerMenu {
     /** There only with a pad on one of the lit sides: with none it would change nothing. */
     public boolean showsAlso() {
         return !state.running() && state.found.standing() > 0;
+    }
+
+    /** A side the pads go on, blue in a white edge as a picked row is; or one they do not. */
+    public static WindowColours.Look sideLook(boolean lit) {
+        return WindowColours.Look.picked(lit);
     }
 
     /** What the button wears: two arrows past each other for "set up too", a barred spot for "left alone". */

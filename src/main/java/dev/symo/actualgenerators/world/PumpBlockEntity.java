@@ -25,6 +25,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -110,6 +111,9 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private int told;
     @NotSaved("whether the edges of a drained pool are still to be told; a load tells them nothing new")
     private boolean drained;
+    /** What was in its slot when the last hole stayed open over it. */
+    @NotSaved("said again at the next hole")
+    private @Nullable Item doesNotStand;
 
     public PumpBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PUMP.get(), pos, state,
@@ -267,6 +271,14 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         return mode() == PUMP && sawSource ? Halt.NOT_ENDLESS : Halt.NO_SOURCE;
     }
 
+    /** It goes on draining over a block that can not stand in the holes, and says so for as long as that block lies in its slot. */
+    @Override
+    public Halt halt() {
+        Halt why = super.halt();
+        return (why == Halt.NONE || why == Halt.NO_SOURCE) && mode() == DRAIN && doesNotStand != null
+                && fill.getStackInSlot(0).is(doesNotStand) ? Halt.CANNOT_STAND : why;
+    }
+
     private int bucketsAtOnce() {
         return Math.min(maxBatch(), tank.room() / FluidType.BUCKET_VOLUME);
     }
@@ -351,6 +363,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             return;
         }
         BlockState wanted = LaidByAMachine.stateInAHole(level, placer, pos, facing(getBlockState()), filling);
+        doesNotStand = wanted == null ? filling.getItem() : null;
         if (wanted != null && AsPlayer.place(level, placer, pos, wanted, () -> LaidByAMachine.rest(level, placer, pos, filling))) {
             fill.extractItem(0, 1, false);
         }

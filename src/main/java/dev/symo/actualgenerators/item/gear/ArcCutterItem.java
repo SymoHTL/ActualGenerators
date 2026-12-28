@@ -1,6 +1,5 @@
 package dev.symo.actualgenerators.item.gear;
 
-import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.world.TreeFeller;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -27,6 +26,7 @@ import net.neoforged.neoforge.common.ItemAbility;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * Axe and shears in one. A log of a tree that has its foot on earth and leaves of its own brings the
@@ -44,6 +44,11 @@ public class ArcCutterItem extends ArcToolItem {
         super(properties);
     }
 
+    @Override
+    public GearModule.Host host() {
+        return GearModule.Host.CUTTER;
+    }
+
     // ---- digging
 
     @Override
@@ -52,13 +57,14 @@ public class ArcCutterItem extends ArcToolItem {
         if (grade < 0) {
             return 1.0F;
         }
+        Set<GearModule> on = GearModules.on(stack);
         if (state.is(BlockTags.LEAVES) || state.is(Blocks.COBWEB)) {
-            return SHEARS_ON_LEAVES;
+            return SHEARS_ON_LEAVES * GearStats.boost(on);
         }
         if (state.is(BlockTags.MINEABLE_WITH_AXE)) {
-            return GearStats.digSpeed(grade);
+            return GearStats.digSpeed(grade, on);
         }
-        return state.is(BlockTags.WOOL) ? SHEARS_ON_WOOL : 1.0F;
+        return state.is(BlockTags.WOOL) ? SHEARS_ON_WOOL * GearStats.boost(on) : 1.0F;
     }
 
     @Override
@@ -79,14 +85,14 @@ public class ArcCutterItem extends ArcToolItem {
         if (!(miner instanceof ServerPlayer player) || !(level instanceof ServerLevel server) || GearPower.liveGrade(stack) < 0) {
             return true;
         }
-        TreeFeller.Tree tree = FallingTrees.isTaking() ? null : treeOf(server, player, pos, state);
+        TreeFeller.Tree tree = Swing.isGathering() ? null : treeOf(server, player, pos, state);
         if (state.getDestroySpeed(level, pos) != 0 && !state.is(BlockTags.LEAVES)) {
-            GearPower.pay(player, stack, GearStats.energyPerBlock());
+            GearPower.pay(player, stack, GearPower.cost(stack, GearCost.BLOCK));
         }
         if (tree != null) {
             FallingTrees.fell(server, player, tree, pos);
-        } else if (!FallingTrees.isTaking() && mayBeHalfATree(player, state)) {
-            FallingTrees.goOnWith(server, player, pos);
+        } else if (!Swing.isGathering() && !(mayBeHalfATree(player, state) && FallingTrees.goOnWith(server, player, pos))) {
+            Swing.alone(server, player, stack, pos);
         }
         return true;
     }
@@ -163,7 +169,7 @@ public class ArcCutterItem extends ArcToolItem {
 
     static InteractionResult paid(InteractionResult did, ItemStack stack, @Nullable Player player) {
         if (did.consumesAction() && player instanceof ServerPlayer server) {
-            GearPower.pay(server, stack, GearStats.energyPerBlock());
+            GearPower.pay(server, stack, GearPower.cost(stack, GearCost.BLOCK));
         }
         return did;
     }
@@ -181,8 +187,8 @@ public class ArcCutterItem extends ArcToolItem {
     }
 
     @Override
-    public Component costs() {
-        return Component.translatable("gui.actualgenerators.gear.costs.cutter", Numbers.grouped(GearStats.energyPerBlock()));
+    public Component costs(ItemStack gear) {
+        return Component.translatable("gui.actualgenerators.gear.costs.cutter", GearPower.saysPrice(gear, GearCost.BLOCK));
     }
 
     @Override

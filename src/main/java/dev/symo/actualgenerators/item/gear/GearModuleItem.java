@@ -8,7 +8,7 @@ import net.minecraft.world.item.TooltipFlag;
 
 import java.util.List;
 
-/** One {@link GearModule} as an item. Its tooltip says what it does and which piece takes it. */
+/** One {@link GearModule} as an item. Its tooltip says what it does, what it costs and what takes it. */
 public class GearModuleItem extends Item {
     private final GearModule module;
 
@@ -24,8 +24,11 @@ public class GearModuleItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(module.tells().copy().withStyle(ChatFormatting.GRAY));
-        tooltip.add(module.costs().copy().withStyle(ChatFormatting.GRAY));
+        Component price = module.price();
+        if (price != null) {
+            tooltip.add(price.copy().withStyle(ChatFormatting.GRAY));
+        }
         tooltip.add(Component.translatable("item.actualgenerators.gear_module.hint",
-                Component.translatable("item.actualgenerators.arc_" + module.piece().getName())).withStyle(ChatFormatting.DARK_GRAY));
+                module.goesInto()).withStyle(ChatFormatting.GRAY));
     }
 }

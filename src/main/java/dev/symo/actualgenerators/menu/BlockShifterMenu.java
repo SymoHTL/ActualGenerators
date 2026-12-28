@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
@@ -42,17 +43,22 @@ public class BlockShifterMenu extends AreaMachineMenu<BlockShifterBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addSlot(new WorkSlot(machine.bookHandler(), 0, 18, 37, () -> mode() != BlockShifterBlockEntity.PLACE));
+        addSlot(new WorkSlot(machine.bookHandler(), 0, 8, 41, () -> mode() != BlockShifterBlockEntity.PLACE));
         for (int index = 0; index < BlockShifterBlockEntity.INPUTS; index++) {
-            addSlot(new WorkSlot(machine.inputHandler(), index, 44, 19 + index * 18,
+            addSlot(new WorkSlot(machine.inputHandler(), index, 26, 23 + index * 18,
                     () -> mode() != BlockShifterBlockEntity.BREAK));
         }
-        addOutputGrid(97, 19);
+        addOutputGrid(98, 23);
     }
 
     @Override
     protected int machineSlotCount() {
         return 1 + BlockShifterBlockEntity.INPUTS + machine.outputHandler().getSlots();
+    }
+
+    @Override
+    protected String haltWord(Halt why) {
+        return why == Halt.NO_INPUT ? "blocks" : super.haltWord(why);
     }
 
     @Override

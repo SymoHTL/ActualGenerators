@@ -379,6 +379,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         };
     }
 
+    /** Whether it works items off, so many at a time; a store keeps what is brought to it. */
+    public boolean worksThingsOff() {
+        return acceptsHatch(HatchKind.ITEM, HatchDirection.INPUT);
+    }
+
+    /** Nothing ramps up before it stands. */
+    @Override
+    public boolean hasRamp() {
+        return isFormed() && super.hasRamp();
+    }
+
     /** Whether the preview shows the floor wanting a fluid poured on it. */
     public boolean floorTakesFluid() {
         return false;
@@ -1538,6 +1549,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /** How many spots something else's protection refused: a claim, spawn, or the world border. */
     public int buildRefused() {
         return refusedByBuild;
+    }
+
+    /** Ticks what runs still takes at the speed it has now; nought when nothing does or nobody can say. Asked while a window is open. */
+    public int ticksLeft() {
+        return 0;
     }
 
     /** How many blocks a build still has to take down and lay; zero when none is running. What it finds inside is not counted. */

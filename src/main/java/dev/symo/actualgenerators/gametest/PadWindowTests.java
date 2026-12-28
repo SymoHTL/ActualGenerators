@@ -10,15 +10,16 @@ import dev.symo.actualgenerators.logistics.FilterTerms;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
-import dev.symo.actualgenerators.logistics.NetworkTraffic;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.SignalSource;
-import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.logistics.SlotList;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -29,9 +30,12 @@ import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
+import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -59,9 +63,11 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.ToIntFunction;
+import java.util.stream.Stream;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.LOT;
@@ -70,7 +76,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -107,7 +112,6 @@ public final class PadWindowTests {
         barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(false, true);
         items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, SOURCE_PAD).setPush(true);
@@ -162,7 +166,6 @@ public final class PadWindowTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
         face(helper, FAR_PAD).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
         helper.pullLever(lever);
@@ -199,7 +202,6 @@ public final class PadWindowTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadFace source = face(helper, SOURCE_PAD);
         UUID network = source.networkId();
         PadChannel link = items(helper, SOURCE_PAD);
@@ -233,8 +235,8 @@ public final class PadWindowTests {
         helper.assertValueEqual(held(player.getInventory(), ModItems.FILTER.get()), 1, "the filter is the player's again");
         helper.assertValueEqual(held(player.getInventory(), ModItems.IRON_TIER_UPGRADE.get()), 1, "and the upgrade");
         helper.assertValueEqual(source.networkId(), network, "the pad stays on its network");
-        helper.assertTrue(manager(helper).channelCarries(network, ITEMS, TransferKind.ITEM),
-                "and the network still carries what it did on the channel");
+        helper.assertTrue(!manager(helper).channelCarries(network, ITEMS, TransferKind.ITEM),
+                "and with its cards off nobody has items on the channel any more");
         helper.assertTrue(manager(helper).labels(network).contains("smelter in"),
                 "and the label stays the network's for the pads still wearing it");
         helper.succeed();
@@ -290,14 +292,17 @@ public final class PadWindowTests {
 
     /** Counts of pads, injectors and pads short of something, up to the most a network can hold. */
     private static final int[] COUNTS = {0, 1, 9, 99, 999, 9_999, 32_767};
-    /** The popover's rows (the screen lists at most six suggestions). */
-    private static final int LABEL_ROWS = 6;
-
     /**
      * Every line the pad window draws fits its box, in every language we ship, at every value it
      * can show: the screen draws text through {@code Chrome.drawLine} and nothing else (the
      * build's {@code checkPadWindowTextIsFitted}), so the lines built here are what is drawn.
      *
+     * <p>The numbers are swept, not sampled: every m·10^e and the one under it, and four-digit
+     * mantissas at the formatter's rounding edges (157,700 is "158k"; the old formatter wrote
+     * "157.7k"), clamped to what the field can hold for the kind; every priority and every delay;
+     * and the rate over the product of amount and delay. Names are the widest a player can type
+     * ('@', and full-width glyphs) at the longest they are kept. Then the real window on every
+     * tab with every set of its cards on: each line it draws lies inside a box of its chrome.
      *
      * <p>Seen red (2026-12-11), all three in one run, nine boxes named: the old formatter's one
      * decimal up to 999 ({@code shortDecimal} at {@code < 999.5}: "123.4k" in field 1's value
@@ -309,10 +314,11 @@ public final class PadWindowTests {
         // The first failure of each box, so one run shows every box that overflows.
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
-        Map<TransferKind, List<PadWindowText.Line>> real = realWindow(helper);
-        for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
+        Map<String, Map<String, String>> languages = MachineWindowText.languages();
+        List<Drawn> windows = realWindow(helper, languages);
+        for (Map.Entry<String, Map<String, String>> language : languages.entrySet()) {
             Map<String, String> lang = language.getValue();
-            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            ToIntFunction<Component> width = widthIn(lang);
             Consumer<PadWindowText.Line> fits = line -> {
                 measured[0]++;
                 Component text = line.fit(width);
@@ -322,26 +328,24 @@ public final class PadWindowTests {
                             + "\" is " + drawn + " pixels and its " + line.box().name() + " has " + line.room());
                 }
             };
-            staticLines(fits);
-            real.values().forEach(lines -> lines.forEach(fits));
+            staticLines(fits, width);
+            windows.stream().filter(drawn -> drawn.language.equals(language.getKey())).forEach(drawn -> drawn.lines.forEach(fits));
         }
 
-        // Where the real window draws: every line inside a box of its chrome, every carry box inside its tab.
-        for (Map.Entry<TransferKind, List<PadWindowText.Line>> tab : real.entrySet()) {
-            List<MachineLayout.Box> chrome = LogicPadMenu.chrome(tab.getKey());
-            for (PadWindowText.Line line : tab.getValue()) {
-                if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
-                    failures.putIfAbsent(tab.getKey() + " " + line.box().name(),
-                            tab.getKey() + ": " + line.box().name() + " " + line.box() + " lies in no box of the window");
+        // Where the real window draws: every line inside a box of its chrome.
+        for (Drawn drawn : windows) {
+            for (PadWindowText.Line line : drawn.lines) {
+                if (drawn.chrome.stream().noneMatch(box -> inside(line.box(), box))) {
+                    failures.putIfAbsent(drawn.kind + " " + line.box().name(),
+                            drawn.kind + ": " + line.box().name() + " " + line.box() + " lies in no box of the window");
                 }
             }
         }
-        for (TransferKind kind : TransferKind.all()) {
-            helper.assertTrue(inside(LogicPadMenu.carryBox(kind), LogicPadMenu.tabButton(kind)),
-                    kind + "'s carry box lies inside its tab");
-        }
-        for (int row = 0; row < LABEL_ROWS; row++) {
+        for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
             helper.assertTrue(inside(LogicPadMenu.labelRowText(row), LogicPadMenu.labelRow(row)), "row " + row + "'s text in its row");
+            MachineLayout.Box bin = LogicPadMenu.labelBin(row);
+            helper.assertTrue(bin.x() > LogicPadMenu.labelRow(row).x() + LogicPadMenu.labelRow(row).width() - 1 && bin.y() == LogicPadMenu.labelRow(row).y(),
+                    "row " + row + "'s bin beside it");
         }
         for (MachineLayout.Box button : List.of(LogicPadMenu.LABEL_PULL_BUTTON, LogicPadMenu.LABEL_PUSH_BUTTON)) {
             helper.assertTrue(inside(LogicPadMenu.buttonText(button), button), button.name() + "'s text on its button");
@@ -357,91 +361,85 @@ public final class PadWindowTests {
     }
 
     /**
+     * The network picker's text: a row's name, whose the network is and what is on it stand in boxes
+     * that never meet, all of them on the row and before its keys, whatever the names, the counts and
+     * the language; a name is drawn whole whenever the row has the room for it; and every other line of
+     * the window (the title, every button's word, the owner, the invited) fits the box it is drawn in,
+     * which lies in a box of the window. A long name once ran over the count of pads: the screen set the
+     * two strings at the two ends of the row with nothing between them, and no test could see a string
+     * the screen drew itself; {@code checkPadWindowTextIsFitted} now refuses one there too.
      */
     @GameTest(template = PLATFORM)
     public static void aNetworksNameAndItsCountsNeverMeetInThePicker(GameTestHelper helper) {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
-        int[] cut = {0};
-        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkPickerMenu.chrome(true));
-        // A row with nothing to forget is as long as its cross would let it be.
-        for (int index = 0; index < NetworkPickerMenu.ROWS; index++) {
-            chrome.add(NetworkPickerMenu.row(index, false));
+        int cut = 0;
+        int owned = 0;
+        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkPickerMenu.unlinkedChrome());
+        for (boolean each : new boolean[] {false, true}) {
+            chrome.addAll(NetworkPickerMenu.chrome(each, true, each));
+            chrome.addAll(NetworkPickerMenu.chrome(each, false, each));
+        }
+        // A row with fewer keys than all of them gives its words the room, and an empty list has its words on a row too.
+        for (int row = 0; row < NetworkPickerMenu.ROWS; row++) {
+            chrome.add(NetworkPickerMenu.row(row));
         }
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             Map<String, String> lang = language.getValue();
-            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
-            Consumer<PadWindowText.Line> fits = line -> {
-                measured[0]++;
-                Component text = line.fit(width);
-                int drawn = width.applyAsInt(text);
-                if (drawn > line.room()) {
-                    failures.putIfAbsent(line.box().name(), language.getKey() + ": \"" + TextWidth.worstCase(text, lang)
-                            + "\" is " + drawn + " pixels and its " + line.box().name() + " has " + line.room());
-                }
-                if (chrome.stream().noneMatch(box -> inside(line.box(), box))) {
-                    failures.putIfAbsent("where " + line.box().name(), line.box().name() + " " + line.box() + " lies in no box of the picker");
-                }
-            };
-            fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.injector")));
+            LineCheck check = new LineCheck(language.getKey(), lang, chrome, failures, measured);
+            check.fits("the title at an injector", PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.injector")));
             for (Direction face : Direction.values()) {
-                fits.accept(PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.pad",
+                check.fits("the title at a pad", PickerWindowText.title(Component.translatable("gui.actualgenerators.picker.title.pad",
                         Component.translatable("gui.actualgenerators.facing." + face.getName()))));
             }
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
-            fits.accept(PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
+            check.fits("Create", PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
+            check.fits("Leave", PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+            check.fits("Claim", PickerWindowText.button(NetworkPickerMenu.OWNER_LINE, "gui.actualgenerators.picker.claim"));
+            check.fits("Invite", PickerWindowText.button(NetworkPickerMenu.INVITE_BUTTON, "gui.actualgenerators.picker.invite"));
             for (Sharing sharing : Sharing.values()) {
-                fits.accept(PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
-                fits.accept(PickerWindowText.word(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
+                check.fits("the sharing button", PickerWindowText.button(NetworkPickerMenu.SHARED_BUTTON, sharing.key()));
+                check.fits("who else may use it", PickerWindowText.shared(sharing));
             }
-            fits.accept(PickerWindowText.search());
-            fits.accept(PickerWindowText.nothingFound());
-            fits.accept(PickerWindowText.inviteName());
-            PickerWindowText.empty().forEach(fits);
-            fits.accept(PickerWindowText.membersNone());
-            for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
-                fits.accept(PickerWindowText.owner(player));
-                for (int row = 0; row < NetworkPickerMenu.MEMBER_ROWS; row++) {
-                    fits.accept(PickerWindowText.member(row, player));
+            answers().forEach(answer -> check.fits("the answer " + answer, answer.line(NetworkPickerMenu.TITLE)));
+            check.fits("the search box", PickerWindowText.search());
+            check.fits("nothing found", PickerWindowText.nothingFound());
+            check.fits("the invite box", PickerWindowText.inviteName());
+            PickerWindowText.empty().forEach(line -> check.fits("no networks, " + line.box().name(), line));
+            PickerWindowText.unlinked(true).forEach(line -> check.fits(line.box().name(), line));
+            List<String> players = names(InviteMemberPayload.MAX_NAME_LENGTH);
+            for (boolean owns : new boolean[] {false, true}) {
+                check.fits("the line over the invited", PickerWindowText.members(owns, true));
+                check.fits("the line for nobody invited", PickerWindowText.members(owns, false));
+                for (String player : players) {
+                    check.fits("the owner", PickerWindowText.owner(player));
+                    for (int row = 0; row < NetworkPickerMenu.memberRows(owns); row++) {
+                        check.fits("an invited player", PickerWindowText.member(row, owns, player));
+                    }
                 }
             }
 
             List<String> networkNames = new ArrayList<>(names(LinkNetworkManager.MAX_NAME_LENGTH));
             networkNames.addAll(List.of("Base", "Showroom", "Ore processing", "i".repeat(LinkNetworkManager.MAX_NAME_LENGTH)));
-            for (int each = 0; each < 2 * NetworkPickerMenu.ROWS; each++) {
-                int index = each / 2;
-                boolean crossed = each % 2 == 1;
-                MachineLayout.Box row = NetworkPickerMenu.row(index, crossed);
-                for (String name : networkNames) {
-                    for (int pads : PICKER_COUNTS) {
-                        for (int injectors : PICKER_COUNTS) {
-                            PickerWindowText.Row text = PickerWindowText.row(index, crossed, name, pads, injectors, width);
-                            fits.accept(text.name());
-                            fits.accept(text.count());
-                            String what = language.getKey() + ": \"" + name + "\" with " + pads + " pads and " + injectors + " injectors";
-                            MachineLayout.Box nameBox = text.name().box();
-                            MachineLayout.Box countBox = text.count().box();
-                            if (nameBox.x() + nameBox.width() + PickerWindowText.GAP > countBox.x()) {
-                                failures.putIfAbsent("meet", what + ": the name's box ends at " + (nameBox.x() + nameBox.width())
-                                        + " and the counts start at " + countBox.x() + ", under " + PickerWindowText.GAP + " clear pixels apart");
-                            }
-                            if (!inside(nameBox, row) || !inside(countBox, row)) {
-                                failures.putIfAbsent("row", what + ": " + nameBox + " or " + countBox + " leaves its row " + row);
-                            }
-                            // The name comes first: it is cut only when it would not fit beside two bare numbers.
-                            Component bare = Component.literal(PadWindowText.compact(pads) + " \u00b7 " + PadWindowText.compact(injectors));
-                            int room = row.width() - (nameBox.x() - row.x()) - (row.x() + row.width() - countBox.x() - countBox.width());
-                            boolean fitsBesideBare = width.applyAsInt(Component.literal(name)) + PickerWindowText.GAP
-                                    + width.applyAsInt(bare) <= room;
-                            boolean whole = text.name().fit(width).getString().equals(name);
-                            if (!whole) {
-                                cut[0]++;
-                            }
-                            if (fitsBesideBare && !whole) {
-                                failures.putIfAbsent("cut", what + ": the name is drawn \"" + text.name().fit(width).getString()
-                                        + "\" though it fits whole beside \"" + bare.getString() + "\"");
+            List<String> owners = new ArrayList<>(players);
+            owners.addAll(List.of("", "Alex"));
+            ToIntFunction<Component> width = text -> TextWidth.width(TextWidth.worstCase(text, lang));
+            for (String name : networkNames) {
+                check.fits("the network the block is on", PickerWindowText.current(name));
+                for (String owner : owners) {
+                    for (int[] counts : ON_A_ROW) {
+                        for (boolean mine : new boolean[] {false, true}) {
+                            LinkNetworkManager.Summary summary = new LinkNetworkManager.Summary(new UUID(0, 1), name, 0, counts[0], counts[1],
+                                    new LinkNetworkManager.Access(owner, Sharing.TEAM, mine));
+                            int index = measured[0] % NetworkPickerMenu.ROWS;
+                            PickerWindowText.Row row = PickerWindowText.row(index, summary, width);
+                            String what = language.getKey() + ": \"" + name + "\" of \"" + owner + "\" with " + counts[0] + " pads and " + counts[1] + " injectors";
+                            row.lines().forEach(line -> check.fits("a row's " + line.box().name(), line));
+                            meetingsOnARow(index, summary, row, what, failures);
+                            boolean whole = row.name().fit(width).getString().equals(name);
+                            cut += whole ? 0 : 1;
+                            owned += row.owner() == null ? 0 : 1;
+                            if (!whole && width.applyAsInt(Component.literal(name)) <= NetworkPickerMenu.rowLine(index, summary, 0).width()) {
+                                failures.putIfAbsent("cut", what + ": the name is drawn \"" + row.name().fit(width).getString() + "\" though its row has room for all of it");
                             }
                         }
                     }
@@ -449,12 +447,41 @@ public final class PadWindowTests {
             }
         }
         if (!failures.isEmpty()) {
-            helper.fail(failures.size() + " things wrong with the picker's text:\n  " + String.join("\n  ", failures.values()));
+            helper.fail(LineCheck.report("the picker's text", failures));
         }
         helper.assertTrue(measured[0] > 2_000, "the sweep measured " + measured[0] + " lines, too few to mean anything");
-        helper.assertTrue(cut[0] > 0, "no name of the sweep was ever cut, so nothing here tried a name too long for its row");
-        ActualGenerators.LOGGER.info("[picker] {} lines measured, {} names cut, none meets its counts", measured[0], cut[0]);
+        helper.assertTrue(cut > 0, "no name of the sweep was ever cut, so nothing here tried a name too long for its row");
+        helper.assertTrue(owned > 0, "no row of the sweep said whose its network is");
+        ActualGenerators.LOGGER.info("[picker] {} lines measured, {} names cut, {} owners said, none meets another", measured[0], cut, owned);
         helper.succeed();
+    }
+
+    /** Whether two lines of a row lie on each other or closer than {@link PickerWindowText#GAP}, or one leaves the row or runs under a key. */
+    private static void meetingsOnARow(int index, LinkNetworkManager.Summary summary, PickerWindowText.Row row, String what, Map<String, String> failures) {
+        List<MachineLayout.Box> pieces = new ArrayList<>(List.of(NetworkPickerMenu.rowColour(index), NetworkPickerMenu.rowView(index)));
+        if (NetworkPickerMenu.canRename(summary)) {
+            pieces.add(NetworkPickerMenu.rowRename(index));
+        }
+        if (NetworkPickerMenu.canDelete(summary)) {
+            pieces.add(NetworkPickerMenu.rowDelete(index));
+        }
+        int keys = pieces.size();
+        row.lines().forEach(line -> pieces.add(line.box()));
+        for (int at = keys; at < pieces.size(); at++) {
+            MachineLayout.Box box = pieces.get(at);
+            if (!inside(box, NetworkPickerMenu.row(index))) {
+                failures.putIfAbsent("row", what + ": " + box + " leaves its row " + NetworkPickerMenu.row(index));
+            }
+            for (int before = 0; before < at; before++) {
+                if (box.overlaps(pieces.get(before))) {
+                    failures.putIfAbsent("meet", what + ": " + box + " lies on " + pieces.get(before));
+                }
+            }
+        }
+        if (row.owner() != null && row.name().box().x() + row.name().box().width() + PickerWindowText.GAP > row.owner().box().x()) {
+            failures.putIfAbsent("gap", what + ": the name's box " + row.name().box() + " and the owner's " + row.owner().box() + " are under "
+                    + PickerWindowText.GAP + " clear pixels apart");
+        }
     }
 
     /**
@@ -502,9 +529,18 @@ public final class PadWindowTests {
 
         /** The line fits its box as it is written: for figures the walker sweeps itself. */
         void fitsAsWritten(String what, PadWindowText.Line line) {
+            fitsAsWritten(what, line, 1);
+        }
+
+        /** A window's name, which its drawer writes up to a quarter smaller ({@code Chrome.drawTitle}). */
+        void fitsSqueezed(String what, PadWindowText.Line line) {
+            fitsAsWritten(what, line, 0.75F);
+        }
+
+        private void fitsAsWritten(String what, PadWindowText.Line line, float smallest) {
             measured[0]++;
             Component text = line.fit(written);
-            int drawn = written.applyAsInt(text);
+            int drawn = (int) Math.ceil(written.applyAsInt(text) * smallest);
             if (drawn > line.room()) {
                 failures.putIfAbsent(what, language + ", " + what + ": \"" + TextWidth.asWritten(text, lang) + "\" is " + drawn
                         + " pixels and its " + line.box().name() + " has " + line.room());
@@ -558,15 +594,25 @@ public final class PadWindowTests {
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         int[] measured = {0};
         List<MachineLayout.Box> chrome = new ArrayList<>();
-        for (List<MachineLayout.Box> page : List.of(FilterMenu.chrome(), FilterMenu.addingChrome(), FilterMenu.fullChrome(),
-                FilterMenu.emptyChrome(), FilterMenu.itemEntryChrome(), FilterMenu.listEntryChrome())) {
-            chrome.addAll(page);
-        }
+        List.of(FilterMenu.chrome(), FilterMenu.fullChrome(), FilterMenu.emptyChrome(), FilterMenu.entryChrome(FilterContents.Entry.EMPTY))
+                .forEach(chrome::addAll);
         List<FilterContents.Entry> entries = FilterTests.oneOfEveryKind();
-        entries.forEach(entry -> chrome.addAll(FilterTermsLayout.chrome(entry)));
+        entries.forEach(entry -> Stream.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry),
+                FilterMenu.termsChrome(entry)).forEach(chrome::addAll));
+        // Everything an entry can say at once, and each of it alone.
+        List<FilterContents.Entry> said = new ArrayList<>();
+        for (FilterContents.Entry entry : entries) {
+            FilterTerms full = entry.terms().withAmount(2_147_483_647).withKeep(64).withSlots(SlotList.parse("1-9, 12"))
+                    .withDurability(10, 90).withEnchanted(FilterTerms.Enchanted.NO);
+            said.add(entry.withTerms(full));
+            said.add(entry.withTerms(entry.terms().withAmount(9_999)));
+            said.add(entry.withTerms(entry.terms().withEnchanted(FilterTerms.Enchanted.NO)));
+            said.add(entry.withTerms(entry.terms().withDurability(10, 100)));
+        }
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             LineCheck check = new LineCheck(language.getKey(), language.getValue(), chrome, failures, measured);
             FilterWindowText.fixed().forEach(check::fits);
+            answers().forEach(answer -> check.fits(answer.line(FilterMenu.TITLE)));
             for (FilterTermsLayout.Placed placed : entries.stream().flatMap(entry -> FilterTermsLayout.of(entry).stream()).distinct().toList()) {
                 check.fits(FilterWindowText.caption(placed));
                 if (placed.term().isTyped()) {
@@ -577,7 +623,10 @@ public final class PadWindowTests {
                     }
                 }
             }
-            check.fits(FilterWindowText.inventory(Component.literal("Inventory")));
+            for (FilterContents.Entry entry : said) {
+                check.fits("what a row's entry says", FilterWindowText.rowTerms(0, entry));
+                FilterWindowText.said(entry).forEach(line -> check.placed("a condition under More", line));
+            }
             check.fits(FilterWindowText.dataStatus(Component.translatable("gui.actualgenerators.filter.entry.data.applied"), false));
             for (String name : names(50)) {
                 check.fits("the filter's name", FilterWindowText.title(name));
@@ -587,7 +636,8 @@ public final class PadWindowTests {
                 for (int row = 0; row < FilterMenu.ROWS; row++) {
                     check.placed("a row's label", FilterWindowText.rowLabel(row, Component.literal(name)));
                 }
-                for (int row = 0; row < FilterMenu.ENTRY_ROWS; row++) {
+                check.placed("the name on an entry's key", FilterWindowText.key(FilterContents.Entry.ofName(NamePattern.of(name))));
+                for (int row = 0; row < FilterMenu.PICK_ROWS; row++) {
                     check.fits("a tag's id", FilterWindowText.tag(row, name));
                     check.fits("a mod's name", FilterWindowText.mod(row, name));
                     check.fits("what a name fits", FilterWindowText.found(row, name));
@@ -617,16 +667,17 @@ public final class PadWindowTests {
     /** What an injector holds and can hold. */
     private static final long[][] CHARGES = {{0, 1_000_000}, {1, 1}, {999_999, 2_000_000}, {1_500_000, 2_000_000},
             {123_456_789_012L, 999_999_999_999L}, {Long.MAX_VALUE, Long.MAX_VALUE}};
+    /** What can have come in over ten minutes. */
+    private static final long[] AMOUNTS = {0, 9, 999, 1_000, 8_888, 9_949, 9_950, 10_000, 99_499, 99_500, 999_499, 999_500, 8_888_888, 888_888_888, 1_288_490_188_800L};
     /** What moves a tick: nothing, a trickle, a hopper's worth, and up to what no network has. */
-    private static final double[] RATES = {0, 0.004, 0.05, 0.4, 3.2, 9.96, 64, 999.9, 1_000, 12_345.6, 999_999.9, 1_500_000, 2.1e9, 9e15};
+    static final double[] RATES = {0, 0.004, 0.05, 0.4, 3.2, 9.96, 64, 999.9, 1_000, 12_345.6, 999_999.9, 1_500_000, 2.1e9, 9e15};
 
     /**
-     * Every line the network overview draws, in every shipped language: the head (the name and
-     * its counts, whose it is, where the centre is), the three tabs, every rate of every kind, a
+     * Every line the network overview draws, in every shipped language: the head (the name, its
+     * counts, whose it is, where the centre is), the kinds' tabs, every rate of every kind, a
      * channel by its colour and by any name, and what an injector holds and pays. The words
-     * that say why a pad moves nothing come first on its line and fit there. A row nobody bounds
-     * (a pad's label, its place at the world border, a mark for every link) is cut by the drawer
-     * and held to its place.
+     * that say why a pad moves nothing come first on its line and fit there. A line nobody bounds
+     * (a pad's label, its place at the world border) is cut by the drawer and held to its place.
      */
     @GameTest(template = PLATFORM)
     public static void everyLineOfTheOverviewFits(GameTestHelper helper) {
@@ -645,16 +696,12 @@ public final class PadWindowTests {
         for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
             Map<String, String> lang = language.getValue();
             LineCheck head = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.LIVE, false), failures, measured);
-            head.fits(OverviewWindowText.back());
             head.fits("a pad that did not open", OverviewWindowText.refused());
-            for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
-                head.fits("the tab " + tab, OverviewWindowText.tab(tab));
-            }
-            for (String name : networkNames) {
-                for (int pads : PICKER_COUNTS) {
-                    for (int injectors : PICKER_COUNTS) {
-                        head.fits("the name and its counts", OverviewWindowText.title(name, pads, injectors));
-                    }
+            NetworkOverviewMenu.KINDS.forEach(kind -> head.fits("the tab " + kind, OverviewWindowText.kind(kind)));
+            networkNames.forEach(name -> head.fits("the name", OverviewWindowText.title(name)));
+            for (int pads : PICKER_COUNTS) {
+                for (int injectors : PICKER_COUNTS) {
+                    head.fits("the counts", OverviewWindowText.counts(pads, injectors));
                 }
             }
             for (String player : names(InviteMemberPayload.MAX_NAME_LENGTH)) {
@@ -670,11 +717,12 @@ public final class PadWindowTests {
             }
             overviewsLiveTab(language.getKey(), lang, networkNames, failures, measured);
 
-            LineCheck pads = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.PADS, false), failures, measured);
+            // What stands in an empty list has a whole row for it, and a pad without a channel their room.
+            LineCheck pads = new LineCheck(language.getKey(), lang, withFirstRow(NetworkOverviewMenu.Tab.PADS), failures, measured);
             pads.fits("the search box", OverviewWindowText.search());
             pads.fits("no pad", OverviewWindowText.padsNone(false));
             pads.fits("no pad found", OverviewWindowText.padsNone(true));
-            LineCheck injectors = new LineCheck(language.getKey(), lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.INJECTORS, false), failures, measured);
+            LineCheck injectors = new LineCheck(language.getKey(), lang, withFirstRow(NetworkOverviewMenu.Tab.INJECTORS), failures, measured);
             injectors.fits("no injector", OverviewWindowText.injectorsNone());
             GlobalPos here = GlobalPos.of(Level.OVERWORLD, new BlockPos(8, -64, 8));
             for (int row = 0; row < NetworkOverviewMenu.PAD_ROWS; row++) {
@@ -699,15 +747,18 @@ public final class PadWindowTests {
                     for (String label : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
                         NetworkOverview.Pad pad = new NetworkOverview.Pad(far, Direction.UP, true, true, false, false, Blocks.BARREL, everyLink, label);
                         pads.placed("a pad's name", OverviewWindowText.padName(row, pad));
-                        pads.placed("a pad's place and marks", OverviewWindowText.padState(row, overview, pad));
+                        pads.placed("a pad's state and place", OverviewWindowText.padState(row, overview, pad));
                     }
                 }
+                pads.fits("how many links more", OverviewWindowText.moreLinks(row, NetworkOverviewMenu.links(row, everyLink), everyLink.size()));
             }
             for (int row = 0; row < NetworkOverviewMenu.INJECTOR_ROWS; row++) {
                 injectors.fits("an unloaded injector", OverviewWindowText.injectorState(row, new NetworkOverview.Injector(here, false, 0, 0, 0)));
                 for (long[] charge : CHARGES) {
                     for (double rate : RATES) {
-                        injectors.fitsAsWritten("what an injector holds and pays", OverviewWindowText.injectorState(row,
+                        injectors.fitsAsWritten("what an injector holds", OverviewWindowText.injectorState(row,
+                                new NetworkOverview.Injector(here, true, charge[0], charge[1], (long) (rate * 20))));
+                        injectors.fitsAsWritten("what an injector pays", OverviewWindowText.injectorPays(row,
                                 new NetworkOverview.Injector(here, true, charge[0], charge[1], (long) (rate * 20))));
                     }
                 }
@@ -725,30 +776,133 @@ public final class PadWindowTests {
         helper.succeed();
     }
 
+    private static List<MachineLayout.Box> withFirstRow(NetworkOverviewMenu.Tab tab) {
+        List<MachineLayout.Box> chrome = new ArrayList<>(NetworkOverviewMenu.chrome(tab, false));
+        chrome.add(NetworkOverviewMenu.row(tab, 0));
+        for (int row = 0; tab == NetworkOverviewMenu.Tab.PADS && row < NetworkOverviewMenu.PAD_ROWS; row++) {
+            chrome.add(NetworkOverviewMenu.padLine(row, 1, false));
+        }
+        return chrome;
+    }
+
+    /**
+     * What a pad does stands on its row as a piece a link, side by side and inside the row; where not all of
+     * them fit, the row says how many more there are, beside the last one.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aRowOfTheOverviewShowsWhatItsPadDoes(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (int count = 0; count <= 16; count++) {
+            for (int ways = 1; ways < 8; ways++) {
+                List<NetworkOverview.Link> links = new ArrayList<>();
+                for (int channel = 0; channel < count; channel++) {
+                    links.add(new NetworkOverview.Link(channel, TransferKind.ITEM, (ways & 1) != 0, (ways & 2) != 0, (ways & 4) != 0));
+                }
+                List<MachineLayout.Box> boxes = NetworkOverviewMenu.links(0, links);
+                List<MachineLayout.Box> drawn = new ArrayList<>(boxes);
+                if (boxes.size() < count) {
+                    drawn.add(NetworkOverviewMenu.moreLinks(0, boxes));
+                }
+                String what = count + " links with " + NetworkOverviewMenu.arrows(new NetworkOverview.Link(0, TransferKind.ITEM, (ways & 1) != 0,
+                        (ways & 2) != 0, (ways & 4) != 0)) + ": ";
+                if (count > 0 && boxes.isEmpty()) {
+                    wrong.add(what + "none of them is shown");
+                }
+                for (int at = 0; at < drawn.size(); at++) {
+                    if (!inside(drawn.get(at), NetworkOverviewMenu.rowLinks(0))) {
+                        wrong.add(what + drawn.get(at) + " is outside its row's place for them");
+                    }
+                    if (at > 0 && drawn.get(at).x() < drawn.get(at - 1).x() + drawn.get(at - 1).width()) {
+                        wrong.add(what + drawn.get(at) + " lies over " + drawn.get(at - 1));
+                    }
+                }
+            }
+        }
+        PadColourTests.none(wrong);
+        helper.succeed();
+    }
+
+    /** What a window of the pads draws and nobody presses, by its name: words, pictures and bars. */
+    private static final java.util.regex.Pattern NOT_PRESSED = java.util.regex.Pattern.compile(".*picture|.*scrollbar|.* bar|.*line.*|.*title|.*caption"
+            + "|row \\d+ (label|marks|colour|energy|pays)|(hint|said|fact) \\d+|entry name|data status|network|label|current network"
+            + "|subtitle|centre|counts|total|peak|busiest");
+    /** How small a thing to press may be, slots and the cells of a grid aside, at every scale of the interface. */
+    private static final int LEAST_TARGET = 12;
+
+    /**
+     * Everything there is to press in the Filter's window, the overview's, the picker's and the one of a Config Card's
+     * box is at least twelve pixels wide and high. It goes through all the boxes a window says it draws: a smaller one is
+     * a word, a picture or a bar by its name, or it is reported, so a new button is held to this without being listed here.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whateverThePadsWindowsHaveToPressIsLargeEnough(GameTestHelper helper) {
+        Map<String, List<List<MachineLayout.Box>>> windows = new java.util.LinkedHashMap<>();
+        List<List<MachineLayout.Box>> filter = new ArrayList<>(List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome()));
+        for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
+            filter.addAll(List.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry), FilterMenu.termsChrome(entry)));
+        }
+        windows.put("the Filter", filter);
+        List<List<MachineLayout.Box>> overview = new ArrayList<>();
+        for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
+            overview.addAll(List.of(NetworkOverviewMenu.chrome(tab, false), NetworkOverviewMenu.chrome(tab, true)));
+        }
+        windows.put("the overview", overview);
+        List<List<MachineLayout.Box>> picker = new ArrayList<>(List.of(NetworkPickerMenu.unlinkedChrome()));
+        for (boolean owns : new boolean[] {false, true}) {
+            picker.addAll(List.of(NetworkPickerMenu.chrome(true, owns, true), NetworkPickerMenu.chrome(false, owns, false)));
+        }
+        windows.put("the picker", picker);
+        windows.put("the box of a Config Card", List.of(PadAreaMenu.chrome()));
+
+        Set<String> small = new java.util.TreeSet<>();
+        windows.forEach((window, lists) -> {
+            int pressed = 0;
+            for (List<MachineLayout.Box> list : lists) {
+                for (MachineLayout.Box box : list) {
+                    if (NOT_PRESSED.matcher(box.name()).matches()) {
+                        continue;
+                    }
+                    pressed++;
+                    if (Math.min(box.width(), box.height()) < LEAST_TARGET) {
+                        small.add(window + ": " + box);
+                    }
+                }
+            }
+            helper.assertTrue(pressed > 10, "only " + pressed + " things to press in " + window);
+        });
+        helper.assertTrue(small.isEmpty(), small.size() + " things to press under " + LEAST_TARGET + " pixels:\n  " + String.join("\n  ", small));
+        helper.succeed();
+    }
+
     /** The rates, the chart and the channels, for energy and for what has things to name. */
     private static void overviewsLiveTab(String code, Map<String, String> lang, List<String> names, Map<String, String> failures, int[] measured) {
         for (TransferKind kind : NetworkOverviewMenu.KINDS) {
             boolean energy = kind == TransferKind.ENERGY;
             LineCheck check = new LineCheck(code, lang, NetworkOverviewMenu.chrome(NetworkOverviewMenu.Tab.LIVE, energy), failures, measured);
             check.fits("the empty chart", OverviewWindowText.chartEmpty());
-            check.fits("no channel", OverviewWindowText.channelsNone());
+            check.fits("no channel", OverviewWindowText.channelsNone(energy));
             for (double rate : RATES) {
                 check.fitsAsWritten("what the channel moves", OverviewWindowText.total(kind, rate));
                 check.fitsAsWritten("the chart's top", OverviewWindowText.peak(kind, rate));
             }
-            for (int row = 0; row < (energy ? NetworkOverviewMenu.ENERGY_CHANNEL_ROWS : NetworkOverviewMenu.CHANNEL_ROWS); row++) {
-                for (int channel = NetworkTraffic.EVERY_CHANNEL; channel < 16; channel++) {
-                    check.fits("a channel's colour", OverviewWindowText.channelName(row, channel, ""));
+            for (int row = 0; row < NetworkOverviewMenu.CHANNEL_ROWS; row++) {
+                for (int channel = NetworkLedger.EVERY_CHANNEL; channel < 16; channel++) {
+                    check.fits("a channel's colour", OverviewWindowText.channelName(row, energy, channel, ""));
                 }
                 for (String name : names) {
-                    check.fits("a channel's name", OverviewWindowText.channelName(row, 3, name));
+                    check.fits("a channel's name", OverviewWindowText.channelName(row, energy, 3, name));
                 }
                 for (double rate : RATES) {
                     check.fitsAsWritten("a channel's rate", OverviewWindowText.channelRate(row, kind, rate));
                 }
             }
             if (!energy) {
-                for (int seconds = 0; seconds <= NetworkTraffic.KEPT; seconds++) {
+                for (int cell = 0; cell < NetworkOverviewMenu.CELLS; cell++) {
+                    for (long amount : AMOUNTS) {
+                        check.fitsAsWritten("how much of a thing", OverviewWindowText.cellAmount(cell, amount));
+                    }
+                }
+                for (int seconds = 0; seconds <= NetworkLedger.KEPT; seconds++) {
                     check.fitsAsWritten("the busiest things", OverviewWindowText.busiest(true, 1, seconds, true));
                     check.fitsAsWritten("nothing moved", OverviewWindowText.busiest(true, 1, seconds, false));
                     check.fits("no injector", OverviewWindowText.busiest(false, 0, seconds, false));
@@ -758,99 +912,172 @@ public final class PadWindowTests {
         }
     }
 
+    /** Pads and injectors of a network in the picker: an empty one has a key more on its row. */
+    private static final int[][] ON_A_ROW = {{0, 0}, {1, 1}, {68, 1}, {9_999, 100_000}, {Integer.MAX_VALUE, Integer.MAX_VALUE}};
     /** What a row of the picker counts: nothing, 1, 68, and past what any world has. */
     private static final int[] PICKER_COUNTS = {0, 1, 68, 9_999, 100_000, Integer.MAX_VALUE};
 
     /** Every line the builders make, at the extremes of what goes into them. */
-    private static void staticLines(Consumer<PadWindowText.Line> fits) {
+    private static void staticLines(Consumer<PadWindowText.Line> fits, ToIntFunction<Component> width) {
         // The label box and its popover.
         fits.accept(PadWindowText.labelEmpty(LogicPadMenu.LABEL_TEXT));
         for (String name : names(LinkNetworkManager.MAX_LABEL_LENGTH)) {
             fits.accept(PadWindowText.label(LogicPadMenu.LABEL_TEXT, name));
             fits.accept(PadWindowText.labelCaption(LogicPadMenu.LABEL_CAPTION, name));
-            for (int row = 0; row < LABEL_ROWS; row++) {
+            for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
                 fits.accept(PadWindowText.labelRow(LogicPadMenu.labelRowText(row), name));
             }
         }
         for (int filters : COUNTS) {
-            fits.accept(PadWindowText.banner(LogicPadMenu.LABEL_TEXT, filters));
+            fits.accept(PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, filters, 0));
+            fits.accept(PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 0, filters));
+            fits.accept(PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, filters, filters));
         }
-        for (int row = 0; row < LABEL_ROWS; row++) {
+        for (int row = 0; row < LogicPadMenu.LABEL_ROWS; row++) {
             fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), true));
             fits.accept(PadWindowText.labelNone(LogicPadMenu.labelRowText(row), false));
         }
         fits.accept(PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PULL_BUTTON), "gui.actualgenerators.link.label.pull"));
         fits.accept(PadWindowText.popover(LogicPadMenu.buttonText(LogicPadMenu.LABEL_PUSH_BUTTON), "gui.actualgenerators.link.label.push"));
 
-        // The band, under every colour, unnamed and named.
+        // The channels, and what the open one is called.
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            fits.accept(PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, ""));
-            for (String name : names(ChannelSettings.MAX_NAME_LENGTH)) {
-                fits.accept(PadWindowText.band(LogicPadMenu.BAND_TEXT, channel, name));
+            fits.accept(LogicPadMenu.cellLine(channel, false));
+            fits.accept(LogicPadMenu.cellLine(channel, true));
+        }
+        for (String name : names(ChannelSettings.MAX_NAME_LENGTH)) {
+            fits.accept(PadWindowText.channelName(LogicPadMenu.NAME_TEXT, name));
+        }
+
+        // The tabs' words, with chemicals and without, and the Filter's glass.
+        for (boolean chemicals : new boolean[]{false, true}) {
+            for (TransferKind kind : LogicPadMenu.tabs(chemicals)) {
+                for (boolean open : new boolean[]{false, true}) {
+                    fits.accept(LogicPadMenu.tabLine(LogicPadMenu.tab(kind, chemicals), kind, open));
+                }
+            }
+        }
+        for (TransferKind kind : TransferKind.all()) {
+            LogicPadMenu.filterLines(kind, false, 0).forEach(fits);
+            for (int entries = 0; entries <= FilterContents.MAX_ENTRIES; entries++) {
+                LogicPadMenu.filterLines(kind, true, entries).forEach(fits);
             }
         }
 
-        // The roles and the strips' segments, picked or not.
-        for (int button : new int[]{LogicPadMenu.BUTTON_INSERT, LogicPadMenu.BUTTON_EXTRACT, LogicPadMenu.BUTTON_PUSH}) {
-            fits.accept(LogicPadMenu.roleLine(button));
-        }
-        for (boolean picked : new boolean[]{false, true}) {
+        // The cards of every tab: their words on and off, what they move or why not, and their keys.
+        for (TransferKind kind : TransferKind.all()) {
+            PadCards cards = PadCards.of(kind);
+            LogicPadMenu.aside(kind).forEach(fits);
+            for (PadAction action : PadAction.values()) {
+                PadCards.Card card = cards.card(action);
+                helper(card != null, action.worksWith(kind), action + "'s card on the " + kind + " tab");
+                if (card == null) {
+                    continue;
+                }
+                fits.accept(LogicPadMenu.roleLine(card, action, true));
+                fits.accept(LogicPadMenu.roleLine(card, action, false));
+                LogicPadMenu.sentence(card, action, kind).forEach(fits);
+                for (LogicPadMenu.Held held : LogicPadMenu.Held.values()) {
+                    fits.accept(PadWindowText.held(card.note(), held));
+                }
+                // The most a send may carry, every tick, is more than any pad moves.
+                for (long moved : kind == TransferKind.REDSTONE ? sweepAll(0, 15) : sweep(0, PadChannel.ceilingFor(kind))) {
+                    fits.accept(PadWindowText.moved(card.note(), kind, moved));
+                    fits.accept(PadWindowText.moved(card.note(), kind, moved / 200.0F));
+                }
+                for (RedstoneMode mode : RedstoneMode.values()) {
+                    fits.accept(PadWindowText.redstoneWord(cards.redstone(action).text(), mode, false));
+                }
+                if (cards.redstone(action).captionText() != null) {
+                    fits.accept(PadWindowText.keyName(cards.redstone(action).captionText(), true));
+                }
+                if (cards.spread(action) != null) {
+                    for (Distribution spread : Distribution.values()) {
+                        fits.accept(PadWindowText.spreadWord(cards.spread(action).text(), spread));
+                    }
+                    if (cards.spread(action).captionText() != null) {
+                        fits.accept(PadWindowText.keyName(cards.spread(action).captionText(), false));
+                    }
+                }
+            }
             for (SignalSource source : SignalSource.values()) {
-                fits.accept(PadWindowText.segment(LogicPadMenu.segmentText(LogicPadMenu.sourceSegment(source)),
-                        source.shortLabel(), picked));
+                if (cards.source(source) != null) {
+                    fits.accept(LogicPadMenu.sourceLine(cards.source(source), source, true));
+                }
             }
-            for (Distribution spread : Distribution.values()) {
-                fits.accept(PadWindowText.segment(LogicPadMenu.SPREAD_TEXT, spread.shortLabel(), picked));
-            }
-        }
-
-        // The four numbers, captions and values, on every tab.
-        for (TransferKind kind : TransferKind.all()) {
             for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
-                fits.accept(PadWindowText.caption(LogicPadMenu.fieldCaption(field), field, kind));
+                PadCards.Stepper number = cards.number(field);
+                helper(number != null, LogicPadMenu.fieldApplies(field, kind), "number " + field + " on the " + kind + " tab");
+                if (number == null) {
+                    continue;
+                }
+                fits.accept(PadWindowText.caption(number.captionText(), field, kind));
                 for (long value : fieldValues(field, kind)) {
-                    fits.accept(PadWindowText.value(LogicPadMenu.fieldValueText(field), field, kind, (int) value, false));
-                    fits.accept(PadWindowText.value(LogicPadMenu.fieldValueText(field), field, kind, (int) value, true));
+                    fits.accept(PadWindowText.value(number.valueText(), field, kind, (int) value, false));
+                    fits.accept(PadWindowText.value(number.valueText(), field, kind, (int) value, true));
                 }
             }
         }
 
-        // The rate line: every state it can be in on every tab, then every flow amount by delay.
-        for (TransferKind kind : TransferKind.all()) {
-            for (int bits = 0; bits < 64; bits++) {
-                for (SignalSource source : SignalSource.values()) {
-                    fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
-                            (bits & 1) != 0, (bits & 2) != 0, (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0,
-                            (bits & 32) != 0, source, 1, 1)));
-                }
-            }
-            if (kind == TransferKind.REDSTONE) {
-                continue;
-            }
-            for (long amount : sweep(PadChannel.unitFor(kind), PadChannel.ceilingFor(kind))) {
-                for (long delay : sweep(1, PadChannel.MAX_DELAY_TICKS)) {
-                    fits.accept(PadWindowText.rate(LogicPadMenu.RATE_LINE, kind, new PadWindowText.Flow(
-                            true, true, false, true, true, false, SignalSource.SIGNAL, (int) amount, (int) delay)));
-                }
-            }
+        // What a press came to stands on the network's key.
+        for (WindowAnswer answer : answers()) {
+            fits.accept(answer.line(LogicPadMenu.leaveLine().box()));
         }
 
-        // The network line: none, then every name by every count, in reach and out of it.
-        fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT, null));
+        // The network line: none, asked whether to leave, then every name by every count, in reach and out of it.
+        LogicPadMenu.networkWords(null, width).lines().forEach(fits);
+        fits.accept(LogicPadMenu.leaveLine());
         for (String name : names(LinkNetworkManager.MAX_NAME_LENGTH)) {
             for (int pads : COUNTS) {
                 for (int injectors : COUNTS) {
                     for (boolean inReach : new boolean[]{true, false}) {
-                        fits.accept(PadWindowText.network(LogicPadMenu.NETWORK_TEXT,
-                                new PadWindowText.Network(name, pads, injectors, inReach)));
+                        LogicPadMenu.networkWords(new PadWindowText.Network(name, pads, injectors, inReach, 0xFFFFFF), width).lines().forEach(fits);
                     }
                 }
             }
         }
     }
 
-    /** The lines of a real window on every tab, on a network whose name, channel names and counts are as wide as they get. */
-    private static Map<TransferKind, List<PadWindowText.Line>> realWindow(GameTestHelper helper) {
+    private static void helper(boolean is, boolean should, String what) {
+        if (is != should) {
+            throw new GameTestAssertException(what + (is ? " is there" : " is missing"));
+        }
+    }
+
+    /** Everything a window can say to a press: every one can stand in every window that says one. */
+    static List<WindowAnswer> answers() {
+        return Stream.of(WindowAnswer.values()).filter(answer -> answer != WindowAnswer.NONE).toList();
+    }
+
+    static ToIntFunction<Component> widthIn(Map<String, String> language) {
+        return text -> TextWidth.width(TextWidth.worstCase(text, language));
+    }
+
+    /** The pads there was no upgrade for are counted in the label box itself, in the form that fits it, whatever their number. */
+    @GameTest(template = PLATFORM)
+    public static void theBannerCountsThePadsOfAnotherTierInEveryLanguage(GameTestHelper helper) {
+        MachineWindowText.languages().forEach((code, language) -> {
+            for (int pads : COUNTS) {
+                if (pads > 0) {
+                    Component drawn = PadWindowText.bannerInHeader(LogicPadMenu.LABEL_TEXT, 0, pads).fit(widthIn(language));
+                    String words = TextWidth.worstCase(drawn, language);
+                    helper.assertTrue(words.chars().anyMatch(Character::isDigit),
+                            code + ": the banner of " + pads + " pads of another tier says \"" + words + "\" and not how many");
+                }
+            }
+        });
+        helper.succeed();
+    }
+
+    /** A real window as it stood once: on which tab, in which language, its lines, and what it is made of. */
+    private record Drawn(TransferKind kind, String language, List<PadWindowText.Line> lines, List<MachineLayout.Box> chrome) {
+    }
+
+    /**
+     * A real window on every tab with every set of its cards on, in every language (a line that shares its room with
+     * another is laid by how wide that one is), on a network whose name, channel names and counts are as wide as they get.
+     */
+    private static List<Drawn> realWindow(GameTestHelper helper, Map<String, Map<String, String>> languages) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         LinkNetworkManager manager = manager(helper);
@@ -862,13 +1089,18 @@ public final class PadWindowTests {
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             menu.setChannelName(channel, "@".repeat(ChannelSettings.MAX_NAME_LENGTH));
         }
-        Map<TransferKind, List<PadWindowText.Line>> tabs = new java.util.EnumMap<>(TransferKind.class);
+        List<Drawn> windows = new ArrayList<>();
         for (TransferKind kind : TransferKind.all()) {
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
-            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
-            tabs.put(kind, menu.textLines());
+            // One switch a round: In, Out, In, Push, In, Out, In, and with none on before that.
+            for (int press = 0; press < 8; press++) {
+                if (press > 0) {
+                    menu.clickMenuButton(owner, LogicPadMenu.rolePress(PadAction.byOrdinal(Integer.numberOfTrailingZeros(press))));
+                }
+                languages.forEach((name, language) -> windows.add(new Drawn(menu.activeKind(), name, menu.textLines(widthIn(language)), menu.chrome())));
+            }
         }
-        return tabs;
+        return windows;
     }
 
     /** The names to try at a length: none, one letter, the widest ASCII glyph and a full-width one, each at the most kept. */
@@ -881,7 +1113,7 @@ public final class PadWindowTests {
         return switch (field) {
             case LogicPadMenu.FIELD_PRIORITY -> sweepAll(PadChannel.MIN_PRIORITY, PadChannel.MAX_PRIORITY);
             case LogicPadMenu.FIELD_DELAY -> sweepAll(1, PadChannel.MAX_DELAY_TICKS);
-            case LogicPadMenu.FIELD_KEEP -> sweep(0, PadChannel.ceilingFor(kind));
+            case LogicPadMenu.FIELD_KEEP_IN, LogicPadMenu.FIELD_KEEP_OUT -> sweep(0, PadChannel.ceilingFor(kind));
             default -> sweep(PadChannel.unitFor(kind), PadChannel.ceilingFor(kind));
         };
     }
@@ -922,154 +1154,6 @@ public final class PadWindowTests {
     }
 
     // ------------------------------------------------------------------ upgrades by hand
-
-    /**
-     *
-     * <p>Seen red (2026-12-11) before the range upgrade and the card had a crouch-use, and with
-     * the tier's pad branch as it was: the guest's gold went in.
-     */
-    @GameTest(template = PLATFORM)
-    public static void anUpgradeUsedOnAPadGoesIntoThatPadAndNoOther(GameTestHelper helper) {
-        barrel(helper, SOURCE);
-        barrel(helper, NEAR);
-        barrel(helper, FAR);
-        LinkNetworkManager manager = manager(helper);
-        ServerPlayer owner = testPlayer(helper, "fit_owner_by_hand");
-        ServerPlayer guest = testPlayer(helper, "fit_guest_by_hand");
-        UUID network = manager.create("Fitted by hand", helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PAD), network);
-        manager.join(face(helper, NEAR_PAD), network);
-        manager.join(face(helper, FAR_PAD), network);
-        window(helper, owner, SOURCE_PAD).setLabel("feed", true);
-        window(helper, owner, NEAR_PAD).setLabel("feed", false);
-        owner.containerMenu = owner.inventoryMenu;
-
-        owner.setItemInHand(InteractionHand.MAIN_HAND, ModItems.IRON_TIER_UPGRADE.toStack(2));
-        rightClick(helper, owner, SOURCE_PAD, true);
-        helper.assertValueEqual(face(helper, SOURCE_PAD).tier(), MachineTier.IRON, "a crouch-use fits the tier");
-        helper.assertValueEqual(face(helper, NEAR_PAD).tier(), MachineTier.NONE, "and the other pad wearing the label gets none");
-        helper.assertValueEqual(owner.getMainHandItem().getCount(), 1, "one out of the stack in hand, the other stays there");
-
-        guest.setItemInHand(InteractionHand.MAIN_HAND, ModItems.GOLD_TIER_UPGRADE.toStack());
-        rightClick(helper, guest, SOURCE_PAD, true);
-        helper.assertValueEqual(face(helper, SOURCE_PAD).tier(), MachineTier.IRON,
-                "a player the network is not shared with fits nothing");
-        helper.assertValueEqual(guest.getMainHandItem().getCount(), 1, "and keeps what they held");
-        helper.succeed();
-    }
-
-    /**
-     *
-     */
-    @GameTest(template = PLATFORM)
-    public static void nothingALabelDoesPutsAnUpgradeInOrTakesOneOut(GameTestHelper helper) {
-        barrel(helper, SOURCE);
-        barrel(helper, NEAR);
-        barrel(helper, FAR);
-        LinkNetworkManager manager = manager(helper);
-        ServerPlayer owner = testPlayer(helper, "label_tier_owner");
-        UUID network = manager.create("Labels and tiers", helper.getLevel().dimension(), owner);
-        manager.join(face(helper, SOURCE_PAD), network);
-        manager.join(face(helper, NEAR_PAD), network);
-        window(helper, owner, SOURCE_PAD).setLabel("feed", true);
-        window(helper, owner, NEAR_PAD).setLabel("feed", false);
-        owner.containerMenu = owner.inventoryMenu;
-        // Out of the hotbar, so the hand a crouch-use needs stays free.
-        Inventory inventory = owner.getInventory();
-        inventory.setItem(9, ModItems.IRON_TIER_UPGRADE.toStack(4));
-        inventory.setItem(10, ModItems.GOLD_TIER_UPGRADE.toStack(4));
-        inventory.setItem(11, ModItems.DIAMOND_TIER_UPGRADE.toStack(4));
-        List<String> wrong = new ArrayList<>();
-        TierLedger ledger = new TierLedger(helper, owner, wrong);
-        ledger.check("the rig", MachineTier.NONE, MachineTier.NONE, MachineTier.NONE, 4, 4, 4);
-
-        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
-        menu.setCarried(inventory.removeItem(9, 1));
-        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
-        ledger.check("an iron tier clicked into the window of one of two pads with a label",
-                MachineTier.IRON, MachineTier.NONE, MachineTier.NONE, 3, 4, 4);
-
-        owner.containerMenu = owner.inventoryMenu;
-        owner.setItemInHand(InteractionHand.MAIN_HAND, inventory.removeItem(10, 1));
-        rightClick(helper, owner, NEAR_PAD, true);
-        ledger.check("a gold tier crouch-used onto the other pad with the label",
-                MachineTier.IRON, MachineTier.GOLD, MachineTier.NONE, 3, 3, 4);
-
-        menu = window(helper, owner, SOURCE_PAD);
-        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
-        ledger.check("the iron tier clicked out of the first pad's window",
-                MachineTier.NONE, MachineTier.GOLD, MachineTier.NONE, 4, 3, 4);
-        inventory.add(menu.getCarried());
-        menu.setCarried(ItemStack.EMPTY);
-
-        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + ITEMS);
-        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
-        boolean took = items(helper, NEAR_PAD).insertEnabled();
-        menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-        helper.assertTrue(items(helper, NEAR_PAD).insertEnabled() != took,
-                "a setting changed in one pad's window still reaches the other pad with the label");
-        ledger.check("In switched in the first pad's window", MachineTier.NONE, MachineTier.GOLD, MachineTier.NONE, 4, 3, 4);
-
-        // A third pad comes to the network wearing the label already, a diamond tier in it.
-        menu = window(helper, owner, FAR_PAD);
-        menu.setLabel("feed", false);
-        menu.setCarried(inventory.removeItem(11, 1));
-        menu.clicked(tierSlot(menu), 0, net.minecraft.world.inventory.ClickType.PICKUP, owner);
-        manager.join(face(helper, FAR_PAD), network);
-        helper.assertValueEqual(items(helper, FAR_PAD).insertEnabled(), items(helper, NEAR_PAD).insertEnabled(),
-                "a pad that joins wearing the label is set up like it");
-        ledger.check("a pad with the label and a diamond tier joining the network",
-                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
-
-        window(helper, owner, FAR_PAD).setLabel("feed", true);
-        ledger.check("the third pad taking the label again with its own settings going out",
-                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
-
-        window(helper, owner, SOURCE_PAD).setLabel("spare", true);
-        ledger.check("the first pad taking a label of its own", MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
-        window(helper, owner, SOURCE_PAD).setLabel("feed", false);
-        ledger.check("the first pad taking the label back with the label's settings coming in",
-                MachineTier.NONE, MachineTier.GOLD, MachineTier.DIAMOND, 4, 3, 3);
-
-        owner.containerMenu = owner.inventoryMenu;
-        owner.setItemInHand(InteractionHand.MAIN_HAND, inventory.removeItem(11, 1));
-        rightClick(helper, owner, NEAR_PAD, true);
-        ledger.check("a diamond tier crouch-used onto the pad holding a gold one, which comes back",
-                MachineTier.NONE, MachineTier.DIAMOND, MachineTier.DIAMOND, 4, 4, 2);
-
-        helper.assertTrue(wrong.isEmpty(), wrong.size() + " of 9 steps moved an upgrade a label has no business with: "
-                + String.join("; ", wrong));
-        helper.succeed();
-    }
-
-    /** The tier in each of the three pads and the tiers the player holds, inventory and cursor, against what a step should leave. */
-    private record TierLedger(GameTestHelper helper, ServerPlayer player, List<String> wrong) {
-        void check(String after, MachineTier source, MachineTier near, MachineTier far, int iron, int gold, int diamond) {
-            String should = "pads " + source + " " + near + " " + far + ", player " + iron + " iron " + gold + " gold "
-                    + diamond + " diamond";
-            String is = "pads " + face(helper, SOURCE_PAD).tier() + " " + face(helper, NEAR_PAD).tier() + " "
-                    + face(helper, FAR_PAD).tier() + ", player " + holds(ModItems.IRON_TIER_UPGRADE.get()) + " iron "
-                    + holds(ModItems.GOLD_TIER_UPGRADE.get()) + " gold " + holds(ModItems.DIAMOND_TIER_UPGRADE.get()) + " diamond";
-            if (!should.equals(is)) {
-                wrong.add("after " + after + ": " + is + ", should be " + should);
-            }
-        }
-
-        private int holds(Item item) {
-            ItemStack carried = player.containerMenu.getCarried();
-            return held(player.getInventory(), item) + (carried.is(item) ? carried.getCount() : 0);
-        }
-    }
-
-    /** The window's slot for the pad's tier. */
-    private static int tierSlot(LogicPadMenu menu) {
-        for (net.minecraft.world.inventory.Slot slot : menu.slots) {
-            if (slot instanceof LogicPadMenu.UpgradeSlot) {
-                return slot.index;
-            }
-        }
-        throw new GameTestAssertException("the pad window has no upgrade slot");
-    }
 
     /**
      * Reach is the network's: range upgrades and the Unbound Link Card go in by a crouch-use on its
@@ -1215,7 +1299,7 @@ public final class PadWindowTests {
                     + ", which is no page of the guide");
         }
         for (TransferKind kind : TransferKind.values()) {
-            if (!LogicPadMenu.chrome(kind).contains(LogicPadMenu.GUIDE_TAB)) {
+            if (!LogicPadMenu.chrome(kind, true, action -> false).contains(LogicPadMenu.GUIDE_TAB)) {
                 throw new GameTestAssertException("the Guide tab has no place kept on the " + kind + " page of the pad window");
             }
         }
@@ -1223,10 +1307,15 @@ public final class PadWindowTests {
     }
 
     /**
-     *
+     * The row of channels and the tabs say what the pad DOES there, and follow every switch of it: the line under a
+     * channel's number is as bright as its colour only while the pad does something on it, the number is only while
+     * the channel carries something, and a tab has its green line only while the channel carries the kind. Every step
+     * is a press of the window's own button, on a linked pad and on one that is on no network: Out and In on, each
+     * off again (the last one takes the green line away, which has no switch of its own), then the pause, which is
+     * said in the heads and changes nothing here.
      */
     @GameTest(template = PLATFORM)
-    public static void theTrianglesAtTheTopShowWhatThePadDoesAfterEveryPress(GameTestHelper helper) {
+    public static void theChannelsAndTabsShowWhatThePadDoesAfterEveryPress(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         barrel(helper, FAR);
@@ -1240,50 +1329,50 @@ public final class PadWindowTests {
         for (BlockPos pad : List.of(SOURCE_PAD, FAR_PAD)) {
             String where = pad.equals(SOURCE_PAD) ? "linked" : "on no network";
             LogicPadMenu menu = window(helper, owner, pad);
-            int channel = menu.activeChannel();
-            TransferKind kind = menu.activeKind();
-            int carry = LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal();
-            arrows(wrong, where, "a fresh pad", menu, channel, kind, false, false, false);
+            shows(wrong, where + ", a fresh pad", menu, owner, false, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
-            arrows(wrong, where, "Out pressed", menu, channel, kind, true, false, false);
+            shows(wrong, where + ", Out pressed", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            arrows(wrong, where, "Out and In pressed", menu, channel, kind, true, true, false);
-            menu.clickMenuButton(owner, carry);
-            if (menu.channelCarries(channel, kind)) {
-                wrong.add(where + ": the carry box pressed and the channel still carries " + kind);
-            }
-            arrows(wrong, where, "the carry box off", menu, channel, kind, false, false, false);
+            shows(wrong, where + ", Out and In pressed", menu, owner, true, true);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
+            shows(wrong, where + ", Out off again, In still on", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            arrows(wrong, where, "the carry box off, In off", menu, channel, kind, false, false, false);
-            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            arrows(wrong, where, "In on again, which carries the kind again", menu, channel, kind, true, true, false);
+            shows(wrong, where + ", the last card off", menu, owner, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PUSH);
+            shows(wrong, where + ", Push on", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
-            arrows(wrong, where, "paused", menu, channel, kind, true, true, true);
+            shows(wrong, where + ", paused", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
-            arrows(wrong, where, "running again", menu, channel, kind, true, true, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PUSH);
+            shows(wrong, where + ", Push off", menu, owner, false, false);
         }
         owner.containerMenu = owner.inventoryMenu;
         if (!wrong.isEmpty()) {
-            helper.fail(wrong.size() + " wrong of the triangles at the top of the pad window: " + String.join("; ", wrong));
+            helper.fail(wrong.size() + " wrong of the channels and tabs of the pad window: " + String.join("; ", wrong));
         }
         helper.succeed();
     }
 
-    /** One reading of the tab's triangles and of the palette cell's, which are the same while one kind is set. */
-    private static void arrows(List<String> wrong, String where, String after, LogicPadMenu menu, int channel,
-                               TransferKind kind, boolean sends, boolean receives, boolean held) {
-        LogicPadMenu.Arrows expected = new LogicPadMenu.Arrows(sends, receives, held);
-        LogicPadMenu.Arrows tab = menu.arrows(channel, kind);
-        LogicPadMenu.Arrows cell = menu.arrows(channel);
-        if (!tab.equals(expected)) {
-            wrong.add(where + ", " + after + ": the tab shows " + tab + " for " + expected);
+    /** Whether the first channel's line and its number say so with another channel open, whose number is lit for being that, and the open tab with the first. */
+    private static void shows(List<String> wrong, String where, LogicPadMenu menu, ServerPlayer player, boolean works, boolean carries) {
+        for (int open : new int[] {2, 0}) {
+            menu.clickMenuButton(player, LogicPadMenu.BUTTON_CHANNEL_BASE + open);
+            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+                boolean lit = channel == open || channel == 0 && carries;
+                if (menu.worksOn(channel) != (channel == 0 && works)) {
+                    wrong.add(where + ", channel " + open + " open: the line under channel " + channel + " says the pad works on it " + menu.worksOn(channel));
+                }
+                if (menu.cellLine(channel) != LogicPadMenu.cellLine(channel, lit)) {
+                    wrong.add(where + ", channel " + open + " open: the number of channel " + channel + " is lit " + !lit);
+                }
+            }
         }
-        if (!cell.equals(expected)) {
-            wrong.add(where + ", " + after + ": the cell shows " + cell + " for " + expected);
+        if (menu.channelCarries(menu.activeChannel(), menu.activeKind()) != carries) {
+            wrong.add(where + ": the open tab says its kind is carried " + menu.channelCarries(menu.activeChannel(), menu.activeKind()));
         }
     }
 
-    private static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+    static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             throw new GameTestAssertException("no logic pad at " + pos);
         }

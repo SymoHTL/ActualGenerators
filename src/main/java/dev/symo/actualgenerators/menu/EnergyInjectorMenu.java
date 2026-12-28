@@ -9,6 +9,11 @@ import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.stats.Book;
+import dev.symo.actualgenerators.stats.Ledger;
+import dev.symo.actualgenerators.stats.Subject;
+import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -20,6 +25,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +35,7 @@ import java.util.List;
  * network line that picks or leaves a network, same as on a pad, and the network's reach with
  * the two slots that make it (range upgrades, the Unbound Link Card) in the bottom row.
  */
-public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
+public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> implements SecondPress.Asks {
     public static final int DATA_LINKED = BASE_DATA_SIZE;
     public static final int DATA_PADS = BASE_DATA_SIZE + 1;
     /** The reach of the network the injector is on, or of its own slots while it is on none. */
@@ -37,21 +43,30 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     public static final int DATA_REACH_UNBOUND = BASE_DATA_SIZE + 3;
     /** What the network's passes took out of this buffer in the last second, a long in four slices. */
     public static final int DATA_PAID = BASE_DATA_SIZE + 4;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 8;
+    /**
+     * What came into this buffer and what went out of it in the last whole second, each a long in four slices, and a number
+     * that is another one with every second. That one is last: when it arrives the other two are there.
+     */
+    public static final int DATA_FLOW_IN = BASE_DATA_SIZE + 8;
+    public static final int DATA_FLOW_OUT = BASE_DATA_SIZE + 12;
+    public static final int DATA_FLOW_SECOND = BASE_DATA_SIZE + 16;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 17;
+    /** How far back the open window remembers them, in seconds. */
+    public static final int FLOW_SECONDS = 120;
 
     /** The range upgrades and the card, first in the bottom row: the energy upgrade is in the upgrade panel. */
     public static final int RANGE_SLOT_X = UPGRADE_SLOT_X;
     public static final int CARD_SLOT_X = UPGRADE_SLOT_X + 18;
+    private static final int LINK_SLOT_Y = UPGRADE_SLOT_Y + InjectorWindowText.TALLER;
 
     /** Well clear of the machine menu's own button ids. */
     public static final int BUTTON_NETWORK_PICK = 300;
     public static final int BUTTON_NETWORK_LEAVE = 301;
 
-    /** The network line, in the readout area where a machine with slots would have none. */
-    public static final MachineLayout.Box NETWORK_BUTTON = new MachineLayout.Box("network button", 12, 38, 116, 12);
-    /** The reach, under the readout's third line and over the slot row. */
-    public static final MachineLayout.Box REACH_LINE = new MachineLayout.Box("reach line", MachineLayout.TEXT_X, 65,
-            MachineLayout.ENERGY_FILL.x() - 1 - MachineLayout.TEXT_X, MachineLayout.LINE_HEIGHT);
+    // The client's side: the seconds since the window was opened, in a ring.
+    private final long[] flowIn = new long[FLOW_SECONDS];
+    private final long[] flowOut = new long[FLOW_SECONDS];
+    private int flowSeconds;
 
     /** Server side: reads live values straight off the injector. */
     public EnergyInjectorMenu(int containerId, Inventory playerInventory, EnergyInjectorBlockEntity machine) {
@@ -75,9 +90,9 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
     protected void addMachineSlots() {
         // Nothing to convert; the two slots are what the network's reach is made of.
         addSlot(new LinkUpgradeSlot(machine.linkUpgrades(), EnergyInjectorBlockEntity.SLOT_RANGE,
-                RANGE_SLOT_X, UPGRADE_SLOT_Y, new ItemStack(ModItems.LINK_RANGE_UPGRADE.get())));
+                RANGE_SLOT_X, LINK_SLOT_Y, new ItemStack(ModItems.LINK_RANGE_UPGRADE.get())));
         addSlot(new LinkUpgradeSlot(machine.linkUpgrades(), EnergyInjectorBlockEntity.SLOT_CARD,
-                CARD_SLOT_X, UPGRADE_SLOT_Y, new ItemStack(ModItems.UNBOUND_LINK_CARD.get())));
+                CARD_SLOT_X, LINK_SLOT_Y, new ItemStack(ModItems.UNBOUND_LINK_CARD.get())));
     }
 
     @Override
@@ -97,12 +112,6 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         public ItemStack hint() {
             return hint;
         }
-    }
-
-    @Override
-    public boolean hasRamp() {
-        // It converts nothing, so there is no speed to ramp and no bar that could ever move.
-        return false;
     }
 
     @Override
@@ -144,6 +153,90 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         return new LinkReach(data.get(DATA_REACH_UPGRADES), data.get(DATA_REACH_UNBOUND) != 0);
     }
 
+    // ------------------------------------------------------------------ the last two minutes
+
+    /** While the window is open the injector counts what comes and goes. */
+    @Override
+    public void broadcastChanges() {
+        if (data instanceof MachineData live) {
+            live.look();
+        }
+        super.broadcastChanges();
+    }
+
+    /** Client side: another second is over. */
+    @Override
+    public void setData(int index, int value) {
+        boolean another = index == DATA_FLOW_SECOND && value != data.get(DATA_FLOW_SECOND);
+        super.setData(index, value);
+        if (another) {
+            flowIn[flowSeconds % FLOW_SECONDS] = huge(DATA_FLOW_IN);
+            flowOut[flowSeconds % FLOW_SECONDS] = huge(DATA_FLOW_OUT);
+            flowSeconds++;
+        }
+    }
+
+    /** How many seconds {@link #flowIn} and {@link #flowOut} know of: none before the window was opened. */
+    public int flowSeconds() {
+        return Math.min(flowSeconds, FLOW_SECONDS);
+    }
+
+    /** What came into the buffer in one second: the last one for nought, the one before it for one. */
+    public long flowIn(int ago) {
+        return flow(flowIn, ago);
+    }
+
+    /** What went out of it. */
+    public long flowOut(int ago) {
+        return flow(flowOut, ago);
+    }
+
+    private long flow(long[] ring, int ago) {
+        return ago < 0 || ago >= flowSeconds() ? 0 : ring[Math.floorMod(flowSeconds - 1 - ago, FLOW_SECONDS)];
+    }
+
+    /** Another number with every second the window is told of, for a screen that keeps what it drew. */
+    public int flowVersion() {
+        return flowSeconds;
+    }
+
+    /** How long a column of the chart is over; the newest second is the one at the right edge. */
+    public static int secondsAgo(int column) {
+        return FLOW_SECONDS - 1 - column;
+    }
+
+    /** Whether the window was open in that second. */
+    public boolean isCounted(int column) {
+        return secondsAgo(column) < flowSeconds();
+    }
+
+    /** FE a tick in that second. */
+    public double flowPerTick(boolean in, int column) {
+        int ago = secondsAgo(column);
+        return (in ? flowIn(ago) : flowOut(ago)) / (double) SharedConstants.TICKS_PER_SECOND;
+    }
+
+    /** What the chart's height stands for: a round number over the most there was in one second. */
+    public double flowTop() {
+        double peak = 0;
+        for (int column = 0; column < FLOW_SECONDS; column++) {
+            peak = Math.max(peak, Math.max(flowPerTick(true, column), flowPerTick(false, column)));
+        }
+        return StatisticsMenu.step(peak, false) * StatisticsMenu.GRID;
+    }
+
+    // ------------------------------------------------------------------ statistics
+
+    /** Its network's, the injector among them; its own while it is on none. */
+    @Override
+    protected void openStatistics(ServerPlayer player) {
+        if (machine.isLinked()) {
+            StatisticsMenu.openNetwork(player, machine.networkId(), new LinkedPlace(machine.getBlockPos(), null));
+        } else {
+            super.openStatistics(player);
+        }
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int id) {
         if (!machine.mayBeSetBy(player)) {
@@ -151,7 +244,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         }
         if (id == BUTTON_NETWORK_PICK) {
             if (player instanceof ServerPlayer serverPlayer && machine.getLevel() instanceof ServerLevel level) {
-                NetworkPickerMenu.open(serverPlayer, level, machine.getBlockPos(), null, true);
+                Windows.openFrom(serverPlayer, Windows.of(machine), viewer -> NetworkPickerMenu.open(viewer, level, new LinkedPlace(machine.getBlockPos(), null)));
             }
             return true;
         }
@@ -171,8 +264,19 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
 
     /** Live view of the injector, read by the server and mirrored to the client each tick. */
     private static class MachineData extends MachineMenu.MachineData<EnergyInjectorBlockEntity> {
+        private @Nullable Ledger ledger;
+
         MachineData(EnergyInjectorBlockEntity machine) {
             super(machine, DATA_SIZE);
+        }
+
+        void look() {
+            ledger = machine.getLevel() instanceof ServerLevel level ? machine.watch(level) : null;
+        }
+
+        private long lastSecond(Subject<?> way) {
+            Book<?> book = ledger == null ? null : ledger.written(way);
+            return book == null ? 0 : book.total().last(1, ledger.now());
         }
 
         @Override
@@ -184,6 +288,11 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
                 case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
                 case DATA_PAID, DATA_PAID + 1, DATA_PAID + 2, DATA_PAID + 3 ->
                         pieceOf(machine.paidOverTheLastSecond(), DATA_PAID, index);
+                case DATA_FLOW_IN, DATA_FLOW_IN + 1, DATA_FLOW_IN + 2, DATA_FLOW_IN + 3 ->
+                        pieceOf(lastSecond(Subject.ENERGY_IN), DATA_FLOW_IN, index);
+                case DATA_FLOW_OUT, DATA_FLOW_OUT + 1, DATA_FLOW_OUT + 2, DATA_FLOW_OUT + 3 ->
+                        pieceOf(lastSecond(Subject.ENERGY_OUT), DATA_FLOW_OUT, index);
+                case DATA_FLOW_SECOND -> ledger == null ? 0 : (int) (ledger.now() & Short.MAX_VALUE);
                 default -> 0;
             };
         }
@@ -195,48 +304,61 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> {
         }
     }
 
+    // ------------------------------------------------------------------ the window
+
     @Override
-    public List<Component> readoutLines() {
-        return List.of(
-                Component.translatable("gui.actualgenerators.stored", TextWidth.number(energyStored())),
-                Component.translatable("gui.actualgenerators.injector.usage", perTick(paidOverTheLastSecond())),
-                isLinked()
-                        ? Component.translatable(Counted.key("gui.actualgenerators.injector.serving", servedPads()),
-                                TextWidth.number(servedPads()))
-                        : Component.empty());
+    public int windowHeight() {
+        return InjectorWindowText.HEIGHT;
     }
 
-    /** Two lines over the network button (what it holds, what it pays a tick) and one under it. */
-    private static final int[] LINE_Y = {18, 28, MachineLayout.LINE_Y[2]};
+    @Override
+    public MachineLayout.Box energyFill() {
+        return InjectorWindowText.ENERGY_FILL;
+    }
 
     @Override
-    public MachineLayout.Box readoutBox(int line) {
-        return new MachineLayout.Box("readout line " + (line + 1), MachineLayout.TEXT_X, LINE_Y[line],
-                MachineLayout.ENERGY_FILL.x() - 1 - MachineLayout.TEXT_X, MachineLayout.LINE_HEIGHT);
+    public MachineLayout.Box redstoneButton() {
+        return MachineLayout.REDSTONE_BUTTON.down(InjectorWindowText.TALLER);
+    }
+
+    @Override
+    public MachineLayout.Box configButton() {
+        return MachineLayout.CONFIG_BUTTON.down(InjectorWindowText.TALLER);
     }
 
     @Override
     public List<MachineLayout.Box> extraChrome() {
-        return List.of(NETWORK_BUTTON, REACH_LINE);
+        List<MachineLayout.Box> boxes = new ArrayList<>(InjectorWindowText.chrome());
+        boxes.add(statisticsTab());
+        return boxes;
     }
 
-    /** What the network button says: the network's name, cut where the button ends, or that there is none. */
-    public PadWindowText.Line networkLine() {
-        return networkLine(isLinked(), machine.networkName());
-    }
-
-    public static PadWindowText.Line networkLine(boolean linked, String name) {
-        MachineLayout.Box text = PadWindowText.part(NETWORK_BUTTON, "text", 3, 2, NETWORK_BUTTON.width() - 6, 8);
-        if (!linked) {
-            return PadWindowText.line(text, PadWindowText.Tone.LIGHT, Component.translatable("gui.actualgenerators.link.unlinked"));
+    /** Over the network button: its whole name, how many pads it pays for and what they cost it, and what a click does. */
+    public List<Component> networkTooltip() {
+        if (!isLinked()) {
+            return List.of(Component.translatable("gui.actualgenerators.link.unlinked"),
+                    Component.translatable("gui.actualgenerators.injector.network.pick.hint").withStyle(ChatFormatting.GRAY));
         }
-        return PadWindowText.named(text, PadWindowText.Tone.LIGHT, name, shown -> shown);
+        return List.of(Component.literal(machine.networkName()),
+                Component.translatable(Counted.key("gui.actualgenerators.injector.serving", servedPads()), TextWidth.number(servedPads())),
+                Component.translatable("gui.actualgenerators.injector.usage", perTick(paidOverTheLastSecond())),
+                Component.translatable("gui.actualgenerators.link.network.hint").withStyle(ChatFormatting.GRAY));
+    }
+
+    /** A right click on the network button: the injector off its network. */
+    @Override
+    public boolean asksTwice(int button) {
+        return button == BUTTON_NETWORK_LEAVE && isLinked();
     }
 
     @Override
-    public List<TextLine> textLines() {
-        List<TextLine> lines = new ArrayList<>(super.textLines());
-        lines.add(new TextLine(REACH_LINE, reach().describe()));
-        return lines;
+    public List<Component> askedAgain(int button) {
+        return List.of(Component.translatable("gui.actualgenerators.link.network.leave.armed"),
+                Component.translatable("gui.actualgenerators.injector.network.leave.armed.hint"));
+    }
+
+    /** The same look as the pad's window has. */
+    public WindowColours.Look networkLook() {
+        return PadWindowText.networkLook(isLinked(), true, machine.networkColour());
     }
 }

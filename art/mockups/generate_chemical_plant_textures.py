@@ -1,12 +1,18 @@
 """Mockup textures for the Refinery and the Chemical Reactor:
 the Distillation Tray and the Reactor Glass loose, formed and as the plain panel, the two
-controllers' fronts, and the three items the plants make (Polymer, Lithium Carbonate, Circuit
-Board). The four detail tiles of the tray and the glass (`<name>_panel_1` to `_4`) are
+controllers' fronts, and two items the plants make (Polymer, Lithium Carbonate; the Circuit
+Board is generate_holo_icons.py's). The four detail tiles of the tray and the glass (`<name>_panel_1` to `_4`) are
 generate_shell_variants.py's, drawn on the panel this script writes. Run from the repo root:
 
     python art/mockups/generate_chemical_plant_textures.py             the textures, after check()
     python art/mockups/generate_chemical_plant_textures.py --selftest  check() seen failing on broken textures
 
+The tray wears the sight-glass band (`sight_glass` in generate_refinery_reactor_candidates.py,
+imported, not copied), and the glass is the framed pane: its steel frame (`rim`, the same) round a
+clear pane since 2026-12-23, painted glass before that. Polymer is the pressed sheet of
+art/mockups/candidates/polymer.png; Lithium Carbonate is poured as
+every dust of the mod is (generate_ore_textures.dust) on a cold white of its own, so it is not
+the pink rock salt beside it.
 
 Every face of a formed shell is nine quads (client/ConnectedCasingModel): the rim two pixels
 wide comes from the PANEL where a formed block stands past that edge and from the block's own
@@ -32,6 +38,14 @@ check() is run before anything is written:
 - the tray's formed texture and both fronts carry the machine casing's two-pixel rim
   (machine_casing_formed.png formed, machine_casing.png loose).
 
+--selftest breaks a texture in code for each check and prints RED when check() failed on the
+assertion meant for it. Seen red on 2026-12-23, all nine: the tray's panel with (15, 6)
+recoloured ("does not repeat sideways"); the loose glass without its rim ("does not close its
+frame"); the Refinery's formed port drawn from x = 1 ("rim is not machine_casing_formed's"); a
+clear pixel in the formed tray ("a hole in a block"); the polymer at half alpha ("half-clear");
+a ramp neither in art/palette.gpl nor let through ("not in art/palette.gpl"); the reactor
+front's bubble on (200, 100, 50) ("off its ramps"); a pixel in the glass's panel ("not clear");
+the formed glass painted ("one does not see through").
 """
 
 import sys
@@ -42,7 +56,7 @@ from PIL import Image
 from generate_ebf_candidates import frame
 from generate_ebf_textures import SILICON, check_item_alpha, check_on_ramps, check_opaque, check_size
 from generate_blast_furnace_textures import STEEL
-from generate_item_mockups import CASING, COPPER, FLUX, HEAT, TRIM, Canvas, machine_casing
+from generate_item_mockups import CASING, FLUX, HEAT, TRIM, Canvas, machine_casing
 from generate_ore_textures import UNLISTED, dust, palette
 from generate_polymer_candidates import POLYMER, sheet
 from generate_refinery_reactor_candidates import ALL_SIDES, ETHANOL, ETHYLENE, GLASS, rim, sight_glass
@@ -54,8 +68,6 @@ SIZE = 16
 
 # A cold white, lavender in its shade, so the powder is not the rock salt's pink.
 LITHIUM = [(104, 100, 128), (150, 146, 176), (194, 192, 214), (224, 224, 238), (248, 248, 255)]
-# The board's green, the solder mask, darkest first.
-PCB = [(14, 40, 24), (26, 70, 40), (40, 104, 58), (70, 142, 84), (120, 186, 120)]
 # Ramps let through while not in art/palette.gpl (palette() prints the lines that would add them).
 NOT_LISTED = {**UNLISTED, "Silicon": SILICON}
 
@@ -198,34 +210,6 @@ def lithium_carbonate():
     return dust(LITHIUM)
 
 
-def circuit_board():
-    """A green board lit on its top and left, a dark chip with its pin-one mark, copper traces
-    to two pads, and contact fingers along the lower edge."""
-    c = Canvas()
-    c.rect(1, 3, 14, 12, PCB[2])
-    c.hline(1, 14, 3, PCB[3])
-    c.vline(1, 3, 12, PCB[3])
-    c.hline(1, 14, 12, PCB[0])
-    c.vline(14, 3, 12, PCB[0])
-    # traces, then the chip over them
-    c.hline(3, 6, 7, COPPER[3])
-    c.vline(3, 5, 7, COPPER[3])
-    c.dot(3, 5, COPPER[4])
-    c.hline(10, 12, 6, COPPER[3])
-    c.vline(12, 6, 9, COPPER[3])
-    c.dot(12, 9, COPPER[4])
-    c.rect(6, 5, 10, 9, SILICON[1])
-    c.hline(6, 10, 5, SILICON[3])
-    c.vline(10, 6, 9, SILICON[0])
-    c.dot(7, 6, SILICON[4])
-    for x in (7, 9):
-        c.dot(x, 4, STEEL[4])
-        c.dot(x, 10, STEEL[4])
-    for x in (3, 5, 7, 9, 11):
-        c.dot(x, 11, COPPER[4])
-    return c.img
-
-
 # ---------------------------------------------------------------- the list, and its checks
 
 
@@ -244,7 +228,6 @@ def everything():
         "chemical_reactor_front_formed": (BLOCKS, reactor_front(True).img, FRONT_RAMPS),
         "polymer": (ITEMS, polymer(), (POLYMER,)),
         "lithium_carbonate": (ITEMS, lithium_carbonate(), (LITHIUM,)),
-        "circuit_board": (ITEMS, circuit_board(), (PCB, COPPER, SILICON, STEEL)),
     }
 
 
@@ -341,10 +324,10 @@ def selftest():
          "rim is not machine_casing_formed's"),
         ("a clear pixel in the formed tray", dict(textures=broken(
             "distillation_tray_formed", dot((5, 5), (0, 0, 0, 0)))), "a hole in a block"),
-        ("the chip at half alpha", dict(textures=broken(
-            "circuit_board", dot((8, 7), SILICON[1] + (128,)))), "half-clear"),
+        ("the polymer at half alpha", dict(textures=broken(
+            "polymer", dot((8, 8), POLYMER[1] + (128,)))), "half-clear"),
         ("a ramp neither in the palette nor let through", dict(textures=broken(
-            "circuit_board", lambda image: None), not_listed=NOT_LISTED, extra=[(1, 2, 3)]),
+            "polymer", lambda image: None), not_listed=NOT_LISTED, extra=[(1, 2, 3)]),
          "not in art/palette.gpl"),
         ("a bubble off its ramps", dict(textures=broken(
             "chemical_reactor_front_formed", dot((7, 6), (200, 100, 50, 255)))), "off its ramps"),

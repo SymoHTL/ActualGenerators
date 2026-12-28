@@ -73,7 +73,6 @@ public final class EmpowererTests {
                     List<PadFace> all = new ArrayList<>(List.of(face(helper, SOURCE_PAD)));
                     all.addAll(pads);
                     LogicPadTests.linkAll(helper, all.toArray(PadFace[]::new));
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM);
                     door.setRole(false, false);
                     door.setPush(true);

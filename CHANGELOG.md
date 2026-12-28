@@ -46,11 +46,21 @@ guide is in English.
   Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
   **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
   its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
-  casing. A Crate on its own is a drawer.
+  casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
+  you carry with one key.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
-  Breather, Flight, Servo and Damper.
+  Breather, Flight, Servo (with a slider for its speed) and Damper. Everything they do costs a share of what the crystal
+  holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
+  What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
+  opens with a key of its own (I).
+- The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
+  in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
+  of their own, whatever the speed is set to. Armour trims do not show on it.
+- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
+  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what drops), **Seeder** (plants the tree again), **Live Edge** (a blow
+  of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
 - Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
@@ -67,8 +77,11 @@ guide is in English.
   Geothermal Fissure Tap, which has it in a side of its cap. Each is one connected surface once it
   stands, drawn with as few quads as its picture needs. Reactor Glass is see-through.
 - Machines are heard while they work: the crusher at the frequency of its material, the collider
-  at the speed of its beam, a multiblock when it forms, the Linking Tool when it links and
+  at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
+- The Particle Collider shows the speed of its particle and the speed it is let in at, as a share of
+  the speed of light, where other machines have a progress bar; Jade shows the same. You hear the
+  particle speed up, enter, collide and slow down.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
@@ -79,21 +92,23 @@ guide is in English.
 
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
-  filters, four spreads, keep-in-stock, and an amount and a delay per pad. An Energy Injector
-  pays for the items, fluids and chemicals a network moves (energy moves free), says in its window what
-  it paid a tick over the last second, and its Link Range Upgrades set the reach. In, Out and
+  filters, four spreads, a Keep for what comes in and one for what goes out, and an amount and a delay per pad. An Energy Injector
+  pays for the items, fluids and chemicals a network moves (energy moves free), draws in its window what
+  came in and went out over the last two minutes, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and
-  the spread is the sending pad's. Priority decides before the spread, whichever it is: the
+  Out and Push each have a spread of their own. Priority decides before the spread, whichever it is: the
   receivers of the highest priority are served first, and a lower one gets what they have no
   room for. The pads, the injector and the Linking Tool are made from copper, iron,
   amethyst and an ender pearl, so a network is there from the first steel.
 - With Mekanism installed the pads carry its chemicals too: a tab of their own that works like the
   fluids tab, filters with chemicals and their tags, and tubes and ejecting machines that push
   into a pad. Without Mekanism nothing of it shows, and it is not required.
-- Many pads, one setup: pads wearing one label on a network share their settings and their
-  filters. A pad that could not get the label's filter, because you had none to give, is
-  counted by a red banner in every window of the label until it has one, whether the label
-  came by the window, a Config Card or an import.
+- Many pads, one setup: pads wearing one label on a network share their settings, their filters and
+  their tier upgrade. Put an upgrade into one and every loaded pad of the label takes its own out of
+  your inventory; take it out and all of them come back to you. A pad there was no filter or upgrade
+  for keeps what it has and is counted by a red banner in every window of the label. A label is
+  deleted from the list in the pad's window with two clicks; its pads keep their settings, filters
+  and upgrades.
 - One pad on many machines: a Config Card that holds a pad, used on the first and the last machine of
   a row, a wall or a hall, opens a window that puts the pad on every machine of a kind between them,
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
@@ -102,6 +117,11 @@ guide is in English.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
   and by thing, with a chart of the last two minutes; every pad, with a search and a button that
   opens the pad's window from where you stand; and what every injector pays.
+- **Statistics** over the last minute, ten minutes, hour or ten hours: every item, fluid and chemical a
+  network moves with its rate and up to four of them on a graph, the FE that comes in and goes out and
+  where, which pads do most, and which stand still and why. A tab on the Energy Injector and on every
+  pad opens them, or the Linking Tool used in the air, and the three stores have their own. They count
+  only while a window is open; a server setting makes them count all the time.
 - A placed pad shows what it does: the channels it works on share its ring in their colours,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.
@@ -130,7 +150,23 @@ guide is in English.
   list of its own; an entry from before does for Push what it does for Out.
 - A network is private, public or, with FTB Teams installed, its owner's team's. Its owner can give it
   another name with the pencil in the network picker, and the picker has a search box once it lists
-  more than six networks.
+  more than eight networks.
+
+### Windows
+
+- One dark look for every window, with the colour of the machine it belongs to; what works is lit, and a line at the
+  bottom says why nothing happens. The tooltip of that line says what to do about it.
+- Esc goes back to the window before, and a key at the top left does the same; E closes them all. A hatch leads to its
+  controller by a tab.
+- The Logic Pad's window has a card each for In, Push and Out, with a switch and only that card's settings. The head of a
+  card says what goes through it per tick, or why nothing does, and a card that is off says what it would do. A kind
+  is on a channel while a pad of the network has one of its cards on.
+- The Filter, the network overview, the network picker and the pad area are as big as the Logic Pad's window. A Filter
+  shows its list and the open entry side by side, and each row says what its entry does. The overview shows each pad's
+  channels in their colours and how much of the busiest things came in during the last minute. The picker shows eight
+  networks with their owner and their pads.
+- What cannot be undone asks for a second click: leaving a network, handing it over, removing a member, pasting over a
+  pad that is set up. A text box keeps what was typed when you click beside it, and a red one says what fits.
 
 ### World
 

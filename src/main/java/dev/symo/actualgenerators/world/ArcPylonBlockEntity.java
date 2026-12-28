@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LeftAlone;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.network.ArcPayload;
@@ -606,8 +607,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return arcs;
     }
 
-    @Override
-    public double progressFraction() {
+    /** How far the pause between two arcs is, from 0 to 1. No arrow, as with the Photovore's graze: there is no work to be part of the way through. */
+    public double pauseDone() {
         return shareDone(progress);
     }
 
@@ -628,7 +629,7 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        arcs = tag.getInt(KEY_ARCS);
-        progress = tag.getInt(KEY_PROGRESS);
+        arcs = SavedCount.of(tag, KEY_ARCS);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
     }
 }

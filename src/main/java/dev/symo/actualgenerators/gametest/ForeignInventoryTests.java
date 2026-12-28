@@ -58,7 +58,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -265,7 +264,6 @@ public final class ForeignInventoryTests {
         long[] whole = new long[1];
         var sequence = helper.startSequence().thenExecute(() -> {
             linkAll(helper, SOURCE_PAD, NEAR_PAD, far.south());
-            carry(helper, ITEMS, TransferKind.ENERGY);
             face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setPush(true);
             face(helper, NEAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
             face(helper, far.south()).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
@@ -440,8 +438,8 @@ public final class ForeignInventoryTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     send(helper, TransferKind.FLUID);
-                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setKeep(4_000);
-                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setKeep(2_000);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setKeep(PadAction.OUT, 4_000);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setKeep(PadAction.IN, 2_000);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(tank.amountOf(Fluids.WATER), 2_000,
                         "the receiving pad fills to the two buckets it keeps"))
@@ -449,7 +447,7 @@ public final class ForeignInventoryTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(tank.amountOf(Fluids.WATER), 2_000, "and stops there");
                     helper.assertValueEqual(machine.amountOf(Fluids.WATER), 8_000, "the rest still in the sender's tank");
-                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setKeep(0);
+                    face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setKeep(PadAction.IN, 0);
                 })
                 .thenWaitUntil(() -> helper.assertValueEqual(machine.amountOf(Fluids.WATER), 4_000,
                         "the sending pad gives down to the four buckets it keeps"))
@@ -519,7 +517,6 @@ public final class ForeignInventoryTests {
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         LogicPadTests.barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadChannel door = items(helper, SOURCE_PAD);
         door.setRole(false, false);
         door.setPush(true);
@@ -696,7 +693,6 @@ public final class ForeignInventoryTests {
             behindAPad(helper, source, new DeepSlots(1, 64, true).with(0, cobble, 64));
         }
         linkAll(helper, SOURCE_PAD, NEAR_PAD, NEAR_PAD.east(), NEAR_PAD.east(2));
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, NEAR_PAD).setRole(true, false);
         for (BlockPos source : sources) {
             PadChannel out = items(helper, source.south());
@@ -795,21 +791,21 @@ public final class ForeignInventoryTests {
         PadChannel sender = items(helper, SOURCE_PAD);
         List<PadFace> receivers = List.of(face(helper, NEAR_PAD));
 
-        sender.setKeep(slots * 64L);
+        sender.setKeep(PadAction.OUT, slots * 64L);
         int moved = LinkTransfer.moveItems(sender, Distribution.NEAREST_FIRST, source, receivers, ITEMS, 64);
         helper.assertValueEqual(moved, 0, "a store at its Keep sends nothing");
         helper.assertTrue(source.looked <= slots, "a sending store of " + slots + " slots was looked at "
                 + source.looked + " times in one send; once through is " + slots);
 
         // Twenty kinds offered to a receiver that already holds its Keep of each.
-        sender.setKeep(0);
+        sender.setKeep(PadAction.OUT, 0);
         List<Item> kinds = BuiltInRegistries.ITEM.stream().filter(item -> item != Items.AIR).limit(20).toList();
         DeepSlots offered = new DeepSlots(kinds.size(), 64, true);
         for (int kind = 0; kind < kinds.size(); kind++) {
             offered.with(kind, new ItemStack(kinds.get(kind)), 64);
             target.with(kind, new ItemStack(kinds.get(kind)), 1);
         }
-        items(helper, NEAR_PAD).setKeep(1);
+        items(helper, NEAR_PAD).setKeep(PadAction.IN, 1);
         target.looked = 0;
         moved = LinkTransfer.moveItems(sender, Distribution.NEAREST_FIRST, offered, receivers, ITEMS, 64);
         helper.assertValueEqual(moved, 0, "a receiver holding its Keep of every kind takes none");
@@ -886,7 +882,6 @@ public final class ForeignInventoryTests {
     /** One network, paid for, its first channel carrying this kind from the source pad to the near one. */
     static void send(GameTestHelper helper, TransferKind kind) {
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, NEAR_PAD).link(ITEMS, kind).setRole(true, false);
@@ -959,7 +954,6 @@ public final class ForeignInventoryTests {
         LogicPadTests.pad(helper, new BlockPos(4, 1, 2), Direction.NORTH);
         PadFace door = face(helper, new BlockPos(4, 1, 2));
         linkAll(helper, SOURCE_PAD, NEAR_PAD, new BlockPos(4, 1, 2));
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(true, false);
         items(helper, NEAR_PAD).setRole(true, false);
         door.link(ITEMS, TransferKind.ITEM).setRole(false, false);
@@ -1006,7 +1000,7 @@ public final class ForeignInventoryTests {
                 LogicPadTests.pad(helper, NEAR.above(), Direction.DOWN);
                 receivers = List.of(face(helper, NEAR_PAD), face(helper, NEAR.above(), Direction.DOWN));
             }
-            receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(10));
+            receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(PadAction.IN, 10));
             full.setItem(0, new ItemStack(Items.TUFF, 64));
             PadFace sender = face(helper, new BlockPos(4, 1, 2));
             int moved = LinkTransfer.moveItems(sender.link(ITEMS, TransferKind.ITEM), Distribution.EVEN_SPLIT, sender.targetItems(), receivers, ITEMS, 12);
@@ -1038,7 +1032,7 @@ public final class ForeignInventoryTests {
         PadFace side = face(helper, NEAR_PAD);
         helper.assertValueEqual(side.targetItems().insertItem(0, new ItemStack(Items.COAL, 10), false).getCount(), 0, "the rig: coal that finds no room");
         List<PadFace> receivers = List.of(top, side);
-        receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(10));
+        receivers.forEach(pad -> pad.link(ITEMS, TransferKind.ITEM).setKeep(PadAction.IN, 10));
         Container full = LogicPadTests.barrel(helper, new BlockPos(4, 1, 1));
         full.setItem(0, new ItemStack(Items.RAW_IRON, 64));
         full.setItem(1, new ItemStack(Items.COAL, 64));

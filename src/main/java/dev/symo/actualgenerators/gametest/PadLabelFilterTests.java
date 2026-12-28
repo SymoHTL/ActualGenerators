@@ -6,10 +6,12 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
+import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
@@ -38,7 +41,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -81,9 +83,9 @@ public final class PadLabelFilterTests {
         ServerPlayer player = testPlayer(helper);
         theLabelWithOnePadLacking(helper, player);
 
-        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
 
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the others");
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the others");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
                 "a pad that lacks the label's filter was changed by hand: the filter is still on the pad it was set on, but that pad holds "
                         + filterOf(helper, SOURCE_PAD));
@@ -107,10 +109,41 @@ public final class PadLabelFilterTests {
         // A blank Filter in the inventory, and a change by hand on any pad of the label: the pad gets its copy.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         LogicPadMenu changing = window(helper, player, SOURCE_PAD);
-        changing.setNumber(LogicPadMenu.FIELD_KEEP, 9);
+        changing.setNumber(LogicPadMenu.FIELD_KEEP_IN, 9);
         helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()), "the pad that lacked the filter has it now");
         helper.assertValueEqual(changing.missingFilters(), 0, "and the count is nought in the window that handed it out");
         helper.assertValueEqual(later.missingFilters(), 0, "and in every other window of the label");
+        helper.succeed();
+    }
+
+    /**
+     * Whoever leaves is saved with what they carry before their window shuts. A change that was still to go out to
+     * the label's pads goes out then and is paid with nothing: a Filter taken from them would be there twice.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aLabelTakesNoFilterFromSomebodyWhoIsNotThere(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
+        theLabelWithOnePadLacking(helper, player);
+        player.getInventory().clearContent();
+        player.getInventory().setItem(0, ModItems.FILTER.toStack());
+        for (int click = 0; click < Costly.A_TICK; click++) {
+            Costly.allows(player);
+        }
+        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_PRIORITY, 7);
+        helper.assertTrue(items(helper, NEAR_PAD).priority() != 7, "the rig: the change is still to go out");
+        player.disconnect();
+        player.closeContainer();
+        helper.assertValueEqual(items(helper, NEAR_PAD).priority(), 7, "the change of somebody who left goes out to the label's pads");
+        helper.assertValueEqual(player.getInventory().countItem(ModItems.FILTER.get()), 1,
+                "the blank Filters in the bag of somebody who was saved with one");
+        helper.assertTrue(filterOf(helper, FAR_PAD).isBlank(), "and the pad that lacks one got it from them, which makes two of it");
+
+        ServerPlayer next = testPlayer(helper);
+        next.getInventory().setItem(0, ModItems.FILTER.toStack());
+        LogicPadMenu window = window(helper, next, SOURCE_PAD);
+        helper.assertValueEqual(window.missingFilters(), 1, "the pads counted until somebody who is there pays");
+        window.setNumber(LogicPadMenu.FIELD_PRIORITY, 8);
+        helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()), "and the next one who changes the label pays for it");
         helper.succeed();
     }
 
@@ -162,7 +195,6 @@ public final class PadLabelFilterTests {
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     window(helper, player, SOURCE_PAD).setLabel(LABEL, true);
                     window(helper, player, NEAR_PAD).setLabel(LABEL, false);
                     window(helper, player, FAR_PAD).setLabel(LABEL, false);
@@ -222,8 +254,8 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(face(helper, FAR_PAD).label(), LABEL, "the rig: the card put the label on");
         helper.assertTrue(face(helper, FAR_PAD).filter(ITEMS, TransferKind.ITEM).isEmpty(), "the rig: there was no blank Filter for it");
 
-        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad the card set up is on the others");
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad the card set up is on the others");
         theFirstTwoStillHaveTheFilter(helper, "a pad a card put the label on, with no blank Filter for it, was changed by hand");
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
                 "and the pad the card could give no filter is counted in the label's windows");
@@ -251,7 +283,7 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1,
                 "a pad a flooded card could give no filter is counted in the label's windows");
 
-        window(helper, player, MIDDLE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
+        window(helper, player, MIDDLE_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
         theFirstTwoStillHaveTheFilter(helper, "a pad a flooded card could give no filter was changed by hand");
         helper.assertTrue(filterOf(helper, FAR_PAD).equals(cobblestoneOnly()),
                 "and so does the pad the flood gave one, but it holds " + filterOf(helper, FAR_PAD));
@@ -303,7 +335,6 @@ public final class PadLabelFilterTests {
         barrel(helper, NEAR);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         // A pad on no network, set up with a label and a filter, and a card of it.
         face(helper, FAR_PAD).filterHandler().setStackInSlot(SLOT, cobblestoneFilter());
         face(helper, FAR_PAD).setLabel(OTHER);
@@ -318,8 +349,8 @@ public final class PadLabelFilterTests {
         player.getInventory().setItem(1, ModItems.FILTER.toStack());
         ConfigCardItem.applyPad(player, helper.absolutePos(NEAR_PAD), Direction.NORTH, false);
         helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()), "the rig: the second pad took the blank Filter");
-        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, NEAR_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the other");
+        window(helper, player, SOURCE_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
+        helper.assertValueEqual(items(helper, NEAR_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the other");
         helper.assertTrue(filterOf(helper, NEAR_PAD).equals(cobblestoneOnly()),
                 "the pad the label came on by was changed by hand: the other pad still has the label's filter, but it holds "
                         + filterOf(helper, NEAR_PAD));
@@ -334,7 +365,6 @@ public final class PadLabelFilterTests {
         barrel(helper, NEAR);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         // A pad on the network wearing a label the network was never told of, as a card kept
         // from before would name one, and a card of it.
         face(helper, SOURCE_PAD).filterHandler().setStackInSlot(SLOT, cobblestoneFilter());
@@ -348,8 +378,8 @@ public final class PadLabelFilterTests {
         helper.assertValueEqual(window(helper, player, FAR_PAD).missingFilters(), 1,
                 "a pad a card brought onto a network under a label it had not seen, with no blank Filter for it, is counted");
 
-        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the other");
+        window(helper, player, FAR_PAD).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the other");
         helper.assertTrue(filterOf(helper, SOURCE_PAD).equals(cobblestoneOnly()),
                 "the pad the card brought was changed by hand: the pad the card was taken off still has its filter, but it holds "
                         + filterOf(helper, SOURCE_PAD));
@@ -524,8 +554,8 @@ public final class PadLabelFilterTests {
                 what + " under a label that network knows, with no blank Filter for it, is counted");
         helper.assertValueEqual(window(helper, player, SOURCE_PAD).missingFilters(), 1, "and in the window of every pad wearing the label");
 
-        window(helper, player, pad).setNumber(LogicPadMenu.FIELD_KEEP, 5);
-        helper.assertValueEqual(items(helper, SOURCE_PAD).keepAmount(), 5, "the number typed on the pad without a filter is on the others");
+        window(helper, player, pad).setNumber(LogicPadMenu.FIELD_KEEP_IN, 5);
+        helper.assertValueEqual(items(helper, SOURCE_PAD).keep(PadAction.IN), 5, "the number typed on the pad without a filter is on the others");
         theFirstTwoStillHaveTheFilter(helper, what + " was changed by hand");
     }
 
@@ -554,7 +584,6 @@ public final class PadLabelFilterTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         window(helper, player, SOURCE_PAD).setLabel(LABEL, true);
         window(helper, player, NEAR_PAD).setLabel(LABEL, false);
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
@@ -599,6 +628,26 @@ public final class PadLabelFilterTests {
     }
 
     /** What the filter in the pad's item slot of the first channel says; blank where there is none. */
+    /** Somebody deletes a label while another window still lists it: taking its settings there makes no new label of the name, once. */
+    @GameTest(template = PLATFORM)
+    public static void aLabelDeletedMeanwhileIsNotMadeAnewByTakingItsSettings(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper, "ag-late");
+        theLabelWithOnePadLacking(helper, player);
+        LinkNetworkManager manager = manager(helper);
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        face(helper, FAR_PAD).setLabel("");
+        LogicPadMenu late = window(helper, player, FAR_PAD);
+        helper.assertTrue(manager.deleteLabel(network, LABEL, player), "the rig: the label is deleted");
+        late.setLabel(LABEL, false);
+        helper.assertValueEqual(manager.labels(network) + " and on the pad '" + face(helper, FAR_PAD).label() + "'", "[] and on the pad ''",
+                "the network's labels after its settings were asked for");
+        // Typed again it is a new label, as any other name.
+        late.setLabel(LABEL, false);
+        helper.assertValueEqual(manager.labels(network) + " and on the pad '" + face(helper, FAR_PAD).label() + "'",
+                List.of(LABEL) + " and on the pad '" + LABEL + "'", "the network's labels after the name was given a second time");
+        helper.succeed();
+    }
+
     private static FilterContents filterOf(GameTestHelper helper, BlockPos pad) {
         return FilterItem.contents(face(helper, pad).filter(ITEMS, TransferKind.ITEM));
     }

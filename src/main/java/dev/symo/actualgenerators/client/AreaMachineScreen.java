@@ -5,15 +5,16 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.ArcPylonMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.BlockShifterMenu;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
@@ -27,25 +28,8 @@ import java.util.stream.IntStream;
  * it in the world.
  */
 public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScreen<M> {
-    /** Four corners round a machine. */
-    private static final String[] AREA_GLYPH = {
-            "##...##",
-            "#.....#",
-            ".......",
-            "...#...",
-            ".......",
-            "#.....#",
-            "##...##"};
-    private static final String[] UP = {
-            "..#..",
-            ".###.",
-            "#####"};
-    private static final String[] DOWN = {
-            "#####",
-            ".###.",
-            "..#.."};
     /** By the mode's place in the machine's list. */
-    private static final int[] MODE_COLOURS = {0xFF8B8B8B, 0xFF6FA8DC, 0xFF50A050, 0xFFC0504D};
+    private static final int[] MODE_COLOURS = {WindowColours.KEY, WindowColours.WAY_IN, WindowColours.ON, WindowColours.WAY_OUT};
 
     public AreaMachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -71,14 +55,18 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        super.renderBg(graphics, partialTick, mouseX, mouseY);
+    protected void renderMachineExtras(GuiGraphics graphics, int mouseX, int mouseY) {
         if (AreaPreview.isShown(machine())) {
             // The box in the world follows the numbers while the window is open.
             AreaPreview.show(machine(), menu.area().around(machine()));
         }
-        Chrome.bayTab(graphics, leftPos, topPos, MachineLayout.AREA_TAB, AREA_GLYPH, isAreaOpen() ? Chrome.ACCENT : 0,
+        Chrome.bayTab(graphics, leftPos, topPos, MachineLayout.AREA_TAB, Icons.AREA, isAreaOpen(), menu.accent(),
                 Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB));
+    }
+
+    @Override
+    protected void renderSlotHints(GuiGraphics graphics) {
+        super.renderSlotHints(graphics);
         for (Slot slot : menu.slots) {
             AreaMachineMenu.Hint hint = slot.isActive() && !slot.hasItem() ? menu.hint(slot) : null;
             if (hint != null) {
@@ -93,27 +81,19 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             return;
         }
         MachineLayout.Box panel = AreaMachineMenu.AREA_PANEL;
-        Chrome.panel(graphics, leftPos + panel.x(), topPos + panel.y(), panel.width(), panel.height());
-        Chrome.iconButton(graphics, leftPos, topPos, AreaMachineMenu.AREA_EYE_BUTTON,
-                AreaPreview.isShown(machine()) ? Chrome.ACCENT : 0xFF8B8B8B, menu.icon(AreaMachineMenu.AREA_EYE_BUTTON),
-                mouseX, mouseY);
-        for (int index = 0; index < WorkArea.NUMBERS; index++) {
-            Chrome.box(graphics, leftPos, topPos, AreaMachineMenu.stepperBox(index), Chrome.BUTTON_EDGE, Chrome.DARK, -1, -1);
-            renderArrow(graphics, index, true, mouseX, mouseY);
-            renderArrow(graphics, index, false, mouseX, mouseY);
-        }
-        for (PadWindowText.Line line : menu.areaLines()) {
-            Chrome.drawLine(graphics, font, leftPos, topPos, line);
-        }
-    }
-
-    /** Drawn only while a press would move the number. */
-    private void renderArrow(GuiGraphics graphics, int index, boolean up, int mouseX, int mouseY) {
-        if (menu.canStep(index, up)) {
-            MachineLayout.Box box = AreaMachineMenu.arrowBox(index, up);
-            Chrome.glyph(graphics, up ? UP : DOWN, leftPos + box.x() + 1, topPos + box.y() + (up ? 3 : 2),
-                    Chrome.isOver(mouseX, mouseY, leftPos, topPos, box) ? Chrome.SELECTED_EDGE : Chrome.INK_LIGHT);
-        }
+        Paint.together(graphics, () -> {
+            Chrome.panel(graphics, leftPos + panel.x(), topPos + panel.y(), panel.width(), panel.height());
+            Chrome.iconButton(graphics, leftPos, topPos, AreaMachineMenu.AREA_EYE_BUTTON,
+                    AreaPreview.isShown(machine()) ? menu.accent() : WindowColours.KEY, menu.icon(AreaMachineMenu.AREA_EYE_BUTTON),
+                    mouseX, mouseY);
+            for (int index = 0; index < WorkArea.NUMBERS; index++) {
+                Chrome.stepper(graphics, leftPos, topPos, AreaMachineMenu.stepperBox(index), menu.canStep(index, false), menu.canStep(index, true),
+                        mouseX, mouseY);
+            }
+            for (PadWindowText.Line line : menu.areaLines()) {
+                Chrome.drawLine(graphics, font, leftPos, topPos, line);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ tooltips
@@ -121,7 +101,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     @Override
     protected boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB)) {
-            graphics.renderComponentTooltip(font, List.of(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.area", AreaMachineMenu.lengths(menu.area())),
                     grey("gui.actualgenerators.area.hint")), mouseX, mouseY);
             return true;
@@ -133,7 +113,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         }
         if (menu.getCarried().isEmpty() && hoveredSlot != null && !hoveredSlot.hasItem()
                 && menu.hint(hoveredSlot) != null) {
-            graphics.renderTooltip(font, font.split(menu.hint(hoveredSlot).text(), 180), mouseX, mouseY);
+            Chrome.tooltip(graphics, font, List.of(menu.hint(hoveredSlot).text()), mouseX, mouseY);
             return true;
         }
         return super.renderCustomTooltips(graphics, mouseX, mouseY);
@@ -141,7 +121,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
 
     private void renderAreaTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AreaMachineMenu.AREA_EYE_BUTTON)) {
-            graphics.renderComponentTooltip(font, List.of(
+            Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.area.show"),
                     grey(AreaPreview.isShown(machine()) ? "gui.actualgenerators.area.shown" : "gui.actualgenerators.area.hidden")),
                     mouseX, mouseY);
@@ -149,7 +129,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         }
         for (int index = 0; index < WorkArea.NUMBERS; index++) {
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AreaMachineMenu.stepperBox(index))) {
-                graphics.renderComponentTooltip(font, List.of(
+                Chrome.tooltip(graphics, font, List.of(
                         Component.translatable("gui.actualgenerators.multiblock.stepper.hint", Numbers.grouped(1), Numbers.grouped(AreaMachineMenu.BIG_STEP))
                                 .withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
                 return;
@@ -168,29 +148,29 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     }
 
     @Override
-    protected List<FormattedCharSequence> progressTooltip() {
-        List<FormattedCharSequence> lines = new ArrayList<>(super.progressTooltip());
+    protected List<Component> progressTooltip() {
+        List<Component> lines = new ArrayList<>(super.progressTooltip());
         if (menu instanceof BlockShifterMenu shifter) {
             if (shifter.isLearning()) {
                 lines.add(Component.translatable("gui.actualgenerators.block_shifter.learning")
-                        .withStyle(ChatFormatting.YELLOW).getVisualOrderText());
+                        .withStyle(ChatFormatting.YELLOW));
             }
             if (shifter.batch() > 0) {
                 lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.batch", shifter.batch()),
-                        Numbers.grouped(shifter.batch())).withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                        Numbers.grouped(shifter.batch())).withStyle(ChatFormatting.GRAY));
             }
             lines.add(Component.translatable(Counted.key("gui.actualgenerators.block_shifter.kinds", shifter.kindsKnown()),
-                    Numbers.grouped(shifter.kindsKnown())).withStyle(ChatFormatting.GRAY).getVisualOrderText());
+                    Numbers.grouped(shifter.kindsKnown())).withStyle(ChatFormatting.GRAY));
         }
         return lines;
     }
 
     @Override
-    protected List<FormattedCharSequence> tankTooltip() {
-        List<FormattedCharSequence> lines = new ArrayList<>(super.tankTooltip());
+    protected List<Component> tankTooltip() {
+        List<Component> lines = new ArrayList<>(super.tankTooltip());
         if (menu instanceof ArcPylonMenu pylon && pylon.points() > 0) {
             lines.add(Component.translatable(Counted.key("gui.actualgenerators.arc_pylon.drink", pylon.points()),
-                    formatNumber(pylon.points())).withStyle(ChatFormatting.GREEN).getVisualOrderText());
+                    formatNumber(pylon.points())).withStyle(ChatFormatting.GREEN));
         }
         return lines;
     }
@@ -204,9 +184,10 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     }
 
     @Override
-    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
-        return !Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB)
-                && super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton);
+    protected boolean closeInner() {
+        boolean open = isAreaOpen();
+        AreaPreview.setOpen(machine(), false);
+        return open || super.closeInner();
     }
 
     @Override
@@ -236,7 +217,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         for (int index = 0; index < WorkArea.NUMBERS; index++) {
             for (boolean up : new boolean[]{true, false}) {
                 if (menu.canStep(index, up)
-                        && Chrome.isOver(mouseX, mouseY, leftPos, topPos, AreaMachineMenu.arrowBox(index, up))) {
+                        && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.stepHalf(AreaMachineMenu.stepperBox(index), up))) {
                     pressButton(AreaMachineMenu.areaButton(index, up, big));
                     return;
                 }

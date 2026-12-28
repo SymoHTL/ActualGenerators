@@ -1074,7 +1074,6 @@ public final class PipeBenchmark {
                 network = manager.join(face, network);
                 (store.source() ? senders : takers).add(face);
             }
-            manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
             for (PadFace sender : senders) {
                 sender.link(ITEMS, TransferKind.ITEM).setRole(false, true);
                 sender.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -1118,7 +1117,7 @@ public final class PipeBenchmark {
             String tier = senders.getFirst().upgradeHandler().getStackInSlot(PadFace.SLOT_TIER).isEmpty()
                     ? "no tier" : "ultimate tier";
             // Read off a sender: the bench world's station runs this rig in every spread.
-            String spread = link.distribution().name().toLowerCase(Locale.ROOT).replace('_', ' ');
+            String spread = link.distribution(PadAction.OUT).name().toLowerCase(Locale.ROOT).replace('_', ' ');
             return link.amount() + " a send, a send every " + link.delayTicks() + " ticks, " + spread + ", " + tier;
         }
 

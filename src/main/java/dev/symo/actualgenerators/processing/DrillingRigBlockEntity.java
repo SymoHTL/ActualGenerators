@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -230,6 +231,12 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         turn = order.length == 0 ? 0 : Math.floorMod(turn + 1, order.length);
     }
 
+    /** On the way down it is the ground that says how long it takes. */
+    @Override
+    public int ticksLeft() {
+        return goingDown() ? 0 : super.ticksLeft();
+    }
+
     @Override
     public double progressFraction() {
         return goingDown() ? (depth + shareDone(bore)) / depthToBedrock() : super.progressFraction();
@@ -263,9 +270,9 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        depth = tag.getInt(KEY_DEPTH);
-        bore = tag.getInt(KEY_BORE);
-        turn = tag.getInt(KEY_TURN);
+        depth = SavedCount.of(tag, KEY_DEPTH);
+        bore = SavedCount.of(tag, KEY_BORE);
+        turn = SavedCount.of(tag, KEY_TURN);
     }
 
     @Override

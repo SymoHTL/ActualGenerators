@@ -406,9 +406,10 @@ final class PatternPlan {
     private static void carryOut(FluidStack part, Route route, int amount) {
         IFluidHandler store = route.receiver.targetFluidsForAPattern();
         int filled = store == null ? 0 : store.fill(part.copyWithAmount(amount), IFluidHandler.FluidAction.EXECUTE);
-        NetworkTraffic traffic = route.door.traffic();
-        if (traffic != null) {
-            traffic.fluid(route.line.channel, part, filled);
+        NetworkLedger ledger = route.door.ledger();
+        if (ledger != null) {
+            ledger.took(route.receiving, filled);
+            ledger.sent(route.door.link(route.line.channel, TransferKind.FLUID), PadAction.PUSH, part, filled);
         }
         if (filled < amount) {
             giveBack(route.door, part.copyWithAmount(amount - filled));
@@ -418,9 +419,10 @@ final class PatternPlan {
     private static void carryOut(ResourceLocation part, Route route, int amount) {
         ChemicalStore store = route.receiver.targetChemicalsForAPattern();
         long filled = store == null ? 0 : store.insert(part, amount, false);
-        NetworkTraffic traffic = route.door.traffic();
-        if (traffic != null) {
-            traffic.chemical(route.line.channel, part, filled);
+        NetworkLedger ledger = route.door.ledger();
+        if (ledger != null) {
+            ledger.took(route.receiving, filled);
+            ledger.sent(route.door.link(route.line.channel, TransferKind.CHEMICAL), PadAction.PUSH, part, filled);
         }
         if (filled < amount) {
             giveBack(route.door, part, amount - filled);
@@ -447,9 +449,10 @@ final class PatternPlan {
                 left = LinkTransfer.insert(route.receiving, handler, left, false);
             }
         }
-        NetworkTraffic traffic = route.door.traffic();
-        if (traffic != null) {
-            traffic.item(route.line.channel, part, amount - left.getCount());
+        NetworkLedger ledger = route.door.ledger();
+        if (ledger != null) {
+            ledger.took(route.receiving, amount - left.getCount());
+            ledger.sent(route.door.link(route.line.channel, TransferKind.ITEM), PadAction.PUSH, part, amount - left.getCount());
         }
         if (!left.isEmpty()) {
             giveBack(route.door, left);

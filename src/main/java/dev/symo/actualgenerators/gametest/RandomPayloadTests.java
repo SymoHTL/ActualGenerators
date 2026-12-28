@@ -1,16 +1,20 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.network.WindowBackPayload;
+import dev.symo.actualgenerators.menu.Windows;
+import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
-import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.network.ApplyPadConfigPayload;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
+import dev.symo.actualgenerators.network.DeletePadLabelPayload;
 import dev.symo.actualgenerators.network.ImportPadConfigPayload;
 import dev.symo.actualgenerators.network.InviteMemberPayload;
+import dev.symo.actualgenerators.network.OpenGearPayload;
 import dev.symo.actualgenerators.network.RenameNetworkPayload;
 import dev.symo.actualgenerators.network.SetChannelNamePayload;
 import dev.symo.actualgenerators.network.SetFilterPayload;
@@ -130,7 +134,9 @@ public final class RandomPayloadTests {
                 anywhere.add(id);
             }
         });
-        helper.assertValueEqual(anywhere, Set.of(ApplyPadConfigPayload.TYPE.id().getPath()), "the packets that name no window");
+        helper.assertValueEqual(anywhere, Set.of(ApplyPadConfigPayload.TYPE.id().getPath(), OpenGearPayload.TYPE.id().getPath()),
+                "the packets that name no window");
+        // open_gear says nothing at all: what it opens is in the hands of whoever sent it, or worn (ArcSuitTests.theKeyOpensWhatIsAtHandWithATabForEachPiece).
 
         ServerPlayer player = LogicPadTests.testPlayer(helper, "ag-reach");
         LogicPadTests.barrel(helper, MINE);
@@ -240,10 +246,13 @@ public final class RandomPayloadTests {
                     new Sent<>(RenameNetworkPayload.TYPE, () -> new RenameNetworkPayload(window(), network(), text(24)), RenameNetworkPayload::handle),
                     new Sent<>(SetPadNumberPayload.TYPE, () -> new SetPadNumberPayload(window(), number(), large()), SetPadNumberPayload::handle),
                     new Sent<>(SetPadLabelPayload.TYPE, () -> new SetPadLabelPayload(window(), text(64), random.nextBoolean()), SetPadLabelPayload::handle),
+                    new Sent<>(DeletePadLabelPayload.TYPE, () -> new DeletePadLabelPayload(window(), random.nextBoolean() ? "theirs" : text(64)), DeletePadLabelPayload::handle),
                     new Sent<>(ImportPadConfigPayload.TYPE, () -> new ImportPadConfigPayload(window(), config()), ImportPadConfigPayload::handle),
                     new Sent<>(ApplyPadConfigPayload.TYPE, () -> new ApplyPadConfigPayload(place(), Direction.getRandom(random), random.nextBoolean()),
                             ApplyPadConfigPayload::handle),
-                    new Sent<>(SetChannelNamePayload.TYPE, () -> new SetChannelNamePayload(window(), number(), text(64)), SetChannelNamePayload::handle));
+                    new Sent<>(OpenGearPayload.TYPE, OpenGearPayload::new, OpenGearPayload::handle),
+                    new Sent<>(SetChannelNamePayload.TYPE, () -> new SetChannelNamePayload(window(), number(), text(64)), SetChannelNamePayload::handle),
+                    new Sent<>(WindowBackPayload.TYPE, () -> new WindowBackPayload(window()), WindowBackPayload::handle));
         }
 
         private void tick() {
@@ -354,12 +363,18 @@ public final class RandomPayloadTests {
             BlockPos at = List.of(MINE, MINE_TOO, THEIRS).get(random.nextInt(3));
             switch (random.nextInt(4)) {
                 case 0 -> {
-                    PadFace pad = pad(random.nextBoolean() ? MINE : MINE_TOO);
-                    guest.openMenu(new LogicPadMenu.Opener(pad.host(), pad.direction()), buffer -> LogicPadMenu.writeOpener(buffer, pad.host(), pad.direction()));
+                    Windows.openAt(guest, new LinkedPlace(helper.absolutePos((random.nextBoolean() ? MINE : MINE_TOO).south()), Direction.NORTH));
                     return "opens a pad";
                 }
                 case 1 -> {
-                    NetworkPickerMenu.open(guest, helper.getLevel(), helper.absolutePos(at.south()), Direction.NORTH, random.nextBoolean());
+                    LinkedPlace place = new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH);
+                    if (random.nextBoolean()) {
+                        // As out of the pad's own window.
+                        Windows.openAt(guest, place);
+                        Windows.openFrom(guest, viewer -> Windows.openAt(viewer, place), viewer -> NetworkPickerMenu.open(viewer, helper.getLevel(), place));
+                    } else {
+                        NetworkPickerMenu.open(guest, helper.getLevel(), place);
+                    }
                     return "opens the picker of " + at.toShortString();
                 }
                 default -> {

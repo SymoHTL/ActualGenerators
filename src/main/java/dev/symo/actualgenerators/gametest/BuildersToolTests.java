@@ -294,7 +294,6 @@ public final class BuildersToolTests {
                     }
                     injector.energyStorage().setEnergy(injector.energyStorage().capacity());
                     manager.joinInjector(injector, network[0]);
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     if (!(level.getBlockEntity(helper.absolutePos(byHand)) instanceof Container stock)) {
                         throw new GameTestAssertException("the rig: no barrel at " + byHand);
                     }
@@ -349,7 +348,6 @@ public final class BuildersToolTests {
         }
         injector.energyStorage().setEnergy(injector.energyStorage().capacity());
         manager.joinInjector(injector, network);
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         stock(helper, source);
         face(helper, pad).link(ITEMS, TransferKind.ITEM).setRole(true, false);
         face(helper, sourcePad).link(ITEMS, TransferKind.ITEM).setRole(false, true);

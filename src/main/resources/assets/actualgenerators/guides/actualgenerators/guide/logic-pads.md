@@ -27,19 +27,22 @@ goes on by clicking along the row; a builder's wand or gadget from another mod l
 A pad has no inventory, no tank and no buffer. It reads and writes the block it is on through that
 block's own sided capability, so a machine's face rules still apply and a pad never gets round them.
 
-## Two clicks to a working link
+## A working link
 
 1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
-2. Open a pad's window. Pick a channel on the palette along the top, open the tab of the kind you
-   want to move and tick its box so the channel carries it, then press **Out** on the sending pad
-   and **In** on the receiving one.
+2. Open a pad's window. Pick a channel in the row of sixteen and open the tab of the kind you
+   want to move. Then switch **Out** on at the sending pad and **In** on at the receiving one: click the head of its card.
+3. A fresh Out waits for a redstone signal, and its head says so: *waits*.
+   Give the pad a signal, or click the redstone button on Out's card until it says *Always*.
 
-That is the whole price. Nothing is set up for you: a fresh network carries nothing until a channel
-is told what, and a pad does nothing until In or Out is on. Filters, priorities, keep, amount and
-delay are all optional.
+Nothing else is set up for you: a fresh network carries nothing, and a
+pad does nothing until In or Out is on. Filters, priorities, keep, amount and delay are all optional.
+
+What cannot be taken back asks for a second click within three seconds: leaving a network, Reset,
+and Import on a pad that is already set up. The button turns red and its tooltip says what is lost.
 
 A pad can be set up completely before it is on any network. The network line reads red until it
-is on one, and the first network the pad joins takes what its channels were told to carry.
+is on one, and what you set comes along.
 
 ## What a pad shows
 
@@ -47,7 +50,7 @@ A placed pad wears what it does. Its ring takes the colour of every channel the 
 or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
 does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
 job that is switched on needs a signal, and while the pad is paused; dark red where
-one runs only without a signal; plain where every job ignores it. A fresh Out starts on Needs a
+one runs only without a signal; plain where every job ignores it. A fresh Out starts on With
 signal, so a sending pad wears bright red corners until that is changed.
 
 The corners follow the setting, never the signal: a lever beside a pad changes nothing about how it
@@ -69,7 +72,7 @@ receivers a send would reach, and whatever nobody takes is handed back in the sa
 holds nothing in between: no inventory, no tank, no buffer.
 
 What is pushed is free and unmetered: no FE, no Amount, no Delay and no keep-behind, since the
-pusher's own limits are the limits. Everything else still applies: the channel must carry the kind,
+pusher's own limits are the limits. Everything else still applies:
 Push's redstone mode, the filters at both ends, priority, the pad's spread and the receivers' keep. Items,
 fluids, energy and chemicals all go through this way.
 

@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
@@ -318,9 +319,9 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        ratePerTick = tag.getInt(KEY_RATE);
-        spawnCount = tag.getInt(KEY_SPAWN_COUNT);
-        averageDelay = tag.getInt(KEY_AVERAGE_DELAY);
+        ratePerTick = SavedCount.of(tag, KEY_RATE);
+        spawnCount = SavedCount.of(tag, KEY_SPAWN_COUNT);
+        averageDelay = SavedCount.of(tag, KEY_AVERAGE_DELAY);
         spawnerSide = tag.contains(KEY_SPAWNER_SIDE) ? Direction.byName(tag.getString(KEY_SPAWNER_SIDE)) : null;
     }
 }

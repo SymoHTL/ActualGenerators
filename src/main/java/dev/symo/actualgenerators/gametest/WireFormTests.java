@@ -135,7 +135,8 @@ public final class WireFormTests {
                 fields.add(field.getName() + ": " + shortName(field.getGenericType().getTypeName()));
                 recordsIn(field.getGenericType(), sent);
             }
-            lines.add("record " + shortName(type.getName()) + " " + String.join(", ", fields));
+            // One with no field at all ends at its name: the list is read without the blanks at a line's end.
+            lines.add(("record " + shortName(type.getName()) + " " + String.join(", ", fields)).strip());
         }
         return lines;
     }

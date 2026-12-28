@@ -125,7 +125,7 @@ Every machine in the mod ships with the same chassis:
   provider pushes until the slot says no; a slot stuck at sixty-four would have
   capped a netherite machine at sixty-four a tick whatever its batch said.
 - **You hear what works** — every machine has a sound while it works: the crusher
-  rings at the frequency of its material, the collider climbs with its beam, a
+  rings at the frequency of its material, the collider races with its particle, a
   larger Tesla Array is deeper. Of each kind only the two nearest are played, so a
   wall of crushers is not a wall of noise. All of it is on the game's Blocks slider,
   has subtitles, and `machineVolume` in the client config takes the machines down
@@ -200,8 +200,8 @@ tick.
   one) for whether the hatch moves things itself on the structure's transfer pass; no
   redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
   as well: what may come in, or which product leaves here. The **Wrench**, crouched and used on the hatch, flips that toggle
-  without opening anything. Every open face wears a marker. No pipes needed; the controller's
-  name at the top of the window is a click away from its window.
+  without opening anything. Every open face wears a marker. No pipes needed; the tab
+  with the controller's picture beside the window opens the controller's window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
   surface, rimmed only where the structure ends; the tap's plate becomes rings of fins round its
   centre, every second block from the outside in.
@@ -266,7 +266,7 @@ tick.
   Every chunk has up to four ores of its own (two in the Nether, none in the
   End), which the Thermal Probe reads; rigs in one chunk share it.
 - **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
-  whose size is the speed of its beam: 2, 7 or 14 TeV. Lead and nickel make
+  whose size is the speed of its particle: 0.667, 0.875 or 0.933 of the speed of light. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
   Shards and Nether Stars. The beam climbs over a minute of full power and falls
   five times as fast when the power dips. Recipes of all three are datapack types
@@ -308,7 +308,7 @@ tick.
   behaves as one buffer with no structure to form, no controller to elect and
   nothing to break when you mine one out of the middle. Shutting a face splits
   the wall there. The leak is the trade — a bank being pushed into or pulled
-  out of loses nothing, one sat on a full charge bleeds. Buffer for a spiky
+  out of loses nothing, one sat on a full charge bleeds, whatever redstone says. Buffer for a spiky
   base, not a vault.
 - **Stores** (multiblocks): **Built.** Cubes of three, five, seven or nine with a floor and a crown of casing, where
   the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing.
@@ -345,7 +345,10 @@ tick.
   is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
   whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
-  monster to monster; the **Arc Suit** takes five modules (Sight, Breather, Flight, Servo, Damper). Nothing wears out.
+  monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
+  is worn in one of three looks, picked in its window. The tools take
+  eight of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun), one for each step of the
+  crystal. Nothing wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory
   charged — tools, armor, any mod's gear that speaks the FE item capability. It holds
@@ -367,29 +370,30 @@ single block in the gap between two machines serves both. A network is sixteen
 colour-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
 per channel *and per kind* whether it sends, receives, or stays out. The pad's
-window is three levels: pick a colour on the palette, pick a kind on its
-tabs, and everything on the open tab is that one link. Nothing is set up for
-you: a pad does nothing until you press In or Out on a kind, and that one click
-also switches the kind on for the channel if nobody had (the box on each tab
-says whether the channel carries it, for the whole network). A pad can be set up completely before it is on any
-network; the first network it joins takes what its channels carry. Per link,
-four quiet numbers: priority (steps both ways, goes negative), keep-N (a
-receiver stops filling at N, a sender leaves N behind), amount (what one send
-carries) and delay (ticks between sends) — the rate under them is amount over
+window is three levels: pick one of the sixteen channels, pick a kind on its
+tabs, and the open tab is that one link: a card each for In, Out and Push, with what
+really goes through it a tick in its head, or why nothing does. Nothing is set up for
+you: a pad does nothing until you press In or Out on a kind, and a
+green line on each tab says whether any pad of the network has that kind on for the channel. A pad can be set up completely before it is on any
+network. Per link,
+four quiet numbers: priority (steps both ways, goes negative), keep-N (In
+stops filling at its N, Out leaves its own N behind), amount (what one send
+carries) and delay (ticks between sends) — a pad sends amount over
 delay, per tick, and both follow the pad's tier until you set them. Every number is typeable, sums and
 suffixes included (`400k`, `1.5M`, `64*3`, `(2k+500)/2`). The spread is per link
-too and the sending pad's own, so two pads sending on one channel can each
-spread their own way. Priority decides before the spread, whichever it is: the
+too and the sending pad's own, one for Out and one for Push, so two pads sending on one
+channel can each spread their own way. Priority decides before the spread, whichever it is: the
 receivers of the highest priority are served first, and a lower one gets only
 what they have no room for. In, Out and Push each have a redstone mode of their own
 (on a fresh pad Out needs a signal, In and Push ignore it), and
 every button that cycles goes on with a left click and back with a right. The
 **Filter** item in the link's slot is per link as well. A Filter is set
-up in its own window: one list of up to 270 entries, an Add button, which offers
-an item (or the fluid in it), a tag, a mod or a name, and a Reset tab that clears
-the list on a second click. An item entry's page is a slot (click with an
+up in its own window: one list of up to 270 entries, each saying what it does, beside
+it the entry you click, or the ways to add one (an item or the fluid in it, a tag, a
+mod or a name), and a Reset tab that clears
+the list on a second click. An item entry has a slot (click with an
 item for the item, right click for the fluid inside it, or drag from JEI), its
-NBT as text to edit with a button beside it that makes it count (Pipez's rule:
+NBT as text to edit and a button that makes it count (Pipez's rule:
 the stack carries what the entry carries and may carry more), In, Out and Push for
 which of the pad's three jobs it counts in, and Allow or Block. A tag entry takes a
 tag typed by name, or one picked off the item's list; a name entry takes a part of
@@ -458,11 +462,15 @@ tick, by channel and by thing, with a chart of the last two minutes; every pad
 with its block, its reach and its links, to search through and to open from
 there; every injector, what it holds and what it pays. It counts only
 while somebody has it open.
+The Statistics window (a tab on every pad, Energy Injector and store, or the
+Linking Tool used in the air) draws what moved over the last minute to the last
+ten hours, thing by thing, and lists the pads that stand still, each with the
+reason and what to do about it, or what it waits for.
 A network is its maker's, private until shared: only the owner and the players
 they invite by name see it in the picker, put a block on it or open the window
 of one that is on it. The owner can open it to everyone (Public) or, with FTB Teams
 installed, to their team (Team). The owner can rename it, and a search box finds a
-network by its name or its owner's once there are more than six. The owner can hand
+network by its name or its owner's once there are more than eight. The owner can hand
 the network to an invited player, and a player taken off takes their pads with
 them. Operators own every network. Breaking is never refused: that is a claim
 mod's job. The picker paints the
@@ -480,8 +488,11 @@ with the same label on the same network has the same settings, and a change made
 by hand on one reaches all of them, filters included, out of your
 inventory; a red banner in every window of the label counts the pads that went
 without when you had none to give, until each has one, and a blank Filter put
-into such a pad becomes the label's. Taking a label the network knows asks which way round: take its settings,
-or push this pad's onto it. The **Config Card** copies a whole pad with a crouch
+into such a pad becomes the label's. A tier upgrade put into one of them goes into all of them out of your
+inventory, and one taken out comes out of all of them and back to you; a pad there was none for keeps the tier
+it has and is counted the same way. Taking a label the network knows asks which way round: take its settings,
+or push this pad's onto it. The red cross beside a label in the list, clicked twice, deletes it: it comes off every pad,
+and they keep what they have. The **Config Card** copies a whole pad with a crouch
 and, used on another, asks whether it means this pad or this pad and every
 touching pad on the same face, neighbour to neighbour and never diagonally; held
 in the off hand it sets up every pad placed with the other; used at nothing it
@@ -494,14 +505,15 @@ Storage system (not that system on a Public network), up to 2,048 a press, every
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and
-upgrades back to you. A channel can be **named** in the band over the tabs, for
+upgrades back to you. A channel can be **named** at the end of the row of channels, for
 the whole network, by anyone who may change it.
 
 Moving things is not free. An **Energy Injector** is linked onto a network the
 same way a pad is, and pays FE for every send of items, fluids or chemicals the
 network makes; energy, redstone and what a block pushes into a pad are free. A network
 whose injectors are flat sends none of those, and still carries power.
-An injector's window says what it paid a tick, over the last second.
+An injector's window has what comes in and goes out a tick and draws both over the
+last two minutes; point at its network to see what the pads cost it.
 
 Reach is the **network's**, measured from its centre (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**
@@ -510,8 +522,8 @@ Card** is every dimension at any distance, and a network takes exactly one.
 Both go into the injector's window, or in when crouched and used on the injector;
 with several injectors on a network the best one counts. A tier upgrade in the
 pad's slot raises what one send carries and lowers how few ticks it waits
-between sends; it goes in by hand or crouched and used on the pad, into that pad
-alone: a label hands on settings and filters, never an upgrade.
+between sends; it goes in by hand or crouched and used on the pad, and into every
+other pad with the same label.
 
 Three rules decide how it is built, and all three are about not costing
 anything when nothing is happening:
@@ -528,7 +540,7 @@ anything when nothing is happening:
   player set is the rate a player gets, and the server works exactly as often
   as the pads asked.
 - **Nothing is configured for the player.** A fresh network carries nothing
-  until a channel is told what, and a pad does nothing until In or Out is on —
+  until a pad of it has In, Out or Push on —
   so two pads never shuffle a chest back and forth for ever, and a pad can be
   set up completely before it is on any network.
 

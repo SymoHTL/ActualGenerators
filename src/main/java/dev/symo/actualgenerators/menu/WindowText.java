@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.machine.RelativeSide;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
 import dev.symo.actualgenerators.menu.PadWindowText.Tone;
@@ -22,9 +21,9 @@ import java.util.Locale;
  */
 public final class WindowText {
     /** A window's name, top left, where vanilla puts it. */
-    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
+    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 25, 7, 142, 9);
     /** "Inventory" above the player's slots, up to where the status line starts. */
-    public static final MachineLayout.Box INVENTORY = new MachineLayout.Box("inventory label", 8, 100, 52, 9);
+    public static final MachineLayout.Box INVENTORY = new MachineLayout.Box("inventory label", 8, 99, 52, 9);
 
     private WindowText() {
     }
@@ -39,7 +38,7 @@ public final class WindowText {
 
     /** The same in a window this tall. */
     public static Line inventory(Component label, int windowHeight) {
-        return PadWindowText.line(inventoryBox(windowHeight), Tone.TEXT, label);
+        return PadWindowText.line(inventoryBox(windowHeight), Tone.MUTED, label);
     }
 
     public static MachineLayout.Box inventoryBox(int windowHeight) {
@@ -55,20 +54,14 @@ public final class WindowText {
     // ------------------------------------------------------------------ the side panel
 
     /** A face of the cross, and the pitch of its cells. */
-    public static final int FACE = 18;
-    private static final int TAB_PITCH = 20;
-    private static final int AUTO_WIDTH = 26;
+    public static final int FACE = 20;
+    public static final int FACE_PITCH = 21;
+    private static final int AUTO_WIDTH = 30;
 
     /** The tab of the {@code index}th kind the machine moves, along the top of the panel. */
     public static MachineLayout.Box kindTab(MachineLayout.Box panel, int index) {
-        return new MachineLayout.Box("kind tab " + index, panel.x() + 2 + index * TAB_PITCH, panel.y() + 2, 18, 14);
+        return new MachineLayout.Box("kind tab " + index, panel.x() + 6 + index * FACE_PITCH, panel.y() + 6, FACE, 17);
     }
-
-    public static Line kindLetter(MachineLayout.Box panel, int index, TransferKind kind, boolean active) {
-        return PadWindowText.line(PadWindowText.part(kindTab(panel, index), "letter", 6, 3, 10, 8),
-                active ? Tone.PLAIN : Tone.TEXT, Component.literal(OverviewWindowText.kindLetter(kind)));
-    }
-
     /**
      * A face's cell. The cube unfolded: front in the middle of the cross, back tucked into the
      * corner under the left face, which is where the rest of the genre puts it.
@@ -85,43 +78,32 @@ public final class WindowText {
             case BACK, BOTTOM -> 2;
         };
         return new MachineLayout.Box("face " + side.name().toLowerCase(Locale.ROOT),
-                panel.x() + 4 + column * FACE, panel.y() + 20 + row * FACE, FACE, FACE);
+                panel.x() + 6 + column * FACE_PITCH, panel.y() + 27 + row * FACE_PITCH, FACE, FACE);
     }
 
-    /** An item's picture is sixteen wide; in a face's cell it is drawn this wide, so the mode's colour stays round it. */
-    public static final int FACE_PICTURE = 11;
-
-    /** Where the block at a face is drawn: in the middle of the cell's colour. */
+    /** Where the block at a face is drawn, as sharp as in a slot; its way's colour stays round it. */
     public static MachineLayout.Box facePicture(MachineLayout.Box panel, RelativeSide side) {
-        return PadWindowText.part(face(panel, side), "picture", 3, 3, FACE_PICTURE, FACE_PICTURE);
+        return PadWindowText.part(face(panel, side), "picture", 2, 2, 16, 16);
     }
 
     /** The face's letter, where no block stands at it. */
     public static Line faceLetter(MachineLayout.Box panel, RelativeSide side, boolean blocked) {
-        return PadWindowText.line(PadWindowText.part(face(panel, side), "letter", 5, 5, 11, 8),
-                blocked ? Tone.MUTED : Tone.DARK, Component.literal(letter(side)));
+        return PadWindowText.aligned(PadWindowText.part(face(panel, side), "letter", 4, 6, 12, 8), Align.CENTRE, 0,
+                blocked ? Tone.NA : Tone.PLAIN, letter(side));
     }
 
     /** One of the two toggles under the cross: pull in on the left, push out on the right. */
     public static MachineLayout.Box auto(MachineLayout.Box panel, boolean push) {
         return new MachineLayout.Box(push ? "auto out" : "auto in",
-                panel.x() + 4 + (push ? AUTO_WIDTH + 2 : 0), panel.y() + 76, AUTO_WIDTH, 16);
+                panel.x() + 6 + (push ? AUTO_WIDTH + 2 : 0), panel.y() + 93, AUTO_WIDTH, 15);
     }
 
     public static Line autoWord(MachineLayout.Box panel, boolean push, boolean on) {
-        MachineLayout.Box button = auto(panel, push);
-        return PadWindowText.aligned(PadWindowText.part(button, "text", 2, 4, button.width() - 4, 8), Align.CENTRE, 0,
-                on ? Tone.PLAIN : Tone.TEXT, Component.literal(push ? "OUT" : "IN"));
+        return PadWindowText.line(PadWindowText.part(auto(panel, push), "text", 10, 4, AUTO_WIDTH - 11, 8), on ? Tone.PLAIN : Tone.SOFT,
+                Component.translatable("gui.actualgenerators.link.button." + (push ? "out" : "in")));
     }
 
-    private static String letter(RelativeSide side) {
-        return switch (side) {
-            case FRONT -> "F";
-            case BACK -> "B";
-            case LEFT -> "L";
-            case RIGHT -> "R";
-            case TOP -> "U";
-            case BOTTOM -> "D";
-        };
+    private static Component letter(RelativeSide side) {
+        return Component.translatable("gui.actualgenerators.side." + side.name().toLowerCase(Locale.ROOT) + ".letter");
     }
 }

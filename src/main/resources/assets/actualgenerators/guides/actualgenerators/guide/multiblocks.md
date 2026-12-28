@@ -177,8 +177,8 @@ A hatch is a machine and is set up like one. Click it and its own window opens: 
 shows its slots, a fluid hatch its tank, an energy hatch the structure's buffer and what the
 hatch lends it, and every one the side panel every machine has, showing the hatch's six faces
 relative to the way you placed it; faces that look into the structure are greyed out. The
-controller's name at the top is a click away from the controller's window, and a hatch that is
-in no structure says so. In a wall that two boxes share, a hatch works for the box that had it first. The other box says
+tab with the controller's picture beside the window opens the controller's window, and Esc brings you
+back to the hatch. A hatch that is in no structure has no such tab and says so. In a wall that two boxes share, a hatch works for the box that had it first. The other box says
 "Hatch already in use" when it stands still for want of it: give it a hatch in a wall of its own. A face is **open** or **off**,
 and its button flips it: open, a hopper, a pipe or a Logic Pad works it from outside. Under
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
@@ -190,7 +190,7 @@ anything. What it does to a machine is on [the chassis page](machines.md). Place
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all.
 
-The window of an item or a fluid hatch has a slot for a [Filter](filters.md). In an input hatch the Filter's
+The window of an item or a fluid hatch has a slot for a [Filter](filters.md) at the lower right. In an input hatch the Filter's
 entries for **In** say what may come in, in an output hatch those for **Out** what may go there: two output hatches
 with a Filter each sort what a Refinery makes. Push means nothing in a hatch. An empty slot lets everything through. When no output hatch
 lets a product through, the machine stops and says **Filter keeps it in**. The Geothermal Fissure Tap alone runs

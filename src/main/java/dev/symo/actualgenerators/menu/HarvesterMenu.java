@@ -29,7 +29,7 @@ public class HarvesterMenu extends AreaMachineMenu<HarvesterBlockEntity> {
 
     @Override
     protected void addMachineSlots() {
-        addOutputGrid(97, 19);
+        addOutputGrid(98, 23);
     }
 
     @Override
@@ -49,7 +49,11 @@ public class HarvesterMenu extends AreaMachineMenu<HarvesterBlockEntity> {
 
     @Override
     public List<Component> readoutLines() {
-        return List.of(areaLine(), Component.empty(),
-                Component.translatable("gui.actualgenerators.output", TextWidth.number(Math.abs(energyRate()))));
+        return List.of(areaLine(), Component.empty(), drawLine());
+    }
+
+    @Override
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.progressInTheMiddleRow(8, 93);
     }
 }

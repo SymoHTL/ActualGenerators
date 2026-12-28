@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.network.ClientTag;
@@ -33,13 +35,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Everything a pad is set to, as one piece of NBT: its label and network, what its channels carry,
  * every link's switches and numbers, the contents of every filter in its slots and the upgrades
  * in its three. What the config card carries and what Export puts on the clipboard are all this,
  * and what a label replicates is this without the upgrades ({@link #labelOf}, {@link
- * #applyAsLabel}), so the three can never disagree about what "the settings" are.
+ * #applyAsLabel}), so the three can never disagree about what "the settings" are. The tier a label
+ * stands for is kept beside its settings and moved by itself ({@link LinkNetworkManager#publishTier}).
  *
  * <p>Applying one writes the settings straight in and moves the items it needs, filters and
  * upgrades, out of the player's inventory: a filter slot that is empty gets a blank filter from the
@@ -101,6 +105,9 @@ public record PadSnapshot(CompoundTag tag) {
     }
 
     /**
+     * The pad's settings as a label keeps them: everything but the upgrades, so no change of a
+     * setting ever moves one. The label's tier is moved by a hand on a tier alone ({@link
+     * LinkNetworkManager#publishTier}).
      */
     public static PadSnapshot labelOf(PadFace face) {
         return of(face, false);
@@ -168,17 +175,46 @@ public record PadSnapshot(CompoundTag tag) {
         return lacked;
     }
 
+    /**
+     * A label's settings out of a save, as a pad wearing it writes them today: a number an older version did not have
+     * at the value it stands for, no card that says nothing. Else no pad would ever be set as its label says, and each would
+     * be set up anew whenever its chunk is loaded. Of a save with a switch for each kind, the cards that stood still are off.
+     *
+     * @param kinds what the network's channels carried in that save, a bit a kind
+     */
+    static CompoundTag labelRead(CompoundTag settings, IntUnaryOperator kinds) {
+        boolean switched = ChannelSettings.switches(settings, KEY_KINDS) != null;
+        ListTag links = new ListTag();
+        for (Tag entry : settings.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
+            CompoundTag saved = (CompoundTag) entry;
+            TransferKind kind = PadChannel.kindOf(saved);
+            if (kind == null) {
+                continue;
+            }
+            PadChannel link = new PadChannel(null, PadChannel.indexOf(saved), kind);
+            link.load(saved);
+            if (switched && (kinds.applyAsInt(PadChannel.indexOf(saved)) & ChannelSettings.bit(kind)) == 0) {
+                link.switchOff();
+            }
+            if (!link.isBlank()) {
+                links.add(link.save());
+            }
+        }
+        CompoundTag read = settings.copy();
+        // A label had its pads' upgrades once.
+        read.remove(KEY_UPGRADES);
+        read.put(KEY_LINKS, links);
+        read.putByteArray(KEY_KINDS, ChannelSettings.noSwitches());
+        return read;
+    }
+
     private static PadSnapshot of(PadFace face, boolean withUpgrades) {
         CompoundTag tag = new CompoundTag();
         tag.putString(KEY_LABEL, face.label());
         if (face.networkId() != null) {
             tag.putString(KEY_NETWORK, face.networkId().toString());
         }
-        byte[] kinds = new byte[PadFace.CHANNELS];
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            kinds[channel] = (byte) face.currentKinds(channel);
-        }
-        tag.putByteArray(KEY_KINDS, kinds);
+        tag.putByteArray(KEY_KINDS, ChannelSettings.noSwitches());
         ListTag links = new ListTag();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
@@ -294,6 +330,11 @@ public record PadSnapshot(CompoundTag tag) {
         return tag.getString(KEY_LABEL);
     }
 
+    /** The tier upgrade these settings name, or none. */
+    public MachineTier tier(HolderLookup.Provider registries) {
+        return TierUpgradeItem.tierOf(upgrades(registries).getOrDefault(PadFace.SLOT_TIER, ItemStack.EMPTY));
+    }
+
     public Optional<UUID> network() {
         if (!tag.contains(KEY_NETWORK, Tag.TAG_STRING)) {
             return Optional.empty();
@@ -341,7 +382,8 @@ public record PadSnapshot(CompoundTag tag) {
 
     /**
      * Writes a label's settings onto a pad wearing it: links and filters as {@link #applyTo} does,
-     * and never an upgrade, whatever this snapshot says of them; the pad stays on its network.
+     * and never an upgrade, whatever this snapshot says of them ({@link LinkNetworkManager#publishTier}
+     * moves those); the pad stays on its network.
      */
     public Applied applyAsLabel(PadFace face, @Nullable Player source) {
         return applyAsLabel(face, source, null);
@@ -369,15 +411,6 @@ public record PadSnapshot(CompoundTag tag) {
         }
         HolderLookup.Provider registries = level.registryAccess();
 
-        if (tag.contains(KEY_KINDS)) {
-            byte[] masks = tag.getByteArray(KEY_KINDS);
-            int[] kinds = new int[PadFace.CHANNELS];
-            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                kinds[channel] = channel < masks.length ? masks[channel] & ChannelSettings.ALL_KINDS : 0;
-            }
-            face.rememberKinds(kinds);
-        }
-
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
                 face.link(channel, kind).reset();
@@ -392,6 +425,11 @@ public record PadSnapshot(CompoundTag tag) {
                 // Off the clipboard, every number is anyone's: clamped as the arrows would.
                 link.sanitize();
             }
+        }
+        byte[] switches = ChannelSettings.switches(tag, KEY_KINDS);
+        if (switches != null) {
+            // A Config Card or a text of before 2026-12-28: what stood still on its pad begins to move on none.
+            face.switchOffBeyond(channel -> switches[channel]);
         }
 
         Parts parts = read == null ? parts(registries) : read;
@@ -545,6 +583,10 @@ public record PadSnapshot(CompoundTag tag) {
                     .filter(contents -> !contents.isBlank())
                     .ifPresent(contents -> filters.put(filterTag.getInt(KEY_SLOT), contents));
         }
+        return new Parts(filters, upgrades(registries));
+    }
+
+    private Map<Integer, ItemStack> upgrades(HolderLookup.Provider registries) {
         Map<Integer, ItemStack> upgrades = new HashMap<>();
         for (Tag entry : tag.getList(KEY_UPGRADES, Tag.TAG_COMPOUND)) {
             CompoundTag upgradeTag = (CompoundTag) entry;
@@ -553,7 +595,7 @@ public record PadSnapshot(CompoundTag tag) {
                 upgrades.put(upgradeTag.getInt(KEY_SLOT), stack);
             }
         }
-        return new Parts(filters, upgrades);
+        return upgrades;
     }
 
     /**

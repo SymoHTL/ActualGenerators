@@ -4,14 +4,16 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
@@ -41,9 +43,7 @@ import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.menu.DialogText;
-import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.menu.HatchMenu;
@@ -58,6 +58,7 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
+import dev.symo.actualgenerators.menu.StatisticsMenu;
 import dev.symo.actualgenerators.menu.TeslaArrayMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.WindowText;
@@ -807,6 +808,7 @@ public final class MachineFrameworkTests {
             Map.entry("block.actualgenerators.logic_pad.face", "a face's name"),
             Map.entry("gui.actualgenerators.picker.title.pad", "a face's name"),
             Map.entry("jade.actualgenerators.link.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.more", "how many more lines"),
             Map.entry("jade.actualgenerators.link.pad.unlinked", "a face's name"),
             Map.entry("gui.actualgenerators.ebf.preview.label", "a stop and two sizes"),
             Map.entry("gui.actualgenerators.multiblock.preview.label", "two sizes"),
@@ -814,6 +816,8 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tap.preview.label", "a size and its plates, twenty-five at the least"),
             Map.entry("jade.actualgenerators.structure.plain", "a size"),
             Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
+            Map.entry("gui.actualgenerators.statistics.ago", "a time"),
+            Map.entry("gui.actualgenerators.gear.modules_draw", "a time"),
             Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
             Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
             Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
@@ -831,8 +835,11 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.pad_area.passed", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.pad_area.cost.carried", "a count with no noun after it"),
             Map.entry("gui.actualgenerators.pad_area.cost.stored", "two counts with no noun after them"),
-            Map.entry("gui.actualgenerators.spawn_count", "a count before \"per spawn\""),
+            Map.entry("gui.actualgenerators.time_left.minutes", "\"min\" is the same for one, and it is never one"),
             Map.entry("gui.actualgenerators.picker.member.transfer", "a player's name"),
+            Map.entry("gui.actualgenerators.link.says.in.2", "a kind of thing, always many"),
+            Map.entry("gui.actualgenerators.link.says.in.long.2", "a kind of thing, always many"),
+            Map.entry("gui.actualgenerators.link.says.out.1", "a kind of thing, always many"),
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
@@ -1098,11 +1105,12 @@ public final class MachineFrameworkTests {
         // about windows: two things in one place is a bug wherever it is drawn.
         player.getInventory().setItem(0, ModItems.FLUX_COUPLER.toStack());
         FluxCouplerMenu coupler = new FluxCouplerMenu(1, player.getInventory(), 0);
-        assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots);
+        assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots.stream().filter(slot -> slot.isActive()).toList());
         for (var gear : ModItems.gear()) {
             player.getInventory().setItem(0, gear.toStack());
             assertNothingOverlaps(helper, gear.getId().getPath(), GearMenu.chrome((Gear) gear.get()),
-                    new GearMenu(1, player.getInventory(), 0).slots);
+                    new GearMenu(1, player.getInventory(), 0).slots.stream().filter(slot -> slot.isActive()).toList(),
+                    MachineLayout.WIDTH + MachineLayout.BAY_WIDTH, MachineLayout.HEIGHT, ((Gear) gear.get()).host().isTool() ? GearMenu.panel() : null);
         }
 
         // And so does the logic pad, which is a block but not a machine. Its window has the most
@@ -1116,51 +1124,65 @@ public final class MachineFrameworkTests {
         padBlock.addFace(Direction.DOWN);
         LogicPadMenu padMenu = new LogicPadMenu(1, player.getInventory(), padBlock, Direction.DOWN);
         // Sixteen filter slots share one spot and only the chosen channel's is active, so the
-        // check sees the window as it is drawn; and every tab, since the redstone one trades
-        // Push and the spread for the sources. The tabs are opened the way the player opens them.
+        // check sees the window as it is drawn; and every tab, with every set of its cards on, since a
+        // card that is off says a sentence where its settings are. All of it is pressed as a player does.
         for (TransferKind kind : TransferKind.all()) {
             padMenu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal());
-            assertNothingOverlaps(helper, "logic_pad " + kind, LogicPadMenu.chrome(kind),
-                    padMenu.slots.stream().filter(Slot::isActive).toList(),
-                    LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH, LogicPadMenu.HEIGHT);
+            for (int press = 0; press < 8; press++) {
+                // One switch a round, so that all eight states are seen: In, Out, In, Push, In, Out, In.
+                if (press > 0) {
+                    padMenu.clickMenuButton(player, LogicPadMenu.rolePress(PadAction.byOrdinal(Integer.numberOfTrailingZeros(press))));
+                }
+                assertNothingOverlaps(helper, "logic_pad " + kind + " after " + press + " switches", padMenu.chrome(),
+                        padMenu.slots.stream().filter(Slot::isActive).toList(),
+                        LogicPadMenu.WIDTH + LogicPadMenu.BAY_WIDTH, LogicPadMenu.HEIGHT);
+            }
         }
 
         // The filter item's window and the tool's picker are windows too.
         player.getInventory().setItem(0, ModItems.FILTER.toStack());
         FilterMenu filter = new FilterMenu(1, player.getInventory(), 0);
-        assertNothingOverlaps(helper, "filter", FilterMenu.chrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_adding", FilterMenu.addingChrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_empty", FilterMenu.emptyChrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_item_entry", FilterMenu.itemEntryChrome(), filter.slots,
-                FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_full", FilterMenu.fullChrome(), filter.slots,
-                FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
-        assertNothingOverlaps(helper, "filter_list_entry", FilterMenu.listEntryChrome(), filter.slots,
-                FilterMenu.WIDTH, FilterMenu.HEIGHT);
-        for (FilterContents.Entry entry : FilterTests.oneOfEveryKind()) {
-            assertNothingOverlaps(helper, "filter_terms of " + entry.kind().getSerializedName(), FilterTermsLayout.chrome(entry),
-                    filter.slots, FilterMenu.WIDTH, FilterMenu.HEIGHT);
+        List<FilterContents.Entry> entries = new ArrayList<>(FilterTests.oneOfEveryKind());
+        entries.add(FilterContents.Entry.EMPTY);
+        for (List<MachineLayout.Box> list : List.of(FilterMenu.chrome(), FilterMenu.emptyChrome(), FilterMenu.fullChrome())) {
+            assertNothingOverlaps(helper, "filter", list, filter.slots, FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+        }
+        for (FilterContents.Entry entry : entries) {
+            for (List<MachineLayout.Box> open : List.of(FilterMenu.entryChrome(entry), FilterMenu.pickingChrome(entry), FilterMenu.dataChrome(entry),
+                    FilterMenu.termsChrome(entry))) {
+                assertNothingOverlaps(helper, "filter with an entry open, " + entry.kind().getSerializedName(), open, filter.slots,
+                        FilterMenu.WIDTH + MachineLayout.BAY_WIDTH, FilterMenu.HEIGHT);
+            }
         }
         NetworkPickerMenu picker = new NetworkPickerMenu(1, player.getInventory(), pad, Direction.DOWN,
-                NetworkPickerMenu.Snapshot.EMPTY, false);
+                NetworkPickerMenu.Snapshot.EMPTY);
         for (boolean searching : new boolean[]{false, true}) {
-            assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : ""),
-                    NetworkPickerMenu.chrome(searching), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+            for (boolean owns : new boolean[]{false, true}) {
+                for (boolean inviting : new boolean[]{false, true}) {
+                    assertNothingOverlaps(helper, "network_picker" + (searching ? " with its search box" : "") + (owns ? " for an owner" : " for a guest")
+                                    + (inviting ? " with a name to invite" : ""),
+                            NetworkPickerMenu.chrome(searching, owns, inviting), picker.slots, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+                }
+            }
         }
-        NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN, false,
+        assertNothingOverlaps(helper, "network_picker on no network", NetworkPickerMenu.unlinkedChrome(), picker.slots,
+                NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
+        NetworkOverviewMenu overview = new NetworkOverviewMenu(1, player.getInventory(), pad, Direction.DOWN,
                 NetworkOverview.EMPTY, NetworkOverviewMenu.Tab.LIVE);
         for (NetworkOverviewMenu.Tab tab : NetworkOverviewMenu.Tab.values()) {
             for (boolean energy : new boolean[]{false, true}) {
                 assertNothingOverlaps(helper, "network_overview on " + tab + (energy ? " for energy" : ""),
-                        NetworkOverviewMenu.chrome(tab, energy), overview.slots, NetworkOverviewMenu.WIDTH, NetworkOverviewMenu.HEIGHT);
+                        NetworkOverviewMenu.chrome(tab, energy), overview.slots,
+                        NetworkOverviewMenu.WIDTH + MachineLayout.BAY_WIDTH, NetworkOverviewMenu.HEIGHT);
             }
         }
         assertNothingOverlaps(helper, "pad_area", PadAreaMenu.chrome(), List.of(), PadAreaMenu.WIDTH, PadAreaMenu.HEIGHT);
+        for (TransferKind counted : new TransferKind[]{null, TransferKind.ITEM, TransferKind.FLUID, TransferKind.ENERGY}) {
+            assertNothingOverlaps(helper, "statistics of " + (counted == null ? "a network" : "a block that counts " + counted),
+                    StatisticsMenu.chrome(StatisticsMenu.pages(counted)), List.of(), StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
+        }
         assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
-                RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
+                RedstoneHatchMenu.WIDTH + MachineLayout.BAY_WIDTH, RedstoneHatchMenu.HEIGHT);
 
         helper.succeed();
     }
@@ -1171,13 +1193,9 @@ public final class MachineFrameworkTests {
      * bay when it is a controller's.
      */
     static void assertWindow(GameTestHelper helper, String name, MachineMenu<?> menu) {
-        List<MachineLayout.Box> chrome = new ArrayList<>(MachineLayout.chrome(menu.windowHeight()));
-        if (!menu.hasEnergyBar()) {
-            chrome.remove(MachineLayout.ENERGY_FILL.grow(1));
-        }
-        if (!menu.hasRedstoneButton()) {
-            chrome.remove(MachineLayout.REDSTONE_BUTTON);
-        }
+        List<MachineLayout.Box> chrome = new ArrayList<>(menu.sharedChrome());
+        helper.assertTrue(chrome.containsAll(List.of(WindowText.TITLE, WindowText.inventoryBox(menu.windowHeight()))),
+                name + ": the title and the inventory's label are not among what is looked at: " + chrome);
         if (menu.hasRamp()) {
             chrome.add(MachineLayout.ramp());
         }
@@ -1188,7 +1206,7 @@ public final class MachineFrameworkTests {
             chrome.add(menu.modeButton());
         }
         if (menu.hasProgressArrow()) {
-            chrome.add(MachineLayout.arrow());
+            chrome.add(menu.progressBox());
         }
         if (menu.hasTank()) {
             chrome.add(MachineLayout.tank());
@@ -1204,9 +1222,7 @@ public final class MachineFrameworkTests {
             // A controller's Build tab hangs off the right edge, so its window is that much wider.
             width = Math.max(width, MachineLayout.WIDTH + MachineLayout.BAY_WIDTH);
         }
-        if (!menu.hasSideConfig()) {
-            chrome.remove(MachineLayout.CONFIG_BUTTON);
-        } else {
+        if (menu.hasSideConfig()) {
             chrome.add(menu.sidePanel());
             width = Math.max(width, menu.sidePanel().x() + menu.sidePanel().width());
         }
@@ -1256,6 +1272,10 @@ public final class MachineFrameworkTests {
         List<MachineLayout.Box> boxes = new ArrayList<>(chrome);
         for (int index = 0; index < slots.size(); index++) {
             Slot slot = slots.get(index);
+            if (slot.container instanceof net.minecraft.world.entity.player.Inventory inventory && slot.getContainerSlot() >= inventory.items.size() && !slot.isActive()) {
+                // What is worn and what is in the other hand: there for the client to be told of it, and never drawn.
+                continue;
+            }
             boxes.add(MachineLayout.slotFrame("slot " + index, slot.x, slot.y));
         }
 
@@ -2637,8 +2657,8 @@ public final class MachineFrameworkTests {
         int moved = TransferKind.moved().length;
         helper.assertValueEqual(cycles.getOrDefault("pad redstone", 0), 3 * moved + 2,
                 "redstone buttons the walk found in the pad window (three on every tab but the redstone one, which has In and Out)");
-        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), moved,
-                "spread buttons the walk found in the pad window (none on the redstone tab)");
+        helper.assertValueEqual(cycles.getOrDefault("pad spread", 0), 2 * moved,
+                "spread buttons the walk found in the pad window (Out's and Push's on every tab but the redstone one)");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " cycling buttons went wrong, every one in the log as [cycle]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
@@ -2685,10 +2705,12 @@ public final class MachineFrameworkTests {
                             back -> menu.clickMenuButton(player, LogicPadMenu.redstonePress(action, back)),
                             cycles, wrong);
                 }
-                presses += walkCycle(name + ", spread on the " + kind + " tab", "pad spread", Distribution.values().length,
-                        () -> menu.face().link(menu.activeChannel(), kind).distribution(),
-                        back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(back)),
-                        cycles, wrong);
+                for (PadAction action : List.of(PadAction.OUT, PadAction.PUSH)) {
+                    presses += walkCycle(name + ", " + action + "'s spread on the " + kind + " tab", "pad spread", Distribution.values().length,
+                            () -> menu.face().link(menu.activeChannel(), kind).distribution(action),
+                            back -> menu.clickMenuButton(player, LogicPadMenu.spreadPress(action, back)),
+                            cycles, wrong);
+                }
             }
         }
         return presses;
@@ -2777,8 +2799,8 @@ public final class MachineFrameworkTests {
         int areas = 4 * WorkArea.NUMBERS * 2;
         helper.assertTrue(seen.getOrDefault("area live", 0) == 3 * areas && seen.getOrDefault("area dead", 0) == areas,
                 "the walk found the six numbers of four areas, dead once at each end and live from there on: " + seen);
-        helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (1 + 3),
-                "steppers of a number its tab has none of (Keep on energy, all but Keep on redstone, each way)");
+        helper.assertValueEqual(seen.getOrDefault("pad not on this tab", 0), 2 * (2 + 4),
+                "steppers of a number its tab has none of (In's Keep and Out's on energy, all but Out's on redstone, each way)");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " steppers are drawn dead or hidden alive, every one in the log as"
                 + " [stepper]; the first: " + (wrong.isEmpty() ? "" : wrong.get(0)));
         helper.succeed();
@@ -2793,13 +2815,12 @@ public final class MachineFrameworkTests {
      * controller's size steppers (the letter and the number, at both ends of every slider, each
      * inside its stepper and clear of the arrows), the resize popover (the question with the
      * controller's own names for its smallest and largest size, every plan it can be told and
-     * both buttons, each inside the panel) and the Energy Injector's network button (no
-     * network, and the widest names a player can type, cut inside the button) and the popover a
+     * both buttons, each inside the panel) and the popover a
      * machine's area is set in, at the largest area a config allows. Every line is
      * the menu's, measured in every shipped language.
      */
     @GameTest(template = EMPTY)
-    public static void theSizeRowTheResizePopoverAndTheInjectorsButtonFitTheirWords(GameTestHelper helper) {
+    public static void theSizeRowAndThePopoversFitTheirWords(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         Map<String, String> failures = new java.util.LinkedHashMap<>();
         List<String> windows = new ArrayList<>();
@@ -2824,7 +2845,7 @@ public final class MachineFrameworkTests {
                                     List.of(stepper), failures, measured);
                             for (PadWindowText.Line line : menu.stepperLines(extent)) {
                                 check.fitsAsWritten(name + ", " + line.box().name() + " at " + menu.previewSize(extent), line);
-                                if (line.box().x() + line.box().width() > stepper.x() + MultiblockControllerMenu.STEPPER_ARROWS) {
+                                if (!MachineLayout.stepWords(stepper).holds(line.box())) {
                                     failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " reaches into the arrows of "
                                             + stepper);
                                 }
@@ -2856,17 +2877,6 @@ public final class MachineFrameworkTests {
                     areaPopover(name, language, failures, measured);
                 }
             }
-            if (player.containerMenu instanceof EnergyInjectorMenu) {
-                seen.merge("injectors", 1, Integer::sum);
-                for (Map.Entry<String, Map<String, String>> language : MachineWindowText.languages().entrySet()) {
-                    PadWindowTests.LineCheck button = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                            List.of(EnergyInjectorMenu.NETWORK_BUTTON), failures, measured);
-                    button.fits("the network button with no network", EnergyInjectorMenu.networkLine(false, ""));
-                    for (String network : PadWindowTests.names(LinkNetworkManager.MAX_NAME_LENGTH)) {
-                        button.fits("the network button with a name", EnergyInjectorMenu.networkLine(true, network));
-                    }
-                }
-            }
             return 0;
         });
         ActualGenerators.LOGGER.info("[control text] {} lines measured in {} windows: {}", measured[0], windows.size(), seen);
@@ -2875,7 +2885,6 @@ public final class MachineFrameworkTests {
         }
         helper.assertTrue(seen.getOrDefault("controllers", 0) >= 5 && seen.getOrDefault("steppers", 0) >= 16,
                 "the walk found the controllers and their steppers: " + seen);
-        helper.assertValueEqual(seen.getOrDefault("injectors", 0), 1, "Energy Injector windows walked");
         helper.assertValueEqual(seen.getOrDefault("area popovers", 0), 4, "windows with an area to set walked");
         helper.succeed();
     }
@@ -2913,7 +2922,7 @@ public final class MachineFrameworkTests {
                 if (player.containerMenu instanceof RedstoneHatchMenu) {
                     seen.merge("redstone hatches", 1, Integer::sum);
                     words(language, failures, measured, RedstoneHatchMenu.TITLE)
-                            .fitsAsWritten(name + " title", RedstoneHatchMenu.titleLine(title));
+                            .fitsSqueezed(name + " title", RedstoneHatchMenu.titleLine(title));
                     for (HatchSignal mode : HatchSignal.values()) {
                         PadWindowTests.LineCheck row = words(language, failures, measured, RedstoneHatchMenu.row(mode.ordinal()));
                         PadWindowText.Line modeName = RedstoneHatchMenu.modeName(mode);
@@ -2953,43 +2962,29 @@ public final class MachineFrameworkTests {
                 gearLines(gear.toStack(), language, failures, measured);
             }
 
-            PadWindowTests.LineCheck card = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                    DialogText.applyChrome(), failures, measured);
-            card.fitsAsWritten("the card's question", DialogText.applyTitle());
-            card.fitsAsWritten("the card's \"this pad\"", DialogText.applyThis());
-            card.fitsAsWritten("the card's \"touching pads\"", DialogText.applyFlood());
-            card.fitsAsWritten("the card's cancel", DialogText.applyCancel());
-            PadWindowTests.LineCheck overlay = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                    DialogText.overlayChrome(), failures, measured);
-            overlay.fitsAsWritten("the overlay's title", DialogText.overlayTitle());
-            for (int index = 0; index < DialogText.OVERLAY_SWITCHES.size(); index++) {
-                overlay.fitsAsWritten("the overlay's switch " + DialogText.OVERLAY_SWITCHES.get(index),
-                        DialogText.overlaySwitchWord(index));
-            }
-            overlay.fitsAsWritten("the overlay's done", DialogText.overlayDone());
-            PadWindowTests.LineCheck goal = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
-                    DialogText.rateChrome(), failures, measured);
-            for (String unit : DialogText.RATE_UNITS) {
-                goal.fitsAsWritten("the goal in " + unit, DialogText.rateTitle(unit));
-            }
-            goal.fitsAsWritten("the goal's find", DialogText.rateFind());
-            goal.fitsAsWritten("the goal's cancel", DialogText.rateCancel());
+            everyDialog((name, dialog, keys, more) -> {
+                PadWindowTests.LineCheck lines = new PadWindowTests.LineCheck(language.getKey(), language.getValue(),
+                        dialog.chrome(keys, more), failures, measured);
+                lines.fitsAsWritten(name + "'s title", dialog.titleLine());
+                for (DialogText.Key key : keys) {
+                    key.words().forEach(line -> lines.fitsAsWritten(name + "'s key " + key.box().name(), line));
+                }
+            });
         }
-        apart("the card's question", DialogText.applyChrome(), failures);
-        apart("the overlay's switches", DialogText.overlayChrome(), failures);
-        apart("the calculator's goal", DialogText.rateChrome(), failures);
-        // The smallest screen the game gives a window is 320 by 240.
-        if (DialogText.APPLY_WIDTH > 320 || DialogText.APPLY_HEIGHT > 240 || DialogText.OVERLAY_WIDTH > 320
-                || DialogText.OVERLAY_HEIGHT > 240) {
-            failures.putIfAbsent("dialog size", "a dialog is larger than the smallest screen: the card's "
-                    + DialogText.APPLY_WIDTH + " by " + DialogText.APPLY_HEIGHT + ", the overlay's " + DialogText.OVERLAY_WIDTH
-                    + " by " + DialogText.OVERLAY_HEIGHT);
-        }
+        everyDialog((name, dialog, keys, more) -> {
+            apart(name, dialog.chrome(keys, more), failures);
+            for (MachineLayout.Box box : dialog.chrome(keys, more)) {
+                if (!box.fitsInWindow(dialog.width() - 5, dialog.height() - 5)) {
+                    failures.putIfAbsent(name + " " + box.name(), name + ": " + box + " lies over the edge of a window of "
+                            + dialog.width() + " by " + dialog.height());
+                }
+            }
+            // The smallest screen the game gives a window is 320 by 240.
+            if (dialog.width() > 320 || dialog.height() > 240) {
+                failures.putIfAbsent(name, name + " is larger than the smallest screen: " + dialog.width() + " by " + dialog.height());
+            }
+        });
         // What the overlap test walks holds the boxes measured here.
-        if (!MachineLayout.chrome().containsAll(List.of(WindowText.TITLE, WindowText.INVENTORY))) {
-            failures.putIfAbsent("machine chrome", "a machine window's chrome has no title or no inventory label: "
-                    + MachineLayout.chrome());
-        }
         if (!FluxCouplerMenu.chrome().containsAll(FluxCouplerMenu.textBoxes())) {
             failures.putIfAbsent("coupler chrome", "the coupler's chrome lacks a box it writes in: " + FluxCouplerMenu.textBoxes());
         }
@@ -3014,6 +3009,21 @@ public final class MachineFrameworkTests {
     private static PadWindowTests.LineCheck words(Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
                                                   int[] measured, MachineLayout.Box box) {
         return new PadWindowTests.LineCheck(language.getKey(), language.getValue(), List.of(box), failures, measured);
+    }
+
+    private interface DialogWalk {
+        void on(String name, DialogText.Dialog dialog, List<DialogText.Key> keys, MachineLayout.Box... more);
+    }
+
+    /** The small windows with nothing behind them on the server, the switches all off and all on. */
+    private static void everyDialog(DialogWalk walk) {
+        walk.on("the card's question", DialogText.APPLY, DialogText.applyKeys());
+        for (boolean on : new boolean[] {false, true}) {
+            walk.on("the overlay's switches, " + (on ? "on" : "off"), DialogText.OVERLAY, DialogText.overlayKeys(index -> on));
+        }
+        for (String unit : DialogText.RATE_UNITS) {
+            walk.on("the calculator's goal in " + unit, DialogText.rate(unit), DialogText.rateKeys(), DialogText.RATE_FIELD);
+        }
     }
 
     /** No two of the boxes share a pixel. */
@@ -3047,9 +3057,10 @@ public final class MachineFrameworkTests {
             }
             for (int index = 0; index < WorkArea.NUMBERS; index++) {
                 for (boolean up : new boolean[] {true, false}) {
-                    if (line.box().overlaps(AreaMachineMenu.arrowBox(index, up))) {
-                        failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " lies under "
-                                + AreaMachineMenu.arrowBox(index, up));
+                    MachineLayout.Box stepper = AreaMachineMenu.stepperBox(index);
+                    MachineLayout.Box words = MachineLayout.stepWords(stepper);
+                    if (line.box().overlaps(MachineLayout.stepHalf(stepper, up)) && !words.holds(line.box())) {
+                        failures.putIfAbsent(name + " arrows", name + ": " + line.box() + " lies under an arrow of " + stepper);
                     }
                 }
             }
@@ -3067,7 +3078,7 @@ public final class MachineFrameworkTests {
                                      Map.Entry<String, Map<String, String>> language, Map<String, String> failures,
                                      int[] measured, Map<String, Integer> seen) {
         seen.merge("machine windows", 1, Integer::sum);
-        words(language, failures, measured, WindowText.TITLE).fitsAsWritten(name + " title", WindowText.title(title));
+        words(language, failures, measured, WindowText.TITLE).fitsSqueezed(name + " title", WindowText.title(title));
         words(language, failures, measured, WindowText.INVENTORY)
                 .fitsAsWritten(name + " inventory", WindowText.inventory(inventory));
         if (menu.hasRamp()) {
@@ -3088,10 +3099,6 @@ public final class MachineFrameworkTests {
         for (int index = 0; index < kinds.size(); index++) {
             MachineLayout.Box tab = WindowText.kindTab(panel, index);
             cells.add(tab);
-            for (boolean active : new boolean[] {true, false}) {
-                words(language, failures, measured, tab).fitsAsWritten(name + ", the tab of " + kinds.get(index),
-                        WindowText.kindLetter(panel, index, kinds.get(index), active));
-            }
         }
         for (RelativeSide side : RelativeSide.values()) {
             MachineLayout.Box face = WindowText.face(panel, side);
@@ -3266,6 +3273,9 @@ public final class MachineFrameworkTests {
             for (int place = 0; place < kind.modules().size(); place++) {
                 worn.put(GearMenu.moduleButton(kind, place), GearMenu.icon(kind.modules().get(place)));
             }
+            if (kind.modules().contains(GearModule.SERVO)) {
+                worn.put(GearMenu.stepButton(), GearMenu.stepIcon());
+            }
             worn.forEach((box, icon) -> {
                 if (pictureFits(name, box, icon, wrong)) {
                     seen.merge("the gear's buttons", 1, Integer::sum);
@@ -3315,8 +3325,9 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
-        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length + GearModule.values().length,
-                "buttons in the windows of the tools and the suit");
+        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length
+                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 1,
+                "buttons in the windows of the tools and the suit, the Servo's second one with them");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
@@ -3327,9 +3338,13 @@ public final class MachineFrameworkTests {
     private static void gearLines(ItemStack stack, Map.Entry<String, Map<String, String>> language, Map<String, String> failures, int[] measured) {
         Gear gear = (Gear) stack.getItem();
         PadWindowTests.LineCheck words = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), GearMenu.textBoxes(gear), failures, measured);
-        words.fitsAsWritten("the title of " + stack, WindowText.title(stack.getHoverName()));
-        for (GearModule module : gear.modules()) {
-            GearPower.slots(stack).setStackInSlot(gear.slotFor(ModItems.gearModule(module).toStack()), ModItems.gearModule(module).toStack());
+        words.fitsSqueezed("the title of " + stack, WindowText.title(stack.getHoverName()));
+        fillModules(stack, gear, 0);
+        for (SuitLook look : SuitLook.values()) {
+            if (gear instanceof ArcSuitItem) {
+                look.on(stack);
+                saidFits(words, stack, -1, stack.getItem() + " as " + look.id());
+            }
         }
         List<Block> kinds = List.of(Blocks.STONE, Blocks.DEEPSLATE_REDSTONE_ORE, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.CHISELED_RED_SANDSTONE);
         for (int grade = -1; grade < (gear.takesCrystal() ? ModItems.fluxCrystals().size() : 0); grade++) {
@@ -3347,11 +3362,45 @@ public final class MachineFrameworkTests {
                     } else {
                         stack.remove(ModDataComponents.TUNING.get());
                     }
-                    for (PadWindowText.Line line : GearMenu.lines(stack)) {
-                        words.fitsAsWritten(stack.getItem() + " at grade " + grade + ", set to " + mode.id() + ": " + line.box().name(), line);
+                    // A piece without a crystal of its own is fed by the one in the chestplate: by each of them, and by none.
+                    for (int feeding = -1; feeding < (gear.takesCrystal() ? 0 : ModItems.fluxCrystals().size()); feeding++) {
+                        saidFits(words, stack, feeding, stack.getItem() + " at grade " + grade + ", fed by " + feeding + ", set to " + mode.id());
                     }
                 }
             }
+            if (gear.host().isTool()) {
+                // Each of its modules in each of its slots: at work, switched off, and beside Silk Touch; a slot the crystal does not open too.
+                for (int first = 0; first < gear.modules().size(); first++) {
+                    fillModules(stack, gear, first);
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + " with " + gear.modules().get(first) + " first");
+                    gear.modules().forEach(module -> GearModules.flip(stack, module));
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + ", all of its modules off");
+                    gear.modules().forEach(module -> GearModules.flip(stack, module));
+                    stack.enchant(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().registryAccess()
+                            .holderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + " with Silk Touch");
+                    stack.remove(net.minecraft.core.component.DataComponents.ENCHANTMENTS);
+                }
+                for (int slot = 1; slot < GearPower.SLOT_COUNT; slot++) {
+                    GearPower.slots(stack).setStackInSlot(slot, ItemStack.EMPTY);
+                }
+                saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + " with no module");
+            }
+        }
+    }
+
+    /** Puts its modules into its slots whatever the crystal opens: the suit's each into its own, a tool's one after the other. */
+    private static void fillModules(ItemStack stack, Gear gear, int first) {
+        int slots = gear.host().isTool() ? GearModules.TOOL_SLOTS : gear.modules().size();
+        for (int slot = 0; slot < slots; slot++) {
+            GearModule module = gear.modules().get((first + slot) % gear.modules().size());
+            GearPower.slots(stack).setStackInSlot(1 + slot, ModItems.gearModule(module).toStack());
+        }
+    }
+
+    private static void saidFits(PadWindowTests.LineCheck words, ItemStack stack, int feeding, String where) {
+        for (GearMenu.Said said : GearMenu.said(stack, feeding)) {
+            words.fitsAsWritten(where + ": " + said.line().box().name(), said.line());
         }
     }
 
@@ -3422,10 +3471,10 @@ public final class MachineFrameworkTests {
         // The buttons the window has, by what the menu says of itself.
         Set<MachineLayout.Box> buttons = new java.util.LinkedHashSet<>();
         if (menu.hasRedstoneButton()) {
-            buttons.add(MachineLayout.REDSTONE_BUTTON);
+            buttons.add(menu.redstoneButton());
         }
         if (menu.hasSideConfig()) {
-            buttons.add(MachineLayout.CONFIG_BUTTON);
+            buttons.add(menu.configButton());
         }
         if (menu.hasModeButton()) {
             buttons.add(menu.modeButton());
@@ -3460,7 +3509,7 @@ public final class MachineFrameworkTests {
         }
         int presses = 0;
         if (menu.hasRedstoneButton()) {
-            presses += pictureCycle(name, MachineLayout.REDSTONE_BUTTON, RedstoneMode.values().length, menu,
+            presses += pictureCycle(name, menu.redstoneButton(), RedstoneMode.values().length, menu,
                     () -> menu.clickMenuButton(player, MachineMenu.BUTTON_CYCLE_REDSTONE), wrong);
         }
         if (menu.hasModeButton()) {

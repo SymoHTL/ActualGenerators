@@ -212,6 +212,7 @@ public final class RandomPadTests {
                     note(now, act());
                     sweep();
                     check("tick " + now + ", at once");
+                    checkMemory("tick " + now + ", at once");
                     if (wrong != null) {
                         return;
                     }
@@ -272,11 +273,6 @@ public final class RandomPadTests {
             var injector = (dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity) level.getBlockEntity(injectorAt);
             injector.energyStorage().setEnergy(injector.energyStorage().capacity());
             LogicPadTests.manager(helper).joinInjector(injector, network);
-            for (int channel = 0; channel < CHANNELS; channel++) {
-                for (TransferKind kind : KINDS) {
-                    LogicPadTests.manager(helper).setChannelKind(network, channel, kind, true);
-                }
-            }
             for (int put = 0; put < 12; put++) {
                 put();
             }
@@ -355,8 +351,9 @@ public final class RandomPadTests {
                 return where + "redstone " + (button - LogicPadMenu.BUTTON_REDSTONE_BASE);
             }
             if (chance < 57) {
-                menu.clickMenuButton(player, LogicPadMenu.BUTTON_SPREAD);
-                return where + "spread";
+                PadAction way = random.nextBoolean() ? PadAction.OUT : PadAction.PUSH;
+                menu.clickMenuButton(player, LogicPadMenu.spreadPress(way, false));
+                return where + "spread of " + way;
             }
             if (chance < 60) {
                 int source = random.nextInt(3);
@@ -609,6 +606,24 @@ public final class RandomPadTests {
                 fail(when, "FE out of nothing: " + energy + " -> " + there);
             }
             energy = there;
+            String sum = network == null ? null : PadKindTests.wrongSum(level, network);
+            if (sum != null) {
+                fail(when, sum);
+            }
+        }
+
+        /** What the pads have worked out of themselves, after something about them was changed. */
+        private void checkMemory(String when) {
+            for (BlockPos at : lanes) {
+                if (level.getBlockEntity(at) instanceof LogicPadBlockEntity pads) {
+                    for (PadFace face : pads.faces()) {
+                        String memory = PadLifecycleTests.wrongMemory(face, level.registryAccess());
+                        if (memory != null) {
+                            fail(when, memory);
+                        }
+                    }
+                }
+            }
         }
 
         private void note(int now, String what) {
@@ -666,8 +681,8 @@ public final class RandomPadTests {
             if (link.extractEnabled()) {
                 all.append(" Out ").append(link.redstoneMode(PadAction.OUT));
             }
-            all.append(" keep ").append(link.keepAmount()).append(" amount ").append(link.amount()).append(" prio ").append(link.priority())
-                    .append(" delay ").append(link.delayTicks()).append(' ').append(link.distribution());
+            all.append(" keep ").append(link.keep(PadAction.IN)).append(" and ").append(link.keep(PadAction.OUT)).append(" amount ").append(link.amount()).append(" prio ").append(link.priority())
+                    .append(" delay ").append(link.delayTicks()).append(' ').append(link.distribution(PadAction.OUT));
             int slot = PadFace.filterSlot(channel, kind);
             for (FilterContents.Entry entry : slot < 0 ? List.<FilterContents.Entry>of() : FilterItem.contents(face.filterHandler().getStackInSlot(slot)).entries()) {
                 all.append(entry.blacklist() ? " deny " : " allow ").append(kind == TransferKind.ITEM ? entry.item() : entry.fluid())

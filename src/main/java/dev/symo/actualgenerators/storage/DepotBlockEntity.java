@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.LiveChunks;
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
@@ -30,7 +31,8 @@ import java.util.function.Consumer;
  * them whatever happens to the walls; the controller counts them and holds nothing.
  */
 public class DepotBlockEntity extends StoreBlockEntity {
-    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksThere, this::getLevel, this::stockChanged);
+    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksThere, this::getLevel, this::stockChanged,
+            () -> counting().open(this));
     /** Goes up with every change: what a window compares to know that its list is old. */
     @dev.symo.actualgenerators.machine.NotSaved("a counter for open windows: starts again with the world")
     private int changes;
@@ -63,6 +65,16 @@ public class DepotBlockEntity extends StoreBlockEntity {
 
     public int changes() {
         return changes;
+    }
+
+    @Override
+    public TransferKind counts() {
+        return TransferKind.ITEM;
+    }
+
+    @Override
+    public long held() {
+        return stock.items();
     }
 
     private void stockChanged() {

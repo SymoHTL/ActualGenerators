@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -13,6 +14,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,17 +23,22 @@ import java.util.List;
  * A redstone hatch's window: one row per thing it can do, the chosen one lit, and the level it is
  * giving off. Nothing to hold, so no inventory under it.
  */
-public class RedstoneHatchMenu extends AbstractContainerMenu {
+public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWindow {
     public static final int DATA_MODE = 0;
     public static final int DATA_LEVEL = 1;
-    public static final int DATA_SIZE = 2;
+    public static final int DATA_CONTROLLER_LO = 2;
+    public static final int DATA_CONTROLLER_HI = 3;
+    public static final int DATA_SIZE = 4;
 
     public static final int WIDTH = MachineLayout.WIDTH;
     public static final int ROW_HEIGHT = 17;
-    private static final int ROW_Y = 20;
-    public static final int HEIGHT = ROW_Y + HatchSignal.values().length * ROW_HEIGHT + 6;
+    private static final int ROW_Y = MachineLayout.CONTENT.y() + 3;
+    /** The glass under the rows. */
+    public static final MachineLayout.Box GLASS = new MachineLayout.Box("content", MachineLayout.CONTENT.x(), MachineLayout.CONTENT.y(),
+            MachineLayout.CONTENT.width(), HatchSignal.values().length * ROW_HEIGHT + 5);
+    public static final int HEIGHT = GLASS.y() + GLASS.height() + 5;
 
-    public static final MachineLayout.Box TITLE = new MachineLayout.Box("title", 8, 6, 160, 9);
+    public static final MachineLayout.Box TITLE = WindowText.TITLE;
 
     /** A mode's row: a button the width of the window, and its id is the mode's ordinal. */
     public static MachineLayout.Box row(int mode) {
@@ -63,7 +70,7 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
 
     /** Everything the window draws, for the layout test. */
     public static List<MachineLayout.Box> chrome() {
-        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(TITLE));
+        List<MachineLayout.Box> boxes = new ArrayList<>(List.of(MachineLayout.HEADER_PICTURE, TITLE, CONTROLLER_TAB));
         for (int mode = 0; mode < HatchSignal.values().length; mode++) {
             boxes.add(row(mode));
         }
@@ -81,6 +88,8 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
                 return switch (index) {
                     case DATA_MODE -> hatch.mode().ordinal();
                     case DATA_LEVEL -> hatch.emitted();
+                    case DATA_CONTROLLER_LO -> HatchWindow.idOf(hatch) & 0xFFFF;
+                    case DATA_CONTROLLER_HI -> HatchWindow.idOf(hatch) >> 16;
                     default -> 0;
                 };
             }
@@ -117,13 +126,17 @@ public class RedstoneHatchMenu extends AbstractContainerMenu {
         return data.get(DATA_LEVEL);
     }
 
-    /** Whether the hatch is part of a standing box, as far as the client's copy of it knows. */
-    public boolean attached() {
-        return hatch.controller() != null;
+    @Override
+    public Block controllerBlock() {
+        return BuiltInRegistries.BLOCK.byId(data.get(DATA_CONTROLLER_HI) << 16 | data.get(DATA_CONTROLLER_LO) & 0xFFFF);
     }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_CONTROLLER) {
+            HatchWindow.openController(player, hatch);
+            return true;
+        }
         if (id < 0 || id >= HatchSignal.values().length) {
             return false;
         }

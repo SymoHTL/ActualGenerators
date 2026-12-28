@@ -29,6 +29,7 @@ import java.util.List;
 final class GearRigs {
     static final int LEAD = 0;
     static final int NICKEL = 1;
+    static final int SILVER = 2;
     static final int LITHIUM = 3;
     static final int DARMSTADTIUM = 4;
 
@@ -46,7 +47,7 @@ final class GearRigs {
     /** A tool with this in it, each in the slot it belongs in. */
     static ItemStack fitted(ItemStack tool, ItemStack... parts) {
         for (ItemStack part : parts) {
-            int slot = ((Gear) tool.getItem()).slotFor(part);
+            int slot = ((Gear) tool.getItem()).slotFor(tool, part);
             if (slot < 0) {
                 throw new GameTestAssertException("the rig: " + part + " does not go into " + tool);
             }

@@ -57,18 +57,16 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
 
     // --- the popover the tab opens ---
     /** Over the slots and the bottom row, clear of the window's name and of the status line. */
-    public static final MachineLayout.Box AREA_PANEL = new MachineLayout.Box("area panel", 4, 16, 168, 83);
-    public static final MachineLayout.Box AREA_EYE_BUTTON = new MachineLayout.Box("area eye button", 9, 19, 18, 18);
-    private static final MachineLayout.Box AREA_TITLE = new MachineLayout.Box("area title", 31, 21, 136, 9);
-    private static final int ROW_TOP = 41;
-    private static final int ROW_PITCH = 18;
-    private static final int SIZE_X = 82;
+    public static final MachineLayout.Box AREA_PANEL = MachineLayout.CONTENT;
+    public static final MachineLayout.Box AREA_EYE_BUTTON = new MachineLayout.Box("area eye button", 9, 23, 17, 17);
+    private static final MachineLayout.Box AREA_TITLE = new MachineLayout.Box("area title", 30, 24, 136, 9);
+    private static final int ROW_TOP = 43;
+    private static final int ROW_PITCH = 17;
+    private static final int SIZE_X = 84;
     private static final int SIZE_WIDTH = 40;
-    private static final int OFFSET_X = 124;
-    private static final int OFFSET_WIDTH = 44;
-    private static final int HEADER_Y = 32;
-    /** What the arrows take off a stepper's right end. */
-    private static final int ARROWS = 10;
+    private static final int OFFSET_X = 126;
+    private static final int OFFSET_WIDTH = 42;
+    private static final int HEADER_Y = 34;
     private static final String[] AXES = {"x", "y", "z"};
 
     protected AreaMachineMenu(MenuType<?> type, int containerId, Inventory playerInventory, T machine, ContainerData data) {
@@ -255,18 +253,34 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
         return List.of(MachineLayout.AREA_TAB);
     }
 
+    @Override
+    public MachineLayout.Box sidePanel() {
+        return MachineLayout.SIDE_PANEL_UNDER_TWO_TABS;
+    }
+
+    @Override
+    public MachineLayout.Box progressBox() {
+        return MachineLayout.progressInTheMiddleRow(52, 88);
+    }
+
+    @Override
+    protected int[] lineTops() {
+        return MachineLayout.BESIDE_SLOTS_Y;
+    }
+
+    /**
+     * What the machine draws, on the line in the row of slots at the bottom. The Harvester's slots leave that line
+     * little room, so from 1,000 on it is written short; the energy bar's tooltip has every digit.
+     */
+    protected final Component drawLine() {
+        return Component.translatable("gui.actualgenerators.draw", new Numbers.Brief(Math.abs((long) energyRate())));
+    }
+
     /** Where one of the six numbers stands in the popover: a row for each axis, the length and then the offset. */
     public static MachineLayout.Box stepperBox(int index) {
         boolean size = index < 3;
         return new MachineLayout.Box("area " + AXES[index % 3] + (size ? " length" : " offset"), size ? SIZE_X : OFFSET_X,
-                ROW_TOP + index % 3 * ROW_PITCH, size ? SIZE_WIDTH : OFFSET_WIDTH, ROW_PITCH);
-    }
-
-    /** The arrow of a stepper that a click hits: up on top, down under it. */
-    public static MachineLayout.Box arrowBox(int index, boolean up) {
-        MachineLayout.Box stepper = stepperBox(index);
-        return new MachineLayout.Box(stepper.name() + (up ? " up" : " down"), stepper.x() + stepper.width() - ARROWS + 1,
-                stepper.y() + (up ? 1 : 9), 8, 8);
+                ROW_TOP + index % 3 * ROW_PITCH, size ? SIZE_WIDTH : OFFSET_WIDTH, ROW_PITCH - 1);
     }
 
     /** Every word of the popover in its box, with the numbers as they are now. */
@@ -283,15 +297,14 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
         lines.add(PadWindowText.line(new MachineLayout.Box("area offset header", OFFSET_X, HEADER_Y, OFFSET_WIDTH, 8),
                 PadWindowText.Tone.MUTED, Component.translatable("gui.actualgenerators.area.offset")));
         for (int axis = 0; axis < AXES.length; axis++) {
-            lines.add(PadWindowText.line(new MachineLayout.Box("area " + AXES[axis] + " name", 9,
-                            ROW_TOP + axis * ROW_PITCH + 5, SIZE_X - 10, 8), PadWindowText.Tone.TEXT,
+            lines.add(PadWindowText.line(new MachineLayout.Box("area " + AXES[axis] + " name", 10,
+                            ROW_TOP + axis * ROW_PITCH + 4, SIZE_X - 12, 8), PadWindowText.Tone.TEXT,
                     Component.translatable("gui.actualgenerators.area.axis." + AXES[axis])));
         }
         for (int index = 0; index < WorkArea.NUMBERS; index++) {
             MachineLayout.Box stepper = stepperBox(index);
             int number = area.number(index);
-            lines.add(PadWindowText.line(PadWindowText.part(stepper, "number", 5, 5, stepper.width() - 5 - ARROWS, 8),
-                    PadWindowText.Tone.INK,
+            lines.add(PadWindowText.aligned(MachineLayout.stepWords(stepper), PadWindowText.Align.CENTRE, 0, PadWindowText.Tone.PLAIN,
                     Component.literal(index < 3 ? Numbers.grouped(number) : String.format(Locale.ROOT, "%+d", number))));
         }
         return lines;

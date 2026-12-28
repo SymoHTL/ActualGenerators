@@ -42,7 +42,7 @@ group, gives the unit. The server file's sections:
   bonus a tuned crusher gives.
 - `growth_chamber`: how far it hears (`quietRadius`), what a shake costs (`shakePercent`) and how
   often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down and `oreShares`, one
-  number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV,
+  number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV (the game shows n TeV as n/(n+1) of the speed of light: 14 are 0.933 c),
   `climbTicks` and `fallFactor`.
 - `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
   (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`), how many blocks or mobs one may
@@ -60,10 +60,14 @@ group, gives the unit. The server file's sections:
   holds (256 and 8), `items` what a Crate holds (65,536).
 - `gear`: the [tools and the Arc Suit](tools-and-suit.md). Its lists have one entry a crystal, the smallest
   first: `digsAs` (the tool material it digs like), `digSpeed`, `drillHit`, `cutterHit`, `casterDamage`,
-  `casterJumps`, `casterReach`, `suitArmour`, `suitToughness`, `suitStandsFirm`. What things cost: `energyPerBlock`
-  (200), `casterEnergy` (2,000), `suitEnergyPerDamage` (5,000), `flightEnergy` (500), `moduleEnergy` (20) and
-  `damperEnergy` (1,000). The rest is one number each, explained in the file: how often drill and cutter hit, how much
-  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, the Servo Module and `enchantability`.
+  `casterJumps`, `casterReach`, `suitArmour`, `suitToughness`, `suitStandsFirm`, `suitBlocks` (the share of any damage a whole
+  suit takes off), `servoSpeeds` and `toolSlots`. What things cost is a share of what the crystal holds, in millionths: `blockShare`
+  (100), `shotShare` (1,000), `damageShare` (2,500), `moduleShare` (10), `flightShare` (40), `fallShare` (500), and for the
+  modules of the tools `pullShare`, `smeltShare`, `saplingShare`, `jumpShare` and `stunShare`. The rest is one number each, explained in the file: how often drill and cutter hit, how much
+  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, what each module of a tool does (`boosterSpeed`, `wideFieldBlocks`, `focusDamage` and so on) and `enchantability`.
+- `statistics`: `alwaysCount` (off) counts what every network, injector and store moves all the time and not only while
+  somebody looks, and `thingsPerKind` (64) is how many items, fluids and chemicals each one names. See
+  [Statistics](injector-and-tool.md).
 - `corium`: `damagePerHit`, what Corium takes off whoever stands in it (40, ten times lava's
   4; 0 switches it off).
 - `logic_pads`: the reach of a network (`baseRange`, `maxRangeUpgrades`), the FE an Energy

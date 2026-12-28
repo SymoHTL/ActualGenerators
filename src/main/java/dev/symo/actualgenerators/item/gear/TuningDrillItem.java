@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -33,29 +34,33 @@ public class TuningDrillItem extends ArcToolItem {
             return name().toLowerCase(Locale.ROOT);
         }
 
-        public Component label() {
-            return Component.translatable("gui.actualgenerators.gear.mode." + id());
+        /** What it digs, in a word: a Wide Field makes the face it digs a wider one. */
+        public Component label(ItemStack drill) {
+            int wide = GearStats.faceReach(GearModules.on(drill)) * 2 + 1;
+            return this == FACE ? Component.translatable("gui.actualgenerators.gear.mode.face", Numbers.grouped(wide))
+                    : Component.translatable("gui.actualgenerators.gear.mode." + id());
         }
     }
 
-    /** Set while a drill takes its other blocks: they bring none of their own. Server thread only. */
-    private static boolean takingTheRest;
+    /** The mode has these bits of the tool's setting, its modules' switches the ones above ({@link GearModules}). */
+    private static final int MODE_BITS = 0xFF;
 
     public TuningDrillItem(Properties properties) {
         super(properties);
     }
 
+    @Override
+    public GearModule.Host host() {
+        return GearModule.Host.DRILL;
+    }
+
     public static Mode mode(ItemStack drill) {
-        int set = drill.getOrDefault(ModDataComponents.GEAR_SETTING.get(), 0);
-        return set > 0 && set < Mode.values().length ? Mode.values()[set] : Mode.SINGLE;
+        int set = GearModules.setting(drill) & MODE_BITS;
+        return set < Mode.values().length ? Mode.values()[set] : Mode.SINGLE;
     }
 
     public static void setMode(ItemStack drill, Mode mode) {
-        if (mode == Mode.SINGLE) {
-            drill.remove(ModDataComponents.GEAR_SETTING.get());
-        } else {
-            drill.set(ModDataComponents.GEAR_SETTING.get(), mode.ordinal());
-        }
+        GearModules.set(drill, GearModules.setting(drill) & ~MODE_BITS | mode.ordinal());
     }
 
     public static Tuning tuning(ItemStack drill) {
@@ -81,7 +86,7 @@ public class TuningDrillItem extends ArcToolItem {
         if (grade < 0 || !digs(state)) {
             return 1.0F;
         }
-        return GearStats.digSpeed(grade) * (1.0F + gainPermille(tuning(stack).cut(state)) / 1000.0F);
+        return GearStats.digSpeed(grade, GearModules.on(stack)) * (1.0F + gainPermille(tuning(stack).cut(state)) / 1000.0F);
     }
 
     @Override
@@ -101,14 +106,18 @@ public class TuningDrillItem extends ArcToolItem {
         if (!(miner instanceof ServerPlayer player) || GearPower.liveGrade(stack) < 0) {
             return true;
         }
-        List<BlockPos> rest = takingTheRest ? List.of()
+        List<BlockPos> rest = Swing.isGathering() ? List.of()
                 : DrillReach.alongWith(level, player, stack, pos, DrillReach.faceOf(level, player, pos, state));
-        int cost = DrillReach.cost(level, pos, state);
+        long cost = DrillReach.cost(level, stack, pos, state);
         if (cost > 0) {
             GearPower.pay(player, stack, cost);
         }
         tune(stack, state);
-        take(player, stack, rest);
+        if (!rest.isEmpty()) {
+            take(player, stack, pos, rest);
+        } else if (!Swing.isGathering()) {
+            Swing.alone(player.serverLevel(), player, stack, pos);
+        }
         return true;
     }
 
@@ -124,12 +133,8 @@ public class TuningDrillItem extends ArcToolItem {
     }
 
     /** The other blocks, each as if the player had broken it. */
-    private static void take(ServerPlayer player, ItemStack drill, List<BlockPos> rest) {
-        if (rest.isEmpty()) {
-            return;
-        }
-        takingTheRest = true;
-        try {
+    private static void take(ServerPlayer player, ItemStack drill, BlockPos hit, List<BlockPos> rest) {
+        Swing.with(player.serverLevel(), player, hit, () -> {
             for (BlockPos pos : rest) {
                 // Something that heard of the block before may have taken the drill, or emptied it.
                 if (player.getMainHandItem() != drill || !GearPower.works(player, drill)) {
@@ -139,15 +144,13 @@ public class TuningDrillItem extends ArcToolItem {
                     player.gameMode.destroyBlock(pos);
                 }
             }
-        } finally {
-            takingTheRest = false;
-        }
+        });
     }
 
     /** The others go before the block that is hit; the drill is not tuned by it. */
     @Override
     protected void hitInCreative(ServerPlayer player, ItemStack drill, BlockPos pos, @Nullable Direction face) {
-        take(player, drill, DrillReach.alongWith(player.level(), player, drill, pos,
+        take(player, drill, pos, DrillReach.alongWith(player.level(), player, drill, pos,
                 face != null ? face : DrillReach.faceOf(player.level(), player, pos, player.level().getBlockState(pos))));
     }
 
@@ -164,12 +167,12 @@ public class TuningDrillItem extends ArcToolItem {
     }
 
     @Override
-    public Component costs() {
-        return Component.translatable("gui.actualgenerators.gear.costs.drill", Numbers.grouped(GearStats.energyPerBlock()));
+    public Component costs(ItemStack gear) {
+        return Component.translatable("gui.actualgenerators.gear.costs.drill", GearPower.saysPrice(gear, GearCost.BLOCK));
     }
 
     @Override
     protected void says(ItemStack stack, List<Component> tooltip) {
-        tooltip.add(Component.translatable("gui.actualgenerators.gear.digs", mode(stack).label()).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("gui.actualgenerators.gear.digs", mode(stack).label(stack)).withStyle(ChatFormatting.GRAY));
     }
 }

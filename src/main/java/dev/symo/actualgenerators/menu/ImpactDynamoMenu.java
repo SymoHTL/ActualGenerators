@@ -28,8 +28,8 @@ public class ImpactDynamoMenu extends MachineMenu<ImpactDynamoBlockEntity> {
 
     // A row under the readout rather than a column beside it: the fall gauge owns the right of
     // the window, and a column there overlapped it.
-    public static final int OUTPUT_SLOT_X = 12;
-    public static final int OUTPUT_SLOT_Y = 54;
+    public static final int OUTPUT_SLOT_X = MachineLayout.column(0) + 1;
+    public static final int OUTPUT_SLOT_Y = MachineLayout.row(2) + 1;
     public static final int OUTPUT_SLOT_SPACING = 18;
 
     /** Server side: reads live values straight off the machine. */
