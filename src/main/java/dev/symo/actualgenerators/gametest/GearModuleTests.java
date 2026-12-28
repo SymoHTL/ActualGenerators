@@ -518,10 +518,14 @@ public final class GearModuleTests {
         GearTests.grow(helper, GearTests.TREES.getLast(), 1);
         int[] dropped = new int[1];
         Consumer<BlockDropsEvent> logs = event -> {
-            if (event.getLevel() == helper.getLevel() && event.getState().is(BlockTags.LOGS)) {
-                event.getDrops().add(new ItemEntity(event.getLevel(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ(), new ItemStack(Items.JUNGLE_SAPLING)));
-                dropped[0]++;
+            if (event.getLevel() != helper.getLevel()) {
+                return;
             }
+            if (event.getState().is(BlockTags.LOGS)) {
+                event.getDrops().add(new ItemEntity(event.getLevel(), event.getPos().getX(), event.getPos().getY(), event.getPos().getZ(), new ItemStack(Items.JUNGLE_SAPLING)));
+            }
+            // A leaf that falls in the same tick drops one of its own now and then.
+            dropped[0] += event.getDrops().stream().filter(drop -> drop.getItem().is(Items.JUNGLE_SAPLING)).mapToInt(drop -> drop.getItem().getCount()).sum();
         };
         NeoForge.EVENT_BUS.addListener(BlockDropsEvent.class, logs);
         ServerPlayer player = holding(helper, cutter(NICKEL, GearModule.SEEDER));
