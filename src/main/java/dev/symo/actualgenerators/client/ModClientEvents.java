@@ -49,6 +49,7 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
@@ -73,6 +74,11 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void registerStackBars(RegisterItemDecorationsEvent event) {
         BuiltInRegistries.ITEM.stream().filter(StackedBar.class::isInstance).forEach(item -> event.register(item, new StackBar()));
+    }
+
+    @SubscribeEvent
+    public static void registerLayers(RegisterGuiLayersEvent event) {
+        InventoryMessage.register(event);
     }
 
     @SubscribeEvent

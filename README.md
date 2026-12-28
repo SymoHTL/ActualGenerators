@@ -508,7 +508,7 @@ that puts that pad on every one of them, on the sides you light: whole pads with
 their filters and upgrades, paid out of your inventory and your ME or Refined
 Storage system (not that system on a Public network), up to 2,048 a press, every spot asked of the claim it lies in;
 **Take Off** in the same window undoes it. Whatever a label, a card or an import took out of
-your inventory, or put back into it, is said after the press at the top right of the screen. Tabs off the window's right edge **export** the
+your inventory, or put back into it, is said after the press over the hotbar. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and

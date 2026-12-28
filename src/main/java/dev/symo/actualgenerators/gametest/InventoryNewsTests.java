@@ -9,9 +9,10 @@ import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.menu.InventoryNewsText;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
-import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.network.InventoryNewsPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
@@ -20,6 +21,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -317,50 +319,166 @@ public final class InventoryNewsTests {
         return taken ? new InventoryNewsPayload(some, nothing, 0) : new InventoryNewsPayload(nothing, some, 0);
     }
 
-    // ------------------------------------------------------------------ the toast
+    // ------------------------------------------------------------------ the text over the hotbar
+
+    /** The least a window of the game is wide and high, a usual one, and a wide one. */
+    private static final int[] SCREENS = {320, 427, 640};
+    private static final int LOWEST_SCREEN = 240;
+
+    private static InventoryNewsPayload.Told told(List<Item> things, int count, int more) {
+        return new InventoryNewsPayload.Told(things.stream().map(item -> new InventoryNewsPayload.Kind(item, "", count)).toList(), more);
+    }
 
     /**
-     * The toast in every language, with everything it can say at once and thousands of each: every line in its place,
-     * no two in one, and no higher than the places the game has for toasts.
+     * On every screen, in every language, whatever it has to say at once: two lines at most, each whole on the screen, and
+     * what it has no room for is counted. Only where one line says all three things may a name of ours be cut.
      */
     @GameTest(template = "empty")
-    public static void everyLineOfTheToastFits(GameTestHelper helper) {
-        List<Item> padThings = List.of(ModItems.LOGIC_PAD.get(), ModItems.FILTER.get(), ModItems.IRON_TIER_UPGRADE.get(), ModItems.GOLD_TIER_UPGRADE.get(),
+    public static void theMessageIsTwoLinesThatFitTheSmallestScreen(GameTestHelper helper) {
+        List<Item> things = List.of(ModItems.LOGIC_PAD.get(), ModItems.FILTER.get(), ModItems.IRON_TIER_UPGRADE.get(), ModItems.GOLD_TIER_UPGRADE.get(),
                 ModItems.DIAMOND_TIER_UPGRADE.get(), ModItems.NETHERITE_TIER_UPGRADE.get());
+        InventoryNewsPayload.Told nothing = told(List.of(), 0, 0);
         Map<String, String> failures = new TreeMap<>();
         int[] measured = {0};
-        MachineWindowText.languages().entrySet().forEach(language -> {
-            for (int first = 0; first < padThings.size(); first += InventoryNewsText.MOST_KINDS) {
-                List<InventoryNewsPayload.Kind> kinds = padThings.subList(first, first + InventoryNewsText.MOST_KINDS).stream()
-                        .map(item -> new InventoryNewsPayload.Kind(item, "", 2_048)).toList();
-                InventoryNewsText.Toast toast = InventoryNewsText.of(new InventoryNewsPayload(new InventoryNewsPayload.Told(kinds, 28),
-                        new InventoryNewsPayload.Told(kinds, 28), 2_048));
-                List<MachineLayout.Box> boxes = new ArrayList<>(toast.lines().stream().map(PadWindowText.Line::box).toList());
-                toast.pictures().forEach(picture -> boxes.add(picture.box()));
-                PadWindowTests.LineCheck lines = new PadWindowTests.LineCheck(language.getKey(), language.getValue(), boxes, failures, measured);
-                toast.lines().forEach(line -> lines.fitsAsWritten("the toast's " + line.box().name(), line));
-                for (MachineLayout.Box box : boxes) {
-                    if (!box.fitsInWindow(InventoryNewsText.WIDTH - 5, toast.height() - 3)) {
-                        failures.putIfAbsent("edge " + box.name(), box + " lies over the edge of a toast " + toast.height() + " high");
-                    }
-                    for (MachineLayout.Box other : boxes) {
-                        if (other != box && box.overlaps(other)) {
-                            failures.putIfAbsent("overlap " + box.name(), box + " and " + other + " share a place");
+        MachineWindowText.languages().forEach((language, lang) -> {
+            for (int screen : SCREENS) {
+                for (int from = 0; from < things.size(); from++) {
+                    List<Item> kinds = new ArrayList<>(things.subList(from, things.size()));
+                    kinds.addAll(things.subList(0, from));
+                    for (int count : new int[] {1, 2_048}) {
+                        for (int more : new int[] {0, 28}) {
+                            InventoryNewsPayload.Told some = told(kinds, count, more);
+                            for (InventoryNewsPayload news : List.of(new InventoryNewsPayload(some, nothing, 0), new InventoryNewsPayload(nothing, some, 0),
+                                    new InventoryNewsPayload(some, some, 0), new InventoryNewsPayload(some, nothing, count), new InventoryNewsPayload(nothing, some, count),
+                                    new InventoryNewsPayload(nothing, nothing, count), new InventoryNewsPayload(some, some, count))) {
+                                boolean allThree = !news.taken().kinds().isEmpty() && !news.back().kinds().isEmpty() && news.fell() > 0;
+                                List<PadWindowText.Line> lines = InventoryNewsText.lines(news, screen);
+                                PadWindowTests.LineCheck check = new PadWindowTests.LineCheck(language, lang, lines.stream().map(PadWindowText.Line::box).toList(),
+                                        failures, measured);
+                                String where = "on a screen " + screen + " wide";
+                                if (lines.isEmpty() || lines.size() > 2) {
+                                    failures.putIfAbsent("lines", where + " it has " + lines.size() + " lines for " + news);
+                                }
+                                int named = 0;
+                                for (PadWindowText.Line line : lines) {
+                                    check.fitsAsWritten(line.box().name() + " " + where, line);
+                                    Component text = line.fit(check.written);
+                                    if (!line.box().fitsInWindow(screen, InventoryNewsText.height(2))) {
+                                        failures.putIfAbsent("edge", line.box() + " lies over the edge " + where);
+                                    }
+                                    if (!allThree && TextWidth.asWritten(text, lang).contains(PadWindowText.CUT)) {
+                                        failures.putIfAbsent("cut " + language, where + " a name of ours is cut: " + TextWidth.asWritten(text, lang));
+                                    }
+                                    named += counted(text);
+                                }
+                                int all = (kinds.size() + more) * ((news.taken().kinds().isEmpty() ? 0 : 1) + (news.back().kinds().isEmpty() ? 0 : 1));
+                                if (named != all) {
+                                    failures.putIfAbsent("counted " + language, where + " it names or counts " + named + " kinds of " + all);
+                                }
+                            }
                         }
                     }
                 }
-                if (toast.places() > InventoryNewsText.PLACES) {
-                    failures.putIfAbsent("height", "the toast is " + toast.height() + " high, and the game has " + InventoryNewsText.PLACES + " places of "
-                            + InventoryNewsText.PLACE + " for all of them: it would never be shown");
-                }
             }
         });
-        InventoryNewsText.Toast small = InventoryNewsText.of(news(true, 1, 1));
-        helper.assertValueEqual(small.places(), 2, "places of a toast that says two things");
         if (!failures.isEmpty()) {
-            helper.fail(PadWindowTests.LineCheck.report("the toast", failures));
+            helper.fail(PadWindowTests.LineCheck.report("the message", failures));
         }
-        helper.assertTrue(measured[0] >= 2 * 2 * 11, "every line was measured: " + measured[0]);
+        helper.assertTrue(measured[0] > 1_500, "every line was measured: " + measured[0]);
+
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        InventoryNewsPayload shown = new InventoryNewsPayload(new InventoryNewsPayload.Told(List.of(
+                new InventoryNewsPayload.Kind(ModItems.DIAMOND_TIER_UPGRADE.get(), "", 4), new InventoryNewsPayload.Kind(ModItems.FILTER.get(), "", 2)), 0), nothing, 0);
+        helper.assertValueEqual(says(shown, 320, english), List.of("Taken from your inventory:", "4x Diamond Tier Upgrade, 2x Filter"), "what a tier and a Filter taken say");
+        helper.assertValueEqual(says(new InventoryNewsPayload(shown.taken(), told(List.of(ModItems.FILTER.get()), 3, 0), 3), 640, english),
+                List.of("Taken from your inventory: 4x Diamond Tier Upgrade, 2x Filter", "Back in your inventory: 3x Filter, 3 on the ground"), "what all three say on a wide screen");
+        helper.assertValueEqual(says(new InventoryNewsPayload(told(List.of(ModItems.GOLD_TIER_UPGRADE.get()), 12, 0), told(List.of(ModItems.IRON_TIER_UPGRADE.get()), 12, 0), 0), 320, english),
+                List.of("Taken from your inventory: 12x Gold Tier Upgrade", "Back in your inventory: 12x Iron Tier Upgrade"), "what a swapped tier says on the smallest screen");
+        InventoryNewsPayload named = new InventoryNewsPayload(new InventoryNewsPayload.Told(List.of(new InventoryNewsPayload.Kind(Items.STICK, "W".repeat(50), 64)), 5),
+                nothing, 9);
+        List<String> cut = says(named, 320, english);
+        helper.assertTrue(cut.getFirst().endsWith("..., +5 more") && TextWidth.width(cut.getFirst()) <= 320, "a name longer than the screen is cut, and the rest still counted: " + cut);
+        helper.succeed();
+    }
+
+    private static List<String> says(InventoryNewsPayload news, int screen, Map<String, String> lang) {
+        return InventoryNewsText.lines(news, screen).stream()
+                .map(line -> TextWidth.asWritten(line.fit(text -> TextWidth.width(TextWidth.asWritten(text, lang))), lang)).toList();
+    }
+
+    /** The kinds a line names, and those it only counts. */
+    private static int counted(Component text) {
+        int found = 0;
+        if (text.getContents() instanceof TranslatableContents says) {
+            if (says.getKey().endsWith("inventory.kind")) {
+                found++;
+            } else if (says.getKey().endsWith("inventory.more")) {
+                found += Integer.parseInt(((Component) says.getArgs()[0]).getString());
+            }
+        }
+        for (Component part : text.getSiblings()) {
+            found += counted(part);
+        }
+        return found;
+    }
+
+    /** It never lies on the game's own line over the hotbar, however many hearts there are, and it reads over any window. */
+    @GameTest(template = "empty")
+    public static void theMessageStandsOverTheGamesOwnLineAndReads(GameTestHelper helper) {
+        for (int screen = LOWEST_SCREEN; screen <= 1_080; screen += 60) {
+            for (int hearts = 39; hearts <= 109; hearts += 10) {
+                for (int lines = 1; lines <= 2; lines++) {
+                    int from = InventoryNewsText.top(screen, hearts, lines) - InventoryNewsText.STRIP;
+                    // The game's own strip reaches two over its letters.
+                    int own = InventoryNewsText.ownLine(screen, hearts) - 2;
+                    helper.assertTrue(from >= 0 && from + InventoryNewsText.height(lines) == own, lines + " lines on a screen " + screen + " high with " + hearts
+                            + " of hearts lie from " + from + " to " + (from + InventoryNewsText.height(lines)) + ", the game's own line from " + own);
+                }
+            }
+        }
+        InventoryNewsPayload.Told some = told(List.of(ModItems.FILTER.get()), 1, 1);
+        List<Integer> inks = new ArrayList<>();
+        for (InventoryNewsPayload news : List.of(new InventoryNewsPayload(some, some, 1), new InventoryNewsPayload(some, told(List.of(), 0, 0), 1))) {
+            InventoryNewsText.lines(news, 640).forEach(line -> inks(line.fit(text -> 0), line.tone().colour, inks));
+        }
+        helper.assertTrue(inks.stream().distinct().count() == 3, "the rig: grey, white and red are asked, " + inks);
+        for (int window : new int[] {GAME_WINDOW, WindowColours.PANEL, WindowColours.HULL, WindowColours.KEY_LIGHT}) {
+            int ground = WindowColours.towards(window, WindowColours.OVER_A_WINDOW, (WindowColours.OVER_A_WINDOW >>> 24) / 255.0F);
+            for (int ink : inks) {
+                double reads = WindowColours.contrast(ink, ground);
+                helper.assertTrue(reads >= WindowColours.WORDS, "the colour " + Integer.toHexString(ink) + " is only " + reads + " to 1 over a window "
+                        + Integer.toHexString(window));
+            }
+        }
+        helper.succeed();
+    }
+
+    /** The light grey the game's own windows are made of. */
+    private static final int GAME_WINDOW = 0xFFC6C6C6;
+
+    private static void inks(Component text, int otherwise, List<Integer> found) {
+        int ink = text.getStyle().getColor() == null ? otherwise : text.getStyle().getColor().getValue();
+        if (text.getContents() instanceof TranslatableContents) {
+            found.add(ink);
+        }
+        text.getSiblings().forEach(part -> inks(part, ink, found));
+    }
+
+    /** A new message is there at once in the place of the one before, for its own four seconds, and then nothing is. */
+    @GameTest(template = "empty")
+    public static void aNewMessageTakesThePlaceOfTheOneBefore(GameTestHelper helper) {
+        InventoryNewsText.Shown shown = new InventoryNewsText.Shown();
+        helper.assertTrue(shown.at(0, 1) == null, "nothing is shown before anything was said");
+        InventoryNewsPayload first = news(true, 1, 1);
+        InventoryNewsPayload second = news(false, 2, 2);
+        shown.say(first, 1_000);
+        helper.assertTrue(shown.at(1_000, 1) == first, "the message is there at once");
+        shown.say(second, 4_000);
+        helper.assertTrue(shown.at(4_000, 1) == second, "the new message is there and the old one gone");
+        helper.assertTrue(shown.at(7_999, 1) == second, "the new message has its own four seconds");
+        helper.assertTrue(shown.at(8_000, 1) == null, "after four seconds it is gone");
+        shown.say(first, 10_000);
+        helper.assertTrue(shown.at(17_999, 2) == first && shown.at(18_000, 2) == null, "who has the game's messages stay twice as long has this one so too");
         helper.succeed();
     }
 }

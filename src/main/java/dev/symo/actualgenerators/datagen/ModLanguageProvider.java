@@ -1391,12 +1391,15 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Centre %s %s %s");
-        // The toast that says what a label, a card, a run or a build did to the inventory (menu/InventoryNewsText).
-        add("gui.actualgenerators.inventory.taken", "Taken from your inventory");
-        add("gui.actualgenerators.inventory.back", "Back in your inventory");
+        // The text over the hotbar that says what a label, a card, a run or a build did to the inventory (menu/InventoryNewsText).
+        add("gui.actualgenerators.inventory.taken", "Taken from your inventory:");
+        add("gui.actualgenerators.inventory.back", "Back in your inventory:");
+        add("gui.actualgenerators.inventory.taken.short", "Taken:");
+        add("gui.actualgenerators.inventory.back.short", "Back:");
         add("gui.actualgenerators.inventory.kind", "%sx %s");
         add("gui.actualgenerators.inventory.more", "+%s more");
         add("gui.actualgenerators.inventory.fell", "No room for %s: on the ground");
+        add("gui.actualgenerators.inventory.on_the_ground", "%s on the ground");
         add("gui.actualgenerators.window.back", "Back");
         add("gui.actualgenerators.window.back.hint", "To the window this one was opened from. Esc does the same.");
         add("gui.actualgenerators.overview.tab.live", "Live");

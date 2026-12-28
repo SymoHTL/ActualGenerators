@@ -28,6 +28,9 @@ public final class Layers {
      */
     public static final float OVERLAY = 300.0F;
 
+    /** A text that is there for a moment, over all of a window, its tooltips too: where the game puts its toasts. */
+    public static final float MESSAGE = 800.0F;
+
     private Layers() {
     }
 

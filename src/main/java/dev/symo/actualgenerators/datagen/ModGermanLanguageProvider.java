@@ -909,11 +909,14 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.output", "Leistung: %s FE/t");
         add("gui.actualgenerators.overclock", "Übertaktung: %s%%");
         add("gui.actualgenerators.overclock.hint", "Steigt bei Arbeit, fällt nur im Leerlauf oder ohne Strom");
-        add("gui.actualgenerators.inventory.taken", "Aus deinem Inventar genommen");
-        add("gui.actualgenerators.inventory.back", "Zurück in deinem Inventar");
+        add("gui.actualgenerators.inventory.taken", "Aus deinem Inventar genommen:");
+        add("gui.actualgenerators.inventory.back", "Zurück in deinem Inventar:");
+        add("gui.actualgenerators.inventory.taken.short", "Genommen:");
+        add("gui.actualgenerators.inventory.back.short", "Zurück:");
         add("gui.actualgenerators.inventory.kind", "%sx %s");
         add("gui.actualgenerators.inventory.more", "+%s weitere");
         add("gui.actualgenerators.inventory.fell", "Kein Platz für %s: am Boden");
+        add("gui.actualgenerators.inventory.on_the_ground", "%s am Boden");
         add("gui.actualgenerators.window.back", "Zurück");
         add("gui.actualgenerators.window.back.hint", "Zum Fenster, aus dem dieses geöffnet wurde. Esc macht dasselbe.");
         add("gui.actualgenerators.overview.tab.live", "Live");

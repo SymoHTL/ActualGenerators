@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import java.util.List;
 
 /**
- * What something of ours took out of the player's inventory and what came back into it, for the toast that says so
+ * What something of ours took out of the player's inventory and what came back into it, for the text over the hotbar that says so
  * ({@code menu/InventoryNews}). The items alone and never what is on them: a Filter can weigh half a megabyte.
  *
  * @param fell how many found no room and lie on the ground

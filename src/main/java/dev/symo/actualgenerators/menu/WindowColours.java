@@ -69,6 +69,9 @@ public final class WindowColours {
     public static final int HOVER = 0x20FFFFFF;
     public static final int GHOST = 0xA80C0E12;
 
+    /** Behind a text that lies over a window for a moment, ours or another mod's light grey one. */
+    public static final int OVER_A_WINDOW = 0xD0000000;
+
     /** A redstone mode's own colour. */
     public static final int MODE_ALWAYS = KEY;
     public static final int MODE_WITH_SIGNAL = 0xFFE5534B;

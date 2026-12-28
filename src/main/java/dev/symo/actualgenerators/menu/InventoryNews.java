@@ -27,6 +27,11 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
+ * What left a player's inventory, and what came back into it, without that player's own hand on that very item: a
+ * label that fits its other pads, a Config Card, an import, a run over many machines, a build. The player is told of
+ * each. It is the one way anything of ours takes something out of a bag by itself ({@link #take}), so whatever does
+ * is told of: once a press, however many pads it changed, as a text over the hotbar that is seen over a window as
+ * well ({@code client/InventoryMessage}, worded by {@link InventoryNewsText}).
  *
  * <p>What a press takes and gives back again is no news: only what the inventory has less or more of is told. A press
  * is over with its tick ({@link #ofThePress}); a run and a build, which take many, hold a tally of their own and tell
@@ -163,7 +168,7 @@ public final class InventoryNews {
         }
     }
 
-    /** What went one way, the most of it first, as much as a toast shows. */
+    /** What went one way, the most of it first, as much as a wide screen shows. */
     private InventoryNewsPayload.Told told(int way) {
         List<InventoryNewsPayload.Kind> kinds = new ArrayList<>();
         moved.forEach((thing, more) -> {

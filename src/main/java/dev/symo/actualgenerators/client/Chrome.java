@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.InventoryNewsText;
 import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
@@ -216,6 +217,26 @@ final class Chrome {
         int x = left + line.x(width);
         graphics.drawString(font, run, x + line.lead(), top + line.box().y(), line.tone().colour, line.tone().shadow);
         return x;
+    }
+
+    /**
+     * A text over the hotbar, its lines laid out from {@code top}. Over the world it has behind it what the game's own line there
+     * has, nothing as the game is shipped; over a window it has a dark strip, or nobody could read it.
+     */
+    static void message(GuiGraphics graphics, Font font, int top, List<PadWindowText.Line> lines, boolean overAWindow) {
+        int wide = lines.stream().mapToInt(line -> font.width(line.fit(font::width))).max().orElse(0);
+        int behind = overAWindow ? WindowColours.OVER_A_WINDOW : Minecraft.getInstance().options.getBackgroundColor(0.0F);
+        int left = (graphics.guiWidth() - wide) / 2 - InventoryNewsText.STRIP;
+        graphics.pose().pushPose();
+        if (overAWindow) {
+            graphics.pose().translate(0, 0, Layers.MESSAGE);
+        }
+        if (behind != 0) {
+            int from = top - InventoryNewsText.STRIP;
+            graphics.fill(left, from, left + wide + 2 * InventoryNewsText.STRIP, from + InventoryNewsText.height(lines.size()), behind);
+        }
+        lines.forEach(line -> drawLine(graphics, font, 0, top, line));
+        graphics.pose().popPose();
     }
 
     /** How small a readout that will not fit is drawn before it is cut instead. */
