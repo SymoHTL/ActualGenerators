@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "S": {
+      "tag": "c:ingots/silver"
+    }
+  },
+  "pattern": [
+    "SMS",
+    "SBS"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:wide_field_module"
+  }
+}

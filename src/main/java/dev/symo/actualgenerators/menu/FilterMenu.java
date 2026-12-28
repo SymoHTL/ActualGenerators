@@ -8,7 +8,6 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -487,11 +486,6 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
         if (refusedIn >= 0 && playerInventory.player.getServer() != null && playerInventory.player.getServer().getTickCount() != refusedIn) {
             refusedIn = -1;
             sendAllDataToRemote();
-            if (hostSlot == Inventory.SLOT_OFFHAND && playerInventory.player instanceof ServerPlayer player) {
-                // The other hand is no slot of any window, so none of them sends it.
-                player.connection.send(new ClientboundContainerSetSlotPacket(ClientboundContainerSetSlotPacket.PLAYER_INVENTORY, 0,
-                        hostSlot, playerInventory.getItem(hostSlot).copy()));
-            }
         }
     }
 

@@ -1,14 +1,15 @@
 """
 
-    python art/mockups/generate_gear_textures.py              check(), 44 textures, one sheet
+    python art/mockups/generate_gear_textures.py              check(), 52 textures, one sheet
     python art/mockups/generate_gear_textures.py --selftest   check() on broken input
 
-The suit is the game's iron armour on the Steel ramp with copper laid round it. The five modules
-are the agent's: one thing each on the same copper socket.
+The suit is the game's iron armour on the Steel ramp with copper laid round it. The modules, five of the suit's and eight of
+the tools', are the agent's: one thing each on the same copper socket.
 
 check() asserts what a sheet would otherwise have to be read for:
 - every texture is there, 16x16 for an item and 64x32 for a worn layer;
 - no two crystals make the same picture of a tool, and none looks like the empty one;
+- what a tool works with is at the top of the sprite or on its upper left: in a hand that side is away from the player;
 - a band round the suit goes the whole way round, and nothing is laid where the armour has a hole;
 - a module is in one piece on the shared socket, and no two are nearly the same picture.
 """
@@ -18,7 +19,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 import generate_gear_candidates as gear
-from generate_item_mockups import DARMSTADTIUM, DARMSTADTIUM_GEM, SILVER_GEM
+from generate_item_mockups import DARMSTADTIUM, DARMSTADTIUM_GEM, NICKEL_GEM, SILVER_GEM
 from generate_new_machine_candidates import CANDIDATES, INK, KEY, MUTED, PANEL, pixels
 from generate_ore_textures import ROOT, vanilla
 
@@ -28,6 +29,7 @@ gear.CRYSTALS.update({"Silver": SILVER_GEM, "Darmstadtium": DARMSTADTIUM_GEM})
 CRYSTALS = ("empty", "Lead", "Nickel", "Silver", "Lithium", "Darmstadtium")
 TOOLS = {"tuning_drill": gear.fork, "arc_cutter": gear.bow, "arc_caster": gear.rifle}
 KEY.update(dict(zip("56789", DARMSTADTIUM)))
+KEY.update(dict(zip("$%&*+", NICKEL_GEM)))  # leaves
 
 SOCKET = ["...kmnoonnmlk...", "....l.m..m.l...."]
 MODULES = {
@@ -116,6 +118,143 @@ MODULES = {
         *SOCKET,
         "................",
     ],
+    # The tools' own.
+    "booster": [
+        "................",
+        "........JIH.....",
+        ".......JIH......",
+        "......JIIH......",
+        ".dc..JIIH...cb..",
+        ".dc.JIIIIIH.cb..",
+        ".dcb.GHIIHG.bb..",
+        ".ddb...JIH..ba..",
+        "..dcb.JIH..bba..",
+        "..ddccIHccbbba..",
+        "...ddccccbbba...",
+        ".....cbbbba.....",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "magnet": [
+        "................",
+        "..edd......ddc..",
+        "..dcc......ccb..",
+        "..DCB......CBA..",
+        "..DCB......CBA..",
+        "..DCB......CBA..",
+        "..DCB......CBA..",
+        "..DCCB....CCBA..",
+        "...DCCBBBBCCB...",
+        "...DCCCCCCCBA...",
+        "....CCCBBBBA....",
+        "......BBAA......",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "wide_field": [
+        "................",
+        ".edddddddddddcc.",
+        ".d877b8877b776b.",
+        ".d776b7776b766b.",
+        ".dbbbbbbbbbbbbb.",
+        ".c877b9998b776b.",
+        ".c776b9988b766b.",
+        ".cbbbbbbbbbbbba.",
+        ".c877b8877b776a.",
+        ".c776b7776b766a.",
+        ".cbbbbaaaaaaaaa.",
+        "......cbba......",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "induction": [
+        "................",
+        "......EJJE......",
+        "......DEED......",
+        "..onnnnnnnmmml..",
+        "..nm..DEED..lk..",
+        "..nmmmmmmmlllk..",
+        "......DEED......",
+        "..onnnnnnnmmml..",
+        "..nm..CDDC..lk..",
+        "..nmmmmmmmlllk..",
+        "......CDDC......",
+        "......BCCB......",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "seeder": [
+        "................",
+        "..........++*...",
+        "..++*....+**&...",
+        ".+***&..+**&%...",
+        ".+**&&%.**&%....",
+        "..*&&%$l&%$.....",
+        "...%%$kml$......",
+        ".......ml.......",
+        ".......ml.......",
+        "..433333332221..",
+        "..3llmllkllkk1..",
+        "...3222221110...",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "live_edge": [
+        "................",
+        ".......OO.......",
+        "......OedO......",
+        "..N...OedcN.....",
+        "...N.OeddcN..N..",
+        "...NNOeddcbNN...",
+        ".....OeddcbN....",
+        "..NNNOeddcbM....",
+        ".N...NedccbMN...",
+        ".....NedccbM.N..",
+        ".....NedccbM....",
+        "....lmnnnmmlk...",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "focus": [
+        "................",
+        ".......ed.......",
+        ".....ddedcc.....",
+        "....dd.dc.bb....",
+        "...dd......bb...",
+        "...d..CDDC..b...",
+        ".eddccDJJDccbbb.",
+        ".ddcccDJJDcbbba.",
+        "...c..CDDC..b...",
+        "...cc......bb...",
+        "....cc.cb.ba....",
+        ".....ccbbaa.....",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
+    "stun": [
+        "................",
+        "..ed........dc..",
+        "..ddTT..T...cb..",
+        "..dc..TTSTTTcb..",
+        "..dc....T...cb..",
+        "..dcTT.TT.TTcb..",
+        "..dc.TST.TS.cb..",
+        "..443333332221..",
+        "..432222221110..",
+        "..43PQRRSSQ110..",
+        "..332222211100..",
+        ".....221110.....",
+        "......abba......",
+        *SOCKET,
+        "................",
+    ],
 }
 
 # What goes round the worn suit: (layer, box, the letters down its rows). The boxes are the game's
@@ -161,7 +300,7 @@ def drawn():
 
 def check(textures=None):
     textures = textures or drawn()
-    assert len(textures) == 44, f"{len(textures)} textures instead of 44"
+    assert len(textures) == 52, f"{len(textures)} textures instead of 52"
     for name, image in textures.items():
         size = (64, 32) if name.startswith("models/") else (16, 16)
         assert image.size == size, f"{name} is {image.size}"
@@ -172,6 +311,9 @@ def check(textures=None):
             for other, theirs in seen.items():
                 assert gear.apart(image, theirs) >= 3, f"{tool} looks the same with {crystal} and {other}"
             seen[crystal] = image
+    lit = [(x, y) for y in range(16) for x in range(16)
+           if textures["item/arc_cutter"].getpixel((x, y)) != textures["item/arc_cutter/lead_flux_crystal"].getpixel((x, y))]
+    assert len(lit) > 10 and all(x + y < 15 for x, y in lit), f"the Arc Cutter's blade looks at the player: {lit}"
     copper = {tuple(KEY[letter]) for letter in "klmno"}
     for crystal in CRYSTALS:
         for layer, box, _ in BANDS:
@@ -216,10 +358,13 @@ def selftest():
 
     cases = [
         ("the textures as they are", drawn, None),
-        ("a texture missing", broken(lambda textures: textures.pop("item/arc_boots")), "instead of 44"),
+        ("a texture missing", broken(lambda textures: textures.pop("item/arc_boots")), "instead of 52"),
         ("an item of the wrong size", put("item/arc_boots", lambda t: Image.new("RGBA", (32, 16))), "is (32, 16)"),
         ("a tool that hides its crystal", put("item/arc_cutter/silver_flux_crystal",
                                               lambda t: t["item/arc_cutter/lead_flux_crystal"]), "looks the same with"),
+        ("a cutter with its blade towards the player", broken(lambda textures: textures.update(
+            {name: image.transpose(Image.TRANSPOSE).transpose(Image.ROTATE_180) for name, image in textures.items() if "arc_cutter" in name})),
+         "looks at the player"),
         ("a band that is open", put("models/armor/arc_suit_lead_layer_1",
                                     lambda t: cut(t["models/armor/arc_suit_lead_layer_1"], 50, 22)), "a band is open"),
         ("something laid over a hole", over_a_hole, "has a hole"),
@@ -272,7 +417,7 @@ def figures(textures, crystal):
 
 def sheet(textures):
     small, head = (ImageFont.load_default(size=n) for n in (13, 20))
-    page = Image.new("RGBA", (1120, 800), PANEL)
+    page = Image.new("RGBA", (1120, 1010), PANEL)
     draw = ImageDraw.Draw(page)
     draw.text((28, 14), "Tools, Arc Suit and modules: the textures the game gets", fill=INK, font=head)
     for column, crystal in enumerate(CRYSTALS):
@@ -289,9 +434,8 @@ def sheet(textures):
     for column, crystal in enumerate(CRYSTALS):
         for n, view in enumerate(figures(textures, crystal)):
             page.alpha_composite(view.resize((64, 128), Image.NEAREST), (180 + 150 * column + 70 * n, y))
-    y = 580
     for column, name in enumerate(("arc_helmet", "arc_leggings", "arc_boots", *(f"{module}_module" for module in MODULES))):
-        x = 28 + 134 * column
+        x, y = 28 + 134 * (column % 8), 580 + 210 * (column // 8)
         draw.text((x, y), name.replace("_", " ").title(), fill=INK, font=small)
         gear.slot(draw, page, textures[f"item/{name}"], x, y + 22, 6)
         gear.slot(draw, page, textures[f"item/{name}"], x, y + 138, 2)

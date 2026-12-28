@@ -4,9 +4,11 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.level.block.Block;
 
 import java.util.List;
+import java.util.Set;
 
 /** What a crystal makes of a tool, out of the server config. A grade is the crystal's place, the Lead one nought. */
 public final class GearStats {
@@ -20,6 +22,13 @@ public final class GearStats {
     private static final double[] ARMOUR = {15, 20, 20, 20, 24};
     private static final double[] TOUGHNESS = {0, 8, 10, 12, 16};
     private static final double[] STANDS_FIRM = {0, 0, 0.2, 0.4, 0.6};
+    private static final double[] BLOCKS = {0.40, 0.55, 0.65, 0.80, 0.95};
+    /** By {@link #PIECES}. */
+    private static final double[] PIECE_SHARES = {15, 40, 30, 15};
+    private static final List<ArmorItem.Type> PIECES = List.of(ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE,
+            ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS);
+    private static final double[] SERVO_SPEEDS = {0.6, 0.7, 0.8, 0.9, 1.0};
+    private static final int[] TOOL_SLOTS = {1, 2, 3, 4, 5};
 
     /** The game's base of {@code Attributes.ATTACK_SPEED}. */
     private static final double PLAYER_HITS_PER_SECOND = 4;
@@ -29,6 +38,11 @@ public final class GearStats {
 
     /** The blocks a tool of this grade digs without getting anything, as the game's own tool materials say it. */
     static TagKey<Block> tooHard(int grade) {
+        return TagKey.create(Registries.BLOCK, digsAs(grade).withPath(path -> "incorrect_for_" + path + "_tool"));
+    }
+
+    /** The game's tool material this grade digs like. */
+    static ResourceLocation digsAs(int grade) {
         String like = DIGS_AS[Math.clamp(grade, 0, DIGS_AS.length - 1)];
         try {
             List<? extends String> set = ServerConfig.GEAR_DIGS_AS.get();
@@ -39,14 +53,16 @@ public final class GearStats {
             // The defaults stand until it is.
         }
         ResourceLocation name = ResourceLocation.tryParse(like);
-        if (name == null) {
-            name = ResourceLocation.parse(DIGS_AS[0]);
-        }
-        return TagKey.create(Registries.BLOCK, name.withPath(path -> "incorrect_for_" + path + "_tool"));
+        return name == null ? ResourceLocation.parse(DIGS_AS[0]) : name;
     }
 
-    static float digSpeed(int grade) {
-        return (float) ServerConfig.tierValue(ServerConfig.GEAR_SPEED, grade, SPEED);
+    static float digSpeed(int grade, Set<GearModule> on) {
+        return (float) (ServerConfig.tierValue(ServerConfig.GEAR_SPEED, grade, SPEED) * boost(on));
+    }
+
+    /** What a Booster makes of anything a tool digs fast. */
+    static float boost(Set<GearModule> on) {
+        return on.contains(GearModule.BOOSTER) ? (float) boosterSpeed() : 1;
     }
 
     static double drillHit(int grade) {
@@ -70,16 +86,17 @@ public final class GearStats {
         return ServerConfig.valueOr(ServerConfig.GEAR_ENCHANTABILITY, 14);
     }
 
-    public static int energyPerBlock() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_ENERGY_PER_BLOCK, 200);
-    }
-
     static int neighbourHardness() {
         return ServerConfig.valueOr(ServerConfig.GEAR_NEIGHBOUR_HARDNESS, 3);
     }
 
-    static int veinBlocks() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_VEIN_BLOCKS, 64);
+    static int veinBlocks(Set<GearModule> on) {
+        return on.contains(GearModule.WIDE_FIELD) ? wideFieldVein() : ServerConfig.valueOr(ServerConfig.GEAR_VEIN_BLOCKS, 64);
+    }
+
+    /** How far to each side of the block it hits the drill digs where it digs a face. */
+    static int faceReach(Set<GearModule> on) {
+        return on.contains(GearModule.WIDE_FIELD) ? wideFieldWidth() / 2 : 1;
     }
 
     public static int tuningBlocks() {
@@ -102,33 +119,96 @@ public final class GearStats {
         return ServerConfig.valueOr(ServerConfig.GEAR_CUTTER_BLOCKS_PER_TICK, 128);
     }
 
-    public static float casterDamage(int grade) {
-        return (float) ServerConfig.tierValue(ServerConfig.GEAR_CASTER_DAMAGE, grade, CASTER_DAMAGE);
+    public static float casterDamage(int grade, Set<GearModule> on) {
+        return (float) (ServerConfig.tierValue(ServerConfig.GEAR_CASTER_DAMAGE, grade, CASTER_DAMAGE)
+                * (on.contains(GearModule.FOCUS) ? focusDamage() : 1));
     }
 
-    public static int casterJumps(int grade) {
-        return Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_CASTER_JUMPS, grade, CASTER_JUMPS));
+    public static int casterJumps(int grade, Set<GearModule> on) {
+        return on.contains(GearModule.FOCUS) ? 0 : Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_CASTER_JUMPS, grade, CASTER_JUMPS))
+                + (on.contains(GearModule.WIDE_FIELD) ? wideFieldJumps() : 0);
     }
 
     public static int casterReach(int grade) {
         return Math.clamp(ServerConfig.tierValue(ServerConfig.GEAR_CASTER_REACH, grade, CASTER_REACH), 1, 256);
     }
 
-    public static int casterEnergy() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_CASTER_ENERGY, 2_000);
-    }
-
-    static int casterTicks() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_CASTER_TICKS, 20);
+    static int casterTicks(Set<GearModule> on) {
+        return on.contains(GearModule.BOOSTER) ? boosterCasterTicks() : ServerConfig.valueOr(ServerConfig.GEAR_CASTER_TICKS, 20);
     }
 
     static float casterJumpKeeps() {
         return ServerConfig.valueOr(ServerConfig.GEAR_CASTER_JUMP_KEEPS, 800) / 1000.0F;
     }
 
-    static int casterJumpBlocks() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_CASTER_JUMP_BLOCKS, 8);
+    static int casterJumpBlocks(Set<GearModule> on) {
+        return on.contains(GearModule.WIDE_FIELD) ? wideFieldJumpBlocks() : ServerConfig.valueOr(ServerConfig.GEAR_CASTER_JUMP_BLOCKS, 8);
     }
+
+    // ---- the tools' modules
+
+    static int toolSlots(int grade) {
+        return ServerConfig.tierValue(ServerConfig.GEAR_TOOL_SLOTS, grade, TOOL_SLOTS);
+    }
+
+    static double boosterSpeed() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_BOOSTER_SPEED, 1500) / 1000.0;
+    }
+
+    static int boosterCasterTicks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_BOOSTER_CASTER_TICKS, 12);
+    }
+
+    static int boosterCosts() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_BOOSTER_COSTS, 50);
+    }
+
+    /** Always odd: the block that is hit is the middle. */
+    public static int wideFieldWidth() {
+        return (ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_BLOCKS, 5) - 1) / 2 * 2 + 1;
+    }
+
+    public static int wideFieldVein() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_VEIN, 128);
+    }
+
+    public static int wideFieldJumps() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_JUMPS, 3);
+    }
+
+    static int wideFieldJumpBlocks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_JUMP_BLOCKS, 12);
+    }
+
+    static int wideFieldCosts() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_COSTS, 50);
+    }
+
+    public static int liveEdgeJumps() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_JUMPS, 2);
+    }
+
+    static int liveEdgeBlocks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_BLOCKS, 4);
+    }
+
+    static float liveEdgeKeeps() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_KEEPS, 500) / 1000.0F;
+    }
+
+    static double focusDamage() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_FOCUS_DAMAGE, 2000) / 1000.0;
+    }
+
+    static int focusCosts() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_FOCUS_COSTS, 50);
+    }
+
+    public static int stunTicks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_STUN_TICKS, 40);
+    }
+
+    // ---- the suit
 
     public static double armour(int grade) {
         return ServerConfig.tierValue(ServerConfig.GEAR_SUIT_ARMOUR, grade, ARMOUR);
@@ -142,25 +222,28 @@ public final class GearStats {
         return ServerConfig.tierValue(ServerConfig.GEAR_SUIT_STANDS_FIRM, grade, STANDS_FIRM);
     }
 
-    public static int energyPerDamage() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_SUIT_ENERGY_PER_DAMAGE, 5_000);
+    /** How much of any damage the whole suit takes off, after its armour. */
+    public static double blocks(int grade) {
+        return Math.clamp(ServerConfig.tierValue(ServerConfig.GEAR_SUIT_BLOCKS, grade, BLOCKS), 0, 1);
     }
 
-    /** FE/t a module draws while it works. The Damper has no such rate: it pays by the block it takes. */
-    public static int moduleEnergy(GearModule module) {
-        return switch (module) {
-            case FLIGHT -> ServerConfig.valueOr(ServerConfig.GEAR_FLIGHT_ENERGY, 500);
-            case DAMPER -> 0;
-            default -> ServerConfig.valueOr(ServerConfig.GEAR_MODULE_ENERGY, 20);
-        };
+    /** What one piece of the suit does of that, the four together being the whole. */
+    static double shareOf(ArmorItem.Type piece) {
+        double all = 0;
+        for (ArmorItem.Type each : PIECES) {
+            all += pieceShare(each);
+        }
+        return all <= 0 ? 0 : pieceShare(piece) / all;
     }
 
-    public static int damperEnergy() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_DAMPER_ENERGY, 1_000);
+    private static double pieceShare(ArmorItem.Type piece) {
+        int place = PIECES.indexOf(piece);
+        return place < 0 ? 0 : Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_SUIT_PIECES, place, PIECE_SHARES));
     }
 
-    static double servoSpeed() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_SERVO_SPEED, 200) / 1000.0;
+    /** What the Servo adds to a walk with its slider at the top. */
+    public static double servoSpeed(int grade) {
+        return Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_SERVO_SPEEDS, grade, SERVO_SPEEDS));
     }
 
     /** Blocks on top of the player's own 0.6: at 0.5 a whole block is a step, and what lies on it. */

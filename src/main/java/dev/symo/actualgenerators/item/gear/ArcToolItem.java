@@ -45,8 +45,8 @@ public abstract class ArcToolItem extends Item implements Gear {
     }
 
     @Override
-    public long least() {
-        return Math.max(1, GearStats.energyPerBlock());
+    public long least(ItemStack gear) {
+        return Math.max(1, GearPower.cost(gear, GearCost.BLOCK));
     }
 
     // ---- the moment a block is hit
@@ -138,7 +138,7 @@ public abstract class ArcToolItem extends Item implements Gear {
     @Override
     public void postHurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         if (attacker instanceof ServerPlayer player) {
-            GearPower.pay(player, stack, GearStats.energyPerBlock());
+            GearPower.pay(player, stack, GearPower.cost(stack, GearCost.BLOCK));
         }
     }
 
@@ -197,11 +197,13 @@ public abstract class ArcToolItem extends Item implements Gear {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(GearPower.saysCharge(stack).copy().withStyle(ChatFormatting.GRAY));
         says(stack, tooltip);
-        tooltip.add(costs().copy().withStyle(ChatFormatting.GRAY));
-        tooltip.add(hint().copy().withStyle(ChatFormatting.DARK_GRAY));
+        GearWords.tooltip(stack, tooltip);
+        tooltip.add(costs(stack).copy().withStyle(ChatFormatting.GRAY));
+        GearModules.tooltip(stack, tooltip);
+        hints().forEach(hint -> tooltip.add(hint.copy().withStyle(ChatFormatting.DARK_GRAY)));
     }
 
-    /** What this tool has to say of itself, between its charge and the hint. */
+    /** What this tool has to say of itself, between its charge and what its crystal makes of it. */
     protected void says(ItemStack stack, List<Component> tooltip) {
     }
 }

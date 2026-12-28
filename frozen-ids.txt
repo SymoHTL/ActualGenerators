@@ -76,6 +76,10 @@ config server flux_coupler.intervalTicks int
 config server flux_vault.crystalFactor int
 config server flux_vault.crystalsPerDoubling int
 config server flux_vault.maxSize int
+config server gear.blockShare int
+config server gear.boosterCasterTicks int
+config server gear.boosterCosts int
+config server gear.boosterSpeed int
 config server gear.casterDamage list
 config server gear.casterEnergy int
 config server gear.casterJumpBlocks int
@@ -87,6 +91,7 @@ config server gear.cutterBlocksPerTick int
 config server gear.cutterHit list
 config server gear.cutterHitsPerSecond double
 config server gear.cutterMostLogs int
+config server gear.damageShare int
 config server gear.damperEnergy int
 config server gear.digSpeed list
 config server gear.digsAs list
@@ -94,19 +99,43 @@ config server gear.drillHit list
 config server gear.drillHitsPerSecond double
 config server gear.enchantability int
 config server gear.energyPerBlock int
+config server gear.fallShare int
 config server gear.flightEnergy int
+config server gear.flightShare int
+config server gear.focusCosts int
+config server gear.focusDamage int
+config server gear.jumpShare int
+config server gear.liveEdgeBlocks int
+config server gear.liveEdgeJumps int
+config server gear.liveEdgeKeeps int
 config server gear.moduleEnergy int
+config server gear.moduleShare int
 config server gear.neighbourHardness int
+config server gear.pullShare int
+config server gear.saplingShare int
 config server gear.servoSpeed int
+config server gear.servoSpeeds list
 config server gear.servoStep int
+config server gear.shotShare int
+config server gear.smeltShare int
+config server gear.stunShare int
+config server gear.stunTicks int
 config server gear.suitArmour list
+config server gear.suitBlocks list
 config server gear.suitEnergyPerDamage int
+config server gear.suitPieces list
 config server gear.suitStandsFirm list
 config server gear.suitToughness list
+config server gear.toolSlots list
 config server gear.tuningBlocks int
 config server gear.tuningGain int
 config server gear.tuningKinds int
 config server gear.veinBlocks int
+config server gear.wideFieldBlocks int
+config server gear.wideFieldCosts int
+config server gear.wideFieldJumpBlocks int
+config server gear.wideFieldJumps int
+config server gear.wideFieldVein int
 config server geothermal_tap.capacity long
 config server geothermal_tap.energyPerBrineMillibucket int
 config server geothermal_tap.energyPerTick int
@@ -404,6 +433,7 @@ minecraft:data_component_type actualgenerators:machine_config
 minecraft:data_component_type actualgenerators:next_seed
 minecraft:data_component_type actualgenerators:pad_area
 minecraft:data_component_type actualgenerators:pad_config
+minecraft:data_component_type actualgenerators:servo_level
 minecraft:data_component_type actualgenerators:slots
 minecraft:data_component_type actualgenerators:tuning
 minecraft:fluid actualgenerators:corium
@@ -435,6 +465,7 @@ minecraft:item actualgenerators:bauxite_ore
 minecraft:item actualgenerators:beam_magnet
 minecraft:item actualgenerators:beam_tube
 minecraft:item actualgenerators:block_shifter
+minecraft:item actualgenerators:booster_module
 minecraft:item actualgenerators:breather_module
 minecraft:item actualgenerators:calcite_blend
 minecraft:item actualgenerators:calcite_dust
@@ -491,6 +522,7 @@ minecraft:item actualgenerators:flux_coupler
 minecraft:item actualgenerators:flux_glass
 minecraft:item actualgenerators:flux_rack
 minecraft:item actualgenerators:flux_vault
+minecraft:item actualgenerators:focus_module
 minecraft:item actualgenerators:geothermal_casing
 minecraft:item actualgenerators:geothermal_tap
 minecraft:item actualgenerators:gold_dust
@@ -506,6 +538,7 @@ minecraft:item actualgenerators:hammer
 minecraft:item actualgenerators:harvester
 minecraft:item actualgenerators:hydrostatic_generator
 minecraft:item actualgenerators:impact_dynamo
+minecraft:item actualgenerators:induction_module
 minecraft:item actualgenerators:iron_dust
 minecraft:item actualgenerators:iron_energy_input_hatch
 minecraft:item actualgenerators:iron_energy_output_hatch
@@ -526,9 +559,11 @@ minecraft:item actualgenerators:linking_tool
 minecraft:item actualgenerators:liquid_experience_bucket
 minecraft:item actualgenerators:lithium_carbonate
 minecraft:item actualgenerators:lithium_flux_crystal
+minecraft:item actualgenerators:live_edge_module
 minecraft:item actualgenerators:logic_pad
 minecraft:item actualgenerators:machine_casing
 minecraft:item actualgenerators:magnet
+minecraft:item actualgenerators:magnet_module
 minecraft:item actualgenerators:netherite_energy_input_hatch
 minecraft:item actualgenerators:netherite_energy_output_hatch
 minecraft:item actualgenerators:netherite_fluid_input_hatch
@@ -567,6 +602,7 @@ minecraft:item actualgenerators:rock_salt
 minecraft:item actualgenerators:salt
 minecraft:item actualgenerators:salt_block
 minecraft:item actualgenerators:scintillator_crystal
+minecraft:item actualgenerators:seeder_module
 minecraft:item actualgenerators:servo_module
 minecraft:item actualgenerators:sight_module
 minecraft:item actualgenerators:silicon
@@ -580,6 +616,7 @@ minecraft:item actualgenerators:speed_upgrade
 minecraft:item actualgenerators:stack_upgrade
 minecraft:item actualgenerators:steel_ingot
 minecraft:item actualgenerators:stratum_tank
+minecraft:item actualgenerators:stun_module
 minecraft:item actualgenerators:surge_bank
 minecraft:item actualgenerators:tesla_array
 minecraft:item actualgenerators:tesla_coil
@@ -598,6 +635,7 @@ minecraft:item actualgenerators:ultimate_item_input_hatch
 minecraft:item actualgenerators:ultimate_item_output_hatch
 minecraft:item actualgenerators:ultimate_tier_upgrade
 minecraft:item actualgenerators:unbound_link_card
+minecraft:item actualgenerators:wide_field_module
 minecraft:item actualgenerators:wolframite_ore
 minecraft:item actualgenerators:wrench
 minecraft:menu actualgenerators:annihilation_furnace

@@ -16,6 +16,14 @@ item_ids:
   - actualgenerators:flight_module
   - actualgenerators:servo_module
   - actualgenerators:damper_module
+  - actualgenerators:booster_module
+  - actualgenerators:magnet_module
+  - actualgenerators:wide_field_module
+  - actualgenerators:induction_module
+  - actualgenerators:seeder_module
+  - actualgenerators:live_edge_module
+  - actualgenerators:focus_module
+  - actualgenerators:stun_module
 ---
 
 # Tools and the Arc Suit
@@ -27,8 +35,12 @@ better. Nothing here wears out.
 ## The crystal in it
 
 Pick a Flux Crystal up in your inventory and right-click the tool with it: it goes in, and the one
-that was in it comes back with the charge it has left. The tool's own window does the same; it
-opens when you use the tool crouched at nothing.
+that was in it comes back with the charge it has left. The window does the same. It opens with the
+key "Arc Suit and tool settings" (I, unless you change it in the controls) for the tool in your hand or the suit you
+wear, and when you use a tool crouched at nothing.
+
+Everything costs a share of what the crystal holds when it is full: a block or a hit 0.01 %, a shot 0.1 %.
+So a full charge digs ten thousand blocks with every crystal, and a better one digs them faster and harder.
 
 A [Flux Coupler](energy-storage.md) in your bag charges the crystal in the tool, and so does any charger
 of another mod. A Crystal Charger takes crystals only, so take the crystal out for that. Nothing can draw
@@ -37,17 +49,19 @@ block or shot: from then on it is no tool until it is charged. What each one cos
 
 In creative nothing is paid, but there has to be a crystal in it.
 
-| Crystal | Digs like | Speed | Arc Caster | Arc Suit |
-|---|---|---|---|---|
-| Lead | iron | 6 | 8 damage, 3 jumps, 24 blocks | 15 armour |
-| Nickel | diamond | 8 | 12, 5, 32 | 20, toughness 8 |
-| Silver | diamond | 8.5 | 16, 6, 40 | 20, toughness 10 |
-| Lithium | netherite | 9 | 20, 8, 48 | 20, toughness 12 |
-| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 |
+| Crystal | Digs like | Speed | Arc Caster | Arc Suit | Blocks of any damage | Modules in a tool |
+|---|---|---|---|---|---|---|
+| Lead | iron | 6 | 8 damage, 3 jumps, 24 blocks | 15 armour | 40 % | 1 |
+| Nickel | diamond | 8 | 12, 5, 32 | 20, toughness 8 | 55 % | 2 |
+| Silver | diamond | 8.5 | 16, 6, 40 | 20, toughness 10 | 65 % | 3 |
+| Lithium | netherite | 9 | 20, 8, 48 | 20, toughness 12 | 80 % | 4 |
+| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 | 95 % | 5 |
+
+The window shows what the next crystal would give, after an arrow.
 
 ## Tuning Drill
 
-Pickaxe and shovel in one, 200 FE a block. A hit with it on a mob costs the same, and what breaks at a touch costs
+Pickaxe and shovel in one. A hit with it on a mob costs as much as a block, and what breaks at a touch costs
 nothing. Its window has three buttons:
 
 - **1x1**: the block it hits.
@@ -57,7 +71,8 @@ nothing. Its window has three buttons:
 - **Vein**: an ore takes all of its kind that touches it with it, up to 64 blocks. On anything but ore it
   digs one block.
 
-The blocks that will go are outlined before you swing. Crouched, the drill digs one block whatever
+The blocks that will go are outlined before you swing, fainter where something is before them. All they drop lies where the block you
+hit was. Crouched, the drill digs one block whatever
 it is set to.
 
 **It tunes itself.** A drill gets faster at what it digs: after a thousand blocks of one kind it
@@ -68,7 +83,7 @@ creative do not count.
 
 ## Arc Cutter
 
-Cut any log of a tree and the whole tree comes down, up to 1,024 logs, 200 FE a log; the leaves come with it for
+Cut any log of a tree and the whole tree comes down, up to 1,024 logs, each for the price of a block; the leaves come with it for
 nothing and drop what leaves drop. With too little charge for all of it the top comes down and the trunk stands.
 Crouched, it cuts one log.
 
@@ -83,8 +98,8 @@ leaves look like branches: they go with the tree, and so do up to four logs on f
 what stands straight under or over those. Keep a house of the same wood clear of the leaves.
 
 It also strips logs, scrapes copper, shears sheep, carves pumpkins, empties hives and takes a wolf's armour off. It
-takes leaves and cobwebs whole and cuts everything else an axe cuts. A block, a hit on a mob and a click that does something cost 200 FE each, leaves nothing.
-A mangrove's roots fall with it, 200 FE each, and only those that are in mud or in the ground stay. The fungi of the Nether and trees that lean more than four logs to the side are cut log by log.
+takes leaves and cobwebs whole and cuts everything else an axe cuts. A block, a hit on a mob and a click that does something cost the same, leaves nothing.
+A mangrove's roots fall with it, for the price of a log each, and only those that are in mud or in the ground stay. The fungi of the Nether and trees that lean more than four logs to the side are cut log by log.
 
 <RecipeFor id="actualgenerators:arc_cutter" />
 
@@ -92,16 +107,47 @@ A mangrove's roots fall with it, 200 FE each, and only those that are in mud or 
 
 Use it and an arc hits the first thing in line, then jumps from monster to monster, up to eight
 blocks at a time and a fifth weaker with every jump. It never jumps to a player, a villager, a pet or anything
-with a name. A shot is 2,000 FE, hit or miss, and there is one a second.
+with a name. A shot costs 0.1 % of the crystal, hit or miss, and there is one a second.
 
 Under a storm that a [Tesla Array](generators.md) seeded, the sky pays for the shot.
 
 <RecipeFor id="actualgenerators:arc_caster" />
 
+## Modules for the tools
+
+A tool has one slot for each step of its crystal, one with Lead and five with Darmstadtium, in the panel at the left of its
+window. A module goes in there or by a right click with it onto the tool in your inventory, any of them into any slot,
+and each has a switch. Put a smaller crystal in and the modules in the slots it does not open stay where they are and rest until a better one is
+back.
+
+| Module | Goes into | Does | Costs |
+|---|---|---|---|
+| Booster | all three | Digs half as fast again; the caster shoots every 0.6 s | Blocks, hits and shots half as much again |
+| Magnet | all three | What drops, and the experience, goes to you | 0.005 % for a swing, tree or shot that brought something |
+| Wide Field | drill, caster | 5x5 for 3x3 and 128 blocks of a vein; three more jumps of up to 12 blocks | A shot half as much again |
+| Induction | drill, cutter | What drops comes out smelted, not with Silk Touch | 0.005 % an item |
+| Seeder | cutter | Plants the tree again out of what it drops | 0.01 % a sapling |
+| Live Edge | cutter | A blow jumps on to two more monsters within 4 blocks at half the damage | 0.02 % a jump |
+| Focus | caster | The arc does not jump and hits twice as hard | A shot half as much again |
+| Stun | caster | What the arc hits stands still for 2 s; players and bosses are slowed at most | 0.02 % for each |
+
+Focus and Wide Field do not go together, and none goes in twice.
+
+<RecipeFor id="actualgenerators:booster_module" />
+<RecipeFor id="actualgenerators:magnet_module" />
+<RecipeFor id="actualgenerators:wide_field_module" />
+<RecipeFor id="actualgenerators:induction_module" />
+<RecipeFor id="actualgenerators:seeder_module" />
+<RecipeFor id="actualgenerators:live_edge_module" />
+<RecipeFor id="actualgenerators:focus_module" />
+<RecipeFor id="actualgenerators:stun_module" />
+
 ## Arc Suit
 
 The crystal sits in the chestplate and feeds all four pieces. Without it, or once it is empty, the
-suit is leather. Every point of damage its armour takes off a hit costs 5,000 FE. The better crystals also
+suit is leather. On top of its armour it takes a share off any damage, magic, fire and falls too, but not off the void:
+between 40 % with Lead and 95 % with Darmstadtium for the whole suit, of which the chestplate does the most and the helmet and the
+boots the least. Every point of damage it takes off costs 0.25 % of the crystal. The better crystals also
 keep you on your feet: a full suit takes off a fifth of a knock with Silver, two fifths with Lithium and three
 fifths with Darmstadtium.
 
@@ -113,16 +159,19 @@ fifths with Darmstadtium.
 ### Modules
 
 Each goes into its own piece, by a right click with it in the inventory or in that piece's window,
-and has a switch there. A piece you wear opens its window on a right click in your inventory, with nothing on the
-cursor; the creative inventory does not do that.
+and has a switch there. The key "Arc Suit and tool settings" (I) opens the window of what you wear, with a tab for each
+piece.
 
 | Module | Piece | Does | Draws |
 |---|---|---|---|
-| Sight | Helmet | You see in the dark | 20 FE/t while it is on |
-| Breather | Helmet | Air under water | 20 FE/t under water |
-| Flight | Chestplate | You fly as in creative | 500 FE/t in the air |
-| Servo | Leggings | A fifth faster, and a whole block is a step | 20 FE/t while you walk |
-| Damper | Boots | Takes a fall | 1,000 FE for each block that would hurt |
+| Sight | Helmet | You see in the dark | A full crystal lasts 83 minutes |
+| Breather | Helmet | Air under water | 83 minutes under water |
+| Flight | Chestplate | You fly as in creative | 21 minutes in the air |
+| Servo | Leggings | Faster, and a whole block is a step | 83 minutes of walking at full speed |
+| Damper | Boots | Takes a fall | 0.05 % for each block that would hurt |
+
+The Servo has a slider in the leggings' window for how much of its speed it uses, in steps of ten; less speed costs less. At the top you walk
+60 % faster with Lead and twice as fast with Darmstadtium.
 
 While the Flight Module works no fall hurts you, as in creative, and the Damper is not asked. When the crystal
 runs dry in the air both stop, so look at the charge before you go up.

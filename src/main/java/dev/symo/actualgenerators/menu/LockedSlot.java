@@ -20,6 +20,12 @@ class LockedSlot extends Slot {
         return click == ClickType.SWAP && button == hostSlot;
     }
 
+    /** What is worn or in the other hand has no place in a window: its slot is there for the client to be told of it. */
+    @Override
+    public boolean isActive() {
+        return getContainerSlot() < PlayerSlots.SHOWN;
+    }
+
     @Override
     public boolean mayPickup(Player player) {
         return false;

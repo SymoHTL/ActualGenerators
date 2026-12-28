@@ -66,7 +66,9 @@ public class FluxCouplerScreen extends AbstractContainerScreen<FluxCouplerMenu> 
             Chrome.glass(graphics, leftPos, topPos, MachineLayout.CONTENT, Accents.COUPLER);
             Chrome.glass(graphics, leftPos, topPos, MachineLayout.playerGlass(imageHeight), WindowColours.EDGE);
             for (Slot slot : menu.slots) {
-                Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+                if (slot.isActive()) {
+                    Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
+                }
             }
             Chrome.charge(graphics, leftPos, topPos, menu.chargeHeld(), menu.chargeCapacity(), menu.isActive() && menu.chargeHeld() > 0);
             renderArrows(graphics);

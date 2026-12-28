@@ -193,15 +193,16 @@ def disc():
 
 
 def bow():
-    """A bow saw whose blade is an arc between two electrodes."""
+    """A bow saw whose blade is an arc between two electrodes. The blade is on the upper left of the diagonal, as the edge
+    of the game's axes is: in a hand that side is away from the player."""
     def rule(along, across):
-        jag = (0, 1, 2, 1, 0, -1, 0, 1)[int(along * 1.0) % 8]
-        if 5.4 < along < 13 and abs(across - 4 - jag) <= 1:
-            return "]" if abs(across - 4 - jag) < 1 else ")"
-        if 4 <= along <= 14.6 and -5 <= across <= -3:
-            return shade("abcde", across + 4, 1)
-        if (4 <= along <= 5.4 or 13 <= along <= 14.6) and -3 <= across <= 5:
-            return shade("klmno", across, 5) if across > 2 else shade("abcde", across, 4)
+        off = across + 4 + (0, 1, 2, 1, 0, -1, 0, 1)[int(along * 1.0) % 8]
+        if 5.4 < along < 13 and abs(off) <= 1:
+            return "]" if abs(off) < 1 else ")"
+        if 4 <= along <= 14.6 and 3 <= across <= 5:
+            return shade("abcde", across - 4, 1)
+        if (4 <= along <= 5.4 or 13 <= along <= 14.6) and -5 <= across <= 3:
+            return shade("klmno", across, 5) if across < -2 else shade("abcde", across, 4)
         return grip(along, across)
     return diagonal(rule)
 

@@ -50,7 +50,13 @@ guide is in English.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
-  Breather, Flight, Servo and Damper.
+  Breather, Flight, Servo (with a slider for its speed) and Damper. Everything they do costs a share of what the crystal
+  holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
+  What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
+  opens with a key of its own (I).
+- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
+  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what drops), **Seeder** (plants the tree again), **Live Edge** (a blow
+  of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
 - Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where

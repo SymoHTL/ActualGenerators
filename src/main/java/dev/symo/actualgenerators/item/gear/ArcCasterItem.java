@@ -1,11 +1,9 @@
 package dev.symo.actualgenerators.item.gear;
 
-import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.world.ArcPylonBlockEntity;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -18,6 +16,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
@@ -33,13 +33,16 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Throws an arc at the first thing in line, and from there it jumps on, monster to monster.
@@ -51,9 +54,18 @@ import java.util.List;
 public class ArcCasterItem extends ArcToolItem {
     /** How far apart the points are at which the line of fire is asked for a loaded chunk. */
     private static final int LOOK_FOR_CHUNKS = 8;
+    /** Slowness of ten: at 15 per cent each nothing is left of a walk. */
+    private static final int STANDS_STILL = 9;
+    /** Slowness of two, for bosses and players. */
+    private static final int SLOWED = 1;
 
     public ArcCasterItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public GearModule.Host host() {
+        return GearModule.Host.CASTER;
     }
 
     @Override
@@ -67,20 +79,21 @@ public class ArcCasterItem extends ArcToolItem {
         }
         int grade = GearPower.grade(stack);
         boolean storm = grade >= 0 && TeslaArrayBlockEntity.stormAt(server, player.position());
-        if (grade < 0 || !storm && !GearPower.canPay(player, stack, GearStats.casterEnergy())) {
+        if (grade < 0 || !storm && !GearPower.canPay(player, stack, GearPower.cost(stack, GearCost.SHOT))) {
             player.displayClientMessage(GearPower.saysWhyNot(stack), true);
             return InteractionResultHolder.fail(stack);
         }
         if (!storm) {
-            GearPower.pay(player, stack, GearStats.casterEnergy());
+            GearPower.pay(player, stack, GearPower.cost(stack, GearCost.SHOT));
         }
-        player.getCooldowns().addCooldown(this, GearStats.casterTicks());
+        Set<GearModule> on = GearModules.on(stack);
+        player.getCooldowns().addCooldown(this, GearStats.casterTicks(on));
         player.awardStat(Stats.ITEM_USED.get(this));
-        shoot(server, shooter, hand, grade);
+        Magnet.whileShooting(shooter, stack, () -> shoot(server, shooter, stack, hand, grade, on));
         return InteractionResultHolder.consume(stack);
     }
 
-    private static void shoot(ServerLevel level, ServerPlayer player, InteractionHand hand, int grade) {
+    private static void shoot(ServerLevel level, ServerPlayer player, ItemStack caster, InteractionHand hand, int grade, Set<GearModule> on) {
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
         Vec3 end = eye.add(look.scale(loadedReach(level, eye, look, GearStats.casterReach(grade))));
@@ -94,27 +107,21 @@ public class ArcCasterItem extends ArcToolItem {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS,
                 0.4F, 1.6F + level.random.nextFloat() * 0.3F);
         if (hit != null) {
-            jump(level, player, hit.getEntity(), grade, points);
+            jump(level, player, caster, hit.getEntity(), grade, on, points);
         }
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new ArcPayload(List.of(points)));
     }
 
     /** Hits the first one, and goes on to the nearest monster in sight from there, weaker every time. */
-    private static void jump(ServerLevel level, ServerPlayer player, Entity first, int grade, List<Vector3f> points) {
-        DamageSource arc = new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE)
-                .getOrThrow(DamageTypes.LIGHTNING_BOLT), player);
-        float damage = GearStats.casterDamage(grade);
+    private static void jump(ServerLevel level, ServerPlayer player, ItemStack caster, Entity first, int grade, Set<GearModule> on, List<Vector3f> points) {
+        DamageSource arc = arc(level, player);
+        float damage = GearStats.casterDamage(grade, on);
         List<Entity> struck = new ArrayList<>();
         Vec3 from = middle(first);
-        strike(player, first, arc, damage);
+        shock(player, caster, first, arc, damage, on);
         struck.add(first instanceof PartEntity<?> part ? part.getParent() : first);
-        double reach = GearStats.casterJumpBlocks();
-        for (int jumps = GearStats.casterJumps(grade); jumps > 0; jumps--) {
-            Vec3 at = from;
-            Mob next = level.getEntitiesOfClass(Mob.class, new AABB(at, at).inflate(reach),
-                            mob -> !struck.contains(mob) && isMonster(mob) && !mob.isInvulnerableTo(arc)
-                                    && middle(mob).distanceToSqr(at) <= reach * reach && inSight(level, at, middle(mob), mob))
-                    .stream().min(Comparator.comparingDouble(mob -> middle(mob).distanceToSqr(at))).orElse(null);
+        for (int jumps = GearStats.casterJumps(grade, on); jumps > 0; jumps--) {
+            Mob next = next(level, from, GearStats.casterJumpBlocks(on), arc, struck);
             if (next == null) {
                 return;
             }
@@ -122,15 +129,39 @@ public class ArcCasterItem extends ArcToolItem {
             from = middle(next);
             points.add(from.toVector3f());
             struck.add(next);
-            strike(player, next, arc, damage);
+            shock(player, caster, next, arc, damage, on);
         }
     }
 
-    /** A claim or a peaceful server says no here as it does to a sword. */
-    private static void strike(ServerPlayer player, Entity target, DamageSource arc, float damage) {
-        if (CommonHooks.onPlayerAttackTarget(player, target)) {
-            target.hurt(arc, damage);
+    /** What an arc of this player's hurts as. */
+    static DamageSource arc(ServerLevel level, ServerPlayer player) {
+        return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.LIGHTNING_BOLT), player);
+    }
+
+    /** The nearest monster in sight from here that was not struck yet, or null: where an arc goes on to by itself. */
+    static @Nullable Mob next(ServerLevel level, Vec3 from, double reach, DamageSource arc, List<Entity> struck) {
+        return level.getEntitiesOfClass(Mob.class, new AABB(from, from).inflate(reach),
+                        mob -> !struck.contains(mob) && isMonster(mob) && !mob.isInvulnerableTo(arc)
+                                && middle(mob).distanceToSqr(from) <= reach * reach)
+                // Each look is a ray through the world: none for whoever stands behind the one that is seen.
+                .stream().sorted(Comparator.comparingDouble(mob -> middle(mob).distanceToSqr(from)))
+                .filter(mob -> inSight(level, from, middle(mob), mob)).findFirst().orElse(null);
+    }
+
+    /** Hurts it, and holds it where the Stun module is at work and the arc hurt it at all. One that nothing slows (the Wither) costs nothing. */
+    private static void shock(ServerPlayer player, ItemStack caster, Entity target, DamageSource arc, float damage, Set<GearModule> on) {
+        if (strike(player, target, arc, damage) && on.contains(GearModule.STUN) && target instanceof LivingEntity held && held.isAlive()
+                && GearPower.canPay(player, caster, GearPower.cost(caster, GearCost.STUN))) {
+            boolean stands = !(held instanceof Player) && !held.getType().is(Tags.EntityTypes.BOSSES);
+            if (held.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, GearStats.stunTicks(), stands ? STANDS_STILL : SLOWED), player)) {
+                GearPower.pay(player, caster, GearPower.cost(caster, GearCost.STUN));
+            }
         }
+    }
+
+    /** A claim or a peaceful server says no here as it does to a sword. Whether it was hurt. */
+    static boolean strike(ServerPlayer player, Entity target, DamageSource arc, float damage) {
+        return CommonHooks.onPlayerAttackTarget(player, target) && target.hurt(arc, damage);
     }
 
     /** Whom an arc goes on to by itself: monsters, but none with a name or an owner. */
@@ -154,7 +185,7 @@ public class ArcCasterItem extends ArcToolItem {
                 == HitResult.Type.MISS;
     }
 
-    private static Vec3 middle(Entity entity) {
+    static Vec3 middle(Entity entity) {
         return entity.getBoundingBox().getCenter();
     }
 
@@ -197,26 +228,12 @@ public class ArcCasterItem extends ArcToolItem {
     }
 
     @Override
-    public long least() {
-        return Math.max(1, GearStats.casterEnergy());
+    public long least(ItemStack gear) {
+        return Math.max(1, GearPower.cost(gear, GearCost.SHOT));
     }
 
     @Override
-    public Component costs() {
-        return Component.translatable("gui.actualgenerators.gear.costs.caster", Numbers.grouped(GearStats.casterEnergy()));
-    }
-
-    @Override
-    protected void says(ItemStack stack, List<Component> tooltip) {
-        int grade = GearPower.grade(stack);
-        if (grade >= 0) {
-            tooltip.add(shot(grade).copy().withStyle(ChatFormatting.GRAY));
-        }
-    }
-
-    /** What a shot is, in one line. */
-    public static Component shot(int grade) {
-        return Component.translatable("gui.actualgenerators.gear.shot", Numbers.sent(Math.round(GearStats.casterDamage(grade))),
-                Numbers.sent(GearStats.casterJumps(grade)), Numbers.sent(GearStats.casterReach(grade)));
+    public Component costs(ItemStack gear) {
+        return Component.translatable("gui.actualgenerators.gear.costs.caster", GearPower.saysPrice(gear, GearCost.SHOT));
     }
 }

@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.PlainTextContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
-import java.util.Locale;
 
 /**
  * How wide a line of text is, without a font.
@@ -188,6 +187,15 @@ public final class TextWidth {
                             widest == null ? null : percentage ? WIDEST_PERCENTAGE : widest));
                     used++;
                     index += 2;
+                    continue;
+                }
+                if (c == '%' && index + 3 < pattern.length() && Character.isDigit(pattern.charAt(index + 1)) && pattern.startsWith("$s", index + 2)) {
+                    // One that names its argument: a translation turns a sentence round, and "3x3" says the same one twice.
+                    int named = pattern.charAt(index + 1) - '1';
+                    boolean percentage = pattern.startsWith("%%", index + 4);
+                    out.append(argument(named < args.length ? args[named] : "", lang,
+                            widest == null ? null : percentage ? WIDEST_PERCENTAGE : widest));
+                    index += 4;
                     continue;
                 }
                 if (c == '%' && index + 1 < pattern.length() && pattern.charAt(index + 1) == '%') {

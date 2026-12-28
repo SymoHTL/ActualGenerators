@@ -1218,6 +1218,77 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('L', Tags.Items.SLIMEBALLS)
                 .define('B', ModItems.CIRCUIT_BOARD.get())
                 .save(output);
+        toolModules(output);
+    }
+
+    /** The modules of the drill, the cutter and the caster: a Circuit Board each, and what it is for. */
+    private static void toolModules(RecipeOutput output) {
+        gear(RecipeCategory.TOOLS, ModItems.gearModule(GearModule.BOOSTER).get())
+                .pattern("TBT")
+                .pattern("M M")
+                .define('T', ModTags.Items.common("ingots/tungsten"))
+                .define('M', ModItems.MAGNET.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.gearModule(GearModule.MAGNET).get())
+                .pattern("MHM")
+                .pattern("PBP")
+                .define('M', ModItems.MAGNET.get())
+                .define('H', Items.HOPPER)
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.gearModule(GearModule.WIDE_FIELD).get())
+                .pattern("SMS")
+                .pattern("SBS")
+                .define('S', ModOres.SILVER.ingots())
+                .define('M', ModItems.MAGNET.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.gearModule(GearModule.INDUCTION).get())
+                .pattern("CFC")
+                .pattern("PBP")
+                .define('C', ModItems.COPPER_HEATING_COIL.get())
+                .define('F', Items.FURNACE)
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.TOOLS, ModItems.gearModule(GearModule.SEEDER).get())
+                .pattern("MDM")
+                .pattern("PBP")
+                .define('M', Items.BONE_MEAL)
+                .define('D', Items.DISPENSER)
+                .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.LIVE_EDGE).get())
+                .pattern("SSS")
+                .pattern("IBI")
+                .define('S', ModOres.SILVER.ingots())
+                .define('I', ModTags.Items.INGOTS_STEEL)
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.FOCUS).get())
+                .pattern("TBT")
+                .pattern("G G")
+                .define('T', ModTags.Items.common("ingots/tungsten"))
+                .define('G', ModItems.FLUX_GLASS.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.STUN).get())
+                .pattern("R R")
+                .pattern("NBN")
+                .define('R', Items.LIGHTNING_ROD)
+                .define('N', ModOres.NICKEL.ingots())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
     }
 
     private static ShapedRecipeBuilder gear(RecipeCategory category, ItemLike result) {

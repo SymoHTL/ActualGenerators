@@ -23,6 +23,10 @@ public class ModItemModelProvider extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
+        // Held as the game holds its tools. The Hammer stands upright in its picture and stays as it is.
+        handheldItem(ModItems.WRENCH.get());
+        handheldItem(ModItems.LINKING_TOOL.get());
+        handheldItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.ENERGY_UPGRADE.get());
         basicItem(ModItems.SPEED_UPGRADE.get());
         basicItem(ModItems.OVERCLOCK_UPGRADE.get());
@@ -32,7 +36,6 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.DIAMOND_TIER_UPGRADE.get());
         basicItem(ModItems.NETHERITE_TIER_UPGRADE.get());
         basicItem(ModItems.ULTIMATE_TIER_UPGRADE.get());
-        basicItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.COAL_DUST.get());
         basicItem(ModItems.CALCITE_DUST.get());
         basicItem(ModItems.CALCITE_BLEND.get());
@@ -46,11 +49,9 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.DARMSTADTIUM_INGOT.get());
         basicItem(ModItems.MAGNET.get());
         basicItem(ModItems.HAMMER.get());
-        basicItem(ModItems.WRENCH.get());
         basicItem(ModItems.IRON_DUST.get());
         basicItem(ModItems.COPPER_DUST.get());
         basicItem(ModItems.GOLD_DUST.get());
-        basicItem(ModItems.LINKING_TOOL.get());
         basicItem(ModItems.FILTER.get());
         basicItem(ModItems.CONFIG_CARD.get());
         for (var crystal : ModItems.fluxCrystals()) {
