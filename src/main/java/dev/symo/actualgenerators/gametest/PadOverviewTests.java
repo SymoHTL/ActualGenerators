@@ -694,7 +694,8 @@ public final class PadOverviewTests {
                 for (int counted = 0; counted < 2; counted++) {
                     long start = System.nanoTime();
                     for (int n = 0; n < sends; n++) {
-                        int moved = LinkTransfer.moveItems(out, out.distribution(), source, List.of(receiver), ITEMS, 64, counted == 1 ? traffic : null);
+                        int moved = LinkTransfer.moveItems(out, out.distribution(), source, List.of(receiver), ITEMS, 64,
+                                new LinkTransfer.PassRefusals(), counted == 1 ? traffic : null);
                         if (moved > 0) {
                             // Back where it was, so every send is the same send.
                             to.clearContent();

@@ -23,10 +23,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
@@ -45,6 +46,7 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -55,7 +57,9 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -78,14 +82,21 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
  * <p>Nothing here asserts a number. A row that is not a measurement fails instead: a mover that
  * moved nothing, a "matched" row whose mover did not do the job the row is named for or whose
  * cost does not stand out of the baseline's wander, pads that lost or made an item.
+ *
+ * <p>This is a load no base has: one kind of item, no filters, everything at once. What a base
+ * looks like is {@link TypicalBaseBenchmark}, timed by the same {@link Clock}.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 @PrefixGameTestTemplate(false)
 public final class PipeBenchmark {
     /** Set by the {@code -Pbench} run in build.gradle. */
     static final String SWITCH = "actualgenerators.bench";
-    private static final String NAMESPACE = ModGameTestStructureProvider.BENCH_NAMESPACE;
-    private static final String HALL = ModGameTestStructureProvider.HALL;
+    /** Which of the two scenarios that run is for: {@link #MOVERS}, {@link TypicalBaseBenchmark#TYPICAL} or {@link #ALL}. */
+    private static final String SCENARIO = "actualgenerators.benchScenario";
+    private static final String MOVERS = "movers";
+    private static final String ALL = "all";
+    static final String NAMESPACE = ModGameTestStructureProvider.BENCH_NAMESPACE;
+    static final String HALL = ModGameTestStructureProvider.HALL;
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static final int STACK = 64;
@@ -118,7 +129,7 @@ public final class PipeBenchmark {
      * failed two movers on a rule that allowed the baseline a quarter of itself: the wander is the
      * machine's, so it is measured and printed, and only a row that drowns in it fails.
      */
-    private static final double STANDS_OUT = 3;
+    static final double STANDS_OUT = 3;
     /** A tick this long is a tick the server skips: the count of them is its own column. */
     private static final long LONG_TICK_NANOS = 50_000_000L;
     private static final int TIMEOUT = 16_000;
@@ -134,9 +145,23 @@ public final class PipeBenchmark {
 
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
-        if (Boolean.getBoolean(SWITCH)) {
-            event.register(PipeBenchmark.class);
+        for (Method test : PipeBenchmark.class.getDeclaredMethods()) {
+            if (test.isAnnotationPresent(GameTest.class) && runs(MOVERS, test.getName())) {
+                event.register(test);
+            }
         }
+    }
+
+    /** Whether this is a benchmark run and that scenario is in it. */
+    static boolean runs(String scenario) {
+        String wanted = System.getProperty(SCENARIO, MOVERS);
+        return Boolean.getBoolean(SWITCH) && (wanted.equals(scenario) || wanted.equals(ALL));
+    }
+
+    /** The same for one mover of it, which {@code <scenario>:<mover>} runs on a server of its own. */
+    static boolean runs(String scenario, String mover) {
+        return runs(scenario) || Boolean.getBoolean(SWITCH)
+                && System.getProperty(SCENARIO, MOVERS).equalsIgnoreCase(scenario + ":" + mover);
     }
 
     // A batch each: batches run one after another, so no mover is ever timed beside another.
@@ -157,19 +182,49 @@ public final class PipeBenchmark {
     }
 
     private static void start(GameTestHelper helper, Rig rig) {
-        Run run = new Run(helper, Hall.raise(helper), rig);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerTickEvent.Pre.class, run.listener);
+        drive(helper, new Run(helper, Hall.raise(helper), rig));
+    }
+
+    /** A mover's run as the test that holds it sees it. */
+    interface Timed {
+        String mover();
+
+        /** Server ticks from its first to its last. */
+        int length();
+
+        /** One server tick of it, called before anything else in the tick. */
+        void tick();
+
+        boolean over();
+
+        /** What makes a row of it no measurement, each a sentence. */
+        List<String> wrong();
+
+        /** Its rows, to the log if they are not there yet, and to the file. */
+        void report();
+    }
+
+    static void drive(GameTestHelper helper, Timed run) {
+        Consumer<ServerTickEvent.Pre> listener = event -> run.tick();
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, false, ServerTickEvent.Pre.class, listener);
         helper.runAtTickTime(run.length() + 20, () -> {
-            NeoForge.EVENT_BUS.unregister(run.listener);
+            NeoForge.EVENT_BUS.unregister(listener);
             run.report();
-            if (!run.over) {
-                helper.fail(rig.mover() + ": the run was not over when its last tick had passed");
+            if (!run.over()) {
+                helper.fail(run.mover() + ": the run was not over when its last tick had passed");
             }
-            if (!run.wrong.isEmpty()) {
-                helper.fail(rig.mover() + ": " + String.join("; ", run.wrong));
+            if (!run.wrong().isEmpty()) {
+                helper.fail(run.mover() + ": " + String.join("; ", run.wrong()));
             }
             helper.succeed();
         });
+    }
+
+    /** The warm-up of a run's first step: {@link #SETTLE} for the first run of the JVM, and that many for the others. */
+    static int settle(int otherwise) {
+        int warmup = settled ? otherwise : SETTLE;
+        settled = true;
+        return warmup;
     }
 
     // ------------------------------------------------------------------ the job
@@ -366,7 +421,90 @@ public final class PipeBenchmark {
             for (Store store : stores) {
                 helper.setBlock(store.at(), Blocks.AIR);
             }
-            helper.killAllEntitiesOfClass(ItemEntity.class);
+            Watch.sweep(helper.getLevel());
+        }
+    }
+
+    // ------------------------------------------------------------------ what else ticks
+
+    /**
+     * What ticks in the level beside the server's own work. A furnace that is taken away pays its
+     * experience out in orbs and a pad or a pipe drops its upgrades: a hundred and six orbs of one base
+     * cost the next one 150 us a tick for five minutes, and seventy-eight stacks on the floor made a
+     * baseline read 300 us too dear.
+     */
+    private record Census(Map<String, Integer> entities, int blockEntities, int scheduled) {
+        private static final java.lang.reflect.Field TICKERS = tickers();
+
+        private static java.lang.reflect.Field tickers() {
+            try {
+                java.lang.reflect.Field tickers = Level.class.getDeclaredField("blockEntityTickers");
+                tickers.setAccessible(true);
+                return tickers;
+            } catch (ReflectiveOperationException | RuntimeException thrown) {
+                throw new GameTestAssertException("the rig: a level's ticking block entities cannot be counted: " + thrown);
+            }
+        }
+
+        static Census of(ServerLevel level) {
+            Map<String, Integer> entities = new TreeMap<>();
+            for (Entity entity : level.getAllEntities()) {
+                entities.merge(litter(entity) ? "litter: " + entity.getName().getString() : entity.getType().toShortString(), 1, Integer::sum);
+            }
+            try {
+                return new Census(entities, ((List<?>) TICKERS.get(level)).size(),
+                        level.getBlockTicks().count() + level.getFluidTicks().count());
+            } catch (IllegalAccessException thrown) {
+                throw new GameTestAssertException("the rig: a level's ticking block entities cannot be counted: " + thrown);
+            }
+        }
+
+        static boolean litter(Entity entity) {
+            return entity instanceof ItemEntity || entity instanceof ExperienceOrb;
+        }
+
+        @Override
+        public String toString() {
+            return "entities " + entities + ", " + blockEntities + " ticking block entities, " + scheduled + " scheduled ticks";
+        }
+    }
+
+    /** Whether what is timed is the rig and nothing that was left lying about. */
+    static final class Watch {
+        private final ServerLevel level;
+        private @Nullable Census bare;
+
+        Watch(ServerLevel level) {
+            this.level = level;
+            sweep(level);
+        }
+
+        /** Takes away what lies on the ground, wherever in the level it is. */
+        static void sweep(ServerLevel level) {
+            List<Entity> litter = new ArrayList<>();
+            level.getAllEntities().forEach(entity -> {
+                if (Census.litter(entity)) {
+                    litter.add(entity);
+                }
+            });
+            if (!litter.isEmpty()) {
+                LOGGER.info("[bench-step] swept away: {}", Census.of(level));
+                litter.forEach(Entity::discard);
+            }
+        }
+
+        /** As a row's timing begins: nothing lies about, and every baseline has what the first one had. */
+        void look(String row, boolean baseline, List<String> wrong) {
+            Census now = Census.of(level);
+            if (now.entities().keySet().stream().anyMatch(kind -> kind.startsWith("litter"))) {
+                wrong.add(row + ": things lie about and are timed with the rest: " + now);
+            }
+            if (baseline && bare == null) {
+                bare = now;
+                LOGGER.info("[bench-step] what ticks without a mover: {}", now);
+            } else if (baseline && !now.equals(bare)) {
+                wrong.add(row + ": this baseline has " + now + ", the first one had " + bare);
+            }
         }
     }
 
@@ -394,6 +532,11 @@ public final class PipeBenchmark {
         long cpu() {
             return system == null ? -1 : Sun.cpu(system);
         }
+
+        /** How busy the whole computer was since the last call, 0 to 1; below 0 where that cannot be told. */
+        double load() {
+            return system == null ? -1 : Sun.load(system);
+        }
     }
 
     /** Kept apart so that a JVM without these classes fails here, inside a try, and nowhere else. */
@@ -413,9 +556,14 @@ public final class PipeBenchmark {
         static long cpu(Object system) {
             return ((com.sun.management.OperatingSystemMXBean) system).getProcessCpuTime();
         }
+
+        static double load(Object system) {
+            return ((com.sun.management.OperatingSystemMXBean) system).getCpuLoad();
+        }
     }
 
-    private static final class Samples {
+    /** The timed ticks of one row. */
+    static final class Samples {
         final long[] nanos;
         final long[] bytes;
         final long[] cpuNanos;
@@ -423,11 +571,34 @@ public final class PipeBenchmark {
         long drawn;
         long arrived;
         long arrivedWarmingUp;
+        /** How busy the whole computer was while these ticks ran, 0 to 1. */
+        double load = -1;
 
         Samples(int ticks) {
             nanos = new long[ticks];
             bytes = new long[ticks];
             cpuNanos = new long[ticks];
+        }
+
+        /** The ticks of several stretches as one row's. */
+        static Samples together(List<Samples> parts) {
+            Samples all = new Samples(parts.stream().mapToInt(part -> part.count).sum());
+            double busy = 0;
+            for (Samples part : parts) {
+                for (int index = 0; index < part.count; index++) {
+                    all.add(part.nanos[index], part.bytes[index], part.cpuNanos[index]);
+                }
+                busy += part.load * part.count;
+            }
+            all.load = all.count == 0 ? -1 : busy / all.count;
+            return all;
+        }
+
+        private void add(long nanos, long bytes, long cpuNanos) {
+            this.nanos[count] = nanos;
+            this.bytes[count] = bytes;
+            this.cpuNanos[count] = cpuNanos;
+            count++;
         }
 
         double mean(long[] values) {
@@ -456,8 +627,107 @@ public final class PipeBenchmark {
         }
     }
 
+    /**
+     * The window between two calls of a tick handler: everything the server did in that tick and
+     * nothing the handler does itself. The handler calls {@link #read} first of all, hands that to
+     * {@link #close}, does its own work, and calls {@link #open} last.
+     */
+    static final class Clock {
+        private final Counters counters = new Counters();
+        private boolean open;
+        private boolean timed;
+        private long start;
+        private long bytes;
+        private long cpu;
+
+        record Reading(long nanos, long bytes, long cpu) {
+        }
+
+        Reading read() {
+            long nanos = System.nanoTime();
+            long allocated = counters.allocated();
+            return new Reading(nanos, allocated, counters.cpu());
+        }
+
+        /** Ends the window that is open, writing it down if it was timed. False: none was open. */
+        boolean close(Reading now, Samples samples) {
+            if (!open) {
+                return false;
+            }
+            open = false;
+            if (timed) {
+                samples.add(now.nanos() - start, now.bytes() - bytes, now.cpu() - cpu);
+            }
+            return true;
+        }
+
+        /** The timing of these samples begins with the next window. */
+        void begin() {
+            counters.load();
+        }
+
+        /** These samples are complete. */
+        void end(Samples samples) {
+            samples.load = counters.load();
+        }
+
+        /** Whether the window closed last was a timed one. */
+        boolean timed() {
+            return timed;
+        }
+
+        /** A timed window waits until {@link #PERIOD_NANOS} after the last one began. */
+        void open(boolean timed) {
+            if (timed) {
+                pace();
+            }
+            this.timed = timed;
+            open = true;
+            bytes = counters.allocated();
+            cpu = counters.cpu();
+            start = System.nanoTime();
+        }
+
+        private void pace() {
+            long left = start + PERIOD_NANOS - System.nanoTime();
+            if (left > 0) {
+                try {
+                    Thread.sleep(left / 1_000_000, (int) (left % 1_000_000));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+
+        /** The columns every row has. */
+        String columns(Samples samples) {
+            String row = String.format(Locale.ROOT, "ticks=%d mean_us=%.1f median_us=%.1f p95_us=%.1f p99_us=%.1f max_us=%.1f"
+                            + " over_50ms=%d", samples.count, samples.mean(samples.nanos) / 1_000, samples.at(0.5) / 1_000.0,
+                    samples.at(0.95) / 1_000.0, samples.at(0.99) / 1_000.0, samples.at(1) / 1_000.0,
+                    samples.longerThan(LONG_TICK_NANOS));
+            row += counters.allocated() < 0 ? " alloc_kb=NOT_MEASURED"
+                    : String.format(Locale.ROOT, " alloc_kb=%.1f", samples.mean(samples.bytes) / 1_024);
+            row += counters.cpu() < 0 ? " cpu_all_us=NOT_MEASURED"
+                    : String.format(Locale.ROOT, " cpu_all_us=%.1f", samples.mean(samples.cpuNanos) / 1_000);
+            return row + (samples.load < 0 ? " computer_busy=NOT_MEASURED"
+                    : String.format(Locale.ROOT, " computer_busy=%.0f%%", samples.load * 100));
+        }
+    }
+
+    /** The rows of a run into the file of this JVM, beside the log. */
+    static void keep(String mover, List<String> rows) {
+        Path file = FMLPaths.GAMEDIR.get().resolve("bench").resolve("pipes-" + RUN_STAMP + ".txt");
+        try {
+            Files.createDirectories(file.getParent());
+            Files.write(file, rows, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            LOGGER.info("[bench] {}: {} rows in {}", mover, rows.size(), file);
+        } catch (IOException thrown) {
+            LOGGER.warn("[bench] the rows of {} are in the log only: {}", mover, thrown.toString());
+        }
+    }
+
     /** One mover's run: its steps in order, one server tick at a time. */
-    private static final class Run {
+    private static final class Run implements Timed {
         final GameTestHelper helper;
         final Hall hall;
         final Rig rig;
@@ -465,8 +735,8 @@ public final class PipeBenchmark {
         final List<Closed> closed = new ArrayList<>();
         final List<String> rows = new ArrayList<>();
         final List<String> wrong = new ArrayList<>();
-        final Counters counters = new Counters();
-        final Consumer<ServerTickEvent.Pre> listener = event -> tick();
+        final Clock clock = new Clock();
+        final Watch watch;
 
         int index;
         int calls;
@@ -474,12 +744,7 @@ public final class PipeBenchmark {
         boolean begun;
         boolean over;
 
-        boolean windowOpen;
-        boolean windowTimed;
         Step windowStep;
-        long windowStart;
-        long windowBytes;
-        long windowCpu;
 
         double stillMean = Double.NaN;
         double notifyingMean = Double.NaN;
@@ -492,9 +757,9 @@ public final class PipeBenchmark {
             this.helper = helper;
             this.hall = hall;
             this.rig = rig;
-            steps.add(new Step(BEFORE, null, Load.NONE, false, settled ? WARMUP : SETTLE, TICKS, null));
+            watch = new Watch(helper.getLevel());
+            steps.add(new Step(BEFORE, null, Load.NONE, false, settle(WARMUP), TICKS, null));
             steps.add(new Step(BEFORE, null, Load.NONE, true, WARMUP, TICKS, null));
-            settled = true;
             boolean first = true;
             for (Setting setting : rig.settings()) {
                 boolean build = first;
@@ -521,7 +786,23 @@ public final class PipeBenchmark {
             return setting.name().toLowerCase(Locale.ROOT);
         }
 
-        int length() {
+        @Override
+        public String mover() {
+            return rig.mover();
+        }
+
+        @Override
+        public boolean over() {
+            return over;
+        }
+
+        @Override
+        public List<String> wrong() {
+            return wrong;
+        }
+
+        @Override
+        public int length() {
             int length = 2;
             for (Step step : steps) {
                 length += step.warmup() + step.ticks();
@@ -529,15 +810,14 @@ public final class PipeBenchmark {
             return length;
         }
 
-        private void tick() {
+        @Override
+        public void tick() {
             if (over) {
                 return;
             }
-            long now = System.nanoTime();
-            long bytes = counters.allocated();
-            long cpu = counters.cpu();
+            Clock.Reading now = clock.read();
             try {
-                advance(now, bytes, cpu);
+                advance(now);
             } catch (Throwable thrown) {
                 // An exception out of a tick event takes the server down, and the rows with it.
                 LOGGER.error("[bench] {} stopped", rig.mover(), thrown);
@@ -546,21 +826,17 @@ public final class PipeBenchmark {
             }
         }
 
-        private void advance(long now, long bytes, long cpu) {
-            if (windowOpen) {
+        private void advance(Clock.Reading now) {
+            if (clock.close(now, samples)) {
                 Moved moved = hall.moved(windowStep.load());
-                if (windowTimed) {
-                    samples.nanos[samples.count] = now - windowStart;
-                    samples.bytes[samples.count] = bytes - windowBytes;
-                    samples.cpuNanos[samples.count] = cpu - windowCpu;
-                    samples.count++;
+                if (clock.timed()) {
                     samples.drawn += moved.drawn();
                     samples.arrived += moved.arrived();
                 } else {
                     samples.arrivedWarmingUp += moved.arrived();
                 }
-                windowOpen = false;
                 if (samples.count == windowStep.ticks()) {
+                    clock.end(samples);
                     close(windowStep);
                     index++;
                     calls = 0;
@@ -585,29 +861,15 @@ public final class PipeBenchmark {
             hall.restore(step.load());
             rig.feed();
             boolean timed = calls >= step.warmup();
-            calls++;
-            if (timed) {
-                pace();
+            if (calls == step.warmup()) {
+                watch.look(step.name() + " " + load(step), step.setting() == null, wrong);
+                clock.begin();
             }
+            calls++;
             windowStep = step;
-            windowTimed = timed;
-            windowOpen = true;
-            windowBytes = counters.allocated();
-            windowCpu = counters.cpu();
-            windowStart = System.nanoTime();
+            clock.open(timed);
             if (step.notifying()) {
                 hall.notifyAll(hall.stores);
-            }
-        }
-
-        private void pace() {
-            long left = windowStart + PERIOD_NANOS - System.nanoTime();
-            if (left > 0) {
-                try {
-                    Thread.sleep(left / 1_000_000, (int) (left % 1_000_000));
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                }
             }
         }
 
@@ -677,16 +939,8 @@ public final class PipeBenchmark {
         private String row(Step step, Samples samples, String rate, double nominal) {
             double mean = samples.mean(samples.nanos) / 1_000;
             boolean mover = step.setting() != null;
-            StringBuilder row = new StringBuilder(String.format(Locale.ROOT,
-                    "[bench] mover=%s step=%s load=%s ticks=%d mean_us=%.1f median_us=%.1f p95_us=%.1f p99_us=%.1f max_us=%.1f"
-                            + " over_50ms=%d",
-                    rig.mover(), step.name(), load(step), samples.count, mean, samples.at(0.5) / 1_000.0,
-                    samples.at(0.95) / 1_000.0, samples.at(0.99) / 1_000.0, samples.at(1) / 1_000.0,
-                    samples.longerThan(LONG_TICK_NANOS)));
-            row.append(counters.allocated() < 0 ? " alloc_kb=NOT_MEASURED"
-                    : String.format(Locale.ROOT, " alloc_kb=%.1f", samples.mean(samples.bytes) / 1_024));
-            row.append(counters.cpu() < 0 ? " cpu_all_us=NOT_MEASURED"
-                    : String.format(Locale.ROOT, " cpu_all_us=%.1f", samples.mean(samples.cpuNanos) / 1_000));
+            StringBuilder row = new StringBuilder(String.format(Locale.ROOT, "[bench] mover=%s step=%s load=%s ",
+                    rig.mover(), step.name(), load(step))).append(clock.columns(samples));
             double opening = step.notifying() ? notifyingMean : stillMean;
             double closing = step.notifying() ? notifyingAfter : stillAfter;
             if (!mover) {
@@ -720,6 +974,7 @@ public final class PipeBenchmark {
             if (rigStands) {
                 rigStands = false;
                 rig.remove(hall);
+                Watch.sweep(helper.getLevel());
             }
         }
 
@@ -735,16 +990,10 @@ public final class PipeBenchmark {
             write();
         }
 
-        void report() {
+        @Override
+        public void report() {
             write();
-            Path file = FMLPaths.GAMEDIR.get().resolve("bench").resolve("pipes-" + RUN_STAMP + ".txt");
-            try {
-                Files.createDirectories(file.getParent());
-                Files.write(file, rows, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-                LOGGER.info("[bench] {}: {} rows in {}", rig.mover(), rows.size(), file);
-            } catch (IOException thrown) {
-                LOGGER.warn("[bench] the rows of {} are in the log only: {}", rig.mover(), thrown.toString());
-            }
+            keep(rig.mover(), rows);
         }
     }
 
@@ -913,9 +1162,9 @@ public final class PipeBenchmark {
      * upgrade and the spread through the pipe's (in the game, its window).
      */
     static final class Pipez implements Rig {
-        private static final String PIPE = "de.maxhenkel.pipez.blocks.PipeBlock";
-        private static final String UPGRADES = "de.maxhenkel.pipez.blocks.tileentity.UpgradeTileEntity";
-        private static final String ITEM_TYPE = "de.maxhenkel.pipez.blocks.tileentity.types.ItemPipeType";
+        static final String PIPE = "de.maxhenkel.pipez.blocks.PipeBlock";
+        static final String UPGRADES = "de.maxhenkel.pipez.blocks.tileentity.UpgradeTileEntity";
+        static final String ITEM_TYPE = "de.maxhenkel.pipez.blocks.tileentity.types.ItemPipeType";
         private static final String SPREAD = UPGRADES + "$Distribution";
         /** From the first wall's line round the end of the hall to the second's, clear of every barrel. */
         private static final List<BlockPos> JOIN = List.of(new BlockPos(2, 2, 2), new BlockPos(1, 2, 2),
@@ -953,11 +1202,7 @@ public final class PipeBenchmark {
                     throw new GameTestAssertException("the rig: no pipe at " + spot + ", there is " + helper.getBlockState(spot));
                 }
             }
-            try {
-                itemType = CompatTests.foreign(ITEM_TYPE).getField("INSTANCE").get(null);
-            } catch (ReflectiveOperationException thrown) {
-                throw new GameTestAssertException("no " + ITEM_TYPE + ".INSTANCE: another version of the mod?");
-            }
+            itemType = itemType();
             int connected = 0;
             for (Store store : hall.stores) {
                 BlockPos at = helper.absolutePos(store.mover());
@@ -982,17 +1227,30 @@ public final class PipeBenchmark {
         public void set(Hall hall, Setting setting) {
             ItemStack upgrade = setting == Setting.BARE ? ItemStack.EMPTY
                     : new ItemStack(CompatTests.item("pipez:ultimate_upgrade"));
-            Object spread = spread(setting == Setting.BARE ? "ROUND_ROBIN" : "NEAREST");
             for (Store store : hall.sources) {
                 BlockEntity pipe = hall.helper.getBlockEntity(store.mover());
+                // The spread is left alone: a pipe sends to the nearest, and one without an upgrade can do nothing else.
                 CompatTests.call(UPGRADES, pipe, "setUpgradeItem", store.toStore(), upgrade.copy());
-                CompatTests.call(UPGRADES, pipe, "setDistribution", store.toStore(), itemType, spread);
+            }
+        }
+
+        static Object itemType() {
+            try {
+                return CompatTests.foreign(ITEM_TYPE).getField("INSTANCE").get(null);
+            } catch (ReflectiveOperationException thrown) {
+                throw new GameTestAssertException("no " + ITEM_TYPE + ".INSTANCE: another version of the mod?");
             }
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
-        private static Object spread(String name) {
+        static Object spread(String name) {
             return Enum.valueOf((Class) CompatTests.foreign(SPREAD), name);
+        }
+
+        /** Where a pulling side sends to, in the mod's own word. */
+        static String spreadAt(BlockEntity pipe, Direction side, Object itemType) {
+            return String.valueOf(CompatTests.call(UPGRADES, pipe, "getDistribution", side, itemType))
+                    .toLowerCase(Locale.ROOT).replace('_', ' ');
         }
 
         private int read(String what) {
@@ -1003,8 +1261,10 @@ public final class PipeBenchmark {
 
         @Override
         public String rate(Setting setting) {
+            Store store = hall.sources.getFirst();
             return read("getRate") + " a pull, a pull every " + read("getSpeed") + " ticks, "
-                    + (setting == Setting.BARE ? "round robin, no upgrade (as placed)" : "nearest first, Ultimate Upgrade");
+                    + spreadAt(hall.helper.getBlockEntity(store.mover()), store.toStore(), itemType)
+                    + (setting == Setting.BARE ? ", no upgrade (as placed)" : ", Ultimate Upgrade");
         }
 
         @Override
@@ -1027,16 +1287,15 @@ public final class PipeBenchmark {
      */
     static final class LogisticsNetwork implements Rig {
         private static final String BASE = "me.almana.logisticsnetworks.";
-        private static final String NODE = BASE + "entity.LogisticsNodeEntity";
+        static final String NODE = BASE + "entity.LogisticsNodeEntity";
         private static final String REGISTRY = BASE + "data.NetworkRegistry";
         private static final String NETWORK = BASE + "data.LogisticsNetwork";
-        private static final String CHANNEL = BASE + "data.ChannelData";
-        private static final String UPGRADES = BASE + "upgrade.NodeUpgradeData";
+        static final String CHANNEL = BASE + "data.ChannelData";
+        static final String UPGRADES = BASE + "upgrade.NodeUpgradeData";
         /** Warm-up ticks after which a rig that has moved nothing has its sources and receivers the wrong way round. */
         private static final int LOOK_AT = 60;
         private final List<Entity> nodes = new ArrayList<>();
         private @Nullable Hall hall;
-        private @Nullable Object registry;
         private @Nullable UUID network;
         private @Nullable Setting standing;
         /** Which of the mod's two modes takes OUT of the block a node is on; found by looking, not assumed. */
@@ -1058,31 +1317,59 @@ public final class PipeBenchmark {
             this.hall = hall;
             GameTestHelper helper = hall.helper;
             ServerLevel level = helper.getLevel();
-            Item nodeItem = CompatTests.item("logisticsnetworks:logistics_node");
-            Class<?> nodeType = CompatTests.foreign(NODE);
             CompatTests.aProfileCacheAsOnARealServer(level.getServer());
             ServerPlayer player = CompatTests.aPlayerWhoCanBeToldThings(helper);
             for (Store store : hall.stores) {
-                CompatTests.click(helper, player, new ItemStack(nodeItem), store.at(), store.toStore().getOpposite(), true);
-                BlockPos at = helper.absolutePos(store.at());
-                List<Entity> here = level.getEntities((Entity) null, new AABB(at).inflate(0.5),
-                        entity -> nodeType.isInstance(entity) && at.equals(CompatTests.call(NODE, entity, "getAttachedPos")));
-                if (here.size() != 1) {
-                    throw new GameTestAssertException("the rig: " + here.size() + " nodes on the barrel at " + store.at()
-                            + " after a crouching click with the node item");
-                }
-                nodes.add(here.getFirst());
+                nodes.add(node(helper, player, store.at(), store.toStore().getOpposite()));
             }
-            registry = CompatTests.call(REGISTRY, null, "get", level);
-            Object made = CompatTests.call(REGISTRY, registry, "createNetwork", "bench", player.getUUID());
-            network = (UUID) CompatTests.call(NETWORK, made, "getId");
+            network = join(level, player.getUUID(), nodes);
+            LOGGER.info("[bench] rig logisticsnetworks: {} nodes on one network", nodes.size());
+        }
+
+        /** A node on that block, put there by the player's crouching click on one of its faces. */
+        static Entity node(GameTestHelper helper, ServerPlayer player, BlockPos on, Direction face) {
+            Class<?> nodeType = CompatTests.foreign(NODE);
+            CompatTests.click(helper, player, new ItemStack(CompatTests.item("logisticsnetworks:logistics_node")), on, face, true);
+            BlockPos at = helper.absolutePos(on);
+            List<Entity> here = helper.getLevel().getEntities((Entity) null, new AABB(at).inflate(0.5),
+                    entity -> nodeType.isInstance(entity) && at.equals(CompatTests.call(NODE, entity, "getAttachedPos")));
+            if (here.size() != 1) {
+                throw new GameTestAssertException("the rig: " + here.size() + " nodes on the block at " + on
+                        + " after a crouching click with the node item");
+            }
+            return here.getFirst();
+        }
+
+        /** A new network with all of those nodes on it. */
+        static UUID join(ServerLevel level, UUID owner, List<Entity> nodes) {
+            Object registry = registry(level);
+            Object made = CompatTests.call(REGISTRY, registry, "createNetwork", "bench", owner);
+            UUID network = (UUID) CompatTests.call(NETWORK, made, "getId");
             for (Entity node : nodes) {
                 CompatTests.call(NODE, node, "setNetworkId", network);
                 CompatTests.call(NODE, node, "setNetworkName", CompatTests.call(NETWORK, made, "getName"));
                 CompatTests.call(NODE, node, "setNetworkColor", CompatTests.call(NETWORK, made, "getColor"));
                 CompatTests.call(REGISTRY, registry, "addNodeToNetwork", network, node.getUUID());
             }
-            LOGGER.info("[bench] rig logisticsnetworks: {} nodes on one network", nodes.size());
+            return network;
+        }
+
+        private static Object registry(ServerLevel level) {
+            return CompatTests.call(REGISTRY, null, "get", level);
+        }
+
+        /** The channels of its nodes were set to something else: what the mod's window says after a change. */
+        static void changed(ServerLevel level, UUID network) {
+            CompatTests.call(REGISTRY, registry(level), "invalidateNetwork", network);
+        }
+
+        static void takeDown(ServerLevel level, @Nullable UUID network, List<Entity> nodes) {
+            for (Entity node : nodes) {
+                node.discard();
+            }
+            if (network != null) {
+                CompatTests.call(REGISTRY, registry(level), "deleteNetwork", network);
+            }
         }
 
         @Override
@@ -1116,11 +1403,11 @@ public final class PipeBenchmark {
                 CompatTests.call(CHANNEL, channel, "setTickDelay", delay);
                 CompatTests.call(CHANNEL, channel, "setDistributionMode", spread);
             }
-            CompatTests.call(REGISTRY, registry, "invalidateNetwork", network);
+            changed(hall.helper.getLevel(), network);
         }
 
         @SuppressWarnings({"unchecked", "rawtypes"})
-        private static Object constant(String type, String name) {
+        static Object constant(String type, String name) {
             return Enum.valueOf((Class) CompatTests.foreign(BASE + type), name);
         }
 
@@ -1164,12 +1451,7 @@ public final class PipeBenchmark {
 
         @Override
         public void remove(Hall hall) {
-            for (Entity node : nodes) {
-                node.discard();
-            }
-            if (registry != null && network != null) {
-                CompatTests.call(REGISTRY, registry, "deleteNetwork", network);
-            }
+            takeDown(hall.helper.getLevel(), network, nodes);
         }
     }
 }
