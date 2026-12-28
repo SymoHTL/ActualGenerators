@@ -18,10 +18,22 @@
     {
       "faces": {
         "down": {
-          "texture": "#pad"
+          "texture": "#pad",
+          "uv": [
+            2.0,
+            0.0,
+            14.0,
+            2.0
+          ]
         },
         "east": {
-          "texture": "#pad"
+          "texture": "#pad",
+          "uv": [
+            0.0,
+            2.0,
+            2.0,
+            14.0
+          ]
         },
         "north": {
           "texture": "#pad"
@@ -30,10 +42,22 @@
           "texture": "#pad"
         },
         "up": {
-          "texture": "#pad"
+          "texture": "#pad",
+          "uv": [
+            2.0,
+            0.0,
+            14.0,
+            2.0
+          ]
         },
         "west": {
-          "texture": "#pad"
+          "texture": "#pad",
+          "uv": [
+            0.0,
+            2.0,
+            2.0,
+            14.0
+          ]
         }
       },
       "from": [

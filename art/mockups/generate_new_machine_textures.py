@@ -1,6 +1,6 @@
 """Mockup textures for the Growth Chamber, the Drilling Rig and the Particle Collider: their walls loose, formed, as the plate that runs on into the next
-block and with details, the three controllers' fronts, and the Scintillator Crystal. The
-Darmstadtium Ingot is generate_ore_textures.py's, with every other ingot. Run from the repo root:
+block and with details, and the three controllers' fronts. The Darmstadtium Ingot is
+generate_ore_textures.py's, with every other ingot, the Scintillator Crystal generate_holo_icons.py's. Run from the repo root:
 
     python art/mockups/generate_new_machine_textures.py             the textures, after check(), and a sheet to read
     python art/mockups/generate_new_machine_textures.py --selftest  check() seen failing on broken textures
@@ -30,17 +30,16 @@ from pathlib import Path
 
 from PIL import Image
 
-from generate_ebf_textures import check_item_alpha, check_on_ramps, check_opaque, check_size
+from generate_ebf_textures import check_on_ramps, check_opaque, check_size
 from generate_new_machine_candidates import (BLUE, KEY, RAMPS, autoclave_front, collider_front, cryostat, detector, drill_front,
                                              drill_pipe, flanged, lid, red_lattice)
 from generate_blast_furnace_textures import STEEL
-from generate_item_mockups import CASING, COPPER, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID, Canvas
+from generate_item_mockups import CASING, COPPER, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID
 from generate_ore_textures import palette
 from generate_refinery_reactor_candidates import GLASS
 
 ROOT = Path(__file__).resolve().parents[2]
 BLOCKS = ROOT / "src/main/resources/assets/actualgenerators/textures/block"
-ITEMS = ROOT / "src/main/resources/assets/actualgenerators/textures/item"
 SHEET = ROOT / "art/mockups/candidates/new_machine_textures.png"
 SIZE = 16
 CLEAR = (0, 0, 0, 0)
@@ -376,36 +375,6 @@ def on_wall(drawn, wall, lit):
     return out
 
 
-# ---------------------------------------------------------------- the crystal
-
-def scintillator():
-    """A square bar of lead tungstate standing aslant, clear as glass, a spark of what went through it."""
-    c = Canvas()
-    rows = (
-        "................",
-        "..........bb....",
-        ".........bNNb...",
-        "........bNOOMb..",
-        ".......bNOONMb..",
-        "......bNOONMLb..",
-        ".....bNOJNMLb...",
-        "....bNOJJILb....",
-        "...bNOONJLb.....",
-        "..bNOONMLb......",
-        "..bOONMLb.......",
-        "..bMNMLb........",
-        "...bLLb.........",
-        "....bb..........",
-        "................",
-        "................",
-    )
-    for y, row in enumerate(rows):
-        assert len(row) == SIZE, f"row {y} of the crystal is {len(row)} wide"
-        for x, char in enumerate(row):
-            if char != ".":
-                c.dot(x, y, FLUX[0] if char == "b" else KEY[char])
-    return rgba(c.img)
-
 
 # ---------------------------------------------------------------- the list, and its checks
 
@@ -466,7 +435,6 @@ def everything():
                                        ("particle_collider", collider_front(), extreme, extreme_formed)):
         block(f"{name}_front", on_wall(rgba(drawn), loose, False), FRONT)
         block(f"{name}_front_formed", on_wall(rgba(drawn), formed, True), FRONT)
-    out["scintillator_crystal"] = (ITEMS, scintillator(), (FLUX, GOLD))
     return out
 
 
@@ -558,15 +526,13 @@ def check_tube(textures):
 def check(textures=None, colours=None):
     textures = textures or everything()
     colours = colours or palette()
-    for name, (directory, image, ramps) in textures.items():
+    for name, (_, image, ramps) in textures.items():
         check_size(name, image)
         check_on_ramps(name, image, ramps)
         for ramp in ramps:
             missing = [colour for colour in ramp if colour not in colours]
             assert not missing, f"{name}: a ramp with {missing[0]} is not in art/palette.gpl"
-        if directory == ITEMS:
-            check_item_alpha(name, image)
-        elif not name.startswith(HOLED):
+        if not name.startswith(HOLED):
             check_opaque(name, image)
     for name in ("derrick_frame", "derrick_frame_formed"):
         image = textures[name][1]
@@ -641,7 +607,6 @@ def selftest():
         ("the beam a pixel off in the straight", broken("beam_tube_formed", spot(8, 6, GLASS[1])), "not its own mirror image"),
         ("the bend's beam a pixel out at its end", broken("beam_tube_bend", spot(0, 6, GLASS[1])), "left end is not the straight's"),
         ("a front over the wall's rim", broken("drilling_rig_front_formed", spot(1, 1, STEEL[4])), "rim is not extreme_temperature_casing_formed's"),
-        ("the crystal at half alpha", broken("scintillator_crystal", spot(8, 6, FLUX[3] + (128,))), "half-clear"),
         ("the drum's lid with a bolt on its edge", broken("pressure_casing_top_panel", spot(0, 8, STEEL[4])), "does not run on into the next lid"),
         ("the magnet's lid without its strap", broken("beam_magnet_top_formed", lambda image: rgba(lid(BLUE))), "has no strap"),
         ("the strapped lid with another middle", broken("beam_magnet_top_formed", spot(8, 8, SILVER[4])), "is not its plate"),

@@ -235,7 +235,7 @@ public class GearMenu extends HeldItemMenu {
             case FLIGHT -> Icons.WING;
             case SERVO -> Icons.FASTER;
             case DAMPER -> Icons.SPRING;
-            case BOOSTER -> Icons.BOLT;
+            case BOOSTER -> Icons.ROCKET;
             case MAGNET -> Icons.MAGNET;
             case WIDE_FIELD -> Icons.AREA;
             case INDUCTION -> Icons.SMELT;

@@ -23,10 +23,12 @@ public class ModItemModelProvider extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
-        // Held as the game holds its tools. The Hammer stands upright in its picture and stays as it is.
+        // Held as the game holds its tools, their handle in the picture's lower left. The Thermal Probe is a device that stands
+        // upright in its picture, held like a clock. Gate: check() of art/mockups/generate_holo_icons.py.
         handheldItem(ModItems.WRENCH.get());
         handheldItem(ModItems.LINKING_TOOL.get());
-        handheldItem(ModItems.THERMAL_PROBE.get());
+        handheldItem(ModItems.HAMMER.get());
+        basicItem(ModItems.THERMAL_PROBE.get());
         basicItem(ModItems.ENERGY_UPGRADE.get());
         basicItem(ModItems.SPEED_UPGRADE.get());
         basicItem(ModItems.OVERCLOCK_UPGRADE.get());
@@ -48,7 +50,6 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.SCINTILLATOR_CRYSTAL.get());
         basicItem(ModItems.DARMSTADTIUM_INGOT.get());
         basicItem(ModItems.MAGNET.get());
-        basicItem(ModItems.HAMMER.get());
         basicItem(ModItems.IRON_DUST.get());
         basicItem(ModItems.COPPER_DUST.get());
         basicItem(ModItems.GOLD_DUST.get());
@@ -64,6 +65,10 @@ public class ModItemModelProvider extends ItemModelProvider {
         var crystals = ModItems.fluxCrystals();
         for (int place = 0; place < crystals.size(); place++) {
             String crystal = crystals.get(place).getId().getPath();
+            // In a folder of their own: a model beside the items' is taken for an item by the
+            // guide's checks (checkTheGuideNamesEveryItem, checkTheGuidePagesParse). One picture
+            // a crystal, the clip with a shard in that crystal's colors (generate_holo_icons.py,
+            // coupler), and not the crystal's own item texture under the clip.
             ItemModelBuilder holding = withExistingParent("item/flux_coupler/holding_" + crystal, mcLoc("item/generated"))
                     .texture("layer0", modLoc("item/flux_coupler/holding_" + crystal));
             coupler.override().predicate(FluxCouplerItem.SHOWN_CRYSTAL, place + 1).model(holding).end();
