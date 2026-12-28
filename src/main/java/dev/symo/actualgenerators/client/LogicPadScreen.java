@@ -621,7 +621,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     private void stepper(GuiGraphics graphics, MachineLayout.Box box, Icons.Icon sign, int mouseX, int mouseY) {
         Chrome.box(graphics, leftPos, topPos, box, WindowColours.Look.plain(Chrome.STEPPER), mouseX, mouseY);
-        glyph(graphics, sign, box.x() + (box.width() - sign.width()) / 2, box.y() + (box.height() - sign.height()) / 2, WindowColours.TEXT);
+        glyph(graphics, sign, sign.in(box), WindowColours.TEXT);
     }
 
     /** The glass of the slot's Filter and what it holds; it lights under the mouse while a click opens the Filter. */

@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.processing.CrudeBlastFurnaceBlockEntity;
@@ -74,6 +75,9 @@ public final class RecipePageTests {
                 for (MultiblockPlan size : plant.sizes()) {
                     pages++;
                     walk.recipe(what, RecipePage.of(chemical, size), RecipePage.TALL, MultiblockPlan.choice(chemical));
+                    if (chemical.vein() != null) {
+                        walk.dimensions(what, RecipePage.of(chemical, size), chemical.vein().dimensions().size());
+                    }
                 }
             } else if (holder.value() instanceof BlastSmeltingRecipe blast) {
                 for (MultiblockPlan size : electric.sizes()) {
@@ -363,6 +367,11 @@ public final class RecipePageTests {
         CalculatorPage page = calculator.page();
         String before = written(page);
         for (CalculatorPage.Button button : page.buttons()) {
+            if ((button.line() == null) == (button.picture() == null)) {
+                walk.wrong("bare button", what + ": " + button.box().name() + " wears no word and no picture, or both");
+            } else if (button.picture() != null) {
+                walk.sign(what, button.box(), button.picture());
+            }
             if (CalculatorPage.hints(calculator, button).isEmpty()) {
                 walk.wrong("unsaid button", what + ": the mouse on " + button.box().name() + " is told nothing");
             }
@@ -423,6 +432,29 @@ public final class RecipePageTests {
             amounts(what, page, choice.streams().stream().map(MultiblockPlan.Stream::amount).toList());
             if (page.strip() == null) {
                 wrong("strip", what + ": a multiblock's page has no strip");
+                return;
+            }
+            for (RecipePage.Step step : page.strip().steps()) {
+                sign(what, step.box(), step.picture());
+            }
+        }
+
+        /** Where a vein lies is said with its word, as in "Dimension: Nether", of one or of several. */
+        void dimensions(String what, RecipePage page, int count) {
+            String word = count == 1 ? "Dimension: " : "Dimensions: ";
+            String said = String.join("|", page.lines().stream().map(line -> line.fit(text -> 0).getString()).toList());
+            if (!said.contains(word) || page.tool() == null || !page.tool().need().getString().startsWith(word)
+                    || page.tool().need().getString().split(",").length != count) {
+                wrong("dimension", what + ": the page of a vein in " + count + " dimensions says \"" + said + "\" and the mouse on its pipe \""
+                        + (page.tool() == null ? "" : page.tool().need().getString()) + '"');
+            }
+        }
+
+        /** A sign on a key stands in its middle, by its pixels. */
+        void sign(String what, MachineLayout.Box key, Icons.Icon picture) {
+            String off = MachineFrameworkTests.offCentre(key, picture);
+            if (off != null) {
+                wrong("a sign off the middle", what + ": " + off);
             }
         }
 

@@ -68,11 +68,9 @@ public final class PageDrawing {
             RecipePage.Strip strip = page.strip();
             MachineLayout.Box line = strip.divider();
             graphics.fill(line.x(), line.y(), line.x() + line.width(), line.y() + line.height(), WindowColours.PANEL_LINE);
-            if (strip.down()) {
-                button(graphics, strip.minus(), Chrome.STEPPER, mouseX, mouseY);
-            }
-            if (strip.up()) {
-                button(graphics, strip.plus(), Chrome.STEPPER, mouseX, mouseY);
+            for (RecipePage.Step step : strip.steps()) {
+                button(graphics, step.box(), Chrome.STEPPER, mouseX, mouseY);
+                Chrome.icon(graphics, 0, 0, step.box(), step.picture(), Chrome.STEPPER);
             }
         }
         for (PadWindowText.Line line : page.text()) {
@@ -93,12 +91,14 @@ public final class PageDrawing {
 
     /** Which way a click here steps the page's box: one up, one down, or nought for no button. */
     public static int stripStep(RecipePage page, double mouseX, double mouseY) {
-        RecipePage.Strip strip = page.strip();
-        if (strip == null) {
-            return 0;
+        if (page.strip() != null) {
+            for (RecipePage.Step step : page.strip().steps()) {
+                if (Chrome.isOver(mouseX, mouseY, 0, 0, step.box())) {
+                    return step.by();
+                }
+            }
         }
-        return strip.down() && Chrome.isOver(mouseX, mouseY, 0, 0, strip.minus()) ? -1
-                : strip.up() && Chrome.isOver(mouseX, mouseY, 0, 0, strip.plus()) ? 1 : 0;
+        return 0;
     }
 
     // ------------------------------------------------------------------ the calculator
@@ -114,7 +114,10 @@ public final class PageDrawing {
             int fill = button.act() == Act.TAB ? button.lit() ? Chrome.ACCENT : Chrome.OFF
                     : button.act() == Act.RATE ? Chrome.ON : Chrome.STEPPER;
             button(graphics, button.box(), fill, mouseX, mouseY);
-            Chrome.drawLine(graphics, font, 0, 0, button.line());
+            Chrome.icon(graphics, 0, 0, button.box(), button.picture(), fill);
+            if (button.line() != null) {
+                Chrome.drawLine(graphics, font, 0, 0, button.line());
+            }
         }
         for (CalculatorPage.Icon icon : page.icons()) {
             graphics.renderItem(icon.stack(), icon.box().x(), icon.box().y());

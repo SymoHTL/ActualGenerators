@@ -667,7 +667,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.growing", "Growing");
         add("jei.actualgenerators.drilling", "Drilling");
         add("jei.actualgenerators.colliding", "Colliding");
-        add("jei.actualgenerators.under", "Under: %s");
+        add("jei.actualgenerators.vein.dimension", "Dimension: %s");
+        add("jei.actualgenerators.vein.dimensions", "Dimensions: %s");
         add("jei.actualgenerators.dimension.minecraft.overworld", "Overworld");
         add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");
         add("jei.actualgenerators.dimension.minecraft.the_end", "End");
