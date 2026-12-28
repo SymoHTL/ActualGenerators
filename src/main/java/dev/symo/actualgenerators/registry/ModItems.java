@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.item.HammerItem;
 import dev.symo.actualgenerators.item.ItemEnergyStorage;
 import dev.symo.actualgenerators.item.LinkUpgradeItem;
 import dev.symo.actualgenerators.item.LinkingToolItem;
+import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.item.ThermalProbeItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
@@ -82,6 +83,9 @@ public final class ModItems {
     /** Reads the heat pocket under the chunk the player stands in, before a tap is built. */
     public static final DeferredItem<ThermalProbeItem> THERMAL_PROBE =
             ITEMS.registerItem("thermal_probe", properties -> new ThermalProbeItem(properties.stacksTo(1)));
+
+    /** One map for each ore a Drilling Rig brings up: which one is on the stack ({@link OreMapItem}). */
+    public static final DeferredItem<OreMapItem> ORE_MAP = ITEMS.registerItem("ore_map", OreMapItem::new);
 
     /**
      * Crushed metal, one step short of an ingot.

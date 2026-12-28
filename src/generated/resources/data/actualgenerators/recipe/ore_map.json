@@ -1,0 +1,6 @@
+{
+  "type": "actualgenerators:ore_map",
+  "base": {
+    "item": "minecraft:map"
+  }
+}

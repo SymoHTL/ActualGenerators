@@ -17,8 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Refinery's and the Chemical Reactor's window (design section 6), and the Growth Chamber's and
- * the Drilling Rig's; the Particle Collider's is this one with a gauge ({@link ParticleColliderMenu}).
+ * The Refinery's and the Chemical Reactor's window (design section 6), and the Growth Chamber's; the
+ * Particle Collider's is this one with a gauge ({@link ParticleColliderMenu}), the Drilling Rig's
+ * this one with its Ore Maps ({@link DrillingRigMenu}).
  * It is the Electric Blast Furnace's without the heat
  * line. The lot, the box, and what the running lot makes or what the machine has to say in its
  * place ({@link ChemicalPlantBlockEntity.Note}); the arrow,
@@ -94,6 +95,11 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         return ChemicalPlantBlockEntity.Note.byOrdinal(data.get(DATA_NOTE));
     }
 
+    /** {@link #note} in words. */
+    protected final Component noteLine() {
+        return note().line(data.get(DATA_NOTE_FIRST), data.get(DATA_NOTE_SECOND));
+    }
+
     /** What the running lot makes, by name; null between lots. */
     public @Nullable Component making() {
         int number = wide(DATA_MAKING) - 1;
@@ -153,7 +159,7 @@ public class ChemicalPlantMenu extends MultiblockControllerMenu<ChemicalPlantBlo
         Component making = making();
         ChemicalPlantBlockEntity.Note note = note();
         if (note != ChemicalPlantBlockEntity.Note.NONE) {
-            lines.add(note.line(data.get(DATA_NOTE_FIRST), data.get(DATA_NOTE_SECOND)));
+            lines.add(noteLine());
         } else if (making != null) {
             lines.add(Component.translatable("gui.actualgenerators.chemical.making", making));
         }

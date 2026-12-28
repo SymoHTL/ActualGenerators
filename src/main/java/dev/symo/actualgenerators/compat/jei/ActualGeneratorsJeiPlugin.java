@@ -4,9 +4,11 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.recipe.Calculator;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
+import dev.symo.actualgenerators.recipe.OreMapRecipe;
 import dev.symo.actualgenerators.recipe.RecipePage;
 import dev.symo.actualgenerators.recipe.Worth;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
@@ -18,6 +20,8 @@ import mezz.jei.api.gui.builder.IClickableIngredientFactory;
 import mezz.jei.api.gui.handlers.IGuiClickableArea;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.helpers.IGuiHelper;
+import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
+import mezz.jei.api.ingredients.subtypes.UidContext;
 import mezz.jei.api.recipe.IFocusFactory;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
@@ -25,6 +29,7 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
+import mezz.jei.api.registration.ISubtypeRegistration;
 import mezz.jei.api.runtime.IClickableIngredient;
 import mezz.jei.api.runtime.IRecipesGui;
 import net.minecraft.client.Minecraft;
@@ -42,6 +47,7 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.block.Block;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.List;
@@ -80,6 +86,22 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                 named(helper, WorthCategory.COMBUSTOR, ModBlocks.ENCHANTMENT_COMBUSTOR.get()),
                 named(helper, WorthCategory.BRINE, ModBlocks.GEOTHERMAL_TAP.get()),
                 new CalculatorCategory(helper));
+    }
+
+    /** Every ore's map is an item of its own in the list, told apart by the ore on it. */
+    @Override
+    public void registerItemSubtypes(ISubtypeRegistration registration) {
+        registration.registerSubtypeInterpreter(ModItems.ORE_MAP.get(), new ISubtypeInterpreter<ItemStack>() {
+            @Override
+            public @Nullable Object getSubtypeData(ItemStack map, UidContext context) {
+                return map.get(ModDataComponents.ORE.get());
+            }
+
+            @Override
+            public String getLegacyStringSubtypeInfo(ItemStack map, UidContext context) {
+                return String.valueOf(map.get(ModDataComponents.ORE.get()));
+            }
+        });
     }
 
     /** A machine's page called what the machine is. */
@@ -219,6 +241,7 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
         registration.addRecipes(WorthCategory.COMBUSTOR, Worth.combustor(level.registryAccess()));
         registration.addRecipes(CalculatorCategory.TYPE, calculators.all());
         registration.addRecipes(RecipeTypes.CRAFTING, racksWithCrystals());
+        registration.addRecipes(RecipeTypes.CRAFTING, OreMapRecipe.crafts(level.getRecipeManager()));
 
         // The items whose point is not obvious from a recipe.
         for (var crystal : ModItems.fluxCrystals()) {

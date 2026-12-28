@@ -31,6 +31,7 @@ public class ModItemModelProvider extends ItemModelProvider {
         handheldItem(ModItems.LINKING_TOOL.get());
         handheldItem(ModItems.HAMMER.get());
         basicItem(ModItems.THERMAL_PROBE.get());
+        basicItem(ModItems.ORE_MAP.get());
         basicItem(ModItems.ENERGY_UPGRADE.get());
         basicItem(ModItems.SPEED_UPGRADE.get());
         basicItem(ModItems.OVERCLOCK_UPGRADE.get());

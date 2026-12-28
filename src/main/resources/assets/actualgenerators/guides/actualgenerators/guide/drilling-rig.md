@@ -8,6 +8,7 @@ item_ids:
   - actualgenerators:derrick_frame
   - actualgenerators:drill_pipe
   - actualgenerators:drilling_mud_bucket
+  - actualgenerators:ore_map
 ---
 
 # Drilling Rig
@@ -53,12 +54,31 @@ counts is the chunk under the pipe.
 - **Nether**: quartz and gold.
 - **The End** has nothing to drill.
 
-Each operation takes 50 mB of **Drilling Mud**, 5 seconds and 500,000 FE, and brings up one raw
+Each operation takes 250 mB of **Drilling Mud**, 20 seconds and 2,000,000 FE, and brings up one raw
 ore, or four redstone or lapis. A [Chemical Reactor](refinery-and-reactor.md) makes a bucket of mud out
-of a Clay Ball and a bucket of water.
+of a Clay Ball and a bucket of water, and the smallest one keeps the largest rig going until that
+has upgrades. A rig full of upgrades takes more in one go than a plain Fluid Input Hatch holds: give
+it a better one, or several.
 
 Rigs over the same chunk share what one of them would bring up, and what it costs: two are no
 faster than one there. Build the second one a chunk further on.
+
+## Ore Maps
+
+An empty map and a piece of an ore on a crafting grid, in any order, make an **Ore Map** of that ore.
+There is one for everything a rig brings up: Raw Iron, Coal, Redstone and so on, the piece and not
+the ore block.
+
+A rig that stands has three slots for them in its window. Each map counts its ore's share once more,
+so one doubles it against the others, two of the same ore make it three times as much and three four
+times. The rarest ore of a chunk, 10 in a hundred, comes up 18 times in a hundred with one map and 31
+with three. Three different maps work side by side.
+
+- A map is not used up, and only a hand puts it in or takes it out.
+- It finds more of what the chunk has and nothing else. A map of an ore that is not under this chunk
+  is ringed red, says so, and does nothing.
+- The window shows the chunk's ores with the share each has now. A map changed in the middle of an
+  operation counts from the next one on.
 
 ## Doors, power and upgrades
 

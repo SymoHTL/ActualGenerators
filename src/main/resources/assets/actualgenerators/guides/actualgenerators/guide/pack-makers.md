@@ -41,8 +41,8 @@ group, gives the unit. The server file's sections:
   `resonance_crusher`: sizes, heat, FE per operation. The crusher's `tunedBonusPermille` is the
   bonus a tuned crusher gives.
 - `growth_chamber`: how far it hears (`quietRadius`), what a shake costs (`shakePercent`) and how
-  often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down and `oreShares`, one
-  number for each ore a chunk has. `particle_collider`: `topBeam`, the three rings' speed in TeV (the game shows n TeV as n/(n+1) of the speed of light: 14 are 0.933 c),
+  often (`shakeIntervalTicks`). `drilling_rig`: `ticksPerBlock` on the way down, `oreShares`, one
+  number for each ore a chunk has, and `oreMapBonus`, how many times its ore's own share an Ore Map adds (1). `particle_collider`: `topBeam`, the three rings' speed in TeV (the game shows n TeV as n/(n+1) of the speed of light: 14 are 0.933 c),
   `climbTicks` and `fallFactor`.
 - `world_machines`: what the four [World Machines](world-machines.md) share: the longest edge by tier
   (`areaEdgePerTier`), how many blocks one looks at in a tick (`positionsPerTick`), how many blocks or mobs one may
@@ -103,14 +103,25 @@ a fluid ingredient `{"amount": 250, "tag": "minecraft:water"}`, an item result
 - `actualgenerators:drilling`, the [Drilling Rig](drilling-rig.md): the same fields without
   `ingredients`, and `vein`: `{"weight": 10, "dimensions": ["minecraft:overworld"]}`, how often a chunk
   has this ore against the others of its dimension. A chunk draws its ores from the world's seed
-  and this list, so a list changed later changes what chunks have.
+  and this list, so a list changed later changes what chunks have. **The ore's map comes by itself**: what a
+  recipe here brings up can be crafted into an [Ore Map](drilling-rig.md), and JEI shows the craft.
 - `actualgenerators:colliding`, the [Particle Collider](particle-collider.md): the same fields, and
   `beam`, the TeV it needs (0). A ring whose `topBeam` is under it does not run the recipe.
 
-Four more are crafting recipes with a rule of their own: `actualgenerators:hatch_shaped` and
+Five more are crafting recipes with a rule of their own: `actualgenerators:hatch_shaped` and
 `actualgenerators:hatch_shapeless` make a hatch out of a hatch and keep the fluid and the name
-it carries, `actualgenerators:filter_copy` copies a filter, and `actualgenerators:rack_crystals` puts Flux
-Crystals into a Flux Rack.
+it carries, `actualgenerators:filter_copy` copies a filter, `actualgenerators:rack_crystals` puts Flux
+Crystals into a Flux Rack, and `actualgenerators:ore_map` makes the Ore Maps.
+
+The one recipe for all Ore Maps is `data/actualgenerators/recipe/ore_map.json`, and `base` in it is what
+the ore is crafted with:
+
+`{"type": "actualgenerators:ore_map", "base": {"item": "minecraft:map"}}`
+
+Two such files with different bases both work. To make maps in another way, in a machine or as loot, take that file
+out and give the item its one component, `actualgenerators:ore`, the id of the item the rig brings up:
+`{"id": "actualgenerators:ore_map", "components": {"actualgenerators:ore": "minecraft:raw_iron"}}` as a recipe's
+result, `actualgenerators:ore_map[actualgenerators:ore="minecraft:raw_iron"]` in a command or a script.
 
 ## Tags
 

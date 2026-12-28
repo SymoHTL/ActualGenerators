@@ -113,6 +113,15 @@ final class Chrome {
         graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
     }
 
+    /** An item at half its size, eight pixels of the window. */
+    static void small(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(0.5F, 0.5F, 1);
+        graphics.renderItem(stack, 0, 0);
+        graphics.pose().popPose();
+    }
+
     /** The dark hollow a gauge or a bar fills, with its edge a pixel wider all round. */
     static void well(GuiGraphics graphics, int left, int top, MachineLayout.Box fill) {
         Paint.well(graphics, left + fill.x() - 1, top + fill.y() - 1, fill.width() + 2, fill.height() + 2);

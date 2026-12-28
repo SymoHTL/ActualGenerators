@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
+import dev.symo.actualgenerators.recipe.OreMapRecipe;
 import dev.symo.actualgenerators.recipe.RackCrystalsRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModFluids;
@@ -237,7 +238,7 @@ public class ModRecipeProvider extends RecipeProvider {
 
     private static void drill(RecipeOutput output, String name, ItemStack ore, int weight, ResourceLocation... under) {
         accept(output, name, new ChemicalRecipe(ChemicalRecipe.Kind.DRILLING, List.of(),
-                List.of(SizedFluidIngredient.of(ModFluids.DRILLING_MUD.source().get(), 50)), List.of(ore), List.of(), 100, 0,
+                List.of(SizedFluidIngredient.of(ModFluids.DRILLING_MUD.source().get(), 250)), List.of(ore), List.of(), 400, 0,
                 new ChemicalRecipe.Vein(weight, List.of(under))));
     }
 
@@ -995,6 +996,9 @@ public class ModRecipeProvider extends RecipeProvider {
         // A Flux Rack and up to four Flux Crystals: the rack with them in its empty cells.
         SpecialRecipeBuilder.special(RackCrystalsRecipe::new)
                 .save(output, ActualGenerators.MODID + ":rack_crystals");
+        // An empty map and an ore of the drilling recipes, whichever: the map of that ore.
+        SpecialRecipeBuilder.special(category -> new OreMapRecipe(category, Ingredient.of(Items.MAP)))
+                .save(output, ActualGenerators.MODID + ":ore_map");
 
         // The Flux Crystals are a chain of five: the first is amethyst round a redstone block with
         // lead in the corners, and each one above is two of the one below, its own metal and its

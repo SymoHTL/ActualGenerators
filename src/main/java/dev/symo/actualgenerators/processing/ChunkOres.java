@@ -1,11 +1,15 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayList;
@@ -37,6 +41,7 @@ public final class ChunkOres {
 
     /** The largest share there is: the ores of a chunk are laid out in a list as long as all of them together. */
     private static final int LARGEST_SHARE = 1_000;
+    private static final double HUNDREDTHS = 100;
 
     /** The shares the server's config gives the ores of a chunk now, each at least one. */
     static List<Integer> shares() {
@@ -86,8 +91,62 @@ public final class ChunkOres {
                 && !recipe.results().isEmpty() && recipe.fluidResults().isEmpty();
     }
 
+    /** Every item a rig of some chunk brings up, each once, in the order of their recipes' names: what there is an Ore Map for. */
+    public static List<Item> all(RecipeManager recipes) {
+        return recipes.getAllRecipesFor(ChemicalRecipe.Kind.DRILLING.type()).stream().filter(holder -> canBringUp(holder.value()))
+                .sorted(Comparator.comparing(holder -> holder.id().toString()))
+                .flatMap(holder -> holder.value().results().stream()).map(ItemStack::getItem).distinct().toList();
+    }
+
+    /** Whether this ore is one the map is for: any of what its recipe brings up. */
+    public static boolean isOn(ItemStack map, Ore ore) {
+        Item wanted = OreMapItem.ore(map);
+        return wanted != null && ore.recipe().value().results().stream().anyMatch(result -> result.is(wanted));
+    }
+
     /**
-     * The most of this ore a chunk can have, as a part of all that comes up there: where it is
+     * A chunk's ores with Ore Maps in the rig: each map adds {@code bonus} times its ore's own share to it, so two of one ore
+     * add twice that. A map of an ore that is not there changes nothing, nothing is conjured up. Without a map that does
+     * something they are the same ores.
+     */
+    public static List<Ore> mapped(List<Ore> ores, List<ItemStack> maps, double bonus) {
+        int[] shares = new int[ores.size()];
+        int divisor = 0;
+        boolean changed = false;
+        for (int index = 0; index < shares.length; index++) {
+            Ore ore = ores.get(index);
+            long found = maps.stream().filter(map -> isOn(map, ore)).count();
+            changed |= found > 0 && bonus > 0;
+            // In hundredths, so that a bonus of a half is one; what divides them all goes out again.
+            shares[index] = (int) Math.min(Integer.MAX_VALUE, Math.round(ore.share() * HUNDREDTHS * (1 + found * bonus)));
+            divisor = gcd(divisor, shares[index]);
+        }
+        if (!changed) {
+            return ores;
+        }
+        List<Integer> scaled = new ArrayList<>();
+        for (int share : shares) {
+            scaled.add(share / divisor);
+        }
+        scaled = scaled(scaled);
+        List<Ore> mapped = new ArrayList<>();
+        for (int index = 0; index < shares.length; index++) {
+            mapped.add(new Ore(ores.get(index).recipe(), scaled.get(index)));
+        }
+        return mapped;
+    }
+
+    /** What part of all that comes up is the ore at this place, in thousandths. */
+    public static int permille(List<Ore> ores, int place) {
+        long whole = 0;
+        for (Ore ore : ores) {
+            whole += ore.share();
+        }
+        return (int) Math.round(1000.0 * ores.get(place).share() / whole);
+    }
+
+    /**
+     * The most of this ore a chunk can have without a map, as a part of all that comes up there: where it is
      * the chunk's first ore, in the dimension with the fewest others beside it.
      */
     public static double bestShare(List<RecipeHolder<ChemicalRecipe>> recipes, ChemicalRecipe recipe) {

@@ -64,6 +64,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add(ModBlocks.CORIUM.get(), "Corium");
         add(ModItems.CORIUM_BUCKET.get(), "Corium Bucket");
         add(ModItems.THERMAL_PROBE.get(), "Thermal Probe");
+        add(ModItems.ORE_MAP.get(), "Ore Map");
         add("fluid_type.actualgenerators.corium", "Corium");
         add(ModBlocks.PHOTOVORE.get(), "Photovore");
         add(ModBlocks.IMPACT_DYNAMO.get(), "Impact Dynamo");
@@ -179,6 +180,16 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.ores", "For a Drilling Rig here: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
         add("item.actualgenerators.thermal_probe.no_ores", "No ores for a Drilling Rig here");
+        add("item.actualgenerators.ore_map.of", "Ore Map: %s");
+        add("item.actualgenerators.ore_map.hint", "In a Drilling Rig this ore comes up more often, if it is under the chunk");
+        add("item.actualgenerators.ore_map.blank", "No ore on it: craft one with the ore you want");
+        add("gui.actualgenerators.rig.share", "%s%%");
+        add("gui.actualgenerators.rig.map", "Ore Map: more of its ore comes up, and it is not used up");
+        add("gui.actualgenerators.rig.map.found", "Under this chunk: comes up more often");
+        add("gui.actualgenerators.rig.map.not_below", "Not under this chunk");
+        add("gui.actualgenerators.rig.ores", "Under this chunk");
+        add("gui.actualgenerators.rig.now", "%s, coming up now");
+        add("gui.actualgenerators.rig.more", "More ores: %s");
         add("item.actualgenerators.holds_fluid", "Holds %s mB of %s");
         add("item.actualgenerators.tuned_to", "Tuned to %s materials");
         add("item.actualgenerators.tuned_to.one", "Tuned to %s material");
@@ -655,7 +666,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.chemical.making", "Making: %s");
         add("jei.actualgenerators.refining", "Refining");
         add("gui.actualgenerators.plant.shaken", "Shaken: growth set back");
-        add("gui.actualgenerators.plant.drilling_down", "Drilling: %s of %s");
+        add("gui.actualgenerators.plant.drilling_down", "Depth: %s of %s");
         add("gui.actualgenerators.plant.shared", "Shared by %s rigs");
         add("gui.actualgenerators.collider.of_light", "%s c");
         add("gui.actualgenerators.collider.speed", "Speed: %s");

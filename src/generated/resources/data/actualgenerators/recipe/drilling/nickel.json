@@ -2,7 +2,7 @@
   "type": "actualgenerators:drilling",
   "fluid_ingredients": [
     {
-      "amount": 50,
+      "amount": 250,
       "fluid": "actualgenerators:drilling_mud"
     }
   ],
@@ -12,6 +12,7 @@
       "id": "actualgenerators:raw_nickel"
     }
   ],
+  "ticks": 400,
   "vein": {
     "dimensions": [
       "minecraft:overworld"

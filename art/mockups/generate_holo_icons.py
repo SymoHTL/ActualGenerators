@@ -183,6 +183,25 @@ ITEMS = {
 ..52hi2hi2hi23..
 ...3333333333...
 ................"""),
+    # The ground from above, its lines of height closing round the spot to drill: the ore it is for is drawn there, eight by
+    # eight at (4, 4), by the game (`client/OreMapDecorator`).
+    "ore_map": ("housing", "orange", None, """
+................
+.45555555555553.
+.23333333333331.
+..dbbaaaaaaabd..
+..dbaabbbbaaad..
+..daabaaaabaad..
+..dabaaccaabad..
+..dabaceecabac..
+..cabaceecabac..
+..cabaaccaabac..
+..caabaaaabaac..
+..caaabbbbaabc..
+..cbaaaaaaabbc..
+.45555555555553.
+.23333333333331.
+................"""),
     "circuit_board": ("housing", "green", None, """
 ................
 dddddddddddddddd
@@ -721,7 +740,7 @@ HANDHELD = (*WORKS_WITH, *TOOLS)
 
 def check(textures=None, light=None, parts=None, models=model):
     textures, light = textures or drawn(), light or holo.LIGHTS
-    assert len(textures) == 81, f"{len(textures)} textures instead of 81"
+    assert len(textures) == 82, f"{len(textures)} textures instead of 82"
     for name, image in textures.items():
         assert image.size == (holo.SIZE, holo.SIZE), f"{name} is {image.size}"
         clear = [colour for colour in holo.pixels(image).values() if colour[3] not in (0, 255)]
@@ -865,7 +884,7 @@ def selftest():
     white = (255, 255, 255, 255)
     cases = [
         ("the textures as they are", dict, None),
-        ("a texture missing", missing, "instead of 81"),
+        ("a texture missing", missing, "instead of 82"),
         ("a texture of the wrong size", put("item/filter", lambda t: Image.new("RGBA", (32, 16))), "is (32, 16)"),
         ("a half-clear pixel", put("item/filter", dot("item/filter", (5, 5), (255, 0, 0, 128))), "half-clear"),
         ("an icon lost on the game's slot", put("item/filter", lambda t: Image.new("RGBA", (16, 16), (0x80, 0x88, 0x90, 255))), "on the game's slot"),

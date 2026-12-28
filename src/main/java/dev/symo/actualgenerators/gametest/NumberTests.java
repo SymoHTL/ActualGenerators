@@ -158,6 +158,17 @@ public final class NumberTests {
         helper.succeed();
     }
 
+    /** One of several is one percent at the least and ninety-nine at the most, and no wider than two digits. */
+    @GameTest(template = EMPTY)
+    public static void aPartOfAWholeHasTwoDigitsAtTheMost(GameTestHelper helper) {
+        for (int permille = 0; permille <= 1_000; permille++) {
+            String text = new Numbers.Part(permille / 10.0).toString();
+            helper.assertTrue(!text.equals("0") && TextWidth.width(text) <= TextWidth.width(Numbers.Part.WIDEST), permille + " of a thousand is written " + text);
+        }
+        helper.assertValueEqual(new Numbers.Part(41.7).toString(), "42", "a part rounded");
+        helper.succeed();
+    }
+
     private static void says(List<String> wrong, String english, String german, Supplier<String> number) {
         String inEnglish = readIn("en_us", number);
         String inGerman = readIn("de_de", number);
