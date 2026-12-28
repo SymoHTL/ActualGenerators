@@ -460,9 +460,12 @@ public final class UplinkTests {
 
         GearPower.slots(tool).setStackInSlot(GearPower.SLOT_CRYSTAL, GearRigs.full(NICKEL));
         helper.startSequence()
-                .thenExecuteFor(FluxCouplerItem.intervalTicks(), player::doTick)
-                .thenExecute(() -> {
+                // Up to the pass and no further: its turn goes by the player's number, and what it said stands for a second from there.
+                .thenWaitUntil(() -> {
+                    player.doTick();
                     helper.assertValueEqual(window.uplink(), Uplink.State.FULL, "what the open window says after a pass with a full crystal");
+                })
+                .thenExecute(() -> {
                     window.uplinkDid(Uplink.State.LOW);
                     helper.assertValueEqual(window.uplink(), Uplink.State.FULL, "what it says when a pass a moment later comes to something else");
                 })
