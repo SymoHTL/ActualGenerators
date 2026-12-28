@@ -21,8 +21,6 @@ import org.lwjgl.glfw.GLFW;
 
 /** The charge as a bar, the five crystals the racks are filled with as cells to put in and take out at, and the key that puts in all. */
 public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
-    private static final int CHARGE_LIGHT = 0xFFE8483C;
-    private static final int CHARGE_DARK = 0xFF8E1F18;
 
     private final List<ItemStack> crystals = ModItems.fluxCrystals().stream().map(crystal -> new ItemStack(crystal.get())).toList();
 
@@ -33,12 +31,8 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
     @Override
     protected void renderStore(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box bar = FluxVaultMenu.BAR_FILL;
-        Chrome.well(graphics, leftPos, topPos, bar);
-        double full = menu.energyCapacity() <= 0 ? 0 : Math.clamp(menu.energyStored() / (double) menu.energyCapacity(), 0.0, 1.0);
-        int filled = menu.energyStored() <= 0 ? 0 : Math.max(1, (int) (bar.width() * full));
-        int x = leftPos + bar.x();
-        int y = topPos + bar.y();
-        graphics.fillGradient(x, y, x + filled, y + bar.height(), CHARGE_LIGHT, CHARGE_DARK);
+        Paint.energyAcross(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(),
+                menu.energyCapacity() <= 0 ? 0 : menu.energyStored() / (double) menu.energyCapacity(), menu.flow() != 0);
         for (int kind = 0; kind < crystals.size(); kind++) {
             Rect2i cell = inFrame(FluxVaultMenu.crystalBox(kind));
             Chrome.slotFrame(graphics, cell.getX(), cell.getY());

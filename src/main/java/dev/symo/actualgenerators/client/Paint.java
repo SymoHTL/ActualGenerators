@@ -220,6 +220,32 @@ final class Paint {
         }
     }
 
+    /** The same lying down, filled from the left. */
+    static void energyAcross(GuiGraphics graphics, int x, int y, int width, int height, double share, boolean flows) {
+        well(graphics, x - 1, y - 1, width + 2, height + 2);
+        int filled = share <= 0 ? 0 : Math.max(1, (int) Math.round((width - 2) * Math.min(1, share)));
+        double shine = flows ? seconds() * 40 % (width + 14) : -100;
+        for (int low = 0; low < width - 2; low += 4) {
+            int high = Math.min(low + 3, width - 2);
+            int lit = Math.clamp(filled - low, 0, high - low);
+            int from = x + 1 + low;
+            fill(graphics, from + lit, y + 2, high - low - lit, height - 4, WindowColours.UNLIT);
+            if (lit == 0) {
+                continue;
+            }
+            fill(graphics, from, y + 2, lit, height - 4,
+                    WindowColours.towards(WindowColours.ENERGY_LOW, WindowColours.ENERGY_HIGH, low / (float) (width - 2)));
+            fill(graphics, from, y + 2, lit, 2, 0x5AFFFFFF);
+            double near = 1 - Math.abs(low + 1 - shine) / 7;
+            if (near > 0) {
+                fill(graphics, from, y + 2, lit, height - 4, WindowColours.at(WindowColours.INK_WHITE, (int) (120 * near)));
+            }
+        }
+        if (filled > 0) {
+            fill(graphics, x + 1 + filled, y, 1, height, WindowColours.ENERGY_LINE);
+        }
+    }
+
     /** The striped green bar ("B", 2026-12-26), its stripes running while the machine works. */
     static void progress(GuiGraphics graphics, int x, int y, int width, int height, double share, boolean runs) {
         well(graphics, x, y, width, height);

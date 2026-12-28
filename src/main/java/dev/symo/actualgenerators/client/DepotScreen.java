@@ -18,8 +18,6 @@ import org.lwjgl.glfw.GLFW;
 
 /** Everything in the Depot's Crates as one list of slots, a box to search it and a bar to scroll it. */
 public class DepotScreen extends StoreScreen<DepotMenu> {
-    private static final int INK = 0xFFE0E0E0;
-    private static final int KNOB = 15;
 
     private @Nullable EditBox search;
     /** The first row of the list that is shown. */
@@ -37,10 +35,8 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         MachineLayout.Box box = DepotMenu.SEARCH;
         search = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9,
                 Component.translatable("gui.actualgenerators.depot.search"));
-        search.setBordered(false);
         search.setMaxLength(64);
-        search.setTextColor(INK);
-        search.setHint(Component.translatable("gui.actualgenerators.depot.search").withStyle(ChatFormatting.GRAY));
+        Chrome.dressTextBox(search, Component.translatable("gui.actualgenerators.depot.search"));
         search.setValue(typed);
         search.setResponder(text -> first = 0);
         search.visible = menu.formed();
@@ -61,19 +57,20 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         return menu.cells(search == null ? "" : search.getValue());
     }
 
-    private int lastFirst(List<Cell> cells) {
-        return Math.max(0, (cells.size() + DepotMenu.COLUMNS - 1) / DepotMenu.COLUMNS - DepotMenu.ROWS);
+    private static int lines(List<Cell> cells) {
+        return Math.ceilDiv(cells.size(), DepotMenu.COLUMNS);
+    }
+
+    private static int lastFirst(List<Cell> cells) {
+        return Math.max(0, lines(cells) - DepotMenu.ROWS);
     }
 
     @Override
     protected void renderStore(GuiGraphics graphics, int mouseX, int mouseY) {
-        MachineLayout.Box box = DepotMenu.SEARCH;
-        graphics.fill(leftPos + box.x(), topPos + box.y(), leftPos + box.x() + box.width(), topPos + box.y() + box.height(), Chrome.BUTTON_EDGE);
-        graphics.fill(leftPos + box.x() + 1, topPos + box.y() + 1, leftPos + box.x() + box.width() - 1,
-                topPos + box.y() + box.height() - 1, 0xFF202020);
-
+        Chrome.typingGround(graphics, leftPos, topPos, DepotMenu.SEARCH);
         List<Cell> cells = cells();
         first = Math.clamp(first, 0, lastFirst(cells));
+        Chrome.scrollbar(graphics, leftPos, topPos, DepotMenu.SCROLL, first, lines(cells), DepotMenu.ROWS);
         for (int index = 0; index < DepotMenu.COLUMNS * DepotMenu.ROWS; index++) {
             MachineLayout.Box slot = DepotMenu.cellBox(index);
             int x = leftPos + slot.x() + 1;
@@ -83,21 +80,15 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
             if (at < cells.size()) {
                 Cell cell = cells.get(at);
                 graphics.renderItem(cell.stack(), x, y);
-                graphics.renderItemDecorations(font, cell.stack(), x, y, cell.count() == 1 ? null : Chrome.compactCount(cell.count()));
+                graphics.renderItemDecorations(font, cell.stack(), x, y, "");
+                if (cell.count() > 1) {
+                    Chrome.drawCount(graphics, Chrome.compactCount(cell.count()), x, y);
+                }
             }
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, slot)) {
                 lightUp(graphics, x, y);
             }
         }
-
-        MachineLayout.Box bar = DepotMenu.SCROLL;
-        graphics.fill(leftPos + bar.x(), topPos + bar.y(), leftPos + bar.x() + bar.width(), topPos + bar.y() + bar.height(), Chrome.BUTTON_EDGE);
-        graphics.fill(leftPos + bar.x() + 1, topPos + bar.y() + 1, leftPos + bar.x() + bar.width() - 1,
-                topPos + bar.y() + bar.height() - 1, 0xFF8B8B8B);
-        int last = lastFirst(cells);
-        int knob = topPos + bar.y() + 2 + (last == 0 ? 0 : (bar.height() - 4 - KNOB) * first / last);
-        graphics.fill(leftPos + bar.x() + 2, knob, leftPos + bar.x() + bar.width() - 2, knob + KNOB,
-                last == 0 ? 0xFFA0A0A0 : Chrome.PANEL);
     }
 
     private @Nullable Cell cellAt(double mouseX, double mouseY) {
@@ -179,9 +170,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
     }
 
     private void scrollTo(double mouseY) {
-        MachineLayout.Box bar = DepotMenu.SCROLL;
-        double way = (mouseY - topPos - bar.y() - 2 - KNOB / 2.0) / (bar.height() - 4 - KNOB);
-        first = (int) Math.round(Math.clamp(way, 0.0, 1.0) * lastFirst(cells()));
+        first = Chrome.scrolledTo(topPos, DepotMenu.SCROLL, mouseY, lines(cells()), DepotMenu.ROWS);
     }
 
     @Override

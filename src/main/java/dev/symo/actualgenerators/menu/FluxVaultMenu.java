@@ -61,17 +61,18 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     /** The first of the cells' numbers: see {@link #takeButton}. */
     private static final int BUTTON_TAKE = SUBCLASS_BUTTON_START + 3;
 
-    private static final int WIDE = 160;
-    private static final MachineLayout.Box CHARGE = new MachineLayout.Box("vault charge", 8, 19, WIDE, 9);
-    public static final MachineLayout.Box BAR_FILL = new MachineLayout.Box("vault bar", 9, 31, WIDE - 2, 10);
-    private static final MachineLayout.Box FLOW = new MachineLayout.Box("vault flow", 8, 45, 70, 9);
-    private static final MachineLayout.Box TIME = new MachineLayout.Box("vault time", 80, 45, 88, 9);
-    private static final MachineLayout.Box TOGETHER = new MachineLayout.Box("vault together", 8, 86, WIDE, 9);
+    public static final int HEIGHT = MachineLayout.HEIGHT + 10;
+    private static final int WIDE = 158;
+    private static final MachineLayout.Box CHARGE = new MachineLayout.Box("vault charge", MachineLayout.TEXT_X, 24, WIDE, 9);
+    public static final MachineLayout.Box BAR_FILL = new MachineLayout.Box("vault bar", MachineLayout.TEXT_X + 1, 36, WIDE - 2, 11);
+    private static final MachineLayout.Box FLOW = new MachineLayout.Box("vault flow", MachineLayout.TEXT_X, 52, 69, 9);
+    private static final MachineLayout.Box TIME = new MachineLayout.Box("vault time", MachineLayout.TEXT_X + 70, 52, WIDE - 70, 9);
+    private static final MachineLayout.Box TOGETHER = new MachineLayout.Box("vault together", MachineLayout.TEXT_X, 94, WIDE, 9);
 
     /** The width of a cell with its count under it: a number of four digits and its point. */
     private static final int PITCH = 28;
     /** Beside the cells: puts in all the player carries. */
-    public static final MachineLayout.Box PUT_ALL = new MachineLayout.Box("put all crystals", 150, 56, 18, 18);
+    public static final MachineLayout.Box PUT_ALL = new MachineLayout.Box("put all crystals", 150, 63, 18, 18);
 
     private static final int TICKS_PER_SECOND = 20;
 
@@ -122,6 +123,11 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     /** How many crystals more the racks inside take. */
     public int freeCells() {
         return data.get(DATA_FREE);
+    }
+
+    @Override
+    public int windowHeight() {
+        return HEIGHT;
     }
 
     // ------------------------------------------------------------------ crystals in and out
@@ -253,11 +259,11 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
 
     /** The cell of a kind; its count stands under it. */
     public static MachineLayout.Box crystalBox(int kind) {
-        return MachineLayout.slotFrame("crystal " + kind, 14 + kind * PITCH, 57);
+        return MachineLayout.slotFrame("crystal " + kind, 14 + kind * PITCH, 64);
     }
 
     private static MachineLayout.Box countBox(int kind) {
-        return new MachineLayout.Box("crystal count " + kind, 8 + kind * PITCH, 76, PITCH, 9);
+        return new MachineLayout.Box("crystal count " + kind, 8 + kind * PITCH, 83, PITCH, 9);
     }
 
     @Override

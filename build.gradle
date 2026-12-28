@@ -960,7 +960,7 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
     def boxes = fileTree("${base}/client") { include '*.java' }
     def menus = fileTree("${base}/menu") { include '*.java' }
     // The machines' own two boxes to type in, not dressed yet.
-    def undressed = ['DepotScreen.java', 'RateScreen.java']
+    def undressed = ['RateScreen.java']
     inputs.files(windows, boxes, menus)
     doLast {
         def code = { file -> file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, { it.replaceAll(/[^\n]/, '') }).replaceAll(~/\/\/[^\n]*/, '') }

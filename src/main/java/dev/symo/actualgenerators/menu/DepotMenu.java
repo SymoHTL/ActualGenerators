@@ -52,7 +52,7 @@ import java.util.TreeMap;
  * the list the player sees may be half a second older than the one the server has.
  */
 public class DepotMenu extends StoreMenu<DepotBlockEntity> {
-    public static final int HEIGHT = 232;
+    public static final int HEIGHT = MachineLayout.HEIGHT + 44;
 
     private static final int DATA_CRATES = MULTIBLOCK_DATA_SIZE;
     private static final int DATA_EMPTY = MULTIBLOCK_DATA_SIZE + 1;
@@ -82,9 +82,9 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     public static final int COLUMNS = 8;
     public static final int ROWS = 5;
-    public static final MachineLayout.Box SEARCH = new MachineLayout.Box("search box", 8, 17, 160, 12);
-    public static final MachineLayout.Box SCROLL = new MachineLayout.Box("scroll bar", 156, 32, 12, 90);
-    private static final MachineLayout.Box CRATES = new MachineLayout.Box("crates line", 8, 125, 160, 9);
+    public static final MachineLayout.Box SEARCH = new MachineLayout.Box("search box", 8, 23, 160, 12);
+    public static final MachineLayout.Box SCROLL = new MachineLayout.Box("scroll bar", 156, 37, 12, 90);
+    private static final MachineLayout.Box CRATES = new MachineLayout.Box("crates line", MachineLayout.TEXT_X, 129, 158, 9);
 
     /** One kind as the window knows it: its forms, the smallest first, and how many of that one there are. */
     public record Row(int id, List<ItemStack> forms, long count) {
@@ -272,7 +272,7 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     // ------------------------------------------------------------------ the window
 
     public static MachineLayout.Box cellBox(int index) {
-        return MachineLayout.slotFrame("cell " + index, 9 + index % COLUMNS * 18, 33 + index / COLUMNS * 18);
+        return MachineLayout.slotFrame("cell " + index, 9 + index % COLUMNS * 18, 38 + index / COLUMNS * 18);
     }
 
     @Override

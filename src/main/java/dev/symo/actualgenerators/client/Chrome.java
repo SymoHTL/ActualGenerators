@@ -144,9 +144,23 @@ final class Chrome {
         int x = left + bar.x();
         int y = top + bar.y();
         Paint.well(graphics, x, y, bar.width(), bar.height());
-        int thumb = Math.max(8, bar.height() * shown / total);
+        int thumb = thumb(bar, total, shown);
         int from = y + (bar.height() - thumb) * Math.min(at, most) / most;
         Paint.key(graphics, x, from, bar.width(), thumb, ACCENT, false);
+    }
+
+    private static int thumb(MachineLayout.Box bar, int total, int shown) {
+        return Math.max(8, bar.height() * shown / total);
+    }
+
+    /** The first line a list shows with the pointer on its {@link #scrollbar} at this height. */
+    static int scrolledTo(int top, MachineLayout.Box bar, double mouseY, int total, int shown) {
+        int most = total - shown;
+        if (most <= 0) {
+            return 0;
+        }
+        int thumb = thumb(bar, total, shown);
+        return (int) Math.round(Math.clamp((mouseY - top - bar.y() - thumb / 2.0) / (bar.height() - thumb), 0.0, 1.0) * most);
     }
 
     /**
@@ -561,7 +575,7 @@ final class Chrome {
             return Numbers.grouped(count);
         }
         if (count < 10_000) {
-            return Numbers.decimal(count / 1000.0, 1) + "k";
+            return Numbers.tenths(count / 100) + "k";
         }
         return Numbers.grouped(count / 1000) + "k";
     }

@@ -27,7 +27,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * clicked on; a full one clicked on the gauge pours in.
  */
 public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
-    public static final int HEIGHT = 214;
+    public static final int HEIGHT = MachineLayout.HEIGHT + 40;
     /** How many fluids there are lines for: as many as the config lets a tank hold. */
     public static final int MOST_FLUIDS = 8;
 
@@ -40,11 +40,13 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     /** The same on a line, the first from here: that fluid. */
     public static final int BUTTON_FLUID = SUBCLASS_BUTTON_START + 1;
 
-    public static final MachineLayout.Box GAUGE_FILL = new MachineLayout.Box("tank gauge", 9, 20, 40, 82);
-    private static final int LIST_X = 54;
-    private static final int LIST_Y = 20;
-    private static final int ROW = 9;
-    private static final MachineLayout.Box TOTAL = new MachineLayout.Box("tank total", LIST_X, 94, 114, 9);
+    public static final MachineLayout.Box GAUGE_FILL = new MachineLayout.Box("tank gauge", 10, 25, 30, 106);
+    private static final int LIST_X = 45;
+    private static final int LIST_Y = 24;
+    /** The height of a line: what is clicked is no lower than twelve. */
+    private static final int ROW = 12;
+    private static final int LIST_WIDTH = 123;
+    private static final MachineLayout.Box TOTAL = new MachineLayout.Box("tank total", LIST_X, 123, LIST_WIDTH, MachineLayout.LINE_HEIGHT);
     private static final int MB_PER_BUCKET = 1000;
 
     /** The heaviest first, as the tank has them: on the server what the player was last told. */
@@ -120,12 +122,12 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
 
     /** A whole line of the list: what is clicked. */
     public static MachineLayout.Box rowBox(int row) {
-        return new MachineLayout.Box("fluid row " + row, LIST_X, LIST_Y + row * ROW, 114, ROW);
+        return new MachineLayout.Box("fluid row " + row, LIST_X, LIST_Y + row * ROW, LIST_WIDTH, ROW);
     }
 
     /** The square of the fluid itself at the start of a line. */
     public static MachineLayout.Box swatchBox(int row) {
-        return new MachineLayout.Box("fluid swatch " + row, LIST_X, LIST_Y + row * ROW, 8, 8);
+        return new MachineLayout.Box("fluid swatch " + row, LIST_X + 1, LIST_Y + row * ROW + 1, 10, 10);
     }
 
     @Override
@@ -143,10 +145,10 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
         List<Line> lines = new ArrayList<>();
         for (int row = 0; row < rows(); row++) {
             FluidStack fluid = fluidAt(row);
-            int y = LIST_Y + row * ROW;
-            lines.add(PadWindowText.named(new MachineLayout.Box("fluid name " + row, 66, y, 62, ROW), Tone.TEXT,
+            int y = LIST_Y + row * ROW + 2;
+            lines.add(PadWindowText.named(new MachineLayout.Box("fluid name " + row, LIST_X + 14, y, 69, MachineLayout.LINE_HEIGHT), Tone.TEXT,
                     fluid.getHoverName().getString(), name -> name));
-            lines.add(PadWindowText.aligned(new MachineLayout.Box("fluid amount " + row, 129, y, 39, ROW), Align.RIGHT, 0, Tone.TEXT,
+            lines.add(PadWindowText.aligned(new MachineLayout.Box("fluid amount " + row, LIST_X + 84, y, 38, MachineLayout.LINE_HEIGHT), Align.RIGHT, 0, Tone.TEXT,
                     amount(fluid.getAmount()), Component.literal(PadWindowText.buckets(fluid.getAmount()))));
         }
         lines.add(PadWindowText.line(TOTAL, Tone.MUTED,
