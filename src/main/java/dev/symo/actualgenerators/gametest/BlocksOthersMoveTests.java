@@ -121,14 +121,26 @@ public final class BlocksOthersMoveTests {
         }, () -> helper.assertTrue(with[0] >= KEPT_AT_LEAST, "the rig: " + with[0] + " blocks with slots"));
     }
 
-    /** Every block of ours that looks some way looks the other way in a building that was turned or mirrored. */
+    /** Every block of ours that looks some way, or lies some way, does the other way in a building that was turned or mirrored. */
     @GameTest(template = ARENA)
     public static void everyBlockThatLooksSomewhereTurnsWithItsBuilding(GameTestHelper helper) {
         List<String> stay = new ArrayList<>();
         int looked = 0;
+        int lying = 0;
         for (var entry : ModBlocks.BLOCKS.getEntries()) {
             BlockState state = entry.get().defaultBlockState();
             for (Property<?> property : state.getProperties()) {
+                if (property == BlockStateProperties.AXIS) {
+                    lying++;
+                    for (Direction.Axis axis : Direction.Axis.values()) {
+                        for (Rotation rotation : Rotation.values()) {
+                            Direction.Axis turned = rotation.rotate(Direction.get(Direction.AxisDirection.POSITIVE, axis)).getAxis();
+                            if (state.setValue(BlockStateProperties.AXIS, axis).rotate(rotation).getValue(BlockStateProperties.AXIS) != turned) {
+                                stay.add(entry.getId() + " " + axis + " " + rotation);
+                            }
+                        }
+                    }
+                }
                 if (!(property instanceof DirectionProperty facing)) {
                     continue;
                 }
@@ -148,7 +160,7 @@ public final class BlocksOthersMoveTests {
                 }
             }
         }
-        helper.assertTrue(looked >= KEPT_AT_LEAST, "the rig: blocks that look somewhere, " + looked);
+        helper.assertTrue(looked >= KEPT_AT_LEAST && lying > 0, "the rig: blocks that look somewhere, " + looked + ", that lie some way, " + lying);
         helper.assertValueEqual(stay, List.of(), "blocks that do not turn");
         helper.succeed();
     }

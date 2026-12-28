@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
+import dev.symo.actualgenerators.machine.multiblock.DrillPipeBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.ShellPattern;
@@ -25,6 +26,7 @@ import net.neoforged.neoforge.client.model.generators.BlockModelBuilder;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
 import net.neoforged.neoforge.client.model.generators.CustomLoaderBuilder;
+import net.neoforged.neoforge.client.model.generators.ModelBuilder;
 import net.neoforged.neoforge.client.model.generators.ModelFile;
 import net.neoforged.neoforge.client.model.generators.MultiPartBlockStateBuilder;
 import net.neoforged.neoforge.common.data.ExistingFileHelper;
@@ -34,6 +36,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class ModBlockStateProvider extends BlockStateProvider {
@@ -66,6 +69,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final int[] LATTICE_SHARES = {80, 13, 7};
     /** The drill pipe: a painted ring, mud on it. */
     private static final int[] PIPE_SHARES = {74, 12, 14};
+    /** How wide a side of the drill pipe is for one so far from the middle: eight of them, and the pipe's box is a side wide the other way. */
+    private static final float EIGHTH = (float) Math.tan(Math.PI / 8);
+    /** Out from the middle to the pipe's cut ends: the bore lies on the block's border, a hair in front of them. */
+    private static final float CUT = 7.9F;
     /** The magnets' tanks: a cable port, a relief valve, frost. */
     private static final int[] TANK_SHARES = {66, 13, 9, 12};
     /** The detector's rack: crystals lit by a hit, a track through them, a readout board, a dead one. */
@@ -248,7 +255,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         // The vessel, the derrick and the ring; each controller wears the wall it is let into.
         drum(ModBlocks.PRESSURE_CASING.get(), "pressure_casing", DRUM_SHARES);
         lattice(ModBlocks.DERRICK_FRAME.get(), "derrick_frame", LATTICE_SHARES);
-        column(ModBlocks.DRILL_PIPE.get(), "drill_pipe", PIPE_SHARES, false, false);
+        drillPipe();
         drum(ModBlocks.BEAM_MAGNET.get(), "beam_magnet", TANK_SHARES);
         tube(ModBlocks.BEAM_TUBE.get(), "beam_tube");
         casing(ModBlocks.DETECTOR.get(), "detector", "detector", RACK_SHARES);
@@ -396,6 +403,116 @@ public class ModBlockStateProvider extends BlockStateProvider {
     }
 
     /**
+     * The drill pipe, out of the measures of its block ({@link DrillPipeBlock}): lying the way it was
+     * laid, in a rig that stands with a painted ring or mud on some of them, and with a plate round it
+     * where the derrick holds it. The game turns a box by 45 degrees at the most, which is all eight
+     * sides take: four boxes, each with its two outer sides and nothing else.
+     */
+    private void drillPipe() {
+        BlockModelBuilder plain = pipe("drill_pipe", "drill_pipe");
+        var laid = ConfiguredModel.builder().modelFile(plain).weight(PIPE_SHARES[0]);
+        for (int look = 1; look < PIPE_SHARES.length; look++) {
+            laid = laid.nextModel().modelFile(models().getBuilder("drill_pipe_" + look).parent(plain)
+                    .texture("pipe", modLoc("block/drill_pipe_" + look))).weight(PIPE_SHARES[look]);
+        }
+        List<ConfiguredModel> looks = List.of(laid.build());
+        ModelFile collared = pipe("drill_pipe_collared", "drill_pipe").texture("collar", modLoc("block/drill_pipe_collar")).element()
+                .from(0, DrillPipeBlock.COLLAR_LOW, 0).to(16, DrillPipeBlock.COLLAR_HIGH, 16).allFaces((side, face) -> {
+                    face.texture("#collar");
+                    if (side.getAxis().isHorizontal()) {
+                        face.uvs(0, 0, 16, DrillPipeBlock.COLLAR_HIGH - DrillPipeBlock.COLLAR_LOW).cullface(side);
+                    }
+                }).end();
+        getVariantBuilder(ModBlocks.DRILL_PIPE.get()).forAllStates(state -> {
+            Direction.Axis axis = state.getValue(DrillPipeBlock.AXIS);
+            int down = axis == Direction.Axis.Y ? 0 : 90;
+            int round = axis == Direction.Axis.X ? 90 : 0;
+            List<ConfiguredModel> worn = state.getValue(DrillPipeBlock.COLLAR) ? List.of(new ConfiguredModel(collared))
+                    : state.getValue(MultiblockCasingBlock.FORMED) ? looks : List.of(new ConfiguredModel(plain));
+            return worn.stream().map(look -> new ConfiguredModel(look.model, down, round, false, look.weight)).toArray(ConfiguredModel[]::new);
+        });
+        // A slot shows it larger than a block, or it would be six pixels wide there.
+        simpleBlockItem(ModBlocks.DRILL_PIPE.get(), plain.transforms()
+                .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.75F).end()
+                .end());
+    }
+
+    /**
+     * A pipe upright. Its picture has the sides of the pipe in rows 3 to 12, three pixels each: a
+     * straight and a slanted one from the left, and the same again for the two sides the first are
+     * not seen with; those of the joints above and below them, four pixels each; and to the right one
+     * colour each for a joint's shoulder, a cut end and the bore, since the boxes lie across each
+     * other there.
+     */
+    private BlockModelBuilder pipe(String name, String texture) {
+        BlockModelBuilder model = models().withExistingParent(name, mcLoc("block/block")).ao(false)
+                .texture("particle", modLoc("block/" + texture)).texture("pipe", modLoc("block/" + texture));
+        int joint = DrillPipeBlock.JOINT;
+        round(model, DrillPipeBlock.HALF, joint, 16 - joint, (side, slanted, face) -> {
+            int left = (side.getAxis() == Direction.Axis.X ? 6 : 0) + (slanted ? 3 : 0);
+            face.uvs(left, joint, left + 3, 16 - joint);
+        });
+        for (int low : new int[]{0, 16 - joint}) {
+            boolean foot = low == 0;
+            round(model, DrillPipeBlock.JOINT_HALF, low, low + joint, (side, slanted, face) -> {
+                int left = slanted ? 4 : 0;
+                face.uvs(left, 16 - joint - low, left + 4, 16 - low);
+            });
+            across(model, DrillPipeBlock.JOINT_HALF, low, low + joint, foot ? Direction.UP : Direction.DOWN, face -> face.uvs(12, 3, 16, 6));
+        }
+        for (Direction end : new Direction[]{Direction.DOWN, Direction.UP}) {
+            across(model, DrillPipeBlock.JOINT_HALF, 8 - CUT, 8 + CUT, end, face -> face.uvs(12, 6, 16, 9).cullface(end));
+            across(model, 2, 0, 16, end, face -> face.uvs(12, 9, 16, 13).cullface(end));
+        }
+        return model;
+    }
+
+    /** What a side of a pipe is given: which of its box's it is, and whether the box is one of the turned ones. */
+    private interface PipeSide {
+        void wear(Direction side, boolean slanted, ModelBuilder<BlockModelBuilder>.ElementBuilder.FaceBuilder face);
+    }
+
+    /** The eight sides of a pipe. */
+    private static void round(BlockModelBuilder model, float half, float low, float high, PipeSide wears) {
+        eighths(model, half, low, high, (element, slanted, along) -> {
+            for (Direction side : along == Direction.Axis.X ? new Direction[]{Direction.WEST, Direction.EAST} : new Direction[]{Direction.NORTH, Direction.SOUTH}) {
+                var face = element.face(side).texture("#pipe");
+                wears.wear(side, slanted, face);
+                face.end();
+            }
+        });
+    }
+
+    /** The eight-sided face of a pipe's end: the four boxes together are all of it. */
+    private static void across(BlockModelBuilder model, float half, float low, float high, Direction end,
+                               Consumer<ModelBuilder<BlockModelBuilder>.ElementBuilder.FaceBuilder> wears) {
+        eighths(model, half, low, high, (element, slanted, along) -> {
+            var face = element.face(end).texture("#pipe");
+            wears.accept(face);
+            face.end();
+        });
+    }
+
+    private interface PipeBox {
+        void face(ModelBuilder<BlockModelBuilder>.ElementBuilder element, boolean slanted, Direction.Axis along);
+    }
+
+    private static void eighths(BlockModelBuilder model, float half, float low, float high, PipeBox faces) {
+        for (boolean slanted : new boolean[]{false, true}) {
+            for (Direction.Axis along : new Direction.Axis[]{Direction.Axis.X, Direction.Axis.Z}) {
+                float x = along == Direction.Axis.X ? half : half * EIGHTH;
+                float z = along == Direction.Axis.Z ? half : half * EIGHTH;
+                var element = model.element().from(8 - x, low, 8 - z).to(8 + x, high, 8 + z);
+                if (slanted) {
+                    element.rotation().origin(8, 8, 8).axis(Direction.Axis.Y).angle(45).end();
+                }
+                faces.face(element, slanted, along);
+                element.end();
+            }
+        }
+    }
+
+    /**
      * A shell block that is a column rather than part of a surface: the array's towers are read
      * up and down, not across, so they wear a side and an end rather than a connected plate.
      * Formed with detail tiles or a glow, it is a connected model whose frame is its panel: the
@@ -403,7 +520,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * of its four glowing tiles where {@code glows}. Its end {@code joins} the ends beside it (the
      * towers are as many blocks thick as the array is large), or is one picture a block where no
      * two of them are ever seen side by side: a heating coil's course has casing above and below
-     * it, and the drill string is one pipe.
+     * it.
      */
     private void column(Block block, String name, int[] shares, boolean glows, boolean endJoins) {
         ModelFile loose = models().cubeColumn(name, modLoc("block/" + name), modLoc("block/" + name + "_top"));

@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
+import dev.symo.actualgenerators.machine.multiblock.DrillPipeBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.menu.DrillingRigMenu;
@@ -19,6 +20,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -124,6 +126,17 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     @Override
     protected Block blockOf(Part part) {
         return part == Part.PIPE ? ModBlocks.DRILL_PIPE.get() : ownBlock();
+    }
+
+    /** The string stands upright, whichever way its lengths were put down, and wears a collar where floor or beams go all round it. */
+    @Override
+    protected BlockState shellState(Structure box, BlockPos pos, BlockState state, boolean formed) {
+        if (!state.is(ModBlocks.DRILL_PIPE.get())) {
+            return state;
+        }
+        boolean held = formed && partAt(box.min(), box.max(), pos.west()) != null;
+        BlockState upright = formed ? state.setValue(DrillPipeBlock.AXIS, Direction.Axis.Y) : state;
+        return upright.setValue(DrillPipeBlock.COLLAR, held);
     }
 
     /** Mud goes in and ore comes out. */
