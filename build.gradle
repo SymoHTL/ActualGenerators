@@ -145,7 +145,11 @@ neoForge {
             systemProperty 'actualgenerators.edges', providers.gradleProperty('edges').getOrElse('')
             // What this version saves, written down for later ones to read (gametest/SaveRecorder): -Precordsaves=<name>.
             def recorded = providers.gradleProperty('recordsaves').getOrElse('')
-            systemProperty 'actualgenerators.recordSaves', recorded ? file("src/main/resources/data/actualgenerators/saves_of_before/${recorded}.nbt").absolutePath : ''
+            def recordedInto = file("src/main/resources/data/actualgenerators/saves_of_before/${recorded}.nbt")
+            if (recorded && (!(recorded ==~ /[a-z0-9_.-]+/) || recordedInto.exists())) {
+                throw new GradleException("-Precordsaves=${recorded}: small letters, digits, _ . and - only, and never a file that is there: what an older version saved is not written again")
+            }
+            systemProperty 'actualgenerators.recordSaves', recorded ? recordedInto.absolutePath : ''
             // Every id a world keeps by name, checked by gametest/FrozenIdTests.
             systemProperty 'actualgenerators.frozenIds', file('frozen-ids.txt').absolutePath
             if (writeIds) {

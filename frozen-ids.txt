@@ -757,6 +757,9 @@ number pad_spread 0 NEAREST_FIRST
 number pad_spread 1 ROUND_ROBIN
 number pad_spread 2 RANDOM
 number pad_spread 3 EVEN_SPLIT
+number preview_size 0 WIDTH
+number preview_size 1 HEIGHT
+number preview_size 2 DEPTH
 number redstone_mode 0 ALWAYS
 number redstone_mode 1 WITH_SIGNAL
 number redstone_mode 2 WITHOUT_SIGNAL

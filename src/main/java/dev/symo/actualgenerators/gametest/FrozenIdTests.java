@@ -24,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -69,11 +68,24 @@ public final class FrozenIdTests {
             Map.entry("machine.RelativeSide", "side"),
             Map.entry("machine.TransferKind", "transfer_kind"),
             Map.entry("machine.UpgradeType", "upgrade_slot"),
-            Map.entry("machine.multiblock.HatchSignal", "hatch_signal"));
-    /** Read by number too, but only off a button, out of a packet or by a probe: no save has one. */
-    private static final Set<String> NEVER_SAVED = Set.of("logistics.PadAction", "logistics.StandingPads$Why", "machine.Halt",
-            "menu.NetworkOverviewMenu$Tab", "menu.StatisticsMenu$Page", "menu.WindowAnswer",
-            "processing.ChemicalPlantBlockEntity$Note", "stats.Range");
+            Map.entry("machine.multiblock.HatchSignal", "hatch_signal"),
+            Map.entry("machine.multiblock.MultiblockControllerBlockEntity$Extent", "preview_size"));
+    /** Every other enum of ours: in no save at all, or there by its name. What reads it by number is a button, a packet or a probe. */
+    private static final Set<String> NOT_SAVED_BY_NUMBER = Set.of(
+            "generator.TeslaArrayBlockEntity$SeedMode", "generator.TeslaShape$Part", "item.gear.GearCost",
+            "item.gear.GearModule", "item.gear.GearModule$Host", "item.gear.Replanting$Tree",
+            "logistics.FilterContents$Kind", "logistics.FilterTerms$Enchanted", "logistics.PadAction",
+            "logistics.PadLook$Corners", "logistics.PadRun$End", "logistics.PadRun$Job", "logistics.PadRun$Went",
+            "logistics.PadSites$Spot", "logistics.PatternPlan$Fit", "logistics.Sharing", "logistics.StandingPads$Why",
+            "machine.AsPlayer$Break", "machine.Halt", "machine.MachineSummary$Bar", "machine.multiblock.CoilPiece",
+            "machine.multiblock.HatchDirection", "machine.multiblock.HatchKind",
+            "machine.multiblock.MultiblockControllerBlockEntity$Requirement",
+            "machine.multiblock.MultiblockControllerBlockEntity$Walk", "menu.BoxLeft", "menu.DepotMenu$Refusal",
+            "menu.DepotMenu$Take", "menu.FilterTermsLayout$Term", "menu.LogicPadMenu$Held", "menu.LogicPadMenu$Part",
+            "menu.NetworkOverviewMenu$Tab", "menu.PadWindowText$Align", "menu.PadWindowText$Tone",
+            "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.ChemicalPlantBlockEntity$Note",
+            "processing.PlantShape$Part", "recipe.Calculator$Act", "recipe.Calculator$Tab", "recipe.ChemicalRecipe$Kind",
+            "registry.ModOres$Pick", "stats.Range", "world.SearchingMachineBlockEntity$Outcome");
     private static final String HEADER = """
             # Every id of Actual Generators a world keeps by name: one line a registered id
             # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
@@ -87,17 +99,20 @@ public final class FrozenIdTests {
     private FrozenIdTests() {
     }
 
-    /** A new enum that is read by its number says here whether a save has it: unsaid, it would be frozen by nobody. */
+    /**
+     * A new enum says here whether a save has it by its number: unsaid, its places would be frozen by nobody. Asked of every enum
+     * and not only of one with a method for it: a save reads {@code values()[number]} or an array the enum gives the places to as well.
+     */
     @GameTest(template = EMPTY)
-    public static void everyEnumReadByItsNumberSaysWhetherAWorldKeepsIt(GameTestHelper helper) {
+    public static void everyEnumSaysWhetherAWorldKeepsItsNumber(GameTestHelper helper) {
         Map<String, Class<?>> enums = WireFormTests.enums();
         List<String> unsaid = new ArrayList<>(enums.keySet());
-        unsaid.removeIf(name -> Arrays.stream(enums.get(name).getDeclaredMethods()).noneMatch(method -> method.getName().equals("byOrdinal"))
-                || SAVED_BY_NUMBER.containsKey(name) || NEVER_SAVED.contains(name));
+        unsaid.removeAll(SAVED_BY_NUMBER.keySet());
+        unsaid.removeAll(NOT_SAVED_BY_NUMBER);
         List<String> gone = new ArrayList<>(SAVED_BY_NUMBER.keySet());
-        gone.addAll(NEVER_SAVED);
+        gone.addAll(NOT_SAVED_BY_NUMBER);
         gone.removeAll(enums.keySet());
-        helper.assertTrue(unsaid.isEmpty() && gone.isEmpty(), "read by its number, and FrozenIdTests does not say whether a save has it: "
+        helper.assertTrue(unsaid.isEmpty() && gone.isEmpty(), "FrozenIdTests does not say whether a save has the number of: "
                 + unsaid + "; said of an enum that is not there: " + gone);
         helper.succeed();
     }

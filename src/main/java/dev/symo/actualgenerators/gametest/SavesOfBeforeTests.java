@@ -20,16 +20,20 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.IntUnaryOperator;
+import java.util.stream.Stream;
 
 /**
  * What versions before this one saved, read by this one: every block entity, item, network and heat pocket that {@link SaveRecorder}
@@ -42,6 +46,8 @@ import java.util.function.IntUnaryOperator;
 @PrefixGameTestTemplate(false)
 public final class SavesOfBeforeTests {
     private static final String FOLDER = "saves_of_before";
+    /** The first file has 259; one with next to nothing in it was written by a run that was cut off. */
+    private static final int FEWEST_SAMPLES = 200;
     private static final byte NO_SWITCH = -1;
 
     private SavesOfBeforeTests() {
@@ -52,8 +58,8 @@ public final class SavesOfBeforeTests {
         HolderLookup.Provider registries = helper.getLevel().registryAccess();
         Map<ResourceLocation, Resource> files = helper.getLevel().getServer().getResourceManager()
                 .listResources(FOLDER, file -> file.getNamespace().equals(ActualGenerators.MODID));
+        everyFileIsRead(files.keySet());
         Map<String, String> wrong = new LinkedHashMap<>();
-        int[] read = {0};
         files.forEach((file, resource) -> {
             ListTag samples;
             try (InputStream in = resource.open()) {
@@ -61,17 +67,30 @@ public final class SavesOfBeforeTests {
             } catch (IOException e) {
                 throw new GameTestAssertException(file + " is not to be read: " + e.getMessage());
             }
+            helper.assertTrue(samples.size() >= FEWEST_SAMPLES, "only " + samples.size() + " samples in " + file);
             for (Tag entry : samples) {
-                read[0]++;
                 sample(file.getPath(), (CompoundTag) entry, registries, wrong);
             }
         });
-        helper.assertTrue(!files.isEmpty() && read[0] > 200 * files.size(), "only " + read[0] + " samples in " + files.keySet());
         if (!wrong.isEmpty()) {
             throw new GameTestAssertException(wrong.size() + " values of older saves are lost: "
                     + String.join("; ", wrong.values().stream().limit(5).toList()));
         }
         helper.succeed();
+    }
+
+    /** The game leaves a file out whose name it does not like (a capital, a space) and says so in the log only. */
+    private static void everyFileIsRead(Set<ResourceLocation> read) {
+        Path folder = ModList.get().getModFileById(ActualGenerators.MODID).getFile().findResource("data", ActualGenerators.MODID, FOLDER);
+        try (Stream<Path> there = Files.list(folder)) {
+            List<String> unread = there.map(file -> file.getFileName().toString())
+                    .filter(name -> read.stream().noneMatch(file -> file.getPath().equals(FOLDER + "/" + name))).toList();
+            if (read.isEmpty() || !unread.isEmpty()) {
+                throw new GameTestAssertException(read.size() + " files of older saves are read, and these are not: " + unread);
+            }
+        } catch (IOException e) {
+            throw new GameTestAssertException("no folder of older saves: " + e.getMessage());
+        }
     }
 
     private static void sample(String file, CompoundTag sample, HolderLookup.Provider registries, Map<String, String> wrong) {
