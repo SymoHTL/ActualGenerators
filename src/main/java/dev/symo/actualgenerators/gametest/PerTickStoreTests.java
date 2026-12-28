@@ -489,7 +489,6 @@ public final class PerTickStoreTests {
                     sends.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     to.link(0, TransferKind.ENERGY).setRole(true, false);
                     LogicPadTests.linkAll(helper, from, to);
-                    LogicPadTests.manager(helper).setChannelKind(from.networkId(), 0, TransferKind.ENERGY, true);
                     full.run();
                     vault[0] = rig.vault();
                     NeoForge.EVENT_BUS.addListener(window);

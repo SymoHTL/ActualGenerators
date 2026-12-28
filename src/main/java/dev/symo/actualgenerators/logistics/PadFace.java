@@ -44,10 +44,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 import java.util.function.Supplier;
 
 /**
@@ -141,13 +141,6 @@ public class PadFace {
     private boolean inReachAnswer;
     @NotSaved("a cache of inReach(): -1 works it out again")
     private int inReachWorkedOutAt = -1;
-    /**
-     * What each channel carries as far as this pad knows: what a player set before the pad was on
-     * any network, or a copy of the last network's kinds after it left one. The first network the
-     * pad joins takes these for every channel nobody has given a job yet.
-     */
-    private final int[] localKinds = new int[CHANNELS];
-
     /** By channel, then by kind ordinal. */
     private final PadChannel[][] links = new PadChannel[CHANNELS][TransferKind.all().length];
 
@@ -926,26 +919,41 @@ public class PadFace {
         return networkColour;
     }
 
-    /** What a channel carries on this pad while it is on no network: one bit per kind, by ordinal. */
-    public int localKinds(int channel) {
-        return localKinds[Math.floorMod(channel, CHANNELS)];
+    /** The kinds this pad has In, Out or Push on for, a bit a kind, by channel: what its network has of it on record. */
+    public byte[] cardsOn() {
+        byte[] cards = new byte[CHANNELS];
+        for (int channel = 0; channel < CHANNELS; channel++) {
+            cards[channel] = (byte) cardsOn(channel);
+        }
+        return cards;
     }
 
-    public boolean carriesLocally(int channel, TransferKind kind) {
-        return (localKinds(channel) & ChannelSettings.bit(kind)) != 0;
+    public int cardsOn(int channel) {
+        int cards = 0;
+        for (PadChannel link : links[Math.floorMod(channel, CHANNELS)]) {
+            cards |= link.participates() ? ChannelSettings.bit(link.kind()) : 0;
+        }
+        return cards;
     }
 
-    public void setLocalKind(int channel, TransferKind kind, boolean on) {
-        int index = Math.floorMod(channel, CHANNELS);
-        int bit = ChannelSettings.bit(kind);
-        localKinds[index] = on ? localKinds[index] | bit : localKinds[index] & ~bit;
-        changed();
-    }
-
-    /** All sixteen at once, from the network a pad is leaving. */
-    void rememberKinds(int[] kinds) {
-        System.arraycopy(kinds, 0, localKinds, 0, CHANNELS);
-        changed();
+    /**
+     * Until 2026-12-28 a kind was switched on for a channel by itself, and a card of another kind stood still there. A pad
+     * of such a save has those cards off, so nothing begins to move that did not.
+     *
+     * @param kinds what was switched on, a bit a kind, by channel
+     * @return whether a card was on that is off now
+     */
+    boolean switchOffBeyond(IntUnaryOperator kinds) {
+        boolean switched = false;
+        for (int channel = 0; channel < CHANNELS; channel++) {
+            for (PadChannel link : links[channel]) {
+                if (link.participates() && (kinds.applyAsInt(channel) & ChannelSettings.bit(link.kind())) == 0) {
+                    link.switchOff();
+                    switched = true;
+                }
+            }
+        }
+        return switched;
     }
 
     public @Nullable UUID placer() {
@@ -1040,7 +1048,6 @@ public class PadFace {
                 link.reset();
             }
         }
-        Arrays.fill(localKinds, 0);
         label = "";
         paused = false;
         changed();
@@ -1066,7 +1073,7 @@ public class PadFace {
                 }
             }
         }
-        return !isLinked() && Arrays.stream(localKinds).anyMatch(kinds -> kinds != 0);
+        return false;
     }
 
     public void setPlacer(@Nullable UUID placer) {
@@ -1106,14 +1113,6 @@ public class PadFace {
             labelSince = deletions;
             host.setChanged();
         }
-    }
-
-    /** What a channel carries as this pad sees it: the network's word once it is on one, its own memory before that. */
-    public int currentKinds(int channel) {
-        if (networkId != null && level() instanceof ServerLevel serverLevel) {
-            return LinkNetworkManager.get(serverLevel.getServer()).channelKinds(networkId, channel);
-        }
-        return localKinds(channel);
     }
 
     void setNetworkId(@Nullable UUID id) {
@@ -1181,16 +1180,6 @@ public class PadFace {
     }
 
     /**
-     * Tells clients again when the pad no longer looks as they were last told: for a change that
-     * is not the pad's own, like what its network's channels carry.
-     */
-    void tellItsLook() {
-        if (!PadLook.of(this).equals(told)) {
-            host.syncToClients();
-        }
-    }
-
-    /**
      * What a client is sent: the save, with what the pad looks like beside it and without its Filters. Sixty-four full ones a
      * pad are more than a client can read of one block ({@link ClientTag}), nothing it draws asks for them, and an open window is
      * told of its slots by itself.
@@ -1211,7 +1200,7 @@ public class PadFace {
     /** Something about this pad that decides who sends where moved: the network re-sorts, and runs. */
     public void padChanged() {
         if (level() instanceof ServerLevel serverLevel && networkId != null) {
-            LinkNetworkManager.get(serverLevel.getServer()).padChanged(networkId);
+            LinkNetworkManager.get(serverLevel.getServer()).padChanged(this);
         }
     }
 
@@ -1341,11 +1330,7 @@ public class PadFace {
             tag.putInt(KEY_NETWORK_REACH, networkReach.upgrades());
             tag.putBoolean(KEY_NETWORK_UNBOUND, networkReach.unbound());
         }
-        byte[] kinds = new byte[CHANNELS];
-        for (int channel = 0; channel < CHANNELS; channel++) {
-            kinds[channel] = (byte) localKinds[channel];
-        }
-        tag.putByteArray(KEY_KIND_MASKS, kinds);
+        tag.putByteArray(KEY_KIND_MASKS, cardsOn());
         ListTag list = new ListTag();
         for (PadChannel[] perKind : links) {
             for (PadChannel link : perKind) {
@@ -1384,16 +1369,6 @@ public class PadFace {
         networkColour = tag.getInt(KEY_NETWORK_COLOUR);
         networkReach = new LinkReach(tag.getInt(KEY_NETWORK_REACH), tag.getBoolean(KEY_NETWORK_UNBOUND));
         inReachWorkedOutAt = -1;
-        byte[] masks = tag.getByteArray(KEY_KIND_MASKS);
-        byte[] legacy = tag.getByteArray(KEY_KINDS);
-        for (int channel = 0; channel < CHANNELS; channel++) {
-            if (channel < masks.length) {
-                localKinds[channel] = masks[channel] & ChannelSettings.ALL_KINDS;
-            } else {
-                localKinds[channel] = channel < legacy.length && legacy[channel] >= 0
-                        ? ChannelSettings.bit(TransferKind.byOrdinal(legacy[channel])) : 0;
-            }
-        }
         for (int index = 0; index < CHANNELS; index++) {
             for (TransferKind kind : TransferKind.all()) {
                 links[index][kind.ordinal()] = new PadChannel(this, index, kind);
@@ -1413,6 +1388,12 @@ public class PadFace {
                     }
                 }
             }
+        }
+        if (networkId == null) {
+            byte[] masks = tag.getByteArray(KEY_KIND_MASKS);
+            byte[] legacy = tag.getByteArray(KEY_KINDS);
+            switchOffBeyond(channel -> channel < masks.length ? masks[channel]
+                    : channel < legacy.length && legacy[channel] >= 0 ? ChannelSettings.bit(TransferKind.byOrdinal(legacy[channel])) : 0);
         }
         OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
         OversizedStacks.loadNarrower(tag, KEY_FILTERS, filters, registries);

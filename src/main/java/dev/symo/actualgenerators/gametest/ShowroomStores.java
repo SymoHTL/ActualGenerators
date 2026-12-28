@@ -110,9 +110,6 @@ public final class ShowroomStores extends BenchStations.Station {
         watch.start(helper.getLevel().getGameTime());
         LinkNetworkManager manager = LogicPadTests.manager(helper);
         network = manager.create(NETWORK, helper.getLevel().dimension());
-        for (int channel : List.of(STOCK, EMPTIES, NUGGETS)) {
-            manager.setChannelKind(network, channel, TransferKind.ITEM, true);
-        }
         vault(helper, showroom);
         tank(helper);
         depot(helper);

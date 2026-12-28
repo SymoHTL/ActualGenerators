@@ -272,11 +272,6 @@ public final class RandomPadTests {
             var injector = (dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity) level.getBlockEntity(injectorAt);
             injector.energyStorage().setEnergy(injector.energyStorage().capacity());
             LogicPadTests.manager(helper).joinInjector(injector, network);
-            for (int channel = 0; channel < CHANNELS; channel++) {
-                for (TransferKind kind : KINDS) {
-                    LogicPadTests.manager(helper).setChannelKind(network, channel, kind, true);
-                }
-            }
             for (int put = 0; put < 12; put++) {
                 put();
             }
@@ -610,6 +605,10 @@ public final class RandomPadTests {
                 fail(when, "FE out of nothing: " + energy + " -> " + there);
             }
             energy = there;
+            String sum = network == null ? null : PadKindTests.wrongSum(level, network);
+            if (sum != null) {
+                fail(when, sum);
+            }
         }
 
         private void note(int now, String what) {

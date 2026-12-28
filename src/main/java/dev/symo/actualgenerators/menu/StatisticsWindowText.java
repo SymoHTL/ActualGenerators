@@ -207,7 +207,7 @@ public final class StatisticsWindowText {
     private static @Nullable Component advice(StandingPads.Why why) {
         return switch (why) {
             case SYSTEM_OFF -> Component.translatable("gui.actualgenerators.overview.pad.system.off.tip");
-            case NO_POWER, NOT_CARRIED, NO_RECEIVER, NO_ROOM, NO_SENDER, EMPTY, WAITING, UNCLEAR ->
+            case NO_POWER, NO_RECEIVER, NO_ROOM, NO_SENDER, EMPTY, WAITING, UNCLEAR ->
                     tr("why." + why.name().toLowerCase(Locale.ROOT) + ".tip");
             default -> null;
         };

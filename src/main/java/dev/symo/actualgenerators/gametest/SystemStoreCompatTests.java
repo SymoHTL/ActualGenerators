@@ -315,7 +315,6 @@ public final class SystemStoreCompatTests {
                 .thenExecute(() -> {
                     LogicPadTests.pad(helper, NEAR_PAD, Direction.NORTH);
                     LogicPadTests.linkAll(helper, SOURCE_PAD, NEAR_PAD, abovePad);
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.CHEMICAL);
                     sends(helper, SOURCE_PAD);
                     face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
                     face(helper, abovePad).link(ITEMS, TransferKind.CHEMICAL).setRole(false, false);
@@ -392,7 +391,6 @@ public final class SystemStoreCompatTests {
                     anAe2Network(helper, ELSEWHERE);
                     pad[0] = padOn(helper, ELSEWHERE, Direction.SOUTH);
                     LogicPadTests.linkAll(helper, face(helper, SOURCE_PAD), pad[0]);
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM);
                     door.setRole(false, false);
                     door.setPush(true);

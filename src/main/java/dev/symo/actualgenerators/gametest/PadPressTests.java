@@ -103,7 +103,6 @@ public final class PadPressTests {
         linkAll(helper, SOURCE_PAD);
         ServerPlayer player = testPlayer(helper);
         LogicPadMenu menu = window(helper, player, SOURCE_PAD);
-        manager(helper).setChannelKind(face(helper, SOURCE_PAD).networkId(), menu.activeChannel(), TransferKind.ITEM, true);
         PadChannel link = face(helper, SOURCE_PAD).link(menu.activeChannel(), TransferKind.ITEM);
         List<String> wrong = new ArrayList<>();
         int waiting = 0;

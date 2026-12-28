@@ -9,7 +9,6 @@ import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
-import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -44,14 +43,12 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import static dev.symo.actualgenerators.gametest.LogicPadTests.ITEMS;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.LOT;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -312,7 +309,6 @@ public final class PadPlacementTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, NEAR_PAD).setRole(true, false);
                     face(helper, NEAR_PAD).setLabel("moved");
                     network[0] = face(helper, NEAR_PAD).networkId();
@@ -396,7 +392,6 @@ public final class PadPlacementTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, NEAR_PAD).setRole(true, false);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);

@@ -35,7 +35,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -400,7 +399,6 @@ public final class PadPriorityTests {
     /** The four pads on one network carrying this kind, the source pad pushing it by this spread. */
     private static void door(GameTestHelper helper, TransferKind kind, Distribution spread) {
         linkAll(helper, SOURCE_PAD, LOW_PAD, FIRST_PAD, SECOND_PAD);
-        carry(helper, ITEMS, kind);
         receivers(helper, kind);
         PadChannel pushing = channel(helper, SOURCE_PAD, kind);
         pushing.setRole(false, false);
@@ -412,7 +410,6 @@ public final class PadPriorityTests {
     /** The four pads on one paid network carrying this kind, the source pad sending it by this spread on its clock. */
     private static PadChannel sender(GameTestHelper helper, TransferKind kind, Distribution spread) {
         linkAll(helper, SOURCE_PAD, LOW_PAD, FIRST_PAD, SECOND_PAD);
-        carry(helper, ITEMS, kind);
         receivers(helper, kind);
         PadChannel out = channel(helper, SOURCE_PAD, kind);
         out.setRole(false, true);

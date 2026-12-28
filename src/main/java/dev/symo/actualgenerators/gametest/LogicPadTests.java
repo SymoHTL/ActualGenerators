@@ -176,7 +176,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -191,7 +190,7 @@ public final class LogicPadTests {
                 .thenSucceed();
     }
 
-    /** A network carries nothing until a channel is told what to carry. No colour has a job by default. */
+    /** A network carries nothing until a pad has a card on. No colour has a job by default, and none has to be given one. */
     @GameTest(template = PLATFORM, timeoutTicks = 200)
     public static void aFreshNetworkCarriesNothingUntilTold(GameTestHelper helper) {
         helper.startSequence()
@@ -199,9 +198,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    items(helper, SOURCE_PAD).setRole(false, true);
-                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
-                    items(helper, NEAR_PAD).setRole(true, false);
 
                     LinkNetworkManager manager = manager(helper);
                     UUID network = face(helper, SOURCE_PAD).networkId();
@@ -212,11 +208,12 @@ public final class LogicPadTests {
                 })
                 .thenIdle(40)
                 .thenExecute(() -> {
-                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0,
-                            "roles on a channel with no kind move nothing");
-                    carry(helper, ITEMS, TransferKind.ITEM);
+                    helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), 0, "pads with no card on move nothing");
+                    items(helper, SOURCE_PAD).setRole(false, true);
+                    items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
+                    items(helper, NEAR_PAD).setRole(true, false);
                     helper.assertTrue(manager(helper).channelCarries(face(helper, NEAR_PAD).networkId(), ITEMS, TransferKind.ITEM),
-                            "a kind set through one pad is the kind every pad on the network sees");
+                            "a card on at one pad puts its kind on the channel for the whole network");
                 })
                 .thenIdle(60)
                 .thenExecute(() -> helper.assertValueEqual(count(helper, NEAR, Items.COBBLESTONE), LOT,
@@ -244,7 +241,6 @@ public final class LogicPadTests {
                     pad(helper, SOURCE_PAD, Direction.NORTH);
                     pad(helper, NEAR_PAD, Direction.NORTH);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ENERGY, TransferKind.ENERGY);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRole(false, true);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, NEAR_PAD).link(ENERGY, TransferKind.ENERGY).setRole(true, false);
@@ -288,7 +284,6 @@ public final class LogicPadTests {
                     pad(helper, SOURCE_PAD, Direction.NORTH);
                     pad(helper, NEAR_PAD, Direction.NORTH);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ENERGY, TransferKind.ENERGY);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRole(false, true);
                     face(helper, SOURCE_PAD).link(ENERGY, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, NEAR_PAD).link(ENERGY, TransferKind.ENERGY).setRole(true, false);
@@ -425,7 +420,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -461,7 +455,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE);
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -518,7 +511,6 @@ public final class LogicPadTests {
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
                     injector(helper).energyStorage().setEnergy(5L * fee);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -546,7 +538,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE);
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -640,8 +631,6 @@ public final class LogicPadTests {
                     ForeignInventoryTests.topTier(helper, SOURCE_PAD);
                     ForeignInventoryTests.topTier(helper, FAR_PAD);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ENERGY);
-                    carry(helper, other, TransferKind.ENERGY);
                     PadChannel out = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY);
                     out.setRole(false, true);
                     out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -686,8 +675,6 @@ public final class LogicPadTests {
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
-                    carry(helper, onward, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -825,7 +812,6 @@ public final class LogicPadTests {
                     LinkNetworkManager manager = manager(helper);
                     UUID network = manager.join(fromWest, null);
                     manager.join(toEast, network);
-                    manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
                     fromWest.link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     fromWest.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     toEast.link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -884,11 +870,10 @@ public final class LogicPadTests {
                     helper.assertValueEqual(injector(helper).networkId(), face(helper, FROM_PAD).networkId(),
                             "all three on the same network, from three clicks of one tool");
 
-                    // The pad windows: white carries items, one end sends, the other receives.
+                    // The pad windows: one end sends on white, the other receives.
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                     rightClick(helper, player, FROM_PAD, false);
                     LogicPadMenu window = padWindow(helper, player);
-                    window.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
                     window.clickMenuButton(player, LogicPadMenu.BUTTON_EXTRACT);
                     player.closeContainer();
                     rightClick(helper, player, TO_PAD, false);
@@ -946,18 +931,10 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = pad.networkId();
 
-        // A tab's carry box: that kind on the chosen channel, for the whole network; again off.
         helper.assertValueEqual(menu.activeKind(), TransferKind.ITEM, "a fresh window opens on the item tab");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
-        helper.assertTrue(manager.channelCarries(network, 0, TransferKind.ITEM), "ON: white carries items");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
         helper.assertValueEqual(menu.activeKind(), TransferKind.ENERGY, "a tab click opens that kind");
         helper.assertTrue(!manager.channelCarries(network, 0, TransferKind.ENERGY), "and changes nothing by itself");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ENERGY.ordinal());
-        helper.assertTrue(manager.channelCarries(network, 0, TransferKind.ITEM) && manager.channelCarries(network, 0, TransferKind.ENERGY),
-                "the energy box: energy as well, not instead");
-        helper.assertTrue(manager.channelCarries(face(helper, NEAR_PAD).networkId(), 0, TransferKind.ENERGY),
-                "and the other pad sees the same kinds");
 
         // IN, EX and PU toggle the open tab's kind and no other.
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_INSERT);
@@ -995,7 +972,7 @@ public final class LogicPadTests {
         menu.clickMenuButton(player, LogicPadMenu.redstonePress(PadAction.OUT, true));
         helper.assertValueEqual(whiteEnergy.redstoneMode(PadAction.OUT), outWas, "and a right click puts it back");
 
-        // A role on a kind the channel does not carry carries it too: one click, not two.
+        // A role on is what puts a kind on a channel, and the last one off takes it away.
         PadChannel whiteFluid = pad.link(0, TransferKind.FLUID);
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.FLUID.ordinal());
         helper.assertTrue(!manager.channelCarries(network, 0, TransferKind.FLUID), "white carries no fluid yet");
@@ -1003,8 +980,8 @@ public final class LogicPadTests {
         helper.assertTrue(whiteFluid.insertEnabled() && manager.channelCarries(network, 0, TransferKind.FLUID),
                 "IN on the fluid tab: receiving on, and white carries fluid for the whole network");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_INSERT);
-        helper.assertTrue(!whiteFluid.insertEnabled() && manager.channelCarries(network, 0, TransferKind.FLUID),
-                "IN again: receiving off, the channel keeps carrying it");
+        helper.assertTrue(!whiteFluid.insertEnabled() && !manager.channelCarries(network, 0, TransferKind.FLUID),
+                "IN again: receiving off, and with no other card on the channel carries it no more");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ENERGY.ordinal());
 
         // The palette picks a channel and nothing else.
@@ -1078,8 +1055,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
-                    carry(helper, 5, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     // The receiver listens on lime instead, which carries items too.
@@ -1107,7 +1082,6 @@ public final class LogicPadTests {
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
 
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -1135,7 +1109,6 @@ public final class LogicPadTests {
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
 
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -1164,7 +1137,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, NEAR_PAD).setRole(true, false);
@@ -1204,7 +1176,6 @@ public final class LogicPadTests {
         }
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadChannel out = items(helper, SOURCE_PAD);
         PadChannel in = items(helper, NEAR_PAD);
         out.setRole(false, true);
@@ -1284,7 +1255,6 @@ public final class LogicPadTests {
         manager.join(face(helper, FROM_PAD), network);
         manager.join(face(helper, NEAR_PAD), network);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         items(helper, SOURCE_PAD).setPush(true);
         items(helper, FROM_PAD).setPush(true);
         items(helper, NEAR_PAD).setRole(true, false);
@@ -1369,6 +1339,7 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
 
         UUID network = manager.create("Listing test", helper.getLevel().dimension());
+        manager.setChannelName(network, ITEMS, "Ores");
         manager.join(face(helper, SOURCE_PAD), network);
         manager.join(face(helper, NEAR_PAD), network);
 
@@ -1381,13 +1352,12 @@ public final class LogicPadTests {
         helper.assertValueEqual(face(helper, NEAR_PAD).networkName(), "Listing test", "and every pad knows the name");
 
         ServerPlayer player = testPlayer(helper);
-        manager.setChannelKind(network, ITEMS, TransferKind.FLUID, true);
         helper.assertTrue(!manager.delete(network, player), "a network with pads on it cannot be deleted");
 
         manager.leave(face(helper, SOURCE_PAD));
         manager.leave(face(helper, NEAR_PAD));
         helper.assertTrue(manager.exists(network), "a network with nothing left on it is kept");
-        helper.assertTrue(manager.channelCarries(network, ITEMS, TransferKind.FLUID), "with its setup");
+        helper.assertValueEqual(manager.channelNames(network).get(ITEMS), "Ores", "what its channel is called");
         helper.assertTrue(manager.summaries().stream().anyMatch(summary -> summary.id().equals(network) && summary.pads() == 0),
                 "and stays on the list, empty");
 
@@ -1494,8 +1464,7 @@ public final class LogicPadTests {
         manager.join(face(helper, SOURCE_PAD), mine);
         LogicPadMenu window = new LogicPadMenu(1, guest.getInventory(), padBlock(helper, SOURCE_PAD), Direction.NORTH);
         helper.assertTrue(!window.mayChangeNetwork(), "the guest's window says the network is not theirs");
-        helper.assertTrue(!window.clickMenuButton(guest, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal()),
-                "so carried is refused");
+        helper.assertTrue(!window.clickMenuButton(guest, LogicPadMenu.BUTTON_INSERT), "so a role is refused");
         helper.assertTrue(!manager.channelCarries(mine, 0, TransferKind.ITEM), "and nothing changed");
 
         // A click on the pad opens nothing for the guest, bare hand or tool; the owner gets the window.
@@ -1539,8 +1508,8 @@ public final class LogicPadTests {
         rightClick(helper, guest, SOURCE_PAD, false);
         window = padWindow(helper, guest);
         helper.assertTrue(window.mayChangeNetwork()
-                        && window.clickMenuButton(guest, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal()),
-                "the pad opens for the guest now, and carried is theirs to switch");
+                        && window.clickMenuButton(guest, LogicPadMenu.BUTTON_INSERT),
+                "the pad opens for the guest now, and its roles are theirs to switch");
         guest.closeContainer();
         helper.assertTrue(manager.channelCarries(mine, 0, TransferKind.ITEM), "which it did");
         helper.assertTrue(!manager.removeMember(mine, guest, guest.getUUID()), "a guest cannot remove");
@@ -1721,7 +1690,6 @@ public final class LogicPadTests {
         for (PadFace pad : pads) {
             network = manager.join(pad, network);
         }
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         List<PadFace> pushers = pads.subList(0, 50);
         for (PadFace pad : pads) {
             pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -1822,7 +1790,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, NEAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         items(helper, NEAR_PAD).setRole(true, false);
 
         helper.assertTrue(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
@@ -1862,7 +1829,6 @@ public final class LogicPadTests {
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, NEAR_PAD), network);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         items(helper, SOURCE_PAD).setPush(true);
         items(helper, NEAR_PAD).setRole(true, false);
         items(helper, FAR_PAD).setRole(true, false);
@@ -1917,7 +1883,6 @@ public final class LogicPadTests {
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, NEAR_PAD), network);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         items(helper, SOURCE_PAD).setPush(true);
         items(helper, NEAR_PAD).setRole(true, false);
         items(helper, FAR_PAD).setRole(true, false);
@@ -1969,7 +1934,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, NEAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.FLUID, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setPush(true);
         face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);
         IFluidHandler door = helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK,
@@ -1995,7 +1959,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, NEAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.ENERGY, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setPush(true);
         face(helper, NEAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
         IEnergyStorage door = helper.getLevel().getCapability(Capabilities.EnergyStorage.BLOCK,
@@ -2051,9 +2014,9 @@ public final class LogicPadTests {
         helper.succeed();
     }
 
-    /** A pad is set up before it is on anything; the first network it joins takes its kinds. */
+    /** A pad is set up before it is on anything; its cards come along onto the network, and leave with it. */
     @GameTest(template = PLATFORM)
-    public static void aPadCanBeSetUpBeforeItJoinsAndTheNetworkTakesItsKinds(GameTestHelper helper) {
+    public static void aPadCanBeSetUpBeforeItJoinsAndBringsItsKinds(GameTestHelper helper) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         ServerPlayer player = testPlayer(helper);
@@ -2061,35 +2024,28 @@ public final class LogicPadTests {
         PadFace second = face(helper, NEAR_PAD);
 
         LogicPadMenu menu = new LogicPadMenu(1, player.getInventory(), padBlock(helper, SOURCE_PAD), Direction.NORTH);
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_EXTRACT);
         helper.assertTrue(!first.isLinked(), "no network yet");
-        helper.assertTrue(first.carriesLocally(0, TransferKind.ITEM), "but the pad remembers what white carries");
-        helper.assertTrue(menu.channelCarries(0, TransferKind.ITEM), "and its window shows it");
+        helper.assertTrue(menu.channelCarries(0, TransferKind.ITEM), "but its window shows items on white");
         helper.assertTrue(menu.clickMenuButton(player, LogicPadMenu.spreadPress(PadAction.OUT, false)),
                 "the spread is the pad's own, so its button answers before the pad is on anything");
         Distribution picked = first.link(0, TransferKind.ITEM).distribution(PadAction.OUT);
         helper.assertValueEqual(picked, Distribution.NEAREST_FIRST.next(), "and the pad keeps what it was set to");
 
-        second.setLocalKind(0, TransferKind.FLUID, true);
+        second.link(0, TransferKind.FLUID).setRole(true, false);
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(first, null);
         helper.assertValueEqual(first.link(0, TransferKind.ITEM).distribution(PadAction.OUT), picked,
                 "the spread it was given before it joined is still its own on the network");
         helper.assertValueEqual(manager.channelKinds(network, 0), ChannelSettings.bit(TransferKind.ITEM),
-                "the first pad's kinds become the network's");
+                "the first pad's kinds are the network's");
         manager.join(second, network);
-        helper.assertValueEqual(manager.channelKinds(network, 0), ChannelSettings.bit(TransferKind.ITEM),
-                "a later pad does not overrule a channel that already carries something");
-        manager.leave(second);
-        second.setLocalKind(3, TransferKind.ENERGY, true);
-        manager.join(second, network);
-        helper.assertTrue(manager.channelCarries(network, 3, TransferKind.ENERGY),
-                "but it fills in a channel nobody had given a job");
+        helper.assertValueEqual(manager.channelKinds(network, 0), ChannelSettings.bit(TransferKind.ITEM) | ChannelSettings.bit(TransferKind.FLUID),
+                "a later pad's kinds stand beside them");
 
         manager.leave(first);
-        helper.assertTrue(first.carriesLocally(0, TransferKind.ITEM), "a pad that leaves keeps a copy of the kinds");
-        helper.assertTrue(first.carriesLocally(3, TransferKind.ENERGY), "all of them");
+        helper.assertValueEqual(manager.channelKinds(network, 0), ChannelSettings.bit(TransferKind.FLUID), "a pad that leaves takes its own along");
+        helper.assertTrue(first.link(0, TransferKind.ITEM).extractEnabled(), "and stays set up as it was");
 
         helper.succeed();
     }
@@ -2122,11 +2078,6 @@ public final class LogicPadTests {
                     pad(helper, NEAR_PAD, Direction.NORTH);
                     pad(helper, FAR_PAD, Direction.NORTH);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
-                    carry(helper, ITEMS, TransferKind.ENERGY);
-                    helper.assertValueEqual(manager(helper).channelKinds(face(helper, SOURCE_PAD).networkId(), ITEMS),
-                            ChannelSettings.bit(TransferKind.ITEM) | ChannelSettings.bit(TransferKind.ENERGY),
-                            "white carries both");
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, NEAR_PAD).link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -2135,6 +2086,9 @@ public final class LogicPadTests {
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setRole(false, true);
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, FAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
+                    helper.assertValueEqual(manager(helper).channelKinds(face(helper, SOURCE_PAD).networkId(), ITEMS),
+                            ChannelSettings.bit(TransferKind.ITEM) | ChannelSettings.bit(TransferKind.ENERGY),
+                            "white carries both");
                 })
                 .thenIdle(80)
                 .thenExecute(() -> {
@@ -2209,7 +2163,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel sender = items(helper, SOURCE_PAD);
                     sender.setRole(false, true);
                     sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -2251,7 +2204,6 @@ public final class LogicPadTests {
         barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadFace pad = face(helper, SOURCE_PAD);
         List<String> wrong = new ArrayList<>();
         Map<MachineTier, ItemStack> upgrades = new EnumMap<>(MachineTier.class);
@@ -2336,7 +2288,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel sender = items(helper, SOURCE_PAD);
                     sender.setRole(false, true);
                     sender.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -2408,7 +2359,6 @@ public final class LogicPadTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT + 8));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, SOURCE_PAD).nudgeKeep(PadAction.OUT, 8);
@@ -2517,7 +2467,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
         face(helper, FAR_PAD).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
 
@@ -2561,7 +2510,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
         face(helper, FAR_PAD).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
 
@@ -2642,7 +2590,6 @@ public final class LogicPadTests {
         }
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadChannel out = items(helper, SOURCE_PAD);
         PadChannel in = items(helper, NEAR_PAD);
         out.setRole(false, true);
@@ -2733,7 +2680,6 @@ public final class LogicPadTests {
         barrel(helper, NEAR);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         LinkNetworkManager manager = manager(helper);
         UUID network = face(helper, SOURCE_PAD).networkId();
         ServerPlayer player = testPlayer(helper);
@@ -2794,7 +2740,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
         face(helper, FAR_PAD).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
 
@@ -2832,7 +2777,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, receiver), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
         face(helper, receiver).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
 
@@ -2858,7 +2802,6 @@ public final class LogicPadTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         PadChannel sender = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE);
         PadFace receiver = face(helper, FAR_PAD);
         receiver.link(ITEMS, TransferKind.REDSTONE).toggleInsert();
@@ -2908,9 +2851,6 @@ public final class LogicPadTests {
                 "with a filter slot of its own, for the stock source");
         helper.assertTrue(!menu.slots.get(PadFace.filterSlot(0, TransferKind.ITEM)).isActive(),
                 "and the item tab's put away");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.REDSTONE.ordinal());
-        helper.assertTrue(face(helper, SOURCE_PAD).carriesLocally(0, TransferKind.REDSTONE),
-                "the box: white carries redstone, on the pad until it joins something");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_SOURCE_BASE + SignalSource.COMPARATOR.ordinal());
         helper.assertValueEqual(link.signalSource(), SignalSource.COMPARATOR, "the comparator segment: that reading");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_SOURCE_BASE + SignalSource.STOCK.ordinal());
@@ -2978,7 +2918,6 @@ public final class LogicPadTests {
         barrel(helper, NEAR);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         LinkNetworkManager manager = manager(helper);
         UUID network = face(helper, SOURCE_PAD).networkId();
         ServerPlayer player = testPlayer(helper);
@@ -3048,7 +2987,6 @@ public final class LogicPadTests {
         barrel(helper, FAR);
         pad(helper, NEAR_PAD, Direction.UP);
         linkAll(helper, SOURCE_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         UUID network = face(helper, SOURCE_PAD).networkId();
         items(helper, SOURCE_PAD).setRole(false, true);
         items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -3154,7 +3092,6 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         UUID network = face(helper, SOURCE_PAD).networkId();
         items(helper, SOURCE_PAD).setRole(false, true);
         items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -3262,7 +3199,6 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         UUID network = face(helper, SOURCE_PAD).networkId();
         items(helper, SOURCE_PAD).setRole(true, false);
         items(helper, SOURCE_PAD).setKeep(9);
@@ -3301,7 +3237,6 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, FAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(false, true);
         items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, FAR_PAD).setRole(true, false);
@@ -3837,11 +3772,6 @@ public final class LogicPadTests {
 
     static PadChannel items(GameTestHelper helper, BlockPos pos) {
         return face(helper, pos).link(ITEMS, TransferKind.ITEM);
-    }
-
-    /** Tells the network the source pad is on what one of its channels carries. */
-    static void carry(GameTestHelper helper, int channel, TransferKind kind) {
-        manager(helper).setChannelKind(face(helper, SOURCE_PAD).networkId(), channel, kind, true);
     }
 
     private static MachineBlockEntity machine(GameTestHelper helper, BlockPos pos) {

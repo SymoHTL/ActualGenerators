@@ -20,7 +20,7 @@ The window is three levels:
 1. **The channels** in a row. The box at its end names the one you picked; click it to give the
    channel a name of its own.
 2. **The tabs** under them pick a kind: Items, Fluids, Energy or Redstone, and with Mekanism
-   Chemicals after the fluids. A tab has a green line when the channel carries that kind.
+   Chemicals after the fluids. A tab has a green line while a pad of the network has that kind on for the channel.
 3. **The cards** are everything this pad does with that kind on that channel: **In** at the left, **Push**
    under it, **Out** at the right, each with a switch in its head. A card that is on shows its settings, one that is not
    says what it would do. The Filter for the kind lies below, beside your inventory.
@@ -35,12 +35,10 @@ fluids, chemicals and the redstone tab have a Filter slot each; energy has none,
 
 ## What a channel carries
 
-Switch a card on, and the channel carries that kind from then on, for the whole network. To carry a kind
-without that, or to stop carrying it, right-click its tab. A channel that carries nothing moves nothing, and
-every colour waits to be told.
+A channel carries a kind while a pad of the network has one of its cards on for it: nothing else is to be set. Switch
+the last one off and the kind is off the channel. Every channel is empty until then.
 
-Before a pad is on a network the kinds live on the pad, and the first network it joins takes them
-for every channel nobody has given a job yet.
+A pad can be set up before it is on a network. Its cards come along when it joins one and go with it when it leaves.
 
 ## What this pad does with it
 

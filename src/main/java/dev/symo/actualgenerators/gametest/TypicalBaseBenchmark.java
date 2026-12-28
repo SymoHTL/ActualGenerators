@@ -1069,9 +1069,6 @@ public final class TypicalBaseBenchmark {
                 onStores.put(store, pad(base, store.spot(), store.toStore()));
             }
             manager.joinInjector(injector, network);
-            for (int channel = 0; channel < CHANNELS; channel++) {
-                manager.setChannelKind(network, channel, TransferKind.ITEM, true);
-            }
             for (Machine machine : base.machines) {
                 take(pad(base, machine.at().above(), Direction.DOWN), machine.group().ordinal());
                 take(pad(base, machine.at().relative(machine.fuelSide()), machine.fuelSide().getOpposite()), FUEL_CHANNEL);

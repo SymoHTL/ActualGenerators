@@ -125,7 +125,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                 Injector::new);
     }
 
-    /** One channel that carries something: its kinds as a bitmask, and what the network calls it, empty for nothing. */
+    /** One channel some pad has a card on for: the kinds as a bitmask, and what the network calls it, empty for nothing. */
     public record Channel(int channel, int kinds, String name) {
         public static final StreamCodec<ByteBuf, Channel> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, Channel::channel,
@@ -138,7 +138,7 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
         }
 
         /**
-         * How many of the listed pads send and receive on this channel, of any kind it carries: a
+         * How many of the listed pads send and receive on this channel, of any kind: a
          * pad that does both is in both. Unloaded pads are in neither.
          */
         public Users users(Collection<Pad> pads) {
@@ -149,8 +149,8 @@ public record NetworkOverview(UUID id, String name, int colour, LinkNetworkManag
                 boolean receives = false;
                 for (Link link : pad.links) {
                     if (link.channel == channel) {
-                        sends |= PadLook.sends(link, carries(link.kind));
-                        receives |= PadLook.receives(link, carries(link.kind));
+                        sends |= PadLook.sends(link);
+                        receives |= PadLook.receives(link);
                     }
                 }
                 senders += sends ? 1 : 0;

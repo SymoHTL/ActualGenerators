@@ -78,7 +78,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.heard;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -123,7 +122,6 @@ public final class PadAreaTests {
     private static ServerPlayer withACard(GameTestHelper helper, ItemStack tier) {
         barrel(helper, SOURCE);
         linkAll(helper, SOURCE_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadFace source = face(helper, SOURCE_PAD);
         items(helper, SOURCE_PAD).setRole(true, false);
         items(helper, SOURCE_PAD).setKeep(5);

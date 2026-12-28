@@ -66,7 +66,7 @@ import java.util.OptionalLong;
  * draw, then the items, then the words in one; the open tab's words are worked out only when one of them changes.
  *
  * <p>A left click does the thing. A right click is the bigger step on a stepper, the choice
- * before on a button that cycles, carrying a kind on its tab, the window of the Filter in the slot and leaving on the
+ * before on a button that cycles, the window of the Filter in the slot and leaving on the
  * network's key, nothing else. A
  * click on a number opens it for typing, with sums and
  * suffixes ({@code 400k}, {@code 64*3}); Enter sets it, Escape leaves it.
@@ -1056,8 +1056,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     }
 
     /**
-     * A tab: whether the channel carries its kind, what this pad does with it there, that a click opens it, and that a right
-     * click carries it or stops it, for this pad alone or for the whole network.
+     * A tab: whether some pad of the network uses its kind on the channel, what this one does with it there, and that a click
+     * opens it.
      */
     private List<Component> tabTooltip(TransferKind kind) {
         List<Component> lines = new ArrayList<>();
@@ -1073,18 +1073,10 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         if (kind != menu.activeKind()) {
             lines.add(hint("gui.actualgenerators.link.tab.hint"));
         }
-        String carry = "gui.actualgenerators.link.carry." + (menu.channelCarries(menu.activeChannel(), kind) ? "stop" : "start");
-        if (!menu.isLinked()) {
-            lines.add(hint(carry));
-            lines.add(tr("kind.local").withStyle(ChatFormatting.GRAY));
-        } else if (menu.mayChangeNetwork()) {
-            lines.add(hint(carry + ".network"));
-        } else {
-            lines.add(tr("no_access").withStyle(ChatFormatting.RED));
-        }
         return lines;
     }
 
+    /** "Items: on this channel" or not, for the chosen channel. */
     private Component carriedLine(TransferKind kind) {
         boolean carried = menu.channelCarries(menu.activeChannel(), kind);
         return tr(carried ? "carry.on" : "carry.off", kindName(kind));
@@ -1092,7 +1084,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     /**
      * The head of a card: what it does and whether it is on, then while it is why nothing moves or what it is set to, then
-     * what a click does; turning one on where the kind is not carried carries it too.
+     * what a click does.
      */
     private List<Component> roleTooltip(PadAction action) {
         boolean on = menu.roleOn(action);
@@ -1104,21 +1096,13 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         if (action == PadAction.PUSH) {
             headline.append(Component.literal(" · ").withStyle(ChatFormatting.GRAY)).append(tr("push.free").withStyle(ChatFormatting.GRAY));
         }
-        Component how;
-        if (on) {
-            how = hint("gui.actualgenerators.link.turn.off");
-        } else if (!menu.activeCarried() && (menu.mayChangeNetwork() || !menu.isLinked())) {
-            how = tr("role.also_carries", kindName(menu.activeKind())).withStyle(ChatFormatting.GRAY);
-        } else {
-            how = hint("gui.actualgenerators.link.turn.on");
-        }
         List<Component> lines = new ArrayList<>();
         lines.add(headline);
         List<Component> facts = menu.headFacts(action);
         for (int index = 0; index < facts.size(); index++) {
             lines.add(facts.get(index).copy().withStyle(index == 0 && menu.held(action) != null ? ChatFormatting.GOLD : ChatFormatting.GRAY));
         }
-        lines.add(how);
+        lines.add(hint(on ? "gui.actualgenerators.link.turn.off" : "gui.actualgenerators.link.turn.on"));
         return lines;
     }
 
@@ -1227,13 +1211,12 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** A right click is the bigger step on a stepper, one back on a button that cycles, carrying a kind on its tab, and leaving on the network's key, the second time. */
+    /** A right click is the bigger step on a stepper, one back on a button that cycles, and leaving on the network's key, the second time. */
     private boolean pressRight(LogicPadMenu.Target target) {
         switch (target.part()) {
             case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(target.which(), stepIndex(true), target.part() == LogicPadMenu.Part.PLUS));
             case REDSTONE -> press(LogicPadMenu.redstonePress(PadAction.byOrdinal(target.which()), true));
             case SPREAD -> press(LogicPadMenu.spreadPress(PadAction.byOrdinal(target.which()), true));
-            case TAB -> press(LogicPadMenu.BUTTON_CARRY_BASE + target.which());
             case NETWORK -> {
                 if (menu.isLinked()) {
                     pressAsked(LogicPadMenu.BUTTON_NETWORK_LEAVE);

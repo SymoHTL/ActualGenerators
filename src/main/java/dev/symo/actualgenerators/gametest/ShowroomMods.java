@@ -242,14 +242,7 @@ public final class ShowroomMods extends BenchStations.Station {
         }
         watch.start(level.getGameTime());
         LinkNetworkManager manager = LogicPadTests.manager(helper);
-        for (int channel = ORE; channel <= RESULTS; channel++) {
-            manager.setChannelKind(showroom, channel, TransferKind.ITEM, true);
-        }
         network = manager.create(NETWORK, level.dimension());
-        manager.setChannelKind(network, INFUSING, TransferKind.ITEM, true);
-        manager.setChannelKind(network, TO_STORES, TransferKind.ITEM, true);
-        manager.setChannelKind(network, FROM_STORES, TransferKind.ITEM, true);
-        manager.setChannelKind(network, FROM_STORES, TransferKind.ENERGY, true);
 
         floor(helper);
         injector(helper, showroom);

@@ -314,7 +314,6 @@ public final class SystemStoreTests {
         StandInSystem system = new StandInSystem(100_000);
         WayIn way = behindAPad(helper, NEAR, new WayIn(system));
         send(helper, TransferKind.ITEM);
-        manager(helper).setChannelKind(face(helper, SOURCE_PAD).networkId(), ITEMS, TransferKind.FLUID, true);
         for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID)) {
             link(helper, SOURCE_PAD, kind).setRole(false, false);
             link(helper, SOURCE_PAD, kind).setPush(true);

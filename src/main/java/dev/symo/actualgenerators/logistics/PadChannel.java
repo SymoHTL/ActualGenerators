@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.stats.Book;
+import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -209,6 +210,22 @@ public class PadChannel {
         this.insert = insert;
         this.extract = extract;
         pad.changed();
+    }
+
+    /** In, Out and Push off and every number as it was, without a word to the pad: for a pad being read. */
+    void switchOff() {
+        insert = false;
+        extract = false;
+        push = false;
+    }
+
+    /** The same for a link that is written down. */
+    static void switchOff(CompoundTag link) {
+        for (String role : List.of(KEY_INSERT, KEY_EXTRACT, KEY_PUSH)) {
+            if (link.getBoolean(role)) {
+                link.putBoolean(role, false);
+            }
+        }
     }
 
     /** Back to nothing at all: off the channel, middle of the queue, no numbers, redstone and spread as a fresh pad has them. */

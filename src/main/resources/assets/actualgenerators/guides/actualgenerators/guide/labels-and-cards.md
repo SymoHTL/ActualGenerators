@@ -8,7 +8,7 @@ navigation:
 # Labels, the card and the clipboard
 
 Three ways to set up many pads at once, one pad's settings at a time. All three carry the pad's
-links on every channel and kind, what its channels carry, its filters, its upgrade, its label and
+links on every channel and kind, its filters, its upgrade, its label and
 its network.
 
 ## Labels

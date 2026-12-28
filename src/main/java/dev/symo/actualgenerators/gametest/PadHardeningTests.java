@@ -107,7 +107,6 @@ public final class PadHardeningTests {
                     far(level, source);
                     far[0] = farPad(level, source);
                     manager.join(far[0], network[0]);
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     far[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     far[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     manager.relabel(far[0], "both", true, owner);
@@ -177,7 +176,6 @@ public final class PadHardeningTests {
                         pads[index] = farPad(level, index == 0 ? source : target);
                         manager.join(pads[index], network[0]);
                     }
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     pads[1].link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -598,7 +596,6 @@ public final class PadHardeningTests {
         PadFace sender = face(helper, from.south());
         PadFace receiver = face(helper, to.south());
         LinkNetworkManager manager = manager(helper);
-        manager.setChannelKind(sender.networkId(), ITEMS, TransferKind.ITEM, true);
         sender.link(ITEMS, TransferKind.ITEM).setRole(false, true);
         sender.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         receiver.link(ITEMS, TransferKind.ITEM).setRole(true, false);

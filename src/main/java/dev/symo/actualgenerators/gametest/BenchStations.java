@@ -831,8 +831,6 @@ public final class BenchStations {
                 energyTakers.add(pad(helper, manager, new BlockPos(x, 2, 11), Direction.SOUTH));
                 drained.add(bank(helper, new BlockPos(x, 2, 12)));
             }
-            manager.setChannelKind(network, FLUID, TransferKind.FLUID, true);
-            manager.setChannelKind(network, ENERGY, TransferKind.ENERGY, true);
             carry(fluidSenders, FLUID, TransferKind.FLUID, false);
             carry(fluidTakers, FLUID, TransferKind.FLUID, true);
             carry(energySenders, ENERGY, TransferKind.ENERGY, false);

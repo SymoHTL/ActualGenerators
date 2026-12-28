@@ -690,7 +690,6 @@ public final class PatternPushTests {
             for (PadFace receiver : receivers) {
                 receiver.link(CHANNEL, kind).setRole(true, false);
             }
-            manager.setChannelKind(network, CHANNEL, kind, true);
             door.link(CHANNEL, kind).setRole(false, false);
             door.link(CHANNEL, kind).setPush(true);
         }

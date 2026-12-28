@@ -65,7 +65,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -416,7 +415,6 @@ public final class PadLabelTierTests {
         hand.bag(BAG, IRON, 5);
         hand.bag(BAG + 1, GOLD, 5);
         helper.assertTrue(hand.menu.labelTier() == null, "a label from before says " + hand.menu.labelTier() + " of tiers");
-        carry(helper, ITEMS, TransferKind.ITEM);
         hand.menu.clickMenuButton(hand.player, LogicPadMenu.BUTTON_CHANNEL_BASE + ITEMS);
         hand.menu.clickMenuButton(hand.player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.ITEM.ordinal());
         hand.menu.setNumber(LogicPadMenu.FIELD_KEEP_IN, 7);
@@ -794,7 +792,6 @@ public final class PadLabelTierTests {
         Hand hand = rig.fresh(GOLD);
         LinkNetworkManager manager = manager(helper);
         UUID network = face(helper, SOURCE_PAD).networkId();
-        carry(helper, ITEMS, TransferKind.ITEM);
         for (BlockPos pad : LABELLED) {
             face(helper, pad).filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), ModItems.FILTER.toStack());
         }

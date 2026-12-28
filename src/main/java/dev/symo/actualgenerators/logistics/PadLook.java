@@ -15,13 +15,12 @@ import org.jetbrains.annotations.Nullable;
  * there to be no signal, and unchanged where redstone is ignored. No texture depends on whether
  * a signal is there right now, since redrawing at every change of a signal could cause lag.
  *
- * <p>So a look is made of SETTINGS only, never of a signal. What a channel carries is the
- * network's to know, so the server works the look out ({@link #of}) and tells its clients with
- * every update of the pad ({@link PadFace#saveForClients}); a client only draws what it was
+ * <p>So a look is made of SETTINGS only, never of a signal. The server works it out ({@link #of})
+ * and tells its clients with every update of the pad ({@link PadFace#saveForClients}); a client only draws what it was
  * told. One look is one {@code long} on the wire.
  *
- * @param sends    the channels the pad sends on (Out or Push, on a kind the channel carries), a bit each
- * @param receives the channels the pad receives on (In, on a kind the channel carries), a bit each
+ * @param sends    the channels the pad sends on (Out or Push, on any kind), a bit each
+ * @param receives the channels the pad receives on (In, on any kind), a bit each
  * @param corners  what the pad's corners wear
  */
 public record PadLook(int sends, int receives, Corners corners) {
@@ -79,48 +78,38 @@ public record PadLook(int sends, int receives, Corners corners) {
 
     // ------------------------------------------------------------------ what a pad does
 
-    /** Whether a link sends: Out or Push is on, and the channel carries its kind. The one place this is decided. */
-    public static boolean sends(PadChannel link, boolean carried) {
-        return carried && (link.extractEnabled() || link.pushEnabled());
+    /** Whether a link sends: Out or Push is on. The one place this is decided. */
+    public static boolean sends(PadChannel link) {
+        return link.extractEnabled() || link.pushEnabled();
     }
 
-    /** Whether a link receives: In is on, and the channel carries its kind. The one place this is decided. */
-    public static boolean receives(PadChannel link, boolean carried) {
-        return carried && link.insertEnabled();
+    /** Whether a link receives: In is on. The one place this is decided. */
+    public static boolean receives(PadChannel link) {
+        return link.insertEnabled();
     }
 
-    /** {@link #sends(PadChannel, boolean)} for a link as the overview window was told of it. */
-    static boolean sends(NetworkOverview.Link link, boolean carried) {
-        return carried && (link.send() || link.push());
+    /** {@link #sends(PadChannel)} for a link as the overview window was told of it. */
+    static boolean sends(NetworkOverview.Link link) {
+        return link.send() || link.push();
     }
 
-    /** {@link #receives(PadChannel, boolean)} for a link as the overview window was told of it. */
-    static boolean receives(NetworkOverview.Link link, boolean carried) {
-        return carried && link.receive();
+    /** {@link #receives(PadChannel)} for a link as the overview window was told of it. */
+    static boolean receives(NetworkOverview.Link link) {
+        return link.receive();
     }
 
-    /**
-     * The look of a pad as it is set up right now. Reads what the pad's channels carry, which on a
-     * linked pad only the server knows; a client asks {@link PadFace#look()}.
-     */
+    /** The look of a pad as it is set up right now; a client asks {@link PadFace#look()}. */
     public static PadLook of(PadFace face) {
         int sends = 0;
         int receives = 0;
         Corners corners = face.paused() ? Corners.BRIGHT : Corners.NONE;
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            int kinds = face.currentKinds(channel);
-            if (kinds == 0) {
-                continue;
-            }
             for (TransferKind kind : TransferKind.all()) {
-                if ((kinds & ChannelSettings.bit(kind)) == 0) {
-                    continue;
-                }
                 PadChannel link = face.link(channel, kind);
-                if (sends(link, true)) {
+                if (sends(link)) {
                     sends |= 1 << channel;
                 }
-                if (receives(link, true)) {
+                if (receives(link)) {
                     receives |= 1 << channel;
                 }
                 // Only an action that is switched on says anything: what an idle one would ask is noise.

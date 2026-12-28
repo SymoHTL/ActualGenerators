@@ -1074,7 +1074,6 @@ public final class PipeBenchmark {
                 network = manager.join(face, network);
                 (store.source() ? senders : takers).add(face);
             }
-            manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
             for (PadFace sender : senders) {
                 sender.link(ITEMS, TransferKind.ITEM).setRole(false, true);
                 sender.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);

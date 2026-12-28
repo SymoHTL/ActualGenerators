@@ -110,7 +110,6 @@ public final class PadStateTests {
                     for (PadFace each : pads) {
                         manager.join(each, network[0]);
                     }
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     pads[0].link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     pads[1].link(ITEMS, TransferKind.ITEM).setRole(true, false);
@@ -193,7 +192,6 @@ public final class PadStateTests {
                 .thenWaitUntil(() -> helper.assertTrue(chunk.isThere(), "the chunk is back"))
                 .thenExecuteAfter(50, () -> {
                     helper.assertValueEqual(pads[1].networkName(), "Back in no time", "the name the pad in the chunk says after a pass");
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     manager.delete(network[0], owner);
                     chunk.letGo();
                 })
@@ -284,8 +282,6 @@ public final class PadStateTests {
         for (BlockPos each : List.of(between, onward, last)) {
             manager.join(face(helper, each), network);
         }
-        manager.setChannelKind(network, 0, TransferKind.REDSTONE, true);
-        manager.setChannelKind(network, 1, TransferKind.REDSTONE, true);
         face(helper, first).link(0, TransferKind.REDSTONE).toggleExtract();
         face(helper, between).link(0, TransferKind.REDSTONE).toggleInsert();
         face(helper, onward).link(1, TransferKind.REDSTONE).toggleExtract();
@@ -320,7 +316,6 @@ public final class PadStateTests {
         linkAll(helper, door, face(helper, to.south()));
         LinkNetworkManager manager = manager(helper);
         UUID network = door.networkId();
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
         door.link(ITEMS, TransferKind.ITEM).setPush(true);
         face(helper, to.south()).link(ITEMS, TransferKind.ITEM).setRole(true, false);
         // A network of its own, with its other pads in the far corner.
@@ -593,7 +588,6 @@ public final class PadStateTests {
                     PadFace to = padAt(level, chunk.at(13, 100, 4), Direction.EAST);
                     manager.join(from, network[0]);
                     manager.join(to, network[0]);
-                    manager.setChannelKind(network[0], ITEMS, TransferKind.ITEM, true);
                     from.link(ITEMS, TransferKind.ITEM).setRole(false, true);
                     from.link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     to.link(ITEMS, TransferKind.ITEM).setRole(true, false);

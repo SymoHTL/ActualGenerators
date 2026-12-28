@@ -980,11 +980,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.kind.energy", "Energy");
         add("gui.actualgenerators.link.kind.redstone", "Redstone");
         add("gui.actualgenerators.link.kind.none", "Nothing");
-        add("gui.actualgenerators.link.carry.on", "%s: carried on this channel");
-        add("gui.actualgenerators.link.carry.off", "%s: not carried on this channel");
+        add("gui.actualgenerators.link.carry.on", "%s: on this channel");
+        add("gui.actualgenerators.link.carry.off", "%s: not on this channel");
         add("gui.actualgenerators.link.tab.hint", "Click: this kind's settings");
         add("gui.actualgenerators.link.value.hint", "Click: type it \u00b7 400k, 1.5M, 2G, 64*3");
-        add("gui.actualgenerators.link.kind.local", "This pad only, until it joins a network");
         add("gui.actualgenerators.link.no_access", "Not yours: the owner has not invited you");
         add("gui.actualgenerators.link.spread", "Spread: %s");
         add("gui.actualgenerators.link.redstone.in", "Redstone for In: %s");
@@ -1087,8 +1086,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.held.no_network.hint", "Pick one at the top of this window");
         add("gui.actualgenerators.link.held.too_far", "too far");
         add("gui.actualgenerators.link.held.too_far.hint", "Range upgrades in an Energy Injector reach further");
-        add("gui.actualgenerators.link.held.not_carried", "not carried");
-        add("gui.actualgenerators.link.held.not_carried.hint", "Right-click the tab above to carry it");
         add("gui.actualgenerators.link.held.paused", "paused");
         add("gui.actualgenerators.link.held.paused.hint", "The Pause tab at the right lets it run");
         add("gui.actualgenerators.link.held.no_signal", "waits");
@@ -1116,7 +1113,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.value.off", "off");
         add("gui.actualgenerators.link.value.off.out", "none");
         add("gui.actualgenerators.link.value.any", "any");
-        add("gui.actualgenerators.link.rate.uncarried", "Not carried on this channel");
         add("gui.actualgenerators.link.rate.paused", "Paused: moves nothing");
         add("gui.actualgenerators.link.rate.waits", "Waits for a redstone signal");
         add("gui.actualgenerators.link.rate.waits.off", "Waits: signal must be off");
@@ -1147,14 +1143,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.channel.name", "Name");
         add("gui.actualgenerators.link.band.unlinked", "Join a network to name its channels");
         add("gui.actualgenerators.link.tab.role", "This pad: %s");
-        add("gui.actualgenerators.link.carry.start", "Right-click: carry it");
-        add("gui.actualgenerators.link.carry.stop", "Right-click: stop carrying it");
-        add("gui.actualgenerators.link.carry.start.network", "Right-click: carry it, for the whole network");
-        add("gui.actualgenerators.link.carry.stop.network", "Right-click: stop carrying it, for the whole network");
         add("gui.actualgenerators.link.push.free", "No FE, no Amount, no Delay");
         add("gui.actualgenerators.link.turn.on", "Click: on");
         add("gui.actualgenerators.link.turn.off", "Click: off");
-        add("gui.actualgenerators.link.role.also_carries", "Click: on, and carry %s on this channel");
         add("gui.actualgenerators.link.segment.in_use", "In use");
         add("gui.actualgenerators.link.segment.use", "Click: use this");
         add("gui.actualgenerators.link.keep.leaves", "Keep %s: sends only what is above it");
@@ -1435,8 +1426,6 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.standing.looking", "Looking...");
         add("gui.actualgenerators.statistics.why.no_power", "No power to send");
         add("gui.actualgenerators.statistics.why.no_power.tip", "Everything but FE travels on an Energy Injector's FE, and this network's are empty or missing");
-        add("gui.actualgenerators.statistics.why.not_carried", "Not on its channel");
-        add("gui.actualgenerators.statistics.why.not_carried.tip", "The channel it is set to is not switched to this kind");
         add("gui.actualgenerators.statistics.why.no_receiver", "Nobody receives");
         add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel");
         add("gui.actualgenerators.statistics.why.no_room", "Nobody takes it");

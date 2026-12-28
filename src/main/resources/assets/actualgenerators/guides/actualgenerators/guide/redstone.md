@@ -15,7 +15,7 @@ still carries a signal.
 ## Two clicks, as ever
 
 Open the last tab, Redstone. Switch **Out** on at
-the pad that reads and **In** on at the pad that emits; the channel carries redstone from then on. A lever behind one reaches a lamp behind the
+the pad that reads and **In** on at the pad that emits. A lever behind one reaches a lamp behind the
 other the same tick.
 
 A channel's level is the highest any of its senders reads. A pad receiving on several channels

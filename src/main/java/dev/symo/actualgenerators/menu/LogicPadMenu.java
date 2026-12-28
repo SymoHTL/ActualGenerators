@@ -14,7 +14,6 @@ import dev.symo.actualgenerators.logistics.NetworkLedger;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadChannel;
 import dev.symo.actualgenerators.logistics.PadFace;
-import dev.symo.actualgenerators.logistics.PadLook;
 import dev.symo.actualgenerators.logistics.PadRef;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.logistics.SignalSource;
@@ -81,12 +80,10 @@ import java.util.function.ToIntFunction;
  * can read off its block.
  *
  *
- * <p>A pad can be set up before it is on any network. What a channel carries then lives on the
- * pad ({@link PadFace#localKinds}); the first network it joins takes those kinds for every
- * channel nobody has given a job yet, and a pad that leaves keeps a copy. Once linked, the
- * network's side (kinds, spread, who is on it) comes through the container data, because only
- * the server knows it; the pad's own side (roles, numbers, upgrades, filters, the network's name,
- * colour and centre) is read off the block entity, which the pad syncs on every change.
+ * <p>A pad can be set up before it is on any network. What a channel carries is nobody's setting: a kind is on it while a
+ * pad of the network has a card on for it there, which only the server knows and which comes through the container data,
+ * like who is on the network. The pad's own side (roles, spread, numbers, upgrades, filters, the network's name, colour and
+ * centre) is read off the block entity, which the pad syncs on every change.
  *
  * <p>Every box the screen draws is listed in {@link #chrome()}, and every piece of
  * text it writes is a {@link PadWindowText.Line} from {@link #textLines()} or the popover's
@@ -142,10 +139,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public static final int BUTTON_PAUSE = BUTTON_NUDGE_BASE + 40;
     /** The bay's Reset tab, on its second click: the pad blank, its filters and upgrades back to the player. */
     public static final int BUTTON_RESET = BUTTON_PAUSE + 1;
-    /** {@code BUTTON_CARRY_BASE + kind.ordinal()}: the chosen channel carries that kind, for the whole network; again stops it. */
-    public static final int BUTTON_CARRY_BASE = BUTTON_RESET + 1;
     /** See {@link #redstonePress}: In's, Out's or Push's redstone mode on the open link, one on or one back. */
-    public static final int BUTTON_REDSTONE_BASE = BUTTON_CARRY_BASE + TransferKind.all().length;
+    public static final int BUTTON_REDSTONE_BASE = BUTTON_RESET + 1;
     /** {@code BUTTON_SOURCE_BASE + source.ordinal()}: what a redstone sender reads; the redstone tab only. */
     public static final int BUTTON_SOURCE_BASE = BUTTON_REDSTONE_BASE + PadAction.values().length * 2;
     /** See {@link #spreadPress}: how Out or Push of the open link spreads what it sends, one on or one back; not on the redstone tab. */
@@ -1216,8 +1211,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     }
 
     /**
-     * What a channel carries, one bit per kind by ordinal: the network's word once the pad is
-     * linked, the pad's own before that. Zero is nothing yet.
+     * The kinds a pad of the network has a card on for on a channel, one bit per kind by ordinal; this pad's own while it is
+     * on no network. Zero is nothing.
      */
     public int channelKinds(int channel) {
         int packed = data.get(DATA_KINDS_BASE + channel / CHANNELS_PER_KIND_SLOT);
@@ -1227,30 +1222,13 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public boolean channelCarries(int channel, TransferKind kind) {
         return (channelKinds(channel) & ChannelSettings.bit(kind)) != 0;
     }
-
-    public int activeKinds() {
-        return channelKinds(activeChannel());
-    }
-
-    /** Whether the chosen channel carries the open tab's kind. */
-    public boolean activeCarried() {
-        return channelCarries(activeChannel(), activeKind());
-    }
-
-    /** Whether this pad does anything on a channel with a kind the channel carries: the line under its number is as bright as its colour then. */
+    /** Whether this pad does anything on a channel: the line under its number is as bright as its colour then. */
     public boolean worksOn(int channel) {
         PadFace face = face();
         if (face == null) {
             return false;
         }
-        for (TransferKind kind : TransferKind.all()) {
-            PadChannel link = face.link(channel, kind);
-            boolean carried = channelCarries(channel, kind);
-            if (PadLook.sends(link, carried) || PadLook.receives(link, carried)) {
-                return true;
-            }
-        }
-        return false;
+        return face.cardsOn(channel) != 0;
     }
 
     /** Whether the pad's block has a redstone signal right now. */
@@ -1262,7 +1240,6 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public enum Held {
         NO_NETWORK("unlinked"),
         TOO_FAR("out_of_reach.tip"),
-        NOT_CARRIED("rate.uncarried"),
         PAUSED("rate.paused"),
         /** It wants a redstone signal at the pad's block, and there is none. */
         NO_SIGNAL("rate.waits"),
@@ -1300,9 +1277,6 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
         if (!face.inReach()) {
             return Held.TOO_FAR;
-        }
-        if (!activeCarried()) {
-            return Held.NOT_CARRIED;
         }
         if (face.paused()) {
             return Held.PAUSED;
@@ -1896,19 +1870,10 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         return true;
     }
 
-    /** A click on the open link or on what the channel carries; false for an id that is none of them, or refused. */
+    /** A click on the open link; false for an id that is none of its buttons, or refused. */
     private boolean clickLink(PadFace face, int id) {
         PadChannel link = face.link(channel, tab);
         TransferKind kind = tab;
-        int chosen = channel;
-        if (id >= BUTTON_CARRY_BASE && id < BUTTON_CARRY_BASE + TransferKind.all().length) {
-            TransferKind carried = TransferKind.byOrdinal(id - BUTTON_CARRY_BASE);
-            if (!tabs().contains(carried)) {
-                return false;
-            }
-            setKind(face, carried, !carries(face, carried));
-            return true;
-        }
         if (id >= BUTTON_REDSTONE_BASE && id < BUTTON_SOURCE_BASE) {
             PadAction action = PadAction.byOrdinal((id - BUTTON_REDSTONE_BASE) / 2);
             if (!hasAction(kind, action)) {
@@ -1935,29 +1900,18 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             link.setDistribution(action, id == spreadPress(action, true) ? now.previous() : now.next());
             return true;
         }
-        boolean on;
         switch (id) {
-            case BUTTON_INSERT -> {
-                link.toggleInsert();
-                on = link.insertEnabled();
-            }
-            case BUTTON_EXTRACT -> {
-                link.toggleExtract();
-                on = link.extractEnabled();
-            }
+            case BUTTON_INSERT -> link.toggleInsert();
+            case BUTTON_EXTRACT -> link.toggleExtract();
             case BUTTON_PUSH -> {
                 if (kind == TransferKind.REDSTONE) {
                     return false;
                 }
                 link.togglePush();
-                on = link.pushEnabled();
             }
             default -> {
                 return false;
             }
-        }
-        if (on && !carries(face, kind)) {
-            setKind(face, kind, true);
         }
         return true;
     }
@@ -1981,21 +1935,6 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     /** A linked pad is its network's: every click is the owner's or the invited's. An unlinked one is anyone's. */
     private static boolean mayUse(PadFace face, Player player) {
         return !face.isLinked() || manager(face).map(manager -> manager.canAccess(face.networkId(), player)).orElse(true);
-    }
-
-    /** Writes the kind where it lives: on the network once linked, on the pad before that. */
-    private void setKind(PadFace face, TransferKind kind, boolean on) {
-        int chosen = channel;
-        if (face.isLinked()) {
-            manager(face).ifPresent(manager -> manager.setChannelKind(face.networkId(), chosen, kind, on));
-        } else {
-            face.setLocalKind(chosen, kind, on);
-        }
-    }
-
-    /** Whether the chosen channel carries a kind, as the server knows it. */
-    private boolean carries(PadFace face, TransferKind kind) {
-        return (kindsOf(face, channel, manager(face).orElse(null)) & ChannelSettings.bit(kind)) != 0;
     }
 
     private boolean nudge(PadFace face, int code) {
@@ -2029,7 +1968,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         if (face.isLinked()) {
             return manager == null ? 0 : manager.channelKinds(face.networkId(), channel);
         }
-        return face.localKinds(channel);
+        return face.cardsOn(channel);
     }
 
     @Override

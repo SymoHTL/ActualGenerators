@@ -47,7 +47,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -210,10 +209,7 @@ public final class PadCardTests {
 
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(pad, null);
-        says(helper, menu, null, "on a network, which carries what the pad brought");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
-        says(helper, menu, LogicPadMenu.Held.NOT_CARRIED, "the channel carries no items");
-        menu.clickMenuButton(player, LogicPadMenu.BUTTON_CARRY_BASE + TransferKind.ITEM.ordinal());
+        says(helper, menu, null, "on a network");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
         says(helper, menu, LogicPadMenu.Held.PAUSED, "paused");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_PAUSE);
@@ -286,7 +282,6 @@ public final class PadCardTests {
         List<LogicPadMenu> sending = new ArrayList<>();
         List<LogicPadMenu> taking = new ArrayList<>();
         for (Pair pair : pairs) {
-            carry(helper, pair.channel(), pair.kind);
             sending.add(opened(helper, player, pair.from.south(), pair));
             taking.add(opened(helper, player, pair.to.south(), pair));
         }
@@ -399,8 +394,7 @@ public final class PadCardTests {
         same.accept("a fresh pad");
         for (TransferKind kind : LogicPadMenu.tabs()) {
             List<Integer> presses = new ArrayList<>(List.of(LogicPadMenu.BUTTON_TAB_BASE + kind.ordinal(), LogicPadMenu.BUTTON_INSERT, LogicPadMenu.BUTTON_EXTRACT,
-                    LogicPadMenu.BUTTON_PUSH, LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal(), LogicPadMenu.BUTTON_CARRY_BASE + kind.ordinal(),
-                    LogicPadMenu.BUTTON_PAUSE, LogicPadMenu.BUTTON_PAUSE));
+                    LogicPadMenu.BUTTON_PUSH, LogicPadMenu.BUTTON_PAUSE, LogicPadMenu.BUTTON_PAUSE));
             for (PadAction action : PadAction.values()) {
                 presses.addAll(List.of(LogicPadMenu.redstonePress(action, false), LogicPadMenu.redstonePress(action, false)));
             }

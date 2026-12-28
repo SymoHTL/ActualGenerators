@@ -158,6 +158,7 @@ key ImpactDynamoBlockEntity Output
 key ImpactDynamoBlockEntity WarmTicks
 key LayeredTank Amount
 key LayeredTank Fluid
+key LinkNetworkManager Cards
 key LinkNetworkManager Channels
 key LinkNetworkManager Colour
 key LinkNetworkManager Dim

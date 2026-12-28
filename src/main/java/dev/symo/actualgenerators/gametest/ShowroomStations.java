@@ -237,11 +237,6 @@ public final class ShowroomStations {
             watch.start(level.getGameTime());
             LinkNetworkManager manager = LogicPadTests.manager(helper);
             network = manager.create(NETWORK, level.dimension());
-            manager.setChannelKind(network, POWER, TransferKind.ENERGY, true);
-            for (int channel = RAW_IRON; channel <= PRODUCTS; channel++) {
-                manager.setChannelKind(network, channel, TransferKind.ITEM, true);
-            }
-            manager.setChannelKind(network, ShowroomPlants.BRINE, TransferKind.FLUID, true);
 
             crudeBlastFurnace(helper);
             electricBlastFurnace(helper);

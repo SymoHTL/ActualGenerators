@@ -293,7 +293,6 @@ public final class ModernIndustrializationTests {
         all.addAll(receivers);
         LogicPadTests.linkAll(helper, all.toArray(PadFace[]::new));
         for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.FLUID)) {
-            LogicPadTests.carry(helper, ITEMS, kind);
             PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, kind);
             door.setRole(false, false);
             door.setPush(true);

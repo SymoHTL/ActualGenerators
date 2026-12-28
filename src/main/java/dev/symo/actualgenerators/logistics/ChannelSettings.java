@@ -6,8 +6,12 @@ import net.minecraft.nbt.Tag;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What a channel is, network-wide: its name and the kinds of thing it carries.
+ * What a channel is, network-wide: its name, and how many pads have a card of each kind on for it.
  *
+ * <p>Nobody sets what a channel carries: a kind is on it exactly while one of the network's pads has In, Out
+ * or Push on for it there, and there is no switch of its own for that. How a send is spread across the pads
+ * taking it is not the channel's either: it is each sending pad's own
+ * ({@link PadChannel#distribution(PadAction)}).
  */
 public final class ChannelSettings {
     private static final String KEY_KINDS = "Kinds";
@@ -21,20 +25,17 @@ public final class ChannelSettings {
     /** Every kind at once. */
     public static final int ALL_KINDS = (1 << TransferKind.all().length) - 1;
 
-    /** One bit per kind, by ordinal. */
+    /** How many pads have a card of a kind on, by ordinal. */
+    private final int[] pads = new int[TransferKind.all().length];
+    /** The kinds with a pad, one bit per kind: {@link #pads} as it is asked for in every pass. */
     private int kinds;
+    /**
+     * From a save whose pads were not on record with their cards: the kinds a player had switched on for the channel.
+     * They stand beside what is known until each of those pads was loaded once.
+     */
+    private int before;
     /** What the network calls this channel; empty shows the dye's name. */
     private String name = "";
-
-    public ChannelSettings() {
-    }
-
-    public ChannelSettings(@Nullable TransferKind kind) {
-        this();
-        if (kind != null) {
-            setCarries(kind, true);
-        }
-    }
 
     public static int bit(TransferKind kind) {
         return 1 << kind.ordinal();
@@ -42,23 +43,34 @@ public final class ChannelSettings {
 
     /** The kinds this channel carries, one bit per kind by ordinal; zero is nothing. */
     public int kinds() {
-        return kinds;
+        return kinds | before;
     }
 
     public boolean carries(TransferKind kind) {
-        return (kinds & bit(kind)) != 0;
+        return (kinds() & bit(kind)) != 0;
     }
 
     public boolean carriesAnything() {
-        return kinds != 0;
+        return kinds() != 0;
     }
 
-    public void setKinds(int kinds) {
-        this.kinds = kinds & ALL_KINDS;
+    /** One pad's cards of this channel, a bit per kind, come ({@code by} 1) or go ({@code by} -1). */
+    void count(int cards, int by) {
+        for (int kind = 0; kind < pads.length; kind++) {
+            if ((cards & 1 << kind) != 0) {
+                pads[kind] += by;
+                kinds = pads[kind] > 0 ? kinds | 1 << kind : kinds & ~(1 << kind);
+            }
+        }
     }
 
-    public void setCarries(TransferKind kind, boolean on) {
-        kinds = on ? kinds | bit(kind) : kinds & ~bit(kind);
+    /** What an older save let the channel carry, for the pads it does not know the cards of. */
+    int before() {
+        return before;
+    }
+
+    void forgetBefore() {
+        before = 0;
     }
 
     public String name() {
@@ -74,12 +86,13 @@ public final class ChannelSettings {
         return WrittenName.of(name, MAX_NAME_LENGTH);
     }
 
-    public CompoundTag save() {
+    /** @param known whether every pad's cards are on record; as long as they are not, what the older save said is kept as it was */
+    public CompoundTag save(boolean known) {
         CompoundTag tag = new CompoundTag();
         if (!name.isEmpty()) {
             tag.putString(KEY_NAME, name);
         }
-        tag.putByte(KEY_KINDS, (byte) kinds);
+        tag.putByte(KEY_KINDS, (byte) (known ? kinds : before));
         return tag;
     }
 
@@ -87,9 +100,9 @@ public final class ChannelSettings {
         ChannelSettings settings = new ChannelSettings();
         settings.setName(tag.getString(KEY_NAME));
         if (tag.contains(KEY_KINDS, Tag.TAG_BYTE)) {
-            settings.setKinds(tag.getByte(KEY_KINDS));
+            settings.before = tag.getByte(KEY_KINDS) & ALL_KINDS;
         } else if (tag.contains(KEY_LEGACY_KIND, Tag.TAG_BYTE) && tag.getByte(KEY_LEGACY_KIND) >= 0) {
-            settings.setCarries(TransferKind.byOrdinal(tag.getByte(KEY_LEGACY_KIND)), true);
+            settings.before = bit(TransferKind.byOrdinal(tag.getByte(KEY_LEGACY_KIND)));
         }
         return settings;
     }

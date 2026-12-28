@@ -593,7 +593,6 @@ public final class PatternAltarTests {
         manager.joinInjector(LogicPadTests.injectorAt(helper, INJECTOR), network);
         for (TransferKind kind : kinds) {
             receivers.forEach(receiver -> receiver.link(CHANNEL, kind).setRole(true, false));
-            manager.setChannelKind(network, CHANNEL, kind, true);
             door.link(CHANNEL, kind).setRole(false, false);
             door.link(CHANNEL, kind).setPush(true);
         }
@@ -606,7 +605,6 @@ public final class PatternAltarTests {
     }
 
     private static void onAChannel(GameTestHelper helper, PadFace door, PadFace pad, int channel, TransferKind kind) {
-        LogicPadTests.manager(helper).setChannelKind(door.networkId(), channel, kind, true);
         door.link(channel, kind).setRole(false, false);
         door.link(channel, kind).setPush(true);
         pad.link(channel, kind).setRole(true, false);

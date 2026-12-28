@@ -76,7 +76,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -113,7 +112,6 @@ public final class PadWindowTests {
         barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, LOT));
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(false, true);
         items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         items(helper, SOURCE_PAD).setPush(true);
@@ -168,7 +166,6 @@ public final class PadWindowTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = manager.join(face(helper, SOURCE_PAD), null);
         manager.join(face(helper, FAR_PAD), network);
-        manager.setChannelKind(network, ITEMS, TransferKind.REDSTONE, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.REDSTONE).toggleExtract();
         face(helper, FAR_PAD).link(ITEMS, TransferKind.REDSTONE).toggleInsert();
         helper.pullLever(lever);
@@ -205,7 +202,6 @@ public final class PadWindowTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadFace source = face(helper, SOURCE_PAD);
         UUID network = source.networkId();
         PadChannel link = items(helper, SOURCE_PAD);
@@ -239,8 +235,8 @@ public final class PadWindowTests {
         helper.assertValueEqual(held(player.getInventory(), ModItems.FILTER.get()), 1, "the filter is the player's again");
         helper.assertValueEqual(held(player.getInventory(), ModItems.IRON_TIER_UPGRADE.get()), 1, "and the upgrade");
         helper.assertValueEqual(source.networkId(), network, "the pad stays on its network");
-        helper.assertTrue(manager(helper).channelCarries(network, ITEMS, TransferKind.ITEM),
-                "and the network still carries what it did on the channel");
+        helper.assertTrue(!manager(helper).channelCarries(network, ITEMS, TransferKind.ITEM),
+                "and with its cards off nobody has items on the channel any more");
         helper.assertTrue(manager(helper).labels(network).contains("smelter in"),
                 "and the label stays the network's for the pads still wearing it");
         helper.succeed();
@@ -1311,6 +1307,12 @@ public final class PadWindowTests {
     }
 
     /**
+     * The row of channels and the tabs say what the pad DOES there, and follow every switch of it: the line under a
+     * channel's number is as bright as its colour only while the pad does something on it, the number is only while
+     * the channel carries something, and a tab has its green line only while the channel carries the kind. Every step
+     * is a press of the window's own button, on a linked pad and on one that is on no network: Out and In on, each
+     * off again (the last one takes the green line away, which has no switch of its own), then the pause, which is
+     * said in the heads and changes nothing here.
      */
     @GameTest(template = PLATFORM)
     public static void theChannelsAndTabsShowWhatThePadDoesAfterEveryPress(GameTestHelper helper) {
@@ -1327,24 +1329,22 @@ public final class PadWindowTests {
         for (BlockPos pad : List.of(SOURCE_PAD, FAR_PAD)) {
             String where = pad.equals(SOURCE_PAD) ? "linked" : "on no network";
             LogicPadMenu menu = window(helper, owner, pad);
-            int carry = LogicPadMenu.BUTTON_CARRY_BASE + menu.activeKind().ordinal();
             shows(wrong, where + ", a fresh pad", menu, owner, false, false);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
             shows(wrong, where + ", Out pressed", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
             shows(wrong, where + ", Out and In pressed", menu, owner, true, true);
-            menu.clickMenuButton(owner, carry);
-            shows(wrong, where + ", the kind carried no more", menu, owner, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
+            shows(wrong, where + ", Out off again, In still on", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            shows(wrong, where + ", the kind carried no more, In off", menu, owner, false, false);
-            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            shows(wrong, where + ", In on again, which carries the kind again", menu, owner, true, true);
+            shows(wrong, where + ", the last card off", menu, owner, false, false);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PUSH);
+            shows(wrong, where + ", Push on", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
             shows(wrong, where + ", paused", menu, owner, true, true);
             menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PAUSE);
-            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_INSERT);
-            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
-            shows(wrong, where + ", In and Out off, the kind still carried", menu, owner, false, true);
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_PUSH);
+            shows(wrong, where + ", Push off", menu, owner, false, false);
         }
         owner.containerMenu = owner.inventoryMenu;
         if (!wrong.isEmpty()) {
@@ -1367,8 +1367,8 @@ public final class PadWindowTests {
                 }
             }
         }
-        if (menu.activeCarried() != carries) {
-            wrong.add(where + ": the open tab says its kind is carried " + menu.activeCarried());
+        if (menu.channelCarries(menu.activeChannel(), menu.activeKind()) != carries) {
+            wrong.add(where + ": the open tab says its kind is carried " + menu.channelCarries(menu.activeChannel(), menu.activeKind()));
         }
     }
 

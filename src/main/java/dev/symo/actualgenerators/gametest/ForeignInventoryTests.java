@@ -58,7 +58,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -265,7 +264,6 @@ public final class ForeignInventoryTests {
         long[] whole = new long[1];
         var sequence = helper.startSequence().thenExecute(() -> {
             linkAll(helper, SOURCE_PAD, NEAR_PAD, far.south());
-            carry(helper, ITEMS, TransferKind.ENERGY);
             face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setPush(true);
             face(helper, NEAR_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
             face(helper, far.south()).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
@@ -519,7 +517,6 @@ public final class ForeignInventoryTests {
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         LogicPadTests.barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         PadChannel door = items(helper, SOURCE_PAD);
         door.setRole(false, false);
         door.setPush(true);
@@ -696,7 +693,6 @@ public final class ForeignInventoryTests {
             behindAPad(helper, source, new DeepSlots(1, 64, true).with(0, cobble, 64));
         }
         linkAll(helper, SOURCE_PAD, NEAR_PAD, NEAR_PAD.east(), NEAR_PAD.east(2));
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, NEAR_PAD).setRole(true, false);
         for (BlockPos source : sources) {
             PadChannel out = items(helper, source.south());
@@ -886,7 +882,6 @@ public final class ForeignInventoryTests {
     /** One network, paid for, its first channel carrying this kind from the source pad to the near one. */
     static void send(GameTestHelper helper, TransferKind kind) {
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, NEAR_PAD).link(ITEMS, kind).setRole(true, false);
@@ -959,7 +954,6 @@ public final class ForeignInventoryTests {
         LogicPadTests.pad(helper, new BlockPos(4, 1, 2), Direction.NORTH);
         PadFace door = face(helper, new BlockPos(4, 1, 2));
         linkAll(helper, SOURCE_PAD, NEAR_PAD, new BlockPos(4, 1, 2));
-        carry(helper, ITEMS, TransferKind.ITEM);
         items(helper, SOURCE_PAD).setRole(true, false);
         items(helper, NEAR_PAD).setRole(true, false);
         door.link(ITEMS, TransferKind.ITEM).setRole(false, false);

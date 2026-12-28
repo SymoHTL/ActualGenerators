@@ -35,7 +35,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -222,7 +221,6 @@ public final class SpreadTests {
     /** The four pads on one paid network carrying this kind, the three receivers alike, the source pad on Even split. */
     private static PadChannel linked(GameTestHelper helper, TransferKind kind) {
         linkAll(helper, SOURCE_PAD, FULL_PAD, HUNGRY_PAD, FULL_TOO_PAD);
-        carry(helper, ITEMS, kind);
         for (BlockPos pad : new BlockPos[] {FULL_PAD, HUNGRY_PAD, FULL_TOO_PAD}) {
             face(helper, pad).link(ITEMS, kind).setRole(true, false);
         }

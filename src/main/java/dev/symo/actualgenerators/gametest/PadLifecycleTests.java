@@ -51,7 +51,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.count;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
@@ -230,7 +229,6 @@ public final class PadLifecycleTests {
         PadFace pad = face(helper, SOURCE_PAD);
         fit(helper, pad);
         pad.setPlacer(UUID.randomUUID());
-        pad.setLocalKind(5, TransferKind.FLUID, true);
         PadChannel link = pad.link(5, TransferKind.FLUID);
         link.setRole(true, true);
         link.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -312,9 +310,9 @@ public final class PadLifecycleTests {
         injector.linkUpgrades().insertItem(EnergyInjectorBlockEntity.SLOT_CARD, ModItems.UNBOUND_LINK_CARD.toStack(), false);
         helper.assertValueEqual(manager.reach(network), new LinkReach(4, true), "the rig: the injector's fitting is the network's reach");
         manager.setColour(network, 0x123456);
-        manager.setChannelKind(network, 3, TransferKind.ITEM, true);
-        manager.setChannelKind(network, 3, TransferKind.ENERGY, true);
         manager.setChannelName(network, 3, "Smelter feed");
+        face(helper, SOURCE_PAD).link(3, TransferKind.ITEM).setRole(true, false);
+        face(helper, NEAR_PAD).link(3, TransferKind.ENERGY).setRole(false, true);
         manager.share(network, owner, Sharing.PUBLIC);
         manager.invite(network, owner, UUID.randomUUID(), "save_member");
         manager.relabel(face(helper, SOURCE_PAD), "smelter in", false, owner);
@@ -363,7 +361,6 @@ public final class PadLifecycleTests {
                     barrel(helper, SOURCE).setItem(0, new ItemStack(Items.COBBLESTONE, 64));
                     barrel(helper, NEAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     PadChannel out = items(helper, SOURCE_PAD);
                     out.setRole(false, true);
                     out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -436,7 +433,6 @@ public final class PadLifecycleTests {
                     helper.assertTrue(helper.getBlockState(SOURCE_PAD).getValue(LogicPadBlock.WATERLOGGED),
                             "and the water is in the block");
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, OTHER_PAD).setRole(true, false);
@@ -555,7 +551,6 @@ public final class PadLifecycleTests {
                     }
                     chest.setItem(0, new ItemStack(Items.COBBLESTONE, 5));
                     linkAll(helper, SOURCE_PAD, OTHER_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     items(helper, SOURCE_PAD).setRole(false, true);
                     items(helper, SOURCE_PAD).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     items(helper, OTHER_PAD).setRole(true, false);
@@ -577,7 +572,6 @@ public final class PadLifecycleTests {
         pad(helper, OTHER_PAD, Direction.NORTH);
         fit(helper, face(helper, SOURCE_PAD));
         linkAll(helper, SOURCE_PAD, OTHER_PAD);
-        carry(helper, ITEMS, TransferKind.FLUID);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, OTHER_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);

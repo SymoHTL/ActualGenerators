@@ -53,7 +53,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
 
@@ -233,7 +232,6 @@ public final class MekanismChemicalTests {
                             "the rig: four copper in the infuser");
                     PadFace pad = padOn(helper, infuser, faceThatTakesChemical(helper, infuser, REDSTONE));
                     linkAll(helper, face(helper, SOURCE_PAD), pad);
-                    carry(helper, ITEMS, TransferKind.CHEMICAL);
                     PadChannel out = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL);
                     out.setRole(false, true);
                     out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -300,7 +298,6 @@ public final class MekanismChemicalTests {
     /** The source pad a door for chemicals and nothing on its clock, the near pad taking them. */
     private static void openTheDoor(GameTestHelper helper) {
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.CHEMICAL);
         face(helper, NEAR_PAD).link(ITEMS, TransferKind.CHEMICAL).setRole(true, false);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setPush(true);
     }
@@ -356,7 +353,6 @@ public final class MekanismChemicalTests {
                     }
                     linkAll(helper, pads.toArray(PadFace[]::new));
                     for (TransferKind kind : List.of(TransferKind.ITEM, TransferKind.CHEMICAL)) {
-                        carry(helper, ITEMS, kind);
                         pads.forEach(pad -> pad.link(ITEMS, kind).setRole(pad != pads.getFirst(), false));
                         pads.getFirst().link(ITEMS, kind).setPush(true);
                     }

@@ -32,18 +32,17 @@ block's own sided capability, so a machine's face rules still apply and a pad ne
 1. Put two pads on one network with the **Linking Tool** (see [the injector and the tool](injector-and-tool.md)).
 2. Open a pad's window. Pick a channel in the row of sixteen and open the tab of the kind you
    want to move. Then switch **Out** on at the sending pad and **In** on at the receiving one: click the head of its card.
-   The channel carries that kind from then on.
 3. A fresh Out waits for a redstone signal, and its head says so: *waits*.
    Give the pad a signal, or click the redstone button on Out's card until it says *Always*.
 
-Nothing else is set up for you: a fresh network carries nothing until a channel is told what, and a
+Nothing else is set up for you: a fresh network carries nothing, and a
 pad does nothing until In or Out is on. Filters, priorities, keep, amount and delay are all optional.
 
 What cannot be taken back asks for a second click within three seconds: leaving a network, Reset,
 and Import on a pad that is already set up. The button turns red and its tooltip says what is lost.
 
 A pad can be set up completely before it is on any network. The network line reads red until it
-is on one, and the first network the pad joins takes what its channels were told to carry.
+is on one, and what you set comes along.
 
 ## What a pad shows
 
@@ -73,7 +72,7 @@ receivers a send would reach, and whatever nobody takes is handed back in the sa
 holds nothing in between: no inventory, no tank, no buffer.
 
 What is pushed is free and unmetered: no FE, no Amount, no Delay and no keep-behind, since the
-pusher's own limits are the limits. Everything else still applies: the channel must carry the kind,
+pusher's own limits are the limits. Everything else still applies:
 Push's redstone mode, the filters at both ends, priority, the pad's spread and the receivers' keep. Items,
 fluids, energy and chemicals all go through this way.
 

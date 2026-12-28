@@ -26,7 +26,7 @@ import java.util.UUID;
 public final class StandingPads {
     /** Why a pad moves nothing. The order is the list's: what somebody has to see to, then the rest. */
     public enum Why {
-        OUT_OF_REACH, SYSTEM_OFF, NO_POWER, NOT_CARRIED, NO_RECEIVER, NO_ROOM, NO_SENDER,
+        OUT_OF_REACH, SYSTEM_OFF, NO_POWER, NO_RECEIVER, NO_ROOM, NO_SENDER,
         PAUSED, REDSTONE, EMPTY, WAITING, UNSET, UNLOADED,
         /** It holds more slots than one look goes through, and none of those looked at had anything for it to send. */
         UNCLEAR;
@@ -170,9 +170,6 @@ public final class StandingPads {
 
     private Why why(PadFace pad, PadChannel link, long power) {
         TransferKind kind = link.kind();
-        if (!manager.channelCarries(network, link.index(), kind)) {
-            return Why.NOT_CARRIED;
-        }
         boolean gives = link.extractEnabled() || link.pushEnabled();
         PadAction action = link.extractEnabled() ? PadAction.OUT : link.pushEnabled() ? PadAction.PUSH : PadAction.IN;
         if (!link.canRun(action)) {

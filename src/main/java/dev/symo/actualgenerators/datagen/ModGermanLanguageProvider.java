@@ -552,8 +552,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.held.no_network.hint", "Wähl oben in diesem Fenster eins");
         add("gui.actualgenerators.link.held.too_far", "zu weit");
         add("gui.actualgenerators.link.held.too_far.hint", "Reichweiten-Upgrades in einem Energieinjektor reichen weiter");
-        add("gui.actualgenerators.link.held.not_carried", "nicht dabei");
-        add("gui.actualgenerators.link.held.not_carried.hint", "Rechtsklick auf den Reiter darüber legt es auf den Kanal");
         add("gui.actualgenerators.link.held.paused", "Pause");
         add("gui.actualgenerators.link.held.paused.hint", "Der Pause-Reiter rechts lässt es weiterlaufen");
         add("gui.actualgenerators.link.held.no_signal", "wartet");
@@ -588,10 +586,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.carries.nothing", "führt nichts");
         add("gui.actualgenerators.link.carry.off", "%s: nicht auf diesem Kanal");
         add("gui.actualgenerators.link.carry.on", "%s: auf diesem Kanal");
-        add("gui.actualgenerators.link.carry.start", "Rechtsklick: auf den Kanal legen");
-        add("gui.actualgenerators.link.carry.start.network", "Rechtsklick: auf den Kanal legen, fürs ganze Netzwerk");
-        add("gui.actualgenerators.link.carry.stop", "Rechtsklick: vom Kanal nehmen");
-        add("gui.actualgenerators.link.carry.stop.network", "Rechtsklick: vom Kanal nehmen, fürs ganze Netzwerk");
         add("gui.actualgenerators.link.channel.hint", "Klick: diesen Kanal zeigen");
         add("gui.actualgenerators.link.colour.black", "Schwarz");
         add("gui.actualgenerators.link.colour.blue", "Blau");
@@ -668,7 +662,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.kind.energy", "Energie");
         add("gui.actualgenerators.link.kind.fluid", "Fluide");
         add("gui.actualgenerators.link.kind.item", "Items");
-        add("gui.actualgenerators.link.kind.local", "Nur dieses Pad, bis es einem Netzwerk beitritt");
         add("gui.actualgenerators.link.kind.none", "Nichts");
         add("gui.actualgenerators.link.kind.redstone", "Redstone");
         add("gui.actualgenerators.link.label", "Label");
@@ -743,7 +736,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.rate.waits.off", "Wartet: Signal muss aus sein");
         add("gui.actualgenerators.link.rate.signal", "Sendet das Signal des Blocks");
         add("gui.actualgenerators.link.rate.stock", "Sendet den Füllstand");
-        add("gui.actualgenerators.link.rate.uncarried", "Nicht auf diesem Kanal");
         add("gui.actualgenerators.link.reach.blocks", "%s Blöcke");
         add("gui.actualgenerators.link.reach.blocks.one", "%s Block");
         add("gui.actualgenerators.link.reach.dimension", "die ganze Dimension");
@@ -756,7 +748,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.reset.armed", "Nochmal klicken: zurücksetzen");
         add("gui.actualgenerators.link.reset.armed.hint", "Das Pad ist dann leer · Filter und Upgrades gehen an dich");
         add("gui.actualgenerators.link.reset.hint", "Zweimal klicken: leeren, Filter und Upgrades an dich");
-        add("gui.actualgenerators.link.role.also_carries", "Klick: an, und %s auf diesen Kanal legen");
         add("gui.actualgenerators.link.role.both", "Sendet und empfängt");
         add("gui.actualgenerators.link.role.none", "Nicht dabei");
         add("gui.actualgenerators.link.role.receives", "Empfängt");
@@ -984,8 +975,6 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.standing.looking", "Wird geprüft...");
         add("gui.actualgenerators.statistics.why.no_power", "Kein Strom zum Senden");
         add("gui.actualgenerators.statistics.why.no_power.tip", "Alles außer FE reist mit dem FE eines Energieinjektors, und die dieses Netzwerks sind leer oder fehlen");
-        add("gui.actualgenerators.statistics.why.not_carried", "Nicht auf seinem Kanal");
-        add("gui.actualgenerators.statistics.why.not_carried.tip", "Der eingestellte Kanal ist nicht auf diese Art geschaltet");
         add("gui.actualgenerators.statistics.why.no_receiver", "Niemand empfängt");
         add("gui.actualgenerators.statistics.why.no_receiver.tip", "Kein Pad in Reichweite empfängt auf seinem Kanal");
         add("gui.actualgenerators.statistics.why.no_room", "Niemand nimmt es an");

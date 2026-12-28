@@ -868,8 +868,6 @@ public final class CompatTests {
         LogicPadTests.linkAll(helper, ore.south(), ingots.south());
         LinkNetworkManager manager = LogicPadTests.manager(helper);
         UUID network = face(helper, ore.south()).networkId();
-        manager.setChannelKind(network, ITEMS, TransferKind.ITEM, true);
-        manager.setChannelKind(network, out, TransferKind.ITEM, true);
         face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRole(false, true);
         face(helper, ore.south()).link(ITEMS, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, ingots.south()).link(out, TransferKind.ITEM).setRole(true, false);
@@ -2124,8 +2122,6 @@ public final class CompatTests {
                     PadFace onTop = LogicPadTests.face(helper, crusher.above(), Direction.DOWN);
                     PadFace underneath = LogicPadTests.face(helper, crusher.below(), Direction.UP);
                     LogicPadTests.linkAll(helper, atTheProvider, onTop, underneath);
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
-                    LogicPadTests.carry(helper, BACK, TransferKind.ITEM);
                     PadChannel door = atTheProvider.link(ITEMS, TransferKind.ITEM);
                     door.setRole(false, false);
                     door.setPush(true);
@@ -2250,15 +2246,12 @@ public final class CompatTests {
                     io.addAll(ioPads);
                     io.addAll(outPads);
                     LogicPadTests.linkAll(helper, io.toArray(PadFace[]::new));
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
-                    LogicPadTests.carry(helper, BACK, TransferKind.ITEM);
                     LinkNetworkManager manager = LogicPadTests.manager(helper);
                     UUID infusing = manager.join(infusingDoor, null);
                     for (PadFace pad : infusingPads) {
                         manager.join(pad, infusing);
                         pad.link(ITEMS, TransferKind.ITEM).setRole(true, false);
                     }
-                    manager.setChannelKind(infusing, ITEMS, TransferKind.ITEM, true);
                     manager.joinInjector(LogicPadTests.injectorAt(helper, SECOND_INJECTOR), infusing);
                     for (PadFace door : List.of(ioDoor, infusingDoor)) {
                         door.link(ITEMS, TransferKind.ITEM).setRole(false, false);
@@ -2761,7 +2754,6 @@ public final class CompatTests {
                     LinkNetworkManager manager = LogicPadTests.manager(helper);
                     UUID network = face(helper, SOURCE_PAD).networkId();
                     manager.join(face(helper, away.south()), network);
-                    manager.setChannelKind(network, power, TransferKind.ENERGY, true);
                     face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRole(false, true);
                     face(helper, NEAR_PAD).link(power, TransferKind.ENERGY).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
                     face(helper, away.south()).link(power, TransferKind.ENERGY).setRole(true, false);
@@ -3083,7 +3075,6 @@ public final class CompatTests {
                     // The pad only now: the block pushes from the tick it has a neighbour that takes.
                     LogicPadTests.pad(helper, APART_PAD, Direction.NORTH);
                     LogicPadTests.linkAll(helper, SOURCE_PAD, APART_PAD);
-                    LogicPadTests.carry(helper, ITEMS, TransferKind.ENERGY);
                     face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ENERGY).setRole(true, false);
                     PadChannel door = face(helper, APART_PAD).link(ITEMS, TransferKind.ENERGY);
                     door.setRole(false, false);
@@ -3340,7 +3331,6 @@ public final class CompatTests {
         LogicPadTests.barrel(helper, APART);
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.NORTH);
         LogicPadTests.linkAll(helper, SOURCE_PAD, APART_PAD);
-        LogicPadTests.carry(helper, ITEMS, TransferKind.ITEM);
         face(helper, APART_PAD).link(ITEMS, TransferKind.ITEM).setRole(true, false);
         PadChannel door = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.ITEM);
         door.setRole(false, false);
@@ -3742,7 +3732,6 @@ public final class CompatTests {
     /** {@code send}, to a pad that is not the one next door. */
     private static void sendTo(GameTestHelper helper, TransferKind kind, BlockPos receiver) {
         LogicPadTests.linkAll(helper, SOURCE_PAD, receiver);
-        LogicPadTests.carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         face(helper, receiver).link(ITEMS, kind).setRole(true, false);
@@ -3752,7 +3741,6 @@ public final class CompatTests {
     private static void sendTo(GameTestHelper helper, TransferKind kind, PadFace receiver) {
         LogicPadTests.linkAll(helper, SOURCE_PAD);
         LogicPadTests.manager(helper).join(receiver, face(helper, SOURCE_PAD).networkId());
-        LogicPadTests.carry(helper, ITEMS, kind);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRole(false, true);
         face(helper, SOURCE_PAD).link(ITEMS, kind).setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
         receiver.link(ITEMS, kind).setRole(true, false);

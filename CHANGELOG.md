@@ -156,8 +156,8 @@ guide is in English.
 - Esc goes back to the window before, and a key at the top left does the same; E closes them all. A hatch leads to its
   controller by a tab.
 - The Logic Pad's window has a card each for In, Push and Out, with a switch and only that card's settings. The head of a
-  card says what goes through it per tick, or why nothing does, and a card that is off says what it would do. A right
-  click on a kind's tab puts that kind on the channel or takes it off.
+  card says what goes through it per tick, or why nothing does, and a card that is off says what it would do. A kind
+  is on a channel while a pad of the network has one of its cards on.
 - The Filter, the network overview, the network picker and the pad area are as big as the Logic Pad's window. A Filter
   shows its list and the open entry side by side, and each row says what its entry does. The overview shows each pad's
   channels in their colours and how much of the busiest things came in during the last minute. The picker shows eight

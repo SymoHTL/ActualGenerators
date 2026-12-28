@@ -81,7 +81,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.manager;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.testPlayer;
@@ -268,7 +267,6 @@ public final class PadOverviewTests {
     public static void aWholePatternPushedIsCounted(GameTestHelper helper) {
         behindAPad(helper, NEAR, new ForeignInventories.Vat(1, new Tanks(4_000, FluidStack.EMPTY), 0, null));
         PadFace door = doorFor(helper, TransferKind.ITEM);
-        carry(helper, ITEMS, TransferKind.FLUID);
         face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setPush(true);
         face(helper, NEAR_PAD).link(ITEMS, TransferKind.FLUID).setRole(true, false);
         watched(helper);

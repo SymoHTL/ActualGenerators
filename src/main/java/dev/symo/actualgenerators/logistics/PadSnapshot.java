@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 /**
  * Everything a pad is set to, as one piece of NBT: its label and network, what its channels carry,
@@ -174,17 +175,27 @@ public record PadSnapshot(CompoundTag tag) {
         return lacked;
     }
 
+    /** A label's settings with every card off that {@link PadFace#switchOffBeyond} would put off on a pad. */
+    static CompoundTag switchedOffBeyond(CompoundTag settings, IntUnaryOperator kinds) {
+        CompoundTag kept = settings.copy();
+        for (Tag entry : kept.getList(KEY_LINKS, Tag.TAG_COMPOUND)) {
+            CompoundTag link = (CompoundTag) entry;
+            TransferKind kind = PadChannel.kindOf(link);
+            if (kind != null && (kinds.applyAsInt(PadChannel.indexOf(link)) & ChannelSettings.bit(kind)) == 0) {
+                PadChannel.switchOff(link);
+            }
+        }
+        return kept;
+    }
+
     private static PadSnapshot of(PadFace face, boolean withUpgrades) {
         CompoundTag tag = new CompoundTag();
         tag.putString(KEY_LABEL, face.label());
         if (face.networkId() != null) {
             tag.putString(KEY_NETWORK, face.networkId().toString());
         }
-        byte[] kinds = new byte[PadFace.CHANNELS];
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            kinds[channel] = (byte) face.currentKinds(channel);
-        }
-        tag.putByteArray(KEY_KINDS, kinds);
+        // Read by nobody here: a version from before 2026-12-28 asks what the channels carry.
+        tag.putByteArray(KEY_KINDS, face.cardsOn());
         ListTag links = new ListTag();
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {
@@ -380,15 +391,6 @@ public record PadSnapshot(CompoundTag tag) {
             return Applied.LOCKED;
         }
         HolderLookup.Provider registries = level.registryAccess();
-
-        if (tag.contains(KEY_KINDS)) {
-            byte[] masks = tag.getByteArray(KEY_KINDS);
-            int[] kinds = new int[PadFace.CHANNELS];
-            for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-                kinds[channel] = channel < masks.length ? masks[channel] & ChannelSettings.ALL_KINDS : 0;
-            }
-            face.rememberKinds(kinds);
-        }
 
         for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
             for (TransferKind kind : TransferKind.all()) {

@@ -126,12 +126,6 @@ public final class ShowroomPlants extends BenchStations.Station {
         watch.start(helper.getLevel().getGameTime());
         LinkNetworkManager manager = LogicPadTests.manager(helper);
         network = manager.create(NETWORK, helper.getLevel().dimension());
-        for (int channel : List.of(SEEDS, CLAY, METALS, PRODUCTS, CRYSTALS)) {
-            manager.setChannelKind(network, channel, TransferKind.ITEM, true);
-        }
-        manager.setChannelKind(network, MUD, TransferKind.FLUID, true);
-        manager.setChannelKind(network, WATER, TransferKind.FLUID, true);
-        manager.setChannelKind(network, RING_POWER, TransferKind.ENERGY, true);
 
         injector(helper, showroom);
         CORNERS.forEach((kind, corner) -> plant(helper, kind, corner, showroom));

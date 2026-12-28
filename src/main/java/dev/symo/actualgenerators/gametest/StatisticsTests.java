@@ -322,8 +322,6 @@ public final class StatisticsTests {
         UUID network = face(helper, SOURCE_PAD).networkId();
         LinkNetworkManager manager = manager(helper);
         manager.join(face(helper, beside, Direction.SOUTH), network);
-        manager.setChannelKind(network, 0, TransferKind.ENERGY, true);
-        manager.setChannelKind(network, 1, TransferKind.ITEM, true);
         link(face(helper, SOURCE_PAD), 0, TransferKind.ENERGY, false);
         link(face(helper, NEAR_PAD), 0, TransferKind.ENERGY, true);
         link(face(helper, beside, Direction.SOUTH), 0, TransferKind.ENERGY, true);
@@ -386,7 +384,6 @@ public final class StatisticsTests {
         LinkNetworkManager manager = manager(helper);
         UUID network = face(helper, NEAR_PAD).networkId();
         manager.join(onIt, network);
-        manager.setChannelKind(network, 0, TransferKind.ENERGY, true);
         link(face(helper, NEAR_PAD), 0, TransferKind.ENERGY, true);
         injector.energyStorage().setEnergy(30_000);
 
@@ -620,9 +617,6 @@ public final class StatisticsTests {
         Map<BlockPos, StandingPads.Why> wanted = new HashMap<>();
         UUID network = network(helper);
         LinkNetworkManager manager = manager(helper);
-        for (int channel = 0; channel < 5; channel++) {
-            manager.setChannelKind(network, channel, TransferKind.ITEM, true);
-        }
         // A pair that works, on the first channel.
         for (int slot = 0; slot < 27; slot++) {
             sender(helper, network, new BlockPos(1, 1, 1), 0).setItem(slot, IRON.copyWithCount(64));
@@ -639,7 +633,7 @@ public final class StatisticsTests {
         sender(helper, network, new BlockPos(9, 1, 1), 1).setItem(0, IRON.copyWithCount(3));
         pad(helper, new BlockPos(9, 1, 1)).link(1, TransferKind.ITEM).setRedstoneMode(PadAction.OUT, RedstoneMode.WITH_SIGNAL);
         wanted.put(new BlockPos(9, 1, 1), StandingPads.Why.REDSTONE);
-        // Nothing to send, or no more than it leaves there, nobody to send to, nobody who sends, a channel that is not for items.
+        // Nothing to send, or no more than it leaves there, nobody to send to, nobody who sends.
         sender(helper, network, new BlockPos(1, 1, 4), 2);
         wanted.put(new BlockPos(1, 1, 4), StandingPads.Why.EMPTY);
         sender(helper, network, new BlockPos(5, 1, 7), 2).setItem(0, IRON.copyWithCount(3));
@@ -651,8 +645,6 @@ public final class StatisticsTests {
         wanted.put(new BlockPos(5, 1, 4), StandingPads.Why.NO_RECEIVER);
         receiver(helper, network, new BlockPos(7, 1, 4), 4);
         wanted.put(new BlockPos(7, 1, 4), StandingPads.Why.NO_SENDER);
-        sender(helper, network, new BlockPos(9, 1, 4), 5).setItem(0, IRON.copyWithCount(3));
-        wanted.put(new BlockPos(9, 1, 4), StandingPads.Why.NOT_CARRIED);
         // Nothing set on it at all, and paused.
         joined(helper, network, new BlockPos(1, 1, 7));
         wanted.put(new BlockPos(1, 1, 7), StandingPads.Why.UNSET);
@@ -685,8 +677,6 @@ public final class StatisticsTests {
         UUID network = network(helper);
         LinkNetworkManager manager = manager(helper);
         injector(helper).energyStorage().setEnergy(0);
-        manager.setChannelKind(network, 0, TransferKind.ITEM, true);
-        manager.setChannelKind(network, 1, TransferKind.ENERGY, true);
         sender(helper, network, new BlockPos(1, 1, 1), 0).setItem(0, IRON.copyWithCount(3));
         wanted.put(new BlockPos(1, 1, 1), StandingPads.Why.NO_POWER);
         StandInSystem system = new StandInSystem(1_000);
@@ -722,8 +712,6 @@ public final class StatisticsTests {
         UUID network = network(helper);
         LinkNetworkManager manager = manager(helper);
         injector(helper).energyStorage().setEnergy(ServerConfig.valueOr(ServerConfig.LINK_FE_PER_ITEM, 10) - 1);
-        manager.setChannelKind(network, 0, TransferKind.ITEM, true);
-        manager.setChannelKind(network, 1, TransferKind.FLUID, true);
         sender(helper, network, new BlockPos(1, 1, 1), 0).setItem(0, IRON.copyWithCount(3));
         receiver(helper, network, new BlockPos(3, 1, 1), 0);
         for (int x : new int[] {5, 7}) {
@@ -749,7 +737,6 @@ public final class StatisticsTests {
     public static void aReceiverOfASlowSenderDoesNotStandStill(GameTestHelper helper) {
         UUID network = network(helper);
         LinkNetworkManager manager = manager(helper);
-        manager.setChannelKind(network, 0, TransferKind.ITEM, true);
         Container from = sender(helper, network, new BlockPos(1, 1, 1), 0);
         pad(helper, new BlockPos(1, 1, 1)).link(0, TransferKind.ITEM).setDelay(300);
         for (int slot = 0; slot < 27; slot++) {
@@ -786,7 +773,6 @@ public final class StatisticsTests {
                     }
                     UUID network = manager.join(pads[0], null);
                     manager.join(pads[1], network);
-                    manager.setChannelKind(network, 0, TransferKind.ITEM, true);
                     link(pads[0], 0, TransferKind.ITEM, false);
                     link(pads[1], 0, TransferKind.ITEM, true);
                     standing[0] = new StandingPads(manager, network);

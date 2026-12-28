@@ -41,7 +41,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.barrel;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.items;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
@@ -196,7 +195,6 @@ public final class PadLabelFilterTests {
                     barrel(helper, NEAR);
                     barrel(helper, FAR);
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.ITEM);
                     window(helper, player, SOURCE_PAD).setLabel(LABEL, true);
                     window(helper, player, NEAR_PAD).setLabel(LABEL, false);
                     window(helper, player, FAR_PAD).setLabel(LABEL, false);
@@ -337,7 +335,6 @@ public final class PadLabelFilterTests {
         barrel(helper, NEAR);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         // A pad on no network, set up with a label and a filter, and a card of it.
         face(helper, FAR_PAD).filterHandler().setStackInSlot(SLOT, cobblestoneFilter());
         face(helper, FAR_PAD).setLabel(OTHER);
@@ -368,7 +365,6 @@ public final class PadLabelFilterTests {
         barrel(helper, NEAR);
         barrel(helper, FAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         // A pad on the network wearing a label the network was never told of, as a card kept
         // from before would name one, and a card of it.
         face(helper, SOURCE_PAD).filterHandler().setStackInSlot(SLOT, cobblestoneFilter());
@@ -588,7 +584,6 @@ public final class PadLabelFilterTests {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
-        carry(helper, ITEMS, TransferKind.ITEM);
         window(helper, player, SOURCE_PAD).setLabel(LABEL, true);
         window(helper, player, NEAR_PAD).setLabel(LABEL, false);
         player.getInventory().setItem(0, ModItems.FILTER.toStack());

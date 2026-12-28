@@ -100,6 +100,8 @@ public class LinkNetworkManager extends SavedData {
     private static final String KEY_Y = "Y";
     private static final String KEY_Z = "Z";
     private static final String KEY_FACE = "Face";
+    /** The kinds a pad has a card on for, a byte a channel; not there in a save from before 2026-12-28. */
+    private static final String KEY_CARDS = "Cards";
     private static final String KEY_OWNER = "Owner";
     private static final String KEY_OWNER_NAME = "OwnerName";
     /** Public. A network set to a team says so under a key of its own, and this one stays false. */
@@ -200,6 +202,8 @@ public class LinkNetworkManager extends SavedData {
 
     /** One network: its name, who is on it, what its channels carry, where its centre is, and when it last did anything. */
     private static final class Network {
+        /** See {@link #pads}. */
+        private static final byte[] UNSEEN = new byte[0];
         private final UUID id;
         private String name = "";
         /** RGB without alpha. */
@@ -213,7 +217,14 @@ public class LinkNetworkManager extends SavedData {
         private final Map<UUID, String> members = new LinkedHashMap<>();
         private ResourceKey<Level> home = Level.OVERWORLD;
         private Vec3 center = Vec3.ZERO;
-        private final Set<PadRef> pads = new LinkedHashSet<>();
+        /**
+         * Every pad on it, loaded or not, in the order they joined, with the kinds it has a card on for by channel
+         * ({@link PadFace#cardsOn()}): what the network's channels carry is the sum of these. {@link #UNSEEN} for a pad
+         * of a save from before they were written down that nobody has loaded since.
+         */
+        private final Map<PadRef, byte[]> pads = new LinkedHashMap<>();
+        /** How many of them are {@link #UNSEEN}. */
+        private int unseen;
         /**
          * The pads in loaded chunks, looked up once and kept until one joins, leaves, loads or
          * unloads: a push into a pad asks for them every time, and three hundred chunk lookups
@@ -294,6 +305,42 @@ public class LinkNetworkManager extends SavedData {
         @SuppressWarnings("unchecked")
         private static List<PadFace>[] newSenderLists() {
             return new List[PadFace.CHANNELS * TransferKind.all().length];
+        }
+
+        /**
+         * The pad is on the record with these cards on.
+         *
+         * @return what the record had of it: null for a pad it did not know
+         */
+        byte @Nullable [] note(PadRef pad, byte[] cards) {
+            byte[] had = pads.put(pad, cards);
+            count(cards, 1);
+            count(had, -1);
+            return had;
+        }
+
+        void strike(PadRef pad) {
+            count(pads.remove(pad), -1);
+        }
+
+        private void count(byte @Nullable [] cards, int by) {
+            if (cards == UNSEEN) {
+                unseen += by;
+                if (unseen == 0) {
+                    forgetBefore();
+                }
+            } else if (cards != null) {
+                for (int channel = 0; channel < cards.length; channel++) {
+                    channels[channel].count(cards[channel], by);
+                }
+            }
+        }
+
+        /** Every pad's cards are known: what an older save let the channels carry says nothing more. */
+        void forgetBefore() {
+            for (ChannelSettings settings : channels) {
+                settings.forgetBefore();
+            }
         }
 
         void putLabel(String label, CompoundTag settings) {
@@ -545,7 +592,7 @@ public class LinkNetworkManager extends SavedData {
     /** Every pad on the network's record, loaded or not, in the order they joined. */
     public Set<PadRef> pads(@Nullable UUID id) {
         Network network = of(id);
-        return network == null ? Set.of() : Collections.unmodifiableSet(network.pads);
+        return network == null ? Set.of() : Collections.unmodifiableSet(network.pads.keySet());
     }
 
     /**
@@ -554,7 +601,7 @@ public class LinkNetworkManager extends SavedData {
      */
     public @Nullable NetworkOverview.Pad overviewPad(@Nullable UUID id, PadRef ref) {
         Network network = of(id);
-        if (network == null || !network.pads.contains(ref)) {
+        if (network == null || !network.pads.containsKey(ref)) {
             return null;
         }
         PadFace face = loadedPad(ref);
@@ -869,23 +916,8 @@ public class LinkNetworkManager extends SavedData {
         Network network = networks.get(joined);
         // The pad first: one on the network's record that says it is on another is struck off it.
         face.setNetworkId(joined);
-        network.pads.add(face.ref());
+        network.note(face.ref(), face.cardsOn());
         network.changed();
-        // A pad set up before it joined brings its channel kinds along, for every channel nobody
-        // on the network has given a job yet. A channel that already carries something keeps it.
-        boolean broughtAKind = false;
-        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
-            int local = face.localKinds(channel);
-            if (local != 0 && !network.channel(channel).carriesAnything()) {
-                network.channel(channel).setKinds(local);
-                broughtAKind = true;
-            }
-        }
-        // What a channel carries decides what every pad on it does, so a kind brought along is
-        // every pad's news; a pad that brought none changed nobody's look but its own.
-        if (broughtAKind) {
-            tellLooks(network);
-        }
         recenter(network);
         // Told already, unless the others are to hear of it later.
         face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
@@ -928,7 +960,7 @@ public class LinkNetworkManager extends SavedData {
         if (network == null || (by != null && id.equals(by.networkId()))) {
             return;
         }
-        network.pads.remove(old.ref());
+        network.strike(old.ref());
         forgetLacking(network, old.ref());
         network.changed();
         recenter(network);
@@ -958,17 +990,9 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         Network network = networks.get(id);
-        if (network != null) {
-            // The pad keeps what its channels carried, so it can be set up elsewhere as it was.
-            int[] kinds = new int[PadFace.CHANNELS];
-            for (int channel = 0; channel < kinds.length; channel++) {
-                kinds[channel] = network.channel(channel).kinds();
-            }
-            face.rememberKinds(kinds);
-        }
         face.setNetworkId(null);
         if (network != null) {
-            network.pads.remove(face.ref());
+            network.strike(face.ref());
             forgetLacking(network, face.ref());
             network.changed();
             recenter(network);
@@ -1031,13 +1055,14 @@ public class LinkNetworkManager extends SavedData {
      */
     public void forgetVanished(MinecraftServer server) {
         for (Network network : networks.values()) {
-            boolean gone = network.pads.removeIf(pad -> {
-                boolean vanished = server.getLevel(pad.at().dimension()) == null;
-                if (vanished) {
+            boolean gone = false;
+            for (PadRef pad : List.copyOf(network.pads.keySet())) {
+                if (server.getLevel(pad.at().dimension()) == null) {
+                    network.strike(pad);
                     forgetLacking(network, pad);
+                    gone = true;
                 }
-                return vanished;
-            });
+            }
             for (GlobalPos at : List.copyOf(network.injectors)) {
                 if (server.getLevel(at.dimension()) == null) {
                     network.injectors.remove(at);
@@ -1072,14 +1097,21 @@ public class LinkNetworkManager extends SavedData {
             leave(face);
             return;
         }
-        boolean moved = network.pads.add(face.ref());
+        if (network.pads.get(face.ref()) == Network.UNSEEN && face.switchOffBeyond(channel -> network.channel(channel).before())) {
+            face.changed();
+        }
+        byte[] cards = face.cardsOn();
+        byte[] had = network.note(face.ref(), cards);
+        boolean moved = had == null;
+        if (!Arrays.equals(had, cards)) {
+            setDirty();
+        }
         network.changed();
         if (moved) {
             // A pad the network did not know at this spot: one that came here with what it held
             // (a gadget's paste, a clone, a block carried off and set down). It stays on its
             // network, and the network's centre is where its pads are now.
             recenter(network);
-            setDirty();
             wake(id);
         }
         face.setNetworkInfo(network.name, network.colour, network.home, network.center, network.reach);
@@ -1239,7 +1271,7 @@ public class LinkNetworkManager extends SavedData {
      * part of its reach.
      */
     private static void computeCenter(Network network) {
-        Middle middle = middle(network.home, network.pads.stream().map(PadRef::at).toList());
+        Middle middle = middle(network.home, network.pads.keySet().stream().map(PadRef::at).toList());
         network.home = middle.home();
         network.center = middle.center();
     }
@@ -1286,7 +1318,7 @@ public class LinkNetworkManager extends SavedData {
             return 0;
         }
         List<GlobalPos> pads = new ArrayList<>(network.pads.size() + more.size());
-        network.pads.forEach(pad -> pads.add(pad.at()));
+        network.pads.keySet().forEach(pad -> pads.add(pad.at()));
         pads.addAll(more);
         Middle middle = middle(network.home, pads);
         int out = 0;
@@ -1341,9 +1373,16 @@ public class LinkNetworkManager extends SavedData {
      * network ({@link #wake}) without that, or a redstone clock next to a pad would have every
      * sender re-sorting three hundred receivers every tick.
      */
-    public void padChanged(@Nullable UUID id) {
-        Network network = of(id);
+    void padChanged(PadFace face) {
+        Network network = of(face.networkId());
         if (network != null) {
+            // Only of a pad on the record: one that is being taken off it, or was not yet looked at, is not put on it here.
+            byte[] cards = face.cardsOn();
+            byte[] had = network.pads.get(face.ref());
+            if (had != null && had != Network.UNSEEN && !Arrays.equals(had, cards)) {
+                network.note(face.ref(), cards);
+                setDirty();
+            }
             network.touch();
             wakeNow(network);
         }
@@ -1744,7 +1783,7 @@ public class LinkNetworkManager extends SavedData {
 
     // ------------------------------------------------------------------ channels
 
-    /** What a channel carries, one bit per kind by ordinal; zero for a channel nobody has given a job. */
+    /** The kinds a channel carries, one bit per kind by ordinal: those some pad of the network has a card on for there. */
     public int channelKinds(@Nullable UUID id, int channel) {
         Network network = of(id);
         return network == null ? 0 : network.channel(channel).kinds();
@@ -1752,28 +1791,6 @@ public class LinkNetworkManager extends SavedData {
 
     public boolean channelCarries(@Nullable UUID id, int channel, TransferKind kind) {
         return (channelKinds(id, channel) & ChannelSettings.bit(kind)) != 0;
-    }
-
-    /** Gives a channel one more job, or takes one away, for every pad on the network at once. */
-    public void setChannelKind(@Nullable UUID id, int channel, TransferKind kind, boolean on) {
-        Network network = of(id);
-        if (network != null) {
-            network.channel(channel).setCarries(kind, on);
-            tellLooks(network);
-            setDirty();
-            wake(id);
-        }
-    }
-
-    /**
-     * What the network's channels carry changed, and with it what its pads do: every loaded pad
-     * that no longer looks as its clients were told tells them. A pad's own changes tell
-     * themselves; this is the one change to a look that is nobody's own.
-     */
-    private void tellLooks(Network network) {
-        for (PadFace face : loadedPads(network)) {
-            face.tellItsLook();
-        }
     }
 
     /** The sixteen channels' names, empty where nobody named one; {@link #noChannelNames} for no network. */
@@ -2057,7 +2074,7 @@ public class LinkNetworkManager extends SavedData {
 
     private List<ChunkSeen> chunksOf(Network network) {
         Set<GlobalPos> chunks = new LinkedHashSet<>();
-        network.pads.forEach(ref -> chunks.add(chunkOf(ref.at())));
+        network.pads.keySet().forEach(ref -> chunks.add(chunkOf(ref.at())));
         network.injectors.forEach(at -> chunks.add(chunkOf(at)));
         List<ChunkSeen> seen = new ArrayList<>(chunks.size());
         for (GlobalPos chunk : chunks) {
@@ -2089,10 +2106,8 @@ public class LinkNetworkManager extends SavedData {
         }
         List<PadFace> found = new ArrayList<>(network.pads.size());
         Set<GlobalPos> away = new HashSet<>();
-        boolean gone = false;
-        Iterator<PadRef> iterator = network.pads.iterator();
-        while (iterator.hasNext()) {
-            PadRef ref = iterator.next();
+        List<PadRef> gone = new ArrayList<>();
+        for (PadRef ref : network.pads.keySet()) {
             ServerLevel level = server.getLevel(ref.at().dimension());
             if (level == null || !isThere(level, ref.at().pos())) {
                 away.add(chunkOf(ref.at()));
@@ -2103,16 +2118,18 @@ public class LinkNetworkManager extends SavedData {
             if (face != null && network.id.equals(face.networkId())) {
                 found.add(face);
             } else {
-                iterator.remove();
-                // And it lacks no filter any more: it never said it left.
-                forgetLacking(network, ref);
-                setDirty();
-                gone = true;
+                gone.add(ref);
             }
+        }
+        for (PadRef ref : gone) {
+            network.strike(ref);
+            // And it lacks no filter any more: it never said it left.
+            forgetLacking(network, ref);
+            setDirty();
         }
         network.loaded = found;
         leftOut(network, away);
-        if (gone) {
+        if (!gone.isEmpty()) {
             // After the list is kept: the broadcast asks for it again.
             recenter(network);
         }
@@ -2333,11 +2350,17 @@ public class LinkNetworkManager extends SavedData {
             if (home != null) {
                 network.home = ResourceKey.create(Registries.DIMENSION, home);
             }
+            ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
+            for (int index = 0; index < Math.min(channels.size(), PadFace.CHANNELS); index++) {
+                network.channels[index] = ChannelSettings.load(channels.getCompound(index));
+            }
+            Map<PadRef, byte[]> pads = new LinkedHashMap<>();
             for (Tag padEntry : networkTag.getList(KEY_PADS, Tag.TAG_COMPOUND)) {
                 CompoundTag padTag = (CompoundTag) padEntry;
                 GlobalPos at = readPos(padTag);
                 if (at != null) {
-                    network.pads.add(new PadRef(at, Direction.from3DDataValue(padTag.getByte(KEY_FACE))));
+                    pads.put(new PadRef(at, Direction.from3DDataValue(padTag.getByte(KEY_FACE))), padTag.contains(KEY_CARDS, Tag.TAG_BYTE_ARRAY)
+                            ? Arrays.copyOf(padTag.getByteArray(KEY_CARDS), PadFace.CHANNELS) : Network.UNSEEN);
                 }
             }
             for (Tag injectorEntry : networkTag.getList(KEY_INJECTORS, Tag.TAG_COMPOUND)) {
@@ -2350,9 +2373,12 @@ public class LinkNetworkManager extends SavedData {
                     network.reach = network.reach.best(fitting);
                 }
             }
-            ListTag channels = networkTag.getList(KEY_CHANNELS, Tag.TAG_COMPOUND);
-            for (int index = 0; index < Math.min(channels.size(), PadFace.CHANNELS); index++) {
-                network.channels[index] = ChannelSettings.load(channels.getCompound(index));
+            pads.forEach(network::note);
+            if (network.unseen == 0) {
+                network.forgetBefore();
+            } else if (network.unseen == network.pads.size()) {
+                // The first time a save from before is read. Later its labels are set by hands that knew no such switch.
+                network.labels.replaceAll((label, settings) -> PadSnapshot.switchedOffBeyond(settings, channel -> network.channel(channel).before()));
             }
             computeCenter(network);
             manager.networks.put(id, network);
@@ -2413,11 +2439,14 @@ public class LinkNetworkManager extends SavedData {
             networkTag.put(KEY_LABELS_DELETED, deleted);
 
             ListTag pads = new ListTag();
-            for (PadRef ref : network.pads) {
+            network.pads.forEach((ref, cards) -> {
                 CompoundTag padTag = writePos(ref.at());
                 padTag.putByte(KEY_FACE, (byte) ref.face().get3DDataValue());
+                if (cards != Network.UNSEEN) {
+                    padTag.putByteArray(KEY_CARDS, cards);
+                }
                 pads.add(padTag);
-            }
+            });
             networkTag.put(KEY_PADS, pads);
 
             ListTag injectors = new ListTag();
@@ -2432,7 +2461,7 @@ public class LinkNetworkManager extends SavedData {
 
             ListTag channels = new ListTag();
             for (ChannelSettings settings : network.channels) {
-                channels.add(settings.save());
+                channels.add(settings.save(network.unseen == 0));
             }
             networkTag.put(KEY_CHANNELS, channels);
 

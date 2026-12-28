@@ -57,7 +57,6 @@ import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.NEAR_PAD;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.SOURCE_PAD;
-import static dev.symo.actualgenerators.gametest.LogicPadTests.carry;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.face;
 import static dev.symo.actualgenerators.gametest.LogicPadTests.linkAll;
 
@@ -208,7 +207,6 @@ public final class PadChemicalTests {
         helper.startSequence()
                 .thenExecute(() -> {
                     linkAll(helper, SOURCE_PAD, NEAR_PAD, FAR_PAD);
-                    carry(helper, ITEMS, TransferKind.CHEMICAL);
                     PadChannel out = face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL);
                     out.setRole(false, true);
                     out.setRedstoneMode(PadAction.OUT, RedstoneMode.ALWAYS);
@@ -324,7 +322,7 @@ public final class PadChemicalTests {
         for (int round = 0; round < 1 << all.length; round++) {
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 for (TransferKind kind : all) {
-                    face(helper, SOURCE_PAD).setLocalKind(channel, kind, ((round + channel) >> kind.ordinal() & 1) != 0);
+                    face(helper, SOURCE_PAD).link(channel, kind).setRole(((round + channel) >> kind.ordinal() & 1) != 0, false);
                 }
             }
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
@@ -365,7 +363,7 @@ public final class PadChemicalTests {
         helper.assertTrue(menu.clickMenuButton(player, LogicPadMenu.BUTTON_TAB_BASE + TransferKind.CHEMICAL.ordinal()), "the tab is a button");
         helper.assertValueEqual(menu.activeKind(), TransferKind.CHEMICAL, "the open tab");
         menu.clickMenuButton(player, LogicPadMenu.BUTTON_INSERT);
-        helper.assertTrue(menu.activeCarried() && menu.roleOn(PadAction.IN), "In turned on carries the kind too, as on every tab");
+        helper.assertTrue(menu.channelCarries(7, TransferKind.CHEMICAL) && menu.roleOn(PadAction.IN), "In turned on puts the kind on the channel, as on every tab");
 
         player.getInventory().setItem(9, ModItems.FILTER.toStack());
         int slot = -1;
@@ -444,14 +442,13 @@ public final class PadChemicalTests {
         LogicPadTests.barrel(helper, NEAR);
         PadFace from = face(helper, SOURCE_PAD);
         from.link(5, TransferKind.CHEMICAL).setRole(true, false);
-        from.setLocalKind(5, TransferKind.CHEMICAL, true);
         ItemStack set = ModItems.FILTER.toStack();
         FilterItem.setContents(set, taken);
         from.filterHandler().setStackInSlot(PadFace.filterSlot(5, TransferKind.CHEMICAL), set);
         player.getInventory().setItem(3, ModItems.FILTER.toStack());
         PadFace onto = face(helper, NEAR_PAD);
         PadSnapshot.of(from).applyTo(onto, player, true);
-        helper.assertTrue(onto.link(5, TransferKind.CHEMICAL).insertEnabled() && onto.carriesLocally(5, TransferKind.CHEMICAL),
+        helper.assertTrue(onto.link(5, TransferKind.CHEMICAL).insertEnabled(),
                 "a pad's settings pasted onto another bring the chemicals' with them");
         helper.assertTrue(FilterItem.contents(onto.filter(5, TransferKind.CHEMICAL)).equals(taken), "its filter too");
         helper.succeed();
