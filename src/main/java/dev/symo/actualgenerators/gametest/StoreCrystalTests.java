@@ -29,6 +29,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -101,6 +103,22 @@ public final class StoreCrystalTests {
                     .thenIdle(STANDS);
         }
         sequence.thenSucceed();
+    }
+
+    /** A vault that was built round no rack at all is not a full one. */
+    @GameTest(template = ARENA)
+    public static void aVaultWithoutARackSaysThatNoneIsThere(GameTestHelper helper) {
+        StoreRigs.Store rig = vault(helper, 0);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    FluxVaultMenu window = open(helper, player, rig);
+                    window.setCarried(crystals(LEAD, 2, 0));
+                    helper.assertTrue(!window.canPutAll() && window.freeCells() == 0, "the rig: there is nowhere to put a crystal");
+                    List<String> said = List.of(keyOf(window.refused()), keyOf(window.putAllTooltip().getLast()), keyOf(window.storeLines().getLast().fit(text -> 0)));
+                    helper.assertValueEqual(said, Collections.nCopies(3, "gui.actualgenerators.flux_vault.no_racks"), "what a cell, the key and the last line say");
+                })
+                .thenSucceed();
     }
 
     /** Shift on a crystal in the bag puts its stack in, and the key puts in all the player carries; both leave the rest alone. */

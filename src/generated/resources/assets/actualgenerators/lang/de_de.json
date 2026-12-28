@@ -350,6 +350,7 @@
   "gui.actualgenerators.flux_vault.full": "Die Regale sind voll",
   "gui.actualgenerators.flux_vault.full_in": "voll in %s",
   "gui.actualgenerators.flux_vault.no_crystals": "Kein Kristall in den Regalen",
+  "gui.actualgenerators.flux_vault.no_racks": "Kein Fluxregal im Innern",
   "gui.actualgenerators.flux_vault.none_carried": "Du trägst keinen",
   "gui.actualgenerators.flux_vault.only_crystals": "In die Regale kommen nur Fluxkristalle",
   "gui.actualgenerators.flux_vault.put_all": "Alle Fluxkristalle einlegen, die du trägst",

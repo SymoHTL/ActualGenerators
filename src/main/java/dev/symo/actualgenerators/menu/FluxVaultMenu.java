@@ -161,7 +161,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
 
     private Component freeLine() {
         int free = freeCells();
-        return free == 0 ? Component.translatable("gui.actualgenerators.flux_vault.full")
+        return free == 0 && crystalCount() == 0 ? Component.translatable("gui.actualgenerators.flux_vault.no_racks") : free == 0 ? Component.translatable("gui.actualgenerators.flux_vault.full")
                 : Component.translatable("gui.actualgenerators.flux_vault.free", Numbers.grouped(free));
     }
 
@@ -308,7 +308,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         lines.add(PadWindowText.line(TOGETHER, all > 0 ? Tone.TEXT : Tone.MUTED, all > 0
                 ? Component.translatable(Counted.key("gui.actualgenerators.flux_vault.together", all), Numbers.grouped(all),
                         factor(FluxVaultBlockEntity.together(all)))
-                : Component.translatable("gui.actualgenerators.flux_vault.no_crystals")));
+                : freeCells() == 0 ? freeLine() : Component.translatable("gui.actualgenerators.flux_vault.no_crystals")));
         return lines;
     }
 

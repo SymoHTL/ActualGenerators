@@ -727,6 +727,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.together", "%1$s Kristalle: Platz ×%2$s");
         add("gui.actualgenerators.flux_vault.together.one", "%1$s Kristall: Platz ×%2$s");
         add("gui.actualgenerators.flux_vault.no_crystals", "Kein Kristall in den Regalen");
+        add("gui.actualgenerators.flux_vault.no_racks", "Kein Fluxregal im Innern");
         add("gui.actualgenerators.flux_vault.take.hint", "Klick: ein Stapel · Rechtsklick: die Hälfte · Shift: ins Inventar");
         add("gui.actualgenerators.flux_vault.put_all", "Alle Fluxkristalle einlegen, die du trägst");
         add("gui.actualgenerators.flux_vault.none_carried", "Du trägst keinen");
