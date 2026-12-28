@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.menu.ResonanceCrusherMenu;
@@ -299,7 +300,8 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         if (!existing.isEmpty() && !ItemStack.isSameItemSameComponents(existing, result)) {
             return 0;
         }
-        int room = outputs.limitFor(0, result) - existing.getCount();
+        // Less than none where a stack upgrade was taken out over a fuller slot.
+        int room = Math.max(0, outputs.limitFor(0, result) - existing.getCount());
         int perItem = result.getCount() + (known ? 1 : 0);
         return Math.min(batch, room / Math.max(1, perItem));
     }
@@ -446,8 +448,8 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         super.loadAdditional(tag, registries);
         OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
         OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
-        progress = tag.getInt(KEY_PROGRESS);
-        lot = tag.getInt(KEY_LOT);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
+        lot = SavedCount.of(tag, KEY_LOT);
         workingOn = tag.contains(KEY_WORKING_ON) ? ResourceLocation.tryParse(tag.getString(KEY_WORKING_ON)) : null;
         tuned.clear();
         for (Tag entry : tag.getList(KEY_TUNED, Tag.TAG_STRING)) {

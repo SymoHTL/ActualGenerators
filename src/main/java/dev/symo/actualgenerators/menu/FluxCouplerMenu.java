@@ -109,10 +109,14 @@ public class FluxCouplerMenu extends HeldItemMenu {
         return FluxCouplerItem.ratePerTick(coupler());
     }
 
-    /** What the coupler hands over a tick, on its readout. */
+    /** What the coupler hands over a tick, drawn as every machine's readout is: the name left, the number right. */
+    public static Component rate(int rate) {
+        return Component.translatable("gui.actualgenerators.output", Numbers.grouped(rate));
+    }
+
+    /** The same with the short form it may fall back to, for the test that measures it. */
     public static PadWindowText.Line rateLine(int rate) {
-        return PadWindowText.line(RATE_READOUT, PadWindowText.Tone.TEXT,
-                Component.translatable("gui.actualgenerators.output", Numbers.grouped(rate)),
+        return PadWindowText.line(RATE_READOUT, PadWindowText.Tone.TEXT, rate(rate),
                 Component.translatable("gui.actualgenerators.output", PadWindowText.compact(rate)));
     }
 

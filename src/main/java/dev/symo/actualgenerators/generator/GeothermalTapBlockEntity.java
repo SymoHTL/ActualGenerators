@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
@@ -430,6 +431,6 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        fee = tag.getLong(KEY_FEE);
+        fee = SavedCount.ofLong(tag, KEY_FEE);
     }
 }

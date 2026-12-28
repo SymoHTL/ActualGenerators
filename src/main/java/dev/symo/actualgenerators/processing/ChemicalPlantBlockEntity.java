@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchFluidView;
@@ -556,14 +557,14 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         // Before the chassis loads: it sizes the buffer, and a lot of a larger box needs a larger one.
-        lot = tag.getInt(KEY_LOT);
+        lot = SavedCount.of(tag, KEY_LOT);
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
         readFluids(tag.getList(KEY_PENDING_FLUIDS, Tag.TAG_COMPOUND), registries, pendingFluids);
         readFluids(tag.getList(KEY_CHARGE_FLUIDS, Tag.TAG_COMPOUND), registries, chargeFluids);
         readFluids(tag.getList(KEY_CARRIED, Tag.TAG_COMPOUND), registries, carried);
-        progress = tag.getInt(KEY_PROGRESS);
-        lotTicks = tag.getInt(KEY_LOT_TICKS);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
+        lotTicks = SavedCount.of(tag, KEY_LOT_TICKS);
         // A lot saved before there was a rate ran at its recipe's.
         rateUp = Math.max(1, tag.getInt(KEY_RATE_UP));
         rateDown = Math.max(1, tag.getInt(KEY_RATE_DOWN));

@@ -73,7 +73,7 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
             renderArrows(graphics);
             Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, menu.isActive() ? WindowColours.ON : WindowColours.OFF,
                     FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
-            Chrome.drawLine(graphics, font, leftPos, topPos, FluxCouplerMenu.rateLine(menu.ratePerTick()));
+            Chrome.drawReadout(graphics, font, leftPos, topPos, FluxCouplerMenu.RATE_READOUT, FluxCouplerMenu.rate(menu.ratePerTick()), Chrome.TEXT);
         });
         renderFirstPlace(graphics, picture, mouseX, mouseY);
         Slot upgrade = menu.slots.get(FluxCouplerItem.SLOT_UPGRADE);

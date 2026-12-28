@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.generator;
 
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
 import dev.symo.actualgenerators.machine.multiblock.HatchIntake;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -389,10 +390,10 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        pending = tag.getLong(KEY_PENDING);
-        progress = tag.getInt(KEY_PROGRESS);
-        duration = tag.getInt(KEY_DURATION);
-        rate = tag.getInt(KEY_RATE);
-        heatPermille = tag.getInt(KEY_HEAT);
+        pending = SavedCount.ofLong(tag, KEY_PENDING);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
+        duration = SavedCount.of(tag, KEY_DURATION);
+        rate = SavedCount.of(tag, KEY_RATE);
+        heatPermille = SavedCount.of(tag, KEY_HEAT);
     }
 }

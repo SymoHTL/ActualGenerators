@@ -184,11 +184,6 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
     }
 
     @Override
-    protected boolean isOverOwn(double mouseX, double mouseY) {
-        return Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.AREA_TAB) || super.isOverOwn(mouseX, mouseY);
-    }
-
-    @Override
     protected boolean closeInner() {
         boolean open = isAreaOpen();
         AreaPreview.setOpen(machine(), false);

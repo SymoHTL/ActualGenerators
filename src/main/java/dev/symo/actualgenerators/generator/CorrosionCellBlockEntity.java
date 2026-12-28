@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.InOutMachineBlockEntity;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.CorrosionCellMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -267,6 +268,6 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
         OversizedStacks.load(tag, KEY_INPUT, inputs, registries);
         OversizedStacks.load(tag, KEY_OUTPUT, outputs, registries);
         processing = OversizedStacks.read(tag.getCompound(KEY_PROCESSING), registries);
-        progress = tag.getInt(KEY_PROGRESS);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
     }
 }

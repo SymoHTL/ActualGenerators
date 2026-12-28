@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LeftAlone;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.menu.PhotovoreMenu;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -325,7 +326,7 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        progress = tag.getInt(KEY_PROGRESS);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
         placer = tag.hasUUID(KEY_PLACER) ? tag.getUUID(KEY_PLACER) : null;
     }
 }

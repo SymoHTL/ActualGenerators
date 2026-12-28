@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.datagen.ModGameTestStructureProvider;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.MachineSummary;
 import dev.symo.actualgenerators.machine.RedstoneMode;
@@ -22,6 +23,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
@@ -53,6 +55,51 @@ public final class MachineSummaryTests {
 
     /** What does no work of its own: it holds something and hands it on, whatever redstone says. */
     private static final Set<String> ONLY_HOLDS = Set.of("depot", "energy_injector", "flux_vault", "stratum_tank", "surge_bank");
+
+    /**
+     * A block without work has no redstone button, so nobody sees or changes what stands there: a Config Card brings no
+     * mode to one and takes none from it, and leaves the next machine's own mode as it was. Every block of ours, hatches too.
+     */
+    @GameTest(template = FIELD)
+    public static void aConfigCardCarriesNoRedstoneModeOfABlockWithoutWork(GameTestHelper helper) {
+        BlockPos beside = CORNER.offset(3, 0, 0);
+        helper.setBlock(beside, ModBlocks.RESONANCE_CRUSHER.get());
+        if (!(helper.getBlockEntity(beside) instanceof MachineBlockEntity crusher)) {
+            throw new GameTestAssertException("the rig: no crusher stands");
+        }
+        List<String> wrong = new ArrayList<>();
+        int[] asked = new int[2];
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            BlockState state = entry.get().defaultBlockState();
+            if (!state.hasBlockEntity()) {
+                continue;
+            }
+            helper.setBlock(CORNER, state);
+            if (helper.getBlockEntity(CORNER) instanceof MachineBlockEntity machine) {
+                asked[machine.hasWork() ? 1 : 0]++;
+                String name = entry.getId().getPath();
+                RedstoneMode fresh = machine.redstoneMode();
+                crusher.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                MachineConfigSnapshot.copyOf(crusher).applyTo(machine);
+                RedstoneMode pasted = machine.hasWork() ? RedstoneMode.WITH_SIGNAL : fresh;
+                if (machine.redstoneMode() != pasted) {
+                    wrong.add(name + " holds " + machine.redstoneMode() + " after a crusher's card, not " + pasted);
+                }
+                // As a world from before may hold it.
+                machine.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
+                crusher.setRedstoneMode(RedstoneMode.WITHOUT_SIGNAL);
+                MachineConfigSnapshot.copyOf(machine).applyTo(crusher);
+                RedstoneMode carried = machine.hasWork() ? RedstoneMode.WITH_SIGNAL : RedstoneMode.WITHOUT_SIGNAL;
+                if (crusher.redstoneMode() != carried) {
+                    wrong.add("the crusher holds " + crusher.redstoneMode() + " after the card of " + name + ", not " + carried);
+                }
+            }
+            helper.setBlock(CORNER, Blocks.AIR);
+        }
+        helper.assertTrue(asked[0] >= 10 && asked[1] >= 15, "blocks asked, without and with work: " + asked[0] + " and " + asked[1]);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join("; ", wrong.stream().limit(6).toList()));
+        helper.succeed();
+    }
 
     /**
      * Vaults once showed an overclock in Jade. Every machine of ours, and every multiblock before

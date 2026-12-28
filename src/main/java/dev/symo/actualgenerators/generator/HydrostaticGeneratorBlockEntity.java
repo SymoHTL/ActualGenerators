@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.HydrostaticGeneratorMenu;
@@ -186,6 +187,6 @@ public class HydrostaticGeneratorBlockEntity extends MachineBlockEntity implemen
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        column = tag.getInt(KEY_COLUMN);
+        column = SavedCount.of(tag, KEY_COLUMN);
     }
 }

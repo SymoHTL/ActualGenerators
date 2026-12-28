@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.processing;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchItemView;
@@ -315,12 +316,12 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         // Before the chassis loads: it sizes the buffer, and a lot of a larger box needs a larger one.
-        lot = tag.getInt(KEY_LOT);
+        lot = SavedCount.of(tag, KEY_LOT);
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
         lotHeat = tag.getInt(KEY_LOT_HEAT);
-        progress = tag.getInt(KEY_PROGRESS);
-        lotTicks = tag.getInt(KEY_LOT_TICKS);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
+        lotTicks = SavedCount.of(tag, KEY_LOT_TICKS);
         heat = tag.getInt(KEY_HEAT);
     }
 }

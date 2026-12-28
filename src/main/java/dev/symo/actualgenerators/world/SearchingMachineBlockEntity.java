@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
@@ -448,8 +449,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         super.loadAdditional(tag, registries);
         job.clear();
         job.addElements(0, tag.getLongArray(KEY_JOB));
-        batch = tag.getInt(KEY_BATCH);
-        progress = tag.getInt(KEY_PROGRESS);
+        batch = SavedCount.of(tag, KEY_BATCH);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
         if (wasElsewhere(tag)) {
             job.clear();
             batch = 0;

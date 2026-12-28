@@ -56,9 +56,4 @@ public class HatchScreen extends MachineScreen<HatchMenu> {
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
-
-    @Override
-    protected boolean isOverOwn(double mouseX, double mouseY) {
-        return ControllerTab.isOver(menu, leftPos, topPos, mouseX, mouseY) || super.isOverOwn(mouseX, mouseY);
-    }
 }

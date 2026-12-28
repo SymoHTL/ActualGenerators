@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -274,7 +275,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
             // have lost part of its lot to the fire. The lot is what is left after the burn, and
             // the fire's ticks for the part that is not there go back into the pool.
             int left = Math.min(batch, MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(recipe));
-            fuelPool += fuelTicksPerItem() * (batch - left);
+            fuelPool = bank((long) fuelTicksPerItem() * (batch - left));
             batch = left;
             if (batch <= 0) {
                 why = Halt.TOO_LITTLE;
@@ -297,6 +298,11 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         return stop(why);
     }
 
+    /** The pool with these burn ticks on top. A pack's fuel may burn for longer than the pool can count: it is full then. */
+    private int bank(long ticks) {
+        return (int) Math.min(Integer.MAX_VALUE, fuelPool + ticks);
+    }
+
     /**
      * Burns fuel out of the input hatches until the pool covers {@code wanted} operations or there is no more, and spends
      * what they cost.
@@ -305,7 +311,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
      */
     private int stoke(int wanted) {
         HatchItemView charge = inputItems();
-        while (fuelPool < fuelTicksPerItem() * wanted) {
+        while (fuelPool < (long) fuelTicksPerItem() * wanted) {
             int slot = charge.find(CrudeBlastFurnaceBlockEntity::isFuel);
             if (slot < 0) {
                 break;
@@ -314,7 +320,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
             if (burn <= 0) {
                 break;
             }
-            fuelPool += burn;
+            fuelPool = bank(burn);
         }
         int good = Math.min(wanted, fuelPool / fuelTicksPerItem());
         fuelPool -= fuelTicksPerItem() * good;
@@ -361,8 +367,8 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         items.load(tag, KEY_PENDING, KEY_CHARGE, registries);
-        progress = tag.getInt(KEY_PROGRESS);
-        duration = tag.getInt(KEY_DURATION);
-        fuelPool = tag.getInt(KEY_FUEL);
+        progress = SavedCount.of(tag, KEY_PROGRESS);
+        duration = SavedCount.of(tag, KEY_DURATION);
+        fuelPool = SavedCount.of(tag, KEY_FUEL);
     }
 }

@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
@@ -337,9 +338,9 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        beam = tag.getInt(KEY_BEAM);
+        beam = SavedCount.of(tag, KEY_BEAM);
         drivenAt = tag.getLong(KEY_DRIVEN_AT);
-        lotBeam = tag.getInt(KEY_LOT_BEAM);
+        lotBeam = SavedCount.of(tag, KEY_LOT_BEAM);
         double saved = tag.getDouble(KEY_SPEED);
         speed = saved > 0 ? Math.min(saved, 1) : 0;
         // A ring saved before 2026-12-28 knew no particle. A batch under way in it was on its way into the collision, and a

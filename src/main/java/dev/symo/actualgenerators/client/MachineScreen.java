@@ -772,13 +772,17 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     }
     // ------------------------------------------------------------------ input
 
-    /** The tabs and the open panels, where a stack on the cursor would land on the floor for a click that missed a slot by a pixel. */
+    /**
+     * The tabs and the open panels, where a stack on the cursor would land on the floor for a click that missed a slot by a pixel.
+     * A tab of one kind of machine is among them by standing in its menu's {@link MachineMenu#extraChrome}.
+     */
     @Override
     protected boolean isOverOwn(double mouseX, double mouseY) {
         return menu.hasUpgradeTab() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.UPGRADE_TAB)
                 || overStatistics(mouseX, mouseY)
                 || isUpgradePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.upgradePanel().grow(1))
-                || isSidePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.sidePanel().grow(1));
+                || isSidePanelOpen() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.sidePanel().grow(1))
+                || menu.extraChrome().stream().anyMatch(box -> box.x() >= MachineLayout.WIDTH && Chrome.isOver(mouseX, mouseY, leftPos, topPos, box));
     }
 
     private boolean overStatistics(double mouseX, double mouseY) {

@@ -20,8 +20,10 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -626,16 +628,19 @@ public final class PadHardeningTests {
             throw new GameTestAssertException("the rig: no injector");
         }
         manager(helper).joinInjector(injector, manager(helper).create("Mine", helper.getLevel().dimension(), owner));
-        RedstoneMode was = injector.redstoneMode();
-        RedstoneMode other = was == RedstoneMode.WITH_SIGNAL ? RedstoneMode.ALWAYS : RedstoneMode.WITH_SIGNAL;
+        IoMode was = injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP);
+        IoMode other = was == IoMode.DISABLED ? IoMode.INPUT : IoMode.DISABLED;
+        injector.sideConfig().set(TransferKind.ENERGY, RelativeSide.TOP, other);
+        List<Integer> sides = injector.sideConfig().toOrdinals();
+        injector.sideConfig().set(TransferKind.ENERGY, RelativeSide.TOP, was);
         ItemStack card = new ItemStack(ModItems.CONFIG_CARD.get());
-        card.set(ModDataComponents.MACHINE_CONFIG.get(), new MachineConfigSnapshot(injector.sideConfig().toOrdinals(), other.ordinal(), List.of()));
+        card.set(ModDataComponents.MACHINE_CONFIG.get(), new MachineConfigSnapshot(sides, 0, List.of()));
         stranger.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
         LogicPadTests.rightClick(helper, stranger, at, false);
-        helper.assertValueEqual(injector.redstoneMode(), was, "the injector's redstone setting after a stranger's card");
+        helper.assertValueEqual(injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP), was, "the injector's top side after a stranger's card");
         owner.setItemInHand(InteractionHand.MAIN_HAND, card.copy());
         LogicPadTests.rightClick(helper, owner, at, false);
-        helper.assertValueEqual(injector.redstoneMode(), other, "the same after its owner's card");
+        helper.assertValueEqual(injector.sideConfig().get(TransferKind.ENERGY, RelativeSide.TOP), other, "the same after its owner's card");
         helper.succeed();
     }
 
