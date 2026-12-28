@@ -1199,6 +1199,9 @@ public final class BenchStations {
             rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, ChemicalPlantBlockEntity.MAX_STOP);
             rig.surround().run();
             EnergyBalanceTests.start(rig.machine(), rig.place(), true);
+            if (kind == ChemicalRecipe.Kind.DRILLING) {
+                ShowroomPlants.maps(helper, CORNER, ChemicalPlantBlockEntity.MAX_STOP);
+            }
         }
 
         private ChemicalPlantBlockEntity plant() {

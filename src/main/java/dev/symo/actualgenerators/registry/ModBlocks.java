@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.generator.TeslaArrayBlock;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlock;
 import dev.symo.actualgenerators.logistics.LogicPadBlock;
 import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.DrillPipeBlock;
 import dev.symo.actualgenerators.machine.multiblock.FluxGlassBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -445,11 +446,13 @@ public final class ModBlocks {
                     .isViewBlocking((state, level, pos) -> false)
                     .isSuffocating((state, level, pos) -> false));
 
-    /** The string of pipe down the middle of the derrick. */
-    public static final DeferredBlock<MultiblockCasingBlock> DRILL_PIPE = BLOCKS.registerBlock(
+    /** The string of pipe down the middle of the derrick, and a pipe wherever else it is laid. */
+    public static final DeferredBlock<DrillPipeBlock> DRILL_PIPE = BLOCKS.registerBlock(
             "drill_pipe",
-            MultiblockCasingBlock::new,
-            shell());
+            DrillPipeBlock::new,
+            shell().noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false));
 
     /** Raw ore from under the bedrock: the controller of a derrick. */
     public static final DeferredBlock<DrillingRigBlock> DRILLING_RIG = BLOCKS.registerBlock(

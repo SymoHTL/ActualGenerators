@@ -1,0 +1,6 @@
+{
+  "parent": "actualgenerators:block/drill_pipe",
+  "textures": {
+    "pipe": "actualgenerators:block/drill_pipe_1"
+  }
+}

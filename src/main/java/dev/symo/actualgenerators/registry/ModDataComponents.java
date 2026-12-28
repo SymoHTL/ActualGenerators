@@ -160,6 +160,12 @@ public final class ModDataComponents {
                     .persistent(PadArea.CODEC)
                     .networkSynchronized(PadArea.STREAM_CODEC));
 
+    /** The ore an Ore Map is for, by its item's id: all there is to a map, so a pack or a script writes one with a word. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> ORE =
+            DATA_COMPONENTS.registerComponentType("ore", builder -> builder
+                    .persistent(ResourceLocation.CODEC)
+                    .networkSynchronized(ResourceLocation.STREAM_CODEC));
+
     private ModDataComponents() {
     }
 

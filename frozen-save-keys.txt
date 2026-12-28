@@ -54,6 +54,8 @@ field FilterTerms written
 field MachineConfigSnapshot learned
 field MachineConfigSnapshot redstone_mode
 field MachineConfigSnapshot side_modes
+field OreMapRecipe base
+field OreMapRecipe category
 field PadArea dimension
 field PadArea first
 field PadArea second
@@ -114,6 +116,7 @@ key CrystalChargerBlockEntity Processing
 key CrystalChargerBlockEntity Started
 key DrillingRigBlockEntity Bore
 key DrillingRigBlockEntity Depth
+key DrillingRigBlockEntity Maps
 key DrillingRigBlockEntity Turn
 key ElectricBlastFurnaceBlockEntity Charge
 key ElectricBlastFurnaceBlockEntity Heat

@@ -23,7 +23,7 @@ import java.util.List;
  * three sizes are the controller's and travel as container data; a stepper click is a menu
  * button carrying the extent and the step, and the server clamps and keeps it.
  *
- * <p>No slots and no tank either: the hatches hold those and have windows of their own
+ * <p>No slots for goods and no tank either: the hatches hold those and have windows of their own
  * ({@link HatchMenu}), and a hatch's window names the controller and opens this one on a click.
  */
 public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlockEntity> extends MachineMenu<T> {
@@ -91,12 +91,16 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         super(type, containerId, playerInventory, machine, data);
     }
 
+    /**
+     * None: the hatches in the shell hold what goes in and what comes out. What is no material but a choice, set by
+     * hand like an upgrade, may have slots here: a Drilling Rig's Ore Maps ({@link DrillingRigMenu}).
+     */
     @Override
-    protected final void addMachineSlots() {
+    protected void addMachineSlots() {
     }
 
     @Override
-    protected final int machineSlotCount() {
+    protected int machineSlotCount() {
         return 0;
     }
 
@@ -192,7 +196,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         int seconds = Math.ceilDiv(ticks, TICKS_A_SECOND);
         boolean minutes = seconds > 2 * SECONDS_A_MINUTE;
         return Component.translatable(minutes ? "gui.actualgenerators.time_left.minutes" : "gui.actualgenerators.time_left.seconds",
-                        Numbers.grouped(minutes ? Math.ceilDiv(seconds, SECONDS_A_MINUTE) : seconds))
+                        new Numbers.Brief(minutes ? Math.ceilDiv(seconds, SECONDS_A_MINUTE) : seconds))
                 .withStyle(style -> style.withColor(WindowColours.rgb(WindowColours.TEXT_MUTED)));
     }
 

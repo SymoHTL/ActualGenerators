@@ -474,7 +474,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.halt.cannot_stand.help", "Was in ihrem Slot liegt, hält in den Löchern nicht. Leg einen vollen Block hinein, etwa Erde oder Stein.");
         add("gui.actualgenerators.halt.hatch_taken.help", "Ihre Luke steckt in einer geteilten Wand und arbeitet für die andere Maschine. Gib dieser eine eigene.");
         add("gui.actualgenerators.plant.shaken", "Erschüttert: Wuchs zurück");
-        add("gui.actualgenerators.plant.drilling_down", "Bohrt: %s von %s");
+        add("gui.actualgenerators.plant.drilling_down", "Tiefe: %s von %s");
         add("gui.actualgenerators.plant.shared", "Geteilt: %s Anlagen");
         add("gui.actualgenerators.collider.of_light", "%s c");
         add("gui.actualgenerators.collider.speed", "Tempo: %s");
@@ -1465,6 +1465,17 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.thermal_probe.ores", "Für eine Bohranlage hier: %s");
         add("item.actualgenerators.thermal_probe.ore", "%s %s%%");
         add("item.actualgenerators.thermal_probe.no_ores", "Keine Erze für eine Bohranlage hier");
+        add("item.actualgenerators.ore_map", "Erzkarte");
+        add("item.actualgenerators.ore_map.of", "Erzkarte: %s");
+        add("item.actualgenerators.ore_map.hint", "In einer Bohranlage kommt dieses Erz öfter hoch, wenn es unter dem Chunk liegt");
+        add("item.actualgenerators.ore_map.blank", "Kein Erz darauf: stelle eine mit dem gewünschten Erz her");
+        add("gui.actualgenerators.rig.share", "%s%%");
+        add("gui.actualgenerators.rig.map", "Erzkarte: mehr von ihrem Erz kommt hoch, und sie wird nicht verbraucht");
+        add("gui.actualgenerators.rig.map.found", "Unter diesem Chunk: kommt öfter hoch");
+        add("gui.actualgenerators.rig.map.not_below", "Nicht unter diesem Chunk");
+        add("gui.actualgenerators.rig.ores", "Unter diesem Chunk");
+        add("gui.actualgenerators.rig.now", "%s, kommt gerade hoch");
+        add("gui.actualgenerators.rig.more", "Weitere Erze: %s");
         add("item.actualgenerators.thermal_probe.none", "Keine Hitzetasche unter diesem Chunk");
         add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert mit dem Strukturboden auf y=%s oder tiefer");
         add("item.actualgenerators.thermal_sludge_bucket", "Thermalschlamm-Eimer");

@@ -224,6 +224,9 @@ public final class TextWidth {
         if (widest != null && arg instanceof Numbers.Brief) {
             return Numbers.Brief.WIDEST;
         }
+        if (widest != null && arg instanceof Numbers.Part) {
+            return Numbers.Part.WIDEST;
+        }
         if (widest != null && isNumber(arg)) {
             return widest;
         }

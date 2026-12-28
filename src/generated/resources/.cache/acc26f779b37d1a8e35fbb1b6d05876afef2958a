@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-28T16:25:15.2814859	Item Models: actualgenerators
+// 1.21.1	2026-12-28T22:16:18.3919504	Item Models: actualgenerators
 1c4981e8825337f1702227a710b71f4824419082 assets/actualgenerators/models/item/aluminum_dust.json
 d253e6e1100200054119dccd6ae1f7eae6b80d3e assets/actualgenerators/models/item/aluminum_ingot.json
 65ef1388bfd187c7ffae60fe9a21e079364fc035 assets/actualgenerators/models/item/arc_boots.json
@@ -137,6 +137,7 @@ cfc7bb8132d2c5698cc04cb405653c24545a590d assets/actualgenerators/models/item/lit
 db0798695948fd602c9fd69bd169453612bf35b9 assets/actualgenerators/models/item/nickel_dust.json
 29bff06e36c9621fc52a9fd42027f03ec1e3cdf0 assets/actualgenerators/models/item/nickel_flux_crystal.json
 f6ae3b3ea41cc12506f443f0d5b9618fd4590bbb assets/actualgenerators/models/item/nickel_ingot.json
+5dfe8593768eb09812d2a5e060935c825b2cb20e assets/actualgenerators/models/item/ore_map.json
 bfb57975d7a7dedc8133de1899763f17225aae62 assets/actualgenerators/models/item/overclock_upgrade.json
 06d04e3f8379770d02ec7f1b2db11aa7d3b92abd assets/actualgenerators/models/item/polymer.json
 02de2ab40cf35ed49dd475530ad3db809a5276f7 assets/actualgenerators/models/item/raw_bauxite.json

@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -755,7 +756,17 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** Slots that take a stack each of what {@code takes} says, and tell the machine of every change. */
     protected final ItemStackHandler slots(int count, Predicate<ItemStack> takes) {
+        return slots(count, Item.ABSOLUTE_MAX_STACK_SIZE, takes);
+    }
+
+    /** The same with no more than {@code limit} in a slot. */
+    protected final ItemStackHandler slots(int count, int limit, Predicate<ItemStack> takes) {
         return new ItemStackHandler(count) {
+            @Override
+            public int getSlotLimit(int slot) {
+                return limit;
+            }
+
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 return stack.isEmpty() || takes.test(stack);

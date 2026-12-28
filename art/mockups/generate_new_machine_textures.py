@@ -5,17 +5,41 @@ generate_ore_textures.py's, with every other ingot, the Scintillator Crystal gen
     python art/mockups/generate_new_machine_textures.py             the textures, after check(), and a sheet to read
     python art/mockups/generate_new_machine_textures.py --selftest  check() seen failing on broken textures
 
+The looks are the vessel's bolted flanges, the derrick in orange and the magnets in a blue
+cryostat, drawn by generate_new_machine_candidates.py and imported from there, not copied. What
+this script adds is what the sheet did not show, the connected textures. Every face of a
+formed shell is nine quads (client/ConnectedCasingModel): the rim two pixels wide comes from the
+PANEL where a formed block stands past that edge and from the block's own FORMED texture where
+nothing does; its middle is the panel or one of the detail tiles, picked by position as often as
+ModBlockStateProvider's shares say. So:
+- the drum is one plate with the bolts of its lid, over every course and round every fold of the
+  vessel, and wears its bolted flanges where the vessel ends: over the top, along the foot, round
+  the windows, with a strap down either side (until 2026-12-28 each course had flanges of its own,
+  a line across the wall at every block). The loose block keeps both flanges;
+- the magnet is the cryostat's blue with one hoop round its middle, run on sideways, and the
+  cryostat's two silver bands where the ring ends, for the same reason;
+- both wear a lid of their own from above, one plate with that strap round the edge of the whole of
+  it (`_top_panel` and `_top_formed`), so the top joins as the walls do;
+- the derrick's panel is the cross alone, which runs on corner to corner into the next block;
+  legs and beams are the rim, so they stand along the edges of the lattice and nowhere inside it;
+- the detector is a rack of crystals four pixels apart, so it has no seam;
+- the drill pipe is no cube but a 3D model: its
+  picture is cut up by datagen's model, ModBlockStateProvider.pipe, whose words say which pixels go
+  where; the collar is the plate that holds it in the derrick's floor and under its crown;
+- the beam tube is laid in pieces like the tap's rings: a straight and a bend, each a whole face.
 
 check() is run before anything is written:
 - every texture is 16x16 and on its own ramps, and every ramp is in art/palette.gpl;
 - only the lattice has holes, its rim has none, and at least a third of its panel is open;
 - the drum, the magnet and the detector close their frame while they are loose;
-- a panel meets the next block: the hoop repeats sideways, the cross and the rack both ways, the
-  pipe upwards; the drum's plate is one colour round all four edges and the magnet's above and
-  below its hoop, so no course shows; a lid's plate is one colour along its four edges, too;
+- a panel meets the next block: the hoop repeats sideways, the cross and the rack both ways; the
+  drum's plate is one colour round all four edges and the magnet's above and below its hoop, so no course shows; a lid's plate is one colour along its four edges, too;
 - what ends has a rim: the formed drum, magnet and lids differ from their plate all round, are
   their plate inside it, and the rim repeats every half block, the step ShellFace runs it on by;
 - a detail tile is its panel outside the middle ten pixels, shows something, and no two are alike;
+- the pipe's seam and its shoulder run round all its sides in rows of one colour, or steps would show
+  where two sides meet; what is drawn by four boxes lying across each other (shoulder, cut end, bore)
+  is one colour each, or it would flicker; its details keep to the pipe between the joints;
 - the tube's straight reads the same from both of its long sides and the bend's two ends are the
   straight's end, so the beam has no step however the pieces are turned;
 - the fronts carry their wall's two-pixel rim.
@@ -32,7 +56,7 @@ from PIL import Image
 
 from generate_ebf_textures import check_on_ramps, check_opaque, check_size
 from generate_new_machine_candidates import (BLUE, KEY, RAMPS, autoclave_front, collider_front, cryostat, detector, drill_front,
-                                             drill_pipe, flanged, lid, red_lattice)
+                                             flanged, lid, red_lattice, tile)
 from generate_blast_furnace_textures import STEEL
 from generate_item_mockups import CASING, COPPER, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID
 from generate_ore_textures import palette
@@ -198,30 +222,69 @@ def girder_details():
 
 # ---------------------------------------------------------------- the pipe
 
+# The columns the sides are in, the pipe's own and the joints'; the rows of the pipe between its joints;
+# and the rows of what is one colour, right of the sides.
+PIPE_SIDES = range(0, 12)
+PIPE_BODY = range(3, 13)
+PIPE_PATCHES = {"shoulder": range(3, 6), "cut end": range(6, 9), "bore": range(9, 13)}
+
+
 def pipe():
-    return rgba(drill_pipe())
+    """Three rows of joint, ten of pipe, three of joint; the screwed seam is where two blocks meet."""
+    return rgba(tile([
+        "bbbbbbbbbbbbbbbb",
+        "ddddccccddddcccc",
+        "eeeedddeeeeddddd",
+        "bbbbbbbbbbbbdddd",
+        "cdccccccccccdddd",
+        "cdcccccccbccdddd",
+        "cdccccdccbccbbbb",
+        "cdccccdcccccbbbb",
+        "cdccbcdcccccbbbb",
+        "cccccccccccc0000",
+        "ccccccccdccc0000",
+        "ccbcccccdccc0000",
+        "cccccccccccc0000",
+        "eeeedddeeeeddddd",
+        "ddddccccddddcccc",
+        "aaaaaaaaaaaaaaaa",
+    ]))
 
 
 def pipe_details():
-    """A painted ring on the pipe, and mud run down it."""
+    """A ring of the derrick's paint round the pipe, and mud run down from the joint."""
     base = pipe()
     return [
-        detail(base, 5, 2, ("DEEDCB", "CDDCBA")),
-        detail(base, 5, 3, ("n.nm..", "nnnm..", ".nmm..")),
+        detail(base, 0, 5, ("E" * 12, "D" * 12, "C" * 12)),
+        detail(base, 0, 3, ("kkkkkkkkkkkk",
+                            "llllkllllkll",
+                            "llkllll.lllk",
+                            ".lk.lkl..lk.",
+                            ".l...k....k.",
+                            ".k........l.")),
     ]
 
 
-def pipe_end():
-    """The pipe from above: its wall round the bore, on the dark ground of its side."""
-    out = Image.new("RGBA", (SIZE, SIZE), CASING[0] + (255,))
-    for y in range(SIZE):
-        for x in range(SIZE):
-            away = hypot(x - 7.5, y - 7.5)
-            if away < 2:
-                dot(out, x, y, STEEL[0])
-            elif away < 4.6:
-                dot(out, x, y, STEEL[3] if x + y < 14 else STEEL[2] if x + y < 17 else STEEL[1])
-    return out
+def pipe_collar():
+    """The plate that fills the block round the pipe: bolted down at its corners, dark where the pipe goes through."""
+    return rgba(tile([
+        "eddddddddddddddc",
+        "dccccccccccccccb",
+        "dcebccccccccebcb",
+        "dcbaccccccccbacb",
+        "dcccccaaaacccccb",
+        "dcccaa1111aacccb",
+        "dccca111111acccb",
+        "dcca11111111accb",
+        "dcca11111111accb",
+        "dccca111111acccb",
+        "dcccaa1111aacccb",
+        "dcccccaaaacccccb",
+        "dcebccccccccebcb",
+        "dcbaccccccccbacb",
+        "dccccccccccccccb",
+        "cbbbbbbbbbbbbbba",
+    ]))
 
 
 # ---------------------------------------------------------------- the ring
@@ -408,10 +471,8 @@ def everything():
     block("derrick_frame", rgba(red_lattice()), LATTICE)
     block("derrick_frame_formed", girder(), LATTICE)
     block("derrick_frame_panel", cross(), LATTICE)
-    block("drill_pipe", ringed(pipe(), CASING[1]), PIPE)
-    block("drill_pipe_formed", pipe(), PIPE)
-    block("drill_pipe_top", ringed(pipe_end(), CASING[1]), PIPE)
-    block("drill_pipe_top_formed", pipe_end(), PIPE)
+    block("drill_pipe", pipe(), PIPE)
+    block("drill_pipe_collar", pipe_collar(), PIPE)
     block("beam_magnet", tank(), TANK)
     block("beam_magnet_formed", ended(hooped(), SILVER[3], SILVER[0], BAND), TANK)
     block("beam_magnet_panel", hooped(), TANK)
@@ -425,7 +486,7 @@ def everything():
     block("beam_tube_formed", tube_straight(), TUBE)
     block("beam_tube_bend", tube_bend(), TUBE)
     for name, details, ramps in (("pressure_casing_panel", drum_details(), DRUM), ("derrick_frame_panel", girder_details(), LATTICE),
-                                 ("drill_pipe_formed", pipe_details(), PIPE), ("beam_magnet_panel", tank_details(), TANK),
+                                 ("drill_pipe", pipe_details(), PIPE), ("beam_magnet_panel", tank_details(), TANK),
                                  ("detector_panel", rack_details(), RACK)):
         for number, image in enumerate(details, 1):
             block(f"{name}_{number}", image, ramps)
@@ -439,7 +500,7 @@ def everything():
 
 
 HOLED = ("derrick_frame",)
-CLOSED = {"pressure_casing": STEEL, "beam_magnet": BLUE, "detector": STEEL, "drill_pipe": CASING}
+CLOSED = {"pressure_casing": STEEL, "beam_magnet": BLUE, "detector": STEEL}
 FRONTS = {"growth_chamber": "pressure_casing", "drilling_rig": "extreme_temperature_casing", "particle_collider": "extreme_temperature_casing"}
 
 
@@ -477,9 +538,16 @@ def check_meets(textures):
         inside = 7 <= x <= 8 and 7 <= y <= 8
         on = (x - y) % SIZE in (0, 1) or (x + y) % SIZE in (SIZE - 1, 0)
         assert (image.getpixel((x, y))[3] > 0) == (on or inside), f"derrick_frame_panel: the cross is broken at {x},{y}"
-    image = textures["drill_pipe_formed"][1]
-    for x in range(SIZE):
-        assert image.getpixel((x, 0))[:3] in CASING or image.getpixel((x, SIZE - 1))[:3] in STEEL, f"drill_pipe_formed breaks at column {x}"
+
+
+def check_pipe(textures):
+    """Eight sides are cut out of one picture and four boxes make each end: nothing may step or flicker."""
+    image = textures["drill_pipe"][1]
+    for y in (0, PIPE_BODY[0], PIPE_BODY[-1], SIZE - 1):
+        assert len({image.getpixel((x, y)) for x in PIPE_SIDES}) == 1, f"drill_pipe: row {y} is not one ring round the pipe"
+    for what, rows in PIPE_PATCHES.items():
+        colours = {image.getpixel((x, y)) for y in rows for x in range(PIPE_SIDES[-1] + 1, SIZE)}
+        assert len(colours) == 1, f"drill_pipe: its {what} is {len(colours)} colours, and four boxes lie across each other there"
 
 
 def check_lids(textures):
@@ -549,16 +617,16 @@ def check(textures=None, colours=None):
     check_meets(textures)
     check_lids(textures)
     check_ends(textures)
+    check_pipe(textures)
     for panel, names in details_of(textures).items():
         plain = textures[panel][1]
         seen = []
         for name in names:
             image = textures[name][1]
             changed = [p for p in pixels() if image.getpixel(p) != plain.getpixel(p)]
-            outside = [p for p in changed if p[0] not in INNER or p[1] not in INNER]
-            # A column is drawn whole, so its details only keep off its ends.
-            assert not outside or panel == "drill_pipe_formed" and all(0 < y < SIZE - 1 for _, y in outside), \
-                f"{name} is not {panel} at {outside[0]}"
+            across, up = (PIPE_SIDES, PIPE_BODY) if panel == "drill_pipe" else (INNER, INNER)
+            outside = [p for p in changed if p[0] not in across or p[1] not in up]
+            assert not outside, f"{name} is not {panel} at {outside[0]}"
             assert len(changed) >= 6, f"{name} shows nothing: {len(changed)} pixels"
             assert image.tobytes() not in seen, f"{name} is another detail over again"
             seen.append(image.tobytes())
@@ -604,6 +672,9 @@ def selftest():
         ("a detail over the rim", broken("pressure_casing_panel_1", spot(1, 8, STEEL[4])), "is not pressure_casing_panel at"),
         ("a detail that shows nothing", broken("detector_panel_4", lambda image: rack()), "shows nothing"),
         ("one detail twice", broken("beam_magnet_panel_2", lambda image: tank_details()[0]), "over again"),
+        ("a pipe whose seam stops at one side", broken("drill_pipe", spot(4, 0, STEEL[4])), "is not one ring round the pipe"),
+        ("a pipe's shoulder in two colours", broken("drill_pipe", spot(13, 4, STEEL[4])), "its shoulder is 2 colours"),
+        ("mud over the pipe's joint", broken("drill_pipe_2", spot(1, 2, COPPER[0])), "is not drill_pipe at"),
         ("the beam a pixel off in the straight", broken("beam_tube_formed", spot(8, 6, GLASS[1])), "not its own mirror image"),
         ("the bend's beam a pixel out at its end", broken("beam_tube_bend", spot(0, 6, GLASS[1])), "left end is not the straight's"),
         ("a front over the wall's rim", broken("drilling_rig_front_formed", spot(1, 1, STEEL[4])), "rim is not extreme_temperature_casing_formed's"),

@@ -112,6 +112,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue RIG_ENERGY_TIER;
     public static final ModConfigSpec.IntValue RIG_TICKS_PER_BLOCK;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> RIG_ORE_SHARES;
+    public static final ModConfigSpec.DoubleValue RIG_ORE_MAP_BONUS;
     public static final ModConfigSpec.LongValue COLLIDER_CAPACITY;
     public static final ModConfigSpec.IntValue COLLIDER_ENERGY_TIER;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> COLLIDER_BEAM_TOPS;
@@ -735,6 +736,11 @@ public final class ServerConfig {
                 "often, is the drilling recipes' to say, which a data pack can change.");
         RIG_ORE_SHARES = BUILDER.<Number>defineList("oreShares",
                 dev.symo.actualgenerators.processing.ChunkOres.shippedShares(), entry -> entry instanceof Number number && number.intValue() > 0);
+
+        BUILDER.comment(
+                "What one Ore Map in a rig adds to its ore's share, as a multiple of that share: 1 doubles",
+                "it, a second map of the same ore adds as much again, 0 and maps do nothing.");
+        RIG_ORE_MAP_BONUS = BUILDER.defineInRange("oreMapBonus", 1.0, 0.0, 100.0);
 
         BUILDER.pop();
 
