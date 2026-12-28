@@ -200,8 +200,8 @@ tick.
   one) for whether the hatch moves things itself on the structure's transfer pass; no
   redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
   as well: what may come in, or which product leaves here. The **Wrench**, crouched and used on the hatch, flips that toggle
-  without opening anything. Every open face wears a marker. No pipes needed; the controller's
-  name at the top of the window is a click away from its window.
+  without opening anything. Every open face wears a marker. No pipes needed; the tab
+  with the controller's picture beside the window opens the controller's window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
   surface, rimmed only where the structure ends; the tap's plate becomes rings of fins round its
   centre, every second block from the outside in.

@@ -834,8 +834,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         // should be writing somewhere else entirely (MachineLayout.belowSlots), and this makes
         // the test say so rather than letting the text run through the slot.
         for (Slot slot : slots) {
-            if (slot.x < 0) {
-                // In the upgrade panel, beside the window: nothing a line in the window can reach.
+            if (slot.x < 0 || !slot.isActive()) {
+                // In the upgrade panel, beside the window: nothing a line in the window can reach. Or
+                // not there: the slots of a hatch that is the door of a store.
                 continue;
             }
             if (slot.y - 1 < top + MachineLayout.LINE_HEIGHT && top < slot.y + 17) {

@@ -332,12 +332,16 @@ final class Chrome {
                 && mouseY >= top + box.y() && mouseY < top + box.y() + box.height();
     }
 
-    /**
-     * One ear of a window: a piece of its frame hanging off the right edge with a picture on it, in the window's own colour
-     * while what it opens is open.
-     */
+    /** One ear of a window with a picture on it, in the window's own colour. */
     static void bayTab(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, Icons.Icon icon, boolean lit, int accent,
                        boolean hovered) {
+        bayEar(graphics, left, top, tab, lit, accent, hovered);
+        Paint.icon(graphics, icon.rows(), left + tab.x() + (tab.width() - icon.width()) / 2 - 1, top + tab.y() + (tab.height() - icon.height()) / 2,
+                WindowColours.pictureInk(accent), WindowColours.pictureShade(accent));
+    }
+
+    /** An ear: a piece of the window's frame hanging off the right edge, in that colour while what it opens is open. */
+    static void bayEar(GuiGraphics graphics, int left, int top, MachineLayout.Box tab, boolean lit, int accent, boolean hovered) {
         int x = left + tab.x() - 4;
         int y = top + tab.y();
         Paint.hull(graphics, x, y, tab.width() + 4, tab.height());
@@ -347,8 +351,6 @@ final class Chrome {
             Paint.fill(graphics, x + 2, y + 3, tab.width() - 1, tab.height() - 6, WindowColours.at(accent, lit ? 60 : 30));
             Paint.ring(graphics, x + 1, y + 2, tab.width() + 1, tab.height() - 4, lit ? accent : WindowColours.EDGE_HOVERED);
         }
-        Paint.icon(graphics, icon.rows(), left + tab.x() + (tab.width() - icon.width()) / 2 - 1, y + (tab.height() - icon.height()) / 2,
-                WindowColours.pictureInk(accent), WindowColours.pictureShade(accent));
     }
 
     /** A tab of a panel under it: shut it is grey and lights under the mouse, open it is the panel's own and runs into it. */

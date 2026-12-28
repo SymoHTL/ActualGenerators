@@ -483,6 +483,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.door.fluid", "%s in the tank");
         add("gui.actualgenerators.hatch.door.input", "Straight into the store");
         add("gui.actualgenerators.hatch.door.output", "Straight out of the store");
+        add("gui.actualgenerators.hatch.passes.input", "Takes: %s");
+        add("gui.actualgenerators.hatch.passes.output", "Gives: %s");
         add("gui.actualgenerators.hatch.filter.all", "Everything");
         add("gui.actualgenerators.hatch.filter.only", "Only %s");
         add("gui.actualgenerators.hatch.filter.listed", "As the Filter says");

@@ -516,6 +516,8 @@
   "gui.actualgenerators.hatch.mode.working.hint": "Volles Signal, solange der Controller arbeitet",
   "gui.actualgenerators.hatch.no_structure": "Keine Struktur",
   "gui.actualgenerators.hatch.output": "Ausgang",
+  "gui.actualgenerators.hatch.passes.input": "Nimmt: %s",
+  "gui.actualgenerators.hatch.passes.output": "Gibt: %s",
   "gui.actualgenerators.hatch.tank": "%s / %s mB",
   "gui.actualgenerators.impact": "Aufprall: %s FE",
   "gui.actualgenerators.injector.network.leave.armed.hint": "Das Netzwerk verliert Strom und Reichweite dieses Injektors",

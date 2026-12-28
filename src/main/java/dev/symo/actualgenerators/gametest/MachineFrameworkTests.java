@@ -1171,7 +1171,7 @@ public final class MachineFrameworkTests {
                     StatisticsMenu.chrome(StatisticsMenu.pages(counted)), List.of(), StatisticsMenu.WIDTH, StatisticsMenu.HEIGHT);
         }
         assertNothingOverlaps(helper, "redstone_hatch", RedstoneHatchMenu.chrome(), List.of(),
-                RedstoneHatchMenu.WIDTH, RedstoneHatchMenu.HEIGHT);
+                RedstoneHatchMenu.WIDTH + MachineLayout.BAY_WIDTH, RedstoneHatchMenu.HEIGHT);
 
         helper.succeed();
     }

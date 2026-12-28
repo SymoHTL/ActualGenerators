@@ -741,6 +741,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.hatch.door.fluid", "%s im Tank");
         add("gui.actualgenerators.hatch.door.input", "Direkt in den Speicher");
         add("gui.actualgenerators.hatch.door.output", "Direkt aus dem Speicher");
+        add("gui.actualgenerators.hatch.passes.input", "Nimmt: %s");
+        add("gui.actualgenerators.hatch.passes.output", "Gibt: %s");
         add("gui.actualgenerators.hatch.filter.all", "Alles");
         add("gui.actualgenerators.hatch.filter.only", "Nur %s");
         add("gui.actualgenerators.hatch.filter.listed", "Wie der Filter sagt");
