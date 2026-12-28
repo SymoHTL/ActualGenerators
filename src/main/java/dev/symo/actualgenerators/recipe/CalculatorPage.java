@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Choice;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Figures;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan.Stream;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout.Box;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
@@ -21,10 +22,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Where everything on a calculator page goes, for one state of a {@link Calculator}: the picture
@@ -38,10 +41,19 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     /** The most slots any state has: a pool the viewer makes once and deals out. */
     public static final int MOST_SLOTS = 28;
 
-    /** A button: what is written on it, what it does and by how much, and whether it is the tab in use. */
-    public record Button(Box box, Component label, Act act, int index, int by, boolean lit) {
-        public Line line() {
-            return onButton(box, label);
+    /**
+     * A button: what is written on it or the picture it wears, what it does and by how much, and
+     * whether it is the tab in use.
+     */
+    public record Button(Box box, @Nullable Component label, @Nullable Icons.Icon picture, Act act, int index, int by, boolean lit) {
+        private static Button step(Box box, Icons.Icon picture, Act act, int index, int by) {
+            return new Button(box, null, picture, act, index, by, false);
+        }
+
+        /** The words on it, or null on one that wears a picture. */
+        public @Nullable Line line() {
+            return label == null ? null : PadWindowText.aligned(PadWindowText.part(box, "text", 1, (box.height() - 7) / 2, box.width() - 2, 9),
+                    Align.CENTRE, 0, Tone.LIGHT, label);
         }
     }
 
@@ -62,16 +74,6 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
 
     public static Component stepHint() {
         return Component.translatable("jei.actualgenerators.step.hint").withStyle(ChatFormatting.GRAY);
-    }
-
-    private static Line onButton(Box box, Component label) {
-        return PadWindowText.aligned(PadWindowText.part(box, "text", 1, (box.height() - 7) / 2, box.width() - 2, 9),
-                Align.CENTRE, 0, Tone.LIGHT, label);
-    }
-
-    /** The sign on a step of a recipe page's strip, the same as on the steps here. */
-    static Line sign(Box box, String sign) {
-        return onButton(box, Component.literal(sign));
     }
 
     /** A picture that is no slot: the upgrade or the coil a stepper is for. */
@@ -105,7 +107,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         int half = RIGHT_WIDTH / 2;
         for (Tab tab : Tab.values()) {
             buttons.add(new Button(new Box("the " + tab.name().toLowerCase(Locale.ROOT) + " tab", RIGHT + tab.ordinal() * half, LEFT,
-                    half - tab.ordinal(), 13), Component.translatable("jei.actualgenerators.calculator." + tab.name().toLowerCase(Locale.ROOT)),
+                    half - tab.ordinal(), 13), Component.translatable("jei.actualgenerators.calculator." + tab.name().toLowerCase(Locale.ROOT)), null,
                     Act.TAB, tab.ordinal(), 1, tab == calculator.tab()));
         }
         if (calculator.tab() == Tab.BLOCKS) {
@@ -148,10 +150,10 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         int y = ROWS_Y + row * ROW + 2;
         String name = act.name().toLowerCase(Locale.ROOT) + " " + index;
         if (calculator.can(act, index, -1)) {
-            buttons.add(new Button(new Box("less " + name, LEFT + indent, y, STEP, STEP), Component.literal("-"), act, index, -1, false));
+            buttons.add(Button.step(new Box("less " + name, LEFT + indent, y, STEP, STEP), Icons.MINUS, act, index, -1));
         }
         if (calculator.can(act, index, 1)) {
-            buttons.add(new Button(new Box("more " + name, LEFT + LEFT_WIDTH - STEP, y, STEP, STEP), Component.literal("+"), act, index, 1, false));
+            buttons.add(Button.step(new Box("more " + name, LEFT + LEFT_WIDTH - STEP, y, STEP, STEP), Icons.PLUS, act, index, 1));
         }
         int x = LEFT + indent + STEP + 1;
         lines.add(PadWindowText.aligned(new Box("the value of " + name, x, y + 2, LEFT + LEFT_WIDTH - STEP - 1 - x, 9),
@@ -244,7 +246,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
                 tooFew ? Component.translatable("jei.actualgenerators.calculator.boxes", Numbers.grouped(calculator.boxesWanted()))
                         : Component.translatable(plan.generates() ? "jei.actualgenerators.calculator.makes_fe" : "jei.actualgenerators.calculator.makes")));
         buttons.add(new Button(new Box("the rate button", RIGHT + 56, 113, 30, 11),
-                Component.translatable("jei.actualgenerators.calculator.set"), Act.RATE, 0, 1, false));
+                Component.translatable("jei.actualgenerators.calculator.set"), null, Act.RATE, 0, 1, false));
         if (plan.generates()) {
             lines.add(PadWindowText.line(new Box("what it makes", RIGHT, 126, RIGHT_WIDTH, 9), Tone.TEXT,
                     Component.literal(Numbers.grouped(figures.fe()))));
@@ -287,8 +289,8 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
             x += 21;
         }
         if (calculator.can(Act.CHOICE, 0, 1)) {
-            buttons.add(new Button(new Box("the one before", x, 24, STEP, STEP), Component.literal("<"), Act.CHOICE, 0, -1, false));
-            buttons.add(new Button(new Box("the next one", x + STEP + 2, 24, STEP, STEP), Component.literal(">"), Act.CHOICE, 0, 1, false));
+            buttons.add(Button.step(new Box("the one before", x, 24, STEP, STEP), Icons.BEFORE, Act.CHOICE, 0, -1));
+            buttons.add(Button.step(new Box("the next one", x + STEP + 2, 24, STEP, STEP), Icons.NEXT, Act.CHOICE, 0, 1));
             x += 2 * STEP + 5;
         }
         Component which = !choice.key().isEmpty() ? Component.translatable("jei.actualgenerators.calculator.choice." + choice.key())
@@ -358,7 +360,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
     /** Every line on the page, the buttons' and the slots' included. */
     public List<Line> text() {
         List<Line> all = new ArrayList<>(lines);
-        buttons.forEach(button -> all.add(button.line()));
+        buttons.stream().map(Button::line).filter(Objects::nonNull).forEach(all::add);
         slots.forEach(slot -> all.add(slot.label()));
         return all;
     }

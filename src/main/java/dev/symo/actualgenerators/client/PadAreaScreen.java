@@ -126,7 +126,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
         for (int row = 0; row < rows(); row++) {
             Chrome.box(graphics, left, top, PadAreaMenu.row(row), WindowColours.Look.picked(scroll + row == state.kind()), choiceX, mouseY);
         }
-        Chrome.scrollbar(graphics, left, top, PadAreaMenu.SCROLLBAR, scroll, head.kinds().size(), PadAreaMenu.ROWS);
+        mouse.scrollbar(graphics, left, top, PadAreaMenu.SCROLLBAR, scroll, head.kinds().size(), PadAreaMenu.ROWS, to -> scroll = to);
         for (RelativeSide side : RelativeSide.all()) {
             Chrome.box(graphics, left, top, PadAreaMenu.side(side), PadAreaMenu.sideLook(state.lit(side.toDirection(head.front()))), choiceX, mouseY);
         }

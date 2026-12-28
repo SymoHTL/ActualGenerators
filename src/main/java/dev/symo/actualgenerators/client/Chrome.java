@@ -6,7 +6,9 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
@@ -119,37 +121,9 @@ final class Chrome {
     }
 
     /** A buffer's charge, filled from the bottom; nothing for what holds none. */
-    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, long stored, long capacity, boolean flows) {
+    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, Glide shown, long stored, long capacity, boolean flows) {
         Paint.energy(graphics, left + bar.x(), top + bar.y(), bar.width(), bar.height(),
-                capacity <= 0 ? 0 : stored / (double) capacity, flows);
-    }
-
-    /** Where in a list its window stands; nothing for a list that fits. */
-    static void scrollbar(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, int at, int total, int shown) {
-        int most = total - shown;
-        if (most <= 0) {
-            return;
-        }
-        int x = left + bar.x();
-        int y = top + bar.y();
-        Paint.well(graphics, x, y, bar.width(), bar.height());
-        int thumb = thumb(bar, total, shown);
-        int from = y + (bar.height() - thumb) * Math.min(at, most) / most;
-        Paint.key(graphics, x, from, bar.width(), thumb, ACCENT, false);
-    }
-
-    private static int thumb(MachineLayout.Box bar, int total, int shown) {
-        return Math.max(8, bar.height() * shown / total);
-    }
-
-    /** The first line a list shows with the pointer on its {@link #scrollbar} at this height. */
-    static int scrolledTo(int top, MachineLayout.Box bar, double mouseY, int total, int shown) {
-        int most = total - shown;
-        if (most <= 0) {
-            return 0;
-        }
-        int thumb = thumb(bar, total, shown);
-        return (int) Math.round(Math.clamp((mouseY - top - bar.y() - thumb / 2.0) / (bar.height() - thumb), 0.0, 1.0) * most);
+                shown.at(capacity <= 0 ? 0 : stored / (double) capacity, Util.getMillis()), flows);
     }
 
     /**
@@ -549,17 +523,14 @@ final class Chrome {
 
     /**
      * How every box to type in looks: no border of its own, light text, and a hint that reads. What it stands on
-     * is {@link #typingGround}. Gate {@code checkTextBoxesAreDressedOneWay} in {@code ./gradlew build}.
+     * is {@link #typingGround}. Only a {@link TextBox} calls it. Gate {@code checkPadWindowsDrawThroughChrome}.
      */
-    static void dressTextBox(EditBox box, Component hint) {
-        dressTextBox(box);
-        box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
-    }
-
-    /** A box that never stands empty for long says nothing while it is. */
-    static void dressTextBox(EditBox box) {
+    static void dressTextBox(EditBox box, @Nullable Component hint) {
         box.setBordered(false);
         box.setTextColor(TYPED);
+        if (hint != null) {
+            box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
+        }
     }
 
     /** The ink of what is typed, and the red it turns while it cannot be taken. */
@@ -608,7 +579,7 @@ final class Chrome {
         Font font = Minecraft.getInstance().font;
         float scale = MachineLayout.countScale(font.width(text));
         graphics.pose().pushPose();
-        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
+        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, Layers.ON_ITEM);
         graphics.pose().scale(scale, scale, 1);
         graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
         graphics.pose().popPose();
@@ -667,7 +638,7 @@ final class Chrome {
             drawFluid(graphics, entry.fluid(), x, y);
         } else if (entry.isChemical()) {
             drawChemical(graphics, entry.chemical().orElseThrow(), x, y);
-        } else if (!entry.item().isEmpty()) {
+        } else if (Layers.isItem(entry)) {
             graphics.renderItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
             // A tag, a mod or a name with nothing under it: a sign where the picture would be.
@@ -737,10 +708,13 @@ final class Chrome {
         };
     }
 
-    /** {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them, whatever they are. */
+    /**
+     * {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them,
+     * whatever they are, and a sign on one ({@link #drawCount}) over it.
+     */
     static void drawRaised(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 100);
+        graphics.pose().translate(0, 0, Layers.lift(entry));
         drawEntry(graphics, entry, x, y);
         graphics.pose().popPose();
     }

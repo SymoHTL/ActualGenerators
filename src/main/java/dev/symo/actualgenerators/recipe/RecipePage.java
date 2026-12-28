@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
+import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
@@ -75,25 +76,33 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
      */
     public record Strip(MachineLayout.Box divider, MachineLayout.Box minus, MachineLayout.Box plus, boolean down, boolean up,
                         MultiblockPlan.Choice choice) {
-        /** The sign on each step that is there: a step that would move nothing is not drawn. */
-        List<Line> signs() {
-            List<Line> signs = new ArrayList<>();
+        /** Each step that is there and the picture on it: a step that would move nothing is not drawn. */
+        public List<Step> steps() {
+            List<Step> steps = new ArrayList<>();
             if (down) {
-                signs.add(CalculatorPage.sign(minus, "-"));
+                steps.add(new Step(minus, Icons.MINUS, -1));
             }
             if (up) {
-                signs.add(CalculatorPage.sign(plus, "+"));
+                steps.add(new Step(plus, Icons.PLUS, 1));
             }
-            return signs;
+            return steps;
         }
     }
 
-    /** What a page is told by: its machine's price, time and size. */
-    private record Setting(int ticks, long fe, boolean energy, @Nullable Block tool, List<Component> needs,
+    /** A step of the strip: its key, the picture on it and which way it goes. */
+    public record Step(MachineLayout.Box box, Icons.Icon picture, int by) {
+    }
+
+    /**
+     * What a page is told by: its machine's price, time and size.
+     *
+     * @param caption the word over the line of what it needs, or null where the line says it itself
+     */
+    private record Setting(int ticks, long fe, boolean energy, @Nullable Block tool, @Nullable Component caption, List<Component> needs,
                            @Nullable MultiblockPlan plan, MultiblockPlan.@Nullable Choice choice) {
         /** What a machine that eats a thing is told by: its time, and whether it is paid in FE. */
         static Setting eating(int ticks, boolean energy) {
-            return new Setting(ticks, 0, energy, null, List.of(), null, null);
+            return new Setting(ticks, 0, energy, null, null, List.of(), null, null);
         }
 
         /** Longest form first; the energy bar's tooltip has the whole number. */
@@ -143,6 +152,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         // What only this recipe asks for, beside the block it is asked of: the speed the ring's
         // magnets have to give the particle, the dimension the pipe has to go down in.
         Block tool = null;
+        Component caption = null;
         List<Component> needs = List.of();
         if (recipe.beam() > 0) {
             tool = ModBlocks.BEAM_MAGNET.get();
@@ -150,10 +160,12 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         } else if (recipe.vein() != null) {
             tool = ModBlocks.DRILL_PIPE.get();
             Component names = ComponentUtils.formatList(recipe.vein().dimensions(), Component.literal(", "), RecipePage::dimension);
-            needs = List.of(Component.translatable("jei.actualgenerators.under", names), names);
+            String key = "jei.actualgenerators.vein.dimension" + (recipe.vein().dimensions().size() == 1 ? "" : "s");
+            caption = Component.translatable(key, Component.empty());
+            needs = List.of(Component.translatable(key, names), names);
         }
         return lay(amounts(choice, false), amounts(choice, true),
-                new Setting(figures.ticks(), figures.fe() / figures.lot(), true, tool, needs, plan, choice), TALL);
+                new Setting(figures.ticks(), figures.fe() / figures.lot(), true, tool, caption, needs, plan, choice), TALL);
     }
 
     /** A dimension's name where we have one, else its id made readable: "the_bumblezone" as "The Bumblezone". */
@@ -181,7 +193,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         }
         MultiblockPlan.Figures figures = plan.figures(choice);
         return lay(amounts(choice, false), amounts(choice, true),
-                new Setting(figures.ticks(), figures.fe() / figures.lot(), !byHand, byHand ? ModBlocks.CRUDE_BLAST_FURNACE.get() : plan.coil(),
+                new Setting(figures.ticks(), figures.fe() / figures.lot(), !byHand, byHand ? ModBlocks.CRUDE_BLAST_FURNACE.get() : plan.coil(), null,
                         List.of(Component.translatable("jei.actualgenerators.heat", Numbers.grouped(recipe.heat()))), plan, choice), TALL);
     }
 
@@ -199,7 +211,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     public static RecipePage of(CrushingRecipe recipe) {
         int ticks = recipe.ticks() > 0 ? recipe.ticks() : ServerConfig.valueOr(ServerConfig.CRUSHER_TICKS, 100);
         return lay(List.of(new Amount(false, recipe.inputCount())), List.of(new Amount(false, recipe.result().getCount())),
-                new Setting(ticks, EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1), true, null, List.of(), null, null), SHORT);
+                new Setting(ticks, EnergyTier.perTick(ServerConfig.CRUSHER_ENERGY_TIER, 1), true, null, null, List.of(), null, null), SHORT);
     }
 
     /**
@@ -294,8 +306,16 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
             // A fluid result's amount stands where the words would: the picture's tooltip has them too.
             if (outputs.stream().noneMatch(Amount::fluid)) {
                 int x = under + 19;
+                List<Component> needs = setting.needs();
+                // Names that are too long to stand behind their word have it over them, up to the energy bar;
+                // a pack's third result reaches down there, and then the line says what it has room for.
+                MachineLayout.Box over = new MachineLayout.Box("the word for what it needs", x, AMOUNT_Y - 10, RIGHT - x, 9);
+                if (setting.caption() != null && cells.stream().noneMatch(cell -> cell.frame().overlaps(over))) {
+                    lines.add(PadWindowText.line(over, Tone.TEXT, setting.caption()));
+                    needs = needs.subList(1, needs.size());
+                }
                 lines.add(PadWindowText.line(new MachineLayout.Box("the heat it needs", x, AMOUNT_Y, WIDTH - LEFT - x, 9), Tone.TEXT,
-                        setting.needs().toArray(Component[]::new)));
+                        needs.toArray(Component[]::new)));
             }
         }
         Strip strip = setting.plan() == null ? null : strip(setting.plan(), setting.choice(), lines);
@@ -410,12 +430,9 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
         return boxes;
     }
 
-    /** Every line of the page, a fluid's amount and the signs on the steps included. */
+    /** Every line of the page, a fluid's amount included. */
     public List<Line> text() {
         List<Line> all = new ArrayList<>(lines);
-        if (strip != null) {
-            all.addAll(strip.signs());
-        }
         for (Cell cell : cells) {
             if (cell.label() != null) {
                 all.add(cell.label());

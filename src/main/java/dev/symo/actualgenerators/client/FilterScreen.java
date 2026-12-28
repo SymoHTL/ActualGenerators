@@ -20,11 +20,9 @@ import dev.symo.actualgenerators.network.SetFilterPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
@@ -81,7 +79,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     /** The first row shown under the box to pick with. */
     private int scroll;
     /** The data as text; the box a tag, a mod or a name is typed into. Each lives while its drawer is open. */
-    private @Nullable MultiLineEditBox dataEditor;
+    private @Nullable TextPage dataEditor;
     private @Nullable EditBox lineEditor;
     private final FilterTermsPage terms = new FilterTermsPage();
     /** Every item, fluid and chemical there is, to show what an entry stands for. */
@@ -148,29 +146,12 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
 
     private void openDataEditor(FilterContents.Entry entry) {
         MachineLayout.Box box = FilterMenu.DATA_BOX;
-        MultiLineEditBox editor = new DataBox(font, leftPos + box.x(), topPos + box.y(), box.width(), box.height());
+        TextPage editor = new TextPage(font, leftPos + box.x(), topPos + box.y(), box.width(), box.height(),
+                Component.translatable("gui.actualgenerators.filter.entry.data.placeholder"), Component.translatable("gui.actualgenerators.filter.entry.data"));
         editor.setCharacterLimit(DATA_TEXT_LIMIT);
         dataShown = dataText(entry);
         editor.setValue(dataShown);
         dataEditor = addRenderableWidget(editor);
-    }
-
-    /** The vanilla editor on the window's own ground, with the scrollbar every list of ours has. */
-    private static final class DataBox extends MultiLineEditBox {
-        DataBox(Font font, int x, int y, int width, int height) {
-            super(font, x, y, width, height, Component.translatable("gui.actualgenerators.filter.entry.data.placeholder"),
-                    Component.translatable("gui.actualgenerators.filter.entry.data"));
-        }
-
-        @Override
-        protected void renderBackground(GuiGraphics graphics) {
-        }
-
-        @Override
-        protected void renderDecorations(GuiGraphics graphics) {
-            Chrome.scrollbar(graphics, getX() - FilterMenu.DATA_BOX.x(), getY() - FilterMenu.DATA_BOX.y(), FilterMenu.DATA_BAR,
-                    (int) scrollAmount(), getHeight() + getMaxScrollAmount(), getHeight());
-        }
     }
 
     private void openLineEditor(FilterContents.Entry entry) {
@@ -180,8 +161,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             case NAME -> "gui.actualgenerators.filter.entry.name.box";
             case LIST, ITEM, TAG -> "gui.actualgenerators.filter.entry.tag.box";
         });
-        EditBox editor = new EditBox(font, leftPos + box.x() + 4, topPos + box.y() + 3, box.width() - 8, 9, hint);
-        Chrome.dressTextBox(editor, hint);
+        EditBox editor = new TextBox(font, leftPos + box.x() + 4, topPos + box.y() + 3, box.width() - 8, 9, hint, hint);
         editor.setMaxLength(page == Page.NAME ? NamePattern.LONGEST : 128);
         editor.setValue(lineText(entry));
         editor.setResponder(text -> {
@@ -421,6 +401,10 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
                 case PICK -> groundPicks(graphics, entry, mouseX, mouseY);
                 case DATA -> {
                     Chrome.typingGround(graphics, leftPos, topPos, FilterMenu.DATA_BOX);
+                    if (dataEditor != null) {
+                        mouse.scrollbar(graphics, leftPos, topPos, FilterMenu.DATA_BAR, dataEditor.scrolled(),
+                                dataEditor.getHeight() + dataEditor.last(), dataEditor.getHeight(), dataEditor::scrollTo);
+                    }
                     key(graphics, FilterMenu.DATA_APPLY_BUTTON, WindowColours.ACCENT, mouseX, mouseY);
                 }
                 case MORE -> {
@@ -527,7 +511,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             boolean armed = Chrome.isArmed(asked, FilterMenu.entryButton(first + row, FilterMenu.ENTRY_REMOVE));
             Chrome.iconButton(graphics, leftPos, topPos, remove, armed ? WindowColours.ARMED : WindowColours.KEY, Icons.CROSS, mouseX, mouseY);
         }
-        Chrome.scrollbar(graphics, leftPos, topPos, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS);
+        mouse.scrollbar(graphics, leftPos, topPos, FilterMenu.SCROLLBAR, first, contents.size(), FilterMenu.ROWS, to -> first = to);
     }
 
     /** An entry in a slot's place, a pixel in from a frame: whatever it stands for right now, and its own stock in the corner. */
@@ -696,7 +680,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
                     : entry.tag().filter(tagRows(entry).get(scroll + row)::equals).isPresent();
             Chrome.box(graphics, leftPos, topPos, FilterMenu.pickRow(row), WindowColours.Look.picked(own), mouseX, mouseY);
         }
-        Chrome.scrollbar(graphics, leftPos, topPos, FilterMenu.PICK_BAR, scroll, size, FilterMenu.PICK_ROWS);
+        mouse.scrollbar(graphics, leftPos, topPos, FilterMenu.PICK_BAR, scroll, size, FilterMenu.PICK_ROWS, to -> scroll = to);
     }
 
     private void wordPicks(GuiGraphics graphics, FilterContents.Entry entry) {
@@ -996,6 +980,10 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (mouse.isOnBar(mouseX, mouseY) && mouse.press(mouseX, mouseY, button)) {
+            // Whoever scrolls while typing goes on typing.
+            return true;
+        }
         // A click away from a focused editor takes the keys back from it, and what stands in it.
         if (getFocused() instanceof AbstractWidget widget && !widget.isMouseOver(mouseX, mouseY)) {
             leave();
@@ -1238,7 +1226,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             case NONE -> first = Math.clamp(first - step, 0, Math.max(0, menu.contents().size() - FilterMenu.ROWS));
             case PICK -> scroll = Math.max(0, scroll - step);
             case DATA -> {
-                return dataEditor != null && dataEditor.isMouseOver(mouseX, mouseY)
+                return dataEditor != null && (dataEditor.isMouseOver(mouseX, mouseY) || over(mouseX, mouseY, FilterMenu.DATA_BAR))
                         && dataEditor.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
             }
             case MORE -> {

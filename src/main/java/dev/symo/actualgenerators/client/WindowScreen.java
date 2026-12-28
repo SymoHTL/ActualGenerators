@@ -16,8 +16,6 @@ import org.lwjgl.glfw.GLFW;
  * {@link SlotlessScreen}, which does the same.
  */
 abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractContainerScreen<M> {
-    private final Arrival arrival = new Arrival();
-
     protected WindowScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -33,6 +31,9 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
     }
 
     // ------------------------------------------------------------------ keys and clicks
+
+    /** This window's scrollbars, and what a held mouse goes on with. */
+    protected final HeldMouse mouse = new HeldMouse();
 
     /** The buttons that went down on nothing of ours, a bit each: the game throws what the cursor holds when one of them comes up beside the window. */
     private int pressed;
@@ -50,9 +51,20 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mouse.release(getFocused(), button)) {
+            setDragging(false);
+            pressed &= ~(1 << button);
+            return true;
+        }
         boolean taken = super.mouseReleased(mouseX, mouseY, button);
         pressed &= ~(1 << button);
         return taken;
+    }
+
+    /** The game's own hands a drag to its slots and to no box. */
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouse.drag(getFocused(), mouseX, mouseY, button) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override
@@ -75,6 +87,9 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
             WayBack.press(menu);
             return true;
         }
+        if (mouse.press(mouseX, mouseY, button)) {
+            return true;
+        }
         pressed |= 1 << button;
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -82,30 +97,14 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void added() {
-        super.added();
-        arrival.comes();
-    }
-
-    @Override
-    public void removed() {
-        super.removed();
-        Arrival.leaves();
-    }
-
-    @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.draw(graphics, () -> renderWindow(graphics, mouseX, mouseY, partialTick));
+        mouse.frame();
+        renderWindow(graphics, mouseX, mouseY, partialTick);
     }
 
     /** What vanilla calls render. */
     protected void renderWindow(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-    }
-
-    @Override
-    public void renderTransparentBackground(GuiGraphics graphics) {
-        arrival.still(graphics, () -> super.renderTransparentBackground(graphics));
     }
 
     protected final void renderFirstPlace(GuiGraphics graphics, ItemStack picture, int mouseX, int mouseY) {

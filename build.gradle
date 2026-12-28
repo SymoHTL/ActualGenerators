@@ -993,10 +993,12 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
         }
         boxes.files.findAll { it.name != 'Chrome.java' }.each { file ->
             def text = code(file)
-            def made = (text =~ /\bnew\s+EditBox\s*\(/).size()
-            typed += made
-            if (made > (text =~ /\bChrome\s*\.\s*dressTextBox\s*\(/).size() || text =~ /\.\s*setHint\s*\(/) {
-                offenders << "${file.name}: a box to type in without Chrome.dressTextBox, its hint is the game's dark grey"
+            typed += (text =~ /\bnew\s+(TextBox|TextPage)\s*\(/).size()
+            if (text =~ /\bnew\s+(EditBox|MultiLineEditBox)\s*\(/) {
+                offenders << "${file.name}: the game's own box to type in, where no mouse chooses text: a TextBox or a TextPage"
+            }
+            if (text =~ /\.\s*setHint\s*\(/ || file.name != 'TextBox.java' && text =~ /\bdressTextBox\s*\(/) {
+                offenders << "${file.name}: dresses a box to type in by itself, which a TextBox has done"
             }
         }
         menus.files.findAll { it.name != 'WindowAnswer.java' }.each { file ->
@@ -1004,7 +1006,7 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
                 offenders << "${file.name}: an answer over the hotbar, behind the window it is meant for, not a WindowAnswer"
             }
         }
-        if (windows.files.size() < 18 || typed < 6 || menus.files.size() < 40) {
+        if (windows.files.size() < 18 || typed < 9 || menus.files.size() < 40) {
             throw new GradleException("checkPadWindowsDrawThroughChrome: ${windows.files.size()} files, ${typed} boxes to type in and ${menus.files.size()} menus found; too few to have checked anything")
         }
         if (!offenders.isEmpty()) {
@@ -1014,6 +1016,74 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
     }
 }
 tasks.named('check') { dependsOn checkPadWindowsDrawThroughChrome }
+
+// What a held mouse goes on with (a scrollbar, text being chosen) is one piece of code, client/HeldMouse, and the
+// three screens every window of ours is built on bring it the clicks. They draw a window where it stands from its
+// first frame, with no opening animation, so none of them asks for the time or moves what it draws.
+def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '*.java' }
+    def bases = ['WindowScreen.java', 'SlotlessScreen.java', 'DialogScreen.java']
+    // Its wheel turns a slider and no list.
+    def noList = ['GearScreen.java']
+    // Draw the bars, a page that runs by itself, and a row for each injector that is told once a second.
+    def noTicks = ['Chrome.java', 'Paint.java', 'PageDrawing.java', 'NetworkOverviewScreen.java']
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def bars = 0
+        def seen = 0
+        def glides = 0
+        def lifts = 0
+        sources.files.sort { it.name }.each { file ->
+            def text = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            bars += (text =~ /\bmouse\s*\.\s*scrollbar\s*\(/).size()
+            if (file.name != 'HeldMouse.java' && text =~ /\bScrollTrack\b/) {
+                offenders << "${file.name}: a scrollbar of its own, not HeldMouse.scrollbar"
+            }
+            if (text =~ /\bboolean\s+mouseScrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(/) && !(file.name in noList)) {
+                offenders << "${file.name}: a list the wheel scrolls and no bar to pull"
+            }
+            // A number of the menu's comes once a tick, so a bar drawn from it alone moves in jerks.
+            if (!(file.name in noTicks)) {
+                text.split(';').findAll { it =~ /\bChrome\s*\.\s*progress\s*\(|\bPaint\s*\.\s*(progress|bar|column|energy|energyAcross)\s*\(/ }.each { drawn ->
+                    glides++
+                    if (!(drawn =~ /\.\s*at\s*\(/)) {
+                        offenders << "${file.name}: a bar drawn as the ticks bring it, not through a Glide: ${drawn.trim().readLines().last().trim()}"
+                    }
+                }
+            }
+            ['mouseDragged', 'mouseReleased', 'mouseClicked'].each { heard ->
+                if (text =~ /\bboolean\s+${heard}\s*\(/ && text =~ /\bextends\s+\w*Screen\b/ && !(text =~ /\bsuper\s*\.\s*${heard}\s*\(/)) {
+                    offenders << "${file.name}: ${heard} without the window's own, so no bar and no text hears of it"
+                }
+            }
+            // How far something is lifted is said in menu/Layers, so that a tag icon is never below the item icon.
+            text.readLines().findAll { it =~ /\bgraphics\s*\.\s*pose\s*\(\s*\)\s*\.\s*translate\s*\(/ }.each { line ->
+                lifts++
+                def last = line.substring(0, line.lastIndexOf(')')).split(',').last().trim()
+                if (!(last =~ /^(0|0\.0F|Layers\.\w+(\(\w+\))?)$/)) {
+                    offenders << "${file.name}: lifts by a number of its own, not by one of Layers: ${line.trim()}"
+                }
+            }
+            if (file.name in bases) {
+                seen++
+                def parts = ['mouse.drag(', 'mouse.release('] + (file.name == 'DialogScreen.java' ? [] : ['mouse.frame(', 'mouse.press('])
+                parts.findAll { !text.contains(it) }.each { offenders << "${file.name}: no ${it}), so a held mouse does nothing in these windows" }
+                if (text =~ /\bgetMillis\s*\(|\bnanoTime\s*\(|\bpose\s*\(|\bpartialTick\s*[*\/+-]/) {
+                    offenders << "${file.name}: moves a window by the time, and it is to stand at once"
+                }
+            }
+        }
+        if (bars < 8 || glides < 6 || lifts < 8 || seen != bases.size()) {
+            throw new GradleException("checkWindowsShareTheirParts: ${bars} scrollbars, ${glides} bars that fill, ${lifts} lifts and ${seen} of ${bases.size()} base screens found; the check is not reading them")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWindowsShareTheirParts: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWindowsShareTheirParts: ${bars} scrollbars pulled in one place, ${glides} bars that run between the ticks, every window stands at once")
+    }
+}
+tasks.named('check') { dependsOn checkWindowsShareTheirParts }
 
 // Escape and the back key go one window back: menu/Windows opens every window of ours and keeps the way, and
 // WindowScreen (with slots) and SlotlessScreen (without) hear Escape. A window opened or a screen written past them

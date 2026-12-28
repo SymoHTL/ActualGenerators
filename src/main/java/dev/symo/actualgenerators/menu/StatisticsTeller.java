@@ -144,6 +144,8 @@ final class StatisticsTeller {
         } else if (id == StatisticsMenu.BUTTON_SCROLL_DOWN) {
             // Held to the list's end when it is told.
             scroll++;
+        } else if (id >= StatisticsMenu.BUTTON_SCROLL_TO_BASE) {
+            scroll = id - StatisticsMenu.BUTTON_SCROLL_TO_BASE;
         } else if (toldLines.contains(id - StatisticsMenu.BUTTON_LINE_BASE)) {
             picksOf(page).toggle(id - StatisticsMenu.BUTTON_LINE_BASE);
         } else {

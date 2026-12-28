@@ -219,6 +219,16 @@ public final class StatisticsWindowTests {
                 })
                 .thenExecuteAfter(1, () -> {
                     StatisticsMenu seen = window.client();
+                    // The bar, pulled to its end and past it, and back.
+                    window.press(StatisticsMenu.BUTTON_SCROLL_TO_BASE + 1, "the bar pulled down");
+                    helper.assertValueEqual(seen.scroll(), 1, "where the bar was pulled to");
+                    window.press(StatisticsMenu.BUTTON_SCROLL_TO_BASE + 900, "the bar pulled past the end of the list");
+                    helper.assertValueEqual(seen.scroll(), 1, "where a bar pulled too far stands");
+                    window.press(StatisticsMenu.BUTTON_SCROLL_TO_BASE, "the bar pulled up");
+                    helper.assertValueEqual(seen.scroll(), 0, "where the bar was pulled back to");
+                })
+                .thenExecuteAfter(1, () -> {
+                    StatisticsMenu seen = window.client();
                     window.press(StatisticsMenu.BUTTON_SCROLL_DOWN, "down");
                     window.press(StatisticsMenu.BUTTON_SCROLL_DOWN, "down again");
                     helper.assertValueEqual(seen.scroll(), 1, "the list stops at its end");

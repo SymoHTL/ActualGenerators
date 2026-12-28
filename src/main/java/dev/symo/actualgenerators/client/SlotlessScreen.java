@@ -19,9 +19,10 @@ import java.util.List;
  */
 abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen implements MenuAccess<M> {
     protected final M menu;
+    /** This window's scrollbars, and what a held mouse goes on with. */
+    protected final HeldMouse mouse = new HeldMouse();
     private final int windowWidth;
     private final int windowHeight;
-    private final Arrival arrival = new Arrival();
     protected int left;
     protected int top;
 
@@ -60,31 +61,18 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
     /** The tooltip goes over the widgets, so it comes last. */
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.draw(graphics, () -> {
-            super.render(graphics, mouseX, mouseY, partialTick);
-            List<Component> tooltip = WayBack.isOver(menu, left, top, firstPlace(), mouseX, mouseY) ? WayBack.tooltip() : tooltip(mouseX, mouseY);
-            if (!tooltip.isEmpty()) {
-                Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
-            }
-        });
+        mouse.frame();
+        super.render(graphics, mouseX, mouseY, partialTick);
+        List<Component> tooltip = WayBack.isOver(menu, left, top, firstPlace(), mouseX, mouseY) ? WayBack.tooltip() : tooltip(mouseX, mouseY);
+        if (!tooltip.isEmpty()) {
+            Chrome.tooltip(graphics, font, tooltip, mouseX, mouseY);
+        }
     }
 
     /** The world behind it is dimmed as behind a window with slots, and not blurred. */
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.still(graphics, () -> renderTransparentBackground(graphics));
-    }
-
-    @Override
-    public void added() {
-        super.added();
-        arrival.comes();
-    }
-
-    @Override
-    public void removed() {
-        super.removed();
-        Arrival.leaves();
+        renderTransparentBackground(graphics);
     }
 
     @Override
@@ -113,7 +101,21 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
             WayBack.press(menu);
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return mouse.press(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouse.drag(getFocused(), mouseX, mouseY, button) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mouse.release(getFocused(), button)) {
+            setDragging(false);
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     protected final boolean over(double mouseX, double mouseY, MachineLayout.Box box) {

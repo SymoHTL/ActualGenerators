@@ -11,7 +11,9 @@ import dev.symo.actualgenerators.machine.MachineTuning;
 import dev.symo.actualgenerators.machine.RelativeSide;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.UpgradeType;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
@@ -19,6 +21,7 @@ import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -46,13 +49,6 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     private record ShortenedLine(MachineLayout.Box box, Component full) {
     }
 
-    /**
-     * Where the overlay is drawn: above the items in the slots (vanilla raises them to 150 and
-     * their counts to 200) and above every shadowed string (a shadow puts its text 0.03 above
-     * the fill it sits on, which is how the ramp's percentage showed through the resize popover),
-     * below the tooltips at 400.
-     */
-    private static final float OVERLAY_Z = 300.0F;
 
     /** How often the blocks round the machine are looked at again while the side panel is out, in ticks. */
     private static final int NEIGHBOUR_TICKS = 10;
@@ -70,6 +66,11 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     /** And the side panel (finding 24 of the review of 2026-12-27): a player who sets up one machine after the other. */
     private static boolean sidesRemembered;
     private final ItemStack picture;
+    // The menu's numbers come once a tick; these draw what lies between two of them.
+    private final Glide progress = Glide.ofWork();
+    private final Glide reading = Glide.ofLevel();
+    private final Glide warmth = Glide.ofLevel();
+    private final Glide charge = Glide.ofLevel();
 
     /** The kind whose faces the panel shows: the first the machine moves, until a tab is picked. */
     private TransferKind selectedKind() {
@@ -92,7 +93,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /**
      * The layers, fixed: the background and chrome ({@link #renderBg}), the slots and labels
-     * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link #OVERLAY_Z}
+     * (vanilla), the side panel, the overlay ({@link #renderOverlay}, raised to {@link Layers#OVERLAY}
      * so nothing drawn before it can poke through), and the tooltips last. Final so that no
      * window can draw after the overlay: the fix for a thing showing through a popover is this
      * order, never a special case in the window that had it.
@@ -104,7 +105,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             renderSideConfigPanel(graphics, mouseX, mouseY);
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, OVERLAY_Z);
+        graphics.pose().translate(0.0F, 0.0F, Layers.OVERLAY);
         renderOverlay(graphics, mouseX, mouseY);
         graphics.pose().popPose();
         // Ours first: an upgrade slot's tooltip replaces the plain item one rather than
@@ -187,7 +188,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     /** How far the work is, in the box the menu gives it. A machine that says it in another way draws that in the same box. */
     protected void renderProgress(GuiGraphics graphics, MachineLayout.Box box) {
-        Chrome.progress(graphics, leftPos, topPos, box, menu.progress(), menu.isWorking());
+        Chrome.progress(graphics, leftPos, topPos, box, progress.at(menu.progress(), Util.getMillis()), menu.isWorking());
     }
 
     /** The sheet's window; a taller one is its top, one plain row of its middle drawn out, and its bottom. */
@@ -223,7 +224,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
      */
     protected void renderGauge(GuiGraphics graphics, double fraction, int low, int high) {
         MachineLayout.Box gauge = MachineLayout.GAUGE_FILL;
-        Paint.column(graphics, leftPos + gauge.x(), topPos + gauge.y(), gauge.width(), gauge.height(), fraction, low, high);
+        Paint.column(graphics, leftPos + gauge.x(), topPos + gauge.y(), gauge.width(), gauge.height(), reading.at(fraction, Util.getMillis()), low, high);
     }
 
     /** What hovering the gauge explains; asked only of a machine that has one. */
@@ -571,7 +572,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             return;
         }
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, 100.0F);
+        graphics.pose().translate(0.0F, 0.0F, Layers.SLOT);
         graphics.renderItem(stack, slot.x, slot.y, slot.x + slot.y * imageWidth);
         Chrome.drawCount(graphics, Numbers.compact(stack.getCount()), slot.x, slot.y);
         graphics.pose().popPose();
@@ -613,7 +614,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
     private void renderEnergyBar(GuiGraphics graphics) {
         if (menu.hasEnergyBar()) {
-            Chrome.charge(graphics, leftPos, topPos, menu.energyFill(), menu.energyStored(), menu.energyCapacity(), menu.energyRate() != 0);
+            Chrome.charge(graphics, leftPos, topPos, menu.energyFill(), charge, menu.energyStored(), menu.energyCapacity(), menu.energyRate() != 0);
         }
     }
 
@@ -623,7 +624,8 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
      */
     private void renderOverclockBar(GuiGraphics graphics) {
         MachineLayout.Box bar = MachineLayout.OVERCLOCK_FILL;
-        Paint.bar(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(), menu.overclockProgress(), WindowColours.WAY_OUT);
+        Paint.bar(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(),
+                warmth.at(menu.overclockProgress(), Util.getMillis()), WindowColours.WAY_OUT);
         Chrome.drawLine(graphics, font, leftPos, topPos, menu.rampLine());
     }
     // ------------------------------------------------------------------ side configuration
@@ -676,7 +678,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         }
         // Over the pictures of the neighbours, which stand well in front of the panel.
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, OVERLAY_Z - 50);
+        graphics.pose().translate(0, 0, Layers.ON_ITEM);
         Paint.together(graphics, () -> {
             for (RelativeSide side : RelativeSide.all()) {
                 if (!menu.sideBlocked(side)) {

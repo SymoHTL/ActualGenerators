@@ -2,10 +2,12 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.WindowColours;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -17,6 +19,8 @@ import net.minecraft.world.entity.player.Inventory;
  * and load on the left, and the efficiency bar they make.
  */
 public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurnaceMenu> {
+    private final Glide efficiency = Glide.ofLevel();
+
     public AnnihilationFurnaceScreen(AnnihilationFurnaceMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -25,7 +29,7 @@ public class AnnihilationFurnaceScreen extends MultiblockScreen<AnnihilationFurn
     @Override
     protected void renderFormed(GuiGraphics graphics, int mouseX, int mouseY) {
         MachineLayout.Box bar = AnnihilationFurnaceMenu.EFFICIENCY_BAR;
-        Paint.bar(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(), menu.efficiencyPermille() / 1000.0, WindowColours.WAY_OUT);
+        Paint.bar(graphics, leftPos + bar.x(), topPos + bar.y(), bar.width(), bar.height(), efficiency.at(menu.efficiencyPermille() / 1000.0, Util.getMillis()), WindowColours.WAY_OUT);
         Chrome.drawLine(graphics, font, leftPos, topPos, AnnihilationFurnaceMenu.efficiencyLine(menu.efficiencyPermille()));
     }
 

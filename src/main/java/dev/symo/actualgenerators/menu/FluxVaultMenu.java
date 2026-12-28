@@ -73,7 +73,7 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
     /** The width of a cell with its count under it: a number of four digits and its point. */
     private static final int PITCH = 28;
     /** Beside the cells: puts in all the player carries. */
-    public static final MachineLayout.Box PUT_ALL = new MachineLayout.Box("put all crystals", 150, 63, 18, 18);
+    public static final MachineLayout.Box PUT_ALL = new MachineLayout.Box("put all button", 150, 63, 18, 18);
 
     private static final int TICKS_PER_SECOND = 20;
 

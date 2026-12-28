@@ -33,9 +33,8 @@ final class FilterTermsPage {
         rows = rows(entry, more);
         for (Placed placed : rows) {
             if (placed.term().isTyped()) {
-                EditBox box = new EditBox(font, left + placed.control().x() + 3, top + placed.control().y() + 3,
-                        placed.control().width() - 6, 9, FilterWindowText.caption(placed).fit(font::width));
-                Chrome.dressTextBox(box, FilterWindowText.hint(placed).fit(font::width));
+                EditBox box = new TextBox(font, left + placed.control().x() + 3, top + placed.control().y() + 3,
+                        placed.control().width() - 6, 9, FilterWindowText.caption(placed).fit(font::width), FilterWindowText.hint(placed).fit(font::width));
                 box.setMaxLength(FilterTermsLayout.longest(placed.term()));
                 box.setValue(FilterTermsLayout.written(placed.term(), entry.terms(), false));
                 box.setResponder(text -> {

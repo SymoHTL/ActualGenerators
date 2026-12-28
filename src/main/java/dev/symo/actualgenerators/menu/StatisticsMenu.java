@@ -89,6 +89,8 @@ public class StatisticsMenu extends AbstractContainerMenu {
     public static final int BUTTON_SCROLL_DOWN = 21;
     /** {@code BUTTON_LINE_BASE + the line's id} puts it on the graph, or takes it off. The totals' ids are the few below nought. */
     public static final int BUTTON_LINE_BASE = 100;
+    /** {@code BUTTON_SCROLL_TO_BASE + the place} the list's bar was pulled to; past every line there can be. */
+    public static final int BUTTON_SCROLL_TO_BASE = 3 << 29;
 
     // The lines that are no thing's: their ids. A thing's is its Book.Line's, from nought up.
     public static final int TOTAL_IN = -1;
@@ -126,7 +128,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
     /** Rows of one half of the list; there are two. */
     public static final int HALF = 4;
     public static final int ROWS = 2 * HALF;
-    public static final MachineLayout.Box SCROLL_BAR = new MachineLayout.Box("scrollbar", 288, 150, 2, 82);
+    public static final MachineLayout.Box SCROLL_BAR = new MachineLayout.Box("scrollbar", 286, 150, 4, 82);
 
     public static MachineLayout.Box range(Range range) {
         return new MachineLayout.Box("range " + range, 152 + 35 * range.ordinal(), 5, 34, 14);
@@ -156,7 +158,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
 
     /** A row by its place: the left half from the top, then the right. */
     public static MachineLayout.Box row(int place) {
-        return new MachineLayout.Box("row " + place, place < HALF ? 9 : 150, 150 + 21 * (place % HALF), 137, 19);
+        return new MachineLayout.Box("row " + place, place < HALF ? 9 : 148, 150 + 21 * (place % HALF), 137, 19);
     }
 
     /** Everything the window draws, for the layout test. */

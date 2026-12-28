@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.BoxLeft;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadCards;
@@ -148,7 +149,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         if (editing == EDIT_LABEL && editor != null) {
             // Raised above the slot items and every shadowed string, the way MachineScreen lifts its overlay.
             graphics.pose().pushPose();
-            graphics.pose().translate(0.0F, 0.0F, 300.0F);
+            graphics.pose().translate(0.0F, 0.0F, Layers.OVERLAY);
             Paint.together(graphics, () -> drawLabelList(graphics, mouseX, mouseY));
             graphics.pose().popPose();
             List<Component> says = chosenLabel != null ? answerTooltip(mouseX, mouseY) : binTooltip(mouseX, mouseY);
@@ -234,7 +235,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     /** Over the pictures of the Filter's glass: a cross on what is kept out, a sign on what stands for many, and how many more there are. */
     private void drawEntryMarks(GuiGraphics graphics, LogicPadMenu.FilterShown shown) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 300);
+        graphics.pose().translate(0, 0, Layers.ON_ITEM);
         for (int place = 0; place < shown.entries().size(); place++) {
             if (shown.entries().get(place).blacklist()) {
                 MachineLayout.Box box = LogicPadMenu.filterPlace(place);
@@ -621,7 +622,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     private void stepper(GuiGraphics graphics, MachineLayout.Box box, Icons.Icon sign, int mouseX, int mouseY) {
         Chrome.box(graphics, leftPos, topPos, box, WindowColours.Look.plain(Chrome.STEPPER), mouseX, mouseY);
-        glyph(graphics, sign, box.x() + (box.width() - sign.width()) / 2, box.y() + (box.height() - sign.height()) / 2, WindowColours.TEXT);
+        glyph(graphics, sign, sign.in(box), WindowColours.TEXT);
     }
 
     /** The glass of the slot's Filter and what it holds; it lights under the mouse while a click opens the Filter. */
@@ -649,9 +650,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             return;
         }
         MachineLayout.Box ground = number.typing();
-        EditBox box = new EditBox(font, leftPos + ground.x() + 3, topPos + ground.y() + 3, ground.width() - 6, 9,
-                PadWindowText.captionOf(field, menu.activeKind()));
-        Chrome.dressTextBox(box);
+        EditBox box = new TextBox(font, leftPos + ground.x() + 3, topPos + ground.y() + 3, ground.width() - 6, 9,
+                PadWindowText.captionOf(field, menu.activeKind()), null);
         box.setMaxLength(32);
         box.setValue(Numbers.unmarked(menu.fieldValueOf(field)));
         // Everything selected, so typing replaces the old number; the colour comes back on a change.
@@ -695,9 +695,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     private void openChannelEditor() {
         closeEditor();
         MachineLayout.Box text = LogicPadMenu.NAME_TYPED;
-        EditBox field = new EditBox(font, leftPos + text.x(), topPos + text.y(), text.width(), 9,
-                Component.translatable("gui.actualgenerators.link.band.unnamed", PadWindowText.colourName(menu.activeChannel())));
-        Chrome.dressTextBox(field);
+        EditBox field = new TextBox(font, leftPos + text.x(), topPos + text.y(), text.width(), 9,
+                Component.translatable("gui.actualgenerators.link.band.unnamed", PadWindowText.colourName(menu.activeChannel())), null);
         field.setMaxLength(ChannelSettings.MAX_NAME_LENGTH);
         field.setTextColor(WindowColours.TEXT_NAME);
         field.setValue(menu.channelName(menu.activeChannel()));
@@ -713,9 +712,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     private void openLabelEditor() {
         closeEditor();
         MachineLayout.Box box = LogicPadMenu.LABEL_BOX;
-        EditBox field = new EditBox(font, leftPos + box.x() + 4, topPos + box.y() + 4, box.width() - 8, 9,
-                Component.translatable("gui.actualgenerators.link.label"));
-        Chrome.dressTextBox(field, PadWindowText.labelHint().fit(font::width));
+        EditBox field = new TextBox(font, leftPos + box.x() + 4, topPos + box.y() + 4, box.width() - 8, 9,
+                Component.translatable("gui.actualgenerators.link.label"), PadWindowText.labelHint().fit(font::width));
         field.setMaxLength(LinkNetworkManager.MAX_LABEL_LENGTH);
         field.setTextColor(WindowColours.TEXT_NAME);
         field.setValue(menu.label());

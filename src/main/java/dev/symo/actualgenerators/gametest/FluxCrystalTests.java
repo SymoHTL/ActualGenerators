@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
@@ -161,6 +162,33 @@ public final class FluxCrystalTests {
                 }
             }
         }
+        helper.succeed();
+    }
+
+    /**
+     */
+    @GameTest(template = EMPTY)
+    public static void noBarLiesOnTheNumberOfAStack(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int seen = 0;
+        for (Item item : BuiltInRegistries.ITEM) {
+            ItemStack one = new ItemStack(item);
+            if (!BuiltInRegistries.ITEM.getKey(item).getNamespace().equals(ActualGenerators.MODID) || one.getMaxStackSize() == 1 || !one.isBarVisible()) {
+                continue;
+            }
+            seen++;
+            if (one.copyWithCount(2).isBarVisible()) {
+                wrong.add(item + " has its bar on the number of a stack");
+            }
+            if (!(item instanceof StackedBar)) {
+                wrong.add(item + " stacks, has a bar and nothing draws it on a stack");
+            }
+        }
+        if (StackedBar.TOP + StackedBar.HEIGHT > StackedBar.NUMBER_TOP) {
+            wrong.add("the bar of a stack reaches into its number");
+        }
+        helper.assertValueEqual(seen, crystals().size(), "items that stack and have a bar");
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join("; ", wrong));
         helper.succeed();
     }
 

@@ -1610,7 +1610,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.growing", "Züchten");
         add("jei.actualgenerators.drilling", "Bohren");
         add("jei.actualgenerators.colliding", "Kollidieren");
-        add("jei.actualgenerators.under", "Unter: %s");
+        add("jei.actualgenerators.vein.dimension", "Dimension: %s");
+        add("jei.actualgenerators.vein.dimensions", "Dimensionen: %s");
         add("jei.actualgenerators.dimension.minecraft.overworld", "Oberwelt");
         add("jei.actualgenerators.dimension.minecraft.the_nether", "Nether");
         add("jei.actualgenerators.dimension.minecraft.the_end", "Ende");

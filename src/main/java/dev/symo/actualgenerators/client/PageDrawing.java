@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.WindowColours;
@@ -29,8 +30,6 @@ import java.util.List;
  * calculator's picture is one draw call ({@link BoxPicture}).
  */
 public final class PageDrawing {
-    /** Over an item in a slot, where the game writes a count. */
-    private static final float OVER_ITEMS = 200.0F;
     /** What a press with shift, or the right button, steps by. */
     private static final int BIG_STEP = 8;
 
@@ -68,11 +67,9 @@ public final class PageDrawing {
             RecipePage.Strip strip = page.strip();
             MachineLayout.Box line = strip.divider();
             graphics.fill(line.x(), line.y(), line.x() + line.width(), line.y() + line.height(), WindowColours.PANEL_LINE);
-            if (strip.down()) {
-                button(graphics, strip.minus(), Chrome.STEPPER, mouseX, mouseY);
-            }
-            if (strip.up()) {
-                button(graphics, strip.plus(), Chrome.STEPPER, mouseX, mouseY);
+            for (RecipePage.Step step : strip.steps()) {
+                button(graphics, step.box(), Chrome.STEPPER, mouseX, mouseY);
+                Chrome.icon(graphics, 0, 0, step.box(), step.picture(), Chrome.STEPPER);
             }
         }
         for (PadWindowText.Line line : page.text()) {
@@ -93,12 +90,14 @@ public final class PageDrawing {
 
     /** Which way a click here steps the page's box: one up, one down, or nought for no button. */
     public static int stripStep(RecipePage page, double mouseX, double mouseY) {
-        RecipePage.Strip strip = page.strip();
-        if (strip == null) {
-            return 0;
+        if (page.strip() != null) {
+            for (RecipePage.Step step : page.strip().steps()) {
+                if (Chrome.isOver(mouseX, mouseY, 0, 0, step.box())) {
+                    return step.by();
+                }
+            }
         }
-        return strip.down() && Chrome.isOver(mouseX, mouseY, 0, 0, strip.minus()) ? -1
-                : strip.up() && Chrome.isOver(mouseX, mouseY, 0, 0, strip.plus()) ? 1 : 0;
+        return 0;
     }
 
     // ------------------------------------------------------------------ the calculator
@@ -114,7 +113,10 @@ public final class PageDrawing {
             int fill = button.act() == Act.TAB ? button.lit() ? Chrome.ACCENT : Chrome.OFF
                     : button.act() == Act.RATE ? Chrome.ON : Chrome.STEPPER;
             button(graphics, button.box(), fill, mouseX, mouseY);
-            Chrome.drawLine(graphics, font, 0, 0, button.line());
+            Chrome.icon(graphics, 0, 0, button.box(), button.picture(), fill);
+            if (button.line() != null) {
+                Chrome.drawLine(graphics, font, 0, 0, button.line());
+            }
         }
         for (CalculatorPage.Icon icon : page.icons()) {
             graphics.renderItem(icon.stack(), icon.box().x(), icon.box().y());
@@ -130,7 +132,7 @@ public final class PageDrawing {
     /** What stands over them: the numbers at the slots. */
     public static void drawCounts(GuiGraphics graphics, CalculatorPage page) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0.0F, 0.0F, OVER_ITEMS);
+        graphics.pose().translate(0.0F, 0.0F, Layers.ON_ITEM);
         for (CalculatorPage.Slot slot : page.slots()) {
             Chrome.drawLine(graphics, Minecraft.getInstance().font, 0, 0, slot.label());
         }

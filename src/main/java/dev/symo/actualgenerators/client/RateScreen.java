@@ -35,8 +35,7 @@ public class RateScreen extends DialogScreen {
     protected void init() {
         super.init();
         MachineLayout.Box box = DialogText.RATE_FIELD;
-        field = new EditBox(font, left + box.x() + 4, top + box.y() + 5, box.width() - 8, box.height() - 8, getTitle());
-        Chrome.dressTextBox(field);
+        field = new TextBox(font, left + box.x() + 4, top + box.y() + 5, box.width() - 8, box.height() - 8, getTitle(), null);
         field.setMaxLength(32);
         field.setValue(Numbers.unmarked(Math.round(calculator.rate())));
         field.setCursorPosition(field.getValue().length());
