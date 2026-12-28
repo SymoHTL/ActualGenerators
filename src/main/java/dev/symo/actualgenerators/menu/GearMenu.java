@@ -20,7 +20,6 @@ import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.Costly;
-import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
