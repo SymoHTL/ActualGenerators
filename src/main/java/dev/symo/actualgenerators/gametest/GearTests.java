@@ -1578,7 +1578,7 @@ public final class GearTests {
                 helper.assertTrue(left > 0 || place == parts.size() - 1, name + ": the rest is in the bag");
                 helper.assertTrue(had > 0, "the rig");
             }
-            helper.assertTrue(fits == menu.ownSlots() || tool.get() instanceof ArcToolItem && fits == menu.ownSlots() - (tool.get() == ModItems.ARC_CUTTER.get() ? 0 : 1),
+            helper.assertTrue(fits == menu.ownSlots() || tool.get() instanceof ArcToolItem && fits == menu.ownSlots() - 1,
                     name + ": " + fits + " parts belong in it, and it has " + menu.ownSlots() + " slots");
             ItemStack held = player.getMainHandItem();
             if (((Gear) tool.get()).takesCrystal()) {

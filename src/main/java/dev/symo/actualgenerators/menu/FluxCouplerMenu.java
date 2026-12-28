@@ -227,7 +227,7 @@ public class FluxCouplerMenu extends HeldItemMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return stack.getItem() instanceof UpgradeItem upgrade && upgrade.type() == UpgradeType.ENERGY;
+            return stack.getItem() instanceof UpgradeItem upgrade && FluxCouplerItem.takes(upgrade.type());
         }
 
         @Override

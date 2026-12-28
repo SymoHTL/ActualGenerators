@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
@@ -91,6 +92,7 @@ public class GearMenu extends HeldItemMenu {
     public static void open(ServerPlayer player, int slot) {
         ItemStack stack = player.getInventory().getItem(slot);
         if (stack.getItem() instanceof Gear) {
+            GearModules.giveBackWhatIsNoneOfIts(player, stack);
             Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) -> new GearMenu(id, inventory, slot),
                     stack.getHoverName()), buffer -> {
                 buffer.writeVarInt(slot);
@@ -186,6 +188,11 @@ public class GearMenu extends HeldItemMenu {
     private static MachineLayout.Box panelLine(int place, int line) {
         MachineLayout.Box whole = MachineLayout.upgradeLine(place, line);
         return line == 0 ? whole : new MachineLayout.Box(whole.name(), whole.x(), whole.y(), whole.width() - SWITCH - 2, whole.height());
+    }
+
+    /** The one line beside a free slot of the panel. */
+    public static MachineLayout.Box freeLine(int place) {
+        return panelLine(place, 1);
     }
 
     private static int moduleRow(Gear gear, int place) {
@@ -374,7 +381,7 @@ public class GearMenu extends HeldItemMenu {
             } else {
                 GearModule module = gear.modules().get(place);
                 said.add(plain(PadWindowText.line(moduleText(gear, place),
-                        GearModules.isOn(stack, module) ? PadWindowText.Tone.TEXT : PadWindowText.Tone.MUTED, module.tells())));
+                        GearModules.isOn(stack, module) ? PadWindowText.Tone.TEXT : PadWindowText.Tone.MUTED, module.tells(gear.host()))));
             }
         }
         int row = firstLine(gear);
@@ -447,8 +454,8 @@ public class GearMenu extends HeldItemMenu {
         List<Component> tip = new ArrayList<>();
         if (module != null) {
             tip.add(GearModules.says(stack, slot, module));
-            tip.add(module.tells());
-            Component price = module.price();
+            tip.add(module.tells(gear.host()));
+            Component price = module.price(gear.host());
             if (price != null) {
                 tip.add(price);
             }
@@ -456,12 +463,25 @@ public class GearMenu extends HeldItemMenu {
             int opens = GearModules.opensAt(gear, slot);
             tip.add(opens < 0 ? tr("module.closed") : tr("module.opens_with.tip", GearModules.crystalName(opens)));
         } else {
-            tip.add(tr(gear.host().isTool() ? "module.any" : "module.slot"));
-            if (gear.host().isTool()) {
-                gear.modules().forEach(one -> tip.add(ModItems.gearModule(one).get().getDescription()));
-            }
+            tip.add(tr(!gear.host().isTool() ? "module.slot" : slotPictures(stack, slot) == null ? "module.none" : "module.any"));
         }
         return tip;
+    }
+
+    /** What goes into this free slot of a tool as the tool is now, by its pictures; null where nothing does. */
+    public static @Nullable PictureRows slotPictures(ItemStack stack, int slot) {
+        if (!(stack.getItem() instanceof Gear gear) || !gear.host().isTool() || slot == GearPower.SLOT_CRYSTAL || !GearPower.in(stack, slot).isEmpty()) {
+            return null;
+        }
+        List<GearModule> go = gear.modules().stream().filter(module -> GearModules.whyNotInto(stack, module, slot) == null).toList();
+        return go.isEmpty() ? null : new PictureRows(null, GearWords.rows(gear, go), false);
+    }
+
+    /** Whether this is a module that finds a free slot in the tool now: it is marked where it lies in the inventory. */
+    public boolean goesInNow(ItemStack stack) {
+        ItemStack tool = gear();
+        int slot = stack.getItem() instanceof GearModuleItem && tool.getItem() instanceof Gear gear ? gear.slotFor(tool, stack) : -1;
+        return slot > GearPower.SLOT_CRYSTAL && GearPower.in(tool, slot).isEmpty();
     }
 
     private static Said plain(PadWindowText.Line line) {

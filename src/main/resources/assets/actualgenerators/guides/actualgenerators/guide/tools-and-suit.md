@@ -125,13 +125,17 @@ back.
 | Booster | all three | Digs half as fast again; the caster shoots every 0.6 s | Blocks, hits and shots half as much again |
 | Magnet | all three | What drops, and the experience, goes to you | 0.005 % for a swing, tree or shot that brought something |
 | Wide Field | drill, caster | 5x5 for 3x3 and 128 blocks of a vein; three more jumps of up to 12 blocks | A shot half as much again |
-| Induction | drill, cutter | What drops comes out smelted, not with Silk Touch | 0.005 % an item |
+| Induction | drill | What drops comes out smelted, not with Silk Touch | 0.005 % an item |
 | Seeder | cutter | Plants the tree again out of what it drops | 0.01 % a sapling |
 | Live Edge | cutter | A blow jumps on to two more monsters within 4 blocks at half the damage | 0.02 % a jump |
 | Focus | caster | The arc does not jump and hits twice as hard | A shot half as much again |
 | Stun | caster | What the arc hits stands still for 2 s; players and bosses are slowed at most | 0.02 % for each |
 
 Focus and Wide Field do not go together, and none goes in twice.
+
+Each module says on itself what it fits. Hold Shift over a tool or a piece of the suit and it shows the modules it takes; point at a
+free slot in the window and it shows those that go in now. While the window is open, the ones you carry that would go in have a
+glowing frame.
 
 <RecipeFor id="actualgenerators:booster_module" />
 <RecipeFor id="actualgenerators:magnet_module" />

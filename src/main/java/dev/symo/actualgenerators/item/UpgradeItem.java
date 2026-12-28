@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * One of the four machine upgrades. The type is carried by the item itself so machines can
@@ -84,9 +86,19 @@ public class UpgradeItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        if (flag.hasShiftDown()) {
+            return;
+        }
         tooltip.add(Component.translatable("item.actualgenerators.upgrade." + type.name().toLowerCase(Locale.ROOT))
                 .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Fits.line(Fits.of(type)).copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.upgrade.install_hint")
                 .withStyle(ChatFormatting.GRAY));
+        tooltip.add(Fits.hint().copy().withStyle(ChatFormatting.GRAY));
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return Optional.of(PictureRows.machines(Fits.of(type)));
     }
 }

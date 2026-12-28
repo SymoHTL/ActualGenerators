@@ -95,6 +95,7 @@ public class LinkUpgradeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable(getDescriptionId(stack) + ".tooltip").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Fits.line(Fits.ofReach()).copy().withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.actualgenerators.link_upgrade.install_hint").withStyle(ChatFormatting.GRAY));
     }
 }

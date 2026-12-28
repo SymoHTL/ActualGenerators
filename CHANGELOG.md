@@ -59,8 +59,10 @@ guide is in English.
   in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armour trims do not show on it.
 - Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
-  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what drops), **Seeder** (plants the tree again), **Live Edge** (a blow
+  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Live Edge** (a blow
   of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
+- Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
+  slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
 - Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
