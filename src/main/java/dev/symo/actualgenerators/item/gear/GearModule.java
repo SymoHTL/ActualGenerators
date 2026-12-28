@@ -108,9 +108,18 @@ public enum GearModule {
         return this == INDUCTION && host == Host.CUTTER;
     }
 
-    /** The place of its switch among those of this item. */
+    /** The place of its switch among those of this item, which is what an item saves: one that went into it once keeps its place. */
     int placeOfSwitch(Host host) {
-        return (int) Arrays.stream(values()).limit(ordinal()).filter(module -> module.hosts.contains(host) || module.wentInto(host)).count();
+        return (int) Arrays.stream(values()).limit(ordinal()).filter(module -> module.hasASwitchIn(host)).count();
+    }
+
+    private boolean hasASwitchIn(Host host) {
+        return hosts.contains(host) || wentInto(host);
+    }
+
+    /** Every module with a switch in this item, each at its place ({@code FrozenIdTests} keeps them there). */
+    public static List<GearModule> switchesOf(Host host) {
+        return Arrays.stream(values()).filter(module -> module.hasASwitchIn(host)).toList();
     }
 
     /** The items it goes into. */

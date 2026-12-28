@@ -12,6 +12,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -83,14 +84,16 @@ public final class FrozenIdTests {
             "machine.multiblock.MultiblockControllerBlockEntity$Walk", "menu.BoxLeft", "menu.DepotMenu$Refusal",
             "menu.DepotMenu$Take", "menu.FilterTermsLayout$Term", "menu.LogicPadMenu$Held", "menu.LogicPadMenu$Part",
             "menu.NetworkOverviewMenu$Tab", "menu.PadWindowText$Align", "menu.PadWindowText$Tone",
-            "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.ChemicalPlantBlockEntity$Note",
+            "menu.StatisticsMenu$Page", "menu.WhatFits", "menu.WindowAnswer", "processing.BeamNews$What",
+            "processing.ChemicalPlantBlockEntity$Note", "processing.DrillingRigBlockEntity$MapState",
             "processing.PlantShape$Part", "recipe.Calculator$Act", "recipe.Calculator$Tab", "recipe.ChemicalRecipe$Kind",
             "registry.ModOres$Pick", "stats.Range", "world.SearchingMachineBlockEntity$Outcome");
     private static final String HEADER = """
             # Every id of Actual Generators a world keeps by name: one line a registered id
             # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
             # one a config key with its type ("config <server|client> <path> <type>") and one a value that is saved
-            # by its number ("number <what> <number> <value>"): a new value goes behind the last.
+            # by its number ("number <what> <number> <value>"): a new value goes behind the last. "word <enum> <word>" is
+            # a value that is saved by a word of its own.
             # Checked by gametest/FrozenIdTests on every gametest run; written by
             # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
             # From the day the pack world is made a line here is never deleted: the id stays registered.
@@ -193,7 +196,7 @@ public final class FrozenIdTests {
         return lines;
     }
 
-    /** Every value that is saved by its number, and the slot and switch each module has in its tool or suit piece. */
+    /** Every value that is saved by its number or by a word of its own, and the slot and switch each module has in its tool or suit piece. */
     private static void numbers(SortedSet<String> lines) {
         Map<String, Class<?>> enums = WireFormTests.enums();
         SAVED_BY_NUMBER.forEach((type, what) -> {
@@ -201,10 +204,18 @@ public final class FrozenIdTests {
                 lines.add("number " + what + " " + ((Enum<?>) value).ordinal() + " " + ((Enum<?>) value).name());
             }
         });
+        enums.forEach((name, type) -> {
+            for (Object value : type.getEnumConstants()) {
+                if (value instanceof StringRepresentable word) {
+                    lines.add("word " + name + " " + word.getSerializedName());
+                }
+            }
+        });
         for (Item item : BuiltInRegistries.ITEM) {
             if (item instanceof Gear gear) {
-                for (GearModule module : gear.modules()) {
-                    lines.add("number modules/" + BuiltInRegistries.ITEM.getKey(item).getPath() + " " + gear.modules().indexOf(module) + " " + module.name());
+                List<GearModule> switches = GearModule.switchesOf(gear.host());
+                for (GearModule module : switches) {
+                    lines.add("number modules/" + BuiltInRegistries.ITEM.getKey(item).getPath() + " " + switches.indexOf(module) + " " + module.name());
                 }
             }
         }

@@ -1,7 +1,8 @@
 # Every id of Actual Generators a world keeps by name: one line a registered id
 # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
 # one a config key with its type ("config <server|client> <path> <type>") and one a value that is saved
-# by its number ("number <what> <number> <value>"): a new value goes behind the last.
+# by its number ("number <what> <number> <value>"): a new value goes behind the last. "word <enum> <word>" is
+# a value that is saved by a word of its own.
 # Checked by gametest/FrozenIdTests on every gametest run; written by
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
 # From the day the pack world is made a line here is never deleted: the id stays registered.
@@ -1344,3 +1345,20 @@ state actualgenerators:ultimate_item_output_hatch facing=south
 state actualgenerators:ultimate_item_output_hatch facing=west
 state actualgenerators:ultimate_item_output_hatch formed=false
 state actualgenerators:ultimate_item_output_hatch formed=true
+word logistics.FilterContents$Kind damaged
+word logistics.FilterContents$Kind enchanted
+word logistics.FilterContents$Kind exact
+word logistics.FilterContents$Kind mod
+word logistics.FilterContents$Kind name
+word logistics.FilterContents$Kind tag
+word logistics.FilterTerms$Enchanted any
+word logistics.FilterTerms$Enchanted no
+word logistics.FilterTerms$Enchanted yes
+word machine.multiblock.CoilPiece corner_ne
+word machine.multiblock.CoilPiece corner_nw
+word machine.multiblock.CoilPiece corner_se
+word machine.multiblock.CoilPiece corner_sw
+word machine.multiblock.CoilPiece none
+word machine.multiblock.CoilPiece plain
+word machine.multiblock.CoilPiece ring_x
+word machine.multiblock.CoilPiece ring_z
