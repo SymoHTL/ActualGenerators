@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.processing.BeamShow.Moment;
+import dev.symo.actualgenerators.processing.BehindBox.Blocks;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.world.LightQuads;
 import net.minecraft.core.BlockPos;
@@ -10,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -37,6 +39,8 @@ public final class RingLight {
     private static final float FORWARD = 2.6F;
     private static final float MOST_FORWARD = 8;
     private static final float MOST_OF_THE_WAY = 0.6F;
+    /** Blocks before the side of the detector's box in which the glow goes out. The beam itself goes into it. */
+    private static final float SOFT = 0.6F;
     /** The steps of a slant are two bends long, and so many places in them are looked at for the middle of the tube round them. */
     private static final double STEPS = Math.PI / 2;
     private static final int LOOKS = 16;
@@ -44,6 +48,9 @@ public final class RingLight {
     private static final float DARK = 0.012F;
     static final Vector3f UP = new Vector3f(0, 1, 0);
 
+    /** The box the beams meet in, and the blocks of the tube and of the first magnet on both sides of it, which hide a side of it from where the eye is beside it. */
+    private final Blocks box;
+    private final List<Blocks> besideBox = new ArrayList<>();
     private final double round;
     /** Tube by tube along the way: {@link #FINE} cuts for each and one at the end, which is the first again. */
     private final Cut[] line;
@@ -87,6 +94,12 @@ public final class RingLight {
 
     private RingLight(PlantShape shape) {
         BlockPos start = new BlockPos(shape.across() / 2, 1, 1);
+        int half = PlantShape.MEETING / 2;
+        box = blocks(start.offset(-half, -half, -half), start.offset(half, half, half));
+        for (int off = 1; off <= 2; off++) {
+            besideBox(shape, start.getX() - half - off);
+            besideBox(shape, start.getX() + half + off);
+        }
         List<Bend> way = new ArrayList<>();
         BlockPos at = start;
         Direction going = Direction.EAST;
@@ -163,6 +176,45 @@ public final class RingLight {
     }
 
     // ------------------------------------------------------------------ worked out once
+
+    private static Blocks blocks(BlockPos min, BlockPos max) {
+        return new Blocks(new Vector3f(min.getX(), min.getY(), min.getZ()), new Vector3f(max.getX() + 1, max.getY() + 1, max.getZ() + 1));
+    }
+
+    /** The blocks before one side of the box, all of one {@code x}, in as few pieces as they go into when each is laid along the ground first. */
+    private void besideBox(PlantShape shape, int x) {
+        int tall = shape.tall();
+        // A magnet stands out by one behind the box, and hides its side from the middle of the ring.
+        int deep = PlantShape.MEETING + 1;
+        boolean[][] laid = new boolean[tall][deep];
+        for (int y = 0; y < tall; y++) {
+            for (int z = 0; z < deep; z++) {
+                if (laid[y][z] || shape.partAt(x, y, z) == null) {
+                    continue;
+                }
+                int far = z + 1;
+                while (far < deep && !laid[y][far] && shape.partAt(x, y, far) != null) {
+                    far++;
+                }
+                int high = y + 1;
+                while (high < tall && whole(shape, x, high, z, far)) {
+                    high++;
+                }
+                for (int up = y; up < high; up++) {
+                    Arrays.fill(laid[up], z, far, true);
+                }
+                besideBox.add(blocks(new BlockPos(x, y, z), new BlockPos(x, high - 1, far - 1)));
+            }
+        }
+    }
+
+    private static boolean whole(PlantShape shape, int x, int y, int from, int to) {
+        boolean whole = true;
+        for (int z = from; z < to; z++) {
+            whole &= shape.partAt(x, y, z) != null;
+        }
+        return whole;
+    }
 
     private static boolean beam(PlantShape shape, BlockPos pos) {
         Part part = shape.partAt(pos.getX(), pos.getY(), pos.getZ());
@@ -296,6 +348,7 @@ public final class RingLight {
 
     /** What stands in the air before them. */
     private void glow(LightQuads to, Vector3f eye, Moment moment) {
+        BehindBox behind = new BehindBox(to, eye, box, besideBox);
         Seen here = null;
         for (int block = 0; block + FINE < line.length; block += FINE) {
             int step = FINE / cut(line[block + FINE / 2].place(), moment);
@@ -303,16 +356,16 @@ public final class RingLight {
                 here = here == null ? seen(line[cut], eye, moment, null) : here;
                 Seen there = seen(line[cut + step], eye, moment, here.side());
                 if (here.bright() > DARK || there.bright() > DARK) {
-                    here.glow(to, there, GLOW);
-                    here.glow(to, there, -GLOW);
-                    here.beam(to, there);
+                    here.glow(behind, there, GLOW);
+                    here.glow(behind, there, -GLOW);
+                    here.beam(behind, there);
                 }
                 here = there;
             }
         }
         float apart = moment.light() * (1 - moment.laid(moment.round()));
         if (apart > DARK) {
-            head(to, eye, moment.phase(), apart, moment.letIn());
+            head(behind, eye, moment.phase(), apart, moment.letIn());
         }
     }
 
@@ -320,30 +373,31 @@ public final class RingLight {
      * What is seen of the line at one cut: a soft band that turns to the eye, bright in its middle and nothing at its edges, and the beam in it.
      *
      * @param at    drawn before its place, towards the eye
+     * @param by    which share of the way there
      * @param side  across the line as the eye sees it, a block there as long as it is at its place
      * @param round how much of it is seen: little where the line runs away from the eye, which would look at the band from its end
      */
-    private record Seen(Vector3f at, Vector3f side, float bright, float round) {
-        private void glow(LightQuads to, Seen there, float half) {
+    private record Seen(Vector3f at, float by, Vector3f side, float bright, float round) {
+        private void glow(BehindBox to, Seen there, float half) {
             glow(to, 0, 0.44F * bright * round);
             there.glow(to, 0, 0.44F * there.bright * there.round);
             there.glow(to, half, 0);
             glow(to, half, 0);
         }
 
-        private void glow(LightQuads to, float off, float alpha) {
-            to.corner(at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.32F, 0.72F, 1, alpha);
+        private void glow(BehindBox to, float off, float alpha) {
+            to.corner(by, SOFT, at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.32F, 0.72F, 1, alpha);
         }
 
-        private void beam(LightQuads to, Seen there) {
+        private void beam(BehindBox to, Seen there) {
             beam(to, -CORE);
             there.beam(to, -CORE);
             there.beam(to, CORE);
             beam(to, CORE);
         }
 
-        private void beam(LightQuads to, float off) {
-            to.corner(at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.55F + 0.45F * bright, 0.88F + 0.12F * bright, 1,
+        private void beam(BehindBox to, float off) {
+            to.corner(by, 0, at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.55F + 0.45F * bright, 0.88F + 0.12F * bright, 1,
                     Math.min(1, 1.2F * bright) * round);
         }
     }
@@ -355,7 +409,7 @@ public final class RingLight {
         if (last != null && side.dot(last) < 0) {
             side.negate();
         }
-        return new Seen(new Vector3f(cut.middle()).lerp(eye, by), side, tube(cut.place(), moment),
+        return new Seen(new Vector3f(cut.middle()).lerp(eye, by), by, side, tube(cut.place(), moment),
                 BeamLight.smooth(0, 0.3, across(cut, eye)));
     }
 
@@ -374,9 +428,10 @@ public final class RingLight {
     }
 
     /** The round light at the head of it. */
-    private void head(LightQuads to, Vector3f eye, double place, float bright, float letIn) {
+    private void head(BehindBox behind, Vector3f eye, double place, float bright, float letIn) {
         Cut here = cutAt(place);
         float by = forward(here, eye);
+        LightQuads to = behind.nearer(by, SOFT);
         Vector3f middle = new Vector3f(here.middle()).lerp(eye, by);
         CollisionLight.disc(to, middle, eye, (1 - by) * (2.5F + 0.6F * letIn), 0.34F, 0.78F, 1, 0.62F * bright);
         CollisionLight.disc(to, middle, eye, (1 - by) * (0.7F + 0.3F * letIn), 1, 1, 1, 0.92F * bright);

@@ -43,7 +43,7 @@ public final class PlantShape {
     /** Blocks from the middle of the ring to the middle of the tube, by stop. */
     private static final int[] RADIUS = {0, 6, 10, 14};
     /** The box the beams meet in is this many blocks every way: one of room, and its walls. */
-    private static final int MEETING = 3;
+    static final int MEETING = 3;
 
     private static final PlantShape[] CHAMBERS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
     private static final PlantShape[] RIGS = new PlantShape[ChemicalPlantBlockEntity.MAX_STOP + 1];
