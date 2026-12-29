@@ -101,8 +101,8 @@ public final class DamagedSaveTests {
     private static final Set<String> ON_A_MOB = Set.of("ArcPylonBlockEntity.actualgenerators:dies_for", "ArcPylonBlockEntity.actualgenerators:fell_for");
     /** How many pairs of damages a block is loaded with in a round. */
     private static final int PAIRS = 300;
-    /** Figures of a window that may be below nothing: a colour, and what comes in less what goes out. */
-    private static final Set<String> SIGNED = Set.of("accent", "energyRate");
+    /** Figures of a window that may be below nothing: a colour, and what comes in less what goes out (a machine's, a vault's). */
+    private static final Set<String> SIGNED = Set.of("accent", "energyRate", "flow");
     /** Longer than any text of ours may be on the wire. */
     private static final String LONG = "long ".repeat(8_000);
     /** Written by the game about every block entity, and read by it alone. */
