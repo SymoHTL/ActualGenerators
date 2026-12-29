@@ -105,7 +105,7 @@ guide is in English.
 
 - **Logic Pads**: wireless pads on machine faces, up to six on a block, on named networks
   with an owner and invites. Items, fluids, energy and a redstone level on sixteen channels;
-  filters, four spreads, a Keep for what comes in and one for what goes out, and an amount and a delay per pad. An Energy Injector
+  filters, four spreads, a Keep for what comes in and one for what goes out (each up to two billion), and an amount and a delay per pad. An Energy Injector
   pays for the items, fluids and chemicals a network moves (energy moves free), draws in its window what
   came in and went out over the last two minutes, and its Link Range Upgrades set the reach. In, Out and
   Push each have a redstone mode of their own (ignored, needs a signal, needs no signal), and

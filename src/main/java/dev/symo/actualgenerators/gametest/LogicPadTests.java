@@ -2419,8 +2419,8 @@ public final class LogicPadTests {
         helper.assertValueEqual(link.surplusCount(rune, source), 7,
                 "a sender keeping eight may ship the seven above it, counted across the whole block");
         helper.assertValueEqual(link.acceptableCount(rune, source), 0, "and In still fills to its one");
-        link.nudgeKeep(PadAction.OUT, 1000000);
-        helper.assertValueEqual(link.keep(PadAction.OUT), PadChannel.MAX_ITEMS,
+        link.nudgeKeep(PadAction.OUT, Integer.MAX_VALUE);
+        helper.assertValueEqual(link.keep(PadAction.OUT), PadChannel.MAX_KEEP,
                 "and the number stops at its ceiling rather than wrapping");
 
         helper.succeed();
@@ -2436,6 +2436,11 @@ public final class LogicPadTests {
         helper.assertTrue(AmountExpression.parse("2B", TransferKind.ENERGY).isEmpty(),
                 "and refused on energy, where it could be either");
         helper.assertTrue(AmountExpression.parse("2B", null).isEmpty(), "or on a plain count");
+        helper.assertValueEqual(AmountExpression.parse("2M B", TransferKind.FLUID).getAsLong(), 2_000_000_000L, "2M B two million buckets");
+        helper.assertValueEqual(AmountExpression.parse("10kB", TransferKind.FLUID).getAsLong(), 10_000_000L, "10kB ten thousand of them");
+        helper.assertValueEqual(AmountExpression.parse("2MB", TransferKind.FLUID).getAsLong(), 2_000_000_000L, "2MB with the capital the same");
+        helper.assertValueEqual(AmountExpression.parse("2mb", TransferKind.FLUID).getAsLong(), 2L, "2mb two millibuckets");
+        helper.assertTrue(AmountExpression.parse("2M B", TransferKind.ITEM).isEmpty() && AmountExpression.parse("2k B", null).isEmpty(), "no buckets of items");
         helper.assertValueEqual(AmountExpression.parse("64*3", TransferKind.ITEM).getAsLong(), 192L, "a product");
         helper.assertValueEqual(AmountExpression.parse("(2k + 500) / 2", null).getAsLong(), 1_250L, "brackets, spaces and a quotient");
         helper.assertValueEqual(AmountExpression.parse("-3", null).getAsLong(), -3L, "a sign, for priority");

@@ -63,6 +63,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -1113,9 +1114,51 @@ public final class PadWindowTests {
         return switch (field) {
             case LogicPadMenu.FIELD_PRIORITY -> sweepAll(PadChannel.MIN_PRIORITY, PadChannel.MAX_PRIORITY);
             case LogicPadMenu.FIELD_DELAY -> sweepAll(1, PadChannel.MAX_DELAY_TICKS);
-            case LogicPadMenu.FIELD_KEEP_IN, LogicPadMenu.FIELD_KEEP_OUT -> sweep(0, PadChannel.ceilingFor(kind));
+            case LogicPadMenu.FIELD_KEEP_IN, LogicPadMenu.FIELD_KEEP_OUT -> sweep(0, PadChannel.MAX_KEEP);
             default -> sweep(PadChannel.unitFor(kind), PadChannel.ceilingFor(kind));
         };
+    }
+
+    /**
+     * What a field shows can be typed back into it: "12k" is the 12,000 it says and "2M B" two million buckets, not the two
+     * millibuckets "2MB" was read as. And its tooltip says the number to the last item.
+     */
+    @GameTest(template = PLATFORM)
+    public static void whatAFieldShowsCanBeTypedBack(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (String language : MachineWindowText.languages().keySet()) {
+            NumberTests.readIn(language, () -> wrong.addAll(misread(language)));
+        }
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " numbers mean something else typed back: " + wrong.stream().limit(6).toList());
+        helper.succeed();
+    }
+
+    private static List<String> misread(String language) {
+        List<String> wrong = new ArrayList<>();
+        for (TransferKind kind : TransferKind.values()) {
+            for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+                if (!LogicPadMenu.fieldApplies(field, kind)) {
+                    continue;
+                }
+                for (long value : fieldValues(field, kind)) {
+                    if (value == 0) {
+                        // "Off" is a word and no number.
+                        continue;
+                    }
+                    String shown = PadWindowText.valueText(field, kind, (int) value).getString();
+                    OptionalLong typed = LogicPadMenu.typed(field, kind, shown);
+                    if (typed.isEmpty() || !PadWindowText.valueText(field, kind, (int) typed.getAsLong()).getString().equals(shown)) {
+                        wrong.add(language + ", " + kind + ": " + value + " is shown as " + shown + " and read back as " + typed);
+                    }
+                    String whole = PadWindowText.wholeValueText(field, kind, (int) value).getString();
+                    OptionalLong read = LogicPadMenu.typed(field, kind, whole);
+                    if (value >= 10_000 && (read.isEmpty() || read.getAsLong() != value)) {
+                        wrong.add(language + ", " + kind + ": the tooltip of " + value + " says " + whole);
+                    }
+                }
+            }
+        }
+        return wrong;
     }
 
     private static List<Long> sweepAll(long low, long high) {

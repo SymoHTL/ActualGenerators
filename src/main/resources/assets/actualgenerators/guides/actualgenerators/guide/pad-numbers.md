@@ -12,6 +12,8 @@ A card that is on has its numbers in it, per pad, per channel and per kind: **Ke
 eight with shift or a right click, by sixty-four with ctrl; one that can go no further is not there. Counts step by the kind's unit: an item,
 a bucket, a thousand FE.
 
+A large number is written short, `12k` for 12,345: point at it to read all of it.
+
 A value drawn in dark gray is one the pad's tier decided; one drawn in white is a number you set.
 
 ## Typing a number
@@ -23,7 +25,7 @@ that does not work out turns red and stays put. Sums, brackets and suffixes all 
   chemical only: `2B` is 2000 mB.
 - `64*3`, `(2k+500)/2`, `-3`: the four operators, brackets, a sign.
 - `2s`: seconds, for Delay. `40t` is the same thing in ticks.
-- Units are ignored: `500 mB` and `20 FE` read as 500 and 20.
+- Units are ignored: `500 mB` and `20 FE` read as 500 and 20. With a capital M it is millions of buckets: `2M B` or `2MB`.
 
 Whatever you type is clamped exactly as the buttons would clamp it.
 
@@ -46,7 +48,7 @@ own:
 - **Out's**: the pad leaves this many of each item behind and ships only the surplus.
 
 Zero is no limit for In and nothing left behind for Out. With both on, Out's Keep above In's moves nothing out of
-what In brought. Energy has no count and so no keep.
+what In brought. A Keep can be as high as 2,000,000,000 items or 2,000,000 buckets. Energy has no count and so no keep.
 
 ## Amount
 

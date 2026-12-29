@@ -38,6 +38,12 @@ public class PadChannel {
     public static final int MAX_MILLIBUCKETS = 999_000;
     public static final int MAX_ENERGY = Integer.MAX_VALUE;
 
+    /**
+     * The most a Keep holds a block at, items or millibuckets: a big Depot has room for billions.
+     * Under the most a slot can show, so that a block can be seen to have reached it.
+     */
+    public static final int MAX_KEEP = 2_000_000_000;
+
     /** The longest a pad may be told to wait between sends: a minute, which is already a choice. */
     public static final int MAX_DELAY_TICKS = 1200;
 
@@ -165,6 +171,7 @@ public class PadChannel {
         return kind == TransferKind.ENERGY || kind != null && kind.inMillibuckets() ? 1000 : 1;
     }
 
+    /** The most one send may be told to carry. */
     public static int ceilingFor(@Nullable TransferKind kind) {
         if (kind != null && kind.inMillibuckets()) {
             return MAX_MILLIBUCKETS;
@@ -279,8 +286,8 @@ public class PadChannel {
      */
     void sanitize() {
         priority = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
-        keepIn = Math.clamp(keepIn, 0, ceilingFor(kind));
-        keepOut = Math.clamp(keepOut, 0, ceilingFor(kind));
+        keepIn = Math.clamp(keepIn, 0, MAX_KEEP);
+        keepOut = Math.clamp(keepOut, 0, MAX_KEEP);
         if (amount != 0) {
             amount = Math.clamp(amount, unitFor(kind), ceilingFor(kind));
         }
@@ -327,7 +334,7 @@ public class PadChannel {
     }
 
     public void setKeep(PadAction action, long value) {
-        int within = (int) Math.clamp(value, 0, ceilingFor(kind));
+        int within = (int) Math.clamp(value, 0, MAX_KEEP);
         switch (action) {
             case IN -> keepIn = within;
             case OUT -> keepOut = within;

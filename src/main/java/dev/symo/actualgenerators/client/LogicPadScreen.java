@@ -1110,7 +1110,7 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
 
     private List<Component> fieldTooltip(int field, TransferKind kind, String how) {
         int value = menu.fieldValueOf(field);
-        Component text = PadWindowText.valueText(field, kind, value);
+        Component text = PadWindowText.wholeValueText(field, kind, value);
         Component headline = switch (field) {
             case LogicPadMenu.FIELD_PRIORITY -> tr("priority", Numbers.grouped(value));
             case LogicPadMenu.FIELD_KEEP_IN -> value > 0 ? tr("keep.stops", text) : tr("keep.off");

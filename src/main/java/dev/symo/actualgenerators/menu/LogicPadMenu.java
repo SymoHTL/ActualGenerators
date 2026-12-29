@@ -1515,7 +1515,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
         PadChannel link = face.link(activeChannel(), tab);
         return switch (field) {
-            case FIELD_KEEP_IN, FIELD_KEEP_OUT -> up ? link.keep(cardOf(field)) < PadChannel.ceilingFor(tab) : link.keep(cardOf(field)) > 0;
+            case FIELD_KEEP_IN, FIELD_KEEP_OUT -> up ? link.keep(cardOf(field)) < PadChannel.MAX_KEEP : link.keep(cardOf(field)) > 0;
             case FIELD_AMOUNT -> up
                     ? link.amount() < face.amountCeiling(tab, link.delayTicks())
                     : link.amount() > PadChannel.unitFor(tab);

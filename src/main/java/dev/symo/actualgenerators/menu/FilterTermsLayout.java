@@ -160,7 +160,7 @@ public final class FilterTermsLayout {
                 if (value.isEmpty() || value.getAsLong() < 0) {
                     yield null;
                 }
-                int number = (int) Math.min(FilterTerms.HIGHEST, value.getAsLong());
+                int number = (int) Math.min(Integer.MAX_VALUE, value.getAsLong());
                 yield term == Term.KEEP ? terms.withKeep(number) : terms.withAmount(number);
             }
             case SLOTS -> {
