@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import java.util.List;
@@ -48,6 +49,11 @@ public class OreMapItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        if (ServerConfig.valueOr(ServerConfig.RIG_ORE_MAP_BONUS, 1.0) == 0) {
+            // It promises nothing here that the rig's window takes back.
+            tooltip.add(Component.translatable("gui.actualgenerators.rig.map.off").withStyle(ChatFormatting.GOLD));
+            return;
+        }
         tooltip.add(Component.translatable(ore(stack) == null ? "item.actualgenerators.ore_map.blank" : "item.actualgenerators.ore_map.hint")
                 .withStyle(ChatFormatting.GRAY));
     }

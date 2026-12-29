@@ -5,6 +5,7 @@
 protocol 11
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
+enum item.gear.Gait WALK, SPRINT
 enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, JUMP, STUN
 enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN, UPLINK
 enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTER, CASTER

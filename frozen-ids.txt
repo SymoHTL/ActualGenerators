@@ -441,6 +441,7 @@ minecraft:data_component_type actualgenerators:ore
 minecraft:data_component_type actualgenerators:pad_area
 minecraft:data_component_type actualgenerators:pad_config
 minecraft:data_component_type actualgenerators:servo_level
+minecraft:data_component_type actualgenerators:servo_sprint
 minecraft:data_component_type actualgenerators:slots
 minecraft:data_component_type actualgenerators:suit_look
 minecraft:data_component_type actualgenerators:tuning

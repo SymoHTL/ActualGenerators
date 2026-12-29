@@ -189,9 +189,9 @@ piece.
 | Servo | Leggings | Faster, and a whole block is a step | 83 minutes of walking at full speed |
 | Damper | Boots | Takes a fall | 0.05 % for each block that would hurt |
 
-The Servo has a slider in the leggings' window for how much of its speed it uses, in steps of ten; less speed costs less. At the top you walk
-60 % faster with Lead and twice as fast with Darmstadtium. Stepping up a block has a switch of its own below it and works at any speed, also
-at 0 %, where the Servo costs nothing.
+The Servo has two sliders in the leggings' window, one for walking and one for sprinting: how much of its speed it uses, in steps of ten.
+Less speed costs less. At the top you go 60 % faster with Lead and twice as fast with Darmstadtium. Below them are two switches. Stepping up a
+block works at any speed, also at 0 %, where the Servo costs nothing. With FOV off, the Servo's speed does not widen your field of view.
 
 While the Flight Module works no fall hurts you, as in creative, and the Damper is not asked. When the crystal
 runs dry in the air both stop, so look at the charge before you go up.

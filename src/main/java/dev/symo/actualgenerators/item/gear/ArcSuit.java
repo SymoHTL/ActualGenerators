@@ -37,8 +37,8 @@ import java.util.Map;
  * <p>Armour stops counting where the game caps it, and fire, falls, magic and most of an explosion pass it by. So the suit
  * takes a share off whatever gets past it as well ({@link #onDamage}), of everything but the void and /kill.
  *
- * <p>Nothing here runs every tick: a hit and a fall are paid for when they come, and the modules
- * once a second ({@link #pass}).
+ * <p>A hit and a fall are paid for when they come, and the modules once a second ({@link #pass}). Every tick only one thing is
+ * asked, of leggings with a speed of their own for a sprint: whether their wearer sprints ({@link #tick}).
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class ArcSuit {
@@ -96,16 +96,20 @@ public final class ArcSuit {
         set(player, Attributes.ARMOR, armour, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.ARMOR_TOUGHNESS, grade < 0 ? 0 : GearStats.toughness(grade) * share, AttributeModifier.Operation.ADD_VALUE);
         set(player, Attributes.KNOCKBACK_RESISTANCE, grade < 0 ? 0 : GearStats.standsFirm(grade) * share, AttributeModifier.Operation.ADD_VALUE);
-        boolean servo = works(player, GearModule.SERVO);
-        double faster = servo ? GearStats.servoSpeed(grade) * servoLevel(player) / 100 : 0;
-        boolean steps = servo && GearModules.stepsUp(player.getItemBySlot(EquipmentSlot.LEGS));
+        boolean steps = works(player, GearModule.SERVO) && GearModules.stepsUp(player.getItemBySlot(EquipmentSlot.LEGS));
         set(player, Attributes.STEP_HEIGHT, steps ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
-        set(player, Attributes.MOVEMENT_SPEED, faster, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        hurry(player, grade);
         set(player, NeoForgeMod.CREATIVE_FLIGHT, works(player, GearModule.FLIGHT) ? 1 : 0, AttributeModifier.Operation.ADD_VALUE);
         MobEffectInstance sight = player.getEffect(MobEffects.NIGHT_VISION);
         if (sight != null && isOurs(sight) && !works(player, GearModule.SIGHT)) {
             player.removeEffect(MobEffects.NIGHT_VISION);
         }
+    }
+
+    /** The Servo's speed, for a walk or for a sprint, whichever it is now. */
+    private static void hurry(ServerPlayer player, int grade) {
+        double faster = works(player, GearModule.SERVO) ? GearStats.servoSpeed(grade) * servoLevel(player, Gait.of(player)) / 100 : 0;
+        set(player, Attributes.MOVEMENT_SPEED, faster, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     }
 
     private static void set(ServerPlayer player, Holder<Attribute> attribute, double amount, AttributeModifier.Operation operation) {
@@ -128,13 +132,22 @@ public final class ArcSuit {
         return sight.isAmbient() && !sight.isVisible() && !sight.showIcon() && !sight.isInfiniteDuration() && sight.getDuration() <= SIGHT_TICKS;
     }
 
+    /** Every tick of whoever wears this chestplate. The game tells nobody that a player starts to sprint, so the Servo looks. */
+    static void tick(ServerPlayer player, ItemStack chest) {
+        if ((player.level().getGameTime() + player.getId()) % PASS_TICKS == 0) {
+            pass(player, chest);
+        } else if (ArcSuitItem.hasTwoSpeeds(player.getItemBySlot(EquipmentSlot.LEGS))) {
+            hurry(player, gradeOf(player, chest));
+        }
+    }
+
     /** Once a second: what works is paid for, and what ran out of charge stops. */
     public static void pass(ServerPlayer player, ItemStack chest) {
         long due = 0;
         for (GearModule module : SUIT) {
             GearCost cost = module.draws();
             if (cost != null && works(player, module) && isBusy(player, module)) {
-                due += Math.ceilDiv(GearPower.cost(chest, cost) * PASS_TICKS * level(player, module), 100);
+                due += Math.ceilDiv(GearPower.cost(chest, cost) * PASS_TICKS * (module == GearModule.SERVO ? servoLevel(player, Gait.of(player)) : 100), 100);
             }
         }
         if (due > 0) {
@@ -149,13 +162,34 @@ public final class ArcSuit {
         refresh(player);
     }
 
-    private static int servoLevel(Player wearer) {
-        return ArcSuitItem.servoLevel(wearer.getItemBySlot(EquipmentSlot.LEGS));
+    /** How much of itself the Servo gives and costs, in per cent: it has a slider for each gait. */
+    private static int servoLevel(Player wearer, Gait gait) {
+        return ArcSuitItem.servoLevel(wearer.getItemBySlot(EquipmentSlot.LEGS), gait);
     }
 
-    /** How much of itself a module gives and costs, in per cent: the Servo has a slider for it. */
-    private static int level(Player wearer, GearModule module) {
-        return module == GearModule.SERVO ? servoLevel(wearer) : 100;
+    /**
+     * What the field of view a player's speed makes is to be multiplied by, so that the Servo's part of that speed does not
+     * show in it: 1 where it may, and where there is none. The game widens it by half of what the speed is over a walk's
+     * ({@code AbstractClientPlayer.getFieldOfViewModifier}); a sprint's own part, a potion's and any other stay.
+     */
+    public static float steadiesTheView(Player wearer) {
+        AttributeInstance speed = wearer.getAttribute(Attributes.MOVEMENT_SPEED);
+        AttributeModifier servo = speed == null ? null : speed.getModifier(MODIFIER);
+        double walk = wearer.getAbilities().getWalkingSpeed();
+        if (servo == null || walk <= 0 || GearModules.widensTheView(wearer.getItemBySlot(EquipmentSlot.LEGS))) {
+            return 1;
+        }
+        double times = 1;
+        for (AttributeModifier modifier : speed.getModifiers()) {
+            if (modifier.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) {
+                times += modifier.amount();
+            }
+        }
+        if (times <= 0) {
+            return 1;
+        }
+        double without = speed.getValue() * Math.max(0, times - servo.amount()) / times;
+        return (float) ((without / walk + 1) / (speed.getValue() / walk + 1));
     }
 
     /** What the modules that are switched on cost in a tick in which every one of them is at work, in millionths of the crystal. */
@@ -164,7 +198,7 @@ public final class ArcSuit {
         for (GearModule module : SUIT) {
             GearCost cost = module.draws();
             if (cost != null && works(wearer, module)) {
-                share += cost.share() * level(wearer, module) / 100.0;
+                share += cost.share() * (module == GearModule.SERVO ? Math.max(servoLevel(wearer, Gait.WALK), servoLevel(wearer, Gait.SPRINT)) : 100) / 100.0;
             }
         }
         return share;

@@ -33,6 +33,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -266,10 +267,14 @@ public final class OreMapTests {
                         }
                         helper.assertValueEqual(menu.oresBelow().stream().map(shown -> english(shown.share())).toList(), List.of("50%", "25%", "15%", "10%"),
                                 "the shares in the window");
+                        for (ItemStack map : List.of(menu.slots.get(0).getItem(), new ItemStack(ModItems.ORE_MAP.get()))) {
+                            helper.assertValueEqual(tip(map), List.of("Switched off in the server's config: does nothing"), "what " + map + " itself says");
+                        }
                     } finally {
                         ServerConfig.RIG_ORE_MAP_BONUS.set(before);
                         ServerConfig.invalidate();
                     }
+                    helper.assertTrue(tip(new ItemStack(ModItems.ORE_MAP.get())).getFirst().startsWith("No ore on it"), "with a bonus a map says what it is for");
                 })
                 .thenSucceed();
     }
@@ -540,6 +545,13 @@ public final class OreMapTests {
             }
         }
         return menu;
+    }
+
+    /** What a map says of itself under its name. */
+    private static List<String> tip(ItemStack map) {
+        List<Component> tip = new ArrayList<>();
+        map.getItem().appendHoverText(map, Item.TooltipContext.EMPTY, tip, TooltipFlag.NORMAL);
+        return tip.stream().map(OreMapTests::english).toList();
     }
 
     private static String english(Component text) {

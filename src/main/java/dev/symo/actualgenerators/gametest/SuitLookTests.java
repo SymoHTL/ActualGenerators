@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gait;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
@@ -184,7 +185,7 @@ public final class SuitLookTests {
         helper.assertTrue(GearModules.stepsUp(leggings) && !leggings.has(ModDataComponents.GEAR_SETTING.get()), "fresh leggings step up, and say nothing of it");
         GearMenu menu = opened(player, EquipmentSlot.LEGS);
         for (int percent : new int[] {0, 50, 100}) {
-            menu.clickMenuButton(player, GearMenu.BUTTON_SERVO + percent * GearMenu.SERVO_STEPS / 100);
+            menu.clickMenuButton(player, GearMenu.servoButton(Gait.WALK, percent * GearMenu.SERVO_STEPS / 100));
             for (boolean on : new boolean[] {false, true}) {
                 helper.assertTrue(menu.clickMenuButton(player, GearMenu.BUTTON_STEP), "the switch is there at " + percent + " %");
                 ArcSuit.refresh(player);

@@ -474,6 +474,22 @@ public final class Icons {
             ".##....++....",
             ".............");
 
+    /** An eye that takes in more to both sides: whether the Servo's speed shows in the field of view. */
+    public static final Icon VIEW = new Icon("an eye that widens",
+            ".............",
+            ".............",
+            ".............",
+            "..+.......+..",
+            ".++..###..++.",
+            "++..#...#..++",
+            "+..#..#..#..+",
+            "++..#...#..++",
+            ".++..###..++.",
+            "..+.......+..",
+            ".............",
+            ".............",
+            ".............");
+
     /** A stair of three: whether the Servo steps up a block. */
     public static final Icon STAIRS = new Icon("a stair",
             ".............",

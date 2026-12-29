@@ -3290,6 +3290,7 @@ public final class MachineFrameworkTests {
             }
             if (kind.modules().contains(GearModule.SERVO)) {
                 worn.put(GearMenu.stepButton(), GearMenu.stepIcon());
+                worn.put(GearMenu.viewButton(), GearMenu.viewIcon());
             }
             worn.forEach((box, icon) -> {
                 if (pictureFits(name, box, icon, wrong)) {
@@ -3343,8 +3344,8 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
         helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length
-                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 1,
-                "buttons in the windows of the tools and the suit, the Servo's second one with them");
+                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 2,
+                "buttons in the windows of the tools and the suit, the Servo's two others with them");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));

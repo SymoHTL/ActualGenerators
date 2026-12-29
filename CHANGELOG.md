@@ -52,7 +52,7 @@ guide is in English.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
-  Breather, Flight, Servo (with a slider for its speed) and Damper. Everything they do costs a share of what the crystal
+  Breather, Flight, Servo (with a speed for walking and one for sprinting) and Damper. Everything they do costs a share of what the crystal
   holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).

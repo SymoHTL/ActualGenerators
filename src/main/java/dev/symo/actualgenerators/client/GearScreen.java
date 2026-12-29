@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gait;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
@@ -32,7 +33,8 @@ import java.util.List;
 
 /** The window of a tool or a piece of the Arc Suit: everything in it stands where {@link GearMenu} says. */
 public class GearScreen extends WindowScreen<GearMenu> {
-    /** The step the Servo's knob is held at; -1 while nobody holds it. */
+    /** The Servo's slider whose knob is held, and the step it is held at; none and -1 while nobody holds one. */
+    private @Nullable Gait holds;
     private int held = -1;
     private final Glide charge = Glide.ofLevel();
 
@@ -111,12 +113,15 @@ public class GearScreen extends WindowScreen<GearMenu> {
             }
         }
         if (GearMenu.hasServo(stack)) {
-            Chrome.slider(graphics, leftPos, topPos, GearMenu.servoSlider(), servoStep(stack) / (double) GearMenu.SERVO_STEPS,
-                    GearModules.isOn(stack, GearModule.SERVO) ? Accents.GEAR : WindowColours.OFF, held >= 0 || over(mouseX, mouseY, GearMenu.servoSlider()));
-        }
-        if (GearMenu.hasServo(stack)) {
+            for (Gait gait : Gait.values()) {
+                Chrome.slider(graphics, leftPos, topPos, GearMenu.servoSlider(gait), servoStep(stack, gait) / (double) GearMenu.SERVO_STEPS,
+                        GearModules.isOn(stack, GearModule.SERVO) ? Accents.GEAR : WindowColours.OFF,
+                        holds == gait || holds == null && over(mouseX, mouseY, GearMenu.servoSlider(gait)));
+            }
             Chrome.iconButton(graphics, leftPos, topPos, GearMenu.stepButton(), GearModules.stepsUp(stack) ? WindowColours.ON : WindowColours.OFF,
                     GearMenu.stepIcon(), mouseX, mouseY);
+            Chrome.iconButton(graphics, leftPos, topPos, GearMenu.viewButton(), GearModules.widensTheView(stack) ? WindowColours.ON : WindowColours.OFF,
+                    GearMenu.viewIcon(), mouseX, mouseY);
         }
         if (stack.getItem() instanceof ArcSuitItem) {
             Chrome.box(graphics, leftPos, topPos, GearMenu.LOOK_BUTTON, Chrome.BUTTON_EDGE, WindowColours.KEY, mouseX, mouseY);
@@ -165,7 +170,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     private List<Component> tooltipAt(int mouseX, int mouseY) {
         ItemStack stack = menu.gear();
-        if (!(stack.getItem() instanceof Gear gear) || held >= 0) {
+        if (!(stack.getItem() instanceof Gear gear) || holds != null) {
             return List.of();
         }
         Slot own = hoveredSlot != null && menu.slots.indexOf(hoveredSlot) < menu.ownSlots() ? hoveredSlot : null;
@@ -200,11 +205,15 @@ public class GearScreen extends WindowScreen<GearMenu> {
                         "gui.actualgenerators.coupler.toggle");
             }
         }
-        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
-            return grey(GearMenu.servoTip(stack));
+        Gait slider = sliderAt(stack, mouseX, mouseY);
+        if (slider != null) {
+            return grey(GearMenu.servoTip(stack, slider));
         }
         if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.stepButton())) {
             return grey(GearMenu.stepTip(stack));
+        }
+        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.viewButton())) {
+            return grey(GearMenu.viewTip(stack));
         }
         if (stack.getItem() instanceof ArcSuitItem && over(mouseX, mouseY, GearMenu.LOOK_BUTTON)) {
             return Chrome.cycleTooltip(GearMenu.look(stack), List.of(SuitLook.values()), SuitLook.of(stack), SuitLook::label);
@@ -230,7 +239,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     /** What goes into the free slot of the panel under the pointer, or the word beside it. */
     private @Nullable PictureRows picturesAt(int mouseX, int mouseY) {
-        for (int index = 0; index < menu.ownSlots() && hasPanel() && menu.getCarried().isEmpty() && held < 0; index++) {
+        for (int index = 0; index < menu.ownSlots() && hasPanel() && menu.getCarried().isEmpty() && holds == null; index++) {
             int slot = menu.slots.get(index).getContainerSlot();
             if (slot != GearPower.SLOT_CRYSTAL && (menu.slots.get(index) == hoveredSlot || over(mouseX, mouseY, GearMenu.freeLine(slot - 1)))) {
                 return GearMenu.slotPictures(menu.gear(), slot);
@@ -254,20 +263,34 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     // ---- what the mouse does
 
-    /** Where the knob stands: under the pointer that holds it, else where the leggings say. */
-    private int servoStep(ItemStack stack) {
-        return held >= 0 ? held : ArcSuitItem.servoLevel(stack) * GearMenu.SERVO_STEPS / 100;
+    /** Where a knob stands: under the pointer that holds it, else where the leggings say. */
+    private int servoStep(ItemStack stack, Gait gait) {
+        return holds == gait ? held : ArcSuitItem.servoLevel(stack, gait) * GearMenu.SERVO_STEPS / 100;
     }
 
-    private void setServo(int step) {
+    private void setServo(Gait gait, int step) {
         int to = Math.clamp(step, 0, GearMenu.SERVO_STEPS);
-        if (minecraft != null && to != servoStep(menu.gear())) {
-            Chrome.press(minecraft, menu.containerId, GearMenu.BUTTON_SERVO + to);
+        if (minecraft != null && to != servoStep(menu.gear(), gait)) {
+            Chrome.press(minecraft, menu.containerId, GearMenu.servoButton(gait, to));
         }
     }
 
-    private int stepAt(double mouseX) {
-        return MachineLayout.sliderStep(GearMenu.servoSlider(), mouseX - leftPos, GearMenu.SERVO_STEPS);
+    /** The knob goes where the pointer is, and is held. */
+    private void hold(Gait gait, double mouseX) {
+        int step = MachineLayout.sliderStep(GearMenu.servoSlider(gait), mouseX - leftPos, GearMenu.SERVO_STEPS);
+        setServo(gait, step);
+        holds = gait;
+        held = step;
+    }
+
+    /** The Servo's slider under the pointer, or null. */
+    private @Nullable Gait sliderAt(ItemStack stack, double mouseX, double mouseY) {
+        for (Gait gait : Gait.values()) {
+            if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider(gait))) {
+                return gait;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -283,9 +306,9 @@ public class GearScreen extends WindowScreen<GearMenu> {
                 Chrome.press(minecraft, menu.containerId, pressed);
                 return true;
             }
-            if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
-                setServo(stepAt(mouseX));
-                held = stepAt(mouseX);
+            Gait slider = sliderAt(stack, mouseX, mouseY);
+            if (slider != null) {
+                hold(slider, mouseX);
                 return true;
             }
         }
@@ -315,14 +338,16 @@ public class GearScreen extends WindowScreen<GearMenu> {
         if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.stepButton())) {
             return GearMenu.BUTTON_STEP;
         }
+        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.viewButton())) {
+            return GearMenu.BUTTON_VIEW;
+        }
         return -1;
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (held >= 0) {
-            setServo(stepAt(mouseX));
-            held = stepAt(mouseX);
+        if (holds != null) {
+            hold(holds, mouseX);
             return true;
         }
         return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
@@ -330,7 +355,8 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (held >= 0 && button == 0) {
+        if (holds != null && button == 0) {
+            holds = null;
             held = -1;
             return true;
         }
@@ -340,8 +366,9 @@ public class GearScreen extends WindowScreen<GearMenu> {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         ItemStack stack = menu.gear();
-        if (scrollY != 0 && held < 0 && GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider())) {
-            setServo(servoStep(stack) + (scrollY > 0 ? 1 : -1));
+        Gait slider = sliderAt(stack, mouseX, mouseY);
+        if (scrollY != 0 && holds == null && slider != null) {
+            setServo(slider, servoStep(stack, slider) + (scrollY > 0 ? 1 : -1));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

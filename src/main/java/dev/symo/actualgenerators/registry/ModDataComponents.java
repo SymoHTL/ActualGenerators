@@ -136,9 +136,15 @@ public final class ModDataComponents {
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
-    /** How much of its speed the Servo in a pair of Arc Leggings uses, in per cent; all of it with nothing set. */
+    /** How much of its speed the Servo in a pair of Arc Leggings uses for a walk, in per cent; all of it with nothing set. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_LEVEL =
             DATA_COMPONENTS.registerComponentType("servo_level", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** The same for a sprint; as much as for a walk with nothing set. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_SPRINT =
+            DATA_COMPONENTS.registerComponentType("servo_sprint", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 

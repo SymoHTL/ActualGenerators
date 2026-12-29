@@ -28,6 +28,8 @@ public final class GearModules {
     private static final int TOOL_SWITCHES = 8;
     /** Past every module's switch: set while the Servo in these leggings does not step up a block. */
     private static final int NO_STEP = 1 << 16;
+    /** Set while the Servo's speed does not show in the wearer's field of view. */
+    private static final int STEADY_VIEW = 1 << 17;
 
     private GearModules() {
     }
@@ -186,6 +188,18 @@ public final class GearModules {
 
     public static void flipStep(ItemStack leggings) {
         set(leggings, setting(leggings) ^ NO_STEP);
+    }
+
+    /**
+     * Whether the speed of the Servo in these leggings widens the field of view, as any other speed does: a switch of
+     * its own.
+     */
+    public static boolean widensTheView(ItemStack leggings) {
+        return (setting(leggings) & STEADY_VIEW) == 0;
+    }
+
+    public static void flipView(ItemStack leggings) {
+        set(leggings, setting(leggings) ^ STEADY_VIEW);
     }
 
     /** A line for each module in it: at work, switched off, or what it rests for. */

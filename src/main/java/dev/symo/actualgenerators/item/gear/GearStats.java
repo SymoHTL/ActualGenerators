@@ -246,7 +246,7 @@ public final class GearStats {
         return place < 0 ? 0 : Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_SUIT_PIECES, place, PIECE_SHARES));
     }
 
-    /** What the Servo adds to a walk with its slider at the top. */
+    /** What the Servo adds to a walk or a sprint with its slider for it at the top. */
     public static double servoSpeed(int grade) {
         return Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_SERVO_SPEEDS, grade, SERVO_SPEEDS));
     }

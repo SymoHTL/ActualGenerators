@@ -53,9 +53,9 @@ public final class GearWords {
         return numbers(kind).stream().map(number -> stat(number, grade, on, then)).toList();
     }
 
-    /** What the Servo adds at this setting, by the crystal in the chestplate that feeds it. */
-    public static Stat servo(int grade, int level) {
-        return stat(new Number("servo", (at, on) -> plain(Numbers.grouped(Math.round(GearStats.servoSpeed(at) * level)))), grade, Set.of(), Set.of());
+    /** What the Servo adds to a walk or a sprint at this setting, by the crystal in the chestplate that feeds it. */
+    public static Stat servo(int grade, Gait gait, int level) {
+        return stat(new Number(gait.id(), (at, on) -> plain(Numbers.grouped(Math.round(GearStats.servoSpeed(at) * level)))), grade, Set.of(), Set.of());
     }
 
     private static Stat stat(Number number, int grade, Set<GearModule> on, Set<GearModule> then) {

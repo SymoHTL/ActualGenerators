@@ -3,12 +3,14 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gait;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.menu.GearMenu;
 import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.OpenGearPayload;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -424,13 +426,10 @@ public final class ArcSuitTests {
                     "how fast it walks at grade " + grade + " with the slider at the top");
         }
         ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO);
-        GearMenu.open(player, 37);
-        if (!(player.containerMenu instanceof GearMenu menu) || !GearMenu.hasServo(menu.gear())) {
-            throw new GameTestAssertException("the rig: the window of the leggings is not open");
-        }
+        GearMenu menu = leggings(player);
         long whole = 0;
         for (int step = GearMenu.SERVO_STEPS; step >= 0; step--) {
-            helper.assertTrue(menu.clickMenuButton(player, GearMenu.BUTTON_SERVO + step), "the window takes step " + step);
+            helper.assertTrue(menu.clickMenuButton(player, GearMenu.servoButton(Gait.WALK, step)), "the window takes step " + step);
             ArcSuit.refresh(player);
             helper.assertValueEqual(value(player, Attributes.MOVEMENT_SPEED), Math.round(100 + 10 * step) / 1_000.0, "how fast it walks at step " + step);
             helper.assertValueEqual(value(player, Attributes.STEP_HEIGHT), 1.1, "how high it steps at step " + step);
@@ -442,9 +441,125 @@ public final class ArcSuitTests {
             helper.assertTrue(whole > 0, "the rig: walking costs something");
             helper.assertValueEqual(paid, whole * step / GearMenu.SERVO_STEPS, "FE for a second of walking at step " + step);
         }
-        helper.assertTrue(!menu.clickMenuButton(player, GearMenu.BUTTON_SERVO + GearMenu.SERVO_STEPS + 1), "there is no step past the top");
+        helper.assertTrue(!menu.clickMenuButton(player, GearMenu.servoButton(Gait.WALK, GearMenu.SERVO_STEPS + 1)), "there is no step past the top");
         ItemStack kept = player.getItemBySlot(EquipmentSlot.LEGS).copy();
-        helper.assertValueEqual(ArcSuitItem.servoLevel(kept), 0, "the setting is the piece's own, so what it says");
+        helper.assertValueEqual(ArcSuitItem.servoLevel(kept, Gait.WALK), 0, "the setting is the piece's own, so what it says");
+        helper.succeed();
+    }
+
+    /** The leggings of a player who wears the whole suit, and the window on them. */
+    private static GearMenu leggings(ServerPlayer player) {
+        GearMenu.open(player, 37);
+        if (player.containerMenu instanceof GearMenu menu && GearMenu.hasServo(menu.gear())) {
+            return menu;
+        }
+        throw new GameTestAssertException("the rig: the window of the leggings is not open");
+    }
+
+    /**
+     * The Servo has separate values for sprinting and walking: each slider sets its own and leaves
+     * the other, in whichever order they are set, and the leggings write down no more than they have to.
+     */
+    @GameTest(template = EMPTY)
+    public static void theServoKeepsASpeedForEachGait(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO);
+        GearMenu menu = leggings(player);
+        for (int walk = 0; walk <= 100; walk += 10) {
+            for (int sprint = 0; sprint <= 100; sprint += 10) {
+                boolean walkFirst = (walk + sprint) % 20 == 0;
+                for (Gait gait : walkFirst ? new Gait[] {Gait.WALK, Gait.SPRINT} : new Gait[] {Gait.SPRINT, Gait.WALK}) {
+                    int step = (gait == Gait.WALK ? walk : sprint) * GearMenu.SERVO_STEPS / 100;
+                    helper.assertTrue(menu.clickMenuButton(player, GearMenu.servoButton(gait, step)), "the window takes step " + step + " for a " + gait.id());
+                }
+                ItemStack worn = player.getItemBySlot(EquipmentSlot.LEGS);
+                String set = " with a walk at " + walk + " % and a sprint at " + sprint + " %";
+                helper.assertValueEqual(ArcSuitItem.servoLevel(worn, Gait.WALK), walk, "the walk's setting" + set);
+                helper.assertValueEqual(ArcSuitItem.servoLevel(worn, Gait.SPRINT), sprint, "the sprint's setting" + set);
+                helper.assertValueEqual(worn.has(ModDataComponents.SERVO_LEVEL.get()), walk != 100, "whether the walk is written down" + set);
+                helper.assertValueEqual(worn.has(ModDataComponents.SERVO_SPRINT.get()), sprint != walk, "whether the sprint is written down" + set);
+            }
+        }
+        for (Gait gait : Gait.values()) {
+            for (int step : new int[] {-1, GearMenu.SERVO_STEPS + 1}) {
+                helper.assertTrue(!menu.clickMenuButton(player, GearMenu.servoButton(gait, step)), "there is no step " + step + " for a " + gait.id());
+            }
+        }
+
+        ItemStack old = ModItems.ARC_LEGGINGS.toStack();
+        old.set(ModDataComponents.SERVO_LEVEL.get(), 40);
+        helper.assertValueEqual(ArcSuitItem.servoLevel(old, Gait.SPRINT), 40, "how leggings sprint that were set when there was one slider");
+        helper.succeed();
+    }
+
+    /** Who starts or stops sprinting has the other speed in the same tick and not with the next second, and pays for the one they go at. */
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void theServoFollowsASprintAtOnce(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO);
+        ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), Gait.WALK, 20);
+        ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), Gait.SPRINT, 80);
+        ArcSuit.refresh(player);
+        long[] paid = new long[2];
+        for (Gait gait : Gait.values()) {
+            player.setSprinting(gait == Gait.SPRINT);
+            player.setKnownMovement(new Vec3(0.2, 0, 0));
+            long before = GearPower.energy(chest(player));
+            ArcSuit.pass(player, chest(player));
+            paid[gait.ordinal()] = before - GearPower.energy(chest(player));
+        }
+        helper.assertTrue(paid[0] > 0, "the rig: walking costs something");
+        helper.assertValueEqual(paid[1], paid[0] * 4, "FE for a second at four times the Servo of a walk's " + paid[0]);
+
+        int[] tick = {0};
+        helper.startSequence()
+                // Longer than a second, so most of these ticks are not the one the modules are paid in.
+                .thenExecuteFor(A_PASS + 4, () -> {
+                    boolean sprints = tick[0]++ % 2 == 0;
+                    player.setSprinting(sprints);
+                    player.doTick();
+                    helper.assertValueEqual(value(player, Attributes.MOVEMENT_SPEED), sprints ? 0.234 : 0.12,
+                            "how fast it goes in the tick it " + (sprints ? "starts to sprint" : "stops sprinting"));
+                })
+                .thenSucceed();
+    }
+
+    /** What the game makes of a player's speed for the field of view ({@code AbstractClientPlayer.getFieldOfViewModifier}). */
+    private static double view(ServerPlayer player) {
+        return (player.getAttributeValue(Attributes.MOVEMENT_SPEED) / player.getAbilities().getWalkingSpeed() + 1) / 2;
+    }
+
+    /**
+     * The switch for the field of view: with it off the view is as wide as with no Servo at all, walking
+     * and sprinting, with a potion and without; with it on, as it comes, nothing is taken off it.
+     */
+    @GameTest(template = EMPTY)
+    public static void theServosSpeedStaysOutOfTheFieldOfView(GameTestHelper helper) {
+        ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.SERVO);
+        GearMenu menu = leggings(player);
+        for (boolean potion : new boolean[] {false, true}) {
+            if (potion) {
+                player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1_000, 1));
+            }
+            for (Gait gait : Gait.values()) {
+                player.setSprinting(gait == Gait.SPRINT);
+                String when = " in a " + gait.id() + (potion ? " with a potion" : "");
+                menu.clickMenuButton(player, GearMenu.servoButton(gait, 0));
+                ArcSuit.refresh(player);
+                double bare = view(player);
+                menu.clickMenuButton(player, GearMenu.servoButton(gait, GearMenu.SERVO_STEPS));
+                ArcSuit.refresh(player);
+                double wide = view(player);
+                helper.assertTrue(wide > bare + 0.4, "the rig: the Servo widens the view" + when + ": " + bare + " to " + wide);
+                helper.assertValueEqual(ArcSuit.steadiesTheView(player), 1F, "what is made of the view with the switch on" + when);
+                helper.assertTrue(menu.clickMenuButton(player, GearMenu.BUTTON_VIEW), "the window has the switch");
+                helper.assertValueEqual(Math.round(wide * ArcSuit.steadiesTheView(player) * 10_000), Math.round(bare * 10_000),
+                        "ten thousandths of the view with the switch off" + when);
+                for (ItemStack kept : List.of(player.getItemBySlot(EquipmentSlot.LEGS), player.getItemBySlot(EquipmentSlot.LEGS).copy())) {
+                    helper.assertTrue(!GearModules.widensTheView(kept) && GearModules.stepsUp(kept), "the switch is the leggings' own, and not the step's");
+                }
+                menu.clickMenuButton(player, GearMenu.BUTTON_VIEW);
+                helper.assertTrue(GearModules.widensTheView(player.getItemBySlot(EquipmentSlot.LEGS)), "a second press turns it on again");
+            }
+        }
         helper.succeed();
     }
 
@@ -578,10 +693,11 @@ public final class ArcSuitTests {
         // Sight, Breather and Servo ten millionths each, Flight forty: seven thousandths of a per cent, for 1,000,000 / 70 ticks.
         helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.007", "12")),
                 "with every module on it says " + opened(player).chargeTip());
-        ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), 50);
+        ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), Gait.WALK, 0);
+        ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), Gait.SPRINT, 50);
         GearModules.flip(chest(player), GearModule.FLIGHT);
         helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.0025", "33")),
-                "with the Servo at half and Flight switched off it says " + opened(player).chargeTip());
+                "with the Servo at half for a sprint, at nothing for a walk, and Flight switched off it says " + opened(player).chargeTip());
         helper.succeed();
     }
 

@@ -1431,7 +1431,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("damperEnergy", 1_000, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "Walking speed the Servo adds at the top of its slider: 1.0 is twice as fast.");
+                "Speed the Servo adds to a walk or a sprint at the top of its slider for it: 1.0 is twice as fast.");
         GEAR_SERVO_SPEEDS = BUILDER.<Number>defineList("servoSpeeds",
                 List.of(0.6, 0.7, 0.8, 0.9, 1.0), entry -> entry instanceof Number);
 

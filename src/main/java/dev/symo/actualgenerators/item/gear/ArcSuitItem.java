@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.item.gear;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,17 +50,33 @@ public class ArcSuitItem extends ArmorItem implements Gear {
         return host;
     }
 
-    /** How much of its speed the Servo in these leggings uses, in per cent. */
-    public static int servoLevel(ItemStack piece) {
-        return Math.clamp(piece.getOrDefault(ModDataComponents.SERVO_LEVEL.get(), 100), 0, 100);
+    /** How much of its speed the Servo in these leggings uses, in per cent. Leggings that say nothing of a sprint sprint as they walk. */
+    public static int servoLevel(ItemStack piece, Gait gait) {
+        int walk = Math.clamp(piece.getOrDefault(ModDataComponents.SERVO_LEVEL.get(), 100), 0, 100);
+        return gait == Gait.WALK ? walk : Math.clamp(piece.getOrDefault(ModDataComponents.SERVO_SPRINT.get(), walk), 0, 100);
     }
 
-    public static void setServoLevel(ItemStack piece, int percent) {
-        if (percent >= 100) {
-            piece.remove(ModDataComponents.SERVO_LEVEL.get());
+    /** Sets the one and leaves the other where it is. */
+    public static void setServoLevel(ItemStack piece, Gait gait, int percent) {
+        int to = Math.clamp(percent, 0, 100);
+        int walk = gait == Gait.WALK ? to : servoLevel(piece, Gait.WALK);
+        int sprint = gait == Gait.SPRINT ? to : servoLevel(piece, Gait.SPRINT);
+        set(piece, ModDataComponents.SERVO_LEVEL.get(), walk, 100);
+        set(piece, ModDataComponents.SERVO_SPRINT.get(), sprint, walk);
+    }
+
+    /** What goes without saying is not written down, so two leggings that are set alike are alike. */
+    private static void set(ItemStack piece, DataComponentType<Integer> kind, int percent, int unsaid) {
+        if (percent == unsaid) {
+            piece.remove(kind);
         } else {
-            piece.set(ModDataComponents.SERVO_LEVEL.get(), Math.max(0, percent));
+            piece.set(kind, percent);
         }
+    }
+
+    /** Whether the Servo in these is set to another speed for a sprint than for a walk. */
+    static boolean hasTwoSpeeds(ItemStack piece) {
+        return piece.has(ModDataComponents.SERVO_SPRINT.get());
     }
 
     // ---- its window
@@ -80,12 +97,11 @@ public class ArcSuitItem extends ArmorItem implements Gear {
 
     // ---- what it lives off
 
-    /** The chestplate keeps the suit going: once a second, from the one that is worn. */
+    /** The chestplate keeps the suit going, from the one that is worn. */
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
-        if (takesCrystal() && entity instanceof ServerPlayer player && (level.getGameTime() + player.getId()) % ArcSuit.PASS_TICKS == 0
-                && player.getItemBySlot(EquipmentSlot.CHEST) == stack) {
-            ArcSuit.pass(player, stack);
+        if (takesCrystal() && entity instanceof ServerPlayer player && player.getItemBySlot(EquipmentSlot.CHEST) == stack) {
+            ArcSuit.tick(player, stack);
         }
     }
 
