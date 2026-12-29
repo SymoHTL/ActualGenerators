@@ -39,6 +39,8 @@ import java.util.Set;
 public final class BenchStationTests {
     /** The 3x3x3 template with nothing in it: a station is built far away, not in the test's box. */
     private static final String EMPTY = "empty";
+    /** The height of the showroom's ground where it is laid here: the chunk miner takes ground to dig, which this flat world has none of. */
+    private static final int SHOWROOM_GROUND = 64;
 
     private BenchStationTests() {
     }
@@ -145,7 +147,8 @@ public final class BenchStationTests {
 
     /**
      * The showroom laid as a launch lays it, in one go round one spawn: the ground flattened, the
-     * tap's room cut, every site built, none of them on another or in the way of the path. What a
+     * tap's room cut, every site built, none of them on another or in the way of the path, wherever in its
+     * chunk the spawn lies (the chunk miner moves with that), and the tap not under a site that digs. What a
      * site does once it stands is the test above; the deletion of the last level and the light on
      * a client's screen are nobody's. A site of other mods' blocks may be missing where they are.
      * The animals of the new world are led off the ground first: a sheep stood where a drawer was to
@@ -159,12 +162,12 @@ public final class BenchStationTests {
         List<Sheep> flock = new ArrayList<>();
         for (int step = 0; step < 20; step++) {
             Sheep sheep = EntityType.SHEEP.create(level);
-            sheep.moveTo(spawn.getX() + 0.5, level.getSeaLevel() + 2, spawn.getZ() + 4 * step + 0.5);
+            sheep.moveTo(spawn.getX() + 0.5, SHOWROOM_GROUND + 2, spawn.getZ() + 4 * step + 0.5);
             level.getChunkAt(sheep.blockPosition());
             level.addFreshEntity(sheep);
             flock.add(sheep);
         }
-        Showroom.Laid laid = Showroom.lay(level, spawn);
+        Showroom.Laid laid = Showroom.lay(level, spawn, SHOWROOM_GROUND);
         long stood = flock.stream().filter(sheep -> laid.room().contains(sheep.position())).count();
         List<String> stand = flock.stream().filter(sheep -> !sheep.isRemoved() && laid.room().contains(sheep.position()))
                 .map(sheep -> sheep.blockPosition().toShortString()).toList();
@@ -187,6 +190,17 @@ public final class BenchStationTests {
         helper.assertValueEqual(laid.missing(), allowed, "what of the showroom does not stand");
         helper.assertTrue(stood > 10 && stand.isEmpty(), "of " + stood + " sheep on the showroom's ground these still stand there: " + stand);
         helper.succeed();
+    }
+
+    /**
+     * The showroom's chunk miner on a hill with a cave, a lake and lava in it: it stands whole and nothing runs before the
+     * lever; a click on that starts it, floor after floor, and what it digs arrives in the Depot, with Fortune to the last
+     * block; a second click stops it and a third takes it down to the bedrock. Nothing outside of its one chunk is
+     * touched, and nobody who walks about there gets into the hole.
+     */
+    @GameTest(template = EMPTY, batch = BenchStations.BATCH, timeoutTicks = 8000)
+    public static void theChunkMinerDigsItsChunkAndNothingElse(GameTestHelper helper) {
+        ShowroomMinerProof.prove(helper, (BenchStations.all().size() + 9) * BenchStations.FAR_STEP);
     }
 
     /**
