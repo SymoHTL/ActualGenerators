@@ -452,12 +452,9 @@ public final class UplinkTests {
         helper.succeed();
     }
 
-    // ---- the fifth slot
+    // ---- the last slot
 
-    /**
-     * Of every tool with the best crystal: whatever is in it already, some module goes into the next free slot, up to the last. The
-     * cutter has four modules for its five slots since the Live Edge went out of it, and takes all four of them.
-     */
+    /** Of every tool with the best crystal: whatever is in it already, some module goes into the next free slot, up to the last. */
     @GameTest(template = "empty")
     public static void everyToolHasAModuleForEverySlot(GameTestHelper helper) {
         List<String> seen = new ArrayList<>();
@@ -477,7 +474,7 @@ public final class UplinkTests {
                         in.add(gear.modules().get(place));
                     }
                 }
-                helper.assertTrue(in.size() == Math.min(slots, gear.host() == GearModule.Host.CUTTER ? 4 : slots) || gear.modules().stream().anyMatch(module -> gear.slotFor(tool, module(module)) > 0),
+                helper.assertTrue(in.size() == slots || gear.modules().stream().anyMatch(module -> gear.slotFor(tool, module(module)) > 0),
                         item.getId().getPath() + " has " + slots + " slots and nothing goes into the next one beside " + in);
             }
             seen.add(item.getId().getPath());

@@ -20,6 +20,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -52,6 +53,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static dev.symo.actualgenerators.gametest.GearRigs.DARMSTADTIUM;
@@ -613,8 +615,9 @@ public final class GearModuleTests {
     /** With a smaller crystal the ones past its slots stay in and rest, the window and the tooltip say so, and a better one wakes them. */
     @GameTest(template = ARENA)
     public static void aModuleRestsUntilItsCrystalIsBack(GameTestHelper helper) {
-        helper.assertValueEqual(Stream.of(LEAD, NICKEL, SILVER, GearRigs.LITHIUM, DARMSTADTIUM)
-                .map(grade -> GearModules.openSlots(ModItems.TUNING_DRILL.get(), grade)).toList(), List.of(1, 2, 3, 4, 5), "slots by crystal");
+        List.of(ModItems.TUNING_DRILL.get(), ModItems.ARC_CUTTER.get(), ModItems.ARC_CASTER.get()).forEach(tool ->
+                helper.assertValueEqual(Stream.of(LEAD, NICKEL, SILVER, GearRigs.LITHIUM, DARMSTADTIUM).map(grade -> GearModules.openSlots(tool, grade)).toList(),
+                        List.of(1, 2, 3, 4, tool == ModItems.ARC_CUTTER.get() ? 4 : 5), "slots of " + tool + " by crystal"));
         ItemStack drill = with(drill(TuningDrillItem.Mode.FACE, full(SILVER)), GearModule.MAGNET, GearModule.INDUCTION, GearModule.WIDE_FIELD);
         ServerPlayer player = holding(helper, drill);
         for (boolean open : new boolean[] {true, false, true}) {
@@ -626,6 +629,41 @@ public final class GearModuleTests {
             helper.assertValueEqual(GearModules.on(drill).contains(GearModule.WIDE_FIELD), open, "the module in the third slot works with " + with);
             helper.assertValueEqual(said(drill, "gear.module.rests.needs") && said(drill, "gear.crystal.silver"), !open, "the window says what it rests for, with " + with);
             helper.assertValueEqual(tooltip(helper, drill, "gear.module.rests"), !open, "the tooltip says that it rests, with " + with);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * There are only four slots: a module in the fifth slot of a cutter from before moves into a
+     * free one, switched as it was, and comes back where none is free. With a small crystal too,
+     * where the free one rests.
+     */
+    @GameTest(template = ARENA)
+    public static void whatIsInAFifthSlotFromBeforeMovesUp(GameTestHelper helper) {
+        for (int grade : List.of(LEAD, DARMSTADTIUM)) {
+            ItemStack cutter = cutter(grade);
+            GearPower.slots(cutter).setStackInSlot(1, module(GearModule.BOOSTER));
+            GearPower.slots(cutter).setStackInSlot(2, module(GearModule.LIVE_EDGE));
+            GearPower.slots(cutter).setStackInSlot(3, module(GearModule.SEEDER));
+            GearPower.slots(cutter).setStackInSlot(4, module(GearModule.UPLINK));
+            GearPower.slots(cutter).setStackInSlot(5, module(GearModule.MAGNET));
+            GearModules.flip(cutter, GearModule.MAGNET);
+            ServerPlayer player = holding(helper, cutter);
+            player.doTick();
+            helper.assertValueEqual(IntStream.rangeClosed(1, 5).mapToObj(slot -> String.valueOf(GearModules.in(cutter, slot))).toList(),
+                    List.of("BOOSTER", "MAGNET", "SEEDER", "UPLINK", "null"), "what is in its slots by grade " + grade);
+            helper.assertTrue(!GearModules.isSwitchedOn(cutter, GearModule.MAGNET), "the one that moved is still switched off");
+            helper.assertValueEqual(player.getInventory().countItem(ModItems.gearModule(GearModule.MAGNET).get()), 0, "Magnet Modules that came back though a slot was free");
+            helper.assertValueEqual(GearMenu.panel(ModItems.ARC_CUTTER.get()).height() < GearMenu.panel(ModItems.TUNING_DRILL.get()).height(), true, "the cutter's panel ends after four");
+
+            // Two of one kind fill its four: there is no room for the fifth.
+            GearPower.slots(cutter).setStackInSlot(5, module(GearModule.SEEDER));
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.doTick();
+            player.setItemInHand(InteractionHand.MAIN_HAND, cutter);
+            player.doTick();
+            helper.assertTrue(GearPower.in(cutter, 5).isEmpty(), "the fifth slot is empty by grade " + grade);
+            helper.assertValueEqual(player.getInventory().countItem(ModItems.gearModule(GearModule.SEEDER).get()), 1, "modules that came back with every slot taken");
         }
         helper.succeed();
     }

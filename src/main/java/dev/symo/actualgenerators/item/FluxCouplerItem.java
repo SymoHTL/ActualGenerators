@@ -214,7 +214,7 @@ public class FluxCouplerItem extends Item {
         }
         // Staggered by slot so two couplers in one inventory do not both fire on the same tick,
         // and so two players carrying one do not line up either.
-        if ((level.getGameTime() + slot) % intervalTicks() != 0) {
+        if ((CarriedClock.now(player) + slot) % intervalTicks() != 0) {
             return;
         }
         run(stack, chargeableGear(player, stack));

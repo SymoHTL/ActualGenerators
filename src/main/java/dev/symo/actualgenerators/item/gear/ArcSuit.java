@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.CarriedClock;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -141,7 +142,7 @@ public final class ArcSuit {
 
     /** Every tick of whoever wears this chestplate. The game tells nobody that a player starts to sprint, so the Servo looks. */
     static void tick(ServerPlayer player, ItemStack chest) {
-        if ((player.level().getGameTime() + player.getId()) % PASS_TICKS == 0) {
+        if ((CarriedClock.now(player) + player.getId()) % PASS_TICKS == 0) {
             pass(player, chest);
         } else if (ArcSuitItem.hasTwoSpeeds(player.getItemBySlot(EquipmentSlot.LEGS))) {
             hurry(player, gradeOf(player, chest));

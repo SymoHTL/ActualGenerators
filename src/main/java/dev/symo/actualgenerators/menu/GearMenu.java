@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.CarriedClock;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcCutterItem;
@@ -211,12 +212,17 @@ public class GearMenu extends HeldItemMenu {
 
     /** Slots for modules: one for each of the suit's, and of a tool's as many as the best crystal opens. */
     public static int places(Gear gear) {
-        return gear.host().isTool() ? GearModules.TOOL_SLOTS : gear.modules().size();
+        return GearModules.slots(gear);
     }
 
-    /** The panel with a tool's modules. */
-    public static MachineLayout.Box panel() {
-        return MachineLayout.upgradePanel(GearModules.TOOL_SLOTS);
+    /** The panel with this tool's modules. */
+    public static MachineLayout.Box panel(Gear tool) {
+        return MachineLayout.upgradePanel(places(tool));
+    }
+
+    /** The panel off the left edge of this window, or null where it has none: a piece of the suit has its modules in its middle. */
+    public @Nullable MachineLayout.Box panel() {
+        return gear().getItem() instanceof Gear gear && gear.host().isTool() ? panel(gear) : null;
     }
 
     /** One of the three lines beside a slot of the panel; the two lower ones leave room for the switch. */
@@ -482,7 +488,7 @@ public class GearMenu extends HeldItemMenu {
 
     /** A pass of the tool's Uplink came to this. It stands for a second, as the reason a machine stands still for does. */
     public void uplinkDid(Uplink.State state) {
-        long now = playerInventory.player.level().getGameTime();
+        long now = CarriedClock.now(playerInventory.player);
         if (state.ordinal() != uplink.get() && now >= uplinkStands) {
             uplink.set(state.ordinal());
             uplinkStands = now + MachineBlockEntity.HALT_HOLD_TICKS;

@@ -235,6 +235,11 @@ public final class PadRun {
     }
 
     private void place(PadSites.Site site) {
+        // No click of the game's own comes before this, and only such a one is held back from a player in adventure mode.
+        if (!player.mayBuild()) {
+            count(Went.REFUSED);
+            return;
+        }
         PadSites.Spot spot = site.look(level);
         if (!LiveChunks.isThere(level, site.host()) || !level.getBlockState(site.host()).is(kind)
                 || spot != PadSites.Spot.FREE && spot != PadSites.Spot.PAD) {

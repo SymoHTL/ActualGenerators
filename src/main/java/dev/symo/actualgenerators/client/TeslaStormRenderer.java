@@ -330,7 +330,8 @@ public final class TeslaStormRenderer {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft minecraft = Minecraft.getInstance();
         ClientLevel level = minecraft.level;
-        if (level == null || minecraft.isPaused() || minecraft.player == null) {
+        // In a frozen world the time stands still: a bolt that fell in its last tick would thunder with every one after it.
+        if (level == null || minecraft.isPaused() || minecraft.player == null || !level.tickRateManager().runsNormally()) {
             return;
         }
         List<TeslaArrayBlockEntity> cells = cells(level);

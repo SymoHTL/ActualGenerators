@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.CarriedClock;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +27,7 @@ final class HeatGuard {
             return;
         }
         Wearer wearer = Wearer.of(player);
-        long now = player.level().getGameTime();
+        long now = CarriedClock.now(player);
         boolean still = now - wearer.burnedAt < BETWEEN_HITS;
         float more = Math.max(0, event.getAmount() - (still ? wearer.burned : 0));
         ItemStack chest = ArcSuit.chestOf(player);

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -193,21 +194,26 @@ public final class FluxCouplerTests {
         ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
         FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_INPUT,
                 FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), 1, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
-        ItemStack gear = ModItems.LEAD_FLUX_CRYSTAL.toStack();
+        ItemStack gear = GearRigs.fitted(ModItems.TUNING_DRILL.toStack(), GearRigs.crystal(GearRigs.LEAD, 0));
 
         helper.assertTrue(FluxCouplerItem.isActive(coupler), "a fresh coupler starts switched on");
         FluxCouplerItem.setActive(coupler, false);
 
         inventory.setItem(0, coupler);
         inventory.setItem(1, gear);
-        // inventoryTick is where the switch is honoured, so drive it the way the game does.
-        for (int tick = 0; tick < FluxCouplerItem.intervalTicks() * 2; tick++) {
-            coupler.inventoryTick(helper.getLevel(), player, 0, false);
+        // Its turn goes by the slot it is in, and no time passes here: of as many slots as a pass takes ticks one has it.
+        for (int slot = 0; slot < FluxCouplerItem.intervalTicks(); slot++) {
+            coupler.inventoryTick(helper.getLevel(), player, slot, false);
         }
 
         helper.assertValueEqual(FluxCouplerItem.chargeHeld(coupler), ModItems.LEAD_FLUX_CRYSTAL.get().capacity(),
                 "a coupler that is off spends nothing");
-        helper.assertValueEqual(FluxCrystalItem.energyOf(gear), 0L, "and charges nothing");
+        helper.assertValueEqual(GearPower.energy(gear), 0L, "and charges nothing");
+        FluxCouplerItem.setActive(coupler, true);
+        for (int slot = 0; slot < FluxCouplerItem.intervalTicks(); slot++) {
+            coupler.inventoryTick(helper.getLevel(), player, slot, false);
+        }
+        helper.assertTrue(GearPower.energy(gear) > 0, "switched on, the same ticks charge it");
 
         helper.succeed();
     }

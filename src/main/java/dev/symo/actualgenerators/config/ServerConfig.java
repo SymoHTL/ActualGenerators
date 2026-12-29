@@ -1457,8 +1457,9 @@ public final class ServerConfig {
         GEAR_ENCHANTABILITY = BUILDER.defineInRange("enchantability", 14, 1, 1000);
 
         BUILDER.comment(
-                "Slots for modules a tool has with each crystal, Lead to Darmstadtium, 5 at most. What is in a slot that a",
-                "smaller crystal does not open stays in it and does nothing.");
+                "Slots for modules a tool has with each crystal, Lead to Darmstadtium, 5 at most and never more than there are",
+                "modules for it, which is 4 for the Arc Cutter. What is in a slot that a smaller crystal does not open stays",
+                "in it and does nothing.");
         GEAR_TOOL_SLOTS = BUILDER.<Number>defineList("toolSlots", List.of(1, 2, 3, 4, 5), entry -> entry instanceof Number);
 
         BUILDER.comment(

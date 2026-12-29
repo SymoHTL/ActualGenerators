@@ -667,13 +667,16 @@ public final class SavedFieldTests {
 
     /**
      * A game time out of the future, from a world whose clock was set back or from another world's
-     * building: the wait it stands for is one whole wait at most, and not years.
+     * building: the wait it stands for is one whole wait at most, and not years. A beam that was
+     * driven in the future would hold until then with nothing driving it.
      */
     @GameTest(template = "platform")
     public static void aSavedTimeIsNeverFurtherAwayThanItsWait(GameTestHelper helper) {
         BlockPos at = new BlockPos(2, 1, 2);
         long far = helper.getLevel().getGameTime() + 50_000_000;
         BlockPos beside = new BlockPos(0, 1, 0);
+        BlockPos ring = new BlockPos(4, 1, 4);
+        helper.setBlock(ring, ModBlocks.PARTICLE_COLLIDER.get());
         helper.setBlock(at, ModBlocks.TESLA_ARRAY.get());
         helper.setBlock(beside, ModBlocks.GROWTH_CHAMBER.get());
         Saves.reload(helper, at, saved -> {
@@ -681,6 +684,7 @@ public final class SavedFieldTests {
             saved.putLong("StormUntil", far);
         });
         Saves.reload(helper, beside, saved -> saved.putLong("QuietUntil", far));
+        Saves.reload(helper, ring, saved -> saved.putLong("DrivenAt", far));
         helper.startSequence().thenIdle(2).thenExecute(() -> {
             if (!(helper.getBlockEntity(at) instanceof TeslaArrayBlockEntity array)) {
                 throw new GameTestAssertException("no Tesla Array");
@@ -690,6 +694,9 @@ public final class SavedFieldTests {
             BlockEntity chamber = helper.getBlockEntity(beside);
             aWaitOf(helper, chamber.saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("QuietUntil") - helper.getLevel().getGameTime(),
                     ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100), "a shaken chamber stays quiet");
+            long driven = helper.getBlockEntity(ring).saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("DrivenAt");
+            helper.assertTrue(driven <= helper.getLevel().getGameTime(), "a collider's beam was last driven "
+                    + (driven - helper.getLevel().getGameTime()) + " ticks from now");
         }).thenSucceed();
     }
 

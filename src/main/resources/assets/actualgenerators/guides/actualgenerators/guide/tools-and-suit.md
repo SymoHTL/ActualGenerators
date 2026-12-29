@@ -64,7 +64,7 @@ In creative nothing is paid, but there has to be a crystal in it.
 | Nickel | diamond | 8 | 12, 5, 32 | 20, toughness 8 | 55 % | 2 |
 | Silver | diamond | 8.5 | 16, 6, 40 | 20, toughness 10 | 65 % | 3 |
 | Lithium | netherite | 9 | 20, 8, 48 | 20, toughness 12 | 80 % | 4 |
-| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 | 95 % | 5 |
+| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 | 95 % | 5, the Arc Cutter 4 |
 
 The window shows what the next crystal would give, after an arrow.
 
@@ -124,8 +124,8 @@ Under a storm that a [Tesla Array](generators.md) seeded, the sky pays for the s
 
 ## Modules for the tools
 
-A tool has one slot for each step of its crystal, one with Lead and five with Darmstadtium, in the panel at the left of its
-window. A module goes in there or by a right click with it onto the tool in your inventory, any of them into any slot,
+A tool has one slot for each step of its crystal, one with Lead and five with Darmstadtium (the Arc Cutter has four, as many as there
+are modules for it), in the panel at the left of its window. A module goes in there or by a right click with it onto the tool in your inventory, any of them into any slot,
 and each has a switch. Put a smaller crystal in and the modules in the slots it does not open stay where they are and stay inactive until a better one is
 back.
 
