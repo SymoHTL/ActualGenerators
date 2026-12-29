@@ -399,8 +399,8 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         Chrome.typingGround(graphics, left, top, NetworkOverviewMenu.SEARCH);
         for (PadRow each : padRows) {
             NetworkOverview.Pad pad = each.pad();
-            MachineLayout.Box open = NetworkOverviewMenu.openButton(each.row());
             boolean opens = menu.canOpen(pad);
+            MachineLayout.Box open = NetworkOverviewMenu.openButton(each.row());
             groundRow(graphics, each.row(), pad.at(), !pad.loaded() ? WindowColours.AWAY : OverviewWindowText.trouble(pad) == null ? WindowColours.GOES : WindowColours.STUCK,
                     opens && over(mouseX, mouseY, open), mouseX, mouseY);
             for (int link = 0; link < each.links().size(); link++) {

@@ -807,6 +807,45 @@ def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
 }
 tasks.named('check') { dependsOn checkCyclesGoBothWays }
 
+// A key whose press a menu can refuse (menu.canLeave() && over(..., LEAVE_BUTTON)) is asked for the same where it is drawn, worded
+// and explained. The network picker drew "Leave" for a visitor whose press did nothing and said nothing (2026-12-29).
+def checkAKeyIsDrawnWhereItsPressCounts = tasks.register('checkAKeyIsDrawnWhereItsPressCounts') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def keys = 0
+        sources.each { file ->
+            def lines = file.readLines('UTF-8').collect { it.replaceAll(~/\/\/.*/, '') }
+            def pairs = [] as Set
+            lines.each { line ->
+                def press = line =~ /menu\.(can\w+)\(\w*\)\s*&&\s*over\(\w+, \w+, (\w+Menu\.\w+)/
+                while (press.find()) {
+                    pairs << [press.group(1), press.group(2)]
+                }
+            }
+            keys += pairs.size()
+            pairs.each { pair ->
+                lines.eachWithIndex { line, at ->
+                    if ((line =~ ('\\b' + java.util.regex.Pattern.quote(pair[1]) + '\\b')).find()
+                            && !lines.subList(Math.max(0, at - 3), at + 1).any { it.contains('menu.' + pair[0] + '(') }) {
+                        offenders << "${file.name}:${at + 1}: ${pair[1]} without menu.${pair[0]}()"
+                    }
+                }
+            }
+        }
+        if (keys < 4) {
+            throw new GradleException("checkAKeyIsDrawnWhereItsPressCounts: found ${keys} keys a menu can refuse; the pattern no longer reads the screens")
+        }
+        if (offenders) {
+            throw new GradleException("checkAKeyIsDrawnWhereItsPressCounts: a key whose press the menu can refuse is drawn, worded and explained "
+                    + "only while the menu takes the press (ask it within the three lines above):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkAKeyIsDrawnWhereItsPressCounts: ${keys} keys a menu can refuse, each asked for wherever it is used")
+    }
+}
+tasks.named('check') { dependsOn checkAKeyIsDrawnWhereItsPressCounts }
+
 // A line that puts a number before the thing it counts has a second form for exactly one, under
 // the same key with ".one" behind it ("3048 coil", "1 pads"), and Counted.key picks between them.
 // A key that has the form is named in the code only as the first argument of Counted.key, and

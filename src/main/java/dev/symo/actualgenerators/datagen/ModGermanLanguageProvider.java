@@ -1090,7 +1090,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Braucht Signal");
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
-        add("message.actualgenerators.network.injector_not_yours", "Diesen Injektor kann nur umhängen, wer ihn gesetzt hat oder in seinem Netzwerk ist");
+        add("message.actualgenerators.network.injector_not_yours", "Diesen Injektor kann nur umhängen, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele Netzwerke, in denen nichts ist (%s). Lösche erst welche.");
         add("gui.actualgenerators.side.blocked", "In der Struktur");
         add("gui.actualgenerators.side.bottom", "Unten");

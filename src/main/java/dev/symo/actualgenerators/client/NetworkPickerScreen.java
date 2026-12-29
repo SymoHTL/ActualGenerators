@@ -72,6 +72,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     private boolean stale = true;
     private WindowAnswer wordedAnswer = WindowAnswer.NONE;
     private boolean wordedInviting;
+    private boolean wordedLeaving;
 
     public NetworkPickerScreen(NetworkPickerMenu menu, Inventory playerInventory, Component title) {
         super(menu, title, NetworkPickerMenu.WIDTH, NetworkPickerMenu.HEIGHT);
@@ -253,12 +254,13 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     // ------------------------------------------------------------------ the words
 
     private void word() {
-        if (!stale && wordedAnswer == menu.answer() && wordedInviting == canInvite()) {
+        if (!stale && wordedAnswer == menu.answer() && wordedInviting == canInvite() && wordedLeaving == menu.canLeave()) {
             return;
         }
         stale = false;
         wordedAnswer = menu.answer();
         wordedInviting = canInvite();
+        wordedLeaving = menu.canLeave();
         words.clear();
         words.add(menu.answer() == WindowAnswer.NONE ? PickerWindowText.title(title) : menu.answer().line(NetworkPickerMenu.TITLE));
         words.add(PickerWindowText.button(NetworkPickerMenu.CREATE_BUTTON, "gui.actualgenerators.picker.create"));
@@ -298,7 +300,9 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         for (int index = 0; index < memberRows(); index++) {
             words.add(PickerWindowText.member(index, owns, menu.members().get(memberScroll + index).name()));
         }
-        words.add(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+        if (menu.canLeave()) {
+            words.add(PickerWindowText.button(NetworkPickerMenu.LEAVE_BUTTON, "gui.actualgenerators.picker.leave"));
+        }
     }
 
     // ------------------------------------------------------------------ the grounds
@@ -387,8 +391,10 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                     memberScroll = to;
                     stale = true;
                 });
-        key(graphics, NetworkPickerMenu.LEAVE_BUTTON, Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_LEAVE) ? WindowColours.ARMED : WindowColours.KEY,
-                mouseX, mouseY);
+        if (menu.canLeave()) {
+            key(graphics, NetworkPickerMenu.LEAVE_BUTTON, Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_LEAVE) ? WindowColours.ARMED : WindowColours.KEY,
+                    mouseX, mouseY);
+        }
     }
 
     /** The sixteen dyes, the network's own framed. */

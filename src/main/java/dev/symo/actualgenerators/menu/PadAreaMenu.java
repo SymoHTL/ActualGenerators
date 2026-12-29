@@ -82,6 +82,8 @@ public class PadAreaMenu extends AbstractContainerMenu {
     /** Where the side panel would stand for its cross of faces to land in the middle of the sides' glass. */
     static final MachineLayout.Box CROSS = new MachineLayout.Box("sides", 216, 13, 74, 114);
     public static final MachineLayout.Box PLACE_BUTTON = new MachineLayout.Box("place button", 9, 216, 88, 15);
+    /** In Place's own spot: while a run goes on there is only this one. */
+    public static final MachineLayout.Box STOP_BUTTON = PLACE_BUTTON;
     public static final MachineLayout.Box TAKE_OFF_BUTTON = new MachineLayout.Box("take off button", 100, 216, 88, 15);
     public static final MachineLayout.Box ALSO_BUTTON = new MachineLayout.Box("set up too button", 191, 215, 17, 17);
 

@@ -816,7 +816,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("message.actualgenerators.break.gone", "Something else took it first");
         add("message.actualgenerators.network.too_many_empty", "Too many networks with nothing on them (%s). Delete some first.");
-        add("message.actualgenerators.network.injector_not_yours", "Only who placed this injector, or is on its network, can move it");
+        add("message.actualgenerators.network.injector_not_yours", "Only who placed this injector, or was invited to its network, can move it");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Giving off %s");
         add("gui.actualgenerators.hatch.mode.control", "Control");
