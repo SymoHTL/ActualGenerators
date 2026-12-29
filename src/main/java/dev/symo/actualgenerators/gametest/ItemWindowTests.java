@@ -45,7 +45,7 @@ import static dev.symo.actualgenerators.gametest.GearRigs.stand;
 public final class ItemWindowTests {
     private static final String EMPTY = "empty";
     /** One more than the highest button any of these windows has with what the rig puts in it. */
-    private static final int BUTTONS = 48;
+    private static final int BUTTONS = 100;
 
     private ItemWindowTests() {
     }

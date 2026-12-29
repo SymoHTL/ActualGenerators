@@ -185,7 +185,7 @@ public final class SuitLookTests {
         helper.assertTrue(GearModules.stepsUp(leggings) && !leggings.has(ModDataComponents.GEAR_SETTING.get()), "fresh leggings step up, and say nothing of it");
         GearMenu menu = opened(player, EquipmentSlot.LEGS);
         for (int percent : new int[] {0, 50, 100}) {
-            menu.clickMenuButton(player, GearMenu.servoButton(Gait.WALK, percent * GearMenu.SERVO_STEPS / 100));
+            menu.clickMenuButton(player, GearMenu.Slider.of(Gait.WALK).button(percent * GearMenu.SERVO_STEPS / 100));
             for (boolean on : new boolean[] {false, true}) {
                 helper.assertTrue(menu.clickMenuButton(player, GearMenu.BUTTON_STEP), "the switch is there at " + percent + " %");
                 ArcSuit.refresh(player);

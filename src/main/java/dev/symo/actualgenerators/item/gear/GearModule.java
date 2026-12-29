@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.registries.DeferredItem;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,14 +47,30 @@ public enum GearModule {
     INDUCTION(Host.DRILL),
     /** Plants the tree again. */
     SEEDER(Host.CUTTER),
-    /** A blow jumps on to more monsters. */
-    LIVE_EDGE(Host.CUTTER),
+    LIVE_EDGE(),
     /** One hard hit instead of the jumps. */
     FOCUS(Host.CASTER),
     /** What is hit stands still. */
     STUN(Host.CASTER),
     /** Charges the tool in a hand out of its player's Energy Injectors. */
-    UPLINK(Host.DRILL, Host.CUTTER, Host.CASTER);
+    UPLINK(Host.DRILL, Host.CUTTER, Host.CASTER),
+
+    /** Eats out of the inventory ({@link Feeder}). */
+    FEEDER(Host.HELMET),
+    /** Takes bad effects off ({@link Purifier}). */
+    PURIFIER(Host.HELMET),
+    /** Yellow hearts for charge ({@link Shield}). */
+    SHIELD(Host.CHESTPLATE),
+    /** Blocks farther away are in reach ({@link LongReach}). */
+    LONG_REACH(Host.CHESTPLATE),
+    /** Nothing slows a step, a stroke or the digging ({@link Fins}). */
+    FINS(Host.LEGGINGS),
+    /** Takes the fire ({@link HeatGuard}). */
+    HEAT_GUARD(Host.LEGGINGS),
+    /** Jumps higher ({@link Spring}). */
+    SPRING(Host.BOOTS),
+    /** Steps nobody hears ({@link SoftSoles}). */
+    SOFT_SOLES(Host.BOOTS);
 
     /** What a module goes into. */
     public enum Host {
@@ -96,9 +113,19 @@ public enum GearModule {
         return Arrays.stream(values()).filter(module -> module.piece() != null).toArray(GearModule[]::new);
     }
 
-    /** The one piece of the suit it goes into; nothing for a tool's. */
+    /** The one piece of the suit it goes into; nothing for a tool's, nor for one that goes into nothing. */
     public @Nullable ArmorItem.Type piece() {
-        return hosts.getFirst().piece;
+        return isRetired() ? null : hosts.getFirst().piece;
+    }
+
+    /** Whether it goes into nothing any more: the item stays what it is, and nobody can make or find another one. */
+    public boolean isRetired() {
+        return hosts.isEmpty();
+    }
+
+    /** Every module there is to have: what goes into nothing any more is not among them. */
+    public static List<GearModule> toHave() {
+        return Arrays.stream(values()).filter(module -> !module.isRetired()).toList();
     }
 
     public String id() {
@@ -107,7 +134,7 @@ public enum GearModule {
 
     /** Whether it went into this one in an earlier version, where one may still lie in a slot. */
     private boolean wentInto(Host host) {
-        return this == INDUCTION && host == Host.CUTTER;
+        return (this == INDUCTION || this == LIVE_EDGE) && host == Host.CUTTER;
     }
 
     /** The place of its switch among those of this item, which is what an item saves: one that went into it once keeps its place. */
@@ -131,6 +158,9 @@ public enum GearModule {
 
     /** What it does: one line where that is the same in all it goes into, else a line for each with its name before it. */
     public List<Component> says() {
+        if (isRetired()) {
+            return List.of(Component.translatable("gui.actualgenerators.gear.module.retired"));
+        }
         Map<Component, List<Item>> does = new LinkedHashMap<>();
         into().forEach(item -> does.computeIfAbsent(tells(((Gear) item).host()), of -> new ArrayList<>()).add(item));
         return does.size() == 1 ? List.copyOf(does.keySet()) : does.entrySet().stream()
@@ -145,10 +175,11 @@ public enum GearModule {
             case BOOSTER -> new Object[] {caster ? seconds(GearStats.boosterCasterTicks()) : trimmed(GearStats.boosterSpeed())};
             case WIDE_FIELD -> caster ? new Object[] {Numbers.grouped(GearStats.wideFieldJumps()), Numbers.grouped(GearStats.wideFieldJumpBlocks())}
                     : new Object[] {Numbers.grouped(GearStats.wideFieldWidth()), Numbers.grouped(GearStats.wideFieldVein())};
-            case LIVE_EDGE -> new Object[] {Numbers.grouped(GearStats.liveEdgeJumps()), Numbers.grouped(GearStats.liveEdgeBlocks()),
-                    Numbers.trimmed(GearStats.liveEdgeKeeps() * 100, 1)};
             case FOCUS -> new Object[] {trimmed(GearStats.focusDamage())};
             case STUN -> new Object[] {seconds(GearStats.stunTicks())};
+            case SHIELD -> new Object[] {trimmed(GearStats.shieldPoints() / 2.0), seconds(GearStats.shieldTicks())};
+            case LONG_REACH -> new Object[] {Numbers.grouped(GearStats.longReachBlocks())};
+            case SPRING -> new Object[] {Numbers.grouped(GearStats.springBlocks())};
             default -> new Object[0];
         });
     }
@@ -161,11 +192,11 @@ public enum GearModule {
         return trimmed(ticks / 20.0);
     }
 
-    /** What a tick of it at work costs, or nothing: a tool's modules and the Damper are paid by what they do. */
+    /** What a tick of it at work costs, or nothing: a tool's modules and most of the suit's are paid by what they do ({@link #paidBy}). */
     @Nullable GearCost draws() {
         return switch (this) {
             case FLIGHT -> GearCost.FLIGHT;
-            case SIGHT, BREATHER, SERVO -> GearCost.MODULE;
+            case SIGHT, BREATHER, SERVO, FINS -> GearCost.MODULE;
             default -> null;
         };
     }
@@ -175,7 +206,7 @@ public enum GearModule {
         return this == WIDE_FIELD && host != Host.CASTER ? null : price();
     }
 
-    /** What it costs, for a tool's; null for the suit's, whose window says it for all of them together, and for what costs nothing. */
+    /** What it costs; null for the suit's that are paid by the tick, whose window says it for all of them together, and for what costs nothing. */
     public @Nullable Component price() {
         GearCost cost = paidBy();
         if (cost != null) {
@@ -190,16 +221,23 @@ public enum GearModule {
         };
     }
 
-    /** The same in the two short lines beside its slot: what it gives this tool, and what that costs where it costs anything. */
+    /** The same with what it comes to on the crystal in this chestplate; null for a module that is not paid by the piece. */
+    public @Nullable Component priceFrom(ItemStack chest) {
+        GearCost cost = paidBy();
+        return cost == null ? null : Component.translatable("gui.actualgenerators.gear.module.costs." + id(), GearPower.saysPrice(chest, cost));
+    }
+
+    /** The same in the two short lines beside its slot: what it gives this one, and what that costs where it costs anything. A row of the suit's window has room for the first. */
     public List<Component> inShort(Host host) {
         boolean caster = host == Host.CASTER;
         Component gives = switch (this) {
             case BOOSTER -> caster ? inShort(".caster", seconds(GearStats.boosterCasterTicks())) : inShort("", trimmed(GearStats.boosterSpeed()));
             case WIDE_FIELD -> caster ? inShort(".caster", Numbers.grouped(GearStats.wideFieldJumps()))
                     : inShort("", Numbers.grouped(GearStats.wideFieldWidth()), Numbers.grouped(GearStats.wideFieldVein()));
-            case LIVE_EDGE -> inShort("", Numbers.grouped(GearStats.liveEdgeJumps()));
             case FOCUS -> inShort("", trimmed(GearStats.focusDamage()));
             case STUN -> inShort("", seconds(GearStats.stunTicks()));
+            case SHIELD -> inShort("", trimmed(GearStats.shieldPoints() / 2.0));
+            case LONG_REACH -> inShort("", Numbers.grouped(GearStats.longReachBlocks()));
             default -> inShort("");
         };
         int more = switch (this) {
@@ -219,14 +257,21 @@ public enum GearModule {
         return Component.translatable("gui.actualgenerators.gear.module." + id() + ".short" + of, numbers);
     }
 
-    /** What each thing it does costs, for a tool's module that is paid by the piece; null for one that is not. */
+    /** What each thing it does costs, for a module that is paid by the piece; null for one that is not. */
     @Nullable GearCost paidBy() {
         return switch (this) {
             case MAGNET -> GearCost.PULL;
             case INDUCTION -> GearCost.SMELT;
             case SEEDER -> GearCost.SAPLING;
-            case LIVE_EDGE -> GearCost.JUMP;
             case STUN -> GearCost.STUN;
+            case DAMPER -> GearCost.FALL;
+            case FEEDER -> GearCost.FEED;
+            case PURIFIER -> GearCost.CURE;
+            case SHIELD -> GearCost.SHIELD;
+            case LONG_REACH -> GearCost.REACH;
+            case HEAT_GUARD -> GearCost.HEAT;
+            case SPRING -> GearCost.LEAP;
+            case SOFT_SOLES -> GearCost.HUSH;
             default -> null;
         };
     }

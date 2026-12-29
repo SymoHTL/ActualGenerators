@@ -1,11 +1,11 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
-import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.registry.ModFluids;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.level.material.Fluid;
@@ -98,7 +98,8 @@ public final class CraftingTests {
 
         for (var holder : ModItems.ITEMS.getEntries()) {
             Item item = holder.get();
-            if (!reach.has(item)) {
+            // A module that goes into nothing any more is only what somebody still has of it.
+            if (!reach.has(item) && !(item instanceof GearModuleItem gear && gear.module().isRetired())) {
                 missing.add(holder.getId() + " (" + reach.why(item) + ")");
             }
         }

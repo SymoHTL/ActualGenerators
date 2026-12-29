@@ -72,7 +72,7 @@ final class Magnet {
 
     /** Set while a caster shoots: it may be in either hand, and everything it strikes down is one shot's. */
     private static @Nullable Use shot;
-    /** The newest blow that killed, until the tick is over: a Live Edge and a sweep kill several at once. */
+    /** The newest blow that killed, until the tick is over: a sweep kills several at once. */
     private static @Nullable Use blow;
     /** Set from the moment something dies until it has dropped what it drops. */
     private static @Nullable Use kill;

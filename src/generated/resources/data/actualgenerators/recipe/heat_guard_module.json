@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "C": {
+      "item": "minecraft:magma_cream"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "TCT",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:heat_guard_module"
+  }
+}

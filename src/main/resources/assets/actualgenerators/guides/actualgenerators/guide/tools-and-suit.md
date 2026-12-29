@@ -16,6 +16,14 @@ item_ids:
   - actualgenerators:flight_module
   - actualgenerators:servo_module
   - actualgenerators:damper_module
+  - actualgenerators:feeder_module
+  - actualgenerators:purifier_module
+  - actualgenerators:shield_module
+  - actualgenerators:long_reach_module
+  - actualgenerators:fins_module
+  - actualgenerators:heat_guard_module
+  - actualgenerators:spring_module
+  - actualgenerators:soft_soles_module
   - actualgenerators:booster_module
   - actualgenerators:magnet_module
   - actualgenerators:wide_field_module
@@ -128,7 +136,6 @@ back.
 | Wide Field | drill, caster | 5x5 for 3x3 and 128 blocks of a vein; three more jumps of up to 12 blocks | A shot half as much again |
 | Induction | drill | What drops comes out smelted, not with Silk Touch | 0.005 % an item |
 | Seeder | cutter | Plants the tree again out of what it drops | 0.01 % a sapling |
-| Live Edge | cutter | A blow jumps on to two more monsters within 4 blocks at half the damage | 0.02 % a jump |
 | Focus | caster | The arc does not jump and hits twice as hard | A shot half as much again |
 | Stun | caster | What the arc hits stands still for 2 s; players and bosses are slowed at most | 0.02 % for each |
 | Uplink | all three | Charges the tool in your hand out of your networks' Energy Injectors | Nothing |
@@ -144,12 +151,14 @@ Each module says on itself what it fits. Hold Shift over a tool or a piece of th
 free slot in the window and it shows those that go in now. While the window is open, the ones you carry that would go in have a
 glowing frame.
 
+The **Live Edge Module** of older versions fits into nothing any more. An Arc Cutter that still has one gives it back when you hold it or open
+its window.
+
 <RecipeFor id="actualgenerators:booster_module" />
 <RecipeFor id="actualgenerators:magnet_module" />
 <RecipeFor id="actualgenerators:wide_field_module" />
 <RecipeFor id="actualgenerators:induction_module" />
 <RecipeFor id="actualgenerators:seeder_module" />
-<RecipeFor id="actualgenerators:live_edge_module" />
 <RecipeFor id="actualgenerators:focus_module" />
 <RecipeFor id="actualgenerators:stun_module" />
 <RecipeFor id="actualgenerators:uplink_module" />
@@ -185,9 +194,17 @@ piece.
 |---|---|---|---|
 | Sight | Helmet | You see in the dark | A full crystal lasts 83 minutes |
 | Breather | Helmet | Air under water | 83 minutes under water |
+| Feeder | Helmet | Eats food out of your inventory when you are hungry, never more than fits | 0.02 % a meal |
+| Purifier | Helmet | Takes Poison, Wither, Blindness, Nausea and Hunger off you | 0.1 % for each |
 | Flight | Chestplate | You fly as in creative | 21 minutes in the air |
+| Shield | Chestplate | Four yellow hearts that take a hit before your own do | 0.25 % for each half heart it builds up |
+| Long Reach | Chestplate | You build and break three blocks further away | 0.005 % a block beyond your own reach |
 | Servo | Leggings | Faster, and a whole block is a step | 83 minutes of walking at full speed |
+| Fins | Leggings | You swim much faster, and nothing slows you or your digging | 83 minutes of what they do |
+| Heat Guard | Leggings | Fire, lava and magma blocks cost charge and no hearts | 0.05 % for each half heart |
 | Damper | Boots | Takes a fall | 0.05 % for each block that would hurt |
+| Spring | Boots | You jump higher, up to four blocks | 0.01 % for each block higher |
+| Soft Soles | Boots | Sculk sensors and the Warden do not hear your steps | 0.002 % a step |
 
 The Servo has two sliders in the leggings' window, one for walking and one for sprinting: how much of its speed it uses, in steps of ten.
 Less speed costs less. At the top you go 60 % faster with Lead and twice as fast with Darmstadtium. Below them are two switches. Stepping up a
@@ -196,11 +213,36 @@ block works at any speed, also at 0 %, where the Servo costs nothing. With FOV o
 While the Flight Module works no fall hurts you, as in creative, and the Damper is not asked. When the crystal
 runs dry in the air both stop, so look at the charge before you go up.
 
+The **Feeder** takes the most filling food that fits whole. It leaves alone what you eat for another reason than hunger, such as golden apples
+and chorus fruit, and what is bad for you, such as rotten flesh.
+
+The **Shield** begins to build up five seconds after the last hit, one heart a second. The yellow hearts of a golden apple come on top of
+its own, and it never fills those up.
+
+With **Fins** water, lava, soul sand, honey, slime, cobwebs, berry bushes and powder snow do not slow your walk, and you dig as fast
+in the air and under water as on the ground. Sneaking, Slowness and Mining Fatigue still slow you. They cost nothing while nothing would slow you.
+
+The **Heat Guard** also puts you out. A bath in lava costs 0.4 % a second, and once the crystal cannot pay, it burns.
+
+The **Spring** has a slider in the boots' window, from the normal jump of one block to four, in half blocks. Sneak and jump for a normal
+one. Coming down from your own jump never hurts.
+
+With **Soft Soles** only walking, landing and swimming are silent. What you build, break, open or shoot is heard, and so is a step onto a
+sculk sensor itself.
+
 <RecipeFor id="actualgenerators:sight_module" />
 <RecipeFor id="actualgenerators:breather_module" />
 <RecipeFor id="actualgenerators:flight_module" />
 <RecipeFor id="actualgenerators:servo_module" />
 <RecipeFor id="actualgenerators:damper_module" />
+<RecipeFor id="actualgenerators:feeder_module" />
+<RecipeFor id="actualgenerators:purifier_module" />
+<RecipeFor id="actualgenerators:shield_module" />
+<RecipeFor id="actualgenerators:long_reach_module" />
+<RecipeFor id="actualgenerators:fins_module" />
+<RecipeFor id="actualgenerators:heat_guard_module" />
+<RecipeFor id="actualgenerators:spring_module" />
+<RecipeFor id="actualgenerators:soft_soles_module" />
 
 ## Enchantments
 

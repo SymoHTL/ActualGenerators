@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "actualgenerators:live_edge_module"
+        "recipe": "actualgenerators:soft_soles_module"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -26,7 +26,7 @@
   ],
   "rewards": {
     "recipes": [
-      "actualgenerators:live_edge_module"
+      "actualgenerators:soft_soles_module"
     ]
   }
 }
