@@ -2,12 +2,14 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -141,6 +143,93 @@ public final class HeldHandlerTests {
         }).thenSucceed();
     }
 
+    /** A mod that reckons wrong and asks for nothing, or for less than nothing: no door gives, takes or changes anything for that. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void askedForNothingOrLessNoDoorDoesAnything(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] asked = new int[1];
+        BlockPos at = BlocksOthersMoveTests.FROM;
+        BlocksOthersMoveTests.forEachOfOurs(helper, (block, name) -> {
+            Held held = halfFull(helper, at);
+            asked[0] += held.size();
+            BlockEntity entity = helper.getBlockEntity(at);
+            CompoundTag before = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
+            held.doesForNothing().forEach(what -> wrong.add(name + " " + what));
+            CompoundTag after = entity.saveWithFullMetadata(helper.getLevel().registryAccess());
+            for (String key : after.getAllKeys()) {
+                if (!after.get(key).equals(before.get(key))) {
+                    wrong.add(name + " holds something else, " + key + ": " + after.get(key) + " and not " + before.get(key));
+                }
+            }
+        }, () -> {
+            helper.assertTrue(asked[0] > 100, "the rig: doors asked, " + asked[0]);
+            wrong.forEach(what -> ActualGenerators.LOGGER.info("[nothing] {}", what));
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " asked for nothing or less do something: " + wrong.stream().limit(12).toList());
+        });
+    }
+
+    /** A mod that asks for as much as a number can say: what a door gives or takes is what is gone from it or came into it, to the last one. */
+    @GameTest(template = ARENA, timeoutTicks = 400)
+    public static void askedForWithoutEndEveryDoorCountsRight(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int[] moved = new int[1];
+        BlockPos at = BlocksOthersMoveTests.FROM;
+        BlocksOthersMoveTests.forEachOfOurs(helper, (block, name) -> {
+            Held held = halfFull(helper, at);
+            held.miscounts(moved).forEach(what -> wrong.add(name + " " + what));
+        }, () -> {
+            helper.assertTrue(moved[0] > 100, "the rig: times something moved, " + moved[0]);
+            wrong.forEach(what -> ActualGenerators.LOGGER.info("[endless] {}", what));
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " asked for without end count wrong: " + wrong.stream().limit(12).toList());
+        });
+    }
+
+    /** Both of these of the doors of the three stores, front and hatches. */
+    @GameTest(template = "field", timeoutTicks = 400)
+    public static void askedForNothingOrWithoutEndTheDoorsOfAStoreCountRight(GameTestHelper helper) {
+        List<StoreRigs.Store> stores = threeStores(helper);
+        helper.startSequence().thenExecuteAfter(40, () -> {
+            fill(stores);
+            List<String> wrong = new ArrayList<>();
+            int[] moved = new int[1];
+            List<Long> before = inside(stores);
+            Map<String, Held> doors = new LinkedHashMap<>();
+            for (StoreRigs.Store store : stores) {
+                for (BlockPos at : List.of(store.controllerPos(), store.crown(), store.floor())) {
+                    doors.put(helper.getBlockState(at).getBlock().getName().getString() + " at " + at.toShortString(), held(helper.getLevel(), helper.absolutePos(at)));
+                }
+            }
+            doors.forEach((name, held) -> held.doesForNothing().forEach(what -> wrong.add(name + " " + what)));
+            helper.assertValueEqual(inside(stores), before, "mB, FE and items in the three stores, asked for nothing or less");
+            // A Vault shows the part of it that is full, on a scale a pipe can read: its FE are counted in it.
+            MachineEnergyStorage vault = stores.get(1).vault().energyStorage();
+            doors.forEach((name, held) -> held.power.forEach((side, store) -> {
+                long had = vault.stored();
+                int out = store.extractEnergy(Integer.MAX_VALUE, false);
+                long has = vault.stored();
+                int in = store.receiveEnergy(Integer.MAX_VALUE, false);
+                if (had - has != out || vault.stored() - has != in) {
+                    wrong.add(name + " " + side + " held " + had + " FE, gave " + out + ", held " + has + ", took " + in + " and holds " + vault.stored());
+                }
+                moved[0] += (out > 0 ? 1 : 0) + (in > 0 ? 1 : 0);
+            }));
+            doors.forEach((name, held) -> new Held(held.items, held.fluids, Map.of()).miscounts(moved).forEach(what -> wrong.add(name + " " + what)));
+            helper.assertTrue(moved[0] >= 6, "the rig: times something moved, " + moved[0]);
+            helper.assertTrue(wrong.isEmpty(), wrong.size() + " doors of a store count wrong: " + wrong.stream().limit(12).toList());
+        }).thenSucceed();
+    }
+
+    /** The doors of the block there, with something in every slot and tank and half its FE. */
+    private static Held halfFull(GameTestHelper helper, BlockPos at) {
+        BlocksOthersMoveTests.fill(helper, at);
+        if (helper.getBlockEntity(at) instanceof MachineBlockEntity machine) {
+            machine.energyStorage().setEnergy(machine.energyStorage().capacity() / 2);
+        }
+        Held held = held(helper.getLevel(), helper.absolutePos(at));
+        held.fluids.values().forEach(tank -> tank.fill(new FluidStack(Fluids.WATER, 500), IFluidHandler.FluidAction.EXECUTE));
+        return held;
+    }
+
     private static List<StoreRigs.Store> threeStores(GameTestHelper helper) {
         StoreRigs.Store vault = StoreRigs.vault(helper, new BlockPos(8, 2, 2), 5);
         StoreRigs.rack(helper, vault.inside(0, 0, 0), 4);
@@ -169,6 +258,109 @@ public final class HeldHandlerTests {
     private record Held(Map<String, IItemHandler> items, Map<String, IFluidHandler> fluids, Map<String, IEnergyStorage> power) {
         int size() {
             return items.size() + fluids.size() + power.size();
+        }
+
+        /** Asks every door for nothing and for less, in a trial and in earnest: what one gives or takes all the same. */
+        List<String> doesForNothing() {
+            List<String> does = new ArrayList<>();
+            for (int amount : new int[] {0, -1, -64, Integer.MIN_VALUE}) {
+                for (IFluidHandler.FluidAction action : IFluidHandler.FluidAction.values()) {
+                    boolean trial = action.simulate();
+                    String asked = ", asked for " + amount + (trial ? " in a trial" : "");
+                    items.forEach((side, slots) -> {
+                        for (int slot = 0; slot < slots.getSlots(); slot++) {
+                            ItemStack out = slots.extractItem(slot, amount, trial);
+                            ItemStack left = slots.insertItem(slot, new ItemStack(Items.STONE, amount), trial);
+                            if (!out.isEmpty() || !left.isEmpty()) {
+                                does.add(side + " gives " + out + " and " + left + " out of slot " + slot + asked);
+                                return;
+                            }
+                        }
+                    });
+                    fluids.forEach((side, tank) -> {
+                        FluidStack out = tank.drain(amount, action);
+                        FluidStack water = tank.drain(new FluidStack(Fluids.WATER, amount), action);
+                        int in = tank.fill(new FluidStack(Fluids.WATER, amount), action);
+                        if (!out.isEmpty() || !water.isEmpty() || in != 0) {
+                            does.add(side + " gives " + out + " and " + water + " and takes " + in + " mB" + asked);
+                        }
+                    });
+                    power.forEach((side, store) -> {
+                        int out = store.extractEnergy(amount, trial);
+                        int in = store.receiveEnergy(amount, trial);
+                        if (out != 0 || in != 0) {
+                            does.add(side + " gives " + out + " FE and takes " + in + " FE" + asked);
+                        }
+                    });
+                }
+            }
+            return does;
+        }
+
+        /** Asks every door for all a number can say, out and then in: where what it answers is not what it shows less or more of. */
+        List<String> miscounts(int[] moved) {
+            List<String> wrong = new ArrayList<>();
+            int all = Integer.MAX_VALUE;
+            items.forEach((side, slots) -> {
+                for (int slot = 0; slot < slots.getSlots(); slot++) {
+                    long had = slots.getStackInSlot(slot).getCount();
+                    int promised = slots.extractItem(slot, all, true).getCount();
+                    ItemStack out = slots.extractItem(slot, all, false);
+                    long has = slots.getStackInSlot(slot).getCount();
+                    if (promised != out.getCount() || had - has != out.getCount()) {
+                        wrong.add(side + " slot " + slot + " held " + had + ", promised " + promised + ", gave " + out.getCount() + " and holds " + has);
+                    }
+                    ItemStack stone = new ItemStack(Items.STONE, all);
+                    int room = all - slots.insertItem(slot, stone, true).getCount();
+                    int in = all - slots.insertItem(slot, stone, false).getCount();
+                    long now = slots.getStackInSlot(slot).getCount();
+                    if (room != in || now - has != in || stone.getCount() != all) {
+                        wrong.add(side + " slot " + slot + " held " + has + ", promised room for " + room + ", took " + in + " and holds " + now);
+                    }
+                    moved[0] += (out.isEmpty() ? 0 : 1) + (in > 0 ? 1 : 0);
+                }
+            });
+            fluids.forEach((side, tank) -> {
+                long had = held(tank);
+                int promised = tank.drain(all, IFluidHandler.FluidAction.SIMULATE).getAmount();
+                int out = tank.drain(all, IFluidHandler.FluidAction.EXECUTE).getAmount();
+                long has = held(tank);
+                if (promised != out || had - has != out) {
+                    wrong.add(side + " held " + had + " mB, promised " + promised + ", gave " + out + " and holds " + has);
+                }
+                int room = tank.fill(new FluidStack(Fluids.WATER, all), IFluidHandler.FluidAction.SIMULATE);
+                int in = tank.fill(new FluidStack(Fluids.WATER, all), IFluidHandler.FluidAction.EXECUTE);
+                long now = held(tank);
+                if (room != in || now - has != in) {
+                    wrong.add(side + " held " + has + " mB, promised room for " + room + ", took " + in + " and holds " + now);
+                }
+                moved[0] += (out > 0 ? 1 : 0) + (in > 0 ? 1 : 0);
+            });
+            power.forEach((side, store) -> {
+                long had = store.getEnergyStored();
+                int promised = store.extractEnergy(all, true);
+                int out = store.extractEnergy(all, false);
+                long has = store.getEnergyStored();
+                if (promised != out || had - has != out) {
+                    wrong.add(side + " held " + had + " FE, promised " + promised + ", gave " + out + " and holds " + has);
+                }
+                int room = store.receiveEnergy(all, true);
+                int in = store.receiveEnergy(all, false);
+                long now = store.getEnergyStored();
+                if (room != in || now - has != in) {
+                    wrong.add(side + " held " + has + " FE, promised room for " + room + ", took " + in + " and holds " + now);
+                }
+                moved[0] += (out > 0 ? 1 : 0) + (in > 0 ? 1 : 0);
+            });
+            return wrong;
+        }
+
+        private static long held(IFluidHandler tank) {
+            long held = 0;
+            for (int index = 0; index < tank.getTanks(); index++) {
+                held += tank.getFluidInTank(index).getAmount();
+            }
+            return held;
         }
 
         List<String> stillDoes() {

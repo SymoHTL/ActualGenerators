@@ -155,6 +155,6 @@ public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWin
 
     @Override
     public boolean stillValid(Player player) {
-        return !hatch.isRemoved() && player.canInteractWithBlock(hatch.getBlockPos(), 4.0);
+        return !hatch.isRemoved() && player.level() == hatch.getLevel() && player.canInteractWithBlock(hatch.getBlockPos(), 4.0);
     }
 }

@@ -723,13 +723,19 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         }
     }
 
+    /** Invites a player by name onto the current network, or says that there is none to invite; the owner's call. */
     public void invite(Player player, String name) {
         UUID current = current();
         if (current != null && mayChange(player) && !isTooOften(player) && player.level() instanceof ServerLevel level) {
-            LinkNetworkManager.get(level.getServer()).invite(current, player, name, () -> {
+            LinkNetworkManager.get(level.getServer()).invite(current, player, name, letIn -> {
                 // The name may have taken a while to look up.
-                if (player.containerMenu == this) {
+                if (player.containerMenu != this) {
+                    return;
+                }
+                if (letIn) {
                     resend(player, level);
+                } else {
+                    WindowAnswer.tell(player, WindowAnswer.NO_SUCH_PLAYER);
                 }
             });
         }

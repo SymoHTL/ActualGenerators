@@ -63,8 +63,8 @@ public final class SidedItemHandler implements IItemHandler {
 
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
-        // Inputs are the machine's to consume; only results may be taken.
-        if (!isOutput(slot) || over.getAsBoolean()) {
+        // Inputs are the machine's to consume; only results may be taken. NeoForge's own slots grow by what less than nothing asks for.
+        if (amount <= 0 || !isOutput(slot) || over.getAsBoolean()) {
             return ItemStack.EMPTY;
         }
         ItemStack there = outputs.getStackInSlot(slot - inputSlots);

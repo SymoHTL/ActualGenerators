@@ -550,6 +550,8 @@ public final class GearModuleTests {
             breakBlock(helper, player, lowestLog(helper));
             helper.assertTrue(FallingTrees.isAnyFalling(), "the rig: the tree still falls after its first tick");
             helper.assertTrue(lying(helper, Items.JUNGLE_SAPLING) < dropped[0], "the rig: the Seeder kept some of " + dropped[0]);
+            helper.assertValueEqual(BlockPos.betweenClosedStream(new BlockPos(0, 2, 0), new BlockPos(23, 20, 23))
+                    .filter(pos -> helper.getBlockState(pos).is(Blocks.JUNGLE_SAPLING)).count(), 0L, "saplings planted while the tree still falls");
             FallingTrees.stop();
         } finally {
             NeoForge.EVENT_BUS.unregister(logs);

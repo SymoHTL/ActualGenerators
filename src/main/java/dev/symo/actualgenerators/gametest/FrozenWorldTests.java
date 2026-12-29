@@ -95,9 +95,10 @@ public final class FrozenWorldTests {
                 List.of(flyer, carrier, digger).forEach(ServerPlayer::doTick);
                 over = ++ticks[0] >= FROZEN;
                 if (over) {
-                    long aSecond = GearPower.cost(ArcSuitTests.chest(flyer), GearCost.FLIGHT) * 20;
+                    // Never by nothing: what is thrown in a listener ends the whole run and not this test.
+                    long aSecond = Math.max(1, GearPower.cost(ArcSuitTests.chest(flyer), GearCost.FLIGHT) * 20);
                     passes[0] = (charge[0] - GearPower.energy(ArcSuitTests.chest(flyer))) / aSecond;
-                    passes[1] = GearPower.energy(empty) / ((long) FluxCouplerItem.ratePerTick(coupler) * FluxCouplerItem.intervalTicks());
+                    passes[1] = GearPower.energy(empty) / Math.max(1, (long) FluxCouplerItem.ratePerTick(coupler) * FluxCouplerItem.intervalTicks());
                     passes[2] = GearPower.energy(uplinked) / ((long) ModItems.LEAD_FLUX_CRYSTAL.get().transferRate() * FluxCouplerItem.intervalTicks());
                     moved[0] = LogicPadTests.count(helper, LogicPadTests.NEAR, Items.COBBLESTONE) > 0;
                     time[0] = helper.getLevel().getGameTime() - time[0];

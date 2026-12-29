@@ -1129,8 +1129,9 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     @Override
     public boolean stillValid(Player player) {
-        if (machine.isRemoved()) {
-            // Another of the same block in its place is not this one: its slots are not these.
+        if (machine.isRemoved() || player.level() != machine.getLevel()) {
+            // Another of the same block in its place is not this one: its slots are not these. And the game measures how
+            // far off the player is by the numbers alone, whichever dimension they are in.
             return false;
         }
         if (machine instanceof MultiblockControllerBlockEntity controller) {

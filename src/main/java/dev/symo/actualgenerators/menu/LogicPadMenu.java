@@ -2122,7 +2122,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     @Override
     public boolean stillValid(Player player) {
         PadFace face = face();
-        return face != null && isTheOneOpened(face) && !padBlock.isRemoved() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
+        return face != null && isTheOneOpened(face) && !padBlock.isRemoved() && player.level() == padBlock.getLevel() && (afar == null ? stillValid(access, player, ModBlocks.LOGIC_PAD.get()) : stillValidFromAfar(face, player))
                 && mayUse(face, player);
     }
 
