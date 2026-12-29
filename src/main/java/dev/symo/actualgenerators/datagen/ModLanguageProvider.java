@@ -956,9 +956,15 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Needs a signal");
         add("gui.actualgenerators.redstone.without_signal", "Needs no signal");
         add("gui.actualgenerators.mode.disabled", "Disabled");
+        add("gui.actualgenerators.mode.none", "None");
         add("gui.actualgenerators.mode.input", "Input");
         add("gui.actualgenerators.mode.output", "Output");
         add("gui.actualgenerators.mode.both", "Input and output");
+        add("gui.actualgenerators.mode.disabled.tip", "Nothing passes here");
+        add("gui.actualgenerators.mode.none.tip", "This block moves nothing here itself, others may");
+        add("gui.actualgenerators.mode.input.tip", "Things only go in here");
+        add("gui.actualgenerators.mode.output.tip", "Things only come out here");
+        add("gui.actualgenerators.mode.both.tip", "Things go in and come out here");
         add("gui.actualgenerators.side.front", "Front");
         add("gui.actualgenerators.side.back", "Back");
         add("gui.actualgenerators.side.left", "Left");

@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.OverviewWindowText;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -678,7 +679,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         Paint.together(graphics, () -> {
             for (RelativeSide side : RelativeSide.all()) {
                 if (!menu.sideBlocked(side)) {
-                    renderWays(graphics, WindowText.face(panel, side), menu.sideMode(selectedKind(), side));
+                    renderWays(graphics, WindowText.face(panel, side), side);
                 }
             }
         });
@@ -698,7 +699,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         } else {
             IoMode mode = menu.sideMode(selectedKind(), side);
             Chrome.box(graphics, leftPos, topPos, face, WindowColours.Look.plain(switch (mode) {
-                case DISABLED -> WindowColours.KEY;
+                case DISABLED, NONE -> WindowColours.KEY;
                 case INPUT, BOTH -> WindowColours.WAY_IN;
                 case OUTPUT -> WindowColours.WAY_OUT;
             }), mouseX, mouseY);
@@ -709,14 +710,17 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     }
 
     /** The arrow in the corner of a side: into the block, out of it, or both; a way is never told by its colour alone. */
-    private void renderWays(GuiGraphics graphics, MachineLayout.Box face, IoMode mode) {
-        int right = leftPos + face.x() + face.width();
-        int bottom = topPos + face.y() + face.height();
-        if (mode == IoMode.INPUT || mode == IoMode.BOTH) {
-            way(graphics, Icons.DOWN, right - 7, bottom - 5, WindowColours.WAY_IN);
+    private void renderWays(GuiGraphics graphics, MachineLayout.Box face, RelativeSide side) {
+        int right = leftPos + face.x() + face.width() - 7;
+        int bottom = topPos + face.y() + face.height() - 5;
+        boolean worked = menu.sideMode(selectedKind(), side).isWorked();
+        Icons.Icon in = menu.sideMark(selectedKind(), side, false);
+        Icons.Icon out = menu.sideMark(selectedKind(), side, true);
+        if (in != null) {
+            way(graphics, in, right, bottom, worked ? WindowColours.WAY_IN : WindowColours.INK_UNLIT);
         }
-        if (mode == IoMode.OUTPUT || mode == IoMode.BOTH) {
-            way(graphics, Icons.UP, mode == IoMode.BOTH ? leftPos + face.x() + 2 : right - 7, bottom - 5, WindowColours.WAY_OUT);
+        if (out != null) {
+            way(graphics, out, in == null ? right : leftPos + face.x() + 2, bottom, worked ? WindowColours.WAY_OUT : WindowColours.INK_UNLIT);
         }
     }
 
@@ -740,7 +744,10 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             if (menu.sideBlocked(side)) {
                 return List.of(sideName, Component.translatable("gui.actualgenerators.side.blocked").withStyle(ChatFormatting.GRAY));
             }
-            List<Component> lines = Chrome.cycleTooltip(sideName, menu.sideChoices(), menu.sideMode(selectedKind(), side), MachineScreen::modeName);
+            IoMode mode = menu.sideMode(selectedKind(), side);
+            List<Component> lines = Chrome.cycleTooltip(sideName, menu.sideChoices(), mode, MachineScreen::modeName);
+            // What the one in use does, before the line on the clicks.
+            lines.add(lines.size() - 1, Component.translatable(modeKey(mode) + ".tip").withStyle(ChatFormatting.GRAY));
             ItemStack neighbour = neighbours[side.ordinal()];
             if (!neighbour.isEmpty()) {
                 lines.add(1, neighbour.getHoverName().copy().withStyle(ChatFormatting.GRAY));
@@ -766,8 +773,13 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
 
 
     private static Component modeName(IoMode mode) {
-        return Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(java.util.Locale.ROOT));
+        return Component.translatable(modeKey(mode));
     }
+
+    private static String modeKey(IoMode mode) {
+        return "gui.actualgenerators.mode." + mode.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
     // ------------------------------------------------------------------ input
 
     /**
@@ -800,21 +812,10 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             playClick();
             return true;
         }
-        if (menu.hasRedstoneButton()
-                && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.redstoneButton())) {
-            // A button that cycles: a left click one on, a right click one back.
-            pressButton(button == 1 ? MachineMenu.BUTTON_CYCLE_REDSTONE_BACK : MachineMenu.BUTTON_CYCLE_REDSTONE);
-            return true;
-        }
         if (menu.hasTank() && (!menu.getCarried().isEmpty() || menu.emptyHandOnTheTank())
                 && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.TANK_FILL)) {
             // A container on the cursor, on the tank: the server fills or empties it.
             pressButton(MachineMenu.BUTTON_TANK);
-            return true;
-        }
-        if (menu.hasModeButton() && Chrome.isOver(mouseX, mouseY, leftPos, topPos, menu.modeButton())) {
-            // A left click one on, a right click one back.
-            pressButton(menu.modePress(button == 1));
             return true;
         }
         if (menu.hasSideConfig()
@@ -824,35 +825,30 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
             playClick();
             return true;
         }
-        if (sideConfigOpen && handleSideConfigClick(mouseX, mouseY, button == 1)) {
+        if (sideConfigOpen && clickKindTab(mouseX, mouseY)) {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private boolean handleSideConfigClick(double mouseX, double mouseY, boolean back) {
+    /** With the side panel's faces and switches while it is up. */
+    @Override
+    protected List<Turn> turns() {
+        if (!sideConfigOpen || !menu.hasSideConfig()) {
+            return menu.turns();
+        }
+        List<Turn> turns = new ArrayList<>(menu.turns());
+        turns.addAll(menu.sideTurns(selectedKind()));
+        return turns;
+    }
+
+    private boolean clickKindTab(double mouseX, double mouseY) {
         MachineLayout.Box panel = menu.sidePanel();
         List<TransferKind> kinds = menu.sideKinds();
         for (int tab = 0; tab < kinds.size(); tab++) {
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.kindTab(panel, tab))) {
                 selectedKind = kinds.get(tab);
                 playClick();
-                return true;
-            }
-        }
-
-        for (RelativeSide side : RelativeSide.all()) {
-            if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.face(panel, side))) {
-                if (!menu.sideBlocked(side)) {
-                    pressButton(MachineMenu.sideButton(selectedKind(), side, back));
-                }
-                return true;
-            }
-        }
-
-        for (boolean push : new boolean[]{false, true}) {
-            if (menu.showsAutoToggle(push) && Chrome.isOver(mouseX, mouseY, leftPos, topPos, WindowText.auto(panel, push))) {
-                pressButton(MachineMenu.BUTTON_AUTO_START + selectedKind().ordinal() * 2 + (push ? 1 : 0));
                 return true;
             }
         }

@@ -40,7 +40,7 @@ public record MachineConfigSnapshot(List<Integer> sideModes, int redstoneMode, L
 
     /** Applies this configuration to a machine, which is asked first: {@link MachineBlockEntity#mayBeSetBy}. */
     public void applyTo(MachineBlockEntity machine) {
-        machine.sideConfig().loadOrdinals(sideModes);
+        machine.takeSides(sideModes);
         if (machine.hasWork() && redstoneMode != NO_MODE) {
             machine.setRedstoneMode(RedstoneMode.byOrdinal(redstoneMode));
         }

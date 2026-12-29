@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
 import dev.symo.actualgenerators.machine.multiblock.FaceQuads;
@@ -102,7 +101,8 @@ import java.util.function.Function;
  * {@code end_panel} and {@code end_frame}: the plate its top and bottom run on with into the next
  * block's, and the same with the rim where they end; and a hatch's {@code panel_<name>_end} is
  * that plate of a wall it stands in. And on a hatch, every face wears a marker for what it lets through, read off the
- * hatch's faces: input, output, or the two split along the diagonal.
+ * hatch's faces: input, output, the two split along the diagonal, or only the corners of the frame on a face that is
+ * left to others.
  *
  * <p>{@code see_through} is for a block with holes, the Drilling Rig's girders: it is drawn on the
  * cutout layer, and every face from behind as well, so that through the near side of a leg one
@@ -140,7 +140,7 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
     private static final ModelProperty<Long> JOINED = new ModelProperty<>();
     /** The wall a block with {@code joins} is let into, by its place among them ({@link ShellPattern#wallOf}). */
     private static final ModelProperty<Integer> WALL = new ModelProperty<>();
-    /** Two bits per direction: the {@link IoMode} of a hatch's face, for its marker. */
+    /** The markers of a hatch's faces, as {@link HatchBlockEntity#markers} says them. */
     private static final ModelProperty<Integer> MARKERS = new ModelProperty<>();
     /** Which middle tile this block wears, from its position. */
     private static final ModelProperty<Integer> MIDDLE = new ModelProperty<>();
@@ -170,6 +170,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             marker("input"),
             marker("output"),
             marker("both"),
+            marker("input_open"),
+            marker("output_open"),
     };
 
     private static Material marker(String mode) {
@@ -343,8 +345,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
         private final Map<Cut, BakedQuad> cuts = new ConcurrentHashMap<>();
         private final boolean seeThrough;
         private final boolean ownSurface;
-        /** Per face and per mode, the marker quad; empty where there is nothing to mark. */
-        private final List<List<BakedQuad>> markerQuads = new ArrayList<>(Direction.values().length * 4);
+        /** Per face and per marker, its quad; empty where there is nothing to mark. */
+        private final List<List<BakedQuad>> markerQuads = new ArrayList<>(Direction.values().length * MARKER_MATERIALS.length);
         /** Per horizontal face (by its 2D value) and per glowing tile, the quad; null for a block that never glows. */
         private final @Nullable List<List<BakedQuad>> glowQuads;
         private final boolean lowestCourseOnly;
@@ -408,9 +410,9 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                 }
             }
             for (Direction face : Direction.values()) {
-                for (int mode = 0; mode < 4; mode++) {
+                for (TextureAtlasSprite marker : markers) {
                     // The marker: a see-through decal a hair outside the face, drawn on the cutout layer.
-                    markerQuads.add(markers[mode] == null ? List.of() : List.of(whole(bakery, face, markers[mode], 0.02F)));
+                    markerQuads.add(marker == null ? List.of() : List.of(whole(bakery, face, marker, 0.02F)));
                 }
             }
             if (glowTiles == null) {
@@ -561,12 +563,7 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
                     glow |= 2 << direction.get2DDataValue();
                 }
             }
-            int markers = 0;
-            if (level.getBlockEntity(pos) instanceof HatchBlockEntity hatch) {
-                for (Direction direction : Direction.values()) {
-                    markers |= hatch.mode(direction).ordinal() << (direction.ordinal() * 2);
-                }
-            }
+            int markers = level.getBlockEntity(pos) instanceof HatchBlockEntity hatch ? hatch.markers() : 0;
             if (!cellQuads.isEmpty() && level.getBlockEntity(pos) instanceof FluxRackBlockEntity rack) {
                 data = data.derive().with(CELLS, rack.look()).build();
             }
@@ -593,8 +590,8 @@ public final class ConnectedCasingModel implements IUnbakedGeometry<ConnectedCas
             }
             if (type == RenderType.cutout() && !seeThrough) {
                 Integer markers = data.get(MARKERS);
-                int mode = markers == null ? 0 : (markers >> (side.ordinal() * 2)) & 3;
-                return markerQuads.get(side.ordinal() * 4 + mode);
+                int marker = markers == null ? 0 : HatchBlockEntity.marker(markers, side);
+                return markerQuads.get(side.ordinal() * MARKER_MATERIALS.length + marker);
             }
             Integer glow = data.get(GLOW);
             if (glowQuads != null && glow != null && glow != 0 && side.getAxis().isHorizontal()) {

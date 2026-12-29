@@ -307,14 +307,14 @@ public class StatisticsScreen extends SlotlessScreen<StatisticsMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY == 0 || !over(mouseX, mouseY, StatisticsMenu.LIST) || minecraft == null || minecraft.gameMode == null) {
-            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        if (by == 0 || !over(mouseX, mouseY, StatisticsMenu.LIST) || minecraft == null || minecraft.gameMode == null) {
+            return false;
         }
-        if (scrollY > 0 ? menu.scroll() > 0 : menu.scroll() < menu.scrolls()) {
+        if (by > 0 ? menu.scroll() > 0 : menu.scroll() < menu.scrolls()) {
             // Without the click a button makes: a wheel has none.
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
-                    scrollY > 0 ? StatisticsMenu.BUTTON_SCROLL_UP : StatisticsMenu.BUTTON_SCROLL_DOWN);
+                    by > 0 ? StatisticsMenu.BUTTON_SCROLL_UP : StatisticsMenu.BUTTON_SCROLL_DOWN);
         }
         return true;
     }

@@ -110,7 +110,9 @@ public final class AutoIoTests {
                     helper.assertTrue(helper.getLevel().getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK,
                             helper.absolutePos(ITEM_HATCH), Direction.WEST) == null, "a face set to nothing hands out nothing");
                     helper.assertTrue(window.clickMenuButton(player, westButton), "again");
-                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.INPUT, "open again: an input hatch's face is open or off");
+                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.NONE, "then left to others");
+                    helper.assertTrue(window.clickMenuButton(player, westButton), "and again");
+                    helper.assertValueEqual(hatch.mode(Direction.WEST), IoMode.INPUT, "then open again: an input hatch has no fourth setting");
                     helper.assertValueEqual(hatch.mode(Direction.UP), IoMode.INPUT, "the other faces are untouched");
 
                     int inToggle = MachineMenu.BUTTON_AUTO_START + TransferKind.ITEM.ordinal() * 2;

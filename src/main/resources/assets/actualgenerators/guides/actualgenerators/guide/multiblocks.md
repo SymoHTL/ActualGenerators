@@ -179,15 +179,16 @@ hatch lends it, and every one the side panel every machine has, showing the hatc
 relative to the way you placed it; faces that look into the structure are grayed out. The
 tab with the controller's picture beside the window opens the controller's window, and Esc brings you
 back to the hatch. A hatch that is in no structure has no such tab and says so. In a wall that two boxes share, a hatch works for the box that had it first. The other box says
-"Hatch already in use" when it stands still for want of it: give it a hatch in a wall of its own. A face is **open** or **off**,
-and its button flips it: open, a hopper, a pipe or a Logic Pad works it from outside. Under
+"Hatch already in use" when it stands still for want of it: give it a hatch in a wall of its own. A face is **Disabled**,
+**None** or the hatch's own way: **Input** on an input hatch, **Output** on an output one. A hopper, a pipe or a
+Logic Pad works it from outside unless it is disabled. Under
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
-on, the hatch moves things through its open faces itself, pulling in or pushing out on the
+on, the hatch moves things through the faces set to its own way itself, pulling in or pushing out on the
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
-open face wears a marker in the hatch's color. Sneak and use
+face that is not disabled wears a marker in the hatch's color, one set to None only the marker's corners. Sneak and use
 the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
-anything. What it does to a machine is on [the chassis page](machines.md). Placed, a hatch is
-open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
+anything. What it does to a machine is on [the chassis page](machines.md). Placed, a hatch has
+every face set to its own way and moves nothing itself. An item input hatch on IN beside a chest and an
 energy output hatch on OUT beside a bank is a furnace running with no pipes at all.
 
 The window of an item or a fluid hatch has a slot for a [Filter](filters.md) at the lower right. In an input hatch the Filter's

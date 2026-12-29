@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.Turn;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -25,7 +26,7 @@ import java.util.function.Supplier;
  * it. The keys are widgets of the game, so Tab and Enter reach them and the narrator reads them. What they say and
  * where they stand is {@link DialogText}'s.
  */
-abstract class DialogScreen extends Screen {
+abstract class DialogScreen extends Screen implements TurnedButtons.Window {
     private final DialogText.Dialog dialog;
     private final ItemStack picture;
     private final HeldMouse mouse = new HeldMouse();
@@ -135,6 +136,33 @@ abstract class DialogScreen extends Screen {
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** The switches among the keys. A click on one is the game's own, as on every key. */
+    private final TurnedButtons turned = new TurnedButtons(this);
+
+    @Override
+    public @Nullable Turn turnAt(double mouseX, double mouseY) {
+        for (int at = 0; at < children().size(); at++) {
+            if (children().get(at) instanceof KeyWidget widget && widget.isMouseOver(mouseX, mouseY)) {
+                DialogText.Key key = widget.key.get();
+                return key.lit() == null ? null : Turn.toggle(key.box(), at, key.lit());
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public void pressTurn(int id) {
+        if (children().get(id) instanceof KeyWidget widget) {
+            Chrome.click(minecraft);
+            widget.onPress();
+        }
+    }
+
+    @Override
+    public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return turned.scroll(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override

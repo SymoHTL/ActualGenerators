@@ -71,7 +71,7 @@ public class HatchStatusProvider implements IBlockComponentProvider, IServerData
                 IoMode mode = IoMode.byOrdinal(data.getInt(KEY_MODE));
                 MutableComponent line = Component.translatable("gui.actualgenerators.mode." + mode.name().toLowerCase(Locale.ROOT))
                         .withStyle(mode.isActive() ? ChatFormatting.GRAY : ChatFormatting.RED);
-                if (data.getBoolean(KEY_AUTO) && mode.isActive()) {
+                if (data.getBoolean(KEY_AUTO) && mode.isWorked()) {
                     line.append(" \u00b7 ").append(Component.translatable("jade.actualgenerators.hatch.auto").withStyle(ChatFormatting.GREEN));
                 }
                 tooltip.add(line);

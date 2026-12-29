@@ -551,14 +551,17 @@ MARKER_OUTPUT = (216, 129, 62)
 
 def hatch_marker(mode):
     """A one-pixel frame a pixel in from the edge, in the mode's colour; "both" is split along
-    the diagonal, input in the upper right and output in the lower left, like the panel."""
+    the diagonal, input in the upper right and output in the lower left, like the panel; of a face
+    that is left to others ("_open") only the frame's four corners, in the colour of the way."""
     c = Canvas()
     for y in range(1, 15):
         for x in range(1, 15):
             if x in (1, 14) or y in (1, 14):
-                if mode == "input":
+                if mode.endswith("_open") and (4 < x < 11 or 4 < y < 11):
+                    continue
+                if mode.startswith("input"):
                     colour = MARKER_INPUT
-                elif mode == "output":
+                elif mode.startswith("output"):
                     colour = MARKER_OUTPUT
                 else:
                     colour = MARKER_INPUT if x >= y else MARKER_OUTPUT
@@ -1285,7 +1288,7 @@ def main():
     geothermal_casing_plate()
     geothermal_casing_ring()
     geothermal_casing_ring_corner()
-    for mode in ('input', 'output', 'both'):
+    for mode in ('input', 'output', 'both', 'input_open', 'output_open'):
         hatch_marker(mode)
     tesla_array_front()
     tesla_array_front(True)

@@ -816,6 +816,7 @@ number side_mode 0 DISABLED
 number side_mode 1 INPUT
 number side_mode 2 OUTPUT
 number side_mode 3 BOTH
+number side_mode 4 NONE
 number suit_look 0 BULWARK
 number suit_look 1 VECTOR
 number suit_look 2 STORMCALLER

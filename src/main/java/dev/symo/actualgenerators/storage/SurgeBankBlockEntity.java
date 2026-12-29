@@ -171,23 +171,31 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
      */
     @Override
     protected void autoIoBeyondFaces(ServerLevel level, int ticks) {
-        Direction facing = facing(getBlockState());
         for (Direction side : Direction.values()) {
-            SurgeBankBlockEntity neighbour = pooledAt(level, worldPosition, facing, side);
+            SurgeBankBlockEntity neighbour = pooledAt(level, worldPosition, side);
             if (neighbour != null) {
                 share(neighbour);
+                if (!neighbour.energyMode(side.getOpposite()).isWorked()) {
+                    // It shares nothing itself, so what it has more of is fetched.
+                    neighbour.share(this);
+                }
                 hearFrom(neighbour);
                 neighbour.hearFrom(this);
             }
         }
     }
 
-    /** The bank at a side that shares with this one. Both faces are open: a bank whose own is shut is out of the pool, whoever is the fuller. */
-    private @Nullable SurgeBankBlockEntity pooledAt(ServerLevel level, BlockPos pos, Direction facing, Direction side) {
-        return sideConfig.get(TransferKind.ENERGY, facing, side).isActive()
-                && level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour
-                && neighbour.sideConfig.get(TransferKind.ENERGY, neighbour.facing(neighbour.getBlockState()), side.getOpposite()).isActive()
-                ? neighbour : null;
+    /**
+     * The bank at a side that this one shares with: through a face it uses itself, with one whose own is not shut. A bank whose face
+     * is left to others shares nothing of its own accord and lets this one do it; two of them keep what they have.
+     */
+    private @Nullable SurgeBankBlockEntity pooledAt(ServerLevel level, BlockPos pos, Direction side) {
+        return energyMode(side).isWorked() && level.getBlockEntity(pos.relative(side)) instanceof SurgeBankBlockEntity neighbour
+                && neighbour.energyMode(side.getOpposite()).isActive() ? neighbour : null;
+    }
+
+    private IoMode energyMode(Direction side) {
+        return sideConfig.get(TransferKind.ENERGY, facing(getBlockState()), side);
     }
 
     /**
@@ -196,7 +204,7 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
      */
     @Override
     protected boolean isOnePoolWith(ServerLevel level, BlockPos pos, Direction side) {
-        return pooledAt(level, pos, facing(getBlockState()), side) != null;
+        return pooledAt(level, pos, side) != null;
     }
 
     /** Use of one of them is use of all: the later one counts for both, heard over as few banks as there are between. */

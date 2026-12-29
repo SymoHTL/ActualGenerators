@@ -16,7 +16,8 @@ import java.util.List;
  * flags say whether the machine goes looking: whether it pushes into whatever happens to be next
  * to that face, and whether it reaches into a neighbour and pulls. Turning auto-output off leaves
  * the face open for a pipe to extract from while stopping the machine shoving its results into the
- * chest someone put there.
+ * chest someone put there. A flag is for the whole machine; {@link IoMode#NONE} says the same of one
+ * side, which stays open to everybody else.
  *
  * <p>Every machine carries a full configuration even for resource kinds it does not handle,
  * which keeps copy/paste between different machines lossless.
@@ -111,7 +112,7 @@ public final class SideConfig {
         return 1 << (kind.ordinal() * 2 + (push ? 1 : 0));
     }
 
-    /** Whether the machine moves this kind itself in the given direction. */
+    /** Whether the machine is set to move this kind itself in the given direction; whether it has a side to do it through is {@link #moves}. */
     public boolean auto(TransferKind kind, boolean push) {
         return (auto & autoBit(kind, push)) != 0;
     }
@@ -126,9 +127,26 @@ public final class SideConfig {
         return auto(kind, false);
     }
 
-    /** True if either direction is automatic, so a machine can skip the whole pass when neither is. */
-    public boolean autoAny(TransferKind kind) {
-        return autoPush(kind) || autoPull(kind);
+    /**
+     * Whether the machine moves anything of this kind itself the given way: its flag is on, and some side is one it uses. Every
+     * pass of its own asks here first. With the flag off, as nearly every machine has it, that is one comparison.
+     */
+    public boolean moves(TransferKind kind, boolean push) {
+        if (!auto(kind, push)) {
+            return false;
+        }
+        for (RelativeSide side : RelativeSide.all()) {
+            IoMode mode = get(kind, side);
+            if (push ? mode.pushes() : mode.pulls()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The same, whichever way. */
+    public boolean moves(TransferKind kind) {
+        return moves(kind, true) || moves(kind, false);
     }
 
     public void setAuto(TransferKind kind, boolean push, boolean enabled) {
@@ -149,16 +167,6 @@ public final class SideConfig {
 
     public void setAutoMask(int mask) {
         auto = mask & ALL_AUTO;
-    }
-
-    /** True if any face is configured for this kind, so callers can skip work entirely. */
-    public boolean hasAny(TransferKind kind) {
-        for (RelativeSide side : RelativeSide.all()) {
-            if (get(kind, side).isActive()) {
-                return true;
-            }
-        }
-        return false;
     }
 
     public void copyFrom(SideConfig other) {

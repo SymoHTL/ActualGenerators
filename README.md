@@ -74,7 +74,9 @@ Every machine in the mod ships with the same chassis:
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to. Switched on, what is made goes straight into the
-  neighbor, and only what does not fit there into the machine's own slots.
+  neighbor, and only what does not fit there into the machine's own slots. A face is Disabled
+  (nothing passes), None (the machine moves nothing there itself, pipes and other machines
+  do what they like), Input, Output, or Input and output.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
@@ -201,7 +203,7 @@ tick.
   one) for whether the hatch moves things itself on the structure's transfer pass; no
   redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
   as well: what may come in, or which product leaves here. The **Wrench**, used on the hatch while sneaking, flips that toggle
-  without opening anything. Every open face wears a marker. No pipes needed; the tab
+  without opening anything. Every face that is not disabled wears a marker. No pipes needed; the tab
   with the controller's picture beside the window opens the controller's window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
   surface, rimmed only where the structure ends; the tap's plate becomes rings of fins round its
@@ -397,7 +399,8 @@ channel can each spread their own way. Priority decides before the spread, which
 receivers of the highest priority are served first, and a lower one gets only
 what they have no room for. In, Out and Push each have a redstone mode of their own
 (on a fresh pad Out needs a signal, In and Push ignore it), and
-every button that cycles goes on with a left click and back with a right. The
+every button that cycles goes on with a left click and back with a right, and the mouse
+wheel over it does the same; over a switch, up is on and down is off. The
 **Filter** item in the link's slot is per link as well. A Filter is set
 up in its own window: one list of up to 270 entries, each saying what it does, beside
 it the entry you click, or the ways to add one (an item or the fluid in it, a tag, a

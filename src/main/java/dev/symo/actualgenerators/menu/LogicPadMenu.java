@@ -99,7 +99,7 @@ import java.util.function.ToIntFunction;
  * builders, so the layout test sees that no two boxes share a pixel and the text test that no
  * line leaves its box.
  */
-public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
+public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.Asks, Turns, WindowAnswer.Holder {
     public static final int DATA_CHANNEL = 0;
     /** The kind whose tab is open, as an ordinal. */
     public static final int DATA_KIND = 1;
@@ -567,6 +567,27 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
             case PLUS -> roleOn(cardOf(target.which)) && canNudge(target.which, true);
             default -> true;
         };
+    }
+
+    /** The redstone and spread buttons of the cards that are on, the cards' own switches, and the pause: up, the pad runs. */
+    @Override
+    public List<Turn> turns() {
+        List<Turn> turns = new ArrayList<>();
+        for (Target target : targets(activeKind(), Chemicals.present())) {
+            if (!isThere(target)) {
+                continue;
+            }
+            PadAction action = PadAction.byOrdinal(target.which);
+            switch (target.part) {
+                case REDSTONE -> turns.add(Turn.cycle(target.box, redstonePress(action, false), redstonePress(action, true)));
+                case SPREAD -> turns.add(Turn.cycle(target.box, spreadPress(action, false), spreadPress(action, true)));
+                case ROLE -> turns.add(Turn.toggle(target.box, rolePress(action), roleOn(action)));
+                case PAUSE -> turns.add(Turn.toggle(target.box, BUTTON_PAUSE, !paused()));
+                default -> {
+                }
+            }
+        }
+        return turns;
     }
 
     /** The tab of one kind; null in a game that has none for it. */

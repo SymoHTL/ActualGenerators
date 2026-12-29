@@ -61,6 +61,10 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     public static final int ENTRY_MATCH = 3;
     public static final int ENTRY_REMOVE = 4;
     public static final int ENTRY_PUSH = 5;
+    /** What the screen writes into an entry itself and is no button of the server's ({@link #turned}). */
+    public static final int PRESS_WRITTEN = -11;
+    public static final int PRESS_ENCHANTED = PRESS_WRITTEN - 1;
+    public static final int PRESS_ENCHANTED_BACK = PRESS_WRITTEN - 2;
 
     public static final int WIDTH = 296;
     public static final int HEIGHT = 240;
@@ -314,6 +318,46 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
     /** Whether the name an entry asks for can be looked for in what is written on an item too. */
     public static boolean canLookElsewhere(FilterContents.Entry entry) {
         return !canMatch(entry) && FilterTermsLayout.asksWhereToLook(entry);
+    }
+
+    /**
+     * What is turned on the page of the entry in that place.
+     *
+     * @param more whether its further conditions are open
+     */
+    public List<Turn> turns(int index, boolean more) {
+        FilterContents.Entry entry = entry(index);
+        List<Turn> turns = new ArrayList<>();
+        if (entry.isEmpty()) {
+            return turns;
+        }
+        turns.add(Turn.toggle(ENTRY_RECEIVE_BUTTON, entryButton(index, ENTRY_RECEIVE), entry.on(PadAction.IN)));
+        turns.add(Turn.toggle(ENTRY_SEND_BUTTON, entryButton(index, ENTRY_SEND), entry.on(PadAction.OUT)));
+        turns.add(Turn.toggle(ENTRY_PUSH_BUTTON, entryButton(index, ENTRY_PUSH), entry.on(PadAction.PUSH)));
+        turns.add(Turn.toggle(ENTRY_MODE_BUTTON, entryButton(index, ENTRY_MODE), !entry.blacklist()));
+        if (canMatch(entry)) {
+            turns.add(Turn.toggle(ENTRY_MATCH_BUTTON, entryButton(index, ENTRY_MATCH), entry.matchComponents()));
+        }
+        if (canLookElsewhere(entry)) {
+            turns.add(Turn.toggle(ENTRY_WRITTEN_BUTTON, PRESS_WRITTEN, entry.terms().written()));
+        }
+        if (more) {
+            for (FilterTermsLayout.Placed placed : FilterTermsLayout.further(entry)) {
+                if (!placed.term().isTyped()) {
+                    turns.add(Turn.cycle(placed.control(), PRESS_ENCHANTED, PRESS_ENCHANTED_BACK));
+                }
+            }
+        }
+        return turns;
+    }
+
+    /** The entry after a press the screen writes itself, or null for a button of the server's. */
+    public static FilterContents.@Nullable Entry turned(FilterContents.Entry entry, int id) {
+        return switch (id) {
+            case PRESS_WRITTEN -> entry.withTerms(entry.terms().withWritten(!entry.terms().written()));
+            case PRESS_ENCHANTED, PRESS_ENCHANTED_BACK -> FilterTermsLayout.turned(entry, id == PRESS_ENCHANTED_BACK);
+            default -> null;
+        };
     }
 
     /** Whether there is anything to set under More. */
