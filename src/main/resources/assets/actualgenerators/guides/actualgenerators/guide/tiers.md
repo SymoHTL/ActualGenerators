@@ -18,7 +18,7 @@ with a Nether Star and Darmstadtium: one tier item goes into the
 machine's tier slot (the first row behind its window's Upgrades tab) or a pad's tier slot, and the
 block is a better block.
 
-Crouch and use a tier upgrade on a machine or a pad to fit it. A higher tier swaps in and hands the
+Sneak and use a tier upgrade on a machine or a pad to fit it. A higher tier swaps in and hands the
 fitted one back to you; a lower or equal one is refused. One tier per block.
 
 ## Why a tier is not an upgrade

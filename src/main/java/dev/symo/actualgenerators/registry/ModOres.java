@@ -13,7 +13,6 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +40,7 @@ public final class ModOres {
      * @param display the name in front of "Ore": "Lead"
      * @param product what the dust, ingot and block are called in ids: the ore's name, or for the
      *                Electric Blast Furnace's ores the {@code c:} name, {@code tungsten_ingot}
-     * @param productDisplay the same in words: "Tungsten", "Aluminium"
+     * @param productDisplay the same in words: "Tungsten", "Aluminum"
      * @param smelts  whether a furnace of ours turns it into an ingot; false for the EBF's
      */
     public record Metal(String name, String tag, String display, String product, String productDisplay,
@@ -92,7 +91,7 @@ public final class ModOres {
     public static final Metal SILVER = metal("silver", "silver", "Silver", "Silver", Pick.IRON, MapColor.CLAY, true);
     public static final Metal WOLFRAMITE = metal("wolframite", "tungsten", "Wolframite", "Tungsten", Pick.IRON,
             MapColor.COLOR_BLACK, false);
-    public static final Metal BAUXITE = metal("bauxite", "aluminum", "Bauxite", "Aluminium", Pick.STONE,
+    public static final Metal BAUXITE = metal("bauxite", "aluminum", "Bauxite", "Aluminum", Pick.STONE,
             MapColor.TERRACOTTA_RED, false);
 
     public static final List<Metal> METALS = List.of(LEAD, NICKEL, SILVER, WOLFRAMITE, BAUXITE);

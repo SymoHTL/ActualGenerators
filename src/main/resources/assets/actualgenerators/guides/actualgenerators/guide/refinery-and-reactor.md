@@ -89,7 +89,7 @@ One operation of each; the batch multiplies it.
 | Reactor | 1 Polymer + 1 Glass Pane + 1 Copper Ingot | 1 Circuit Board | 10 s | 100,000 |
 
 So a Polymer costs 4 sugar and a bucket of water, a quarter of which comes back, and a bucket
-of Corium costs four buckets of brine. Four Polymer and four Aluminium Ingots around an Extreme Temperature Casing make four Polymer Decking, the deck of the
+of Corium costs four buckets of brine. Four Polymer and four Aluminum Ingots around an Extreme Temperature Casing make four Polymer Decking, the deck of the
 [Tesla Array](generators.md). Corium is the heat of the [Annihilation Furnace](multiblocks.md); it
 flows like lava and never makes new source blocks, so what you pour is what you have. It sets
 nothing alight and does not turn to stone beside water, and whoever stands in it burns ten

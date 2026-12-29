@@ -117,7 +117,7 @@ to drink from. A drained pocket regrows at a trickle; a chunk with no pocket mak
 all, and the window says so: relocate.
 
 It is a flat [multiblock](multiblocks.md): a square plate of **Geothermal Casing** laid on the
-ground, five to fifteen blocks on a side and always odd, a 3×3 cap of Machine Casing centred on
+ground, five to fifteen blocks on a side and always odd, a 3×3 cap of Machine Casing centered on
 top of it, and the tap in the middle of one of the cap's sides, facing out.
 
 <GameScene zoom="4" interactive={true}>

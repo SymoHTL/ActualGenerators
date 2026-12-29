@@ -122,7 +122,7 @@ The tab on the right edge of a controller's window builds the structure for you.
 blocks the preview shows, sixteen a tick and course by course from the ground up, **out of your
 own inventory** — nothing else is spent — and once it stands the same tab reads **Resize**: set
 the sliders to the new size and the window says what that would do — so many down, so many up —
-or, in red, how many foreign blocks stand in the new footprint, and Rebuild stays grey until you
+or, in red, how many foreign blocks stand in the new footprint, and Rebuild stays gray until you
 have cleared them. With the eye on, the hologram shows the new shape over the standing one: amber
 on what comes down, red on what is in the way. Press Rebuild and the controller takes down every
 block of its own that the new shape does not want, hands them back to you, and lays the rest.
@@ -151,7 +151,7 @@ player, so a claim you are a member of works and one you are not does not.
 Place the last casing and the structure forms on the next tick. The casings, the hatches and
 the controller join up into one surface, rimmed only where the structure ends, the controller
 keeping its front, and its window reads the size. The tap's plate becomes rings of fins round
-its centre, every second block from the outside in.
+its center, every second block from the outside in.
 Break any casing and it all goes dark the same tick. Nothing is scanned while nobody touches
 the shell: the controller looks again only when a casing, hatch or controller is placed or
 broken within its reach, when something inside a box changes, or when a chunk it reaches into
@@ -176,7 +176,7 @@ in a furnace's, is a foreign block, the hologram marks it red and the box will n
 A hatch is a machine and is set up like one. Click it and its own window opens: an item hatch
 shows its slots, a fluid hatch its tank, an energy hatch the structure's buffer and what the
 hatch lends it, and every one the side panel every machine has, showing the hatch's six faces
-relative to the way you placed it; faces that look into the structure are greyed out. The
+relative to the way you placed it; faces that look into the structure are grayed out. The
 tab with the controller's picture beside the window opens the controller's window, and Esc brings you
 back to the hatch. A hatch that is in no structure has no such tab and says so. In a wall that two boxes share, a hatch works for the box that had it first. The other box says
 "Hatch already in use" when it stands still for want of it: give it a hatch in a wall of its own. A face is **open** or **off**,
@@ -184,7 +184,7 @@ and its button flips it: open, a hopper, a pipe or a Logic Pad works it from out
 the cross is the toggle every machine has, **IN** on an input hatch and **OUT** on an output one:
 on, the hatch moves things through its open faces itself, pulling in or pushing out on the
 structure's own transfer pass; a hatch has no redstone mode, the toggle is the switch. Every
-open face wears a marker in the hatch's colour. Crouch and use
+open face wears a marker in the hatch's color. Sneak and use
 the **Wrench**, or any other mod's wrench, on the hatch and that toggle flips without opening
 anything. What it does to a machine is on [the chassis page](machines.md). Placed, a hatch is
 open on every face and moves nothing itself. An item input hatch on IN beside a chest and an
@@ -193,10 +193,10 @@ energy output hatch on OUT beside a bank is a furnace running with no pipes at a
 The window of an item or a fluid hatch has a slot for a [Filter](filters.md) at the lower right. In an input hatch the Filter's
 entries for **In** say what may come in, in an output hatch those for **Out** what may go there: two output hatches
 with a Filter each sort what a Refinery makes. Push means nothing in a hatch. An empty slot lets everything through. When no output hatch
-lets a product through, the machine stops and says **Filter keeps it in**. The Geothermal Fissure Tap alone runs
+lets a product through, the machine stops and says **Blocked by Filter**. The Geothermal Fissure Tap alone runs
 on: it is there for the power, and brine no hatch takes is lost, as it is with a full one.
 
-Crouch and use a hatch on a casing, or on another hatch, and it takes its place and hands the
+Sneak and use a hatch on a casing, or on another hatch, and it takes its place and hands the
 old block back; hold one and every spot it may go is framed green. A standing structure refuses a
 hatch on a spot that takes none, and a kind it has no use for, and says which of the two it is.
 
@@ -327,7 +327,7 @@ the FE bar on an energy hatch.
 </GameScene>
 
 A plate, not a box: a square of **Geothermal Casing** on the ground, five to fifteen on a side
-and always odd, with a 3×3 cap of Machine Casing centred on top of it and the tap in the middle
+and always odd, with a 3×3 cap of Machine Casing centered on top of it and the tap in the middle
 of one of the cap's sides, facing out. Hatches go in the cap. The rating grows with the square
 of the plate and the plate is what has to lie deep, so dig to bedrock and lay it there. See
 [Generators](generators.md) for what it makes and the heat it draws on.

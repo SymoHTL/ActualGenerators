@@ -15,7 +15,7 @@ item_ids:
 
 The second furnace: everything the [Crude Blast Furnace](crude-blast-furnace.md) makes, on FE
 and faster, and what needs more heat than coal gives: **Silicon**, **Constantan**,
-**Aluminium** and **Tungsten**.
+**Aluminum** and **Tungsten**.
 
 <GameScene zoom="4" interactive={true}>
   <ImportStructure src="structures/electric_blast_furnace_1.snbt" />
@@ -69,7 +69,7 @@ furnace is faster, not cheaper.
 | 2 Iron Dust + 1 Calcite Blend | 1 Steel Ingot | 1 | 20 s | 100,000 |
 | 1 Quartz + 2 Coal Dust | 1 Silicon | 2 | 20 s | 200,000 |
 | 1 Copper Ingot + 1 Nickel Ingot | 2 Constantan Ingot | 2 | 20 s | 200,000 |
-| 1 Raw Bauxite or Aluminium Dust + 1 Coal Dust | 1 Aluminium Ingot | 2 | 40 s | 400,000 |
+| 1 Raw Bauxite or Aluminum Dust + 1 Coal Dust | 1 Aluminum Ingot | 2 | 40 s | 400,000 |
 | 1 Raw Wolframite or Tungsten Dust + 1 Coal Dust | 1 Tungsten Ingot | 3 | 60 s | 900,000 |
 
 So the first furnace on copper coils makes the silicon and the constantan for the second coil,

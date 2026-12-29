@@ -34,8 +34,9 @@ final class Fins {
     /** What lava leaves of a tick's speed, and what water leaves of it upwards. */
     private static final double LAVA = 0.5;
     private static final double WATER_UP = 0.8;
-    /** What a tick adds in lava, over what stone takes away again of a walk: at this over the walker's speed, lava is walked through as fast. */
-    private static final double STROKE = 0.02 * (1 - 0.6 * 0.91);
+    /** What stone leaves of a tick's speed, and what a tick pushes in lava, where on stone it is all of the walker's speed. */
+    private static final double STONE = 0.6 * 0.91;
+    private static final float LAVA_PUSH = 0.02F;
     /**
      * What a slime block leaves of a step ({@code SlimeBlock.stepOn}), and for how much worse one pushes off from it than from stone.
      * It also throws whoever walks on it a hair up, and there they push off worse still: so they are held down ({@link #REST}).
@@ -105,9 +106,14 @@ final class Fins {
             }
             if (lava || ground < 1) {
                 boolean rises = lava && player.getFluidHeight(FluidTags.LAVA) > player.getFluidJumpThreshold() && player.getDeltaMovement().y > 0;
-                double across = (lava ? Math.max(LAVA, 1 - STROKE / player.getSpeed()) / LAVA : 1) / ground;
+                double across = (lava ? STONE / LAVA : 1) / ground;
                 Vec3 way = player.getDeltaMovement().multiply(across, rises ? WATER_UP / LAVA : 1, across);
                 player.setDeltaMovement(way.x, onSlime(player) && Math.abs(way.y) < -REST ? REST : way.y, way.z);
+                if (lava) {
+                    // Lava only lets go more slowly to make up for its weak push, and a pace held up by that takes a second to get to
+                    // and slides on for blocks. So the push the next tick is short of is given here, by the keys as they are held.
+                    player.moveRelative(Math.max(0, player.getSpeed() - LAVA_PUSH), new Vec3(player.xxa, 0, player.zza));
+                }
             }
             if (player.isSwimming() || player.getKnownMovement().horizontalDistanceSqr() > ArcSuit.STANDS) {
                 did(player);

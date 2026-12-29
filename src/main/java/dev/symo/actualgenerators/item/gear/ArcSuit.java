@@ -38,8 +38,8 @@ import java.util.Map;
  * takes a share off whatever gets past it as well ({@link #onDamage}), of everything but the void and /kill.
  *
  * <p>A hit and a fall are paid for when they come, and what draws all the time once a second ({@link #pass}). Every tick only
- * one thing is asked, of leggings with a speed of their own for a sprint: whether their wearer sprints ({@link #tick}). The
- * modules that do more than set a number have a class each beside this one.
+ * one thing is asked here, of leggings with a speed of their own for a sprint: whether their wearer sprints ({@link #tick}). The
+ * modules that do more than set a number have a class each beside this one, and {@link Fins} and {@link Shield} look every tick too.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class ArcSuit {

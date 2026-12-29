@@ -391,7 +391,7 @@ public final class SuitModuleTests {
         player.setDeltaMovement(Vec3.ZERO);
         player.setYRot(-90);
         player.setXRot(0);
-        // Lava lets go of nobody quickly; and a swimmer is at the end of the lane before that.
+        // Without Fins lava takes a while to get going in; and a swimmer is at the end of the lane before that.
         for (int tick = 0; tick < (sprints ? 25 : 60); tick++) {
             step(player, sprints);
         }
@@ -404,8 +404,12 @@ public final class SuitModuleTests {
 
     /** A tick in which the forward key is held; the server hears of the way it took. */
     private static void step(ServerPlayer player, boolean sprints) {
+        step(player, sprints, 1);
+    }
+
+    private static void step(ServerPlayer player, boolean sprints, float key) {
         Vec3 before = player.position();
-        player.zza = 1;
+        player.zza = key;
         player.setSprinting(sprints);
         player.doTick();
         player.setKnownMovement(player.position().subtract(before));
@@ -480,6 +484,59 @@ public final class SuitModuleTests {
             wrong.add("with Slowness " + slowed + " blocks a tick and not " + stone * 0.85);
         }
         lane(helper, Blocks.POLISHED_ANDESITE, Blocks.AIR);
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
+        helper.succeed();
+    }
+
+    /**
+     */
+    @GameTest(template = RING, timeoutTicks = 200, batch = "fins")
+    public static void withFinsLavaIsEnteredAndLeftAsStoneIs(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        List<String> seen = new ArrayList<>();
+        for (boolean sprints : new boolean[] {false, true}) {
+            ServerPlayer player = sprints ? wearing(helper, full(LEAD), GearModule.FINS, GearModule.SERVO) : wearing(helper, full(LEAD), GearModule.FINS);
+            second(player);
+            double[][] ways = new double[2][];
+            for (Block through : List.of(Blocks.AIR, Blocks.LAVA)) {
+                lane(helper, Blocks.STONE, Blocks.AIR);
+                lane(helper, Blocks.STONE, through);
+                player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 6_000));
+                player.setPos(helper.absoluteVec(new Vec3(LANE.getX() + 0.5, 2, LANE.getZ() + 0.5)));
+                player.setDeltaMovement(Vec3.ZERO);
+                player.setYRot(-90);
+                player.setXRot(0);
+                double from = player.getX();
+                for (int tick = 0; tick < 10; tick++) {
+                    step(player, sprints);
+                }
+                double started = player.getX() - from;
+                double last = 0;
+                for (int tick = 0; tick < 20; tick++) {
+                    last = player.getX();
+                    step(player, sprints);
+                }
+                last = player.getX() - last;
+                double letGo = player.getX();
+                for (int tick = 0; tick < 40; tick++) {
+                    step(player, false, 0);
+                }
+                ways[through == Blocks.LAVA ? 1 : 0] = new double[] {started, player.getX() - letGo, last};
+            }
+            String how = sprints ? "a sprint with a full Servo" : "a walk";
+            double pace = ways[0][2];
+            helper.assertTrue(pace > (sprints ? 0.4 : 0.2), "the rig: " + how + " on stone makes " + pace + " blocks a tick");
+            seen.add(String.format(Locale.ROOT, "%s: 10 ticks %.2f and %.2f, letting go %.2f and %.2f", how, ways[0][0], ways[1][0], ways[0][1], ways[1][1]));
+            // A step more or less: the push for the tick in which the key is let go was already given.
+            if (Math.abs(ways[1][0] - ways[0][0]) > pace) {
+                wrong.add(how + " gets " + ways[1][0] + " blocks far in its first 10 ticks in lava and not " + ways[0][0]);
+            }
+            if (Math.abs(ways[1][1] - ways[0][1]) > pace * 1.1) {
+                wrong.add(how + " slides on for " + ways[1][1] + " blocks in lava and not " + ways[0][1]);
+            }
+        }
+        lane(helper, Blocks.POLISHED_ANDESITE, Blocks.AIR);
+        ActualGenerators.LOGGER.info("[fins] on stone and in lava, {}", seen);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong);
         helper.succeed();
     }

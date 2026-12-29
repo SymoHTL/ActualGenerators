@@ -46,7 +46,7 @@ A machine that finds nothing to do goes to sleep. It wakes when a block in its b
 plant in it grows, so a large box that is quiet costs the server next to nothing.
 
 Everything they do to the world they do as the player who placed them, so in a claim that keeps
-you out they stand still and say "A claim says no". The **Config Card** carries the area, the
+you out they stand still and say "Area is claimed". The **Config Card** carries the area, the
 setting and the kinds of block a Block Shifter knows.
 
 A server can limit how many blocks they work in a tick, one machine and all together. What does not fit into one tick
@@ -97,7 +97,7 @@ Two settings, for the two things a pool can be:
   run dry" and does nothing.
 - **Drain** takes the pool away, from the top layer down. Put blocks into its slot and it sets one
   wherever a source was; leave the slot empty and it leaves air. A block that cannot stand there, like
-  a torch over another hole, stays in the slot, and the window says "Block cannot stand" until you put
+  a torch over another hole, stays in the slot, and the window says "Cannot be placed" until you put
   in another. A block of two parts, like a door, does not go in.
   It dries waterlogged blocks too.
 

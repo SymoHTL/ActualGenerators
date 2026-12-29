@@ -7,18 +7,18 @@ navigation:
 
 # Channels
 
-A network has sixteen channels, one per dye colour. Each channel carries **any set** of items,
+A network has sixteen channels, one per dye color. Each channel carries **any set** of items,
 fluids, energy and redstone for the whole network: one kind, two, or all of them. With Mekanism
 installed there is one more, its **chemicals**. A pad's window shows
 the sixteen in a row under its header, each with its number, which is dark while the channel carries nothing.
-Where this pad does something the cell is filled with the channel's colour. Click a cell to pick the channel.
+Where this pad does something the cell is filled with the channel's color. Click a cell to pick the channel.
 
 ## Three levels
 
 The window is three levels:
 
 1. **The channels** in a row. The box at its end names the one you picked; click it to give the
-   channel a name of its own. A channel this pad does something on is filled with its colour, and three
+   channel a name of its own. A channel this pad does something on is filled with its color, and three
    marks at its foot say what: blue is In, orange is Out, purple is Push, dark is off.
 2. **The tabs** under them pick a kind: Items, Fluids, Energy or Redstone, and with Mekanism
    Chemicals after the fluids. The same three marks

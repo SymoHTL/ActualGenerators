@@ -12,7 +12,7 @@ A card that is on has its numbers in it, per pad, per channel and per kind: **Ke
 eight with shift or a right click, by sixty-four with ctrl; one that can go no further is not there. Counts step by the kind's unit: an item,
 a bucket, a thousand FE.
 
-A value drawn in dark grey is one the pad's tier decided; one drawn in white is a number you set.
+A value drawn in dark gray is one the pad's tier decided; one drawn in white is a number you set.
 
 ## Typing a number
 

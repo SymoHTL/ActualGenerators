@@ -39,7 +39,7 @@ hide it until the count changes. After a server restart a pad is counted once it
 loaded, and a pad whose chunk is not loaded when the label's filter is taken out stays counted
 until it loads.
 
-**The [tier upgrade](tiers.md) goes the same way.** Put one into a pad, in its window or crouched and used on
+**The [tier upgrade](tiers.md) goes the same way.** Put one into a pad, in its window or by using it while sneaking on
 it, and every other pad with the label gets the same tier out of your inventory; what they had comes back to
 you. Take it out of one and it comes out of all of them, every one of them back to you, at your feet when your
 inventory is full. Is there none left for a pad, it keeps the tier it has, and the banner counts it. So it does
@@ -55,8 +55,8 @@ when it loads. Anybody who may use the network can delete its labels.
 
 ## The Config Card on a pad
 
-The **Config Card** copies a pad like it copies a machine: crouch and use it on the pad. Use it on
-another pad and it asks: **This pad**, or **This pad and every touching pad on the same face**. The
+The **Config Card** copies a pad like it copies a machine: sneak and use it on the pad. Use it on
+another pad and it asks: **This pad**, or **This pad and every adjacent pad on this face**. The
 second walks from pad block to pad block, neighbour to neighbour and never diagonally, and sets up
 every pad on the same side as the one you clicked, so a wall of chests with a pad on each is one
 click. A block with no pad on that side ends the walk there. Pads on networks that are not yours

@@ -1478,7 +1478,10 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
     doLast {
         def retired = [
                 [~/(?i)(?<!\ba )\blots?\b(?! of\b)/, 'a machine works a batch, a pad sends an amount'],
-                [~/(?i)crouch-us/, '"crouch and use" or "crouched and used"'],
+                [~/(?i)\bcrouch/, 'the game calls it Sneak'],
+                [~/(?i)\b(colour|centre|armour|grey|aluminium)/, 'the game writes American English: color, center, armor, gray, aluminum'],
+                [~/\b(Sight|Breather|Servo|Damper|Booster|Wide Field|Induction|Seeder|Feeder|Purifier|Long Reach|Heat Guard|Soft Soles|(Shield|Spring) Module)\b/,
+                        'a module is called what the game calls its effect: Night Vision, Water Breathing, Swiftness, Feather Falling and so on'],
                 [~/(?i)logic ports?\b/, 'Logic Pad'],
                 [~/(?i)machine frame\b/, 'the Machine Frame is gone, the block is the Machine Casing'],
                 [~/(?i)molten slag/, 'Corium'],
@@ -1488,6 +1491,8 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
         def retiredInGerman = [
                 [~/\b(Rein|Raus)\b/, 'In and Out, as the buttons say in both languages'],
                 [~/NBT prüfen|NBT egal/, 'the switch of a filter entry is called NBT'],
+                [~/(?i)\bgeduckt/, 'the game calls it Schleichen'],
+                [~/Ausdörrung/, 'the game calls Wither Verdorrung'],
         ]
         def read = []
         read.addAll(guide.files)
@@ -1501,7 +1506,9 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
         }
         def offenders = []
         read.sort().each { file ->
-            file.getText('UTF-8').readLines().eachWithIndex { line, index ->
+            file.getText('UTF-8').readLines().eachWithIndex { text, index ->
+                // The key of a line of a language is nobody's word.
+                def line = file == german || file == lang ? text.replaceFirst(/^\s*"[^"]*"\s*:\s*/, '') : text
                 (file == german ? retiredInGerman : retired).each { word ->
                     def matcher = line =~ word[0]
                     while (matcher.find()) {
@@ -1522,6 +1529,77 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
     }
 }
 tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
+
+// Where the game has a word for a thing, both languages use the game's word for it: a word of our own in its place
+// does not sound like standard English or German. The German said "Ausdörrung" for what the game calls
+// "Verdorrung". Each pair stands in the game's own en_us and de_de (1.21.1); a line of ours whose English says the
+// left one has to say the right one in German. The end of a German word is left open.
+def checkGermanUsesTheGamesWords = tasks.register('checkGermanUsesTheGamesWords') {
+    def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
+    def german = file('src/generated/resources/assets/actualgenerators/lang/de_de.json')
+    inputs.files(lang, german)
+    doLast {
+        def words = [
+                'Wither': 'Verdorrung',
+                'Poison': 'Vergiftung',
+                'Blindness': 'Blindheit',
+                'Nausea': 'Übelkeit',
+                'Hunger': 'Hunger',
+                'Night Vision': 'Nachtsicht',
+                'Water Breathing': 'Unterwasseratmung',
+                'Fire Resistance': 'Feuerresistenz',
+                'Jump Boost': 'Sprungkraft',
+                'Slowness': 'Langsamkeit',
+                'Absorption': 'Absorption',
+                'Saturation': 'Sättigung',
+                'Haste': 'Eile',
+                'Swiftness': 'Schnelligkeit',
+                'Feather Falling': 'Federfall',
+                'Silk Touch': 'Behutsamkeit',
+                'Fortune': 'Glück',
+                'Knockback Resistance': 'Standfestigkeit',
+                'Armor Toughness': 'Rüstungshärte',
+                'Step Height': 'Schritthöhe',
+                'Creative Mode': 'Kreativmodus',
+                'Sculk Sensor': 'Sculk-Sensor',
+                'Warden': 'Wärter',
+                'Sneak': 'Schleich',
+                'Sprint': 'Sprint',
+                'FOV': 'Sichtfeld',
+                'Soul Sand': 'Seelensand',
+                'Cobweb': 'Spinnennetz',
+                'Honey': 'Honig',
+                'Magma Block': 'Magmabl',
+                'Inventory': 'Inventar',
+                'Hold Shift': 'Umschalt',
+                'Shift or right': 'Umschalt',
+                'Ctrl': 'Strg',
+        ]
+        def english = new groovy.json.JsonSlurper().parse(lang, 'UTF-8')
+        def translated = new groovy.json.JsonSlurper().parse(german, 'UTF-8')
+        def wrong = []
+        def unused = []
+        words.each { word, its ->
+            def said = english.findAll { key, line -> line =~ /(?i)\b${java.util.regex.Pattern.quote(word)}/ }
+            if (said.isEmpty()) unused << word
+            said.each { key, line ->
+                def other = translated[key] as String
+                if (other == null || !other.toLowerCase(Locale.ROOT).contains(its.toLowerCase(Locale.ROOT))) {
+                    wrong << "${key}: \"${line}\" says ${word}, and the German \"${other}\" does not say ${its}"
+                }
+            }
+        }
+        if (!unused.isEmpty()) {
+            throw new GradleException("checkGermanUsesTheGamesWords: no English line says ${unused}; take the pair out or find what it is called now")
+        }
+        if (!wrong.isEmpty()) {
+            throw new GradleException("checkGermanUsesTheGamesWords: ${wrong.size()} lines with another word than the game's:\n  " + wrong.join('\n  '))
+        }
+        logger.lifecycle("checkGermanUsesTheGamesWords: ${words.size()} words of the game, each said the same way in both languages")
+    }
+}
+tasks.named('check') { dependsOn checkGermanUsesTheGamesWords }
+
 
 // The rules an agent works by stay short and true. CLAUDE.md loads into every session and had grown
 // to 165,000 bytes, read before the first word of every task; a rule for one part of the code lives

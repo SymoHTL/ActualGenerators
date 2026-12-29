@@ -846,14 +846,14 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
-            Map.entry("item.actualgenerators.tier_upgrade.installed", "a tier's name"),
             Map.entry("item.actualgenerators.tier_upgrade.tooltip.area", "an area's longest edge, five at the least"),
             Map.entry("gui.actualgenerators.tier.area", "an area's longest edge, five at the least"),
             Map.entry("item.actualgenerators.tier_upgrade.lower", "a tier's name"),
             Map.entry("message.actualgenerators.wrench.off", "a kind's name"));
 
+    /** A placeholder with a word after it: "%s pads", "%s coil", "%s blocks in the way". A rate ("%s items/t", "%s per shot") is a unit. */
     private static final java.util.regex.Pattern COUNTS_SOMETHING =
-            java.util.regex.Pattern.compile("%(\\d\\$)?s [a-z]{3,}(?![a-z/])");
+            java.util.regex.Pattern.compile("%(\\d\\$)?s (?!per\\b)[a-z]{3,}(?![a-z/])");
 
     /**
      * A line that counts something reads right at one and at many (the Tesla Array once said

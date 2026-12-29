@@ -49,26 +49,27 @@ guide is in English.
   its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
   you carry with one key.
-- Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
+- Tools and armor run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
-  modules. Helmet: Sight, Breather, **Feeder** (eats out of your inventory) and **Purifier** (takes bad effects off). Chestplate: Flight, **Shield**
-  (four hearts on top that fill up again) and **Long Reach**. Leggings: Servo (a speed for walking, one for sprinting, and whether it widens the
-  view), **Fins** (nothing slows your step, your stroke or your digging) and **Heat Guard**. Boots: Damper, **Spring** (jumps up to four
-  blocks) and **Soft Soles**. Everything they do costs a share of what the crystal
+  modules. Helmet: Night Vision, Water Breathing, **Saturation** (eats food from your inventory) and **Purification** (removes harmful effects).
+  Chestplate: Flight, **Absorption** (four extra hearts that regenerate) and **Reach**. Leggings: Swiftness (separate speeds for walking and
+  sprinting, with or without FOV effects), **Fins** (nothing slows down your movement, swimming or mining) and **Fire Resistance**. Boots:
+  Feather Falling, **Jump Boost** (up to four blocks) and **Silencer** (no vibrations from your steps). Everything they do costs a share of what the crystal
   holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
-  in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
-  of their own, whatever the speed is set to. Armour trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
-  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Focus** (one target, twice the damage), **Stun** (holds what the arc hits) and **Uplink** (charges the tool in
-  your hand out of your networks' Energy Injectors).
+  in its window, free. Its lights shine in the dark in the color of the crystal. The leggings step up a block by a switch
+  of their own, whatever the speed is set to. Armor trims do not show on it.
+- Eight modules for the tools, one slot for each step of the crystal: **Haste** (faster), **Magnet** (drops come to
+  you), **Area** (5x5, longer veins, more targets), **Smelting** (smelts what the drill mines), **Replanting** (replants felled trees),
+  **Focus** (one target, twice the damage), **Stun** and **Uplink** (wirelessly charges the tool in your hand from your networks' Energy
+  Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
 - Every item and fluid hatch has a slot for a Filter.
-- The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
+- The **Wrench** turns a machine and, used while sneaking, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.
 - One chassis for every machine: input and output per side, redstone modes, the Config Card
@@ -131,7 +132,7 @@ guide is in English.
   where, which pads do most, and which stand still and why. A tab on the Energy Injector and on every
   pad opens them, or the Linking Tool used in the air, and the three stores have their own. They count
   only while a window is open; a server setting makes them count all the time.
-- A placed pad shows what it does: the channels it works on share its ring in their colours,
+- A placed pad shows what it does: the channels it works on share its ring in their colors,
   red corners say it waits for a redstone signal or is paused (dark red: it runs without one),
   and the Linking Tool draws a triangle for every channel a pad sends or receives on.
 - A pad is a pad however it arrives: by hand, by Construction Sticks along a wall of machines,
@@ -163,7 +164,7 @@ guide is in English.
 
 ### Windows
 
-- One dark look for every window, with the colour of the machine it belongs to; what works is lit, and a line at the
+- One dark look for every window, with the color of the machine it belongs to; what works is lit, and a line at the
   bottom says why nothing happens. The tooltip of that line says what to do about it.
 - Esc goes back to the window before, and a key at the top left does the same; E closes them all. A hatch leads to its
   controller by a tab.
@@ -172,7 +173,7 @@ guide is in English.
   is on a channel while a pad of the network has one of its cards on.
 - The Filter, the network overview, the network picker and the pad area are as big as the Logic Pad's window. A Filter
   shows its list and the open entry side by side, and each row says what its entry does. The overview shows each pad's
-  channels in their colours and how much of the busiest things came in during the last minute. The picker shows eight
+  channels in their colors and how much of the busiest things came in during the last minute. The picker shows eight
   networks with their owner and their pads.
 - What cannot be undone asks for a second click: leaving a network, handing it over, removing a member, pasting over a
   pad that is set up. A text box keeps what was typed when you click beside it, and a red one says what fits.
