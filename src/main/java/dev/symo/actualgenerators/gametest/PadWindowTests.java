@@ -754,7 +754,10 @@ public final class PadWindowTests {
                 pads.fits("how many links more", OverviewWindowText.moreLinks(row, NetworkOverviewMenu.links(row, everyLink), everyLink.size()));
             }
             for (int row = 0; row < NetworkOverviewMenu.INJECTOR_ROWS; row++) {
-                injectors.fits("an unloaded injector", OverviewWindowText.injectorState(row, new NetworkOverview.Injector(here, false, 0, 0, 0)));
+                PadWindowText.Line unloaded = OverviewWindowText.injectorState(row, new NetworkOverview.Injector(here, false, 0, 0, 0));
+                injectors.fits("an unloaded injector", unloaded);
+                helper.assertTrue(!unloaded.forms().equals(OverviewWindowText.injectorState(row, new NetworkOverview.Injector(here, true, 0, 0, 0)).forms())
+                        && unloaded.tone() == PadWindowText.Tone.QUIET, "an injector that is not loaded says so, and not that it is empty: " + unloaded);
                 for (long[] charge : CHARGES) {
                     for (double rate : RATES) {
                         injectors.fitsAsWritten("what an injector holds", OverviewWindowText.injectorState(row,

@@ -233,6 +233,11 @@ public final class PadWindowText {
         return Numbers.grouped(Math.round(value));
     }
 
+    /** The unit behind a number of buckets: "12B", and "2M B" with a gap where a letter ends the number. */
+    private static String inBuckets(String number) {
+        return number + (Character.isLetter(number.charAt(number.length() - 1)) ? " B" : "B");
+    }
+
     /**
      * Millibuckets: "250mB" under a bucket, then buckets with as many decimals as fit ("1.25B", "12.5B", "999B"), and "2M B"
      * from ten thousand on: without the gap that is a megabyte to read and two millibuckets to type.
@@ -250,10 +255,9 @@ public final class PadWindowText {
         } else if (Math.abs(buckets) < 1000) {
             text = Numbers.grouped(Math.round(buckets));
         } else {
-            String many = compact(Math.round(buckets));
-            return many + (Character.isLetter(many.charAt(many.length() - 1)) ? " B" : "B");
+            text = compact(Math.round(buckets));
         }
-        return text + "B";
+        return inBuckets(text);
     }
 
     /** A rate per tick: grouped with one decimal from one up, two decimals under one, "<0.01" for a trickle. */

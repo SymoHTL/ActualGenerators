@@ -15,6 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.ObjIntConsumer;
@@ -34,6 +35,8 @@ public final class LayeredTank implements StoreDoor.Fluids {
 
     private final LongSupplier capacity;
     private final IntSupplier kinds;
+    @NotSaved("the block hands it over in its constructor")
+    private BooleanSupplier over = () -> false;
     private final Runnable onChanged;
     private final ObjIntConsumer<FluidStack> onMoved;
     /** The heaviest first; none is ever empty. */
@@ -55,6 +58,11 @@ public final class LayeredTank implements StoreDoor.Fluids {
         this.kinds = kinds;
         this.onChanged = onChanged;
         this.onMoved = onMoved;
+    }
+
+    /** Whether the block this belongs to is gone: its fluids left on its item, so nobody who still holds this gets any of them. */
+    void isOverOnce(BooleanSupplier gone) {
+        over = gone;
     }
 
     /** What is in it, the heaviest first. */
@@ -192,7 +200,7 @@ public final class LayeredTank implements StoreDoor.Fluids {
 
     @Override
     public int fill(FluidStack resource, FluidAction action) {
-        if (resource.isEmpty()) {
+        if (resource.isEmpty() || over.getAsBoolean()) {
             return 0;
         }
         int found = find(resource);
@@ -229,7 +237,7 @@ public final class LayeredTank implements StoreDoor.Fluids {
     private FluidStack drain(int index, int amount, FluidAction action) {
         FluidLayer held = layers.get(index);
         int drained = (int) Math.min(amount, held.amount());
-        if (drained <= 0) {
+        if (drained <= 0 || over.getAsBoolean()) {
             return FluidStack.EMPTY;
         }
         FluidStack out = held.fluid().copyWithAmount(drained);

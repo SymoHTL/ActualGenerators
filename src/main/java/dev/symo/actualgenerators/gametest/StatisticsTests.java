@@ -63,10 +63,13 @@ import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
@@ -658,8 +661,16 @@ public final class StatisticsTests {
         StandingPads standing = new StandingPads(manager, network);
         standing.look(manager.watch(network));
         helper.assertTrue(standing.standing() == null, "after its first walk it says that it does not know yet, and not that no pad stands still");
+        Set<Object> walks = Collections.newSetFromMap(new IdentityHashMap<>());
         helper.startSequence()
-                .thenExecuteFor(270, () -> standing.look(manager.watch(network)))
+                .thenExecuteFor(270, () -> {
+                    standing.look(manager.watch(network));
+                    if (standing.standing() != null) {
+                        walks.add(standing.standing());
+                    }
+                })
+                .thenExecute(() -> helper.assertTrue(walks.size() > 5 && walks.size() <= 14, "a network this small is walked once a second, and was "
+                        + walks.size() + " times in 270 ticks"))
                 .thenExecute(() -> {
                     Map<BlockPos, StandingPads.Why> found = new HashMap<>();
                     boolean stuck = true;

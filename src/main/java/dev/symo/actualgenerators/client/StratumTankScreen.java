@@ -42,9 +42,9 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
         // The fluids' sprites are pictures of their own: what lies under them has to be on the screen first.
         graphics.flush();
         List<FluidLayer> lowestFirst = IntStream.range(0, layers).mapToObj(layer -> menu.fluidAt(layers - 1 - layer)).toList();
-        float[] heights = TankLayers.heights(lowestFirst, menu.capacity(), gauge.height(), THINNEST);
+        float[] heights = TankLayers.heights(lowestFirst, menu.tankCapacity(), gauge.height(), THINNEST);
         float below = 0;
-        for (int layer = 0; layer < layers && menu.capacity() > 0; layer++) {
+        for (int layer = 0; layer < layers && menu.tankCapacity() > 0; layer++) {
             int from = Math.round(below);
             below += heights[layer];
             int height = Math.round(below) - from;
@@ -80,7 +80,7 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
         if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, StratumTankMenu.GAUGE_FILL)) {
             Chrome.tooltip(graphics, font, List.of(
                     Component.translatable("gui.actualgenerators.stratum_tank.gauge", formatNumber(menu.stored()),
-                            formatNumber(menu.capacity())),
+                            formatNumber(menu.tankCapacity())),
                     Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
             return true;
         }

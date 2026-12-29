@@ -204,6 +204,7 @@ public record CalculatorPage(Box picture, List<Button> buttons, List<Icon> icons
         return PadWindowText.compact(Math.max(count, 10_000));
     }
 
+    /** "0.81B" for the 810 mB there was no room for, "12.5B", "1.2kB": never rounded to another amount. Nobody types it, and it has no room for a gap. */
     static String shortBuckets(long millibuckets) {
         if (millibuckets >= 100 && millibuckets < 1000) {
             return Numbers.decimal(millibuckets / 1000.0, 2) + "B";

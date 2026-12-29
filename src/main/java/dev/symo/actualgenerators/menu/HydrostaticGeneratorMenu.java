@@ -62,7 +62,7 @@ public class HydrostaticGeneratorMenu extends MachineMenu<HydrostaticGeneratorBl
         return ModBlocks.HYDROSTATIC_GENERATOR.get();
     }
 
-    public int column() {
+    public int columnHeight() {
         return data.get(DATA_COLUMN);
     }
 
@@ -94,7 +94,7 @@ public class HydrostaticGeneratorMenu extends MachineMenu<HydrostaticGeneratorBl
     @Override
     public List<Component> readoutLines() {
         return List.of(
-                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(column()), Numbers.grouped(maxColumn())),
+                Component.translatable("gui.actualgenerators.depth", Numbers.grouped(columnHeight()), Numbers.grouped(maxColumn())),
                 Component.translatable("gui.actualgenerators.output", TextWidth.number(energyPerTick())));
     }
 

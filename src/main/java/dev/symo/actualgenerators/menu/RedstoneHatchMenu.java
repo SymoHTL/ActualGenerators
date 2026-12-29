@@ -88,7 +88,7 @@ public class RedstoneHatchMenu extends AbstractContainerMenu implements HatchWin
                 return switch (index) {
                     case DATA_MODE -> hatch.mode().ordinal();
                     case DATA_LEVEL -> hatch.emitted();
-                    case DATA_CONTROLLER_LO -> HatchWindow.idOf(hatch) & 0xFFFF;
+                    case DATA_CONTROLLER_LO -> (short) HatchWindow.idOf(hatch);
                     case DATA_CONTROLLER_HI -> HatchWindow.idOf(hatch) >> 16;
                     default -> 0;
                 };

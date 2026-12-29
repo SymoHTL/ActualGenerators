@@ -264,6 +264,8 @@ public final class MachineFrameworkTests {
 
         helper.assertTrue(overclock.isRampedUp(tuning), "the ramp should be full after exactly the configured ticks");
         assertNear(helper, 1.0, overclock.progress(tuning), "a full ramp reads as 1.0");
+        helper.assertTrue(!overclock.tick(true, tuning) && !new OverclockState().tick(false, tuning),
+                "a ramp that is full and works on, or empty and stands still, has nothing new to save");
 
         overclock.tick(true, tuning);
         assertNear(helper, 1.0, overclock.progress(tuning), "the ramp must not climb past full");

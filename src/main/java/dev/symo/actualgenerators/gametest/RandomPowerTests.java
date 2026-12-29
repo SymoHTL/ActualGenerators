@@ -123,6 +123,8 @@ public final class RandomPowerTests {
         private final List<ItemStack> bag = new ArrayList<>();
         private final Deque<String> last = new ArrayDeque<>();
         private RandomSource random = RandomSource.create();
+        /** What another mod's time wand does, by a random of its own. */
+        private RandomSource hurry = RandomSource.create();
         private long seed;
         /** FE that is in nobody's block or crystal: carried by hand from one to the other. */
         private long purse;
@@ -165,6 +167,7 @@ public final class RandomPowerTests {
             mostBefore = 0;
             seed = round * 7919L + number * 104_729L;
             random = RandomSource.create(seed);
+            hurry = RandomSource.create(seed + 1);
             random.nextInt();
             for (BlockPos at : places) {
                 if (random.nextInt(4) != 0) {
@@ -204,6 +207,17 @@ public final class RandomPowerTests {
                     sweep();
                     check("tick " + now + ", at once", 0);
                 }
+                for (BlockPos at : now % WindowSays.EVERY == 0 ? places : List.<BlockPos>of()) {
+                    if (WindowSays.wrong(level, at) instanceof String says) {
+                        fail("tick " + now + ", the window of the " + named(at) + ": " + says);
+                    }
+                }
+                int times = Hurried.timesNow(hurry);
+                BlockPos at = places.get(hurry.nextInt(places.size()));
+                Hurried.tick(level, at, times, () -> {
+                    sweep();
+                    check("tick " + now + ", the " + named(at) + " hurried " + times + " times", mayLeak);
+                });
             } else if (now == PLAY + REST - 1) {
                 worked = work();
                 // Banks as large as a config allows level out for minutes, which looks like rest on every tick.

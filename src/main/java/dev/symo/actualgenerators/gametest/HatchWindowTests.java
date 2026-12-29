@@ -71,6 +71,8 @@ public final class HatchWindowTests {
             HatchBlock hatch = entry.get();
             helper.setBlock(SPOT, hatch);
             HatchBlockEntity entity = EnergyBalanceTests.at(helper, SPOT, HatchBlockEntity.class);
+            String says = WindowSays.wrong(helper.getLevel(), entity.getBlockPos());
+            helper.assertTrue(says == null, "the window of a " + entry.getId().getPath() + ": " + says);
             for (Map.Entry<Block, MultiblockControllerBlockEntity> into : controllers.entrySet()) {
                 if (!into.getValue().acceptsHatch(hatch.kind(), hatch.direction())) {
                     continue;

@@ -72,7 +72,7 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
         return data.get(DATA_FOOD);
     }
 
-    public int mealEnergy() {
+    public int nextMealEnergy() {
         return wide(DATA_MEAL_ENERGY_LO);
     }
 
@@ -98,7 +98,7 @@ public class PhotovoreMenu extends MachineMenu<PhotovoreBlockEntity> {
     public List<Component> readoutLines() {
         return List.of(
                 Component.translatable("gui.actualgenerators.food", Numbers.grouped(foodInRange())),
-                Component.translatable("gui.actualgenerators.meal", TextWidth.number(mealEnergy())));
+                Component.translatable("gui.actualgenerators.meal", TextWidth.number(nextMealEnergy())));
     }
 
     /** Paid in FE: what running hot costs it is yield, not power. */

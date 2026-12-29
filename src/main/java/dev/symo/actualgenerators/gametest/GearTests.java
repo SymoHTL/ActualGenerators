@@ -582,6 +582,28 @@ public final class GearTests {
         helper.succeed();
     }
 
+    /** Something that hears of the second block takes the drill out of the hand: it digs no further. */
+    @GameTest(template = ARENA)
+    public static void aDrillThatIsTakenWhileItDigsDigsNoFurther(GameTestHelper helper) {
+        ServerPlayer player = atTheWall(helper, drill(TuningDrillItem.Mode.FACE, full(NICKEL)));
+        int[] heard = {0};
+        Consumer<BlockEvent.BreakEvent> thief = broken -> {
+            if (broken.getPlayer() == player && ++heard[0] == 2) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, thief);
+        try {
+            breakBlock(helper, player, WALL);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(thief);
+        }
+        int gone = gone(helper, WALL.offset(-1, -1, 0), WALL.offset(1, 1, 0));
+        helper.assertTrue(gone >= 1 && gone <= 2, "blocks gone of the nine with the drill taken at the second: " + gone);
+        sweep(helper);
+        helper.succeed();
+    }
+
     /** One metal's ore is one vein, corners and deepslate included, and other ores and the stone stay. */
     @GameTest(template = ARENA)
     public static void aDrillSetToVeinTakesTheWholeOre(GameTestHelper helper) {

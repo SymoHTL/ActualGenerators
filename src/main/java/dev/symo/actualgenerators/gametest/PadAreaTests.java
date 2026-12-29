@@ -249,6 +249,8 @@ public final class PadAreaTests {
         helper.assertValueEqual(window.state().sides(), 1 << Direction.NORTH.get3DDataValue(), "the sides that are lit");
         helper.assertValueEqual(window.state().found().fresh(), 4, "pads to place");
         helper.assertValueEqual(window.head().label(), "row", "the label the window names");
+        helper.assertTrue(!window.head().network().isEmpty(), "the rig: the card's pad is on a network with a name");
+        helper.assertValueEqual(String.valueOf(PadAreaWindowText.network(window.head()).name()), window.head().network(), "the network the window names");
         helper.succeed();
     }
 

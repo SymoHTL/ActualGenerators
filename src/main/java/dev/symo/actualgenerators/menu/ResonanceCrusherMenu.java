@@ -60,7 +60,7 @@ public class ResonanceCrusherMenu extends InOutMachineMenu<ResonanceCrusherBlock
         return data.get(DATA_TUNED) != 0;
     }
 
-    public int batchSize() {
+    public int currentBatch() {
         return data.get(DATA_BATCH);
     }
 

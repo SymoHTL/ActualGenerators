@@ -189,7 +189,7 @@ public final class DenseStoreTests {
                     helper.assertValueEqual(tank.report(HatchSignal.ITEMS), 15, "the signal of a hatch that reports the full tank");
 
                     StratumTankMenu window = open(helper, player, rig.controllerPos(), StratumTankMenu.class);
-                    helper.assertValueEqual(List.of(window.stored(), window.capacity()), List.of(capacity, capacity), "mB and room in the tank's window");
+                    helper.assertValueEqual(List.of(window.stored(), window.tankCapacity()), List.of(capacity, capacity), "mB and room in the tank's window");
                     helper.assertValueEqual(List.of(window.fluidAt(0), window.fluidAt(1)), held.getFirst().reversed(), "the lines of the window, the lightest on top");
                     RegistryFriendlyByteBuf wire = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
                     TankFluidsPayload.STREAM_CODEC.encode(wire, new TankFluidsPayload(1, held.getFirst()));

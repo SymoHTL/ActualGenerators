@@ -408,7 +408,8 @@ public final class TeslaArrayTests {
                                     + 16.0 * ServerConfig.TESLA_STORM_RADIUS_CHUNKS.get(),
                             "the cell is the array and two chunks");
                     helper.assertValueEqual(entity.waterHeld(), 0, "the hatch's water is spent");
-                    helper.assertTrue(entity.seedCooldownLeft() > 0, "the clouds are spent for a while");
+                    helper.assertTrue(entity.seedCooldownLeft() > Short.MAX_VALUE, "the clouds are spent for a while, and longer than one number of a window can say");
+                    helper.assertTrue(WindowSays.wrong(level, entity.getBlockPos()) == null, "the window of a field that has seeded: " + WindowSays.wrong(level, entity.getBlockPos()));
 
                     // An Arc Caster shoots out of this storm for nothing, and with an empty crystal, but not without one.
                     ServerPlayer shooter = LogicPadTests.testPlayer(helper);

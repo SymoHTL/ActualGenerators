@@ -85,7 +85,8 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     // ------------------------------------------------------------------ what is in it
 
     /** Millibuckets the whole tank holds. */
-    public long capacity() {
+    @Override
+    public long tankCapacity() {
         return huge(DATA_CAPACITY);
     }
 
@@ -157,7 +158,7 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
                     amount(fluid.amount()), Component.literal(PadWindowText.buckets(fluid.amount()))));
         }
         long stored = stored() / MB_PER_BUCKET;
-        long capacity = capacity() / MB_PER_BUCKET;
+        long capacity = tankCapacity() / MB_PER_BUCKET;
         lines.add(PadWindowText.line(TOTAL, Tone.MUTED,
                 Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.grouped(stored), Numbers.grouped(capacity)),
                 Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.scaled(stored), Numbers.scaled(capacity))));

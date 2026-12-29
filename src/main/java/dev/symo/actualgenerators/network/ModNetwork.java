@@ -16,7 +16,7 @@ public final class ModNetwork {
      * A client with another one is turned away when it joins, instead of reading what we send as something else. Raised with every
      * change of what goes over the wire ({@code frozen-wire-forms.txt}, gate {@code WireFormTests}).
      */
-    public static final String PROTOCOL = "14";
+    public static final String PROTOCOL = "15";
 
     private ModNetwork() {
     }

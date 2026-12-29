@@ -281,7 +281,7 @@ public class CrateBlockEntity extends BlockEntity {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (!isItemValid(slot, stack)) {
+            if (isRemoved() || !isItemValid(slot, stack)) {
                 return stack;
             }
             int taken = insert(stack, stack.getCount(), simulate);
@@ -291,7 +291,7 @@ public class CrateBlockEntity extends BlockEntity {
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             ItemFamily kind = family();
-            if (kind == null || slot != 0) {
+            if (kind == null || slot != 0 || isRemoved()) {
                 return ItemStack.EMPTY;
             }
             ItemStack one = kind.forms().get(kind.main());

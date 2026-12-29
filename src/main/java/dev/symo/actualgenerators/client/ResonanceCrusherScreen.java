@@ -25,7 +25,7 @@ public class ResonanceCrusherScreen extends MachineScreen<ResonanceCrusherMenu> 
     protected List<Component> progressTooltip() {
         List<Component> lines = new ArrayList<>(super.progressTooltip());
         if (menu.frequency() > 0) {
-            lines.add(Component.translatable("gui.actualgenerators.crusher.batch", Numbers.grouped(menu.batchSize()))
+            lines.add(Component.translatable("gui.actualgenerators.crusher.batch", Numbers.grouped(menu.currentBatch()))
                     .withStyle(ChatFormatting.GRAY));
             if (!menu.isTuned()) {
                 lines.add(Component.translatable("gui.actualgenerators.crusher.calibrating.hint")

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.gametest;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
@@ -962,6 +963,27 @@ public final class SuitModuleTests {
     // ---- what it costs the server
 
     /** Everything in, everything on, in the middle of a walk: what a tick of its wearer costs over one in plain armour. */
+    /** Every module of the suit has a place of its own in its piece, and goes into no other: the window has a row for each. */
+    @GameTest(template = RING)
+    public static void everySuitModuleGoesIntoItsOwnPlace(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int asked = 0;
+        for (ItemStack piece : List.of(ModItems.ARC_HELMET.toStack(), ModItems.ARC_CHESTPLATE.toStack(), ModItems.ARC_LEGGINGS.toStack(), ModItems.ARC_BOOTS.toStack())) {
+            for (GearModule module : GearModule.forTheSuit()) {
+                int goes = 0;
+                for (int slot = 1; slot <= GearModule.values().length; slot++) {
+                    goes += GearModules.whyNotInto(piece, module, slot) == null ? 1 : 0;
+                    asked++;
+                }
+                if (goes != (piece.getItem() instanceof Gear kind && kind.modules().contains(module) ? 1 : 0)) {
+                    wrong.add(module + " goes into " + goes + " places of " + piece);
+                }
+            }
+        }
+        helper.assertTrue(asked > 100 && wrong.isEmpty(), "of " + asked + " places asked: " + wrong);
+        helper.succeed();
+    }
+
     @GameTest(template = RING, timeoutTicks = 200, batch = "perf_suit")
     public static void aWearerOfEverythingCostsMicroseconds(GameTestHelper helper) {
         lane(helper, Blocks.SOUL_SAND, Blocks.AIR);

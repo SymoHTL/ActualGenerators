@@ -329,6 +329,8 @@ public final class ElectricBlastFurnaceTests {
                     helper.assertValueEqual(furnace.planBlocked(), 0, "nothing in the way");
                     helper.assertValueEqual(furnace.planDown(), 24, "what comes down");
                     helper.assertValueEqual(furnace.planUp(), 112, "and what goes up");
+                    String says = WindowSays.wrong(helper.getLevel(), furnace.getBlockPos());
+                    helper.assertTrue(says == null, "a window that knows what a Rebuild takes: " + says);
                     press(open(helper, player, controller), player, MultiblockControllerMenu.BUTTON_REBUILD);
                     helper.assertTrue(furnace.isBuilding(), "Rebuild starts it");
                 })

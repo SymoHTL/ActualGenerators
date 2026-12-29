@@ -118,6 +118,8 @@ public final class RandomMultiblockTests {
         private final String name;
         private final long seed;
         private final RandomSource random;
+        /** What another mod's time wand does, by a random of its own. */
+        private final RandomSource hurry;
         /** The sizes the field has room for, smallest first. */
         private final List<MultiblockPlan> sizes = new ArrayList<>();
         private final BlockPos corner;
@@ -142,6 +144,7 @@ public final class RandomMultiblockTests {
             this.name = BuiltInRegistries.BLOCK.getKey(plan.block()).getPath();
             this.seed = name.hashCode() * 31L + round;
             this.random = RandomSource.create(seed);
+            this.hurry = RandomSource.create(seed + 1);
             // The small ones mostly: a large one takes the whole round to go up. Now and then any that fits.
             boolean any = random.nextInt(4) == 0;
             BlockPos min = BlockPos.ZERO;
@@ -187,6 +190,18 @@ public final class RandomMultiblockTests {
             MultiblockControllerBlockEntity standing = standing();
             stood |= standing != null && standing.isFormed();
             check("tick " + now);
+            if (now % WindowSays.EVERY == 0 && wrong == null && WindowSays.wrong(level, controller) instanceof String says) {
+                fail("tick " + now, "the window: " + says);
+            }
+            int times = now < PLAY ? Hurried.timesNow(hurry) : 0;
+            if (times > 0) {
+                BlockPos at = standing != null && standing.structure() != null && !standing.structure().hatches().isEmpty() && hurry.nextInt(4) == 0
+                        ? standing.structure().hatches().getFirst() : controller;
+                Hurried.tick(level, at, times, () -> {
+                    sweep();
+                    check("tick " + now + ", hurried " + times + " times at " + short_(at));
+                });
+            }
             if (now >= PLAY - 60 && now < PLAY && backAgain && wrong == null) {
                 if (now % 2 == 0 && !changed.isEmpty()) {
                     done(now, undo());

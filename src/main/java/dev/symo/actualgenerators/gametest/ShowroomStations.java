@@ -1064,13 +1064,25 @@ public final class ShowroomStations {
                     .thenExecute(mods::assertJobsDelivered);
         }
         sequence.thenExecute(() -> factory.power().assertItKeepsUp())
+                .thenExecute(() -> assertTheWindowsSayIt(level, all))
                 .thenExecute(() -> factory.power().pullTheLever())
                 .thenWaitUntil(() -> factory.power().assertTheArrayRuns())
+                .thenExecute(() -> assertTheWindowsSayIt(level, all))
                 .thenExecute(() -> {
                     stations.forEach((name, station) -> LOGGER.info("[showroom] {}: {}", name, station.did()));
                     end.run();
                 })
                 .thenSucceed();
+    }
+
+    /** Every machine here is at work, so its window has something to say: what the machine says. */
+    private static void assertTheWindowsSayIt(ServerLevel level, List<ChunkPos> chunks) {
+        List<String> wrong = WindowSays.wrong(level, chunks);
+        LOGGER.info("[showroom] {} numbers of the windows were something", WindowSays.somethings());
+        if (!wrong.isEmpty() || WindowSays.somethings() < 100) {
+            throw new GameTestAssertException("showroom: windows that say something else than their machines, of "
+                    + WindowSays.somethings() + " numbers that were something: " + wrong.stream().limit(6).toList());
+        }
     }
 
     /**

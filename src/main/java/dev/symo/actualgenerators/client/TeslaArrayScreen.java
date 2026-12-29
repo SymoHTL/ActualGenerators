@@ -94,20 +94,20 @@ public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
 
     /** What the seeding button would do, or the reason it would not. */
     private Component seedState() {
-        int storm = menu.stormLeft();
+        int storm = menu.stormTicksLeft();
         if (storm > 0) {
             return Component.translatable("gui.actualgenerators.tesla.seed.storm", formatTicks(storm));
         }
         if (menu.size() < menu.seedSize()) {
             return Component.translatable("gui.actualgenerators.tesla.seed.small", Numbers.grouped(menu.seedSize()));
         }
-        int cooldown = menu.seedCooldown();
+        int cooldown = menu.seedCooldownLeft();
         if (cooldown > 0) {
             return Component.translatable("gui.actualgenerators.tesla.seed.cooldown", formatTicks(cooldown));
         }
-        if (menu.water() < menu.seedWater()) {
+        if (menu.waterHeld() < menu.seedWater()) {
             return Component.translatable("gui.actualgenerators.tesla.seed.water",
-                    formatNumber(menu.water()), formatNumber(menu.seedWater()));
+                    formatNumber(menu.waterHeld()), formatNumber(menu.seedWater()));
         }
         if (!menu.canSeed()) {
             return Component.translatable("gui.actualgenerators.tesla.seed.energy", formatNumber(menu.seedEnergy()));

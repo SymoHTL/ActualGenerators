@@ -473,6 +473,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     // ------------------------------------------------------------------ synced values
 
+    /** As much of a number as the sixteen bits of a data slot can say. */
+    static int inASlot(int value) {
+        return Math.clamp(value, Short.MIN_VALUE, Short.MAX_VALUE);
+    }
+
     /** Reassembles an int that was too wide for one 16-bit data slot. */
     protected int wide(int lowIndex) {
         return (data.get(lowIndex + 1) << 16) | (data.get(lowIndex) & 0xFFFF);
@@ -1187,8 +1192,16 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
             this.size = size;
         }
 
+        /**
+         * What goes to the client: sixteen bits of it. A number that has a slot to itself and is more than those can say
+         * says the most they can; a number that can be more in earnest goes in halves ({@link #low}, {@link #high}).
+         */
         @Override
         public final int get(int index) {
+            return inASlot(number(index));
+        }
+
+        private int number(int index) {
             if (index >= DATA_ENERGY && index < DATA_ENERGY + 4) {
                 return piece(machine.energyStorage().stored(), index - DATA_ENERGY);
             }
@@ -1220,7 +1233,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         }
 
         protected static int low(int value) {
-            return value & 0xFFFF;
+            return (short) value;
         }
 
         protected static int high(int value) {
@@ -1229,7 +1242,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
         /** One 16-bit slice of a long, counted from the least significant end. */
         protected static int piece(long value, int index) {
-            return (int) ((value >>> (16 * index)) & 0xFFFFL);
+            return (short) (value >>> (16 * index));
         }
 
         /** The four slices a long travels in, for a machine's own extra long readouts. */

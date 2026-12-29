@@ -147,6 +147,8 @@ public final class RandomLotTests {
         private final String name;
         private final long seed;
         private final RandomSource random;
+        /** What another mod's time wand does, by a random of its own. */
+        private final RandomSource hurry;
         private final BlockPos corner;
         private final BlockPos far;
         private final BlockPos controller;
@@ -174,6 +176,7 @@ public final class RandomLotTests {
             this.name = BuiltInRegistries.BLOCK.getKey(plan.block()).getPath();
             this.seed = name.hashCode() * 31L + round * 7919L;
             this.random = RandomSource.create(seed);
+            this.hurry = RandomSource.create(seed + 1);
             random.nextInt();
             BlockPos min = plan.box().min();
             BlockPos max = plan.box().max();
@@ -241,6 +244,16 @@ public final class RandomLotTests {
                 if (random.nextInt(5) == 0) {
                     done(now, act());
                 }
+                if (now % WindowSays.EVERY == 0) {
+                    says(now, controller);
+                    hatches.forEach(hatch -> says(now, hatch));
+                }
+                int times = Hurried.timesNow(hurry);
+                BlockPos at = hurry.nextInt(3) != 0 ? controller : hatches.get(hurry.nextInt(hatches.size()));
+                Hurried.tick(level, at, times, () -> {
+                    sweep();
+                    look("tick " + now + ", the " + named(at) + " hurried " + times + " times", true);
+                });
             } else if (now < PLAY + REST) {
                 if (now == PLAY) {
                     while (!holes.isEmpty()) {
@@ -735,6 +748,12 @@ public final class RandomLotTests {
             }
             int beam = machine.saveWithFullMetadata(level.registryAccess()).getInt("Beam");
             return (beam > 0 ? "beam " + beam + ", " : "") + (machine.isFormed() ? "stands, says " : "does not stand, says ") + machine.halt() + " " + held() + " " + count(Held.NOTHING);
+        }
+
+        private void says(int now, BlockPos at) {
+            if (WindowSays.wrong(level, at) instanceof String says) {
+                fail("tick " + now + ", the window of the " + named(at) + ": " + says);
+            }
         }
 
         private void fail(String what) {

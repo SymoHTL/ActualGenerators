@@ -269,7 +269,7 @@ public record RecipePage(int width, int height, List<Cell> cells, MachineLayout.
     public static String fluidAmount(long millibuckets) {
         String written = PadWindowText.buckets(millibuckets);
         int unit = written.endsWith("mB") ? 2 : 1;
-        return written.substring(0, written.length() - unit) + " " + written.substring(written.length() - unit);
+        return written.substring(0, written.length() - unit).strip() + " " + written.substring(written.length() - unit);
     }
 
     // ------------------------------------------------------------------ the layout

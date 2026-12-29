@@ -131,6 +131,8 @@ public final class RandomWorldMachineTests {
         private final World world;
         private final long seed;
         private final RandomSource random;
+        /** What another mod's time wand does, by a random of its own. */
+        private final RandomSource hurry;
         private final BlockPos corner;
         private final BlockPos far;
         private final List<Block> blocks;
@@ -157,6 +159,7 @@ public final class RandomWorldMachineTests {
             this.world = world;
             this.seed = world.name().hashCode() * 31L + round;
             this.random = RandomSource.create(seed);
+            this.hurry = RandomSource.create(seed + 1);
             BlockPos one = helper.absolutePos(CORNER);
             BlockPos other = helper.absolutePos(CORNER.offset(WIDE - 1, TALL - 1, WIDE - 1));
             this.corner = BlockPos.min(one, other);
@@ -268,6 +271,20 @@ public final class RandomWorldMachineTests {
                     }
                     sweep();
                     check("tick " + now + ", at once");
+                }
+                int times = Hurried.timesNow(hurry);
+                List<AreaMachineBlockEntity> there = machines();
+                for (AreaMachineBlockEntity machine : now % WindowSays.EVERY == 0 && wrong == null ? there : List.<AreaMachineBlockEntity>of()) {
+                    if (WindowSays.wrong(level, machine.getBlockPos()) instanceof String says) {
+                        fail("tick " + now, "the window of the " + named(machine.getBlockState()) + ": " + says);
+                    }
+                }
+                if (times > 0 && !there.isEmpty()) {
+                    BlockPos at = there.get(hurry.nextInt(there.size())).getBlockPos();
+                    Hurried.tick(level, at, times, () -> {
+                        sweep();
+                        check("tick " + now + ", the " + named(level.getBlockState(at)) + " hurried " + times + " times");
+                    });
                 }
                 return;
             }

@@ -244,7 +244,7 @@ public final class PhotovoreTests {
                     PhotovoreMenu menu = new PhotovoreMenu(1, player.getInventory(), photovore(helper));
 
                     helper.assertValueEqual(menu.foodInRange(), 1, "the screen should see the torch");
-                    helper.assertValueEqual(menu.mealEnergy(),
+                    helper.assertValueEqual(menu.nextMealEnergy(),
                             Blocks.TORCH.defaultBlockState().getLightEmission() * FE_PER_LIGHT,
                             "and what the next meal is worth");
                     helper.assertValueEqual(menu.upgradeSlotCount(), 4,

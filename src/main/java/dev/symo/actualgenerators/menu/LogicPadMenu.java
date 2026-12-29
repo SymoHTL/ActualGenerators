@@ -2150,6 +2150,10 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     private class PadData implements ContainerData {
         @Override
         public int get(int index) {
+            return MachineMenu.inASlot(number(index));
+        }
+
+        private int number(int index) {
             PadFace face = face();
             LinkNetworkManager manager = face != null && face.level() instanceof ServerLevel serverLevel
                     ? LinkNetworkManager.get(serverLevel.getServer())
@@ -2169,7 +2173,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
                 default -> {
                     if (index >= DATA_MOVED_BASE && index < DATA_SIZE) {
                         int bits = Float.floatToIntBits(moved[(index - DATA_MOVED_BASE) / 2]);
-                        yield (index - DATA_MOVED_BASE) % 2 == 0 ? bits & 0xFFFF : bits >>> Short.SIZE;
+                        yield (index - DATA_MOVED_BASE) % 2 == 0 ? (short) bits : bits >> Short.SIZE;
                     }
                     if (index >= DATA_KINDS_BASE && index < DATA_KINDS_BASE + KIND_SLOTS) {
                         yield face == null ? 0 : packedKinds(face, manager, (index - DATA_KINDS_BASE) * CHANNELS_PER_KIND_SLOT);
