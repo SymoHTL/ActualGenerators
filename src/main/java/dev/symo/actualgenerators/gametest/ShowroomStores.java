@@ -223,12 +223,14 @@ public final class ShowroomStores extends BenchStations.Station {
             ItemStack ready = ((Gear) tool.getItem()).takesCrystal() ? GearRigs.fitted(tool, GearRigs.full(GearRigs.LITHIUM)) : tool;
             ShowroomStations.stock(chest, place, place + 1, () -> ready);
         }
-        for (GearModule module : GearModule.values()) {
-            ShowroomStations.stock(chest, 9 + module.ordinal(), 10 + module.ordinal(), () -> GearRigs.module(module));
+        List<GearModule> modules = GearModule.toHave();
+        for (int place = 0; place < modules.size(); place++) {
+            GearModule module = modules.get(place);
+            ShowroomStations.stock(chest, 9 + place, 10 + place, () -> GearRigs.module(module));
         }
         for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
             ItemStack crystal = GearRigs.full(grade);
-            ShowroomStations.stock(chest, 27 + grade, 28 + grade, () -> crystal);
+            ShowroomStations.stock(chest, 36 + grade, 37 + grade, () -> crystal);
         }
     }
 

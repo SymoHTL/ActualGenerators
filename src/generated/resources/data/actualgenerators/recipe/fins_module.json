@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "F": {
+      "tag": "c:foods/raw_fish"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "PFP",
+    "MBM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:fins_module"
+  }
+}

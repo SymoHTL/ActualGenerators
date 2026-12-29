@@ -37,8 +37,9 @@ import java.util.Map;
  * <p>Armour stops counting where the game caps it, and fire, falls, magic and most of an explosion pass it by. So the suit
  * takes a share off whatever gets past it as well ({@link #onDamage}), of everything but the void and /kill.
  *
- * <p>A hit and a fall are paid for when they come, and the modules once a second ({@link #pass}). Every tick only one thing is
- * asked, of leggings with a speed of their own for a sprint: whether their wearer sprints ({@link #tick}).
+ * <p>A hit and a fall are paid for when they come, and what draws all the time once a second ({@link #pass}). Every tick only
+ * one thing is asked, of leggings with a speed of their own for a sprint: whether their wearer sprints ({@link #tick}). The
+ * modules that do more than set a number have a class each beside this one.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class ArcSuit {
@@ -50,7 +51,7 @@ public final class ArcSuit {
             ArmorItem.Type.LEGGINGS, 6, ArmorItem.Type.BOOTS, 3);
     private static final double WHOLE = 20;
     /** Slower than this, squared and in blocks a tick, nobody is walking. */
-    private static final double STANDS = 1.0E-4;
+    static final double STANDS = 1.0E-4;
 
     private static final List<GearModule> SUIT = List.of(GearModule.forTheSuit());
     private static final ResourceLocation MODIFIER = ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "arc_suit");
@@ -59,7 +60,7 @@ public final class ArcSuit {
     }
 
     /** The worn chestplate of the suit, or nothing. */
-    private static ItemStack chestOf(LivingEntity wearer) {
+    static ItemStack chestOf(LivingEntity wearer) {
         ItemStack chest = wearer.getItemBySlot(EquipmentSlot.CHEST);
         return chest.getItem() instanceof ArcSuitItem ? chest : ItemStack.EMPTY;
     }
@@ -79,7 +80,7 @@ public final class ArcSuit {
         return module.piece() != null && GearModules.isOn(wearer.getItemBySlot(module.piece().getSlot()), module) && gradeOf(wearer, chestOf(wearer)) >= 0;
     }
 
-    /** Puts on the player what the suit gives now. Cheap when nothing changed: seven numbers compared. */
+    /** Puts on the player what the suit gives now. Cheap when nothing changed: eleven numbers compared. */
     public static void refresh(ServerPlayer player) {
         int grade = gradeOf(player, chestOf(player));
         double armour = 0;
@@ -100,6 +101,9 @@ public final class ArcSuit {
         set(player, Attributes.STEP_HEIGHT, steps ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
         hurry(player, grade);
         set(player, NeoForgeMod.CREATIVE_FLIGHT, works(player, GearModule.FLIGHT) ? 1 : 0, AttributeModifier.Operation.ADD_VALUE);
+        Shield.refresh(player);
+        LongReach.refresh(player);
+        Fins.refresh(player);
         MobEffectInstance sight = player.getEffect(MobEffects.NIGHT_VISION);
         if (sight != null && isOurs(sight) && !works(player, GearModule.SIGHT)) {
             player.removeEffect(MobEffects.NIGHT_VISION);
@@ -112,13 +116,16 @@ public final class ArcSuit {
         set(player, Attributes.MOVEMENT_SPEED, faster, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     }
 
-    private static void set(ServerPlayer player, Holder<Attribute> attribute, double amount, AttributeModifier.Operation operation) {
+    /** How much of an attribute the suit gives this player now. */
+    static double given(ServerPlayer player, Holder<Attribute> attribute) {
         AttributeInstance instance = player.getAttribute(attribute);
-        if (instance == null) {
-            return;
-        }
-        AttributeModifier there = instance.getModifier(MODIFIER);
-        if ((there == null ? 0 : there.amount()) == amount) {
+        AttributeModifier there = instance == null ? null : instance.getModifier(MODIFIER);
+        return there == null ? 0 : there.amount();
+    }
+
+    static void set(ServerPlayer player, Holder<Attribute> attribute, double amount, AttributeModifier.Operation operation) {
+        AttributeInstance instance = player.getAttribute(attribute);
+        if (instance == null || given(player, attribute) == amount) {
             return;
         }
         instance.removeModifier(MODIFIER);
@@ -139,6 +146,7 @@ public final class ArcSuit {
         } else if (ArcSuitItem.hasTwoSpeeds(player.getItemBySlot(EquipmentSlot.LEGS))) {
             hurry(player, gradeOf(player, chest));
         }
+        Shield.putBack(player);
     }
 
     /** Once a second: what works is paid for, and what ran out of charge stops. */
@@ -159,7 +167,11 @@ public final class ArcSuit {
                 player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, SIGHT_TICKS, 0, true, false, false));
             }
         }
+        Feeder.pass(player, chest);
+        Purifier.pass(player, chest);
+        Spring.pass(player);
         refresh(player);
+        Shield.pass(player, chest);
     }
 
     /** How much of itself the Servo gives and costs, in per cent: it has a slider for each gait. */
@@ -211,6 +223,7 @@ public final class ArcSuit {
             case BREATHER -> player.getEyeInFluidType().canDrownIn(player);
             case SERVO -> player.getKnownMovement().horizontalDistanceSqr() > STANDS && !player.getAbilities().flying;
             case FLIGHT -> player.getAbilities().flying && !player.isCreative() && !player.isSpectator();
+            case FINS -> Fins.isBusy(player);
             default -> false;
         };
     }

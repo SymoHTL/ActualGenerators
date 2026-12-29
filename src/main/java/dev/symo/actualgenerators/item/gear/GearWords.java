@@ -140,8 +140,7 @@ public final class GearWords {
     public static List<PictureRows.Row> rows(Gear kind, List<GearModule> modules) {
         return modules.stream().map(module -> {
             ItemStack picture = ModItems.gearModule(module).toStack();
-            return new PictureRows.Row(picture, picture.getHoverName(),
-                    kind.host().isTool() ? joined(module.inShort(kind.host())) : module.tells(kind.host()));
+            return new PictureRows.Row(picture, picture.getHoverName(), joined(module.inShort(kind.host())));
         }).toList();
     }
 

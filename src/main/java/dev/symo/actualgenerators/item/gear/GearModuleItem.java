@@ -30,7 +30,7 @@ public class GearModuleItem extends Item {
 
     /** What it goes into, what it does there, and what that costs; the recipe viewer's page says the same. */
     public List<Component> says() {
-        List<Component> lines = new ArrayList<>(List.of(Fits.line(module.into())));
+        List<Component> lines = new ArrayList<>(module.isRetired() ? List.of() : List.of(Fits.line(module.into())));
         lines.addAll(module.says());
         Component price = module.price();
         if (price != null) {

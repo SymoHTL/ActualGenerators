@@ -83,6 +83,9 @@ public final class GearModules {
     /** Why this module does not go into this slot of a tool that takes it, or null where it does. */
     public static @Nullable Component whyNotInto(ItemStack gear, GearModule module, int slot) {
         Gear kind = kind(gear);
+        if (module.isRetired()) {
+            return module.says().getFirst();
+        }
         if (kind == null || !kind.modules().contains(module)) {
             return Component.translatable("message.actualgenerators.gear.module.other", Fits.names(module.into()));
         }
@@ -135,7 +138,7 @@ public final class GearModules {
 
     /**
      * A module that went into this one in an earlier version and does not any more goes back to its player: an Induction Module
-     * in an Arc Cutter. Asked when the thing is taken into a hand or put on, and when its window opens.
+     * or a Live Edge Module in an Arc Cutter. Asked when the thing is taken into a hand or put on, and when its window opens.
      */
     public static void giveBackWhatIsNoneOfIts(ServerPlayer player, ItemStack gear) {
         Gear kind = kind(gear);

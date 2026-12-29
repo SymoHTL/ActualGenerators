@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "L": {
+      "item": "minecraft:slime_block"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "S": {
+      "tag": "c:ingots/steel"
+    }
+  },
+  "pattern": [
+    "SLS",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:spring_module"
+  }
+}

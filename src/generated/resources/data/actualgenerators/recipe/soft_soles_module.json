@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "pattern": [
+    "WWW",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:soft_soles_module"
+  }
+}

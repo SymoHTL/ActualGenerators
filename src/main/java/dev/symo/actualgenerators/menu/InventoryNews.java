@@ -135,6 +135,16 @@ public final class InventoryNews {
         fell(all - landed);
     }
 
+    /** Into this slot where nothing lies there any more, else as above. */
+    public void giveBack(ItemStack stack, int slot) {
+        if (!stack.isEmpty() && player.getInventory().getItem(slot).isEmpty()) {
+            count(stack, stack.getCount());
+            player.getInventory().setItem(slot, stack);
+        } else {
+            giveBack(stack);
+        }
+    }
+
     /** So many had no room and lie on the ground. */
     public void fell(int count) {
         fell += Math.max(0, count);

@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.registry;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.tags.FluidTags;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -38,6 +40,15 @@ public final class ModTags {
         /** {@code c:<name>}: the tag another mod's equivalent is under too. */
         public static TagKey<Item> common(String name) {
             return ItemTags.create(ResourceLocation.fromNamespaceAndPath("c", name));
+        }
+    }
+
+    public static final class Effects {
+        /** What the Arc Suit's Purifier takes off its wearer. */
+        public static final TagKey<MobEffect> PURIFIED = TagKey.create(Registries.MOB_EFFECT,
+                ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "purified"));
+
+        private Effects() {
         }
     }
 

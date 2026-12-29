@@ -5,19 +5,22 @@
     "B": {
       "item": "actualgenerators:circuit_board"
     },
-    "I": {
-      "tag": "c:ingots/steel"
+    "F": {
+      "item": "minecraft:fishing_rod"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
     },
     "S": {
-      "tag": "c:ingots/silver"
+      "tag": "c:ingots/steel"
     }
   },
   "pattern": [
-    "SSS",
-    "IBI"
+    "MFM",
+    "SBS"
   ],
   "result": {
     "count": 1,
-    "id": "actualgenerators:live_edge_module"
+    "id": "actualgenerators:long_reach_module"
   }
 }

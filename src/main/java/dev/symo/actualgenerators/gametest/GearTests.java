@@ -1577,7 +1577,8 @@ public final class GearTests {
                 helper.assertTrue(left > 0 || place == parts.size() - 1, name + ": the rest is in the bag");
                 helper.assertTrue(had > 0, "the rig");
             }
-            helper.assertValueEqual(fits, menu.ownSlots(), name + ": parts that belong in it, and its slots");
+            // The cutter has a slot more than there are modules for it since the Live Edge went out of it.
+            helper.assertValueEqual(fits, menu.ownSlots() - (tool.get() == ModItems.ARC_CUTTER.get() ? 1 : 0), name + ": parts that belong in it, and its slots");
             ItemStack held = player.getMainHandItem();
             if (((Gear) tool.get()).takesCrystal()) {
                 helper.assertValueEqual(GearPower.energy(held), 7_000L, name + ": the charge of the crystal that went in");

@@ -2,12 +2,12 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 12
+protocol 13
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
 enum item.gear.Gait WALK, SPRINT
-enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, JUMP, STUN
-enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN, UPLINK
+enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, STUN, FEED, CURE, SHIELD, REACH, HEAT, LEAP, HUSH
+enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN, UPLINK, FEEDER, PURIFIER, SHIELD, LONG_REACH, FINS, HEAT_GUARD, SPRING, SOFT_SOLES
 enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTER, CASTER
 enum item.gear.Replanting$Tree FALLING, FELLED, STOPPED
 enum item.gear.SuitLook BULWARK, VECTOR, STORMCALLER
@@ -46,6 +46,7 @@ enum menu.BoxLeft ENTER, CLICK, ESCAPE
 enum menu.DepotMenu$Refusal NONE, FILLED_CRATE, NO_ROOM
 enum menu.DepotMenu$Take STACK, HALF, INTO_INVENTORY
 enum menu.FilterTermsLayout$Term KEEP, AMOUNT, SLOTS, MOD, NAME, ENCHANTED, FROM, TO
+enum menu.GearMenu$Slider WALK, SPRINT, HEIGHT
 enum menu.LogicPadMenu$Held NO_NETWORK, TOO_FAR, PAUSED, NO_SIGNAL, A_SIGNAL
 enum menu.LogicPadMenu$Part LABEL, NETWORK, EXPORT, IMPORT, PAUSE, RESET, GUIDE, STATISTICS, CHANNEL, NAME, TAB, ROLE, REDSTONE, SOURCE, SPREAD, MINUS, NUMBER, PLUS, FILTER
 enum menu.NetworkOverviewMenu$Tab LIVE, PADS, INJECTORS

@@ -74,7 +74,7 @@ public final class ArcSuitTests {
     }
 
     /** All four pieces with every module in them, and this crystal, or none, in the chestplate. */
-    private static ServerPlayer wearing(GameTestHelper helper, ItemStack crystal, GearModule... modules) {
+    static ServerPlayer wearing(GameTestHelper helper, ItemStack crystal, GearModule... modules) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         player.setPos(helper.absoluteVec(new Vec3(1.5, 2, 1.5)));
         for (var piece : ModItems.arcSuit()) {
@@ -97,11 +97,11 @@ public final class ArcSuitTests {
         return player;
     }
 
-    private static ItemStack chest(ServerPlayer player) {
+    static ItemStack chest(ServerPlayer player) {
         return player.getItemBySlot(EquipmentSlot.CHEST);
     }
 
-    private static double value(ServerPlayer player, Holder<Attribute> attribute) {
+    static double value(ServerPlayer player, Holder<Attribute> attribute) {
         return Math.round(player.getAttributeValue(attribute) * 1_000) / 1_000.0;
     }
 
@@ -429,7 +429,7 @@ public final class ArcSuitTests {
         GearMenu menu = leggings(player);
         long whole = 0;
         for (int step = GearMenu.SERVO_STEPS; step >= 0; step--) {
-            helper.assertTrue(menu.clickMenuButton(player, GearMenu.servoButton(Gait.WALK, step)), "the window takes step " + step);
+            helper.assertTrue(menu.clickMenuButton(player, GearMenu.Slider.of(Gait.WALK).button(step)), "the window takes step " + step);
             ArcSuit.refresh(player);
             helper.assertValueEqual(value(player, Attributes.MOVEMENT_SPEED), Math.round(100 + 10 * step) / 1_000.0, "how fast it walks at step " + step);
             helper.assertValueEqual(value(player, Attributes.STEP_HEIGHT), 1.1, "how high it steps at step " + step);
@@ -441,7 +441,7 @@ public final class ArcSuitTests {
             helper.assertTrue(whole > 0, "the rig: walking costs something");
             helper.assertValueEqual(paid, whole * step / GearMenu.SERVO_STEPS, "FE for a second of walking at step " + step);
         }
-        helper.assertTrue(!menu.clickMenuButton(player, GearMenu.servoButton(Gait.WALK, GearMenu.SERVO_STEPS + 1)), "there is no step past the top");
+        helper.assertTrue(!menu.clickMenuButton(player, GearMenu.Slider.of(Gait.WALK).button(GearMenu.SERVO_STEPS + 1)), "there is no step past the top");
         ItemStack kept = player.getItemBySlot(EquipmentSlot.LEGS).copy();
         helper.assertValueEqual(ArcSuitItem.servoLevel(kept, Gait.WALK), 0, "the setting is the piece's own, so what it says");
         helper.succeed();
@@ -469,7 +469,7 @@ public final class ArcSuitTests {
                 boolean walkFirst = (walk + sprint) % 20 == 0;
                 for (Gait gait : walkFirst ? new Gait[] {Gait.WALK, Gait.SPRINT} : new Gait[] {Gait.SPRINT, Gait.WALK}) {
                     int step = (gait == Gait.WALK ? walk : sprint) * GearMenu.SERVO_STEPS / 100;
-                    helper.assertTrue(menu.clickMenuButton(player, GearMenu.servoButton(gait, step)), "the window takes step " + step + " for a " + gait.id());
+                    helper.assertTrue(menu.clickMenuButton(player, GearMenu.Slider.of(gait).button(step)), "the window takes step " + step + " for a " + gait.id());
                 }
                 ItemStack worn = player.getItemBySlot(EquipmentSlot.LEGS);
                 String set = " with a walk at " + walk + " % and a sprint at " + sprint + " %";
@@ -481,7 +481,7 @@ public final class ArcSuitTests {
         }
         for (Gait gait : Gait.values()) {
             for (int step : new int[] {-1, GearMenu.SERVO_STEPS + 1}) {
-                helper.assertTrue(!menu.clickMenuButton(player, GearMenu.servoButton(gait, step)), "there is no step " + step + " for a " + gait.id());
+                helper.assertTrue(!menu.clickMenuButton(player, GearMenu.Slider.of(gait).button(step)), "there is no step " + step + " for a " + gait.id());
             }
         }
 
@@ -542,10 +542,10 @@ public final class ArcSuitTests {
             for (Gait gait : Gait.values()) {
                 player.setSprinting(gait == Gait.SPRINT);
                 String when = " in a " + gait.id() + (potion ? " with a potion" : "");
-                menu.clickMenuButton(player, GearMenu.servoButton(gait, 0));
+                menu.clickMenuButton(player, GearMenu.Slider.of(gait).button(0));
                 ArcSuit.refresh(player);
                 double bare = view(player);
-                menu.clickMenuButton(player, GearMenu.servoButton(gait, GearMenu.SERVO_STEPS));
+                menu.clickMenuButton(player, GearMenu.Slider.of(gait).button(GearMenu.SERVO_STEPS));
                 ArcSuit.refresh(player);
                 double wide = view(player);
                 helper.assertTrue(wide > bare + 0.4, "the rig: the Servo widens the view" + when + ": " + bare + " to " + wide);
@@ -690,13 +690,13 @@ public final class ArcSuitTests {
     public static void theChargeBarSaysWhatTheModulesTakeOfTheCrystal(GameTestHelper helper) {
         ServerPlayer player = wearing(helper, full(DARMSTADTIUM), GearModule.forTheSuit());
         press(player);
-        // Sight, Breather and Servo ten millionths each, Flight forty: seven thousandths of a per cent, for 1,000,000 / 70 ticks.
-        helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.007", "12")),
+        // Sight, Breather, Servo and Fins ten millionths each, Flight forty: eight thousandths of a per cent, for 1,000,000 / 80 ticks.
+        helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.008", "10")),
                 "with every module on it says " + opened(player).chargeTip());
         ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), Gait.WALK, 0);
         ArcSuitItem.setServoLevel(player.getItemBySlot(EquipmentSlot.LEGS), Gait.SPRINT, 50);
         GearModules.flip(chest(player), GearModule.FLIGHT);
-        helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.0025", "33")),
+        helper.assertTrue(opened(player).chargeTip().contains(Component.translatable("gui.actualgenerators.gear.modules_draw", "0.0035", "24")),
                 "with the Servo at half for a sprint, at nothing for a walk, and Flight switched off it says " + opened(player).chargeTip());
         helper.succeed();
     }

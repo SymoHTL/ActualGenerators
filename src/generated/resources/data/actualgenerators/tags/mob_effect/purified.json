@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:poison",
+    "minecraft:wither",
+    "minecraft:blindness",
+    "minecraft:nausea",
+    "minecraft:hunger"
+  ]
+}

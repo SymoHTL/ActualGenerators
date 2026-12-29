@@ -74,7 +74,7 @@ public final class Fits {
      */
     public static Map<Item, List<Component>> pages() {
         Map<Item, List<Component>> pages = new LinkedHashMap<>();
-        for (GearModule module : GearModule.values()) {
+        for (GearModule module : GearModule.toHave()) {
             GearModuleItem item = ModItems.gearModule(module).get();
             pages.put(item, item.says());
         }

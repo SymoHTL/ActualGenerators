@@ -135,12 +135,12 @@ public class ArcCasterItem extends ArcToolItem {
     }
 
     /** What an arc of this player's hurts as. */
-    static DamageSource arc(ServerLevel level, ServerPlayer player) {
+    private static DamageSource arc(ServerLevel level, ServerPlayer player) {
         return new DamageSource(level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.LIGHTNING_BOLT), player);
     }
 
     /** The nearest monster in sight from here that was not struck yet, or null: where an arc goes on to by itself. */
-    static @Nullable Mob next(ServerLevel level, Vec3 from, double reach, DamageSource arc, List<Entity> struck) {
+    private static @Nullable Mob next(ServerLevel level, Vec3 from, double reach, DamageSource arc, List<Entity> struck) {
         return level.getEntitiesOfClass(Mob.class, new AABB(from, from).inflate(reach),
                         mob -> !struck.contains(mob) && isMonster(mob) && !mob.isInvulnerableTo(arc)
                                 && middle(mob).distanceToSqr(from) <= reach * reach)
@@ -161,7 +161,7 @@ public class ArcCasterItem extends ArcToolItem {
     }
 
     /** A claim or a peaceful server says no here as it does to a sword. Whether it was hurt. */
-    static boolean strike(ServerPlayer player, Entity target, DamageSource arc, float damage) {
+    private static boolean strike(ServerPlayer player, Entity target, DamageSource arc, float damage) {
         return CommonHooks.onPlayerAttackTarget(player, target) && target.hurt(arc, damage);
     }
 
@@ -186,7 +186,7 @@ public class ArcCasterItem extends ArcToolItem {
                 == HitResult.Type.MISS;
     }
 
-    static Vec3 middle(Entity entity) {
+    private static Vec3 middle(Entity entity) {
         return entity.getBoundingBox().getCenter();
     }
 

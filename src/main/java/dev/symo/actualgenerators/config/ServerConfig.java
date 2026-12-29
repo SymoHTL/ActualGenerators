@@ -268,8 +268,14 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_PULL_SHARE;
     public static final ModConfigSpec.IntValue GEAR_SMELT_SHARE;
     public static final ModConfigSpec.IntValue GEAR_SAPLING_SHARE;
-    public static final ModConfigSpec.IntValue GEAR_JUMP_SHARE;
     public static final ModConfigSpec.IntValue GEAR_STUN_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_FEED_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_CURE_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_SHIELD_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_REACH_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_HEAT_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_LEAP_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_HUSH_SHARE;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_TOOL_SLOTS;
     public static final ModConfigSpec.IntValue GEAR_BOOSTER_SPEED;
     public static final ModConfigSpec.IntValue GEAR_BOOSTER_CASTER_TICKS;
@@ -279,9 +285,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_JUMPS;
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_JUMP_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_COSTS;
-    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_JUMPS;
-    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_BLOCKS;
-    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_KEEPS;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_DAMAGE;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_COSTS;
     public static final ModConfigSpec.IntValue GEAR_STUN_TICKS;
@@ -299,6 +302,11 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SUIT_PIECES;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SERVO_SPEEDS;
     public static final ModConfigSpec.IntValue GEAR_SERVO_STEP;
+    public static final ModConfigSpec.IntValue GEAR_SHIELD_POINTS;
+    public static final ModConfigSpec.IntValue GEAR_SHIELD_TICKS;
+    public static final ModConfigSpec.IntValue GEAR_LONG_REACH_BLOCKS;
+    public static final ModConfigSpec.IntValue GEAR_FINS_SPEED;
+    public static final ModConfigSpec.IntValue GEAR_SPRING_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_TUNING_KINDS;
     public static final ModConfigSpec.IntValue GEAR_ENCHANTABILITY;
     public static final ModConfigSpec.DoubleValue GEAR_DRILL_HITS_PER_SECOND;
@@ -1405,7 +1413,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("suitEnergyPerDamage", 5_000, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "What a tick of a Sight, a Breather or a Servo costs while it works, in millionths of the most the",
+                "What a tick of a Sight, a Breather, a Servo or Fins costs while it works, in millionths of the most the",
                 "crystal holds. A Servo that is set to less than all of its speed takes that much less.");
         GEAR_MODULE_SHARE = BUILDER.defineInRange("moduleShare", 10, 0, 1_000_000);
 
@@ -1486,16 +1494,16 @@ public final class ServerConfig {
         GEAR_WIDE_FIELD_COSTS = BUILDER.defineInRange("wideFieldCosts", 50, 0, 1000);
 
         BUILDER.comment(
-                "How many more monsters a blow of the cutter jumps on to with a Live Edge in it.");
-        GEAR_LIVE_EDGE_JUMPS = BUILDER.defineInRange("liveEdgeJumps", 2, 0, 32);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("liveEdgeJumps", 2, 0, 32);
 
         BUILDER.comment(
-                "How far it jumps, in blocks.");
-        GEAR_LIVE_EDGE_BLOCKS = BUILDER.defineInRange("liveEdgeBlocks", 4, 1, 32);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("liveEdgeBlocks", 4, 1, 32);
 
         BUILDER.comment(
-                "Permille of the blow's damage each of them takes.");
-        GEAR_LIVE_EDGE_KEEPS = BUILDER.defineInRange("liveEdgeKeeps", 500, 0, 1000);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("liveEdgeKeeps", 500, 0, 1000);
 
         BUILDER.comment(
                 "Permille of its damage an arc of the caster does with a Focus in it. It does not jump.");
@@ -1528,12 +1536,63 @@ public final class ServerConfig {
         GEAR_SAPLING_SHARE = BUILDER.defineInRange("saplingShare", 100, 0, 1_000_000);
 
         BUILDER.comment(
-                "What a jump of the Live Edge costs, in millionths of the most the crystal holds.");
-        GEAR_JUMP_SHARE = BUILDER.defineInRange("jumpShare", 200, 0, 1_000_000);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("jumpShare", 200, 0, 1_000_000);
 
         BUILDER.comment(
                 "What each one costs that the Stun module holds, in millionths of the most the crystal holds.");
         GEAR_STUN_SHARE = BUILDER.defineInRange("stunShare", 200, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What a thing the Feeder eats costs, in millionths of the most the crystal in the chestplate holds.");
+        GEAR_FEED_SHARE = BUILDER.defineInRange("feedShare", 200, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What an effect costs that the Purifier takes off, in millionths of the most the crystal holds. Which effects",
+                "those are says the tag actualgenerators:purified.");
+        GEAR_CURE_SHARE = BUILDER.defineInRange("cureShare", 1_000, 0, 1_000_000);
+
+        BUILDER.comment(
+                "The most the Shield holds, in half hearts, on top of any other yellow hearts.");
+        GEAR_SHIELD_POINTS = BUILDER.defineInRange("shieldPoints", 8, 1, 1024);
+
+        BUILDER.comment(
+                "Ticks without a hit after which the Shield builds up again.");
+        GEAR_SHIELD_TICKS = BUILDER.defineInRange("shieldTicks", 100, 0, 72_000);
+
+        BUILDER.comment(
+                "What a half heart costs that the Shield builds up, in millionths of the most the crystal holds.");
+        GEAR_SHIELD_SHARE = BUILDER.defineInRange("shieldShare", 2_500, 0, 1_000_000);
+
+        BUILDER.comment(
+                "Blocks the Long Reach adds to how far its wearer builds and breaks.");
+        GEAR_LONG_REACH_BLOCKS = BUILDER.defineInRange("longReachBlocks", 3, 1, 32);
+
+        BUILDER.comment(
+                "What a block costs that is built or broken from beyond the wearer's own reach, in millionths of the most",
+                "the crystal holds.");
+        GEAR_REACH_SHARE = BUILDER.defineInRange("reachShare", 50, 0, 1_000_000);
+
+        BUILDER.comment(
+                "Permille Fins add to how fast their wearer swims: 1000 is twice as fast. What they take away, which is",
+                "everything that slows a step or the digging, has no number.");
+        GEAR_FINS_SPEED = BUILDER.defineInRange("finsSpeed", 1000, 0, 10_000);
+
+        BUILDER.comment(
+                "What a half heart of fire costs the Heat Guard, in millionths of the most the crystal holds.");
+        GEAR_HEAT_SHARE = BUILDER.defineInRange("heatShare", 500, 0, 1_000_000);
+
+        BUILDER.comment(
+                "The highest the slider of the Spring goes, in blocks its wearer can jump on to; 1 is the game's own jump.");
+        GEAR_SPRING_BLOCKS = BUILDER.defineInRange("springBlocks", 4, 1, 10);
+
+        BUILDER.comment(
+                "What each block costs that a jump is higher with the Spring, in millionths of the most the crystal holds.");
+        GEAR_LEAP_SHARE = BUILDER.defineInRange("leapShare", 100, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What a step, a landing or a stroke costs that the Soft Soles swallow, in millionths of the most the crystal holds.");
+        GEAR_HUSH_SHARE = BUILDER.defineInRange("hushShare", 20, 0, 1_000_000);
 
         BUILDER.pop();
 

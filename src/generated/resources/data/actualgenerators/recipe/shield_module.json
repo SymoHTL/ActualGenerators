@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "H": {
+      "item": "minecraft:shield"
+    },
+    "M": {
+      "item": "actualgenerators:magnet"
+    },
+    "T": {
+      "tag": "c:ingots/tungsten"
+    }
+  },
+  "pattern": [
+    "THT",
+    "MBM"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:shield_module"
+  }
+}
