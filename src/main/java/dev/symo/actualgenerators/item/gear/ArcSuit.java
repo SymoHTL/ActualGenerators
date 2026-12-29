@@ -255,7 +255,7 @@ public final class ArcSuit {
             // Of endless damage there is no share to take off. Armour makes no number at all of it, which would leave the
             // wearer with a health that is none either: neither alive nor dead.
             event.setNewDamage(Float.MAX_VALUE);
-            Undying.onBlow(player, event);
+            Undying.takes(player, event);
             return;
         }
         double armour = 0;
@@ -274,10 +274,14 @@ public final class ArcSuit {
         if (each > 0 && !player.hasInfiniteMaterials()) {
             off = Math.clamp(GearPower.energy(chest) / (double) each - byArmour, 0, off);
         }
+        boolean kills = event.getNewDamage() - off >= player.getHealth() + player.getAbsorptionAmount();
+        if (kills && Undying.takes(player, event)) {
+            return;
+        }
         if (byArmour + off > 0) {
             long due = Math.round((byArmour + off) * each);
-            if (event.getNewDamage() - off >= player.getHealth() + player.getAbsorptionAmount() && Undying.savesFrom(player, event.getSource())) {
-                // It kills all the same, so it is not to take along what saves the wearer from it.
+            if (kills && Undying.savesFrom(player, event.getSource())) {
+                // A Totem takes this one, and what the next one costs is not to go along with it.
                 due = Math.min(due, GearPower.energy(chest) - GearPower.cost(chest, GearCost.UNDYING));
             }
             GearPower.pay(player, chest, due);
@@ -285,7 +289,6 @@ public final class ArcSuit {
         if (off > 0) {
             event.setNewDamage((float) (event.getNewDamage() - off));
         }
-        Undying.onBlow(player, event);
     }
 
     /** The Damper takes the blocks of a fall that would hurt, as many as there is charge for. */

@@ -46,17 +46,18 @@ public final class Undying {
     }
 
     /**
-     * A blow that has been through everything the wearer has on. One that would kill is taken off whole, so there is no death for
-     * anybody to hear, to count or to dig a grave for: the game plays its sound first and asks whether one dies afterwards.
+     * Takes a blow that would kill for all the wearer has on, whole and for its own price: a suit that first pays for its share of
+     * a blow that kills all the same would stand there empty. So there is no death for anybody to hear, to count or to dig a
+     * grave for: the game plays its sound first and asks whether one dies afterwards.
      */
-    static void onBlow(ServerPlayer player, LivingDamageEvent.Pre event) {
-        if (event.getNewDamage() < player.getHealth() + player.getAbsorptionAmount() || player.isHolding(Items.TOTEM_OF_UNDYING)
-                || !savesFrom(player, event.getSource())) {
-            return;
+    static boolean takes(ServerPlayer player, LivingDamageEvent.Pre event) {
+        if (player.isHolding(Items.TOTEM_OF_UNDYING) || !savesFrom(player, event.getSource())) {
+            return false;
         }
         event.setNewDamage(0);
         player.setAbsorptionAmount(0);
         save(player);
+        return true;
     }
 
     /** A death that came by no blow, or in spite of a Totem: before the ones who count it, after those who forbid it. */

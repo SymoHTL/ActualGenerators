@@ -582,7 +582,7 @@
   "gui.actualgenerators.gear.tuned.tip": "The more of one block it mines, the faster it mines that block",
   "gui.actualgenerators.gear.undying.low": "Undying: low on FE",
   "gui.actualgenerators.gear.undying.ready": "Undying: ready",
-  "gui.actualgenerators.gear.undying.rests": "Undying: in %s s",
+  "gui.actualgenerators.gear.undying.rests": "Ready in %s s",
   "gui.actualgenerators.gear.untuned": "Not tuned to a block yet",
   "gui.actualgenerators.gear.uplink.charging": "Charging",
   "gui.actualgenerators.gear.uplink.charging.help": "The Uplink takes the FE from your networks' Energy Injectors.",

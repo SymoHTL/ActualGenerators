@@ -413,7 +413,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.purifier.short", "Purification");
         add("gui.actualgenerators.gear.module.shield.short", "Undying");
         add("gui.actualgenerators.gear.undying.ready", "Undying: ready");
-        add("gui.actualgenerators.gear.undying.rests", "Undying: in %s s");
+        add("gui.actualgenerators.gear.undying.rests", "Ready in %s s");
         add("gui.actualgenerators.gear.undying.low", "Undying: low on FE");
         add("message.actualgenerators.gear.undying", "The Undying Module saved you. Ready again in %s s");
         add("gui.actualgenerators.gear.module.long_reach.short", "Reach: +%s");

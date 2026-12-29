@@ -72,7 +72,7 @@ public final class UndyingTests {
         GearPower.slots(chest(player)).setStackInSlot(GearPower.SLOT_CRYSTAL, full(LEAD));
     }
 
-    /** A blow of magic no armour helps against, whatever was a moment ago. It takes nearly all of the charge along, if there is any. */
+    /** A blow of magic no armour helps against, whatever was a moment ago. */
     private static void blow(ServerPlayer player) {
         player.invulnerableTime = 0;
         player.hurt(player.damageSources().magic(), 1_000);
@@ -120,7 +120,7 @@ public final class UndyingTests {
                     player = wearer(helper);
                 } else {
                     standsAgain(helper, player, what);
-                    helper.assertTrue(charge(player) <= fe(1_000_000 - PRICE), "what " + what + " left in the crystal: " + charge(player));
+                    helper.assertValueEqual(charge(player), fe(1_000_000 - PRICE), "FE left in the crystal after " + what);
                     helper.assertValueEqual(rests(helper, player), 1_200, "ticks it rests after " + what);
                 }
             }
@@ -143,12 +143,12 @@ public final class UndyingTests {
         helper.assertValueEqual(player.getActiveEffects().size(), 0, "effects left, of which a Totem leaves none");
         helper.assertValueEqual(LogicPadTests.heard(player), List.of(TOLD), "what its wearer is told");
 
-        // The suit takes its share of the same blow for charge too, and leaves what saves its wearer from it.
+        // It costs that and nothing more: the suit does not pay for its share of the same blow besides.
         for (long more : new long[] {0, 1, fe(1_000)}) {
             ServerPlayer poor = wearing(helper, crystal(LEAD, fe(PRICE) + more), GearModule.SHIELD);
             blow(poor);
             standsAgain(helper, poor, "a blow with " + more + " FE more than its price in the crystal");
-            helper.assertValueEqual(charge(poor), 0L, "FE left of its price and " + more);
+            helper.assertValueEqual(charge(poor), more, "FE left of its price and " + more);
         }
         helper.succeed();
     }
