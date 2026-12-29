@@ -74,7 +74,8 @@ down, and a Config Card adds it to what the next one knows.
 
 It breaks like a netherite pickaxe. An enchanted book with **Silk Touch** or **Fortune** in its book
 slot counts for every block it breaks, and is used up after 1,024 of them; the tooltip says how many
-are left.
+are left. Hoppers, pipes and pads fill the book slot as well, so with a chest of books it runs on
+by itself.
 
 It never takes a fluid, a block that cannot be broken, or one that holds something: chests and
 machines are safe in its box. In Swap it leaves doors and other things two blocks tall alone.

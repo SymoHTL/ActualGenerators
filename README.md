@@ -296,7 +296,8 @@ tick.
   player who placed them, so a claim keeps them out as it keeps the player out.
   - The **Block Shifter** breaks, places or swaps blocks. The first of a kind takes four
     times as long, after that it knows the kind and keeps it when it is taken down. An
-    enchanted book with Silk Touch or Fortune works in it for 1,024 blocks.
+    enchanted book with Silk Touch or Fortune works in it for 1,024 blocks, and a hopper,
+    a pipe or a pad can bring the next one.
   - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
     three in a row of water, or more than 10,000 sources of anything) and leaves it as it is,
     Drain takes the pool away and sets a block of yours in its place if you give it some.
