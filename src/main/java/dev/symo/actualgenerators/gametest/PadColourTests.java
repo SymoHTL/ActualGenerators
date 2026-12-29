@@ -110,9 +110,15 @@ public final class PadColourTests {
                 below(wrong, "the number of channel " + channel + ", used " + used, LogicPadMenu.cellLine(channel, used).tone().colour,
                         LogicPadMenu.cellGround(colour, used), WindowColours.WORDS);
             }
-            // Its light is the open cell's edge on the glass, the line in a cell, whatever that is filled with, and the bar before its name.
+            // Its light is the open cell's edge on the glass, whatever the cell is filled with, and the bar before its name.
             for (int ground : new int[] {WindowColours.PANEL, WindowColours.WELL, LogicPadMenu.cellGround(colour, false), LogicPadMenu.cellGround(colour, true)}) {
                 below(wrong, "the light of channel " + channel, LogicPadMenu.channelLight(colour), ground, WindowColours.PICTURES);
+            }
+        }
+        // A mark at the dark foot of a cell and on a tab, and one that is off beside it.
+        for (PadAction way : LogicPadMenu.ways()) {
+            for (int ground : new int[] {WindowColours.WELL, WindowColours.PANEL, LogicPadMenu.markColour(way, false)}) {
+                below(wrong, "the mark of " + way, LogicPadMenu.markColour(way, true), ground, WindowColours.PICTURES);
             }
         }
         none(wrong);

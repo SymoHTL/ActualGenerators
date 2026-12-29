@@ -55,8 +55,8 @@ import java.util.OptionalLong;
  * The pad's window, drawn from the job it does.
  *
  * <p>In the header the pad's picture or the way back, the label's box, the network's key and the tier. Under it the
- * sixteen channels, each with a line of its colour, and the chosen one's name; under those a tab for each kind, with a green
- * line under the ones the channel carries. Then the open kind's cards, In, Push and Out: each with its switch and what it
+ * sixteen channels, filled where this pad does something, and the chosen one's name; under those a tab for each kind, with the
+ * marks of what the pad does with it there. Then the open kind's cards, In, Push and Out: each with its switch and what it
  * moves in its head, and under that its own settings, or while it is off a sentence on what it does. At the bottom the
  * player's slots and the Filter with what it holds.
  *
@@ -487,8 +487,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
     // ------------------------------------------------------------------ the channels
 
     /**
-     * Sixteen cells in one row: the number, dark while the channel carries nothing, over a line of its colour, which is dimmer
-     * where this pad does nothing. All of the chosen one is lit.
+     * Sixteen cells in one row: the number, dark while the channel carries nothing, on the channel's colour and over the marks
+     * of what this pad does there, or on dark over a quiet line of its colour. The edge of the chosen one is lit.
      */
     private void drawChannels(GuiGraphics graphics, LogicPadMenu.@Nullable Target under) {
         int chosen = menu.activeChannel();
@@ -508,8 +508,17 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             } else {
                 Paint.round(graphics, x, y, cell.width(), cell.height(), hovered ? WindowColours.EDGE_HOVERED : WindowColours.PANEL_LINE);
             }
-            Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, cell.height() - 2, LogicPadMenu.cellGround(colour, menu.isCellLit(channel)));
-            Paint.fill(graphics, x + 1, y + cell.height() - 2, cell.width() - 2, 2, LogicPadMenu.cellLineColour(colour, channel == chosen || menu.worksOn(channel)));
+            if (menu.worksOn(channel)) {
+                int marks = LogicPadMenu.cellMark(channel, PadAction.IN).y() - cell.y();
+                Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, cell.height() - 2, WindowColours.WELL);
+                Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, marks - 2, LogicPadMenu.cellGround(colour, true));
+                for (PadAction action : LogicPadMenu.ways()) {
+                    drawMark(graphics, LogicPadMenu.cellMark(channel, action), action, menu.worksOn(channel, null, action));
+                }
+            } else {
+                Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, cell.height() - 2, LogicPadMenu.cellGround(colour, false));
+                Paint.fill(graphics, x + 1, y + cell.height() - 2, cell.width() - 2, 1, LogicPadMenu.idleLine(colour));
+            }
             if (hovered) {
                 Paint.fill(graphics, x + 1, y + 1, cell.width() - 2, cell.height() - 2, WindowColours.HOVER);
             }
@@ -537,7 +546,11 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return menu.isLinked() && menu.mayChangeNetwork();
     }
 
-    /** One tab per kind, the open one lit, and a green line at its foot while the channel carries the kind. */
+    private void drawMark(GuiGraphics graphics, MachineLayout.Box mark, PadAction action, boolean on) {
+        Paint.fill(graphics, leftPos + mark.x(), topPos + mark.y(), mark.width(), mark.height(), LogicPadMenu.markColour(action, on));
+    }
+
+    /** One tab per kind, the open one lit, and at its foot what this pad does with the kind on the open channel. */
     private void drawTabs(GuiGraphics graphics, int mouseX, int mouseY) {
         TransferKind open = menu.activeKind();
         for (TransferKind kind : LogicPadMenu.tabs()) {
@@ -546,9 +559,8 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
                 continue;
             }
             Chrome.tab(graphics, leftPos, topPos, tab.box(), kind == open, mouseX, mouseY);
-            if (menu.channelCarries(menu.activeChannel(), kind)) {
-                MachineLayout.Box line = tab.line();
-                Paint.fill(graphics, leftPos + line.x(), topPos + line.y(), line.width(), line.height(), WindowColours.GOOD);
+            for (PadAction action : menu.worksWith(kind) ? LogicPadMenu.ways() : List.<PadAction>of()) {
+                drawMark(graphics, tab.mark(action), action, menu.worksOn(menu.activeChannel(), kind, action));
             }
         }
     }
@@ -1008,40 +1020,22 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return lines;
     }
 
-    /** The channel's name (and its dye's), then what it carries with this pad's part in each kind. */
+    /** The channel's name (and its dye's), what this pad does on it, and what all pads of its network do. */
     private List<Component> channelTooltip(int channel) {
         String name = menu.channelName(channel);
-        MutableComponent title = name.isEmpty()
-                ? PadWindowText.colourName(channel).copy()
-                : Component.literal(name).append(" (").append(PadWindowText.colourName(channel)).append(")");
-        int kinds = menu.channelKinds(channel);
+        List<Component> lines = new ArrayList<>();
+        lines.add(name.isEmpty()
+                ? PadWindowText.colourName(channel)
+                : Component.literal(name).append(" (").append(PadWindowText.colourName(channel)).append(")"));
         PadFace pad = menu.face();
-        if (kinds == 0) {
-            title.append(": ").append(tr("carries.nothing"));
-        } else {
-            title.append(": ");
-            boolean first = true;
-            for (TransferKind kind : TransferKind.listed()) {
-                if ((kinds & ChannelSettings.bit(kind)) == 0) {
-                    continue;
-                }
-                if (!first) {
-                    title.append(", ");
-                }
-                first = false;
-                title.append(kindName(kind));
-                if (pad != null) {
-                    PadChannel link = pad.link(channel, kind);
-                    if (link.insertEnabled()) {
-                        title.append(" ▼");
-                    }
-                    if (link.extractEnabled() || link.pushEnabled()) {
-                        title.append(" ▲");
-                    }
-                }
-            }
+        if (pad != null) {
+            lines.add(PadWindowText.doneOn(pad, channel));
         }
-        return List.of(title, hint("gui.actualgenerators.link.channel.hint"));
+        if (menu.isLinked()) {
+            lines.add(PadWindowText.carriedOn(menu.channelKinds(channel)).copy().withStyle(ChatFormatting.GRAY));
+        }
+        lines.add(hint("gui.actualgenerators.link.channel.hint"));
+        return lines;
     }
 
     private List<Component> nameTooltip() {

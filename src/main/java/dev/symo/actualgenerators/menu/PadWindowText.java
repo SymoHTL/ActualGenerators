@@ -2,8 +2,11 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.logistics.ChannelSettings;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.PadAction;
+import dev.symo.actualgenerators.logistics.PadChannel;
+import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SignalSource;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
@@ -527,6 +530,47 @@ public final class PadWindowText {
     public static Line leaving(MachineLayout.Box box) {
         return line(box, Tone.LIGHT, tr("network.leave.armed"), tr("network.leave.armed.short"));
     }
+    /** What a pad does on a channel, kind by kind: "This pad: Items In, Out · Fluids Push". */
+    public static Component doneOn(PadFace face, int channel) {
+        MutableComponent all = null;
+        for (TransferKind kind : TransferKind.listed()) {
+            MutableComponent said = null;
+            for (PadAction action : LogicPadMenu.ways()) {
+                if (isOn(face.link(channel, kind), action)) {
+                    said = said == null ? kindName(kind).append(" ") : said.append(", ");
+                    said.append(tr("button." + key(action)));
+                }
+            }
+            if (said != null) {
+                all = all == null ? said : all.append(DOT).append(said);
+            }
+        }
+        return tr("tab.role", all == null ? tr("role.none") : all);
+    }
+
+    /** What all the pads of its network do on a channel together. */
+    public static Component carriedOn(int kinds) {
+        MutableComponent all = null;
+        for (TransferKind kind : TransferKind.listed()) {
+            if ((kinds & ChannelSettings.bit(kind)) != 0) {
+                all = all == null ? kindName(kind) : all.append(", ").append(kindName(kind));
+            }
+        }
+        return tr("channel.carries", all == null ? tr("kind.none") : all);
+    }
+
+    static boolean isOn(PadChannel link, PadAction action) {
+        return switch (action) {
+            case IN -> link.insertEnabled();
+            case OUT -> link.extractEnabled();
+            case PUSH -> link.pushEnabled();
+        };
+    }
+
+    private static MutableComponent kindName(TransferKind kind) {
+        return tr("kind." + kind.name().toLowerCase(Locale.ROOT));
+    }
+
     private static Component joined(Component first, Component... rest) {
         MutableComponent text = Component.empty().append(first);
         for (Component part : rest) {

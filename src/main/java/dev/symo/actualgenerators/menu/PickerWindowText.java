@@ -128,6 +128,14 @@ public final class PickerWindowText {
     /** What an owner's name is said in at the least: a few letters and the cut mark. */
     public static final int MIN_OWNER = 30;
 
+    /** Why a network's row has no bin; null where it has one, and for one that is nobody's and not the viewer's to run. */
+    public static @Nullable Component whyNoBin(LinkNetworkManager.Summary summary) {
+        if (NetworkPickerMenu.canDelete(summary) || !summary.access().mine() && summary.access().ownerName().isEmpty()) {
+            return null;
+        }
+        return Component.translatable("gui.actualgenerators.picker.delete." + (summary.access().mine() ? "in_use" : "not_yours"));
+    }
+
     /** Whose the network is; the name is what is cut. */
     public static Line owner(String ownerName) {
         MachineLayout.Box box = NetworkPickerMenu.OWNER_LINE;

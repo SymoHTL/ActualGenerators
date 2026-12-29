@@ -1353,6 +1353,81 @@ public final class PadWindowTests {
         helper.succeed();
     }
 
+    /**
+     * A channel's cell and a kind's tab mark exactly the ways this pad works there, and the cell's tooltip says them
+     * in words, so the window shows on which channels the pad does anything. Another pad's cards are the network's
+     * and mark nothing here. Mutations: {@code worksOn} takes every kind for the one asked, {@code doneOn} leaves
+     * Push out.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aCellAndATabMarkWhatThisPadDoes(GameTestHelper helper) {
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "marks_owner");
+        UUID network = manager.create("Marks", helper.getLevel().dimension(), owner);
+        manager.join(face(helper, SOURCE_PAD), network);
+        manager.join(face(helper, NEAR_PAD), network);
+        LogicPadMenu other = window(helper, owner, NEAR_PAD);
+        other.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + 5);
+        other.clickMenuButton(owner, LogicPadMenu.BUTTON_EXTRACT);
+
+        record Card(int channel, TransferKind kind, PadAction way, int press) {
+        }
+        List<Card> on = List.of(new Card(2, TransferKind.ITEM, PadAction.IN, LogicPadMenu.BUTTON_INSERT),
+                new Card(2, TransferKind.FLUID, PadAction.PUSH, LogicPadMenu.BUTTON_PUSH),
+                new Card(7, TransferKind.ENERGY, PadAction.OUT, LogicPadMenu.BUTTON_EXTRACT),
+                new Card(7, TransferKind.ENERGY, PadAction.IN, LogicPadMenu.BUTTON_INSERT));
+        LogicPadMenu menu = window(helper, owner, SOURCE_PAD);
+        for (Card card : on) {
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_CHANNEL_BASE + card.channel());
+            menu.clickMenuButton(owner, LogicPadMenu.BUTTON_TAB_BASE + card.kind().ordinal());
+            menu.clickMenuButton(owner, card.press());
+        }
+        List<String> wrong = new ArrayList<>();
+        for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
+            int at = channel;
+            for (PadAction way : LogicPadMenu.ways()) {
+                boolean cell = on.stream().anyMatch(card -> card.channel() == at && card.way() == way);
+                if (menu.worksOn(channel, null, way) != cell) {
+                    wrong.add("the cell of channel " + channel + " marks " + way + " " + !cell);
+                }
+                for (TransferKind kind : TransferKind.listed()) {
+                    boolean tab = on.stream().anyMatch(card -> card.channel() == at && card.way() == way && card.kind() == kind);
+                    if (menu.worksOn(channel, kind, way) != tab) {
+                        wrong.add("channel " + channel + ", the tab " + kind + " marks " + way + " " + !tab);
+                    }
+                }
+            }
+            MachineLayout.Box cell = LogicPadMenu.channelCell(channel);
+            MachineLayout.Box number = LogicPadMenu.cellLine(channel, true).box();
+            MachineLayout.Box before = null;
+            for (PadAction way : LogicPadMenu.ways()) {
+                MachineLayout.Box mark = LogicPadMenu.cellMark(channel, way);
+                if (!inside(mark, cell) || mark.y() < number.y() + number.height() || before != null && mark.x() <= before.x() + before.width()) {
+                    wrong.add("the mark " + mark + " of channel " + channel + " does not stand clear in its cell");
+                }
+                before = mark;
+            }
+        }
+        Map<String, String> english = MachineWindowText.languages().get("en_us");
+        for (var said : Map.of(2, "This pad: Items In \u00b7 Fluids Push", 7, "This pad: Energy In, Out", 5, "This pad: Not on it").entrySet()) {
+            String told = TextWidth.asWritten(PadWindowText.doneOn(menu.face(), said.getKey()), english);
+            if (!told.equals(said.getValue())) {
+                wrong.add("channel " + said.getKey() + " says \"" + told + "\" and not \"" + said.getValue() + "\"");
+            }
+        }
+        String carried = TextWidth.asWritten(PadWindowText.carriedOn(menu.channelKinds(5)), english);
+        if (!carried.equals("On the network: Items")) {
+            wrong.add("channel 5, where the other pad sends, says \"" + carried + "\"");
+        }
+        owner.containerMenu = owner.inventoryMenu;
+        if (!wrong.isEmpty()) {
+            helper.fail(wrong.size() + " wrong of the marks: " + String.join("; ", wrong));
+        }
+        helper.succeed();
+    }
+
     /** Whether the first channel's line and its number say so with another channel open, whose number is lit for being that, and the open tab with the first. */
     private static void shows(List<String> wrong, String where, LogicPadMenu menu, ServerPlayer player, boolean works, boolean carries) {
         for (int open : new int[] {2, 0}) {
@@ -1360,7 +1435,7 @@ public final class PadWindowTests {
             for (int channel = 0; channel < PadFace.CHANNELS; channel++) {
                 boolean lit = channel == open || channel == 0 && carries;
                 if (menu.worksOn(channel) != (channel == 0 && works)) {
-                    wrong.add(where + ", channel " + open + " open: the line under channel " + channel + " says the pad works on it " + menu.worksOn(channel));
+                    wrong.add(where + ", channel " + open + " open: channel " + channel + " is filled as if the pad worked on it: " + menu.worksOn(channel));
                 }
                 if (menu.cellLine(channel) != LogicPadMenu.cellLine(channel, lit)) {
                     wrong.add(where + ", channel " + open + " open: the number of channel " + channel + " is lit " + !lit);

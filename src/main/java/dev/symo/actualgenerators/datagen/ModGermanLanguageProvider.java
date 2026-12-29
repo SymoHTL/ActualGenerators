@@ -583,7 +583,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.caption.keep.out", "Behält");
         add("gui.actualgenerators.link.caption.spread", "Ziel");
         add("gui.actualgenerators.link.caption.priority", "Priorität");
-        add("gui.actualgenerators.link.carries.nothing", "führt nichts");
+        add("gui.actualgenerators.link.channel.carries", "Im Netzwerk: %s");
         add("gui.actualgenerators.link.carry.off", "%s: nicht auf diesem Kanal");
         add("gui.actualgenerators.link.carry.on", "%s: auf diesem Kanal");
         add("gui.actualgenerators.link.channel.hint", "Klick: diesen Kanal zeigen");
@@ -1020,6 +1020,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.colour.hint", "Färbt das Netzwerk dieses Blocks");
         add("gui.actualgenerators.picker.create", "Neu");
         add("gui.actualgenerators.picker.delete", "Dieses Netzwerk löschen");
+        add("gui.actualgenerators.picker.delete.in_use", "Löschen geht, sobald kein Pad und kein Injektor mehr dran ist");
+        add("gui.actualgenerators.picker.delete.not_yours", "Löschen kann es nur, wem es gehört");
         add("gui.actualgenerators.picker.delete.hint", "Klick: vergessen, samt Kanälen, Farbe und Labels");
         add("gui.actualgenerators.picker.empty", "Noch keine Netzwerke");
         add("gui.actualgenerators.picker.empty.hint", "Benennen und Neu klicken");
