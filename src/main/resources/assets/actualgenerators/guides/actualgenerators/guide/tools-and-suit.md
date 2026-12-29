@@ -60,13 +60,14 @@ In creative nothing is paid, but there has to be a crystal in it.
 
 | Crystal | Digs like | Speed | Arc Caster | Arc Suit | Blocks of any damage | Modules in a tool |
 |---|---|---|---|---|---|---|
-| Lead | iron | 6 | 8 damage, 3 jumps, 24 blocks | 15 armor | 40 % | 1 |
-| Nickel | diamond | 8 | 12, 5, 32 | 20, toughness 8 | 55 % | 2 |
-| Silver | diamond | 8.5 | 16, 6, 40 | 20, toughness 10 | 65 % | 3 |
-| Lithium | netherite | 9 | 20, 8, 48 | 20, toughness 12 | 80 % | 4 |
-| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 | 95 % | 5, the Arc Cutter 4 |
+| Lead | iron | 10 | 8 damage, 3 jumps, 24 blocks | 15 armor | 40 % | 1 |
+| Nickel | diamond | 18 | 12, 5, 32 | 20, toughness 8 | 55 % | 2 |
+| Silver | diamond | 26 | 16, 6, 40 | 20, toughness 10 | 65 % | 3 |
+| Lithium | netherite | 36 | 20, 8, 48 | 20, toughness 12 | 80 % | 4 |
+| Darmstadtium | netherite | 50 | 26, 10, 64 | 24, toughness 16 | 95 % | 5, the Arc Cutter 4 |
 
-The window shows what the next crystal would give, after an arrow.
+The window shows what the next crystal would give, after an arrow. For comparison: a netherite pickaxe or axe has a mining speed of 9,
+and 35 with Efficiency V. The drill and the cutter take Efficiency as well.
 
 ## Tuning Drill
 
@@ -94,7 +95,8 @@ creative do not count.
 
 Cut any log of a tree and the whole tree comes down, up to 1,024 logs, each for the price of a block; the leaves come with it for
 nothing and drop what leaves drop. With too little charge for all of it the top comes down and the trunk stands.
-While you sneak, it cuts one log.
+Two buttons in its window switch between **Whole trees** and **Single logs**, where it cuts only the log you mine. While you sneak, it
+cuts one log either way.
 
 A big tree falls from the top and takes a moment. Put the cutter away meanwhile and the rest stays standing; cut any log of
 it within five minutes and it goes on.
@@ -136,11 +138,13 @@ back.
 | Area | drill, caster | 5x5 instead of 3x3 and veins of up to 128 blocks; three more targets, each up to 12 blocks from the last | Shots cost 50 % more |
 | Smelting | drill | Automatically smelts what you mine, but not with Silk Touch | 0.005 % per item |
 | Replanting | cutter | Replants felled trees with their own saplings | 0.01 % per sapling |
+| Live Edge | caster | Three more targets and 25 % more damage | Shots cost 50 % more |
 | Focus | caster | The arc hits only one target, for twice the damage | Shots cost 50 % more |
 | Stun | caster | Stuns targets for 2 s; players and bosses get Slowness at most | 0.02 % per target |
 | Uplink | all three | Wirelessly charges the tool in your hand from your networks' Energy Injectors | Nothing |
 
-Focus and Area are incompatible with each other, and no module goes in twice.
+Focus is incompatible with Area and with Live Edge, and no module goes in twice. What Area and Live Edge give adds up, and so does
+what they cost.
 
 The **Uplink** works by itself while you hold the tool in either hand. Stand as near to a network's pads as another pad could be: 16
 blocks from the middle of them, twice as far with each Link Range Upgrade in its [Energy Injector](injector-and-tool.md). It has to be a
@@ -151,14 +155,12 @@ Each module says on itself what it fits. Hold Shift over a tool or a piece of th
 free slot in the window and it shows those that go in now. While the window is open, the ones you carry that would go in have a
 glowing frame.
 
-The **Live Edge Module** of older versions fits into nothing any more. An Arc Cutter that still has one gives it back when you hold it or open
-its window.
-
 <RecipeFor id="actualgenerators:booster_module" />
 <RecipeFor id="actualgenerators:magnet_module" />
 <RecipeFor id="actualgenerators:wide_field_module" />
 <RecipeFor id="actualgenerators:induction_module" />
 <RecipeFor id="actualgenerators:seeder_module" />
+<RecipeFor id="actualgenerators:live_edge_module" />
 <RecipeFor id="actualgenerators:focus_module" />
 <RecipeFor id="actualgenerators:stun_module" />
 <RecipeFor id="actualgenerators:uplink_module" />
@@ -195,10 +197,10 @@ piece.
 | Night Vision | Helmet | Night Vision | A full crystal lasts 83 minutes |
 | Water Breathing | Helmet | Water Breathing | 83 minutes underwater |
 | Saturation | Helmet | Automatically eats food from your inventory when you are hungry, without wasting any | 0.02 % per food item |
-| Purification | Helmet | Removes Poison, Wither, Blindness, Nausea and Hunger | 0.1 % per effect |
+| Purification | Helmet | Protects you from Poison, Wither, Blindness, Nausea and Hunger | 0.1 % per effect |
 | Flight | Chestplate | Flight as in Creative Mode | 21 minutes in the air |
-| Absorption | Chestplate | Four Absorption hearts that regenerate | 0.25 % per half heart |
-| Reach | Chestplate | +3 block interaction range | 0.005 % per block beyond your normal range |
+| Undying | Chestplate | Saves you from a hit that would kill you, like a Totem of Undying | 25 % per prevented death |
+| Reach | Chestplate | +3 block and entity interaction range | 0.005 % per block, hit or use beyond your normal range |
 | Swiftness | Leggings | More walking and sprinting speed, and more step height | 83 minutes of walking at full speed |
 | Fins | Leggings | You swim much faster, and nothing slows down your movement or your mining | 83 minutes of use |
 | Fire Resistance | Leggings | No damage from fire, lava and magma blocks | 0.05 % per half heart prevented |
@@ -217,8 +219,16 @@ runs out in the air both stop, so check the charge before you take off.
 The **Saturation** module eats the most filling food that does not waste any hunger points. It never touches food you eat for its effects,
 such as golden apples and chorus fruit, or food with harmful effects, such as rotten flesh.
 
-The **Absorption** hearts start to regenerate five seconds after you last took damage, one heart per second. Absorption hearts from a golden
-apple come on top, and the module does not regenerate those.
+**Purification** keeps the effects off before they do anything, and removes those you already had when you put the helmet on. Where
+something applies one again and again, such as a Wither Rose, you pay once per second.
+
+The **Undying** module works while the crystal holds a quarter of its charge. A hit that would kill you leaves you with four hearts,
+extinguishes you and removes your effects, and the module needs 60 seconds until it works again. The chestplate's window shows when.
+Taking the chestplate off or wearing another one does not change that. It does not save you from the void, and a Totem of Undying in your
+hand is used first.
+
+With the **Reach** module you also hit, feed, milk, shear and trade from farther away. Opening a chest or a machine beyond your normal range
+costs nothing.
 
 With **Fins** water, lava, soul sand, honey, slime, cobwebs, berry bushes and powder snow do not slow you down, and you mine as fast
 in the air and underwater as on the ground. Sneaking, Slowness and Mining Fatigue still slow you. They cost nothing while nothing would slow you.

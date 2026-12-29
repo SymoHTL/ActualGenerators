@@ -162,7 +162,11 @@ public class ArcCasterItem extends ArcToolItem {
 
     /** A claim or a peaceful server says no here as it does to a sword. Whether it was hurt. */
     private static boolean strike(ServerPlayer player, Entity target, DamageSource arc, float damage) {
-        return CommonHooks.onPlayerAttackTarget(player, target) && target.hurt(arc, damage);
+        if (!CommonHooks.onPlayerAttackTarget(player, target)) {
+            return false;
+        }
+        LongReach.notByHand(player);
+        return target.hurt(arc, damage);
     }
 
     /** Whom an arc goes on to by itself: monsters, but none with a name or an owner. */

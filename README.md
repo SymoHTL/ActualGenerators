@@ -354,11 +354,11 @@ tick.
 - **Tools and the Arc Suit** — **Built.** Three tools and a suit of armor with a slot for a Flux Crystal, which
   is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
-  whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
+  whole tree, or one log by a switch, and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
   monster to monster; the **Arc Suit** takes a share of any damage and thirteen modules (Night Vision, Water Breathing, Saturation and Purification in
-  the helmet, Flight, Absorption and Reach in the chestplate, Swiftness, Fins and Fire Resistance in the leggings, Feather Falling, Jump Boost
-  and Silencer in the boots), and each piece is worn in one of three looks, picked in its window. There are eight modules for the tools (Haste, Magnet,
-  Area, Smelting, Replanting, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
+  the helmet, Flight, Undying and Reach in the chestplate, Swiftness, Fins and Fire Resistance in the leggings, Feather Falling, Jump Boost
+  and Silencer in the boots), and each piece is worn in one of three looks, picked in its window. There are nine modules for the tools (Haste, Magnet,
+  Area, Smelting, Replanting, Live Edge, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
   crystal, the Arc Cutter four at most; Smelting smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
   your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows what it takes. Nothing
   wears out.

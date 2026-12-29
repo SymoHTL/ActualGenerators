@@ -129,21 +129,9 @@ public final class GearFitsTests {
                 if (shown(takes).contains(held.getItem()) != goesIn) {
                     wrong.add(gear.getId().getPath() + (goesIn ? " takes " : " does not take ") + module + " and shows " + shown(takes));
                 }
-                if (goesIn && module.isRetired()) {
-                    wrong.add(module + " goes into nothing any more, and into " + gear.getId().getPath());
-                }
                 if (goesIn && !module.says().toString().contains(module.tells(((Gear) tool.getItem()).host()).toString())) {
                     wrong.add(module + " does not say what it does in " + gear.getId().getPath());
                 }
-            }
-            if (module.isRetired()) {
-                // It says that and nothing of what it does no more, and the recipe viewer has no page for it.
-                List<Component> says = tooltip(helper, held, TooltipFlag.NORMAL);
-                if (says.stream().filter(line -> line.getContents() instanceof TranslatableContents words && words.getKey().startsWith("gui.")).count() != 1
-                        || says.stream().noneMatch(line -> has(line, "gui.actualgenerators.gear.module.retired")) || Fits.pages().containsKey(held.getItem())) {
-                    wrong.add(module + " goes into nothing any more and says " + says.stream().map(Component::getString).toList());
-                }
-                continue;
             }
             if (take.isEmpty()) {
                 wrong.add(module + " goes into nothing");
@@ -287,6 +275,8 @@ public final class GearFitsTests {
                 new Case(drill(DARMSTADTIUM, others), 5, List.of(GearModule.UPLINK)),
                 new Case(fitted(ModItems.ARC_CASTER.toStack(), full(SILVER), module(GearModule.FOCUS)), 2,
                         List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.STUN, GearModule.UPLINK)),
+                new Case(fitted(ModItems.ARC_CASTER.toStack(), full(SILVER), module(GearModule.WIDE_FIELD)), 2,
+                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.LIVE_EDGE, GearModule.STUN, GearModule.UPLINK)),
                 new Case(fitted(ModItems.ARC_CUTTER.toStack(), full(SILVER)), 1,
                         List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.SEEDER, GearModule.UPLINK)),
                 new Case(ModItems.ARC_HELMET.toStack(), 1, List.of(GearModule.SIGHT, GearModule.BREATHER, GearModule.FEEDER, GearModule.PURIFIER)),

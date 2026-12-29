@@ -82,7 +82,7 @@ public class HotbarLineTests {
         Map<String, Map<String, String>> languages = MachineWindowText.languages();
         languages.forEach((language, lines) -> {
             Set<String> said = new TreeSet<>(Set.of("gui." + ActualGenerators.MODID + ".link.no_access",
-                    "gui." + ActualGenerators.MODID + ".gear.module.slot", "gui." + ActualGenerators.MODID + ".gear.module.retired", PadSnapshot.LOCKED_MESSAGE, PadSnapshot.TOO_BIG_MESSAGE));
+                    "gui." + ActualGenerators.MODID + ".gear.module.slot", PadSnapshot.LOCKED_MESSAGE, PadSnapshot.TOO_BIG_MESSAGE));
             lines.keySet().stream().filter(key -> key.startsWith("message." + ActualGenerators.MODID + ".")
                     || key.startsWith("block." + ActualGenerators.MODID + ".annihilation_furnace.floor_")).forEach(said::add);
             BY_ITEMS.forEach(key -> said.add("item." + ActualGenerators.MODID + "." + key));
@@ -108,7 +108,7 @@ public class HotbarLineTests {
     @GameTest(template = "empty")
     public static void whatIsJoinedOverTheHotbarFitsToo(GameTestHelper helper) {
         List<Component> said = new ArrayList<>();
-        for (GearModule module : GearModule.toHave()) {
+        for (GearModule module : GearModule.values()) {
             said.add(Component.translatable("message.actualgenerators.gear.module.other", Fits.names(module.into())));
         }
         // Every ore of ours in its three forms, as a Crate names them.

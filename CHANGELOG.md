@@ -51,21 +51,22 @@ guide is in English.
   casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
   you carry with one key.
 - Tools and armor run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
-  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
-  alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
-  modules. Helmet: Night Vision, Water Breathing, **Saturation** (eats food from your inventory) and **Purification** (removes harmful effects).
-  Chestplate: Flight, **Absorption** (four extra hearts that regenerate) and **Reach**. Leggings: Swiftness (separate speeds for walking and
+  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, or single logs by a switch, and
+  leaves a house beside them alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
+  modules. Helmet: Night Vision, Water Breathing, **Saturation** (eats food from your inventory) and **Purification** (keeps harmful effects off).
+  Chestplate: Flight, **Undying** (a hit that would kill you leaves you standing, once a minute) and **Reach** (blocks and mobs). Leggings: Swiftness (separate speeds for walking and
   sprinting, with or without FOV effects), **Fins** (nothing slows down your movement, swimming or mining) and **Fire Resistance**. Boots:
   Feather Falling, **Jump Boost** (up to four blocks) and **Silencer** (no vibrations from your steps). Everything they do costs a share of what the crystal
-  holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
+  holds, so a full charge does as much with every crystal. From Lithium on drill and cutter are faster than netherite with Efficiency V.
+  The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the color of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armor trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal, four at most in the Arc Cutter: **Haste** (faster), **Magnet** (drops come to
+- Nine modules for the tools, one slot for each step of the crystal, four at most in the Arc Cutter: **Haste** (faster), **Magnet** (drops come to
   you), **Area** (5x5, longer veins, more targets), **Smelting** (smelts what the drill mines), **Replanting** (replants felled trees),
-  **Focus** (one target, twice the damage), **Stun** and **Uplink** (wirelessly charges the tool in your hand from your networks' Energy
+  **Live Edge** (three more targets, more damage), **Focus** (one target, twice the damage), **Stun** and **Uplink** (wirelessly charges the tool in your hand from your networks' Energy
   Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.

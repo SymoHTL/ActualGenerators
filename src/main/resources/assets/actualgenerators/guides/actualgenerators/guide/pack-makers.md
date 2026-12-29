@@ -60,12 +60,12 @@ group, gives the unit. The server file's sections:
   holds (256 and 8), `blocksPerDoubling` how many blocks of room double a tank (50), `items` what a Crate holds
   on its own (65,536), `cratesPerDoubling` how many Crates double what each Crate in a Depot holds (50).
 - `gear`: the [tools and the Arc Suit](tools-and-suit.md). Its lists have one entry a crystal, the smallest
-  first: `digsAs` (the tool material it digs like), `digSpeed`, `drillHit`, `cutterHit`, `casterDamage`,
+  first: `digsAs` (the tool material it digs like), `miningSpeed`, `drillHit`, `cutterHit`, `casterDamage`,
   `casterJumps`, `casterReach`, `suitArmour`, `suitToughness`, `suitStandsFirm`, `suitBlocks` (the share of any damage a whole
   suit takes off), `servoSpeeds` and `toolSlots`. What things cost is a share of what the crystal holds, in millionths: `blockShare`
-  (100), `shotShare` (1,000), `damageShare` (2,500), `moduleShare` (10), `flightShare` (40), `fallShare` (500), and for the
-  modules of the tools `pullShare`, `smeltShare`, `saplingShare`, `jumpShare` and `stunShare`. The rest is one number each, explained in the file: how often drill and cutter hit, how much
-  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, what each module of a tool does (`boosterSpeed`, `wideFieldBlocks`, `focusDamage` and so on), how much of an Energy Injector an Uplink leaves to the pads (`uplinkLeaves`, 10 %; it works every `intervalTicks` of `flux_coupler`) and `enchantability`.
+  (100), `shotShare` (1,000), `damageShare` (2,500), `moduleShare` (10), `flightShare` (40), `fallShare` (500), `undyingShare` (250,000), and for the
+  modules of the tools `pullShare`, `smeltShare`, `saplingShare` and `stunShare`. The rest is one number each, explained in the file: how often drill and cutter hit, how much
+  of a vein or a tree one cut takes, how many blocks of falling trees go in a tick (`cutterBlocksPerTick`, 128), the drill's tuning, the arc's jumps, what each module of a tool does (`boosterSpeed`, `wideFieldBlocks`, `liveEdgeTargets`, `focusDamage` and so on), what the Undying Module leaves and how long it rests (`undyingHealth`, 8 half hearts; `undyingRestTicks`, 1,200), how much of an Energy Injector an Uplink leaves to the pads (`uplinkLeaves`, 10 %; it works every `intervalTicks` of `flux_coupler`) and `enchantability`.
 - `statistics`: `alwaysCount` (off) counts what every network, injector and store moves all the time and not only while
   somebody looks, and `thingsPerKind` (64) is how many items, fluids and chemicals each one names. See
   [Statistics](injector-and-tool.md).

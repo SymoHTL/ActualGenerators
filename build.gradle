@@ -1699,7 +1699,7 @@ def checkGermanUsesTheGamesWords = tasks.register('checkGermanUsesTheGamesWords'
                 'Fire Resistance': 'Feuerresistenz',
                 'Jump Boost': 'Sprungkraft',
                 'Slowness': 'Langsamkeit',
-                'Absorption': 'Absorption',
+                'Interaction Range': 'Interaktionsweite',
                 'Saturation': 'Sättigung',
                 'Haste': 'Eile',
                 'Swiftness': 'Schnelligkeit',
