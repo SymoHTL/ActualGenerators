@@ -40,6 +40,7 @@ import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.ItemFamily;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.LayeredTank;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import com.mojang.logging.LogUtils;
@@ -1429,11 +1430,8 @@ public final class BenchStations {
                 }
                 case FLUID -> {
                     LayeredTank tank = store.tank().tank();
-                    int each = tank.capacity() / 2 / DOORS;
-                    for (Fluid fluid : FLUIDS.get()) {
-                        tank.drain(new FluidStack(fluid, Integer.MAX_VALUE), IFluidHandler.FluidAction.EXECUTE);
-                        tank.fill(new FluidStack(fluid, each), IFluidHandler.FluidAction.EXECUTE);
-                    }
+                    long each = tank.capacity() / 2 / DOORS;
+                    tank.set(FLUIDS.get().stream().map(fluid -> new FluidLayer(new FluidStack(fluid, 1), each)).toList());
                 }
                 default -> {
                     DepotStock stock = store.depot().stock();

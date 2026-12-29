@@ -27,6 +27,7 @@ import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.storage.DepotBlockEntity;
 import dev.symo.actualgenerators.storage.DepotStock;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.ItemFamily;
@@ -87,6 +88,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.Set;
 
 /** The Stratum Tank, the Flux Vault and the Depot, and the rack and the Crate that go inside. */
@@ -242,7 +244,7 @@ public class StoreTests {
                     helper.assertValueEqual(front.drain(new FluidStack(Fluids.WATER, 1_000), FluidAction.EXECUTE).getAmount(), 1_000,
                             "mB of water out of the controller's front");
                     helper.assertValueEqual(front.fill(new FluidStack(Fluids.WATER, 1_000), FluidAction.EXECUTE), 1_000, "and into it");
-                    helper.assertValueEqual(rig.tank().tank().stored(), 9_000 + 9_000 - 4_500, "mB left in the tank");
+                    helper.assertValueEqual(rig.tank().tank().stored(), 9_000L + 9_000 - 4_500, "mB left in the tank");
                 })
                 .thenSucceed();
     }
@@ -257,12 +259,12 @@ public class StoreTests {
                     LayeredTank tank = rig.tank().tank();
                     tank.fill(new FluidStack(Fluids.WATER, 5_000), FluidAction.EXECUTE);
                     bucket(helper, player, rig.crown(), Direction.UP, Items.LAVA_BUCKET, Items.BUCKET);
-                    helper.assertValueEqual(tank.stored(), 6_000, "mB after a lava bucket on the input hatch");
+                    helper.assertValueEqual(tank.stored(), 6_000L, "mB after a lava bucket on the input hatch");
                     bucket(helper, player, rig.crown(), Direction.UP, Items.BUCKET, Items.BUCKET);
                     bucket(helper, player, rig.floor(), Direction.EAST, Items.LAVA_BUCKET, Items.LAVA_BUCKET);
-                    helper.assertValueEqual(tank.stored(), 6_000, "mB after an empty bucket on the input and a full one on the output hatch");
+                    helper.assertValueEqual(tank.stored(), 6_000L, "mB after an empty bucket on the input and a full one on the output hatch");
                     bucket(helper, player, rig.floor(), Direction.EAST, Items.BUCKET, Items.LAVA_BUCKET);
-                    helper.assertValueEqual(tank.stored(), 5_000, "mB after an empty bucket on the output hatch took the lava, the lowest layer");
+                    helper.assertValueEqual(tank.stored(), 5_000L, "mB after an empty bucket on the output hatch took the lava, the lowest layer");
                 })
                 .thenSucceed();
     }
@@ -279,21 +281,22 @@ public class StoreTests {
         helper.assertValueEqual(tank.fill(brine, FluidAction.EXECUTE), 0, "mB of a third kind into a tank for two");
         tank.drain(new FluidStack(Fluids.WATER, 4_000), FluidAction.EXECUTE);
         helper.assertValueEqual(tank.fill(brine, FluidAction.EXECUTE), 1_000, "mB of it once the water is gone");
-        helper.assertValueEqual(tank.fluids().size(), 2, "kinds in the tank");
+        helper.assertValueEqual(tank.layers().size(), 2, "kinds in the tank");
         helper.succeed();
     }
 
     /** The layers as they are drawn: as high as there is of each, a drop still seen, and never over the top. */
     @GameTest(template = PLATFORM)
     public static void aTanksLayersFillItsHeight(GameTestHelper helper) {
-        List<FluidStack> fluids = List.of(new FluidStack(Fluids.LAVA, 1), new FluidStack(Fluids.WATER, 50_000), new FluidStack(Fluids.WATER, 2));
+        List<FluidLayer> fluids = Stream.of(new FluidStack(Fluids.LAVA, 1), new FluidStack(Fluids.WATER, 50_000), new FluidStack(Fluids.WATER, 2)).map(FluidLayer::of).toList();
         float[] half = TankLayers.heights(fluids, 100_000, 7, 0.125F);
         helper.assertTrue(half[0] == 0.125F && half[1] == 3.5F && half[2] == 0.125F,
                 "a tank half full of water with a drop below and above it: " + Arrays.toString(half));
         float[] over = TankLayers.heights(fluids, 10_000, 7, 0.125F);
         helper.assertTrue(over[0] == 0.125F && over[1] == 6.75F && over[2] == 0.125F,
                 "one that holds five times its room stands full to the top: " + Arrays.toString(over));
-        float[] even = TankLayers.heights(List.of(new FluidStack(Fluids.LAVA, 50_000), new FluidStack(Fluids.WATER, 50_000)), 10_000, 7, 0.125F);
+        float[] even = TankLayers.heights(List.of(FluidLayer.of(new FluidStack(Fluids.LAVA, 50_000)), FluidLayer.of(new FluidStack(Fluids.WATER, 50_000))),
+                10_000, 7, 0.125F);
         helper.assertTrue(even[0] == 3.5F && even[1] == 3.5F, "and of two there is as much of, each has half: " + Arrays.toString(even));
         helper.assertValueEqual(TankLayers.heights(List.of(), 0, 7, 0.125F).length, 0, "layers of an empty tank that does not stand");
         helper.succeed();
@@ -320,13 +323,13 @@ public class StoreTests {
                 .thenExecuteAfter(STANDS, () -> {
                     LayeredTank tank = rig.tank().tank();
                     helper.assertValueEqual(tank.stored(), tank.capacity(), "mB in the tank that stands again");
-                    helper.assertValueEqual(tank.fluids().size(), 2, "kinds in it");
+                    helper.assertValueEqual(tank.layers().size(), 2, "kinds in it");
                     LogicPadTests.rightClick(helper, player, rig.controllerPos(), false);
                     if (!(player.containerMenu instanceof StratumTankMenu window)) {
                         throw new GameTestAssertException("a click on the tank opens its window");
                     }
                     window.broadcastChanges();
-                    int lava = window.fluidAt(0).is(Fluids.LAVA) ? 0 : 1;
+                    int lava = window.fluidAt(0).fluid().is(Fluids.LAVA) ? 0 : 1;
                     window.setCarried(new ItemStack(Items.BUCKET));
                     window.clickMenuButton(player, StratumTankMenu.BUTTON_FLUID + lava);
                     helper.assertTrue(window.getCarried().is(Items.LAVA_BUCKET), "a bucket on the lava's row of the window comes up with lava, not "
@@ -425,8 +428,11 @@ public class StoreTests {
     public static void aTankNeverHoldsLessThanNothing(GameTestHelper helper) {
         LayeredTank tank = new LayeredTank(() -> 1_000, () -> 4, () -> {
         });
-        tank.set(List.of(new FluidStack(Fluids.WATER, 2_000_000_000), new FluidStack(Fluids.WATER, 2_000_000_000)));
-        helper.assertValueEqual(tank.fluids().getFirst().getAmount(), Integer.MAX_VALUE, "water in it");
+        FluidLayer most = new FluidLayer(new FluidStack(Fluids.WATER, 1), Long.MAX_VALUE - 1);
+        tank.set(List.of(most, most));
+        helper.assertValueEqual(tank.layers().getFirst().amount(), Long.MAX_VALUE, "mB of water in it");
+        helper.assertValueEqual(tank.stored(), Long.MAX_VALUE, "mB in it");
+        helper.assertValueEqual(tank.room(), 0L, "and the room it has left");
         tank.save(helper.getLevel().registryAccess());
         helper.succeed();
     }
@@ -460,7 +466,8 @@ public class StoreTests {
                     helper.assertValueEqual(taken(out, Items.IRON_INGOT, 10), 10, "of the 28 ingots now, taken as ingots");
                     out(rig, Items.IRON_NUGGET);
                     helper.assertValueEqual(seen(out), Map.of(Items.IRON_NUGGET, 162), "what the hatch shows with a Filter for nuggets");
-                    helper.assertValueEqual(out.getSlotLimit(1), 65_536 * 9, "how many nuggets it says there is room for");
+                    // Two Crates make 1.03 times the room of one.
+                    helper.assertValueEqual(out.getSlotLimit(1), 67_378 * 9, "how many nuggets it says there is room for");
                     helper.assertValueEqual(taken(out, Items.IRON_NUGGET, 5), 5, "nuggets out at the foot");
                     out(rig, Items.IRON_BLOCK);
                     helper.assertValueEqual(seen(out), Map.of(Items.IRON_BLOCK, 1), "what it shows with a Filter for blocks, of 157 nuggets");
@@ -624,17 +631,22 @@ public class StoreTests {
                         WindowAnswer.tell(player, WindowAnswer.CLAIMED);
                         drawn(charge, language, failures, measured);
                         player.containerMenu = player.inventoryMenu;
-                        for (long figure : figures(Integer.MAX_VALUE)) {
-                            wide(layers, first, 2, figure);
+                        for (long figure : figures(Long.MAX_VALUE)) {
+                            wide(layers, StratumTankMenu.DATA_CAPACITY, 4, figure);
                             for (int from = 0; from < fluids.size(); from += 8) {
                                 layers.setFluids(fluids.subList(from, Math.min(fluids.size(), from + 8)).stream()
-                                        .map(fluid -> new FluidStack(fluid, (int) Math.max(1, figure))).toList());
+                                        .map(fluid -> new FluidLayer(new FluidStack(fluid, 1), Math.max(1, figure))).toList());
                                 drawn(layers, language, failures, measured);
                             }
                         }
-                        for (int crates : new int[]{0, 1, 9, 125, 999, most}) {
+                        for (int size = 1; size <= 13; size += 2) {
+                            layers.setData(StratumTankMenu.DATA_INSIDE, size * size * size);
+                            drawn(layers, language, failures, measured);
+                        }
+                        for (int crates : new int[]{0, 1, 2, 9, 27, 125, 343, 999, most}) {
                             list.setData(first, crates);
                             list.setData(first + 1, 0);
+                            list.setData(first + 2, crates);
                             drawn(list, language, failures, measured);
                         }
                     }
@@ -650,7 +662,7 @@ public class StoreTests {
     }
 
     /** What the server sends a client that opens this store's window. */
-    private static RegistryFriendlyByteBuf opened(GameTestHelper helper, StoreRigs.Store rig) {
+    static RegistryFriendlyByteBuf opened(GameTestHelper helper, StoreRigs.Store rig) {
         RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
         WindowBlock.write(buffer, rig.at(StoreBlockEntity.class));
         return buffer;
@@ -997,7 +1009,7 @@ public class StoreTests {
     }
 
     /** Right-clicks a face at a place on it: from its left and its lower edge, as the player sees it. */
-    private static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos, Direction face, double across, double up, boolean crouching) {
+    static void click(GameTestHelper helper, ServerPlayer player, BlockPos pos, Direction face, double across, double up, boolean crouching) {
         player.setShiftKeyDown(crouching);
         BlockPos at = helper.absolutePos(pos);
         Direction right = face.getAxis().isHorizontal() ? face.getCounterClockWise() : Direction.EAST;
@@ -1017,7 +1029,7 @@ public class StoreTests {
     }
 
     /** Takes a block down as a player does; the one item it left, off the floor. */
-    private static ItemStack takenDown(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+    static ItemStack takenDown(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
         player.gameMode.destroyBlock(helper.absolutePos(pos));
         List<ItemEntity> dropped = helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(pos)).inflate(1.5));
@@ -1041,7 +1053,7 @@ public class StoreTests {
         return player.getInventory().countItem(item);
     }
 
-    private static long total(DepotStock stock) {
+    static long total(DepotStock stock) {
         return stock.holdings().stream().mapToLong(DepotStock.Holding::count).sum();
     }
 
@@ -1085,11 +1097,11 @@ public class StoreTests {
         return shown;
     }
 
-    private static IFluidHandler fluids(GameTestHelper helper, BlockPos pos, Direction side) {
+    static IFluidHandler fluids(GameTestHelper helper, BlockPos pos, Direction side) {
         return there(helper.getLevel().getCapability(Capabilities.FluidHandler.BLOCK, helper.absolutePos(pos), side), pos);
     }
 
-    private static IItemHandler items(GameTestHelper helper, BlockPos pos, Direction side) {
+    static IItemHandler items(GameTestHelper helper, BlockPos pos, Direction side) {
         return there(helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(pos), side), pos);
     }
 

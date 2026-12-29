@@ -21,6 +21,8 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -45,23 +47,22 @@ import java.util.function.BooleanSupplier;
  * gauge of a fluid one shows what of the store it opens onto.
  */
 public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWindow {
-    public static final int DATA_TANK_AMOUNT_LO = BASE_DATA_SIZE;
-    public static final int DATA_TANK_AMOUNT_HI = BASE_DATA_SIZE + 1;
-    public static final int DATA_TANK_CAPACITY_LO = BASE_DATA_SIZE + 2;
-    public static final int DATA_TANK_CAPACITY_HI = BASE_DATA_SIZE + 3;
+    /** What is in the tank and what it holds, two longs of four slots each: the hatch of a Stratum Tank shows the store's. */
+    public static final int DATA_TANK_AMOUNT = BASE_DATA_SIZE;
+    public static final int DATA_TANK_CAPACITY = BASE_DATA_SIZE + 4;
     /** The registry id of the fluid in the tank, so the client draws the right one. */
-    public static final int DATA_TANK_FLUID_LO = BASE_DATA_SIZE + 4;
-    public static final int DATA_TANK_FLUID_HI = BASE_DATA_SIZE + 5;
+    public static final int DATA_TANK_FLUID_LO = BASE_DATA_SIZE + 8;
+    public static final int DATA_TANK_FLUID_HI = BASE_DATA_SIZE + 9;
     /** The faces that look into the structure, one bit per relative side. */
-    public static final int DATA_BLOCKED = BASE_DATA_SIZE + 6;
+    public static final int DATA_BLOCKED = BASE_DATA_SIZE + 10;
     /** The registry id of the controller's block, or air's. */
-    public static final int DATA_CONTROLLER_LO = BASE_DATA_SIZE + 7;
-    public static final int DATA_CONTROLLER_HI = BASE_DATA_SIZE + 8;
+    public static final int DATA_CONTROLLER_LO = BASE_DATA_SIZE + 11;
+    public static final int DATA_CONTROLLER_HI = BASE_DATA_SIZE + 12;
     /** FE an energy hatch lends the buffer: a long, four slots. */
-    public static final int DATA_LENT = BASE_DATA_SIZE + 9;
+    public static final int DATA_LENT = BASE_DATA_SIZE + 13;
     /** Whether the hatch opens onto a store and has nothing of its own to show. */
-    public static final int DATA_DOOR = BASE_DATA_SIZE + 13;
-    public static final int DATA_SIZE = BASE_DATA_SIZE + 14;
+    public static final int DATA_DOOR = BASE_DATA_SIZE + 17;
+    public static final int DATA_SIZE = BASE_DATA_SIZE + 18;
 
     /** The slots of an item hatch: a grid under the controller line, centred on the window's middle. */
     public static final int SLOT_Y = 41;
@@ -230,14 +231,21 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     }
 
     @Override
-    public int tankCapacity() {
-        return wide(DATA_TANK_CAPACITY_LO);
+    public long tankCapacity() {
+        return huge(DATA_TANK_CAPACITY);
     }
 
-    /** The tank's contents from the synced amount and fluid, never the client's stale copy of the block. */
+    /** From the synced amount and fluid, never the client's stale copy of the block. */
     @Override
     public FluidStack tankFluid() {
-        return fluid(DATA_TANK_FLUID_LO, DATA_TANK_AMOUNT_LO);
+        Fluid fluid = BuiltInRegistries.FLUID.byId(wide(DATA_TANK_FLUID_LO));
+        int amount = (int) Math.min(Integer.MAX_VALUE, tankAmount());
+        return amount <= 0 || fluid == Fluids.EMPTY ? FluidStack.EMPTY : new FluidStack(fluid, amount);
+    }
+
+    @Override
+    public long tankAmount() {
+        return huge(DATA_TANK_AMOUNT);
     }
 
     /** The panel is what the window is for: out at once. */
@@ -273,8 +281,8 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
             case FLUID -> {
                 lines.add(passesLine());
                 lines.add(isDoor()
-                        ? Component.translatable("gui.actualgenerators.hatch.door.fluid", PadWindowText.buckets(tankFluid().getAmount()))
-                        : tankLine(tankFluid().getAmount(), tankCapacity()));
+                        ? Component.translatable("gui.actualgenerators.hatch.door.fluid", PadWindowText.buckets(tankAmount()))
+                        : tankLine(tankAmount(), tankCapacity()));
             }
             case ENERGY -> {
                 int passes = Math.max(0, energyRate());
@@ -302,7 +310,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
     }
 
     /** What is in its tank: in millibuckets, in a large grade's in buckets, never more of them than are in it. */
-    private static Component tankLine(int amount, int capacity) {
+    private static Component tankLine(long amount, long capacity) {
         return capacity < IN_BUCKETS
                 ? Component.translatable("gui.actualgenerators.hatch.tank", TextWidth.number(amount), TextWidth.number(capacity))
                 : Component.translatable("gui.actualgenerators.hatch.tank.buckets", Numbers.trimmed(amount / 100 / 10.0, 1), Numbers.trimmed(capacity / 100 / 10.0, 1));
@@ -387,7 +395,7 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
             if (index >= DATA_LENT && index < DATA_LENT + 4) {
                 return pieceOf(machine.energyBonus(), DATA_LENT, index);
             }
-            if (index >= DATA_TANK_AMOUNT_LO && index <= DATA_TANK_FLUID_HI) {
+            if (index >= DATA_TANK_AMOUNT && index <= DATA_TANK_FLUID_HI) {
                 return tank(index);
             }
             return switch (index) {
@@ -403,16 +411,14 @@ public class HatchMenu extends MachineMenu<HatchBlockEntity> implements HatchWin
         private int tank(int index) {
             IFluidHandler store = machine.isBareDoor() ? machine.storeFluids() : null;
             FluidStack fluid = store == null ? machine.tank().getFluid() : machine.firstLet(store);
-            int capacity = store == null ? machine.tank().getCapacity() : machine.storeCapacity(store);
+            if (index < DATA_TANK_CAPACITY) {
+                return pieceOf(store == null ? fluid.getAmount() : machine.storeAmount(store, fluid), DATA_TANK_AMOUNT, index);
+            }
+            if (index < DATA_TANK_FLUID_LO) {
+                return pieceOf(store == null ? machine.tank().getCapacity() : machine.storeCapacity(store), DATA_TANK_CAPACITY, index);
+            }
             int id = fluid.isEmpty() ? 0 : BuiltInRegistries.FLUID.getId(fluid.getFluid());
-            return switch (index) {
-                case DATA_TANK_AMOUNT_LO -> low(fluid.getAmount());
-                case DATA_TANK_AMOUNT_HI -> high(fluid.getAmount());
-                case DATA_TANK_CAPACITY_LO -> low(capacity);
-                case DATA_TANK_CAPACITY_HI -> high(capacity);
-                case DATA_TANK_FLUID_LO -> low(id);
-                default -> high(id);
-            };
+            return index == DATA_TANK_FLUID_LO ? low(id) : high(id);
         }
     }
 }

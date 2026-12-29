@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import dev.symo.actualgenerators.storage.TankLayers;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -111,7 +112,7 @@ public final class StratumTankRenderer {
                 continue;
             }
             Structure box = tank.structure();
-            if (box == null || !tank.isFormed() || tank.tank().fluids().isEmpty()) {
+            if (box == null || !tank.isFormed() || tank.tank().layers().isEmpty()) {
                 TANKS.remove(tank.getBlockPos());
                 continue;
             }
@@ -149,11 +150,11 @@ public final class StratumTankRenderer {
 
     private static List<Face> lay(ClientLevel level, StratumTankBlockEntity tank, Structure box) {
         List<Face> faces = new ArrayList<>();
-        List<FluidStack> fluids = tank.tank().fluids();
+        List<FluidLayer> fluids = tank.tank().layers();
         float[] heights = TankLayers.heights(fluids, tank.tankCapacity(), box.sizeY() - 2, THINNEST);
         float bottom = 1;
         for (int layer = 0; layer < heights.length; layer++) {
-            FluidStack fluid = fluids.get(layer);
+            FluidStack fluid = fluids.get(layer).fluid();
             IClientFluidTypeExtensions look = IClientFluidTypeExtensions.of(fluid.getFluid());
             // Another mod's fluid may have no picture of its own; the atlas crashes on null.
             ResourceLocation still = look.getStillTexture(fluid);

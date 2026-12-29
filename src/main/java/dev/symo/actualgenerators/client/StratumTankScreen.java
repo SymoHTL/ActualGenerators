@@ -3,12 +3,12 @@ package dev.symo.actualgenerators.client;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.StratumTankMenu;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.TankLayers;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.neoforged.neoforge.fluids.FluidStack;
 
 import java.util.List;
 import java.util.stream.IntStream;
@@ -41,20 +41,20 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
         }
         // The fluids' sprites are pictures of their own: what lies under them has to be on the screen first.
         graphics.flush();
-        List<FluidStack> lowestFirst = IntStream.range(0, layers).mapToObj(layer -> menu.fluidAt(layers - 1 - layer)).toList();
-        float[] heights = TankLayers.heights(lowestFirst, (int) Math.min(Integer.MAX_VALUE, menu.capacity()), gauge.height(), THINNEST);
+        List<FluidLayer> lowestFirst = IntStream.range(0, layers).mapToObj(layer -> menu.fluidAt(layers - 1 - layer)).toList();
+        float[] heights = TankLayers.heights(lowestFirst, menu.capacity(), gauge.height(), THINNEST);
         float below = 0;
         for (int layer = 0; layer < layers && menu.capacity() > 0; layer++) {
             int from = Math.round(below);
             below += heights[layer];
             int height = Math.round(below) - from;
             int bottom = foot - from - height;
-            Chrome.drawFluidColumn(graphics, lowestFirst.get(layer), leftPos + gauge.x(), bottom, gauge.width(), height);
+            Chrome.drawFluidColumn(graphics, lowestFirst.get(layer).fluid(), leftPos + gauge.x(), bottom, gauge.width(), height);
             Paint.fill(graphics, leftPos + gauge.x(), bottom, gauge.width(), 1, SURFACE);
         }
         for (int row = 0; row < layers; row++) {
             MachineLayout.Box swatch = StratumTankMenu.swatchBox(row);
-            Chrome.drawFluidColumn(graphics, menu.fluidAt(row), leftPos + swatch.x() + 1, topPos + swatch.y() + 1,
+            Chrome.drawFluidColumn(graphics, menu.fluidAt(row).fluid(), leftPos + swatch.x() + 1, topPos + swatch.y() + 1,
                     swatch.width() - 2, swatch.height() - 2);
         }
         Paint.pane(graphics, leftPos + gauge.x(), topPos + gauge.y(), gauge.width(), gauge.height());
@@ -68,10 +68,10 @@ public class StratumTankScreen extends StoreScreen<StratumTankMenu> {
     protected boolean renderFormedTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         for (int row = 0; row < menu.rows(); row++) {
             if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, StratumTankMenu.rowBox(row))) {
-                FluidStack fluid = menu.fluidAt(row);
+                FluidLayer fluid = menu.fluidAt(row);
                 Chrome.tooltip(graphics, font, List.of(
-                        Component.translatable("gui.actualgenerators.stratum_tank.fluid", fluid.getHoverName(),
-                                formatNumber(fluid.getAmount())),
+                        Component.translatable("gui.actualgenerators.stratum_tank.fluid", fluid.name(),
+                                formatNumber(fluid.amount())),
                         Component.translatable("gui.actualgenerators.stratum_tank.fluid.hint").withStyle(ChatFormatting.GRAY)),
                         mouseX, mouseY);
                 return true;

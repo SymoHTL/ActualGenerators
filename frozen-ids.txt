@@ -59,6 +59,7 @@ config server crystal_charger.crystalsAtOnce int
 config server crystal_charger.transferRate int
 config server darmstadtium_flux_crystal.capacity long
 config server darmstadtium_flux_crystal.transferRate int
+config server depot.cratesPerDoubling int
 config server depot.maxSize int
 config server drilling_rig.capacityPerOperation long
 config server drilling_rig.energyTier int
@@ -266,6 +267,7 @@ config server spawner_siphon.sampleIntervalTicks int
 config server spawner_siphon.transferRate int
 config server statistics.alwaysCount boolean
 config server statistics.thingsPerKind int
+config server stratum_tank.blocksPerDoubling int
 config server stratum_tank.bucketsPerBlock int
 config server stratum_tank.fluids int
 config server stratum_tank.maxSize int
@@ -444,6 +446,7 @@ minecraft:data_component_type actualgenerators:calibrations
 minecraft:data_component_type actualgenerators:crate
 minecraft:data_component_type actualgenerators:energy
 minecraft:data_component_type actualgenerators:filter
+minecraft:data_component_type actualgenerators:fluid_layers
 minecraft:data_component_type actualgenerators:fluids
 minecraft:data_component_type actualgenerators:gear_setting
 minecraft:data_component_type actualgenerators:last_network

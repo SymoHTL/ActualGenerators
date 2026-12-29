@@ -44,9 +44,10 @@ guide is in English.
   mobs, everything or players only). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster, and the config limits how many blocks they work in a tick.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
-  Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
-  **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
-  its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
+  Racks**, four Flux Crystals of any metal to a rack), the **Stratum Tank** (up to eight fluids in layers behind its
+  glass) and the **Depot** (items in **Crates**, an ingot, its block and its nuggets counted as one). What they hold
+  doubles with every 200 crystals, 50 blocks of room or 50 Crates inside: up to 816 TFE, 10.2 million buckets and
+  2.6 billion items. Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
   you carry with one key.
 - Tools and armor run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or

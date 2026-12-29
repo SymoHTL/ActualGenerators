@@ -102,15 +102,17 @@ vault comes out empty. A vault never holds more than its crystals have room for:
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-Nothing goes inside but fluids: 256 buckets for every block of room, up to eight fluids at once. They
-lie in layers behind the glass, the heaviest at the bottom.
+Nothing goes inside but fluids, up to eight at once. They lie in layers behind the glass, the heaviest at the
+bottom. Every block of room is worth 256 buckets, and **the whole tank doubles with every 50 blocks of room in it**:
 
-| Width | Holds |
-|---|---|
-| 3 | 256 buckets |
-| 5 | 6,912 buckets |
-| 7 | 32,000 buckets |
-| 9 | 87,808 buckets |
+| Width | Together | Holds |
+|---|---|---|
+| 3 | ×1 | 256 buckets |
+| 5 | ×1.45 | 10,050 buckets |
+| 7 | ×5.66 | 181,019 buckets |
+| 9 | ×116 | 10,199,993 buckets |
+
+A tank made smaller keeps all that is in it. It takes nothing in until there is room again.
 
 The window lists the layers. Click one with a bucket or a tank to take that fluid, and click the gauge with
 a full one to pour it in. A bucket works on a hatch too: an output hatch fills it, with the fluid its Filter
@@ -125,19 +127,23 @@ names or else the lowest layer, and an input hatch empties it.
   <IsometricCamera yaw="225" pitch="30" />
 </GameScene>
 
-A Depot keeps its items in **Crates**, one kind of item to a Crate and 65,536 of it. A kind that
+A Depot keeps its items in **Crates**, one kind of item to a Crate. A Crate holds 65,536 items on its own, and
+**each of them holds twice as much with every 50 Crates in the Depot**. A kind that
 fills its Crate goes on in the next empty one. An ingot, its block and its nuggets are one kind:
 put blocks in and take nuggets out. Pipes, Logic Pads and AE2 see a metal once, as ingots, and an output
 hatch gives ingots; put a Filter that names the blocks or the nuggets in the hatch, and it gives those. The
 window shows all three. Where a mod packs nine
 cobblestone into one block and back, that is one kind too, counted in cobblestone.
 
-| Width | Crates | Items |
-|---|---|---|
-| 3 | 1 | 65,536 |
-| 5 | 27 | 1,769,472 |
-| 7 | 125 | 8,192,000 |
-| 9 | 343 | 22,478,848 |
+| Width | Crates | Together | Items |
+|---|---|---|---|
+| 3 | 1 | ×1 | 65,536 |
+| 5 | 27 | ×1.45 | 2,572,776 |
+| 7 | 125 | ×5.66 | 46,341,000 |
+| 9 | 343 | ×116 | 2,611,197,946 |
+
+Take a Crate out or open a wall and the Crates have less room, but nothing is lost: a Crate with more in it than it has
+room for keeps all of it, gives it out, and takes nothing in until there is room again.
 
 The window is a list with a search box; `@` and a mod's name finds everything of that mod. A click
 takes a stack, a right click half of one, a shift click sends the stack to your inventory, and a

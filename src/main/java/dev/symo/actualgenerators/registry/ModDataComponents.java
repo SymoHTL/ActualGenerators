@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.storage.CrateContents;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
@@ -88,6 +89,16 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("fluids", builder -> builder
                     .persistent(SimpleFluidContent.CODEC.listOf())
                     .networkSynchronized(SimpleFluidContent.STREAM_CODEC.apply(ByteBufCodecs.list())));
+
+    /**
+     * The fluids of a Stratum Tank on its item, each counted in a long: {@link #FLUIDS} counts in an int, and a
+     * large tank holds more. An item from before (2026-12-29) carries those instead, and is read as it was
+     * ({@link FluidLayer#onItem}).
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<FluidLayer>>> FLUID_LAYERS =
+            DATA_COMPONENTS.registerComponentType("fluid_layers", builder -> builder
+                    .persistent(FluidLayer.CODEC.listOf())
+                    .networkSynchronized(FluidLayer.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
     /**
      * The game time a Tesla Array may seed again, on its controller's item while the cooldown

@@ -178,7 +178,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
     }
 
     @Override
-    public int tankCapacity() {
+    public long tankCapacity() {
         return wide(DATA_TANK_CAPACITY_LO);
     }
 

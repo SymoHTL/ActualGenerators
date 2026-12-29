@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateContents;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -182,6 +183,7 @@ public final class DamagedItemTests {
         filled.put(ModDataComponents.FILTER.get(), filter.get(ModDataComponents.FILTER.get()));
         filled.put(ModDataComponents.LAST_NETWORK.get(), UUID.randomUUID());
         filled.put(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, 1_000))));
+        filled.put(ModDataComponents.FLUID_LAYERS.get(), List.of(new FluidLayer(new FluidStack(Fluids.WATER, 1), 1_000L)));
         filled.put(ModDataComponents.NEXT_SEED.get(), 1_000L);
         filled.put(ModDataComponents.CALIBRATIONS.get(), List.of(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "crushing/nothing")));
         filled.put(ModDataComponents.BLOCKS_LEFT.get(), 100);

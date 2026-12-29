@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.menu.PadWindowText.Align;
 import dev.symo.actualgenerators.menu.PadWindowText.Line;
@@ -7,6 +8,7 @@ import dev.symo.actualgenerators.menu.PadWindowText.Tone;
 import dev.symo.actualgenerators.network.TankFluidsPayload;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -27,30 +28,34 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * clicked on; a full one clicked on the gauge pours in.
  */
 public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
-    public static final int HEIGHT = MachineLayout.HEIGHT + 40;
+    /** As tall as the smallest screen. */
+    public static final int HEIGHT = 240;
     /** How many fluids there are lines for: as many as the config lets a tank hold. */
     public static final int MOST_FLUIDS = 8;
 
-    private static final int DATA_CAPACITY_LO = MULTIBLOCK_DATA_SIZE;
-    private static final int DATA_CAPACITY_HI = MULTIBLOCK_DATA_SIZE + 1;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 2;
+    /** A long, four slots. */
+    public static final int DATA_CAPACITY = MULTIBLOCK_DATA_SIZE;
+    /** Blocks inside. */
+    public static final int DATA_INSIDE = MULTIBLOCK_DATA_SIZE + 4;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 5;
 
     /** A container on the cursor, on the gauge. */
     public static final int BUTTON_GAUGE = SUBCLASS_BUTTON_START;
     /** The same on a line, the first from here: that fluid. */
     public static final int BUTTON_FLUID = SUBCLASS_BUTTON_START + 1;
 
-    public static final MachineLayout.Box GAUGE_FILL = new MachineLayout.Box("tank gauge", 10, 25, 30, 106);
+    public static final MachineLayout.Box GAUGE_FILL = new MachineLayout.Box("tank gauge", 10, 25, 30, 102);
     private static final int LIST_X = 45;
     private static final int LIST_Y = 24;
     /** The height of a line: what is clicked is no lower than twelve. */
     private static final int ROW = 12;
     private static final int LIST_WIDTH = 123;
-    private static final MachineLayout.Box TOTAL = new MachineLayout.Box("tank total", LIST_X, 123, LIST_WIDTH, MachineLayout.LINE_HEIGHT);
+    private static final MachineLayout.Box TOTAL = new MachineLayout.Box("tank total", LIST_X, 120, LIST_WIDTH, MachineLayout.LINE_HEIGHT);
+    private static final MachineLayout.Box TOGETHER = new MachineLayout.Box("tank together", MachineLayout.TEXT_X, 130, 158, MachineLayout.LINE_HEIGHT);
     private static final int MB_PER_BUCKET = 1000;
 
     /** The heaviest first, as the tank has them: on the server what the player was last told. */
-    private List<FluidStack> fluids = List.of();
+    private List<FluidLayer> fluids = List.of();
 
     /** Server side: reads live values straight off the tank. */
     public StratumTankMenu(int containerId, Inventory playerInventory, StratumTankBlockEntity machine) {
@@ -80,20 +85,20 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     // ------------------------------------------------------------------ what is in it
 
     /** Millibuckets the whole tank holds. */
-    public int capacity() {
-        return wide(DATA_CAPACITY_LO);
+    public long capacity() {
+        return huge(DATA_CAPACITY);
     }
 
     /** The heaviest first. */
-    public List<FluidStack> fluids() {
+    public List<FluidLayer> fluids() {
         return fluids;
     }
 
     public long stored() {
-        return fluids.stream().mapToLong(FluidStack::getAmount).sum();
+        return FluidLayer.sum(fluids);
     }
 
-    public void setFluids(List<FluidStack> held) {
+    public void setFluids(List<FluidLayer> held) {
         fluids = List.copyOf(held);
     }
 
@@ -104,7 +109,7 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
 
     @Override
     protected void send(ServerPlayer player) {
-        setFluids(machine.tank().fluids().stream().map(FluidStack::copy).toList());
+        setFluids(machine.tank().layers());
         PacketDistributor.sendToPlayer(player, new TankFluidsPayload(containerId, fluids));
     }
 
@@ -116,8 +121,8 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     }
 
     /** The fluid of a line: the lightest on top. */
-    public FluidStack fluidAt(int row) {
-        return row >= 0 && row < rows() ? fluids.get(rows() - 1 - row) : FluidStack.EMPTY;
+    public FluidLayer fluidAt(int row) {
+        return row >= 0 && row < rows() ? fluids.get(rows() - 1 - row) : FluidLayer.EMPTY;
     }
 
     /** A whole line of the list: what is clicked. */
@@ -144,30 +149,38 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
     public List<Line> storeLines() {
         List<Line> lines = new ArrayList<>();
         for (int row = 0; row < rows(); row++) {
-            FluidStack fluid = fluidAt(row);
+            FluidLayer fluid = fluidAt(row);
             int y = LIST_Y + row * ROW + 2;
             lines.add(PadWindowText.named(new MachineLayout.Box("fluid name " + row, LIST_X + 14, y, 69, MachineLayout.LINE_HEIGHT), Tone.TEXT,
-                    fluid.getHoverName().getString(), name -> name));
+                    fluid.name().getString(), name -> name));
             lines.add(PadWindowText.aligned(new MachineLayout.Box("fluid amount " + row, LIST_X + 84, y, 38, MachineLayout.LINE_HEIGHT), Align.RIGHT, 0, Tone.TEXT,
-                    amount(fluid.getAmount()), Component.literal(PadWindowText.buckets(fluid.getAmount()))));
+                    amount(fluid.amount()), Component.literal(PadWindowText.buckets(fluid.amount()))));
         }
+        long stored = stored() / MB_PER_BUCKET;
+        long capacity = capacity() / MB_PER_BUCKET;
         lines.add(PadWindowText.line(TOTAL, Tone.MUTED,
-                Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.grouped(stored() / MB_PER_BUCKET),
-                        Numbers.grouped(capacity() / MB_PER_BUCKET)),
-                Component.literal(PadWindowText.buckets(stored()) + " / " + PadWindowText.buckets(capacity()))));
+                Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.grouped(stored), Numbers.grouped(capacity)),
+                Component.translatable("gui.actualgenerators.stratum_tank.total", Numbers.scaled(stored), Numbers.scaled(capacity))));
+        int inside = data.get(DATA_INSIDE);
+        double together = StratumTankBlockEntity.together(inside);
+        if (together > 1) {
+            lines.add(PadWindowText.line(TOGETHER, Tone.TEXT, Component.translatable(
+                    Counted.key("gui.actualgenerators.stratum_tank.together", inside), Numbers.grouped(inside), factor(together))));
+        }
         return lines;
     }
 
     /** Whole buckets with their digits grouped, and what is less than a hundred of them to the decimal. */
-    private static Component amount(int millibuckets) {
+    private static Component amount(long millibuckets) {
         return Component.literal(millibuckets < 100 * MB_PER_BUCKET ? PadWindowText.buckets(millibuckets)
                 : Numbers.grouped(millibuckets / MB_PER_BUCKET) + "B");
     }
 
     @Override
     protected Component wouldHold(int size) {
+        long buckets = StratumTankBlockEntity.capacityOf(inside(size)) / MB_PER_BUCKET;
         return Component.translatable("gui.actualgenerators.stratum_tank.would_hold",
-                Numbers.grouped(StratumTankBlockEntity.capacityOf(inside(size)) / MB_PER_BUCKET));
+                buckets < 1_000_000 ? Numbers.grouped(buckets) : Numbers.scaled(buckets));
     }
 
     // ------------------------------------------------------------------ clicks
@@ -179,9 +192,9 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
             return formed() && moveFluidThroughCursor(player, machine.tank(), machine.tank());
         }
         if (id >= BUTTON_FLUID && id < BUTTON_FLUID + MOST_FLUIDS) {
-            FluidStack fluid = fluidAt(id - BUTTON_FLUID);
+            FluidLayer fluid = fluidAt(id - BUTTON_FLUID);
             sendSoon();
-            return formed() && !fluid.isEmpty() && moveFluidThroughCursor(player, machine.tank().only(fluid), machine.tank());
+            return formed() && !fluid.isEmpty() && moveFluidThroughCursor(player, machine.tank().only(fluid.fluid()), machine.tank());
         }
         return super.clickMenuButton(player, id);
     }
@@ -194,11 +207,8 @@ public class StratumTankMenu extends StoreMenu<StratumTankBlockEntity> {
 
         @Override
         protected int own(int index) {
-            return switch (index) {
-                case DATA_CAPACITY_LO -> low(machine.tankCapacity());
-                case DATA_CAPACITY_HI -> high(machine.tankCapacity());
-                default -> 0;
-            };
+            return index < DATA_INSIDE ? pieceOf(machine.tankCapacity(), DATA_CAPACITY, index)
+                    : machine.isFormed() ? machine.interiorVolume() : 0;
         }
     }
 }

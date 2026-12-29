@@ -121,8 +121,8 @@ public final class ShowroomWarehouse extends ShowroomFactory.Hall {
         return 0;
     }
 
-    int stored(Fluid fluid) {
-        return tank(helper()).tank().tank().fluids().stream().filter(held -> held.is(fluid)).mapToInt(FluidStack::getAmount).sum();
+    long stored(Fluid fluid) {
+        return tank(helper()).tank().tank().amountOf(new FluidStack(fluid, 1));
     }
 
     @Override
