@@ -46,6 +46,9 @@ inventory is full. Is there none left for a pad, it keeps the tier it has, and t
 with a pad whose chunk was not loaded: nobody was there to give it one. Change the tier in any pad of the label
 with enough of them in your inventory and all of them follow.
 
+After any of this, and after a Config Card, an import or a build, a text over the hotbar says what was
+taken out of your inventory and what came back into it.
+
 **To delete a label**, open the list and click the red cross beside it, then click it again. It comes off every
 pad that wears it, and they keep their settings, filters and tiers. A pad whose chunk is not loaded loses it
 when it loads. Anybody who may use the network can delete its labels.

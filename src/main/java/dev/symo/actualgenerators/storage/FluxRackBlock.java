@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockCasingBlock;
+import dev.symo.actualgenerators.menu.WindowAnswer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponentType;
@@ -19,12 +20,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Four cells for Flux Crystals, what a Flux Vault is filled with. A crystal in the hand goes into
  * the cell that was clicked, into a free one when that is taken, and takes the clicked one's place
- * when all four are; an empty hand takes the clicked cell's crystal out.
+ * when all four are; an empty hand takes the clicked cell's crystal out. In a standing vault a crystal
+ * its charge needs stays, and the player is told.
  */
 public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock, KeepsContents {
     public static final String SURFACE = "flux_rack";
@@ -55,6 +56,9 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock,
         if (!(stack.getItem() instanceof FluxCrystalItem) || !(level.getBlockEntity(pos) instanceof FluxRackBlockEntity rack)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         }
+        if (!level.isClientSide && !rack.hasRoom() && staysFor(level, pos, player, rack.crystal(cellAt(hit)), stack)) {
+            return ItemInteractionResult.CONSUME;
+        }
         if (!level.isClientSide) {
             ItemStack old = rack.put(cellAt(hit), stack.copyWithCount(1));
             stack.consume(1, player);
@@ -72,11 +76,24 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock,
                 || rack.crystal(cellAt(hit)).isEmpty()) {
             return InteractionResult.PASS;
         }
+        if (!level.isClientSide && staysFor(level, pos, player, rack.crystal(cellAt(hit)), ItemStack.EMPTY)) {
+            return InteractionResult.CONSUME;
+        }
         if (!level.isClientSide) {
             player.getInventory().placeItemBackInInventory(rack.take(cellAt(hit)));
             level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_HIT, SoundSource.BLOCKS, 1.0F, 1.0F);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** Whether the vault round the rack still needs the crystal {@code out}, with {@code in} or nothing in its place; says so. */
+    private static boolean staysFor(Level level, BlockPos pos, Player player, ItemStack out, ItemStack in) {
+        FluxVaultBlockEntity vault = FluxVaultBlockEntity.around(level, pos);
+        if (vault == null || vault.hasRoomWithout(out, in)) {
+            return false;
+        }
+        WindowAnswer.tell(player, WindowAnswer.CHARGE_NEEDS_THEM);
+        return true;
     }
 
     /**
@@ -98,9 +115,5 @@ public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock,
             default -> 1 - at.y;
         };
         return (across < 0.5 ? 0 : 1) + (down < 0.5 ? 0 : 2);
-    }
-
-    static @Nullable FluxRackBlockEntity at(Level level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof FluxRackBlockEntity rack ? rack : null;
     }
 }

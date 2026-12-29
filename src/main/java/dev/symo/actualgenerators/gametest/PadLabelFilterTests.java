@@ -531,7 +531,7 @@ public final class PadLabelFilterTests {
      * cobblestone only, the second was given a copy on a blank Filter out of the player's
      * inventory, and the third went without, there being no second blank.
      */
-    private static void theLabelWithOnePadLacking(GameTestHelper helper, ServerPlayer player) {
+    static void theLabelWithOnePadLacking(GameTestHelper helper, ServerPlayer player) {
         theLabelOnTwoPads(helper, player);
         barrel(helper, FAR);
         manager(helper).join(face(helper, FAR_PAD), face(helper, SOURCE_PAD).networkId());
@@ -580,7 +580,7 @@ public final class PadLabelFilterTests {
     }
 
     /** The first two pads of the row on a network and the label, both holding its filter. */
-    private static void theLabelOnTwoPads(GameTestHelper helper, ServerPlayer player) {
+    static void theLabelOnTwoPads(GameTestHelper helper, ServerPlayer player) {
         barrel(helper, SOURCE);
         barrel(helper, NEAR);
         linkAll(helper, SOURCE_PAD, NEAR_PAD);
@@ -592,7 +592,7 @@ public final class PadLabelFilterTests {
     }
 
     /** A Config Card holding the settings of the pad at {@code pad} in the player's hand, the player standing at the row. */
-    private static void holdACardOf(GameTestHelper helper, ServerPlayer player, BlockPos pad) {
+    static void holdACardOf(GameTestHelper helper, ServerPlayer player, BlockPos pad) {
         ItemStack card = ModItems.CONFIG_CARD.toStack();
         card.set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, pad)));
         player.setItemInHand(InteractionHand.MAIN_HAND, card);
@@ -608,7 +608,7 @@ public final class PadLabelFilterTests {
     }
 
     /** A filter dropped into the pad's item slot of the first channel, by hand through its window. */
-    private static void putIn(GameTestHelper helper, ServerPlayer player, BlockPos pad, ItemStack filter) {
+    static void putIn(GameTestHelper helper, ServerPlayer player, BlockPos pad, ItemStack filter) {
         LogicPadMenu menu = window(helper, player, pad);
         menu.setCarried(filter);
         menu.clicked(SLOT, 0, ClickType.PICKUP, player);
@@ -617,7 +617,7 @@ public final class PadLabelFilterTests {
         }
     }
 
-    private static ItemStack cobblestoneFilter() {
+    static ItemStack cobblestoneFilter() {
         ItemStack filter = ModItems.FILTER.toStack();
         FilterItem.setContents(filter, cobblestoneOnly());
         return filter;
@@ -652,7 +652,7 @@ public final class PadLabelFilterTests {
         return FilterItem.contents(face(helper, pad).filter(ITEMS, TransferKind.ITEM));
     }
 
-    private static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
+    static LogicPadMenu window(GameTestHelper helper, ServerPlayer player, BlockPos pos) {
         if (!(helper.getBlockEntity(pos) instanceof LogicPadBlockEntity padBlock)) {
             throw new GameTestAssertException("no logic pad at " + pos);
         }

@@ -27,6 +27,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
@@ -127,7 +128,7 @@ public final class ConnectedTextureTests {
 
     /**
      * No block of a standing multiblock is drawn as a cube of its own: each of ours wears the
-     * connected look; where two of a kind lie side by side with their tops or their undersides
+     * connected look, or is no cube at all (the Drill Pipe, which {@link DrillPipeTests} holds to its shape); where two of a kind lie side by side with their tops or their undersides
      * open, those run on into each other as their sides do, or are a picture laid by the piece
      * (the tap's rings, the beam); and a controller wears, all round its front, the plate of the
      * wall it is let into, whichever way it faces.
@@ -138,6 +139,7 @@ public final class ConnectedTextureTests {
         Set<String> wrong = new TreeSet<>();
         int ends = 0;
         int controllers = 0;
+        int shaped = 0;
         for (MultiblockPlan plan : MultiblockPlan.all()) {
             for (MultiblockPlan size : looked(plan)) {
                 Map<BlockPos, BlockState> laid = Laid.of(size).blocks();
@@ -149,6 +151,10 @@ public final class ConnectedTextureTests {
                     }
                     String what = id(plan.block()) + ": " + id(block);
                     JsonObject model = looks.of(state);
+                    if (model.has("elements") && !Block.isShapeFullBlock(state.getShape(EmptyBlockGetter.INSTANCE, spot.getKey()))) {
+                        shaped++;
+                        continue;
+                    }
                     if (!state.hasProperty(MultiblockCasingBlock.FORMED) || !model.has("loader")
                             || !CONNECTED.equals(model.get("loader").getAsString())) {
                         wrong.add(what + " is drawn as a cube of its own");
@@ -168,7 +174,8 @@ public final class ConnectedTextureTests {
                 }
             }
         }
-        helper.assertTrue(ends > 1000 && controllers >= 2 * 10, "blocks with an open end beside their like: " + ends + ", controllers: " + controllers);
+        helper.assertTrue(ends > 1000 && controllers >= 2 * 10 && shaped > 10 && shaped < 100,
+                "blocks with an open end beside their like: " + ends + ", controllers: " + controllers + ", blocks that are no cube: " + shaped);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " looks are not joined: " + String.join("; ", wrong));
         helper.succeed();
     }

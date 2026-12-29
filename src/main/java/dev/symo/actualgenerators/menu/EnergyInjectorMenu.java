@@ -63,6 +63,9 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
     public static final int BUTTON_NETWORK_PICK = 300;
     public static final int BUTTON_NETWORK_LEAVE = 301;
 
+    /** What {@link #DATA_LINKED} says of an injector on a network that is not the viewer's to move. */
+    private static final int LINKED_AND_FIXED = 2;
+
     // The client's side: the seconds since the window was opened, in a ring.
     private final long[] flowIn = new long[FLOW_SECONDS];
     private final long[] flowOut = new long[FLOW_SECONDS];
@@ -70,7 +73,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
 
     /** Server side: reads live values straight off the injector. */
     public EnergyInjectorMenu(int containerId, Inventory playerInventory, EnergyInjectorBlockEntity machine) {
-        this(containerId, playerInventory, machine, new MachineData(machine));
+        this(containerId, playerInventory, machine, new MachineData(machine, playerInventory.player));
     }
 
     /** Client side: values arrive through the container data sync. */
@@ -121,6 +124,11 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
 
     public boolean isLinked() {
         return data.get(DATA_LINKED) != 0;
+    }
+
+    /** Whether it is on a network the viewer may take it off: not a visitor, who did not place it. */
+    public boolean canLeave() {
+        return isLinked() && data.get(DATA_LINKED) != LINKED_AND_FIXED;
     }
 
     /** Pads on the network this injector is paying for. */
@@ -250,7 +258,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
         }
         if (id == BUTTON_NETWORK_LEAVE) {
             if (machine.getLevel() instanceof ServerLevel level) {
-                new LinkedPlace(machine.getBlockPos(), null).leave(level);
+                new LinkedPlace(machine.getBlockPos(), null).leave(level, player);
             }
             return true;
         }
@@ -266,8 +274,15 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
     private static class MachineData extends MachineMenu.MachineData<EnergyInjectorBlockEntity> {
         private @Nullable Ledger ledger;
 
-        MachineData(EnergyInjectorBlockEntity machine) {
+        private final Player viewer;
+
+        MachineData(EnergyInjectorBlockEntity machine, Player viewer) {
             super(machine, DATA_SIZE);
+            this.viewer = viewer;
+        }
+
+        private boolean mayMove() {
+            return !(machine.getLevel() instanceof ServerLevel level) || LinkNetworkManager.get(level.getServer()).mayMove(machine, viewer);
         }
 
         void look() {
@@ -282,7 +297,7 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
         @Override
         protected int extra(int index) {
             return switch (index) {
-                case DATA_LINKED -> machine.isLinked() ? 1 : 0;
+                case DATA_LINKED -> !machine.isLinked() ? 0 : mayMove() ? 1 : LINKED_AND_FIXED;
                 case DATA_PADS -> machine.servedPads();
                 case DATA_REACH_UPGRADES -> reach().upgrades();
                 case DATA_REACH_UNBOUND -> reach().unbound() ? 1 : 0;
@@ -342,13 +357,14 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
         return List.of(Component.literal(machine.networkName()),
                 Component.translatable(Counted.key("gui.actualgenerators.injector.serving", servedPads()), TextWidth.number(servedPads())),
                 Component.translatable("gui.actualgenerators.injector.usage", perTick(paidOverTheLastSecond())),
-                Component.translatable("gui.actualgenerators.link.network.hint").withStyle(ChatFormatting.GRAY));
+                (canLeave() ? Component.translatable("gui.actualgenerators.link.network.hint") : WindowAnswer.NOT_YOURS.whole())
+                        .withStyle(ChatFormatting.GRAY));
     }
 
     /** A right click on the network button: the injector off its network. */
     @Override
     public boolean asksTwice(int button) {
-        return button == BUTTON_NETWORK_LEAVE && isLinked();
+        return button == BUTTON_NETWORK_LEAVE && canLeave();
     }
 
     @Override

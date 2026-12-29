@@ -158,7 +158,8 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
             progress = 0;
             return stop(input.isEmpty() ? Halt.NO_INPUT : Halt.NO_RECIPE);
         }
-        if (!canAccept(stripped(input))) {
+        ItemStack result = stripped(input).copyWithCount(1);
+        if (!canAccept(result) && wouldTake(result) < 1) {
             return stop(Halt.NO_ROOM);
         }
         processing = inputs.extractItem(0, 1, false);
@@ -166,16 +167,17 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
         return !processing.isEmpty();
     }
 
-    /** Hands the stripped item to the output slot. False while that slot has no room for it. */
+    /** Hands the stripped item on: past the faces, then into the output slot. False while neither takes it. */
     private boolean deliver() {
-        ItemStack result = stripped(processing);
-        if (!outputs.insertItem(0, result, true).isEmpty()) {
+        ItemStack burnt = processing;
+        processing = ItemStack.EMPTY;
+        int left = outputs.insertItem(0, handOn(stripped(burnt)), false).getCount();
+        processing = burnt.copyWithCount(left);
+        setChanged();
+        if (left > 0) {
             return stop(Halt.NO_ROOM);
         }
-        outputs.insertItem(0, result, false);
-        processing = ItemStack.EMPTY;
         progress = 0;
-        setChanged();
         return true;
     }
 

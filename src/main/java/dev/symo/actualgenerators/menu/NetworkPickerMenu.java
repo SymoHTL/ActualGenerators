@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.LinkingToolItem;
+import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
@@ -303,6 +304,8 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
     private Snapshot snapshot;
     private final WindowAnswer.Shown answers = new WindowAnswer.Shown();
     private final DataSlot answer;
+    /** 1 while the injector this is about is not the viewer's to move. */
+    private final DataSlot fixed;
     /** Counts the snapshots this window has been given, so the screen can tell a new one. */
     private int version;
 
@@ -317,6 +320,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         this.place = place;
         this.snapshot = snapshot;
         this.answer = addDataSlot(answers.slot(playerInventory.player));
+        this.fixed = addDataSlot(fixed(playerInventory.player));
     }
 
     /** Client side: the snapshot arrives in the opening packet. */
@@ -434,9 +438,26 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         return -1;
     }
 
-    /** Whether there is a network to leave: the Leave button is there only then. */
+    /** Whether there is a network to leave and the viewer may take it off: the Leave button is there only then. */
     public boolean canLeave() {
-        return current() != null;
+        return current() != null && fixed.get() == 0;
+    }
+
+    private DataSlot fixed(Player viewer) {
+        return new DataSlot() {
+            private int told;
+
+            @Override
+            public int get() {
+                EnergyInjectorBlockEntity injector = viewer.level() instanceof ServerLevel level ? place.injector(level) : null;
+                return injector == null ? told : LinkNetworkManager.get(viewer.getServer()).mayMove(injector, viewer) ? 0 : 1;
+            }
+
+            @Override
+            public void set(int value) {
+                told = value;
+            }
+        };
     }
 
     /** What the server answered a moment ago, shown for a while where the title is. */
@@ -516,7 +537,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             if (!canLeave()) {
                 return false;
             }
-            place.leave(level);
+            place.leave(level, player);
             finish(player);
             return true;
         }
@@ -583,7 +604,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         if (index >= 0) {
             UUID chosen = choices.get(index).id();
             // The list is a snapshot; the network is asked again now, in case it closed meanwhile.
-            if (!manager.canAccess(chosen, player)) {
+            if (!manager.canAccess(chosen, player) || place.refuses(level, player)) {
                 return false;
             }
             place.join(level, chosen, player);
@@ -606,6 +627,9 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             return;
         }
         if (player.level() instanceof ServerLevel level) {
+            if (place.refuses(level, player)) {
+                return;
+            }
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
             if (manager.hasTooManyEmpty(player)) {
                 WindowAnswer.tell(player, WindowAnswer.TOO_MANY_EMPTY);

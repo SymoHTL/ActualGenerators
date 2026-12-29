@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.CrushingRecipe;
 import dev.symo.actualgenerators.recipe.FilterCopyRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
+import dev.symo.actualgenerators.recipe.OreMapRecipe;
 import dev.symo.actualgenerators.recipe.RackCrystalsRecipe;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -59,6 +60,10 @@ public final class ModRecipes {
     /** A Flux Rack and crystals in a crafting grid (recipe/RackCrystalsRecipe). */
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<RackCrystalsRecipe>> RACK_CRYSTALS =
             RECIPE_SERIALIZERS.register("rack_crystals", () -> new SimpleCraftingRecipeSerializer<>(RackCrystalsRecipe::new));
+
+    /** An Ore Map out of an empty map and any ore the drilling recipes know (recipe/OreMapRecipe). */
+    public static final DeferredHolder<RecipeSerializer<?>, OreMapRecipe.Serializer> ORE_MAP =
+            RECIPE_SERIALIZERS.register("ore_map", OreMapRecipe.Serializer::new);
 
     /** A hatch crafted into another hatch, keeping what it carried (recipe/HatchRecipe). */
     public static final DeferredHolder<RecipeSerializer<?>, HatchRecipe.ShapedSerializer> HATCH_SHAPED =

@@ -112,6 +112,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue RIG_ENERGY_TIER;
     public static final ModConfigSpec.IntValue RIG_TICKS_PER_BLOCK;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> RIG_ORE_SHARES;
+    public static final ModConfigSpec.DoubleValue RIG_ORE_MAP_BONUS;
     public static final ModConfigSpec.LongValue COLLIDER_CAPACITY;
     public static final ModConfigSpec.IntValue COLLIDER_ENERGY_TIER;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> COLLIDER_BEAM_TOPS;
@@ -284,6 +285,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_FOCUS_DAMAGE;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_COSTS;
     public static final ModConfigSpec.IntValue GEAR_STUN_TICKS;
+    public static final ModConfigSpec.IntValue GEAR_UPLINK_LEAVES;
     public static final ModConfigSpec.IntValue GEAR_NEIGHBOUR_HARDNESS;
     public static final ModConfigSpec.IntValue GEAR_VEIN_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_TUNING_BLOCKS;
@@ -735,6 +737,11 @@ public final class ServerConfig {
                 "often, is the drilling recipes' to say, which a data pack can change.");
         RIG_ORE_SHARES = BUILDER.<Number>defineList("oreShares",
                 dev.symo.actualgenerators.processing.ChunkOres.shippedShares(), entry -> entry instanceof Number number && number.intValue() > 0);
+
+        BUILDER.comment(
+                "What one Ore Map in a rig adds to its ore's share, as a multiple of that share: 1 doubles",
+                "it, a second map of the same ore adds as much again, 0 and maps do nothing.");
+        RIG_ORE_MAP_BONUS = BUILDER.defineInRange("oreMapBonus", 1.0, 0.0, 100.0);
 
         BUILDER.pop();
 
@@ -1249,7 +1256,8 @@ public final class ServerConfig {
 
         BUILDER.comment(
                 "Ticks between passes. It moves a whole interval's worth each time, so this is",
-                "how choppy the charging looks, not how fast it is. Raise it on a busy server.");
+                "how choppy the charging looks, not how fast it is. Raise it on a busy server.",
+                "The Uplink module of the tools goes by it too.");
         FLUX_COUPLER_INTERVAL = BUILDER.defineInRange("intervalTicks", 20, 1, 1200);
 
         BUILDER.pop();
@@ -1423,7 +1431,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("damperEnergy", 1_000, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "Walking speed the Servo adds at the top of its slider: 1.0 is twice as fast.");
+                "Speed the Servo adds to a walk or a sprint at the top of its slider for it: 1.0 is twice as fast.");
         GEAR_SERVO_SPEEDS = BUILDER.<Number>defineList("servoSpeeds",
                 List.of(0.6, 0.7, 0.8, 0.9, 1.0), entry -> entry instanceof Number);
 
@@ -1500,6 +1508,12 @@ public final class ServerConfig {
         BUILDER.comment(
                 "Ticks the Stun module holds what the caster hits. Bosses and players are slowed for as long.");
         GEAR_STUN_TICKS = BUILDER.defineInRange("stunTicks", 40, 1, 1200);
+
+        BUILDER.comment(
+                "Per cent of its buffer an Energy Injector keeps for the pads of its network when an Uplink module",
+                "charges a tool out of it. At 100 it gives a tool nothing. How fast one charges is the transferRate",
+                "of the crystal in the tool, how often flux_coupler.intervalTicks.");
+        GEAR_UPLINK_LEAVES = BUILDER.defineInRange("uplinkLeaves", 10, 0, 100);
 
         BUILDER.comment(
                 "What a swing, a tree or a shot costs whose drops the Magnet brings, in millionths of the most the crystal holds.");

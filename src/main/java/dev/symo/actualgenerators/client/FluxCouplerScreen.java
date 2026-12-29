@@ -5,11 +5,13 @@ import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -42,6 +44,8 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
     private static final int ARROW_HEIGHT = FluxCouplerMenu.DRAIN_ARROW.height();
 
     private final ItemStack picture;
+    private final Glide charge = Glide.ofLevel();
+    private final Glide drained = Glide.ofWork();
 
     public FluxCouplerScreen(FluxCouplerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -69,7 +73,7 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
                     Chrome.slotFrame(graphics, leftPos + slot.x, topPos + slot.y);
                 }
             }
-            Chrome.charge(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL, menu.chargeHeld(), menu.chargeCapacity(), menu.isActive() && menu.chargeHeld() > 0);
+            Chrome.charge(graphics, leftPos, topPos, MachineLayout.ENERGY_FILL, charge, menu.chargeHeld(), menu.chargeCapacity(), menu.isActive() && menu.chargeHeld() > 0);
             renderArrows(graphics);
             Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, menu.isActive() ? WindowColours.ON : WindowColours.OFF,
                     FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
@@ -95,7 +99,7 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
      * only moves on.
      */
     private void renderArrows(GuiGraphics graphics) {
-        Chrome.progress(graphics, leftPos, topPos, FluxCouplerMenu.DRAIN_ARROW, menu.progress(), menu.isActive() && menu.progress() > 0);
+        Chrome.progress(graphics, leftPos, topPos, FluxCouplerMenu.DRAIN_ARROW, drained.at(menu.progress(), Util.getMillis()), menu.isActive() && menu.progress() > 0);
         Chrome.way(graphics, leftPos, topPos, FluxCouplerMenu.RETIRE_ARROW);
     }
     private boolean renderCustomTooltips(GuiGraphics graphics, int mouseX, int mouseY) {

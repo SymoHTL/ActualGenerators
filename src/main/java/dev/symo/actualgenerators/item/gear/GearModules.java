@@ -1,10 +1,13 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.item.Fits;
+import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -25,6 +28,8 @@ public final class GearModules {
     private static final int TOOL_SWITCHES = 8;
     /** Past every module's switch: set while the Servo in these leggings does not step up a block. */
     private static final int NO_STEP = 1 << 16;
+    /** Set while the Servo's speed does not show in the wearer's field of view. */
+    private static final int STEADY_VIEW = 1 << 17;
 
     private GearModules() {
     }
@@ -79,7 +84,7 @@ public final class GearModules {
     public static @Nullable Component whyNotInto(ItemStack gear, GearModule module, int slot) {
         Gear kind = kind(gear);
         if (kind == null || !kind.modules().contains(module)) {
-            return Component.translatable("message.actualgenerators.gear.module.other", module.goesInto());
+            return Component.translatable("message.actualgenerators.gear.module.other", Fits.names(module.into()));
         }
         if (!kind.host().isTool()) {
             return slot == 1 + kind.modules().indexOf(module) ? null : Component.translatable("gui.actualgenerators.gear.module.slot");
@@ -128,10 +133,27 @@ public final class GearModules {
         return ModItems.fluxCrystals().get(grade).get().getDescription();
     }
 
+    /**
+     * A module that went into this one in an earlier version and does not any more goes back to its player: an Induction Module
+     * in an Arc Cutter. Asked when the thing is taken into a hand or put on, and when its window opens.
+     */
+    public static void giveBackWhatIsNoneOfIts(ServerPlayer player, ItemStack gear) {
+        Gear kind = kind(gear);
+        for (int slot = 1; kind != null && slot < GearPower.SLOT_COUNT; slot++) {
+            GearModule module = in(gear, slot);
+            if (module != null && !kind.modules().contains(module)) {
+                ItemStack out = GearPower.in(gear, slot).copy();
+                GearPower.slots(gear).setStackInSlot(slot, ItemStack.EMPTY);
+                set(gear, setting(gear) & ~bit(kind, module));
+                InventoryNews.ofThePress(player).giveBack(out);
+            }
+        }
+    }
+
     // ---- its switches
 
     private static int bit(Gear kind, GearModule module) {
-        return 1 << kind.modules().indexOf(module) + (kind.host().isTool() ? TOOL_SWITCHES : 0);
+        return 1 << module.placeOfSwitch(kind.host()) + (kind.host().isTool() ? TOOL_SWITCHES : 0);
     }
 
     static int setting(ItemStack gear) {
@@ -166,6 +188,18 @@ public final class GearModules {
 
     public static void flipStep(ItemStack leggings) {
         set(leggings, setting(leggings) ^ NO_STEP);
+    }
+
+    /**
+     * Whether the speed of the Servo in these leggings widens the field of view, as any other speed does: a switch of
+     * its own.
+     */
+    public static boolean widensTheView(ItemStack leggings) {
+        return (setting(leggings) & STEADY_VIEW) == 0;
+    }
+
+    public static void flipView(ItemStack leggings) {
+        set(leggings, setting(leggings) ^ STEADY_VIEW);
     }
 
     /** A line for each module in it: at work, switched off, or what it rests for. */

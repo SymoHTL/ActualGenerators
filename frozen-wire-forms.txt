@@ -2,15 +2,17 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 10
+protocol 11
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
+enum item.gear.Gait WALK, SPRINT
 enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, JUMP, STUN
-enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN
+enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN, UPLINK
 enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTER, CASTER
 enum item.gear.Replanting$Tree FALLING, FELLED, STOPPED
 enum item.gear.SuitLook BULWARK, VECTOR, STORMCALLER
 enum item.gear.TuningDrillItem$Mode SINGLE, FACE, VEIN
+enum item.gear.Uplink$State NOTHING, CHARGING, FULL, OUT_OF_RANGE, LOW
 enum logistics.Distribution NEAREST_FIRST, ROUND_ROBIN, RANDOM, EVEN_SPLIT
 enum logistics.FilterContents$Kind EXACT, TAG, MOD, DAMAGED, ENCHANTED, NAME
 enum logistics.FilterTerms$Enchanted ANY, YES, NO
@@ -51,8 +53,10 @@ enum menu.PadWindowText$Align LEFT, CENTRE, RIGHT
 enum menu.PadWindowText$Tone TEXT, MUTED, LIGHT, SOFT, BAD, ALERT, NAME, FADED, QUIET, DIM, HINT, NA, ON, WARN, INK, PLAIN, ACCENT, GOOD
 enum menu.StatisticsMenu$Page ITEMS, FLUIDS, ENERGY, CHEMICALS, PADS, STORED
 enum menu.WhatFits NUMBER, PRIORITY, TICKS, PERCENT, SLOTS, MOD, TAG, NAME
-enum menu.WindowAnswer NONE, EXPORTED, IMPORTED, IMPORT_BAD, TOO_BIG, LOCKED, LABELS_FULL, FILTER_BUSY, TOO_MANY_EMPTY, CLAIMED, LABEL_GONE
+enum menu.WindowAnswer NONE, EXPORTED, IMPORTED, IMPORT_BAD, TOO_BIG, LOCKED, LABELS_FULL, FILTER_BUSY, TOO_MANY_EMPTY, CLAIMED, LABEL_GONE, CHARGE_NEEDS_THEM, NOT_YOURS
+enum processing.BeamNews$What NOTHING, INSERTION, COLLISION
 enum processing.ChemicalPlantBlockEntity$Note NONE, SHAKEN, DRILLING_DOWN, SHARED, BEAM_TOO_SLOW
+enum processing.DrillingRigBlockEntity$MapState NONE, FOUND, NOT_BELOW, OFF
 enum processing.PlantShape$Part CASING, GLASS, FRAME, PIPE, MAGNET, TUBE, DETECTOR, INSIDE
 enum recipe.Calculator$Act TAB, SIZE, COIL, UPGRADE, CHOICE, RATE
 enum recipe.Calculator$Tab BLOCKS, OUTPUT
@@ -94,13 +98,18 @@ record menu.StatisticsMenu$Row id: int, place: int, pick: int, why: int, columns
 record menu.StatisticsMenu$Told page: menu.StatisticsMenu$Page, range: stats.Range, scroll: int, scrolls: int, second: int, standing: int, rows: java.util.List<menu.StatisticsMenu$Row>, names: java.util.List<menu.StatisticsMenu$Name>
 record network.AfarPadPayload containerId: int, pad: net.minecraft.nbt.CompoundTag
 record network.ApplyPadConfigPayload pos: net.minecraft.core.BlockPos, face: net.minecraft.core.Direction, flood: boolean
-record network.ArcPayload arcs: java.util.List<java.util.List<org.joml.Vector3f>>
+record network.ArcPayload arcs: java.util.List<java.util.List<org.joml.Vector3f>>, barrel: java.util.Optional<network.ArcPayload$Barrel>
+record network.ArcPayload$Barrel shooter: int, left: boolean
+record network.BeamPayload controller: net.minecraft.core.BlockPos, news: processing.BeamNews
 record network.ChannelNamesPayload containerId: int, names: java.util.List<java.lang.String>
 record network.ClipboardPayload text: java.lang.String
 record network.CreateNetworkPayload containerId: int, name: java.lang.String
 record network.DeletePadLabelPayload containerId: int, label: java.lang.String
 record network.DepotListPayload containerId: int, rows: java.util.List<menu.DepotMenu$Row>
 record network.ImportPadConfigPayload containerId: int, text: java.lang.String
+record network.InventoryNewsPayload taken: network.InventoryNewsPayload$Told, back: network.InventoryNewsPayload$Told, fell: int
+record network.InventoryNewsPayload$Kind item: net.minecraft.world.item.Item, name: java.lang.String, count: int
+record network.InventoryNewsPayload$Told kinds: java.util.List<network.InventoryNewsPayload$Kind>, more: int
 record network.InviteMemberPayload containerId: int, name: java.lang.String
 record network.OpenGearPayload
 record network.OverviewLivePayload containerId: int, live: menu.NetworkOverviewMenu$Live
@@ -116,5 +125,6 @@ record network.StatisticsPayload containerId: int, told: menu.StatisticsMenu$Tol
 record network.TankFluidsPayload containerId: int, fluids: java.util.List<net.neoforged.neoforge.fluids.FluidStack>
 record network.WindowBackPayload containerId: int
 record network.WindowLeadsBackPayload containerId: int
+record processing.BeamNews now: float, soon: float, in: int, inserted: boolean, what: processing.BeamNews$What
 record recipe.ChemicalRecipe$Vein weight: int, dimensions: java.util.List<net.minecraft.resources.ResourceLocation>
 record storage.CrateContents item: net.minecraft.world.item.ItemStack, count: long, shown: net.minecraft.world.item.ItemStack, each: long

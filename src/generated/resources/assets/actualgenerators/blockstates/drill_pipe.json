@@ -1,10 +1,91 @@
 {
   "variants": {
-    "formed=false": {
+    "axis=x,collar=false,formed=false": {
+      "model": "actualgenerators:block/drill_pipe",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,collar=false,formed=true": [
+      {
+        "model": "actualgenerators:block/drill_pipe",
+        "weight": 74,
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "actualgenerators:block/drill_pipe_1",
+        "weight": 12,
+        "x": 90,
+        "y": 90
+      },
+      {
+        "model": "actualgenerators:block/drill_pipe_2",
+        "weight": 14,
+        "x": 90,
+        "y": 90
+      }
+    ],
+    "axis=x,collar=true,formed=false": {
+      "model": "actualgenerators:block/drill_pipe_collared",
+      "x": 90,
+      "y": 90
+    },
+    "axis=x,collar=true,formed=true": {
+      "model": "actualgenerators:block/drill_pipe_collared",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,collar=false,formed=false": {
       "model": "actualgenerators:block/drill_pipe"
     },
-    "formed=true": {
-      "model": "actualgenerators:block/drill_pipe_formed"
+    "axis=y,collar=false,formed=true": [
+      {
+        "model": "actualgenerators:block/drill_pipe",
+        "weight": 74
+      },
+      {
+        "model": "actualgenerators:block/drill_pipe_1",
+        "weight": 12
+      },
+      {
+        "model": "actualgenerators:block/drill_pipe_2",
+        "weight": 14
+      }
+    ],
+    "axis=y,collar=true,formed=false": {
+      "model": "actualgenerators:block/drill_pipe_collared"
+    },
+    "axis=y,collar=true,formed=true": {
+      "model": "actualgenerators:block/drill_pipe_collared"
+    },
+    "axis=z,collar=false,formed=false": {
+      "model": "actualgenerators:block/drill_pipe",
+      "x": 90
+    },
+    "axis=z,collar=false,formed=true": [
+      {
+        "model": "actualgenerators:block/drill_pipe",
+        "weight": 74,
+        "x": 90
+      },
+      {
+        "model": "actualgenerators:block/drill_pipe_1",
+        "weight": 12,
+        "x": 90
+      },
+      {
+        "model": "actualgenerators:block/drill_pipe_2",
+        "weight": 14,
+        "x": 90
+      }
+    ],
+    "axis=z,collar=true,formed=false": {
+      "model": "actualgenerators:block/drill_pipe_collared",
+      "x": 90
+    },
+    "axis=z,collar=true,formed=true": {
+      "model": "actualgenerators:block/drill_pipe_collared",
+      "x": 90
     }
   }
 }

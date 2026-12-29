@@ -217,6 +217,9 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         boolean known = tuned.contains(holder.id());
         int batch = batchFor(holder.value(), known);
         if (batch <= 0) {
+            batch = batchPastTheSlot(holder, known);
+        }
+        if (batch <= 0) {
             boolean enough = inputs.getStackInSlot(0).getCount() >= Math.max(1, holder.value().inputCount());
             return stop(enough ? Halt.NO_ROOM : Halt.TOO_LITTLE);
         }
@@ -252,15 +255,14 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
 
         inputs.extractItem(0, recipe.inputCount() * batch, false);
         lot = 0;
-        ItemStack leftover = outputs.insertItem(0, recipe.result().copyWithCount(count), false);
-        // The batch was sized to fit; if a recipe or an upgrade ever makes that untrue, the items go
-        // on the floor rather than quietly nowhere.
-        spill(level, getBlockPos(), leftover);
+        progress = 0;
         if (!known) {
             tuned.add(holder.id());
         }
-        progress = 0;
         setChanged();
+        // Past the faces first, then into the slot. The batch was sized to fit; if a recipe, an upgrade or a neighbour that
+        // breaks its word ever makes that untrue, the items go on the floor rather than quietly nowhere.
+        spill(level, getBlockPos(), outputs.insertItem(0, handOn(recipe.result().copyWithCount(count)), false));
     }
 
     /** So many items of a batch are rolled for one by one. */
@@ -304,6 +306,23 @@ public class ResonanceCrusherBlockEntity extends InOutMachineBlockEntity impleme
         int room = Math.max(0, outputs.limitFor(0, result) - existing.getCount());
         int perItem = result.getCount() + (known ? 1 : 0);
         return Math.min(batch, room / Math.max(1, perItem));
+    }
+
+    /**
+     * The same when the slot has no room for one: as many as a neighbour the crusher hands on to would take. It holds nothing it
+     * owes, so the neighbour is asked when the operation starts and once more on the tick that ends it, before the input is spent.
+     */
+    private int batchPastTheSlot(RecipeHolder<CrushingRecipe> holder, boolean known) {
+        CrushingRecipe recipe = holder.value();
+        int batch = Math.min(maxBatch(), inputs.getStackInSlot(0).getCount() / Math.max(1, recipe.inputCount()));
+        if (batch > 0 && progress > 0 && lot > 0) {
+            batch = Math.min(batch, lot);
+            if (progress + tickOf(baseTicksFor(holder, known)) < WHOLE_OPERATION) {
+                return batch;
+            }
+        }
+        int each = Math.max(1, recipe.result().getCount() + (known ? 1 : 0));
+        return batch <= 0 ? 0 : wouldTake(recipe.result().copyWithCount(each * batch)) / each;
     }
 
     private @Nullable RecipeHolder<CrushingRecipe> recipeFor(ServerLevel level, ItemStack input) {

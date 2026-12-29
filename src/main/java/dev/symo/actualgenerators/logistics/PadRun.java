@@ -212,6 +212,7 @@ public final class PadRun {
                 tally.foreign(), tally.passed(), lacked);
         RUNS.remove(player.getUUID(), this);
         manager().settle(card.network().orElse(null));
+        supply.news().tell();
         // The window the run was started in counts it, and the line over the hotbar lies behind that window.
         if (!player.hasDisconnected() && !(player.containerMenu instanceof PadAreaMenu)) {
             player.displayClientMessage(ConfigCardItem.told(tally), true);

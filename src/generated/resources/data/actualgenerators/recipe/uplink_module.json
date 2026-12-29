@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "A": {
+      "tag": "c:gems/amethyst"
+    },
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "E": {
+      "tag": "c:ender_pearls"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "AEA",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:uplink_module"
+  }
+}

@@ -268,7 +268,7 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
                 }
                 continue;
             }
-            int batch = outputItems().roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
+            int batch = roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 // A recipe it could run, had it room, says more than one it is too cold for.
                 if (why == null || why == Halt.TOO_COLD) {

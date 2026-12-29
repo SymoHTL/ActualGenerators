@@ -119,6 +119,9 @@ public final class MultiblockPreviewRenderer {
     /** Where a hatch may go in a structure that already stands, worked out once per structure. */
     private static final Map<BlockPos, Shell> SHELLS = new HashMap<>();
 
+    /** The pictures of this frame, for what of them is seen through walls. */
+    private static List<Picture> inSight = List.of();
+
     private MultiblockPreviewRenderer() {
     }
 
@@ -152,19 +155,22 @@ public final class MultiblockPreviewRenderer {
         forget(null);
     }
 
-    @SubscribeEvent
-    public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
-            return;
-        }
+    /** Everything but what is in the way: a wall hides it, and glass and water are drawn over it ({@link WorldStages}). */
+    static void before(RenderLevelStageEvent event) {
         // Its own slice of the Shift+F3 pie, under gameRenderer > level.
         ProfilerFiller profiler = Minecraft.getInstance().getProfiler();
         profiler.push("actualgenerators_multiblock_preview");
         try {
+            inSight = List.of();
             render(event);
         } finally {
             profiler.pop();
         }
+    }
+
+    static void throughWalls(RenderLevelStageEvent event) {
+        drawMarks(inSight, event.getModelViewMatrix(), event.getCamera().getPosition(), event.getProjectionMatrix());
+        inSight = List.of();
     }
 
     private static void render(RenderLevelStageEvent event) {
@@ -250,19 +256,17 @@ public final class MultiblockPreviewRenderer {
             }
         }
         pose.popPose();
-        buffers.endBatch(RenderType.debugFilledBox());
-        buffers.endBatch(RenderType.lines());
-        buffers.endBatch();
+        // Ours alone: the game's own batches of entities are still open at this stage, and it ends them in its order.
+        buffers.endLastBatch();
 
         drawGhosts(pictures, event.getModelViewMatrix(), cam, event.getProjectionMatrix());
-        drawMarks(pictures, event.getModelViewMatrix(), cam, event.getProjectionMatrix());
+        inSight = pictures;
     }
 
     /**
      * What is in the way (red) and what a rebuild takes down (amber), over everything: baked
      * like the ghosts, one buffer per preview rebuilt when the set changes, since a shrink of the
-     * biggest array marks eight thousand blocks. The depth test off by hand round the draws,
-     * because this stage runs with it on and the shard alone changes nothing.
+     * biggest array marks eight thousand blocks.
      */
     private static void drawMarks(List<Picture> pictures, Matrix4f view, Vec3 cam, Matrix4f projection) {
         boolean any = false;
@@ -274,7 +278,6 @@ public final class MultiblockPreviewRenderer {
         }
         RenderType type = ModRenderTypes.FILLED_SEE_THROUGH;
         type.setupRenderState();
-        RenderSystem.disableDepthTest();
         ShaderInstance shader = RenderSystem.getShader();
         if (shader != null) {
             for (Picture picture : pictures) {
@@ -282,7 +285,6 @@ public final class MultiblockPreviewRenderer {
             }
         }
         VertexBuffer.unbind();
-        RenderSystem.enableDepthTest();
         type.clearRenderState();
     }
 
@@ -314,6 +316,7 @@ public final class MultiblockPreviewRenderer {
     private static void forget(@Nullable Map<BlockPos, MultiblockPreview.Size> shown) {
         if (shown == null) {
             SHELLS.clear();
+            inSight = List.of();
         }
         if (PICTURES.isEmpty()) {
             return;

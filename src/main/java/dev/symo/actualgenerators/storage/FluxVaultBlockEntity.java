@@ -24,7 +24,6 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
@@ -32,6 +31,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackLinkedSet;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -42,10 +42,6 @@ import org.jetbrains.annotations.Nullable;
  * them stand together the more each is worth: the whole doubles with every 200 crystals, which is
  * every 50 full racks, so it grows exponentially with the crystals in it.
  *
- * <p>The charge is the controller's. What a crystal held when the vault took it in goes over to
- * it, a crystal taken out comes out empty, and the charge leaves on the controller's item when
- * that is broken. A vault that has got smaller keeps what it holds and takes nothing until there
- * is room again. It loses nothing to time; the Surge Bank stays the battery that leaks.
  *
  * <p>Cost: a look at the inside, at most 343 positions, after a change to the box or to a rack,
  * beside the walk over the box that comes before it; nothing a tick.
@@ -62,7 +58,7 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
     @NotSaved("a reading of the last tick: counted again from the first FE after a load")
     private final EnergyMeter passed = new EnergyMeter();
     private long countedEnergy;
-    @NotSaved("true only while the racks hand their crystals' charge over")
+    @NotSaved("true only while charge goes between the vault and its own crystals, or is lost with them")
     private boolean takingOver;
     @NotSaved("counted with the crystals at every look at the box, and a load looks at it")
     private int racks;
@@ -111,7 +107,7 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
     // counts and not the last look at them, for two players may have the window open. Each of the three
     // is one pass over the inside, at most 343 positions, and a rack changes once however many of its
     // cells do. The charge goes the way it goes by hand: a crystal brings what it holds, and one taken
-    // out leaves with what the vault had no room for, mostly nothing.
+    // out leaves with what the vault had no room for, mostly nothing. How many may leave is asked first.
 
     /**
      * Puts crystals into the free cells, as many as there are, a rack after the other.
@@ -205,6 +201,96 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         return taken;
     }
 
+    /**
+     * How many crystals of a kind may leave, up to {@code most}: so many that those left still have room for
+     * the charge. What is in the racks at that moment counts, for the last look may be a click old.
+     */
+    public int spare(int kind, int most) {
+        int[] inside = new int[crystals.length];
+        countInto(inside);
+        return spare(inside, energy.stored(), kind, most);
+    }
+
+    /** The same for any vault: its window says so before the click. */
+    public static int spare(int[] crystals, long stored, int kind, int most) {
+        int[] left = crystals.clone();
+        int may = 0;
+        int mayNot = Math.min(most, crystals[kind]) + 1;
+        while (mayNot - may > 1) {
+            int out = (may + mayNot) / 2;
+            left[kind] = crystals[kind] - out;
+            if (capacityOf(left) >= stored) {
+                may = out;
+            } else {
+                mayNot = out;
+            }
+        }
+        // Nothing at all: a vault may hold more than its crystals have room for from the start.
+        return may;
+    }
+
+    /** Whether the charge has room once {@code out} has left a rack and {@code in}, or nothing, is in its place. */
+    boolean hasRoomWithout(ItemStack out, ItemStack in) {
+        int[] inside = new int[crystals.length];
+        countInto(inside);
+        if (FluxCrystalItem.rung(out) > 0) {
+            inside[FluxCrystalItem.rung(out) - 1]--;
+        }
+        if (FluxCrystalItem.rung(in) > 0) {
+            inside[FluxCrystalItem.rung(in) - 1]++;
+        }
+        return capacityOf(inside) >= energy.stored();
+    }
+
+    /** Counts the crystals in the racks inside, a kind at a time; says how many racks there are. */
+    private int countInto(int[] found) {
+        int standing = 0;
+        for (BlockPos pos : inside()) {
+            FluxRackBlockEntity rack = rackAt(pos);
+            if (rack == null) {
+                continue;
+            }
+            standing++;
+            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
+                int content = FluxCrystalItem.rung(rack.crystal(cell));
+                if (content > 0) {
+                    found[content - 1]++;
+                }
+            }
+        }
+        return standing;
+    }
+
+    /** The vault that stands round a rack, or null. */
+    static @Nullable FluxVaultBlockEntity around(@Nullable Level level, BlockPos rack) {
+        return level != null && standingAround(level, rack) instanceof FluxVaultBlockEntity vault ? vault : null;
+    }
+
+    /**
+     * Gives the crystals of one of its racks what they hold on their own, as far as the charge goes: the
+     * rack is being taken down. Should it stay after all, the next look has the charge back.
+     */
+    void fill(FluxRackBlockEntity rack) {
+        takingOver = true;
+        rack.fillFrom(energy);
+        takingOver = false;
+        requestRevalidation();
+    }
+
+    /** The shell is open or the controller goes: the crystals leave with what they hold on their own. */
+    @Override
+    protected void onStructureLeaving(ServerLevel level) {
+        super.onStructureLeaving(level);
+        takingOver = true;
+        for (BlockPos pos : inside()) {
+            FluxRackBlockEntity rack = energy.stored() > 0 ? rackAt(pos) : null;
+            if (rack != null) {
+                rack.fillFrom(energy);
+            }
+        }
+        takingOver = false;
+    }
+
     private @Nullable FluxRackBlockEntity rackAt(BlockPos pos) {
         return level instanceof ServerLevel server ? LiveChunks.entityAt(server, pos, FluxRackBlockEntity.class) : null;
     }
@@ -244,36 +330,37 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         energy.setLimits(capacity, Integer.MAX_VALUE, Integer.MAX_VALUE);
     }
 
-    /** Counts the crystals again and takes over what they hold. */
+    /**
+     * Counts the crystals again, takes over what they hold, and loses what they have no room for when there
+     * are fewer than the last time it stood. Only then: a vault that was made to hold more by an older
+     * version, or by a config that has changed since, keeps it until somebody takes crystals out. One that
+     * does not stand remembers its crystals, so that a rack taken out meanwhile is missed.
+     */
     @Override
     protected void onStructureValidated(ServerLevel level) {
         super.onStructureValidated(level);
-        int[] found = new int[crystals.length];
-        racks = 0;
-        for (BlockPos pos : inside()) {
-            FluxRackBlockEntity rack = FluxRackBlock.at(level, pos);
-            if (rack == null) {
-                continue;
-            }
-            racks++;
-            for (int cell = 0; cell < FluxRackBlockEntity.CELLS; cell++) {
-                int content = FluxCrystalItem.rung(rack.crystal(cell));
-                if (content > 0) {
-                    found[content - 1]++;
-                }
-            }
+        if (!isFormed()) {
+            racks = 0;
+            return;
         }
+        int[] found = new int[crystals.length];
+        racks = countInto(found);
+        boolean fewer = false;
         if (!java.util.Arrays.equals(found, crystals)) {
+            fewer = capacityOf(found) < capacityOf(crystals);
             crystals = found;
             applyUpgrades();
             setChanged();
         }
         takingOver = true;
         for (BlockPos pos : inside()) {
-            FluxRackBlockEntity rack = FluxRackBlock.at(level, pos);
+            FluxRackBlockEntity rack = rackAt(pos);
             if (rack != null) {
                 rack.emptyInto(energy);
             }
+        }
+        if (fewer) {
+            energy.consume(energy.stored() - energy.capacity());
         }
         takingOver = false;
     }
@@ -334,15 +421,7 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         return new FluxVaultMenu(containerId, playerInventory, this);
     }
 
-    /** The charge leaves on the controller's own item. */
-    @Override
-    protected void collectImplicitComponents(DataComponentMap.Builder components) {
-        super.collectImplicitComponents(components);
-        if (energy.stored() > 0) {
-            components.set(ModDataComponents.ENERGY.get(), energy.stored());
-        }
-    }
-
+    /** A controller has no charge on its item any more; one that was taken down before 2026-12-28 still brings what it has. */
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);

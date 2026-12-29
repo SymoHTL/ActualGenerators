@@ -235,22 +235,24 @@ public class CrateBlockEntity extends BlockEntity {
         return getBlockState().getValue(CrateBlock.FORMED) ? null : drawer;
     }
 
-    /** A slot for every form of what is in it, or one that takes anything. */
+    /**
+     * One slot for what is in it, in the form people work with, and an empty one for its other forms: a slot
+     * for each would have whoever counts them count one iron three times. An empty Crate has one that takes anything.
+     */
     private final class Drawer implements IItemHandler {
         @Override
         public int getSlots() {
             ItemFamily kind = family();
-            return kind == null ? 1 : kind.forms().size();
+            return kind == null || kind.forms().size() == 1 ? 1 : 2;
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
             ItemFamily kind = family();
-            if (kind == null || slot >= kind.forms().size()) {
+            if (kind == null || slot != 0) {
                 return ItemStack.EMPTY;
             }
-            int form = kind.formAt(slot);
-            return kind.forms().get(form).copyWithCount((int) Math.min(Integer.MAX_VALUE, count / kind.unit(form)));
+            return kind.forms().get(kind.main()).copyWithCount((int) Math.min(Integer.MAX_VALUE, count / kind.unit(kind.main())));
         }
 
         @Override
@@ -265,27 +267,30 @@ public class CrateBlockEntity extends BlockEntity {
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             ItemFamily kind = family();
-            if (kind == null || slot >= kind.forms().size()) {
+            if (kind == null || slot != 0) {
                 return ItemStack.EMPTY;
             }
-            int form = kind.formAt(slot);
-            ItemStack one = kind.forms().get(form);
+            ItemStack one = kind.forms().get(kind.main());
             // A stack at a time, as every inventory gives: what asks may put it into a slot as it is.
-            int taken = extract(form, Math.min(amount, one.getMaxStackSize()), simulate);
+            int taken = extract(kind.main(), Math.min(amount, one.getMaxStackSize()), simulate);
             return taken == 0 ? ItemStack.EMPTY : one.copyWithCount(taken);
         }
 
         @Override
         public int getSlotLimit(int slot) {
             ItemFamily kind = family();
-            return kind == null || slot >= kind.forms().size() ? ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536)
-                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind) / kind.unit(kind.formAt(slot)));
+            return kind == null || slot != 0 ? ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536)
+                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind) / kind.unit(kind.main()));
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             ItemFamily kind = family();
-            return !stack.isEmpty() && (kind == null ? slot == 0 : kind.formOf(stack) >= 0 && kind.slotOf(kind.formOf(stack)) == slot);
+            if (kind == null) {
+                return !stack.isEmpty() && slot == 0;
+            }
+            int form = kind.formOf(stack);
+            return form >= 0 && slot == (form == kind.main() ? 0 : 1);
         }
     }
 

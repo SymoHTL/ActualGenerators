@@ -24,6 +24,7 @@ item_ids:
   - actualgenerators:live_edge_module
   - actualgenerators:focus_module
   - actualgenerators:stun_module
+  - actualgenerators:uplink_module
 ---
 
 # Tools and the Arc Suit
@@ -43,7 +44,7 @@ Everything costs a share of what the crystal holds when it is full: a block or a
 So a full charge digs ten thousand blocks with every crystal, and a better one digs them faster and harder.
 
 A [Flux Coupler](energy-storage.md) in your bag charges the crystal in the tool, and so does any charger
-of another mod. A Crystal Charger takes crystals only, so take the crystal out for that. Nothing can draw
+of another mod. With an Uplink (below) in it a tool charges itself near your network. A Crystal Charger takes crystals only, so take the crystal out for that. Nothing can draw
 charge out of a tool. You are told when it falls under a tenth and when what is left does not pay for one more
 block or shot: from then on it is no tool until it is charged. What each one costs stands in its tooltip.
 
@@ -125,13 +126,23 @@ back.
 | Booster | all three | Digs half as fast again; the caster shoots every 0.6 s | Blocks, hits and shots half as much again |
 | Magnet | all three | What drops, and the experience, goes to you | 0.005 % for a swing, tree or shot that brought something |
 | Wide Field | drill, caster | 5x5 for 3x3 and 128 blocks of a vein; three more jumps of up to 12 blocks | A shot half as much again |
-| Induction | drill, cutter | What drops comes out smelted, not with Silk Touch | 0.005 % an item |
+| Induction | drill | What drops comes out smelted, not with Silk Touch | 0.005 % an item |
 | Seeder | cutter | Plants the tree again out of what it drops | 0.01 % a sapling |
 | Live Edge | cutter | A blow jumps on to two more monsters within 4 blocks at half the damage | 0.02 % a jump |
 | Focus | caster | The arc does not jump and hits twice as hard | A shot half as much again |
 | Stun | caster | What the arc hits stands still for 2 s; players and bosses are slowed at most | 0.02 % for each |
+| Uplink | all three | Charges the tool in your hand out of your networks' Energy Injectors | Nothing |
 
 Focus and Wide Field do not go together, and none goes in twice.
+
+The **Uplink** works by itself while you hold the tool in either hand. Stand as near to a network's pads as another pad could be: 16
+blocks from the middle of them, twice as far with each Range Upgrade in its [Energy Injector](injector-and-tool.md). It has to be a
+network that is yours or that you are a member of, and in the same dimension. Somebody else's Public one gives nothing. The tool charges as fast as its crystal
+takes it, and an injector keeps the last tenth for its pads. The tool's window says how it goes.
+
+Each module says on itself what it fits. Hold Shift over a tool or a piece of the suit and it shows the modules it takes; point at a
+free slot in the window and it shows those that go in now. While the window is open, the ones you carry that would go in have a
+glowing frame.
 
 <RecipeFor id="actualgenerators:booster_module" />
 <RecipeFor id="actualgenerators:magnet_module" />
@@ -141,6 +152,7 @@ Focus and Wide Field do not go together, and none goes in twice.
 <RecipeFor id="actualgenerators:live_edge_module" />
 <RecipeFor id="actualgenerators:focus_module" />
 <RecipeFor id="actualgenerators:stun_module" />
+<RecipeFor id="actualgenerators:uplink_module" />
 
 ## Arc Suit
 
@@ -177,9 +189,9 @@ piece.
 | Servo | Leggings | Faster, and a whole block is a step | 83 minutes of walking at full speed |
 | Damper | Boots | Takes a fall | 0.05 % for each block that would hurt |
 
-The Servo has a slider in the leggings' window for how much of its speed it uses, in steps of ten; less speed costs less. At the top you walk
-60 % faster with Lead and twice as fast with Darmstadtium. Stepping up a block has a switch of its own below it and works at any speed, also
-at 0 %, where the Servo costs nothing.
+The Servo has two sliders in the leggings' window, one for walking and one for sprinting: how much of its speed it uses, in steps of ten.
+Less speed costs less. At the top you go 60 % faster with Lead and twice as fast with Darmstadtium. Below them are two switches. Stepping up a
+block works at any speed, also at 0 %, where the Servo costs nothing. With FOV off, the Servo's speed does not widen your field of view.
 
 While the Flight Module works no fall hurts you, as in creative, and the Damper is not asked. When the crystal
 runs dry in the air both stop, so look at the charge before you go up.

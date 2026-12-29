@@ -48,9 +48,8 @@ final class HatchDoors {
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            IItemHandler store = store();
-            ItemStack held = store == null ? ItemStack.EMPTY : store.getStackInSlot(slot);
-            return held.isEmpty() || takesIn() || hatch.lets(held) ? held : ItemStack.EMPTY;
+            StoreItems store = store();
+            return store == null ? ItemStack.EMPTY : takesIn() ? store.getStackInSlot(slot) : store.getStackInSlot(slot, hatch::lets);
         }
 
         @Override
@@ -61,15 +60,14 @@ final class HatchDoors {
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            IItemHandler store = takesIn() ? null : store();
-            return store == null || amount <= 0 || !hatch.lets(store.getStackInSlot(slot))
-                    ? ItemStack.EMPTY : store.extractItem(slot, amount, simulate);
+            StoreItems store = takesIn() ? null : store();
+            return store == null || amount <= 0 ? ItemStack.EMPTY : store.extractItem(slot, amount, simulate, hatch::lets);
         }
 
         @Override
         public int getSlotLimit(int slot) {
-            IItemHandler store = store();
-            return store == null ? 0 : store.getSlotLimit(slot);
+            StoreItems store = store();
+            return store == null ? 0 : takesIn() ? store.getSlotLimit(slot) : store.getSlotLimit(slot, hatch::lets);
         }
 
         @Override

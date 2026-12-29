@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
 /**
@@ -42,16 +43,29 @@ final class Paint {
     }
 
     /** From one colour at the left to another at the right. */
-    static void across(GuiGraphics graphics, int x, int y, int width, int height, int left, int right) {
+    static void across(GuiGraphics graphics, double x, double y, double width, double height, int left, int right) {
+        quad(graphics, x, y, width, height, left, left, right, right);
+    }
+
+    /** Ends between two pixels of the window, for what moves: at a scale of 3 there are three of the screen's in one. */
+    private static void fine(GuiGraphics graphics, double x, double y, double width, double height, int colour) {
+        quad(graphics, x, y, width, height, colour, colour, colour, colour);
+    }
+
+    private static void quad(GuiGraphics graphics, double x, double y, double width, double height, int topLeft, int lowLeft, int lowRight, int topRight) {
         if (width <= 0 || height <= 0) {
             return;
         }
         Matrix4f pose = graphics.pose().last().pose();
         VertexConsumer quads = graphics.bufferSource().getBuffer(RenderType.gui());
-        quads.addVertex(pose, x, y, 0).setColor(left);
-        quads.addVertex(pose, x, y + height, 0).setColor(left);
-        quads.addVertex(pose, x + width, y + height, 0).setColor(right);
-        quads.addVertex(pose, x + width, y, 0).setColor(right);
+        float left = (float) x;
+        float top = (float) y;
+        float right = (float) (x + width);
+        float low = (float) (y + height);
+        quads.addVertex(pose, left, top, 0).setColor(topLeft);
+        quads.addVertex(pose, left, low, 0).setColor(lowLeft);
+        quads.addVertex(pose, right, low, 0).setColor(lowRight);
+        quads.addVertex(pose, right, top, 0).setColor(topRight);
     }
 
     /** A box whose four corner pixels are left out. */
@@ -215,9 +229,6 @@ final class Paint {
                 fill(graphics, x + 2, top, width - 4, lit, WindowColours.at(WindowColours.INK_WHITE, (int) (120 * near)));
             }
         }
-        if (filled > 0) {
-            fill(graphics, x, bottom - filled, width, 1, WindowColours.ENERGY_LINE);
-        }
     }
 
     /** The same lying down, filled from the left. */
@@ -241,38 +252,37 @@ final class Paint {
                 fill(graphics, from, y + 2, lit, height - 4, WindowColours.at(WindowColours.INK_WHITE, (int) (120 * near)));
             }
         }
-        if (filled > 0) {
-            fill(graphics, x + 1 + filled, y, 1, height, WindowColours.ENERGY_LINE);
-        }
     }
 
     /** The striped green bar ("B", 2026-12-26), its stripes running while the machine works. */
     static void progress(GuiGraphics graphics, int x, int y, int width, int height, double share, boolean runs) {
         well(graphics, x, y, width, height);
         int inner = width - 4;
-        int filled = (int) (inner * Math.clamp(share, 0.0, 1.0));
-        int shift = runs ? (int) (seconds() * 16) : 0;
+        double filled = inner * Math.clamp(share, 0.0, 1.0);
+        double shift = runs ? seconds() * 16 % 8 : 0;
         for (int row = 0; row < height - 4; row++) {
             double middle = (height - 5) / 2.0;
             int lean = (int) ((height - 4) / 2.0 - Math.abs(row - middle));
-            stripes(graphics, x + 2, y + 2 + row, filled, lean + shift, 0, WindowColours.PROGRESS, WindowColours.PROGRESS_DARK);
-            stripes(graphics, x + 2, y + 2 + row, inner, lean + shift, filled, WindowColours.UNLIT_STRIPE, WindowColours.UNLIT_GAP);
+            stripes(graphics, x + 2, y + 2 + row, 0, filled, lean + shift, WindowColours.PROGRESS, WindowColours.PROGRESS_DARK);
+            stripes(graphics, x + 2, y + 2 + row, filled, inner, lean + shift, WindowColours.UNLIT_STRIPE, WindowColours.UNLIT_GAP);
         }
         if (filled > 0) {
-            fill(graphics, x + 2, y + 2, filled, 1, 0x78C6FFD0);
-            fill(graphics, x + 1 + filled, y + 2, 1, height - 4, WindowColours.PROGRESS_LINE);
+            fine(graphics, x + 2, y + 2, filled, 1, 0x78C6FFD0);
+            double end = Math.min(1, filled);
+            fine(graphics, x + 2 + filled - end, y + 2, end, height - 4, WindowColours.PROGRESS_LINE);
             across(graphics, x + 2 + filled, y + 2, Math.min(8, inner - filled), height - 4,
                     WindowColours.at(WindowColours.GOOD, 110), WindowColours.at(WindowColours.GOOD, 0));
         }
     }
 
     /** One row of stripes from {@code from} to {@code to}: five pixels of the one, three of the other. */
-    private static void stripes(GuiGraphics graphics, int x, int y, int to, int shift, int from, int stripe, int gap) {
-        int at = from;
+    private static void stripes(GuiGraphics graphics, int x, int y, double from, double to, double shift, int stripe, int gap) {
+        double at = from;
         while (at < to) {
-            int phase = Math.floorMod(at - shift, 8);
-            int end = Math.min(to, at + (phase < 5 ? 5 - phase : 8 - phase));
-            fill(graphics, x + at, y, end - at, 1, phase < 5 ? stripe : gap);
+            double phase = Mth.positiveModulo(at - shift, 8.0);
+            // At the seam of two stripes nothing of either may be left: it goes on all the same.
+            double end = Math.min(to, at + Math.max(0.01, phase < 5 ? 5 - phase : 8 - phase));
+            fine(graphics, x + at, y, end - at, 1, phase < 5 ? stripe : gap);
             at = end;
         }
     }
@@ -280,22 +290,24 @@ final class Paint {
     /** A bar that fills to the right in one colour: warm-up, overclock, fuel. */
     static void bar(GuiGraphics graphics, int x, int y, int width, int height, double share, int colour) {
         well(graphics, x - 1, y - 1, width + 2, height + 2);
-        int filled = (int) (width * Math.clamp(share, 0.0, 1.0));
+        double filled = width * Math.clamp(share, 0.0, 1.0);
         if (filled > 0) {
             across(graphics, x, y, filled, height, WindowColours.ground(colour), WindowColours.opaque(colour));
-            fill(graphics, x, y, filled, 1, 0x50FFFFFF);
-            fill(graphics, x + filled - 1, y, 1, height, WindowColours.towards(colour, WindowColours.INK_WHITE, 0.6F));
+            fine(graphics, x, y, filled, 1, 0x50FFFFFF);
+            double end = Math.min(1, filled);
+            fine(graphics, x + filled - end, y, end, height, WindowColours.towards(colour, WindowColours.INK_WHITE, 0.6F));
         }
     }
 
     /** A column that fills to the top in one colour: heat, light, pressure. */
     static void column(GuiGraphics graphics, int x, int y, int width, int height, double share, int low, int high) {
         well(graphics, x - 1, y - 1, width + 2, height + 2);
-        int filled = share <= 0 ? 0 : Math.max(1, (int) (height * Math.min(1, share)));
+        double filled = share <= 0 ? 0 : Math.max(1, height * Math.min(1, share));
         if (filled > 0) {
-            int top = WindowColours.towards(low, high, filled / (float) height);
-            down(graphics, x, y + height - filled, width, filled, top, WindowColours.opaque(low));
-            fill(graphics, x, y + height - filled, width, 1, WindowColours.towards(top, WindowColours.INK_WHITE, 0.6F));
+            int top = WindowColours.towards(low, high, (float) filled / height);
+            int bottom = WindowColours.opaque(low);
+            quad(graphics, x, y + height - filled, width, filled, top, bottom, bottom, top);
+            fine(graphics, x, y + height - filled, width, 1, WindowColours.towards(top, WindowColours.INK_WHITE, 0.6F));
         }
         pane(graphics, x, y, width, height);
     }

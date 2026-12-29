@@ -130,6 +130,11 @@ public class FluxCouplerItem extends Item {
         return FluxCrystalItem.rung(shownCrystal(coupler));
     }
 
+    /** The one machine upgrade that has anything to do in it. */
+    public static boolean takes(UpgradeType upgrade) {
+        return upgrade == UpgradeType.ENERGY;
+    }
+
     /** How often it looks at the inventory at all. */
     public static int intervalTicks() {
         return ServerConfig.valueOr(ServerConfig.FLUX_COUPLER_INTERVAL, 20);

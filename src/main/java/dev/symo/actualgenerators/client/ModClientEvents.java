@@ -2,6 +2,9 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
+import dev.symo.actualgenerators.item.OreMapItem;
+import dev.symo.actualgenerators.item.StackedBar;
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.SuitLook;
@@ -17,17 +20,24 @@ import dev.symo.actualgenerators.menu.HarvesterMenu;
 import dev.symo.actualgenerators.menu.PumpMenu;
 import dev.symo.actualgenerators.menu.SpawnerSiphonMenu;
 import dev.symo.actualgenerators.menu.SurgeBankMenu;
+import dev.symo.actualgenerators.processing.ChunkOres;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModCreativeTabs;
 import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 import net.neoforged.api.distmarker.Dist;
@@ -37,12 +47,16 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent;
+import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.model.DynamicFluidContainerModel;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.DeferredItem;
 
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
@@ -54,6 +68,22 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(ModKeys.GEAR);
+    }
+
+    /** Whatever of ours stacks and has a bar has it over its number, not on it. */
+    @SubscribeEvent
+    public static void registerStackBars(RegisterItemDecorationsEvent event) {
+        BuiltInRegistries.ITEM.stream().filter(StackedBar.class::isInstance).forEach(item -> event.register(item, new StackBar()));
+    }
+
+    @SubscribeEvent
+    public static void registerLayers(RegisterGuiLayersEvent event) {
+        InventoryMessage.register(event);
+    }
+
+    @SubscribeEvent
+    public static void registerTooltips(RegisterClientTooltipComponentFactoriesEvent event) {
+        event.register(PictureRows.class, PictureRowsTooltip::new);
     }
 
     @SubscribeEvent
@@ -73,7 +103,7 @@ public final class ModClientEvents {
         event.register(ModMenus.REFINERY.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.CHEMICAL_REACTOR.get(), MultiblockScreen<ChemicalPlantMenu>::new);
         event.register(ModMenus.GROWTH_CHAMBER.get(), MultiblockScreen<ChemicalPlantMenu>::new);
-        event.register(ModMenus.DRILLING_RIG.get(), MultiblockScreen<ChemicalPlantMenu>::new);
+        event.register(ModMenus.DRILLING_RIG.get(), DrillingRigScreen::new);
         event.register(ModMenus.PARTICLE_COLLIDER.get(), ParticleColliderScreen::new);
         event.register(ModMenus.TESLA_ARRAY.get(), TeslaArrayScreen::new);
         event.register(ModMenus.RESONANCE_CRUSHER.get(), ResonanceCrusherScreen::new);
@@ -95,6 +125,29 @@ public final class ModClientEvents {
         event.register(ModMenus.NETWORK_OVERVIEW.get(), NetworkOverviewScreen::new);
         event.register(ModMenus.PAD_AREA.get(), PadAreaScreen::new);
         event.register(ModMenus.STATISTICS.get(), StatisticsScreen::new);
+    }
+
+    /** An Ore Map shows its ore in every slot: one component read and one small item more for each map drawn. */
+    @SubscribeEvent
+    public static void registerDecorations(RegisterItemDecorationsEvent event) {
+        event.register(ModItems.ORE_MAP.get(), new OreMapDecorator());
+    }
+
+    /**
+     * The mod's tab has a map for each ore the world's recipes bring up, after the rig's own blocks. Only a client has a tab to
+     * fill, and the recipes are there before anybody opens it.
+     */
+    @SubscribeEvent
+    public static void fillTab(BuildCreativeModeTabContentsEvent event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (event.getTab() == ModCreativeTabs.MAIN.get() && level != null) {
+            ItemStack before = ModItems.DRILL_PIPE.toStack();
+            for (Item ore : ChunkOres.all(level.getRecipeManager())) {
+                ItemStack map = OreMapItem.of(ore);
+                event.insertAfter(before, map, CreativeModeTab.TabVisibility.PARENT_AND_SEARCH_TABS);
+                before = map;
+            }
+        }
     }
 
     /** The Arc Suit's lights, on every player and mob that draws its armour. */
@@ -208,6 +261,12 @@ public final class ModClientEvents {
     @SubscribeEvent
     public static void onRegisterGeometryLoaders(ModelEvent.RegisterGeometryLoaders event) {
         event.register(ConnectedCasingModel.ID, ConnectedCasingModel.LOADER);
+    }
+
+    /** The Arc Caster's model says where its barrel is, for the arc that leaves it. */
+    @SubscribeEvent
+    public static void onModelsMade(ModelEvent.ModifyBakingResult event) {
+        CasterMuzzles.wrap(event);
     }
 
     /**

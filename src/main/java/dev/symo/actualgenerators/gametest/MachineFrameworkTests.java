@@ -38,6 +38,7 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchSignal;
+import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.menu.AnnihilationFurnaceMenu;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
@@ -56,6 +57,7 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.NetworkOverviewMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadAreaMenu;
+import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.StatisticsMenu;
@@ -818,6 +820,7 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.time.min", "a time, two at the least"),
             Map.entry("gui.actualgenerators.statistics.ago", "a time"),
             Map.entry("gui.actualgenerators.gear.modules_draw", "a time"),
+            Map.entry("gui.actualgenerators.inventory.more", "a count with no noun after it"),
             Map.entry("message.actualgenerators.hatch.not_here", "a machine's name"),
             Map.entry("message.actualgenerators.hatch.not_this_kind", "a machine's and a hatch's name"),
             Map.entry("gui.actualgenerators.stratum_tank.would_hold", "buckets, one block's 256 at the least"),
@@ -3221,6 +3224,8 @@ public final class MachineFrameworkTests {
     private static final int PICTURE_MARGIN = 2;
     /** A picture has at least this much ink: fewer pixels are a dot. */
     private static final int PICTURE_INK = 5;
+    /** Up to this size a picture is a sign, a plus or an arrowhead, and a pixel beside the middle is seen. */
+    private static final int SMALL_PICTURE = 9;
 
     /**
      * Every square button of every window wears a picture of what it is set to: a bare square in
@@ -3240,7 +3245,7 @@ public final class MachineFrameworkTests {
         List<String> windows = new ArrayList<>();
         Map<String, Integer> seen = new java.util.TreeMap<>();
         int presses = everyWindow(helper, player, windows, entity -> {
-        }, (entity, name) -> pictureWalk(player, name, seen, wrong));
+        }, (entity, name) -> pictureWalk(player, name, seen, wrong) + standingPictureWalk(helper, player, entity, name, seen, wrong));
 
         // The coupler's window belongs to an item and its switch stands where a machine's redstone button does.
         if (pictureFits("flux_coupler", FluxCouplerMenu.TOGGLE_BUTTON, FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON),
@@ -3250,6 +3255,16 @@ public final class MachineFrameworkTests {
         // On a pad's row in the overview, a box made for its row and no field.
         if (pictureFits("network_overview", NetworkOverviewMenu.openButton(0), NetworkOverviewMenu.openIcon(), wrong)) {
             seen.merge("the overview's open button", 1, Integer::sum);
+        }
+        // The signs beside a pad's numbers.
+        for (TransferKind kind : TransferKind.values()) {
+            for (int field = 0; field < LogicPadMenu.FIELD_COUNT; field++) {
+                PadCards.Stepper number = PadCards.of(kind).number(field);
+                if (number != null && pictureFits("logic_pad, " + kind, number.minus(), Icons.MINUS, wrong)
+                        && pictureFits("logic_pad, " + kind, number.plus(), Icons.PLUS, wrong)) {
+                    seen.merge("a pad's steppers", 1, Integer::sum);
+                }
+            }
         }
         // The switch in the window of a Config Card's box: one picture for on, one for off.
         for (boolean also : new boolean[]{false, true}) {
@@ -3275,6 +3290,7 @@ public final class MachineFrameworkTests {
             }
             if (kind.modules().contains(GearModule.SERVO)) {
                 worn.put(GearMenu.stepButton(), GearMenu.stepIcon());
+                worn.put(GearMenu.viewButton(), GearMenu.viewIcon());
             }
             worn.forEach((box, icon) -> {
                 if (pictureFits(name, box, icon, wrong)) {
@@ -3306,7 +3322,7 @@ public final class MachineFrameworkTests {
                     throw new GameTestAssertException("cannot read " + holder.getSimpleName() + "." + field.getName()
                             + ": " + failed);
                 }
-                if (box != null && isSquareButton(box) && !seen.containsKey(box.name())) {
+                if (box != null && isSquareButton(box) && !seen.containsKey(box.name()) && !seen.containsKey(STANDING + box.name())) {
                     wrong.add(holder.getSimpleName() + "." + field.getName() + " is a square button (" + box.name()
                             + ") the walk saw in no window, so nothing says it wears a picture");
                 }
@@ -3322,12 +3338,14 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("mode button", 0), 4,
                 "mode buttons the walk found (the Crystal Charger's, the Block Shifter's, the Pump's and the Arc Pylon's)");
         helper.assertTrue(seen.getOrDefault("preview button", 0) >= 5, "the walk found the controllers' eyes: " + seen);
+        helper.assertTrue(seen.getOrDefault(STANDING + "preview button", 0) >= 5, "the walk found the eyes of standing structures: " + seen);
+        helper.assertTrue(seen.getOrDefault("a pad's steppers", 0) > 5, "the walk found the pad's steppers: " + seen);
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
         helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length
-                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 1,
-                "buttons in the windows of the tools and the suit, the Servo's second one with them");
+                        + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 2,
+                "buttons in the windows of the tools and the suit, the Servo's two others with them");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " buttons are wrong, every one in the log as [picture]; the first: "
                 + (wrong.isEmpty() ? "" : wrong.get(0)));
@@ -3463,6 +3481,37 @@ public final class MachineFrameworkTests {
         return box.name().endsWith(" button") && box.width() == box.height();
     }
 
+    private static final String STANDING = "standing: ";
+
+    /**
+     * The same window once its structure stands: the eye is in the popover of its Resize tab then,
+     * over whatever the machine shows, and was a bare square there. The menu gave its picture only
+     * while it listed the row, and the popover is in no list.
+     */
+    private static int standingPictureWalk(GameTestHelper helper, ServerPlayer player, BlockEntity entity, String name, Map<String, Integer> seen,
+                                           List<String> wrong) {
+        if (!(entity instanceof MultiblockControllerBlockEntity machine) || !(player.containerMenu instanceof MultiblockControllerMenu<?> menu)) {
+            return 0;
+        }
+        var registries = helper.getLevel().registryAccess();
+        var before = machine.saveCustomOnly(registries);
+        var standing = before.copy();
+        BlockPos at = machine.getBlockPos();
+        standing.put("Structure", new MultiblockControllerBlockEntity.Structure(at.offset(-2, 0, -2), at.offset(2, 4, 2), List.of(), List.of()).save());
+        machine.loadCustomOnly(standing, registries);
+        if (!menu.formed()) {
+            throw new GameTestAssertException("the rig: " + name + " does not stand");
+        }
+        Set<MachineLayout.Box> buttons = new java.util.LinkedHashSet<>(List.of(MachineLayout.PREVIEW_BUTTON));
+        menu.extraChrome().stream().filter(MachineFrameworkTests::isSquareButton).forEach(buttons::add);
+        for (MachineLayout.Box box : buttons) {
+            seen.merge(STANDING + box.name(), 1, Integer::sum);
+            pictureFits(name + ", standing", box, menu.icon(box), wrong);
+        }
+        machine.loadCustomOnly(before, registries);
+        return 0;
+    }
+
     /** Every square button of the open machine window, and its cycling ones through every setting. */
     private static int pictureWalk(ServerPlayer player, String name, Map<String, Integer> seen, List<String> wrong) {
         if (!(player.containerMenu instanceof MachineMenu<?> menu)) {
@@ -3545,7 +3594,39 @@ public final class MachineFrameworkTests {
             wrong.add(name + ": the picture on its " + box.name() + " (" + icon.name() + ") is " + icon.ink()
                     + " pixels of ink, a dot");
         }
+        String off = offCentre(box, icon);
+        if (off != null) {
+            wrong.add(name + ": " + off);
+        }
         return true;
+    }
+
+    /**
+     * Whether the ink of a picture stands in the middle of its key, by its pixels and not by its
+     * frame: what is free on the left is what is free on the right, over what is under. A small
+     * sign has the odd pixel its key leaves and no more; a large picture may lean by a pixel and a
+     * half, as an arrowhead does that would look wrong in the very middle. Null where it does.
+     */
+    static @org.jetbrains.annotations.Nullable String offCentre(MachineLayout.Box key, Icons.Icon icon) {
+        MachineLayout.Box at = icon.in(key);
+        int left = Integer.MAX_VALUE;
+        int top = Integer.MAX_VALUE;
+        int right = Integer.MAX_VALUE;
+        int bottom = Integer.MAX_VALUE;
+        for (int row = 0; row < icon.height(); row++) {
+            for (int column = 0; column < icon.rows()[row].length(); column++) {
+                if (icon.rows()[row].charAt(column) != '.') {
+                    left = Math.min(left, at.x() + column - key.x());
+                    top = Math.min(top, at.y() + row - key.y());
+                    right = Math.min(right, key.x() + key.width() - at.x() - column - 1);
+                    bottom = Math.min(bottom, key.y() + key.height() - at.y() - row - 1);
+                }
+            }
+        }
+        int lean = Math.max(icon.width(), icon.height()) <= SMALL_PICTURE ? 1 : 3;
+        return Math.abs(left - right) <= lean && Math.abs(top - bottom) <= lean ? null
+                : "the picture on its " + key.name() + " (" + icon.name() + ") stands off the middle: " + left + " free on the left and "
+                        + right + " on the right, " + top + " over it and " + bottom + " under";
     }
 
     /** A cycling button pressed once for every setting it has: it wears a picture for each and no two are the same. */

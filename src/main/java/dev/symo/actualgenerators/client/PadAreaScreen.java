@@ -126,12 +126,12 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
         for (int row = 0; row < rows(); row++) {
             Chrome.box(graphics, left, top, PadAreaMenu.row(row), WindowColours.Look.picked(scroll + row == state.kind()), choiceX, mouseY);
         }
-        Chrome.scrollbar(graphics, left, top, PadAreaMenu.SCROLLBAR, scroll, head.kinds().size(), PadAreaMenu.ROWS);
+        mouse.scrollbar(graphics, left, top, PadAreaMenu.SCROLLBAR, scroll, head.kinds().size(), PadAreaMenu.ROWS, to -> scroll = to);
         for (RelativeSide side : RelativeSide.all()) {
             Chrome.box(graphics, left, top, PadAreaMenu.side(side), PadAreaMenu.sideLook(state.lit(side.toDirection(head.front()))), choiceX, mouseY);
         }
         if (state.running()) {
-            key(graphics, PadAreaMenu.PLACE_BUTTON, WindowColours.WARN, mouseX, mouseY);
+            key(graphics, PadAreaMenu.STOP_BUTTON, WindowColours.WARN, mouseX, mouseY);
         }
         if (menu.canPlace()) {
             key(graphics, PadAreaMenu.PLACE_BUTTON, WindowColours.ON, mouseX, mouseY);
@@ -225,7 +225,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
     private int pressed(double mouseX, double mouseY) {
         PadAreaMenu.State state = menu.state();
         if (state.running()) {
-            return over(mouseX, mouseY, PadAreaMenu.PLACE_BUTTON) ? PadAreaMenu.BUTTON_STOP : -1;
+            return over(mouseX, mouseY, PadAreaMenu.STOP_BUTTON) ? PadAreaMenu.BUTTON_STOP : -1;
         }
         if (menu.canPlace() && over(mouseX, mouseY, PadAreaMenu.PLACE_BUTTON)) {
             return PadAreaMenu.BUTTON_PLACE;

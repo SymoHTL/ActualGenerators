@@ -219,21 +219,20 @@ public final class Icons {
             "+++++++++++..",
             ".............");
 
-    /** A pickaxe: a Block Shifter that breaks. */
+    /** A pickaxe, its handle through its head: a Block Shifter that breaks. */
     public static final Icon BREAK = new Icon("a pickaxe",
-            "...#####.....",
-            ".###..###....",
-            ".......+##...",
-            "......++.##..",
-            ".....++...##.",
-            "....++.....#.",
-            "...++......##",
-            "..++.......##",
-            ".++........#.",
-            "++.........#.",
-            "+............",
-            ".............",
-            ".............");
+            "..#####...++",
+            ".########.++",
+            ".....####+..",
+            ".......####.",
+            ".......+###.",
+            "......++.###",
+            ".....++..###",
+            "....++....##",
+            "...++.....##",
+            "..++......##",
+            ".++.......#.",
+            "++..........");
 
     /** An arrow down onto a block: a Block Shifter that places. */
     public static final Icon PLACE = new Icon("an arrow onto a block",
@@ -475,6 +474,22 @@ public final class Icons {
             ".##....++....",
             ".............");
 
+    /** An eye that takes in more to both sides: whether the Servo's speed shows in the field of view. */
+    public static final Icon VIEW = new Icon("an eye that widens",
+            ".............",
+            ".............",
+            ".............",
+            "..+.......+..",
+            ".++..###..++.",
+            "++..#...#..++",
+            "+..#..#..#..+",
+            "++..#...#..++",
+            ".++..###..++.",
+            "..+.......+..",
+            ".............",
+            ".............",
+            ".............");
+
     /** A stair of three: whether the Servo steps up a block. */
     public static final Icon STAIRS = new Icon("a stair",
             ".............",
@@ -538,6 +553,22 @@ public final class Icons {
             ".#..+++++..#.",
             ".....+++.....",
             "......+......");
+
+    /** A dish that is sent something: the Uplink, as on its item. */
+    public static final Icon DISH = new Icon("a dish and two waves",
+            "........+++..",
+            "...........+.",
+            "##......++..+",
+            "###.......+.+",
+            "####...##.+.+",
+            "#####.##.....",
+            "#######......",
+            "#######......",
+            ".#######.....",
+            ".########....",
+            "..########...",
+            "....######...",
+            ".............");
 
     /** A box round a block: the area a machine works. */
     public static final Icon AREA = new Icon("a box round a block",
@@ -979,6 +1010,20 @@ public final class Icons {
             "#####",
             ".###.",
             "..#..");
+
+    public static final Icon BEFORE = new Icon("an arrowhead to the left",
+            "..#",
+            ".##",
+            "###",
+            ".##",
+            "..#");
+
+    public static final Icon NEXT = new Icon("an arrowhead to the right",
+            "#..",
+            "##.",
+            "###",
+            "##.",
+            "#..");
 
     public static final Icon MINUS = new Icon("a minus",
             "#####");

@@ -10,6 +10,7 @@ import dev.symo.actualgenerators.menu.CrudeBlastFurnaceMenu;
 import dev.symo.actualgenerators.menu.CrystalChargerMenu;
 import dev.symo.actualgenerators.menu.DepotMenu;
 import dev.symo.actualgenerators.menu.ElectricBlastFurnaceMenu;
+import dev.symo.actualgenerators.menu.DrillingRigMenu;
 import dev.symo.actualgenerators.menu.EnchantmentCombustorMenu;
 import dev.symo.actualgenerators.menu.EnergyInjectorMenu;
 import dev.symo.actualgenerators.menu.FilterMenu;
@@ -98,9 +99,8 @@ public final class ModMenus {
             MENUS.register("growth_chamber", () -> IMenuTypeExtension.create(
                     (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.GROWTH_CHAMBER.get(), id, inventory, data)));
 
-    public static final DeferredHolder<MenuType<?>, MenuType<ChemicalPlantMenu>> DRILLING_RIG =
-            MENUS.register("drilling_rig", () -> IMenuTypeExtension.create(
-                    (id, inventory, data) -> new ChemicalPlantMenu(ModMenus.DRILLING_RIG.get(), id, inventory, data)));
+    public static final DeferredHolder<MenuType<?>, MenuType<DrillingRigMenu>> DRILLING_RIG =
+            MENUS.register("drilling_rig", () -> IMenuTypeExtension.create(DrillingRigMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ParticleColliderMenu>> PARTICLE_COLLIDER =
             MENUS.register("particle_collider", () -> IMenuTypeExtension.create(ParticleColliderMenu::new));

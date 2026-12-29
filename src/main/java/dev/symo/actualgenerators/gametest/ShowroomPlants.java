@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -13,6 +14,8 @@ import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
+import dev.symo.actualgenerators.processing.ChunkOres;
+import dev.symo.actualgenerators.processing.DrillingRigBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe.Kind;
@@ -27,6 +30,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -154,6 +158,9 @@ public final class ShowroomPlants extends BenchStations.Station {
     private void plant(GameTestHelper helper, Kind kind, BlockPos corner, UUID showroom) {
         MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(corner, kind, STOP);
         lamps.put(kind, plant(helper, kind, corner, STOP));
+        if (kind == Kind.DRILLING) {
+            maps(helper, corner, STOP);
+        }
         if (kind == Kind.REACTING && hatches.fluidIn() != null) {
             // Poured in once, so it goes into the grade that holds a thousand buckets.
             helper.setBlock(hatches.fluidIn(), ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
@@ -173,6 +180,16 @@ public final class ShowroomPlants extends BenchStations.Station {
         }
         BlockPos signal = signalOf(kind, corner, stop);
         return ShowroomStations.signal(helper, signal, kind == Kind.COLLIDING ? signal.above() : signal.south());
+    }
+
+    /** Two Ore Maps in a rig, for the two ores its chunk has the least of. */
+    static void maps(GameTestHelper helper, BlockPos corner, int stop) {
+        DrillingRigBlockEntity rig = EnergyBalanceTests.at(helper, MultiblockRigs.plantController(corner, Kind.DRILLING, stop), DrillingRigBlockEntity.class);
+        int middle = MultiblockRigs.plantSide(Kind.DRILLING, stop) / 2;
+        List<ChunkOres.Ore> ores = ChunkOres.under(helper.getLevel(), new ChunkPos(helper.absolutePos(corner.offset(middle, 0, middle))));
+        for (int index = 0; index < Math.min(2, ores.size()); index++) {
+            rig.maps().setStackInSlot(index, OreMapItem.of(ores.get(ores.size() - 1 - index).recipe().value().results().getFirst().getItem()));
+        }
     }
 
     /** Over four sources of water in the ground, which never run dry; what the Refinery boils down is theirs. */

@@ -89,9 +89,8 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
     protected void init() {
         super.init();
         MachineLayout.Box box = NetworkOverviewMenu.SEARCH;
-        searchField = new EditBox(font, left + box.x() + 3, top + box.y() + 3, box.width() - 6, box.height() - 6,
-                Component.translatable("gui.actualgenerators.overview.search"));
-        Chrome.dressTextBox(searchField, OverviewWindowText.search().fit(font::width));
+        searchField = new TextBox(font, left + box.x() + 3, top + box.y() + 3, box.width() - 6, box.height() - 6,
+                Component.translatable("gui.actualgenerators.overview.search"), OverviewWindowText.search().fit(font::width));
         searchField.setValue(searched);
         searchField.setResponder(this::search);
         addRenderableWidget(searchField);
@@ -400,8 +399,8 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
         Chrome.typingGround(graphics, left, top, NetworkOverviewMenu.SEARCH);
         for (PadRow each : padRows) {
             NetworkOverview.Pad pad = each.pad();
-            MachineLayout.Box open = NetworkOverviewMenu.openButton(each.row());
             boolean opens = menu.canOpen(pad);
+            MachineLayout.Box open = NetworkOverviewMenu.openButton(each.row());
             groundRow(graphics, each.row(), pad.at(), !pad.loaded() ? WindowColours.AWAY : OverviewWindowText.trouble(pad) == null ? WindowColours.GOES : WindowColours.STUCK,
                     opens && over(mouseX, mouseY, open), mouseX, mouseY);
             for (int link = 0; link < each.links().size(); link++) {
@@ -485,7 +484,7 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
     }
 
     private void drawBar(GuiGraphics graphics, MachineLayout.Box bar) {
-        Chrome.scrollbar(graphics, left, top, bar, scrolled(), size(), rows());
+        mouse.scrollbar(graphics, left, top, bar, scrolled(), size(), rows(), to -> scrollBy(to - scrolled()));
     }
 
     // ------------------------------------------------------------------ tooltips
@@ -607,11 +606,10 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
+        if (searchField == null || !searchField.isMouseOver(mouseX, mouseY)) {
+            setFocused(null);
         }
-        setFocused(null);
-        return button == 0 && minecraft != null && clicked(mouseX, mouseY);
+        return button == 0 && minecraft != null && clicked(mouseX, mouseY) || super.mouseClicked(mouseX, mouseY, button);
     }
 
     private boolean press(int button) {

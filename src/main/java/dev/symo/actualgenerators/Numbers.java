@@ -174,6 +174,46 @@ public final class Numbers {
         }
     }
 
+    /**
+     * What percent of a whole one of several is: never nought, for it is there, and never the hundred, for the others are too.
+     * An argument of its own kind as {@link Brief} is, for a line with room for two digits.
+     */
+    public static final class Part extends Number {
+        /** The widest two digits. */
+        public static final String WIDEST = "88";
+
+        private final int percent;
+
+        public Part(double percent) {
+            this.percent = (int) Math.max(1, Math.min(99, Math.round(percent)));
+        }
+
+        @Override
+        public int intValue() {
+            return percent;
+        }
+
+        @Override
+        public long longValue() {
+            return percent;
+        }
+
+        @Override
+        public float floatValue() {
+            return percent;
+        }
+
+        @Override
+        public double doubleValue() {
+            return percent;
+        }
+
+        @Override
+        public String toString() {
+            return grouped(percent);
+        }
+    }
+
     /** A factor as a player reads it: "2" rather than "2.0", "1.5" and "2.25" as they are. */
     public static String multiplier(double value) {
         return trimmed(value, 2);

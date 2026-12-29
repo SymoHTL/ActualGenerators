@@ -733,15 +733,15 @@ public final class NewMachineTests {
                     }
                     helper.assertValueEqual(expected.size(), 4, "different ores under this chunk");
                     // Fast, and one at a time: the order is what is read.
-                    rig.upgradeInventory().setStackInSlot(dev.symo.actualgenerators.machine.UpgradeType.SPEED.ordinal(),
-                            new ItemStack(ModItems.SPEED_UPGRADE.get(), rig.maxUpgrades(dev.symo.actualgenerators.machine.UpgradeType.SPEED)));
+                    EnergyBalanceTests.fit(rig, true);
+                    rig.upgradeInventory().setStackInSlot(dev.symo.actualgenerators.machine.UpgradeType.STACK.ordinal(), ItemStack.EMPTY);
                 })
                 .thenWaitUntil(() -> {
                     power(helper, controller);
-                    // Twenty lots of fifty millibuckets and no more.
+                    // Mud for twenty lots and no more.
                     if (!given[0]) {
                         given[0] = true;
-                        fill(helper, hatches.fluidIn(), new FluidStack(ModFluids.DRILLING_MUD.source().get(), 1_000));
+                        fill(helper, hatches.fluidIn(), new FluidStack(ModFluids.DRILLING_MUD.source().get(), 20 * mudALot(helper)));
                     }
                     up.clear();
                     up.putAll(contents(helper, hatches.itemOut()));
@@ -815,7 +815,7 @@ public final class NewMachineTests {
                     for (BlockPos corner : List.of(CORNER, far)) {
                         DrillingRigBlockEntity rig = rig(helper, MultiblockRigs.plantController(corner, DRILLING, MIN_STOP));
                         helper.assertTrue(rig.isWorking() && rig.lot() > 0, "a rig at work over a chunk of its own");
-                        helper.assertValueEqual(rig.duration(), ChemicalRecipe.DEFAULT_TICKS, "takes its recipe's ticks");
+                        helper.assertValueEqual(rig.duration(), ticksALot(helper), "takes its recipe's ticks");
                         helper.assertValueEqual(rig.note(), Note.NONE, "and shares with nobody");
                         clear(helper, corner, DRILLING, MIN_STOP);
                     }
@@ -829,9 +829,17 @@ public final class NewMachineTests {
                     mud(helper, middle);
                     mud(helper, near[0]);
                 })
-                // The first lots may have started before the other was at work; the next ones know.
-                // Four and a half lots of a rig alone, so neither is between two of its own.
-                .thenExecuteFor(9 * ChemicalRecipe.DEFAULT_TICKS / 2, () -> {
+                .thenWaitUntil(() -> {
+                    for (BlockPos corner : List.of(middle, near[0])) {
+                        BlockPos controller = MultiblockRigs.plantController(corner, DRILLING, MIN_STOP);
+                        power(helper, controller);
+                        helper.assertTrue(rig(helper, controller).lot() > 0, "both at work on their first lots");
+                    }
+                })
+                // The first lots may have started before the other was at work, and end at once; the next ones know.
+                .thenExecute(() -> List.of(middle, near[0]).forEach(corner -> load(helper, MultiblockRigs.plantController(corner, DRILLING, MIN_STOP),
+                        tag -> tag.putInt("Progress", 99_000_000))))
+                .thenExecuteFor(60, () -> {
                     power(helper, first);
                     power(helper, MultiblockRigs.plantController(near[0], DRILLING, MIN_STOP));
                 })
@@ -839,7 +847,7 @@ public final class NewMachineTests {
                     for (BlockPos corner : List.of(middle, near[0])) {
                         BlockPos controller = MultiblockRigs.plantController(corner, DRILLING, MIN_STOP);
                         DrillingRigBlockEntity rig = rig(helper, controller);
-                        helper.assertValueEqual(rig.duration(), 2 * ChemicalRecipe.DEFAULT_TICKS, "two over one chunk take twice as long each");
+                        helper.assertValueEqual(rig.duration(), 2 * ticksALot(helper), "two over one chunk take twice as long each");
                         helper.assertValueEqual(-rig.displayedEnergyRate(), rig.energyPerOperationTick() / 2, "at half the FE a tick");
                         helper.assertValueEqual(rig.note(), Note.SHARED, "and say so");
                         helper.assertValueEqual(rig.noteFirst(), 2, "by how many");
@@ -883,7 +891,7 @@ public final class NewMachineTests {
                 })
                 .thenExecute(() -> {
                     DrillingRigBlockEntity rig = rig(helper, MultiblockRigs.plantController(near[0], DRILLING, MIN_STOP));
-                    helper.assertValueEqual(rig.duration(), 2 * ChemicalRecipe.DEFAULT_TICKS, "ticks of a batch beside a rig that is held");
+                    helper.assertValueEqual(rig.duration(), 2 * ticksALot(helper), "ticks of a batch beside a rig that is held");
                     helper.assertValueEqual(rig.noteFirst(), 2, "rigs it says share the chunk");
                 })
                 .thenSucceed();
@@ -909,7 +917,7 @@ public final class NewMachineTests {
                 .thenExecuteAfter(2, () -> {
                     load(helper, controller, tag -> tag.putInt("Turn", turn));
                     fill(helper, MultiblockRigs.PlantHatches.of(CORNER, DRILLING, MIN_STOP).fluidIn(),
-                            new FluidStack(ModFluids.DRILLING_MUD.source().get(), 50));
+                            new FluidStack(ModFluids.DRILLING_MUD.source().get(), mudALot(helper)));
                 })
                 .thenWaitUntil(() -> {
                     power(helper, controller);
@@ -956,6 +964,15 @@ public final class NewMachineTests {
                     .map(ore -> ore.recipe().id().getPath()).toList(), List.of(shipped.getFirst().id().getPath()), "the ores of a chunk among recipes no rig can run");
         }
         helper.succeed();
+    }
+
+    /** What one batch of one takes, the same for every ore ({@link OreMapTests#theSmallestMudMakerKeepsTheLargestRigInMud}). */
+    static int mudALot(GameTestHelper helper) {
+        return recipes(helper, DRILLING).getFirst().value().fluidIngredients().getFirst().amount();
+    }
+
+    private static int ticksALot(GameTestHelper helper) {
+        return recipes(helper, DRILLING).getFirst().value().ticks();
     }
 
     private static void mud(GameTestHelper helper, BlockPos corner) {
@@ -1137,7 +1154,7 @@ public final class NewMachineTests {
         return String.format(Locale.ROOT, "0.%03d c", thousandths);
     }
 
-    private static String english(Component line) {
+    static String english(Component line) {
         return TextWidth.asWritten(line, MachineWindowText.languages().get("en_us"));
     }
 
@@ -1371,7 +1388,7 @@ public final class NewMachineTests {
 
     @GameTest(template = FIELD, timeoutTicks = 400)
     public static void aRigBrokenWhileItDrillsGivesItsMudBackAndNoOre(GameTestHelper helper) {
-        broken(helper, DRILLING, Map.of(), new FluidStack(ModFluids.DRILLING_MUD.source().get(), 50));
+        broken(helper, DRILLING, Map.of(), new FluidStack(ModFluids.DRILLING_MUD.source().get(), mudALot(helper)));
     }
 
     @GameTest(template = FIELD, timeoutTicks = 400)

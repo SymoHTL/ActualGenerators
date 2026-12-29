@@ -1,7 +1,8 @@
 # Every id of Actual Generators a world keeps by name: one line a registered id
 # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
 # one a config key with its type ("config <server|client> <path> <type>") and one a value that is saved
-# by its number ("number <what> <number> <value>"): a new value goes behind the last.
+# by its number ("number <what> <number> <value>"): a new value goes behind the last. "word <enum> <word>" is
+# a value that is saved by a word of its own.
 # Checked by gametest/FrozenIdTests on every gametest run; written by
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
 # From the day the pack world is made a line here is never deleted: the id stays registered.
@@ -61,6 +62,7 @@ config server darmstadtium_flux_crystal.transferRate int
 config server depot.maxSize int
 config server drilling_rig.capacityPerOperation long
 config server drilling_rig.energyTier int
+config server drilling_rig.oreMapBonus double
 config server drilling_rig.oreShares list
 config server drilling_rig.ticksPerBlock int
 config server electric_blast_furnace.capacityPerInteriorBlock long
@@ -131,6 +133,7 @@ config server gear.toolSlots list
 config server gear.tuningBlocks int
 config server gear.tuningGain int
 config server gear.tuningKinds int
+config server gear.uplinkLeaves int
 config server gear.veinBlocks int
 config server gear.wideFieldBlocks int
 config server gear.wideFieldCosts int
@@ -434,9 +437,11 @@ minecraft:data_component_type actualgenerators:gear_setting
 minecraft:data_component_type actualgenerators:last_network
 minecraft:data_component_type actualgenerators:machine_config
 minecraft:data_component_type actualgenerators:next_seed
+minecraft:data_component_type actualgenerators:ore
 minecraft:data_component_type actualgenerators:pad_area
 minecraft:data_component_type actualgenerators:pad_config
 minecraft:data_component_type actualgenerators:servo_level
+minecraft:data_component_type actualgenerators:servo_sprint
 minecraft:data_component_type actualgenerators:slots
 minecraft:data_component_type actualgenerators:suit_look
 minecraft:data_component_type actualgenerators:tuning
@@ -580,6 +585,7 @@ minecraft:item actualgenerators:nickel_dust
 minecraft:item actualgenerators:nickel_flux_crystal
 minecraft:item actualgenerators:nickel_ingot
 minecraft:item actualgenerators:nickel_ore
+minecraft:item actualgenerators:ore_map
 minecraft:item actualgenerators:overclock_upgrade
 minecraft:item actualgenerators:particle_collider
 minecraft:item actualgenerators:photovore
@@ -639,6 +645,7 @@ minecraft:item actualgenerators:ultimate_item_input_hatch
 minecraft:item actualgenerators:ultimate_item_output_hatch
 minecraft:item actualgenerators:ultimate_tier_upgrade
 minecraft:item actualgenerators:unbound_link_card
+minecraft:item actualgenerators:uplink_module
 minecraft:item actualgenerators:wide_field_module
 minecraft:item actualgenerators:wolframite_ore
 minecraft:item actualgenerators:wrench
@@ -687,6 +694,7 @@ minecraft:recipe_serializer actualgenerators:filter_copy
 minecraft:recipe_serializer actualgenerators:growing
 minecraft:recipe_serializer actualgenerators:hatch_shaped
 minecraft:recipe_serializer actualgenerators:hatch_shapeless
+minecraft:recipe_serializer actualgenerators:ore_map
 minecraft:recipe_serializer actualgenerators:rack_crystals
 minecraft:recipe_serializer actualgenerators:reacting
 minecraft:recipe_serializer actualgenerators:refining
@@ -737,12 +745,14 @@ number modules/arc_caster 1 MAGNET
 number modules/arc_caster 2 WIDE_FIELD
 number modules/arc_caster 3 FOCUS
 number modules/arc_caster 4 STUN
+number modules/arc_caster 5 UPLINK
 number modules/arc_chestplate 0 FLIGHT
 number modules/arc_cutter 0 BOOSTER
 number modules/arc_cutter 1 MAGNET
 number modules/arc_cutter 2 INDUCTION
 number modules/arc_cutter 3 SEEDER
 number modules/arc_cutter 4 LIVE_EDGE
+number modules/arc_cutter 5 UPLINK
 number modules/arc_helmet 0 SIGHT
 number modules/arc_helmet 1 BREATHER
 number modules/arc_leggings 0 SERVO
@@ -750,6 +760,7 @@ number modules/tuning_drill 0 BOOSTER
 number modules/tuning_drill 1 MAGNET
 number modules/tuning_drill 2 WIDE_FIELD
 number modules/tuning_drill 3 INDUCTION
+number modules/tuning_drill 4 UPLINK
 number pad_signal_source 0 SIGNAL
 number pad_signal_source 1 COMPARATOR
 number pad_signal_source 2 STOCK
@@ -915,6 +926,11 @@ state actualgenerators:diamond_item_output_hatch formed=false
 state actualgenerators:diamond_item_output_hatch formed=true
 state actualgenerators:distillation_tray formed=false
 state actualgenerators:distillation_tray formed=true
+state actualgenerators:drill_pipe axis=x
+state actualgenerators:drill_pipe axis=y
+state actualgenerators:drill_pipe axis=z
+state actualgenerators:drill_pipe collar=false
+state actualgenerators:drill_pipe collar=true
 state actualgenerators:drill_pipe formed=false
 state actualgenerators:drill_pipe formed=true
 state actualgenerators:drilling_mud level=0
@@ -1335,3 +1351,20 @@ state actualgenerators:ultimate_item_output_hatch facing=south
 state actualgenerators:ultimate_item_output_hatch facing=west
 state actualgenerators:ultimate_item_output_hatch formed=false
 state actualgenerators:ultimate_item_output_hatch formed=true
+word logistics.FilterContents$Kind damaged
+word logistics.FilterContents$Kind enchanted
+word logistics.FilterContents$Kind exact
+word logistics.FilterContents$Kind mod
+word logistics.FilterContents$Kind name
+word logistics.FilterContents$Kind tag
+word logistics.FilterTerms$Enchanted any
+word logistics.FilterTerms$Enchanted no
+word logistics.FilterTerms$Enchanted yes
+word machine.multiblock.CoilPiece corner_ne
+word machine.multiblock.CoilPiece corner_nw
+word machine.multiblock.CoilPiece corner_se
+word machine.multiblock.CoilPiece corner_sw
+word machine.multiblock.CoilPiece none
+word machine.multiblock.CoilPiece plain
+word machine.multiblock.CoilPiece ring_x
+word machine.multiblock.CoilPiece ring_z

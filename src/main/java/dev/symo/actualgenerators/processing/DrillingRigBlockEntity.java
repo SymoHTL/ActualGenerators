@@ -1,37 +1,45 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.item.OreMapItem;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
+import dev.symo.actualgenerators.machine.multiblock.DrillPipeBlock;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
-import dev.symo.actualgenerators.menu.ChemicalPlantMenu;
+import dev.symo.actualgenerators.menu.DrillingRigMenu;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
-import dev.symo.actualgenerators.registry.ModMenus;
+import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 /**
  * The Drilling Rig: a derrick that brings up raw ore
@@ -44,11 +52,18 @@ import java.util.List;
  * each ore as often as its share. Rigs whose pipes go down in one chunk share what one of them
  * would bring up, as Spawner Siphons share a spawner: each lot takes as many times as long as
  * there are rigs at work there when it starts, at that many times less FE a tick.
+ *
+ * <p>Three slots of its own hold Ore Maps ({@link OreMapItem}): each makes its ore a larger part of the turn from the next
+ * batch on ({@link ChunkOres#mapped}). They are set by hand and by nothing else, for what a rig brings up is a choice like
+ * its upgrades and no material: the hatches never see them.
  */
 public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     private static final String KEY_DEPTH = "Depth";
     private static final String KEY_BORE = "Bore";
     private static final String KEY_TURN = "Turn";
+    private static final String KEY_MAPS = "Maps";
+    /** How many Ore Maps a rig takes. */
+    public static final int MAPS = 3;
     /** How often a rig at work is felt in the ground by the Growth Chambers round it. */
     private static final int RUMBLE_TICKS = 40;
 
@@ -58,11 +73,12 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     private int bore;
     /** Which of the ores comes up next: a place in {@link ChunkOres#order}. */
     private int turn;
+    private final ItemStackHandler maps = slots(MAPS, 1, stack -> stack.is(ModItems.ORE_MAP.get()));
     @NotSaved("a clock: the first working tick after a load rumbles")
     private long rumblesAt;
 
-    /** The chunk's ores and their order, for the recipes they were worked out from. */
-    @NotSaved("worked out from the world's seed and the recipes on the first tick")
+    /** The chunk's ores with the maps' weight on them, and their order; null where one of what they come from changed. */
+    @NotSaved("worked out from the world's seed, the recipes and the maps on the first tick")
     private @Nullable List<ChunkOres.Ore> ores;
     @NotSaved("worked out with the ores")
     private int[] order = new int[0];
@@ -72,6 +88,10 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
     private @Nullable ChunkPos oresUnder;
     @NotSaved("which shares of the config the ores were worked out with")
     private List<Integer> oresShared = List.of();
+    @NotSaved("which bonus of the config the maps were weighed with")
+    private double oresMapped;
+    @NotSaved("the tick a window last asked for the ores in")
+    private long oresAskedAt;
 
     public DrillingRigBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.DRILLING_RIG.get(), pos, state,
@@ -108,6 +128,17 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         return part == Part.PIPE ? ModBlocks.DRILL_PIPE.get() : ownBlock();
     }
 
+    /** The string stands upright, whichever way its lengths were put down, and wears a collar where floor or beams go all round it. */
+    @Override
+    protected BlockState shellState(Structure box, BlockPos pos, BlockState state, boolean formed) {
+        if (!state.is(ModBlocks.DRILL_PIPE.get())) {
+            return state;
+        }
+        boolean held = formed && partAt(box.min(), box.max(), pos.west()) != null;
+        BlockState upright = formed ? state.setValue(DrillPipeBlock.AXIS, Direction.Axis.Y) : state;
+        return upright.setValue(DrillPipeBlock.COLLAR, held);
+    }
+
     /** Mud goes in and ore comes out. */
     @Override
     public boolean acceptsHatch(HatchKind kind, HatchDirection direction) {
@@ -126,14 +157,76 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         ChunkPos chunk = chunkBelow();
         RecipeManager recipes = level.getRecipeManager();
         List<Integer> shares = ChunkOres.shares();
-        if (ores == null || oresOf != recipes || !chunk.equals(oresUnder) || !shares.equals(oresShared)) {
-            ores = ChunkOres.under(level, chunk);
+        double bonus = mapBonus();
+        if (ores == null || oresOf != recipes || !chunk.equals(oresUnder) || !shares.equals(oresShared) || bonus != oresMapped) {
+            ores = ChunkOres.mapped(ChunkOres.under(level, chunk), IntStream.range(0, MAPS).mapToObj(maps::getStackInSlot).toList(), bonus);
             order = ChunkOres.order(ores);
             oresShared = shares;
+            oresMapped = bonus;
             oresOf = recipes;
             oresUnder = chunk;
         }
         return ores;
+    }
+
+    /**
+     * What lies under a rig that stands, each ore with the share it has now; nothing where none stands or on the client. A
+     * window asks a dozen times a tick: whether the recipes or the config changed is looked at once.
+     */
+    public List<ChunkOres.Ore> oresBelow() {
+        if (!isFormed() || !(level instanceof ServerLevel server)) {
+            return List.of();
+        }
+        if (ores == null || oresAskedAt != server.getGameTime()) {
+            oresAskedAt = server.getGameTime();
+            return ores(server);
+        }
+        return ores;
+    }
+
+    public ItemStackHandler maps() {
+        return maps;
+    }
+
+    /** What an Ore Map in one of the slots does. */
+    public enum MapState {
+        /** No map, or no rig that stands. */
+        NONE,
+        /** Its ore comes up more often. */
+        FOUND,
+        /** Its ore is not under this chunk: it does nothing. */
+        NOT_BELOW,
+        /** The server's config gives a map no bonus: no map does anything. */
+        OFF;
+
+        private static final MapState[] VALUES = values();
+
+        /** @param below the ores under a rig that stands; @param bonus what the config says a map adds */
+        public static MapState of(ItemStack map, List<ChunkOres.Ore> below, double bonus) {
+            if (bonus <= 0) {
+                return OFF;
+            }
+            return map.isEmpty() ? NONE : below.stream().anyMatch(ore -> ChunkOres.isOn(map, ore)) ? FOUND : NOT_BELOW;
+        }
+
+        public static MapState byOrdinal(int ordinal) {
+            return ordinal >= 0 && ordinal < VALUES.length ? VALUES[ordinal] : NONE;
+        }
+    }
+
+    public MapState mapState(int slot) {
+        return isFormed() ? MapState.of(maps.getStackInSlot(slot), oresBelow(), mapBonus()) : MapState.NONE;
+    }
+
+    private static double mapBonus() {
+        return ServerConfig.valueOr(ServerConfig.RIG_ORE_MAP_BONUS, 1.0);
+    }
+
+    /** A map went in or out: the ores are weighed again before the next batch. */
+    @Override
+    protected void contentsChanged() {
+        ores = null;
+        super.contentsChanged();
     }
 
     /** Blocks between the rig's floor and the bottom of the world. */
@@ -265,6 +358,7 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         tag.putInt(KEY_DEPTH, depth);
         tag.putInt(KEY_BORE, bore);
         tag.putInt(KEY_TURN, turn);
+        tag.put(KEY_MAPS, maps.serializeNBT(registries));
     }
 
     @Override
@@ -273,10 +367,18 @@ public class DrillingRigBlockEntity extends ShapedPlantBlockEntity {
         depth = SavedCount.of(tag, KEY_DEPTH);
         bore = SavedCount.of(tag, KEY_BORE);
         turn = SavedCount.of(tag, KEY_TURN);
+        OversizedStacks.load(tag, KEY_MAPS, maps, registries);
+        ores = null;
+    }
+
+    @Override
+    protected void takeContents(Consumer<ItemStack> to) {
+        super.takeContents(to);
+        takeAll(maps, to);
     }
 
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
-        return new ChemicalPlantMenu(ModMenus.DRILLING_RIG.get(), containerId, playerInventory, this);
+        return new DrillingRigMenu(containerId, playerInventory, this);
     }
 }

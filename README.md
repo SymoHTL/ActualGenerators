@@ -73,7 +73,8 @@ Every machine in the mod ships with the same chassis:
 - **Per-side auto input/output** — push and pull, fully configurable per face, with the
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
-  into whatever it was set down next to.
+  into whatever it was set down next to. Switched on, what is made goes straight into the
+  neighbour, and only what does not fit there into the machine's own slots.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
@@ -264,12 +265,15 @@ tick.
   drills down to the bedrock, a number in its window and never a block of the
   world, and then brings raw ore up for as long as it has FE and Drilling Mud.
   Every chunk has up to four ores of its own (two in the Nether, none in the
-  End), which the Thermal Probe reads; rigs in one chunk share it.
+  End), which the Thermal Probe reads; rigs in one chunk share it. Up to three
+  **Ore Maps**, each crafted from an empty map and a piece of the ore, bring that
+  ore up more often. A pack's own drilling recipe gets its map without doing anything.
 - **Particle Collider** — **Built.** A ring on the ground, 15 to 31 blocks across,
   whose size is the speed of its particle: 0.667, 0.875 or 0.933 of the speed of light. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
   Shards and Nether Stars. The beam climbs over a minute of full power and falls
-  five times as fast when the power dips. Recipes of all three are datapack types
+  five times as fast when the power dips. You see it: two lights race round the tube until they are
+  one ring, and every collision sends out two rings of light, one level and one upright. Recipes of all three are datapack types
   (`actualgenerators:growing`, `drilling`, `colliding`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
   resonant frequency, and a crusher does not know it until it has taken that
@@ -311,15 +315,16 @@ tick.
   out of loses nothing, one sat on a full charge bleeds, whatever redstone says. Buffer for a spiky
   base, not a vault.
 - **Stores** (multiblocks): **Built.** Cubes of three, five, seven or nine with a floor and a crown of casing, where
-  the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing.
+  the hatches go, and walls of **Flux Glass** or casing, mixed as you like. They need no power and lose nothing to time.
   - The **Flux Vault** keeps FE in **Flux Racks**, one kind of rack with four cells for Flux Crystals of any metal. A
     crystal in it holds ten times what it holds in a pocket, and the whole vault doubles with every 200
     crystals: 81.1 MFE for the smallest full of Lead crystals, 816 TFE for the largest full of
-    Darmstadtium ones.
+    Darmstadtium ones. Take racks out and what the other crystals have no room for is lost.
   - The **Stratum Tank** keeps up to eight fluids in layers you see through its glass, the heaviest at
     the bottom, 256 to 87,808 buckets. Every hatch reaches every layer.
   - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate. An ingot, its block and its
-    nuggets are one kind: blocks go in, nuggets come out. A Crate on its own is a drawer.
+    nuggets are one kind: blocks go in, nuggets come out. Pipes and AE2 count it once, as ingots, and a Filter in an
+    output hatch gives blocks or nuggets instead. A Crate on its own is a drawer.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
   for **Flux Crystals**: quantized, stackable energy items that expose the
   *standard* FE item capability. There are five, the Lead, the Nickel, the Silver, the
@@ -346,9 +351,11 @@ tick.
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
   whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
   monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
-  is worn in one of three looks, picked in its window. The tools take
-  eight of their own (Booster, Magnet, Wide Field, Induction, Seeder, Live Edge, Focus, Stun), one for each step of the
-  crystal. Nothing wears out.
+  is worn in one of three looks, picked in its window. There are nine modules for the tools (Booster, Magnet, Wide Field,
+  Induction, Seeder, Live Edge, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
+  crystal; Induction smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
+  your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows what it takes. Nothing
+  wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
   its own: load it with Flux Crystals and it keeps everything else in your inventory
   charged — tools, armor, any mod's gear that speaks the FE item capability. It holds
@@ -501,7 +508,8 @@ the first and the last of many machines, a card that holds a pad opens a window
 that puts that pad on every one of them, on the sides you light: whole pads with
 their filters and upgrades, paid out of your inventory and your ME or Refined
 Storage system (not that system on a Public network), up to 2,048 a press, every spot asked of the claim it lies in;
-**Take Off** in the same window undoes it. Tabs off the window's right edge **export** the
+**Take Off** in the same window undoes it. Whatever a label, a card or an import took out of
+your inventory, or put back into it, is said after the press over the hotbar. Tabs off the window's right edge **export** the
 pad's setup to the clipboard as text and **import** one from it, every number
 clamped as the window would clamp it, **pause** the pad (it moves nothing and
 keeps its setup) and, clicked twice, **reset** it: blank, its filters and

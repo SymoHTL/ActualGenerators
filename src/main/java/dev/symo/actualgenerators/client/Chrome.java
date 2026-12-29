@@ -1,18 +1,23 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterThings;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.RedstoneMode;
+import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.Icons;
+import dev.symo.actualgenerators.menu.InventoryNewsText;
+import dev.symo.actualgenerators.menu.Layers;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.menu.WindowText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -41,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Function;
 
 /**
@@ -107,10 +113,26 @@ final class Chrome {
         Paint.slot(graphics, x, y);
     }
 
+    /** Light in and round a slot whose item has a place in what the window is about; drawn after every frame. */
+    static void slotMark(GuiGraphics graphics, int x, int y, int accent) {
+        Paint.fill(graphics, x, y, 16, 16, WindowColours.at(accent, 70));
+        Paint.ring(graphics, x - 1, y - 1, 18, 18, accent);
+        Paint.glow(graphics, x - 1, y - 1, 18, 18, accent, 120);
+    }
+
     /** A faded picture of what an empty slot takes. */
     static void slotHint(GuiGraphics graphics, int x, int y, ItemStack picture) {
         graphics.renderItem(picture, x, y);
         graphics.fill(RenderType.guiGhostRecipeOverlay(), x, y, x + 16, y + 16, WindowColours.GHOST);
+    }
+
+    /** An item at half its size, eight pixels of the window. */
+    static void small(GuiGraphics graphics, ItemStack stack, int x, int y) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(x, y, 0);
+        graphics.pose().scale(0.5F, 0.5F, 1);
+        graphics.renderItem(stack, 0, 0);
+        graphics.pose().popPose();
     }
 
     /** The dark hollow a gauge or a bar fills, with its edge a pixel wider all round. */
@@ -119,37 +141,9 @@ final class Chrome {
     }
 
     /** A buffer's charge, filled from the bottom; nothing for what holds none. */
-    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, long stored, long capacity, boolean flows) {
+    static void charge(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, Glide shown, long stored, long capacity, boolean flows) {
         Paint.energy(graphics, left + bar.x(), top + bar.y(), bar.width(), bar.height(),
-                capacity <= 0 ? 0 : stored / (double) capacity, flows);
-    }
-
-    /** Where in a list its window stands; nothing for a list that fits. */
-    static void scrollbar(GuiGraphics graphics, int left, int top, MachineLayout.Box bar, int at, int total, int shown) {
-        int most = total - shown;
-        if (most <= 0) {
-            return;
-        }
-        int x = left + bar.x();
-        int y = top + bar.y();
-        Paint.well(graphics, x, y, bar.width(), bar.height());
-        int thumb = thumb(bar, total, shown);
-        int from = y + (bar.height() - thumb) * Math.min(at, most) / most;
-        Paint.key(graphics, x, from, bar.width(), thumb, ACCENT, false);
-    }
-
-    private static int thumb(MachineLayout.Box bar, int total, int shown) {
-        return Math.max(8, bar.height() * shown / total);
-    }
-
-    /** The first line a list shows with the pointer on its {@link #scrollbar} at this height. */
-    static int scrolledTo(int top, MachineLayout.Box bar, double mouseY, int total, int shown) {
-        int most = total - shown;
-        if (most <= 0) {
-            return 0;
-        }
-        int thumb = thumb(bar, total, shown);
-        return (int) Math.round(Math.clamp((mouseY - top - bar.y() - thumb / 2.0) / (bar.height() - thumb), 0.0, 1.0) * most);
+                shown.at(capacity <= 0 ? 0 : stored / (double) capacity, Util.getMillis()), flows);
     }
 
     /**
@@ -224,6 +218,26 @@ final class Chrome {
         int x = left + line.x(width);
         graphics.drawString(font, run, x + line.lead(), top + line.box().y(), line.tone().colour, line.tone().shadow);
         return x;
+    }
+
+    /**
+     * A text over the hotbar, its lines laid out from {@code top}. Over the world it has behind it what the game's own line there
+     * has, nothing as the game is shipped; over a window it has a dark strip, or nobody could read it.
+     */
+    static void message(GuiGraphics graphics, Font font, int top, List<PadWindowText.Line> lines, boolean overAWindow) {
+        int wide = lines.stream().mapToInt(line -> font.width(line.fit(font::width))).max().orElse(0);
+        int behind = overAWindow ? WindowColours.OVER_A_WINDOW : Minecraft.getInstance().options.getBackgroundColor(0.0F);
+        int left = (graphics.guiWidth() - wide) / 2 - InventoryNewsText.STRIP;
+        graphics.pose().pushPose();
+        if (overAWindow) {
+            graphics.pose().translate(0, 0, Layers.MESSAGE);
+        }
+        if (behind != 0) {
+            int from = top - InventoryNewsText.STRIP;
+            graphics.fill(left, from, left + wide + 2 * InventoryNewsText.STRIP, from + InventoryNewsText.height(lines.size()), behind);
+        }
+        lines.forEach(line -> drawLine(graphics, font, 0, top, line));
+        graphics.pose().popPose();
     }
 
     /** How small a readout that will not fit is drawn before it is cut instead. */
@@ -339,6 +353,14 @@ final class Chrome {
     /** Where the pill of that line begins, without drawing it. */
     static int pillStart(Font font, MachineMenu.TextLine line) {
         return line.box().x() + line.box().width() - Math.min(font.width(line.text()), line.box().width()) - PILL_LEAD;
+    }
+
+    /** "Inventory", unless the pill of the status line beside it lies on the word. */
+    static void inventoryLabel(GuiGraphics graphics, Font font, Component label, int windowHeight, @Nullable MachineMenu.TextLine status) {
+        MachineLayout.Box box = WindowText.inventoryBox(windowHeight);
+        if (status == null || pillStart(font, status) > box.x() + Math.min(box.width(), font.width(label)) + 2) {
+            drawLine(graphics, font, 0, 0, WindowText.inventory(label, windowHeight));
+        }
     }
 
     static boolean isOver(double mouseX, double mouseY, int left, int top, MachineLayout.Box box) {
@@ -549,17 +571,14 @@ final class Chrome {
 
     /**
      * How every box to type in looks: no border of its own, light text, and a hint that reads. What it stands on
-     * is {@link #typingGround}. Gate {@code checkTextBoxesAreDressedOneWay} in {@code ./gradlew build}.
+     * is {@link #typingGround}. Only a {@link TextBox} calls it. Gate {@code checkPadWindowsDrawThroughChrome}.
      */
-    static void dressTextBox(EditBox box, Component hint) {
-        dressTextBox(box);
-        box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
-    }
-
-    /** A box that never stands empty for long says nothing while it is. */
-    static void dressTextBox(EditBox box) {
+    static void dressTextBox(EditBox box, @Nullable Component hint) {
         box.setBordered(false);
         box.setTextColor(TYPED);
+        if (hint != null) {
+            box.setHint(hint.copy().withColor(WindowColours.rgb(WindowColours.HINT)));
+        }
     }
 
     /** The ink of what is typed, and the red it turns while it cannot be taken. */
@@ -608,7 +627,7 @@ final class Chrome {
         Font font = Minecraft.getInstance().font;
         float scale = MachineLayout.countScale(font.width(text));
         graphics.pose().pushPose();
-        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, 200);
+        graphics.pose().translate(x + 17 - font.width(text) * scale, y + 17 - 8 * scale, Layers.ON_ITEM);
         graphics.pose().scale(scale, scale, 1);
         graphics.drawString(font, text, 0, 0, WindowColours.INK_WHITE, true);
         graphics.pose().popPose();
@@ -667,7 +686,7 @@ final class Chrome {
             drawFluid(graphics, entry.fluid(), x, y);
         } else if (entry.isChemical()) {
             drawChemical(graphics, entry.chemical().orElseThrow(), x, y);
-        } else if (!entry.item().isEmpty()) {
+        } else if (Layers.isItem(entry)) {
             graphics.renderItem(entry.item(), x, y);
         } else if (!entry.isEmpty()) {
             // A tag, a mod or a name with nothing under it: a sign where the picture would be.
@@ -708,6 +727,15 @@ final class Chrome {
         graphics.renderTooltip(font, lines.stream().flatMap(line -> font.split(line, TOOLTIP_WIDTH).stream()).toList(), mouseX, mouseY);
     }
 
+    /** The same with things shown by their pictures under its first line. */
+    static void tooltip(GuiGraphics graphics, Font font, List<Component> lines, @Nullable PictureRows pictures, int mouseX, int mouseY) {
+        if (pictures == null) {
+            tooltip(graphics, font, lines, mouseX, mouseY);
+        } else {
+            graphics.renderTooltip(font, lines, Optional.of(pictures), mouseX, mouseY);
+        }
+    }
+
     /** A tooltip's lines, as the game draws them. */
     static List<FormattedCharSequence> lines(Component... lines) {
         return Arrays.stream(lines).map(Component::getVisualOrderText).toList();
@@ -737,10 +765,13 @@ final class Chrome {
         };
     }
 
-    /** {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them, whatever they are. */
+    /**
+     * {@link #drawEntry} as high over the window as an item stands, so that one {@link #fade} goes over all of them,
+     * whatever they are, and a sign on one ({@link #drawCount}) over it.
+     */
     static void drawRaised(GuiGraphics graphics, FilterContents.Entry entry, int x, int y) {
         graphics.pose().pushPose();
-        graphics.pose().translate(0, 0, 100);
+        graphics.pose().translate(0, 0, Layers.lift(entry));
         drawEntry(graphics, entry, x, y);
         graphics.pose().popPose();
     }

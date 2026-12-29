@@ -18,9 +18,11 @@ import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
+import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -162,6 +164,10 @@ final class StoreRigs {
 
     static ItemStack only(ItemStack item) {
         return filter(FilterContents.Entry.ofItem(item));
+    }
+
+    static ItemStack only(Item... items) {
+        return filter(Arrays.stream(items).map(item -> FilterContents.Entry.ofItem(new ItemStack(item))).toArray(FilterContents.Entry[]::new));
     }
 
     static ItemStack only(FluidStack fluid) {

@@ -2,21 +2,25 @@ package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.ArcSuit;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
+import dev.symo.actualgenerators.item.gear.Gait;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearCost;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.item.gear.GearModules;
 import dev.symo.actualgenerators.item.gear.GearPower;
+import dev.symo.actualgenerators.item.gear.GearStats;
 import dev.symo.actualgenerators.item.gear.GearWords;
 import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.item.gear.Uplink;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.Costly;
-import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -28,6 +32,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -35,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The window of the Tuning Drill, the Arc Cutter, the Arc Caster and each piece of the Arc Suit:
@@ -52,16 +58,20 @@ public class GearMenu extends HeldItemMenu {
     /** The drill's three, one after the other, and from {@link #BUTTON_MODULE} the switches of the modules. */
     public static final int BUTTON_MODE = 0;
     public static final int BUTTON_MODULE = 10;
-    /** The Servo's slider: one more for every tenth of its speed, up to {@link #SERVO_STEPS}. */
-    public static final int BUTTON_SERVO = 20;
+    /** The Servo's slider for a walk: one more for every tenth of its speed, up to {@link #SERVO_STEPS}. */
+    private static final int BUTTON_WALK = 20;
     public static final int SERVO_STEPS = 10;
     /** Whether the Servo steps up a block. */
     public static final int BUTTON_STEP = 32;
     /** What a piece of the suit looks like: the next look, and the one before. */
     public static final int BUTTON_LOOK = 33;
     public static final int BUTTON_LOOK_BACK = 34;
+    /** Whether the Servo's speed shows in the field of view. */
+    public static final int BUTTON_VIEW = 35;
     /** The tabs, by {@link #PLACES}. */
     public static final int BUTTON_TAB = 40;
+    /** The Servo's slider for a sprint, as the one for a walk; past the tabs. */
+    private static final int BUTTON_SPRINT = 60;
 
     /** In place of a slot: whatever the player has picked in the hotbar. */
     private static final int IN_HAND = -1;
@@ -75,9 +85,8 @@ public class GearMenu extends HeldItemMenu {
     private static final int ROW_PITCH = 20;
     private static final int LINES = 5;
     private static final int SWITCH = 17;
-    /** The line the Servo's slider stands in, and the one below the switch that follows it. */
-    private static final int SLIDER_ROW = 1;
-    private static final int BELOW_THE_STEP = 4;
+    /** The line below the Servo's two sliders and the two switches that follow them. */
+    private static final int BELOW_THE_SERVO = 4;
     /** Beside "Inventory", where a machine's window says how the machine is. */
     public static final MachineLayout.Box LOOK_BUTTON = new MachineLayout.Box("look button", 63, 97, 108, 12);
     /** Its words stand on the line "Inventory" stands on. */
@@ -87,10 +96,15 @@ public class GearMenu extends HeldItemMenu {
     private static final int PLAYER_INVENTORY_Y = 112;
     private static final int HOTBAR_Y = 170;
 
+    /** What the tool's Uplink did last, an {@link Uplink.State} by its place, and until when that stands. */
+    private final DataSlot uplink = addDataSlot(DataSlot.standalone());
+    private long uplinkStands;
+
     /** Opens it on the tool in this slot of the player's inventory, a piece that is worn included. */
     public static void open(ServerPlayer player, int slot) {
         ItemStack stack = player.getInventory().getItem(slot);
         if (stack.getItem() instanceof Gear) {
+            GearModules.giveBackWhatIsNoneOfIts(player, stack);
             Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) -> new GearMenu(id, inventory, slot),
                     stack.getHoverName()), buffer -> {
                 buffer.writeVarInt(slot);
@@ -163,6 +177,9 @@ public class GearMenu extends HeldItemMenu {
             }
         }
         addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y);
+        if (playerInventory.player instanceof ServerPlayer player) {
+            uplink.set(Uplink.look(player, gear()).ordinal());
+        }
     }
 
     /** The tool this window is open on, read back from the inventory each time it is needed. */
@@ -188,6 +205,11 @@ public class GearMenu extends HeldItemMenu {
         return line == 0 ? whole : new MachineLayout.Box(whole.name(), whole.x(), whole.y(), whole.width() - SWITCH - 2, whole.height());
     }
 
+    /** The one line beside a free slot of the panel. */
+    public static MachineLayout.Box freeLine(int place) {
+        return panelLine(place, 1);
+    }
+
     private static int moduleRow(Gear gear, int place) {
         return FIRST_ROW + (place + (gear.takesCrystal() ? 1 : 0)) * ROW_PITCH;
     }
@@ -211,18 +233,35 @@ public class GearMenu extends HeldItemMenu {
         return new MachineLayout.Box("tab " + index, MachineLayout.WIDTH, 6 + index * 24, MachineLayout.BAY_WIDTH, 22);
     }
 
-    /** How much of its speed the Servo uses. */
-    public static MachineLayout.Box servoSlider() {
-        return new MachineLayout.Box("servo slider", MachineLayout.TEXT_X, 44 + SLIDER_ROW * 10, 138, 9);
+    /** How much of its speed the Servo uses for a walk, and below that for a sprint: what it adds, and the slider beside it. */
+    public static MachineLayout.Box servoSlider(Gait gait) {
+        return new MachineLayout.Box("servo slider " + gait.id(), 88, 44 + gait.ordinal() * 11, 60, 9);
     }
 
-    /** The switch for stepping up a block, below the Servo's slider. */
+    private static MachineLayout.Box servoText(Gait gait) {
+        return new MachineLayout.Box("servo " + gait.id(), MachineLayout.TEXT_X, servoSlider(gait).y(), 76, 9);
+    }
+
+    /** The press that sets the slider of this gait to this step. */
+    public static int servoButton(Gait gait, int step) {
+        return (gait == Gait.WALK ? BUTTON_WALK : BUTTON_SPRINT) + step;
+    }
+
+    /** The Servo's two switches, side by side below its sliders: whether it steps up a block, and whether its speed shows in the field of view. */
     public static MachineLayout.Box stepButton() {
-        return new MachineLayout.Box("switch step", 131, servoSlider().y() + 12, SWITCH, SWITCH);
+        return new MachineLayout.Box("switch step", 60, 66, SWITCH, SWITCH);
+    }
+
+    public static MachineLayout.Box viewButton() {
+        return new MachineLayout.Box("switch view", 131, 66, SWITCH, SWITCH);
     }
 
     private static MachineLayout.Box stepText() {
-        return new MachineLayout.Box("step", MachineLayout.TEXT_X, stepButton().y() + 5, 118, 9);
+        return new MachineLayout.Box("step", MachineLayout.TEXT_X, stepButton().y() + 5, 48, 9);
+    }
+
+    private static MachineLayout.Box viewText() {
+        return new MachineLayout.Box("view", 80, viewButton().y() + 5, 49, 9);
     }
 
     /** Beside the crystal: how the drill digs, or the first thing the crystal makes of the suit. */
@@ -263,11 +302,16 @@ public class GearMenu extends HeldItemMenu {
             case LIVE_EDGE -> Icons.SPREAD;
             case FOCUS -> Icons.TARGET;
             case STUN -> Icons.PAUSE;
+            case UPLINK -> Icons.DISH;
         };
     }
 
     public static Icons.Icon stepIcon() {
         return Icons.STAIRS;
+    }
+
+    public static Icons.Icon viewIcon() {
+        return Icons.VIEW;
     }
 
     /** Everything the window of this kind of tool draws that is not a slot, whatever is in it. */
@@ -285,7 +329,7 @@ public class GearMenu extends HeldItemMenu {
             boxes.add(moduleButton(gear, place));
         }
         if (gear.modules().contains(GearModule.SERVO)) {
-            boxes.addAll(List.of(servoSlider(), stepButton()));
+            boxes.addAll(List.of(servoSlider(Gait.WALK), servoSlider(Gait.SPRINT), stepButton(), viewButton()));
         }
         for (int index = 0; index < PLACES.length; index++) {
             boxes.add(tab(index));
@@ -312,23 +356,61 @@ public class GearMenu extends HeldItemMenu {
             boxes.add(crystalText(gear));
         }
         boolean servo = gear.modules().contains(GearModule.SERVO);
-        for (int row = firstLine(gear); row < LINES; row++) {
-            if (!servo || row < SLIDER_ROW || row >= BELOW_THE_STEP) {
-                boxes.add(textRow(row));
-            }
+        for (int row = servo ? BELOW_THE_SERVO : firstLine(gear); row < LINES; row++) {
+            boxes.add(textRow(row));
         }
         if (servo) {
-            boxes.add(stepText());
+            boxes.addAll(List.of(servoText(Gait.WALK), servoText(Gait.SPRINT), stepText(), viewText()));
         }
-        if (!gear.host().isTool()) {
-            boxes.add(LOOK_BUTTON);
-        }
+        boxes.add(gear.host().isTool() ? MachineLayout.STATUS : LOOK_BUTTON);
         return boxes;
     }
 
     /** The lines stand below the last module: a chestplate's begin two further down. */
     private static int firstLine(Gear gear) {
         return gear.host().isTool() ? 0 : Math.max(0, gear.modules().size() + (gear.takesCrystal() ? 1 : 0) - 1) * 2;
+    }
+
+    // ---- the Uplink, where a machine's window says how the machine is
+
+    /** A pass of the tool's Uplink came to this. It stands for a second, as the reason a machine stands still for does. */
+    public void uplinkDid(Uplink.State state) {
+        long now = playerInventory.player.level().getGameTime();
+        if (state.ordinal() != uplink.get() && now >= uplinkStands) {
+            uplink.set(state.ordinal());
+            uplinkStands = now + MachineBlockEntity.HALT_HOLD_TICKS;
+        }
+    }
+
+    public Uplink.State uplink() {
+        return GearModules.isOn(gear(), GearModule.UPLINK) ? Uplink.State.byOrdinal(uplink.get()) : Uplink.State.NOTHING;
+    }
+
+    /** Whether the tool charges, or why it does not; null without an Uplink at work in it. */
+    public @Nullable MachineMenu.TextLine statusLine() {
+        return statusLine(uplink());
+    }
+
+    public static @Nullable MachineMenu.TextLine statusLine(Uplink.State state) {
+        if (state == Uplink.State.NOTHING) {
+            return null;
+        }
+        int colour = switch (state) {
+            case LOW -> MachineMenu.HALT_COLOUR;
+            case OUT_OF_RANGE -> MachineMenu.WAITS_COLOUR;
+            default -> MachineMenu.WORKS_COLOUR;
+        };
+        return new MachineMenu.TextLine(MachineLayout.STATUS, uplinkSays(state, "").copy().withStyle(style -> style.withColor(colour)), true);
+    }
+
+    /** The same under the pointer, and what to do about it. */
+    public static List<Component> statusTip(Uplink.State state) {
+        return state == Uplink.State.NOTHING ? List.of() : List.of(uplinkSays(state, ""), uplinkSays(state, ".help"));
+    }
+
+    private static Component uplinkSays(Uplink.State state, String more) {
+        String key = "uplink." + state.name().toLowerCase(Locale.ROOT) + more;
+        return state == Uplink.State.LOW && !more.isEmpty() ? tr(key, Numbers.sent(GearStats.uplinkLeaves())) : tr(key);
     }
 
     // ---- what it says
@@ -374,7 +456,7 @@ public class GearMenu extends HeldItemMenu {
             } else {
                 GearModule module = gear.modules().get(place);
                 said.add(plain(PadWindowText.line(moduleText(gear, place),
-                        GearModules.isOn(stack, module) ? PadWindowText.Tone.TEXT : PadWindowText.Tone.MUTED, module.tells())));
+                        GearModules.isOn(stack, module) ? PadWindowText.Tone.TEXT : PadWindowText.Tone.MUTED, module.tells(gear.host()))));
             }
         }
         int row = firstLine(gear);
@@ -447,8 +529,8 @@ public class GearMenu extends HeldItemMenu {
         List<Component> tip = new ArrayList<>();
         if (module != null) {
             tip.add(GearModules.says(stack, slot, module));
-            tip.add(module.tells());
-            Component price = module.price();
+            tip.add(module.tells(gear.host()));
+            Component price = module.price(gear.host());
             if (price != null) {
                 tip.add(price);
             }
@@ -457,11 +539,24 @@ public class GearMenu extends HeldItemMenu {
             tip.add(opens < 0 ? tr("module.closed") : tr("module.opens_with.tip", GearModules.crystalName(opens)));
         } else {
             tip.add(tr(gear.host().isTool() ? "module.any" : "module.slot"));
-            if (gear.host().isTool()) {
-                gear.modules().forEach(one -> tip.add(ModItems.gearModule(one).get().getDescription()));
-            }
         }
         return tip;
+    }
+
+    /** What goes into this free slot of a tool as the tool is now, by its pictures; null where nothing does. */
+    public static @Nullable PictureRows slotPictures(ItemStack stack, int slot) {
+        if (!(stack.getItem() instanceof Gear gear) || !gear.host().isTool() || slot == GearPower.SLOT_CRYSTAL || !GearPower.in(stack, slot).isEmpty()) {
+            return null;
+        }
+        List<GearModule> go = gear.modules().stream().filter(module -> GearModules.whyNotInto(stack, module, slot) == null).toList();
+        return go.isEmpty() ? null : new PictureRows(null, GearWords.rows(gear, go), false);
+    }
+
+    /** Whether this is a module that finds a free slot in the tool now: it is marked where it lies in the inventory. */
+    public boolean goesInNow(ItemStack stack) {
+        ItemStack tool = gear();
+        int slot = stack.getItem() instanceof GearModuleItem && tool.getItem() instanceof Gear gear ? gear.slotFor(tool, stack) : -1;
+        return slot > GearPower.SLOT_CRYSTAL && GearPower.in(tool, slot).isEmpty();
     }
 
     private static Said plain(PadWindowText.Line line) {
@@ -481,17 +576,35 @@ public class GearMenu extends HeldItemMenu {
     /** A piece without a crystal of its own: what the Servo makes of the one in the chestplate, and where the FE is from. */
     private static void fed(ItemStack stack, Gear gear, int feeding, int row, List<Said> said) {
         if (gear.modules().contains(GearModule.SERVO)) {
-            if (hasServo(stack) && feeding >= 0) {
-                said.add(stat(textRow(row), GearWords.servo(feeding, ArcSuitItem.servoLevel(stack)), feeding));
-            }
             if (hasServo(stack)) {
-                boolean steps = GearModules.isOn(stack, GearModule.SERVO) && GearModules.stepsUp(stack);
-                said.add(plain(PadWindowText.line(stepText(), steps ? PadWindowText.Tone.TEXT : PadWindowText.Tone.MUTED, tr("step"))));
+                boolean on = GearModules.isOn(stack, GearModule.SERVO);
+                for (Gait gait : Gait.values()) {
+                    said.add(hurries(stack, gait, feeding, on));
+                }
+                said.add(plain(PadWindowText.line(stepText(), toneOf(on && GearModules.stepsUp(stack)), tr("step.short"))));
+                said.add(plain(PadWindowText.aligned(viewText(), PadWindowText.Align.RIGHT, 0, toneOf(on && GearModules.widensTheView(stack)), tr("view.short"))));
             }
-            row = BELOW_THE_STEP;
+            row = BELOW_THE_SERVO;
         }
         said.add(plain(PadWindowText.line(textRow(row), feeding < 0 ? PadWindowText.Tone.BAD : PadWindowText.Tone.MUTED,
                 tr(feeding < 0 ? "not_fed" : "fed"))));
+    }
+
+    /** What the Servo adds to this gait, beside its slider; what the next crystal would add is under the pointer, where there is room for it. */
+    private static Said hurries(ItemStack stack, Gait gait, int feeding, boolean on) {
+        if (feeding < 0) {
+            return plain(PadWindowText.line(servoText(gait), PadWindowText.Tone.MUTED, tr(gait.id())));
+        }
+        GearWords.Stat stat = GearWords.servo(feeding, gait, ArcSuitItem.servoLevel(stack, gait));
+        List<Component> tip = new ArrayList<>(List.of(tr("stat." + gait.id() + ".tip")));
+        if (stat.better() != null) {
+            tip.add(tr("with_next", GearWords.nextCrystal(feeding), stat.name(stat.better())));
+        }
+        return new Said(PadWindowText.line(servoText(gait), toneOf(on), stat.name(stat.now())), tip);
+    }
+
+    private static PadWindowText.Tone toneOf(boolean on) {
+        return on ? PadWindowText.Tone.TEXT : PadWindowText.Tone.MUTED;
     }
 
     /** What the drill is tuned to, the best first, as far as the window has lines; all of it under the pointer. */
@@ -514,14 +627,20 @@ public class GearMenu extends HeldItemMenu {
         return tr("tuned", name, Numbers.grouped(TuningDrillItem.gainPermille(kind.cut()) / 10));
     }
 
-    /** What the Servo's slider tells. */
-    public static List<Component> servoTip(ItemStack stack) {
-        return List.of(tr("servo.level", Numbers.grouped(ArcSuitItem.servoLevel(stack))), tr("servo.tip"));
+    /** What the Servo's slider for this gait tells. */
+    public static List<Component> servoTip(ItemStack stack, Gait gait) {
+        return List.of(tr("servo." + gait.id(), Numbers.grouped(ArcSuitItem.servoLevel(stack, gait))), tr("servo.tip"));
     }
 
     /** What the switch for stepping up tells. */
     public static List<Component> stepTip(ItemStack stack) {
         return List.of(tr("module." + (GearModules.stepsUp(stack) ? "on" : "off"), tr("step")), Component.translatable("gui.actualgenerators.coupler.toggle"));
+    }
+
+    /** What the switch for the field of view tells. */
+    public static List<Component> viewTip(ItemStack stack) {
+        return List.of(tr("module." + (GearModules.widensTheView(stack) ? "on" : "off"), tr("view")), tr("view.tip"),
+                Component.translatable("gui.actualgenerators.coupler.toggle"));
     }
 
     /** What a piece of the suit is set to look like: the words on its button. */
@@ -557,12 +676,19 @@ public class GearMenu extends HeldItemMenu {
             TuningDrillItem.setMode(stack, TuningDrillItem.Mode.values()[id - BUTTON_MODE]);
             return true;
         }
-        if (hasServo(stack) && id >= BUTTON_SERVO && id <= BUTTON_SERVO + SERVO_STEPS) {
-            ArcSuitItem.setServoLevel(stack, (id - BUTTON_SERVO) * 100 / SERVO_STEPS);
-            return true;
+        for (Gait gait : Gait.values()) {
+            int step = id - servoButton(gait, 0);
+            if (step >= 0 && step <= SERVO_STEPS && hasServo(stack)) {
+                ArcSuitItem.setServoLevel(stack, gait, step * 100 / SERVO_STEPS);
+                return true;
+            }
         }
         if (hasServo(stack) && id == BUTTON_STEP) {
             GearModules.flipStep(stack);
+            return true;
+        }
+        if (hasServo(stack) && id == BUTTON_VIEW) {
+            GearModules.flipView(stack);
             return true;
         }
         if (stack.getItem() instanceof ArcSuitItem && (id == BUTTON_LOOK || id == BUTTON_LOOK_BACK)) {
@@ -591,7 +717,7 @@ public class GearMenu extends HeldItemMenu {
                 ? GearModules.in(stack, 1 + place) : null;
     }
 
-    /** The slider and the switch for stepping up are there once there is a Servo to set. */
+    /** The sliders and the Servo's own switches are there once there is a Servo to set. */
     public static boolean hasServo(ItemStack stack) {
         return stack.getItem() instanceof ArcSuitItem suit && switchedAt(stack, suit.modules().indexOf(GearModule.SERVO)) == GearModule.SERVO;
     }

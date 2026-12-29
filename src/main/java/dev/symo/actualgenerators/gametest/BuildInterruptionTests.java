@@ -496,6 +496,10 @@ public final class BuildInterruptionTests {
                     helper.assertValueEqual(standing(helper), job.standsLast, what + ": casings standing in the finished box");
                     helper.assertValueEqual(carried(back[0]), everyCasing - job.standsLast,
                             what + ": casings the player is left with (none made, none lost)");
+                    if (back[0] == player && loss.onTheGround() == 0) {
+                        helper.assertValueEqual(LogicPadTests.newsOf(player, ModItems.EXTREME_TEMPERATURE_CASING.get()), carried(player) - job.given,
+                                what + ": casings the player was told went out of the inventory and came back into it");
+                    }
                 })
                 .thenSucceed();
     }

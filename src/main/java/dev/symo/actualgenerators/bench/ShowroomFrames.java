@@ -5,7 +5,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-import net.neoforged.fml.ModList;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -54,6 +53,8 @@ public final class ShowroomFrames {
     private static final Deque<Stop> AHEAD = new ArrayDeque<>();
     private static boolean everywhere;
     private static @Nullable Going going;
+    /** What is done once every place is through. */
+    private static @Nullable Runnable through;
     private static int ticks;
 
     private ShowroomFrames() {
@@ -67,8 +68,9 @@ public final class ShowroomFrames {
     }
 
     /** Every place in turn. */
-    public static void everywhere(ServerPlayer who, Collection<Stop> places, Going how) {
+    public static void everywhere(ServerPlayer who, Collection<Stop> places, Going how, Runnable then) {
         forget();
+        through = then;
         player = who.getUUID();
         AHEAD.addAll(places);
         everywhere = true;
@@ -85,6 +87,7 @@ public final class ShowroomFrames {
         player = null;
         stop = null;
         going = null;
+        through = null;
         everywhere = false;
         ticks = 0;
     }
@@ -93,10 +96,11 @@ public final class ShowroomFrames {
         ticks = 0;
         stop = AHEAD.poll();
         if (stop == null) {
-            boolean all = everywhere;
+            Runnable then = through;
             forget();
-            if (all) {
+            if (then != null) {
                 who.sendSystemMessage(Component.literal("showroom: that was every place. The rows are in the log, [showroom] frames."));
+                then.run();
             }
             return;
         }
@@ -160,7 +164,7 @@ public final class ShowroomFrames {
         if (why.isEmpty()) {
             row = String.format(Locale.ROOT, "[showroom] frames at=%s fps=%.0f frame_ms mean=%.2f worst1pct=%.2f max=%.2f render_ms mean=%.2f"
                             + " window=%dx%d chunks=%d sodium=%b", place, frames.perSecond(), frames.meanMs(), frames.worstPercentMs(),
-                    frames.maxMs(), frames.renderMeanMs(), frames.width(), frames.height(), distance, ModList.get().isLoaded("sodium"));
+                    frames.maxMs(), frames.renderMeanMs(), frames.width(), frames.height(), distance, BenchBridge.sodiumDraws);
             who.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "showroom: %s %.0f fps (%.1f ms a frame, the worst hundredth %.1f ms)",
                     place, frames.perSecond(), frames.meanMs(), frames.worstPercentMs())));
         } else {

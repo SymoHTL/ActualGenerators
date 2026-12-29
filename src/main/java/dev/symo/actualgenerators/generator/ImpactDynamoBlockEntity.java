@@ -129,7 +129,8 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
     }
 
     private boolean fits(ItemStack salvage) {
-        return salvage.isEmpty() || ItemHandlerHelper.insertItem(outputs, salvage, true).isEmpty();
+        return salvage.isEmpty() || ItemHandlerHelper.insertItem(outputs, salvage, true).isEmpty()
+                || wouldTake(salvage) >= salvage.getCount();
     }
 
     public int warmTicksPerImpact() {
@@ -178,16 +179,14 @@ public class ImpactDynamoBlockEntity extends MachineBlockEntity implements MenuP
 
         int earned = energyForFall(distance);
         make(earned);
-        if (!salvage.isEmpty()) {
-            ItemHandlerHelper.insertItem(outputs, salvage, false);
-        }
-
         lastImpactEnergy = earned;
         lastFallDistance = distance;
         warmTicks = warmTicksPerImpact();
         wake();
         requestAutoIo();
         setChanged();
+        // Past the faces, then into the slots. A neighbour that broke its word leaves it on the floor, as the block would lie there.
+        spill(level, worldPosition, ItemHandlerHelper.insertItem(outputs, handOn(salvage), false));
         return true;
     }
 

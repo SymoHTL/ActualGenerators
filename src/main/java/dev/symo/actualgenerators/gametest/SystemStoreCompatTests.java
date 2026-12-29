@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -102,6 +104,36 @@ public final class SystemStoreCompatTests {
                     helper.assertValueEqual(onTheFloor(helper, Items.COBBLESTONE), 0, "none of it on the floor");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * What AE2's Storage Bus reads a Depot with counts each metal once, though the Depot gives it in several forms,
+     * puts every form in and takes ingots out: the reader itself, at the Depot's front.
+     */
+    @GameTest(templateNamespace = ActualGenerators.MODID, template = "arena")
+    public static void whatAStorageBusReadsCountsAMetalInADepotOnce(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(3, 1, 3), 5);
+        StoreRigs.crate(helper, rig.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 20);
+        rig.lay(HatchKind.ITEM);
+        String storage = "appeng.api.storage.MEStorage";
+        helper.startSequence()
+                .thenExecuteAfter(5, () -> {
+                    Object bus = call("appeng.me.storage.ExternalStorageFacade", null, "of",
+                            helper.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(rig.controllerPos()), Direction.NORTH));
+                    Object really = Enum.valueOf(CompatTests.foreign("appeng.api.config.Actionable").asSubclass(Enum.class), "MODULATE");
+                    Object nobody = call("appeng.api.networking.security.IActionSource", null, "empty");
+                    helper.assertValueEqual(call(storage, bus, "insert", key(Items.IRON_BLOCK), 2L, really, nobody), 2L, "blocks of iron it puts in");
+                    helper.assertValueEqual(call(storage, bus, "insert", key(Items.IRON_NUGGET), 5L, really, nobody), 5L, "nuggets it puts in");
+                    Object counted = call(storage, bus, "getAvailableStacks");
+                    helper.assertValueEqual(call("appeng.api.stacks.KeyCounter", counted, "size"), 1, "kinds of thing it counts");
+                    helper.assertValueEqual(call("appeng.api.stacks.KeyCounter", counted, "get", key(Items.IRON_INGOT)), 38L, "ingots it counts");
+                    helper.assertValueEqual(call(storage, bus, "extract", key(Items.IRON_INGOT), 100L, really, nobody), 38L, "ingots it takes out");
+                })
+                .thenSucceed();
+    }
+
+    private static Object key(Item item) {
+        return call("appeng.api.stacks.AEItemKey", null, "of", new ItemStack(item));
     }
 
     /** The other half of "their rules": a cell partitioned for dirt takes the dirt and none of the cobblestone, though its drive comes first. */

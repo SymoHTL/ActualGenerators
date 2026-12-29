@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -52,9 +53,9 @@ public final class GearWords {
         return numbers(kind).stream().map(number -> stat(number, grade, on, then)).toList();
     }
 
-    /** What the Servo adds at this setting, by the crystal in the chestplate that feeds it. */
-    public static Stat servo(int grade, int level) {
-        return stat(new Number("servo", (at, on) -> plain(Numbers.grouped(Math.round(GearStats.servoSpeed(at) * level)))), grade, Set.of(), Set.of());
+    /** What the Servo adds to a walk or a sprint at this setting, by the crystal in the chestplate that feeds it. */
+    public static Stat servo(int grade, Gait gait, int level) {
+        return stat(new Number(gait.id(), (at, on) -> plain(Numbers.grouped(Math.round(GearStats.servoSpeed(at) * level)))), grade, Set.of(), Set.of());
     }
 
     private static Stat stat(Number number, int grade, Set<GearModule> on, Set<GearModule> then) {
@@ -122,6 +123,26 @@ public final class GearWords {
         if (better != null && !next.isEmpty()) {
             tooltip.add(Component.translatable(KEY + "with_next", better, joined(next)).withStyle(ChatFormatting.DARK_AQUA));
         }
+    }
+
+    // ---- the modules it takes
+
+    /** Every module this one takes, by its picture, and what each does in it: its tooltip has them while Shift is held. */
+    static PictureRows takes(Gear kind) {
+        return new PictureRows(Component.translatable(KEY + "takes"), rows(kind, kind.modules()), true);
+    }
+
+    static Component hint() {
+        return PictureRows.hint(Component.translatable(KEY + "takes.hint"));
+    }
+
+    /** A row for each of these modules: its picture, its name and what it does in this one. */
+    public static List<PictureRows.Row> rows(Gear kind, List<GearModule> modules) {
+        return modules.stream().map(module -> {
+            ItemStack picture = ModItems.gearModule(module).toStack();
+            return new PictureRows.Row(picture, picture.getHoverName(),
+                    kind.host().isTool() ? joined(module.inShort(kind.host())) : module.tells(kind.host()));
+        }).toList();
     }
 
     private static MutableComponent joined(List<Component> parts) {

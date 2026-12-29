@@ -10,8 +10,10 @@ import java.util.stream.IntStream;
 import java.util.Map;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -27,7 +29,10 @@ import org.jetbrains.annotations.Nullable;
  * which are one number in it and can be taken out as any of the three.
  *
  * <p>Two items belong together when nine of one make the other AND the other gives nine back, by
- * the crafting recipes the world has: a mod's metal is a family the day its recipes are there. A
+ * the crafting recipes the world has: a mod's metal is a family the day its recipes are there. Where
+ * nine make the other and nothing takes it apart again, the tags decide: an ingot and the storage block
+ * of the same name are one metal all the same ({@link #sameByTags}; a pack's mod had written its own
+ * recipe over the one that takes a copper block apart, and copper alone had no block). A
  * chain longer than three (a mod that packs cobblestone nine times over) is cut into threes from
  * its smallest up, and counted in that one: cobblestone, not what is packed out of it. An item that carries anything of its own (a name, an enchantment) is a kind
  * by itself.
@@ -39,6 +44,8 @@ public final class ItemFamily {
     /** How many of one form the next larger one is. */
     public static final int TO_ONE = 9;
     private static final int LONGEST = 3;
+    /** The namespace of the tags the mods share. */
+    private static final String COMMON = "c";
     /** How much of its main form a Crate holds is set in the config; everything counts in its smallest form. */
     private final List<ItemStack> forms;
     private final int main;
@@ -78,22 +85,17 @@ public final class ItemFamily {
     }
 
     /**
-     * Which form the slots of a door show, one after the other: the main one first, then the
-     * larger, then the smaller. What takes from the first slot it finds, a hopper, gets ingots.
+     * The forms one after the other: the main one first, then the larger, then the smaller. A window shows
+     * them so, and a door shows the first of them that may pass.
      */
     public int formAt(int slot) {
         int larger = forms.size() - 1 - main();
         return slot <= larger ? main() + slot : forms.size() - 1 - slot;
     }
 
-    /** The forms the way every door and window shows them: ingot, block, nugget. */
+    /** The forms the way every window shows them: ingot, block, nugget. */
     public List<ItemStack> inOrder() {
         return IntStream.range(0, forms.size()).mapToObj(slot -> forms.get(formAt(slot))).toList();
-    }
-
-    /** Which of those slots a form has. */
-    public int slotOf(int form) {
-        return form >= main() ? form - main() : forms.size() - 1 - form;
     }
 
     /** Which form a stack is, or -1 for one of another kind. */
@@ -179,7 +181,32 @@ public final class ItemFamily {
         return same;
     }
 
-    /** Pairs that go both ways, laid end to end and cut into threes; by name, so two servers agree. */
+    private static boolean goesBack(Map<Item, List<Item>> down, Item small, Item large) {
+        return down.getOrDefault(large, List.of()).contains(small);
+    }
+
+    /**
+     * Whether the tags every mod shares call these two one material in two forms: nuggets and the ingot or
+     * gem of a name, or an ingot, a gem, a dust or raw ore and the storage block of it.
+     */
+    private static boolean sameByTags(Item small, Item large) {
+        return large.builtInRegistryHolder().tags().map(TagKey::location).filter(tag -> tag.getNamespace().equals(COMMON)).anyMatch(tag -> {
+            int cut = tag.getPath().indexOf('/');
+            String name = tag.getPath().substring(cut + 1);
+            return switch (cut < 0 ? "" : tag.getPath().substring(0, cut)) {
+                case "ingots", "gems" -> isTagged(small, "nuggets/" + name);
+                case "storage_blocks" -> isTagged(small, "ingots/" + name) || isTagged(small, "gems/" + name) || isTagged(small, "dusts/" + name)
+                        || name.startsWith("raw_") && isTagged(small, "raw_materials/" + name.substring("raw_".length()));
+                default -> false;
+            };
+        });
+    }
+
+    private static boolean isTagged(Item item, String tag) {
+        return item.builtInRegistryHolder().is(TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(COMMON, tag)));
+    }
+
+    /** Pairs that belong together, laid end to end and cut into threes; by name, so two servers agree. */
     private static Map<Item, ItemFamily> chains(Map<Item, List<Item>> up, Map<Item, List<Item>> down) {
         Map<Item, Item> larger = new HashMap<>();
         Map<Item, Item> smaller = new HashMap<>();
@@ -188,9 +215,10 @@ public final class ItemFamily {
             String mod = BuiltInRegistries.ITEM.getKey(small).getNamespace();
             up.get(small).stream()
                     .filter(large -> large != small && !smaller.containsKey(large)
-                            && down.getOrDefault(large, List.of()).contains(small))
-                    // Its own mod's block before the game's, and that before anybody else's.
-                    .min(Comparator.<Item>comparingInt(large -> {
+                            && (goesBack(down, small, large) || sameByTags(small, large)))
+                    // One that goes both ways before one the tags alone speak for; its own mod's block before
+                    // the game's, and that before anybody else's.
+                    .min(Comparator.<Item>comparingInt(large -> goesBack(down, small, large) ? 0 : 1).thenComparingInt(large -> {
                         ResourceLocation id = BuiltInRegistries.ITEM.getKey(large);
                         return id.getNamespace().equals(mod) ? 0 : id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) ? 1 : 2;
                     }).thenComparing(byName))

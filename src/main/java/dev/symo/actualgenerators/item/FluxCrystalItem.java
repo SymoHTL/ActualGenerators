@@ -35,7 +35,7 @@ import java.util.function.LongSupplier;
  * <p>Crystals are never mandatory. Energy transport is the job of Logic Pads; this is the big
  * dumb battery for the cases where an item is more convenient than a network.
  */
-public class FluxCrystalItem extends Item {
+public class FluxCrystalItem extends Item implements StackedBar {
     /** A charge bar in the mod's own flux colour, so a glance at the hotbar tells you the state. */
     private static final int BAR_COLOUR = 0x4FD8E8;
 
@@ -114,8 +114,8 @@ public class FluxCrystalItem extends Item {
 
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        // Always: the charge is the whole point of the item, not an exception like damage.
-        return true;
+        // Always: the charge is the whole point of the item, not an exception like damage. A stack has it at its head.
+        return StackedBar.atTheFoot(stack);
     }
 
     @Override

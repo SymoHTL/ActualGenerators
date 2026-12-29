@@ -4,15 +4,17 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SavedCount;
+import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.CoilPiece;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.menu.ParticleColliderMenu;
+import dev.symo.actualgenerators.network.BeamPayload;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
-import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
@@ -27,6 +29,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
@@ -68,6 +73,8 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
      * ride takes no time of its own.
      */
     public static final int RIDE_TICKS = 2 * WorkSound.STRIKE_TICKS;
+    /** Blocks from its box its light is told of. */
+    private static final int SEEN_FROM = 96;
 
     /** Ticks of driving that are in the beam, up to the whole climb, as of {@link #drivenAt}. */
     private int beam;
@@ -78,6 +85,8 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
     private double speed;
     /** Whether the running lot's particle has had the speed its recipe asks for. */
     private boolean inserted;
+    @NotSaved("said anew with the next beat")
+    private @Nullable BeamNews shown;
 
     public ParticleColliderBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.PARTICLE_COLLIDER.get(), pos, state,
@@ -227,12 +236,47 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
      */
     @Override
     public WorkSound workSound() {
-        double soon = 0;
-        if (level != null) {
-            long now = level.getGameTime();
-            soon = drivenAt != now ? speedAt(now + WorkSound.BEAT_TICKS) : atWork() ? speedAfter(WorkSound.BEAT_TICKS) : speed;
-        }
+        double soon = level == null ? 0 : speedIn(WorkSound.BEAT_TICKS);
         return WorkSound.of(ModSounds.COLLIDER_BEAM, 0.5F).pitched((float) Mth.lerp(soon, SLOWEST_PITCH, FASTEST_PITCH));
+    }
+
+    /** The particle's speed so many ticks from now: driven on if it was driven in this tick, and else coasting. */
+    private double speedIn(int ticks) {
+        long now = level == null ? 0 : level.getGameTime();
+        return drivenAt != now ? speedAt(now + ticks) : atWork() ? speedAfter(ticks) : speed;
+    }
+
+    // ------------------------------------------------------------------ what is seen of it
+
+    /**
+     * Said with every beat of the hum and with each of the two strikes, to everybody who may see the ring. The light goes on by itself
+     * from one beat to the next, so it is told where the speed is going and how soon it is there.
+     */
+    private void show(ServerLevel level, BeamNews.What what) {
+        Structure stands = structure();
+        if (stands == null) {
+            return;
+        }
+        double now = speedIn(0);
+        double soon = speedIn(WorkSound.BEAT_TICKS);
+        int in = WorkSound.BEAT_TICKS;
+        while (in > 1 && speedIn(in - 1) == soon) {
+            in--;
+        }
+        shown = new BeamNews((float) now, (float) soon, in, atWork() && inserted, what);
+        Vec3 middle = soundPlace().at();
+        PacketDistributor.sendToPlayersNear(level, null, middle.x, middle.y, middle.z, SEEN_FROM + soundPlace().near(),
+                new BeamPayload(worldPosition, shown));
+    }
+
+    /** What those who see it were told last, or null. Read by the gametests, which have nobody who sees. */
+    public @Nullable BeamNews shown() {
+        return shown;
+    }
+
+    @Override
+    protected void heard(ServerLevel level) {
+        show(level, BeamNews.What.NOTHING);
     }
 
     /** It is heard slowing down: with nothing to collide, without power, or held by a signal. One that never slows down is not. */
@@ -243,7 +287,9 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
 
     @Override
     protected void delivered(ServerLevel level) {
-        strike(ModSounds.COLLIDER_STRIKE, 1.0F, 1.0F);
+        if (strike(ModSounds.COLLIDER_STRIKE, 1.0F, 1.0F)) {
+            show(level, BeamNews.What.COLLISION);
+        }
     }
 
     private boolean fastEnough(int beamTicks) {
@@ -271,7 +317,9 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         drivenAt = now;
         if (!inserted && speed >= BeamSpeed.ofLight(lotBeam)) {
             inserted = true;
-            strike(ModSounds.COLLIDER_INSERT, 0.6F, 1.0F);
+            if (strike(ModSounds.COLLIDER_INSERT, 0.6F, 1.0F)) {
+                show(level, BeamNews.What.INSERTION);
+            }
         }
         return fastEnough(beam);
     }

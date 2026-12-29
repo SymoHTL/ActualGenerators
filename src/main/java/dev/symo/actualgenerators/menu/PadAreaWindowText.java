@@ -183,7 +183,7 @@ public final class PadAreaWindowText {
     }
 
     public static Line stop() {
-        return PadWindowText.onButton(PadAreaMenu.PLACE_BUTTON, Tone.LIGHT, tr("stop"));
+        return PadWindowText.onButton(PadAreaMenu.STOP_BUTTON, Tone.LIGHT, tr("stop"));
     }
 
     // ------------------------------------------------------------------ what hovering says

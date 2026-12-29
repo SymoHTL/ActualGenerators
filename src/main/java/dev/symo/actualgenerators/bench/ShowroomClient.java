@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -30,6 +31,7 @@ import org.slf4j.Logger;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.OptionalLong;
 
 /**
@@ -54,16 +56,40 @@ public final class ShowroomClient {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if (!Showroom.ON || BenchWorld.ON || started) {
+        if (!Showroom.ON || BenchWorld.ON) {
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
+        if (Showroom.measured) {
+            Showroom.measured = false;
+            LOGGER.info("[showroom] every place is measured, the client closes");
+            minecraft.stop();
+        }
+        if (started) {
+            return;
+        }
         if (minecraft.level != null || minecraft.getOverlay() != null || !minecraft.isGameLoadFinished()
                 || !(minecraft.screen instanceof TitleScreen || minecraft.screen instanceof AccessibilityOnboardingScreen)) {
             return;
         }
         started = true;
+        whoDraws(minecraft);
         open(minecraft);
+    }
+
+    /**
+     * Whether Sodium draws, by what it has put into the game's renderer: on 2026-12-28 the loader's table named it, and nothing of
+     * it but its launcher was there.
+     */
+    private static void whoDraws(Minecraft minecraft) {
+        BenchBridge.sodiumDraws = Arrays.stream(LevelRenderer.class.getInterfaces()).anyMatch(type -> type.getName().contains(".sodium."));
+        if (BenchBridge.sodiumDraws) {
+            LOGGER.info("[showroom] Sodium draws the world");
+        } else {
+            LOGGER.warn("[showroom] Sodium does NOT draw the world: its frames are the game's own renderer's and compare with no pack's");
+            SystemToast.add(minecraft.getToasts(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.literal("Showroom: without Sodium"), Component.literal("Its frames compare with no pack's."));
+        }
     }
 
     private static void open(Minecraft minecraft) {

@@ -20,6 +20,8 @@ The panel opens from the Upgrades tab at the top of the window's right edge; eac
 many are fitted, what they buy and what they cost. Drop an upgrade into its slot, shift-click it
 in the window (the panel may stay shut), or crouch and use it on the machine.
 
+An upgrade or a tier says on itself what it fits; with Shift held it shows all of them.
+
 ## Energy
 
 More buffer and more FE per tick through the faces. Every machine takes these, sixteen of them.

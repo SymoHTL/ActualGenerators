@@ -136,9 +136,15 @@ public final class ModDataComponents {
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
-    /** How much of its speed the Servo in a pair of Arc Leggings uses, in per cent; all of it with nothing set. */
+    /** How much of its speed the Servo in a pair of Arc Leggings uses for a walk, in per cent; all of it with nothing set. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_LEVEL =
             DATA_COMPONENTS.registerComponentType("servo_level", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** The same for a sprint; as much as for a walk with nothing set. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_SPRINT =
+            DATA_COMPONENTS.registerComponentType("servo_sprint", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
@@ -159,6 +165,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("pad_area", builder -> builder
                     .persistent(PadArea.CODEC)
                     .networkSynchronized(PadArea.STREAM_CODEC));
+
+    /** The ore an Ore Map is for, by its item's id: all there is to a map, so a pack or a script writes one with a word. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> ORE =
+            DATA_COMPONENTS.registerComponentType("ore", builder -> builder
+                    .persistent(ResourceLocation.CODEC)
+                    .networkSynchronized(ResourceLocation.STREAM_CODEC));
 
     private ModDataComponents() {
     }

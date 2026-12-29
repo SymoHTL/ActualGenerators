@@ -28,7 +28,8 @@ guide is in English.
 - **Crude Blast Furnace** (steel, no FE), **Electric Blast Furnace** (heating coils set its
   heat), **Refinery** and **Chemical Reactor** (items and fluids through hatches),
   **Growth Chamber** (crystals from a seed, in a place where nothing shakes the ground),
-  **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four),
+  **Drilling Rig** (raw ore from under the bedrock, each chunk its own, up to four; up to three
+  **Ore Maps** in it make it bring up more of the ore you want),
   **Particle Collider** (Darmstadtium out of lead and nickel, and on the larger rings a second
   Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
@@ -51,16 +52,19 @@ guide is in English.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
   alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
-  Breather, Flight, Servo (with a slider for its speed) and Damper. Everything they do costs a share of what the crystal
+  Breather, Flight, Servo (a speed for walking, one for sprinting, and whether it widens the view) and Damper. Everything they do costs a share of what the crystal
   holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armour trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
-  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what drops), **Seeder** (plants the tree again), **Live Edge** (a blow
-  of the cutter jumps on), **Focus** (one target, twice the damage) and **Stun** (holds what the arc hits).
+- Nine modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
+  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Live Edge** (a blow
+  of the cutter jumps on), **Focus** (one target, twice the damage), **Stun** (holds what the arc hits) and **Uplink** (charges the tool in
+  your hand out of your networks' Energy Injectors).
+- Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
+  slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
 - Every item and fluid hatch has a slot for a Filter.
 - The **Wrench** turns a machine and, crouched, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
@@ -80,8 +84,9 @@ guide is in English.
   at the speed of its particle, a multiblock when it forms, the Linking Tool when it links and
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
 - The Particle Collider shows the speed of its particle and the speed it is let in at, as a share of
-  the speed of light, where other machines have a progress bar; Jade shows the same. You hear the
-  particle speed up, enter, collide and slow down.
+  the speed of light, where other machines have a progress bar; Jade shows the same. You hear and see the
+  particle speed up, enter, collide and slow down: two lights race round the tube until they are one ring,
+  the magnets light up as they pass, and a collision sends out two rings of light, one level and one upright.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says
@@ -114,6 +119,8 @@ guide is in English.
   on the sides you choose, up to 2,048 a press. Pads, Filters and upgrades come out of your inventory
   and then out of the ME or Refined Storage system the network's pads are on, unless the network is Public. The window says beforehand what it takes and how
   many pads would be out of reach, and Take Off removes them again.
+- Whatever a label, a Config Card, an import or a build takes out of your inventory, or puts back into it, is
+  said once after the press, with how many of each, over the hotbar and over an open window too.
 - The network overview, an eye in the list of networks, shows what a network moves a tick, by channel
   and by thing, with a chart of the last two minutes; every pad, with a search and a button that
   opens the pad's window from where you stand; and what every injector pays.

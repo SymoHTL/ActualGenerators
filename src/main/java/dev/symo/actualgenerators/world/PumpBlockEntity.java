@@ -42,7 +42,6 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
@@ -312,7 +311,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             return Outcome.GONE;
         }
         FluidStack bucket = bucketOf(state.getFluidState());
-        if (tank.roomFor(bucket) < FluidType.BUCKET_VOLUME) {
+        if (tank.roomFor(bucket) - madeFluid.getAmount() < FluidType.BUCKET_VOLUME) {
             return FluidStack.isSameFluidSameComponents(tank.getFluid(), bucket) ? Outcome.NO_ROOM : Outcome.GONE;
         }
         if (mode() == PUMP) {
@@ -320,7 +319,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             if (target(level, pos, state) == null) {
                 return Outcome.GONE;
             }
-            tank.fill(bucket.copyWithAmount(FluidType.BUCKET_VOLUME * batch()), IFluidHandler.FluidAction.EXECUTE);
+            collect(bucket.copyWithAmount(FluidType.BUCKET_VOLUME * batch()));
             again(pos);
             return Outcome.DONE;
         }
@@ -332,7 +331,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (!take(level, placer, pos, state)) {
             return Outcome.GONE;
         }
-        tank.fill(bucket, IFluidHandler.FluidAction.EXECUTE);
+        collect(bucket);
         drained = true;
         // Once nothing is left of the pool, one more look and the edges are told: not half a minute later.
         lookAgain();

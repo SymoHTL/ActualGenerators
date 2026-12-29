@@ -60,6 +60,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -101,6 +102,8 @@ public final class Showroom {
     /** Set by the {@code -Pshowroom} client run in build.gradle. */
     public static final String SWITCH = "actualgenerators.showroom";
     public static final boolean ON = Boolean.getBoolean(SWITCH) && !FMLEnvironment.production;
+    /** Set by {@code -Pshowroom=frames}: the frames of every place are counted by themselves, and the client closes. */
+    static final boolean FRAMES = ON && Boolean.getBoolean(SWITCH + ".frames");
     static final String LEVEL = "ag_showroom";
     /** A file in the level's directory that says this code made it, with the places {@code /showroom go} goes to. */
     static final String MARKER = "actualgenerators-showroom.marker";
@@ -109,6 +112,8 @@ public final class Showroom {
     private static final String TAP = "tap";
     /** Ticks the chunks of a site tick before its last step: the other mods' blocks have ticked once. */
     private static final int FINISH_AFTER = 5;
+    /** Ticks from the player's arrival to the first place that is measured by itself. */
+    private static final int BEFORE_FRAMES = 200;
     /** From the spawn to the base's front. */
     private static final int FRONT = 10;
     /** How far from the base the tap's chunk is looked for, in chunks. */
@@ -132,7 +137,12 @@ public final class Showroom {
 
     /** Set by the client's half as it creates the level, taken by the server that starts next. */
     static volatile boolean created;
+    /** Every place is measured: the client's half closes the game. */
+    static volatile boolean measured;
 
+    /** Who the frames are counted for by themselves, and the ticks until then. */
+    private static @Nullable UUID measures;
+    private static int untilFrames;
     private static boolean ours;
     private static boolean fresh;
     private static @Nullable Path markerFile;
@@ -312,6 +322,10 @@ public final class Showroom {
         landing = null;
         NEWS.forEach(line -> player.sendSystemMessage(Component.literal(line)));
         NEWS.clear();
+        if (FRAMES) {
+            measures = player.getUUID();
+            untilFrames = BEFORE_FRAMES;
+        }
     }
 
     @SubscribeEvent
@@ -329,6 +343,12 @@ public final class Showroom {
         }
         if (!UNFINISHED.isEmpty()) {
             UNFINISHED.removeIf(waiting -> waiting.tick(event.getServer()));
+        } else if (measures != null && --untilFrames <= 0) {
+            ServerPlayer player = event.getServer().getPlayerList().getPlayer(measures);
+            measures = null;
+            if (player != null) {
+                frames(player, () -> measured = true);
+            }
         }
         ShowroomFrames.tick(event.getServer());
     }
@@ -341,6 +361,7 @@ public final class Showroom {
         markerFile = null;
         NEWS.clear();
         landing = null;
+        measures = null;
     }
 
     // ------------------------------------------------------------------ the build
@@ -745,6 +766,11 @@ public final class Showroom {
             source.sendFailure(Component.literal("showroom: this is not a world the showroom made"));
             return 0;
         }
+        return frames(player, () -> {
+        });
+    }
+
+    private static int frames(ServerPlayer player, Runnable then) {
         Properties written = read(markerFile);
         Map<String, Place> stops = new TreeMap<>();
         for (String name : written.stringPropertyNames()) {
@@ -753,10 +779,10 @@ public final class Showroom {
                 stops.put(name, place);
             }
         }
-        source.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "showroom: %d places, %d seconds. Leave the mouse and the keys alone.",
+        player.sendSystemMessage(Component.literal(String.format(Locale.ROOT, "showroom: %d places, %d seconds. Leave the mouse and the keys alone.",
                 stops.size(), stops.size() * (ShowroomFrames.SETTLE + ShowroomFrames.MEASURE) / 20)));
         ShowroomFrames.everywhere(player, stops.entrySet().stream().map(stop -> stop.getValue().stop(stop.getKey())).toList(),
-                (who, name) -> stops.get(name).put(who, who.getServer().overworld()));
+                (who, name) -> stops.get(name).put(who, who.getServer().overworld()), then);
         return stops.size();
     }
 

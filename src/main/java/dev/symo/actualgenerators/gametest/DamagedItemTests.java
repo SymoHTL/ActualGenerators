@@ -187,7 +187,9 @@ public final class DamagedItemTests {
         filled.put(ModDataComponents.BLOCKS_LEFT.get(), 100);
         filled.put(ModDataComponents.CRATE.get(), new CrateContents(new ItemStack(Items.IRON_NUGGET), 900, new ItemStack(Items.IRON_INGOT), 9));
         filled.put(ModDataComponents.GEAR_SETTING.get(), 1);
+        filled.put(ModDataComponents.ORE.get(), ResourceLocation.withDefaultNamespace("raw_iron"));
         filled.put(ModDataComponents.SERVO_LEVEL.get(), 50);
+        filled.put(ModDataComponents.SERVO_SPRINT.get(), 30);
         filled.put(ModDataComponents.SUIT_LOOK.get(), 1);
         filled.put(ModDataComponents.TUNING.get(), new Tuning(List.of(new Tuning.Kind(ResourceLocation.withDefaultNamespace("stone"), 40))));
         filled.put(ModDataComponents.PAD_AREA.get(), new PadArea(helper.getLevel().dimension(), helper.absolutePos(FLOOR),

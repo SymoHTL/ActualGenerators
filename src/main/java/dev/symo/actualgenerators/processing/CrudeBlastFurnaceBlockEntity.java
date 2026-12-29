@@ -259,7 +259,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 }
                 continue;
             }
-            int batch = outputItems().roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
+            int batch = roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 if (why == null || why == Halt.TOO_COLD) {
                     why = whyNoRoom(recipe.results(), List.of());
@@ -327,9 +327,9 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         return good;
     }
 
-    /** Puts the finished lot in the output hatches. Room was reserved when it was taken; what still does not fit waits. */
+    /** Brings out the finished lot. Room was reserved when it was taken; what still does not fit waits. */
     private void deliver() {
-        items.deliver(outputItems());
+        items.deliver(this::bringOut);
         if (items.owed().isEmpty()) {
             progress = 0;
             duration = 0;

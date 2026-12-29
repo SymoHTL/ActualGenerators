@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.menu.DepotMenu;
 import dev.symo.actualgenerators.menu.DepotMenu.Cell;
 import dev.symo.actualgenerators.menu.DepotMenu.Take;
@@ -23,7 +24,6 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
     private @Nullable EditBox search;
     /** The first row of the list that is shown. */
     private int first;
-    private boolean scrolling;
 
     public DepotScreen(DepotMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -34,10 +34,9 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         super.init();
         String typed = search == null ? "" : search.getValue();
         MachineLayout.Box box = DepotMenu.SEARCH;
-        search = new EditBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9,
-                Component.translatable("gui.actualgenerators.depot.search"));
+        Component name = Component.translatable("gui.actualgenerators.depot.search");
+        search = new TextBox(font, leftPos + box.x() + 3, topPos + box.y() + 2, box.width() - 6, 9, name, name);
         search.setMaxLength(64);
-        Chrome.dressTextBox(search, Component.translatable("gui.actualgenerators.depot.search"));
         search.setValue(typed);
         search.setResponder(text -> first = 0);
         search.visible = menu.formed();
@@ -71,7 +70,7 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
         Chrome.typingGround(graphics, leftPos, topPos, DepotMenu.SEARCH);
         List<Cell> cells = cells();
         first = Math.clamp(first, 0, lastFirst(cells));
-        Chrome.scrollbar(graphics, leftPos, topPos, DepotMenu.SCROLL, first, lines(cells), DepotMenu.ROWS);
+        mouse.scrollbar(graphics, leftPos, topPos, DepotMenu.SCROLL, first, lines(cells), DepotMenu.ROWS, to -> first = to);
         for (int index = 0; index < DepotMenu.COLUMNS * DepotMenu.ROWS; index++) {
             MachineLayout.Box slot = DepotMenu.cellBox(index);
             int x = leftPos + slot.x() + 1;
@@ -81,7 +80,9 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
             if (at < cells.size()) {
                 Cell cell = cells.get(at);
                 graphics.renderItem(cell.stack(), x, y);
-                graphics.renderItemDecorations(font, cell.stack(), x, y, "");
+                // As a pile where there is one: a charge's bar then stands over the number.
+                boolean pile = cell.count() > 1 && cell.stack().getItem() instanceof StackedBar;
+                graphics.renderItemDecorations(font, pile ? cell.stack().copyWithCount(2) : cell.stack(), x, y, "");
                 if (cell.count() > 1) {
                     Chrome.drawCount(graphics, Numbers.compact(cell.count()), x, y);
                 }
@@ -147,13 +148,9 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
             search.setFocused(over);
             setFocused(over ? search : null);
             if (over) {
+                search.mouseClicked(mouseX, mouseY, button);
                 return true;
             }
-        }
-        if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, DepotMenu.SCROLL)) {
-            scrolling = true;
-            scrollTo(mouseY);
-            return true;
         }
         if (indexAt(mouseX, mouseY) < 0 || button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
             return false;
@@ -168,28 +165,6 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
             pressButton(DepotMenu.takeButton(cell, hasShiftDown() ? Take.INTO_INVENTORY : right ? Take.HALF : Take.STACK));
         }
         return true;
-    }
-
-    private void scrollTo(double mouseY) {
-        first = Chrome.scrolledTo(topPos, DepotMenu.SCROLL, mouseY, lines(cells()), DepotMenu.ROWS);
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (scrolling) {
-            scrollTo(mouseY);
-            return true;
-        }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (scrolling) {
-            scrolling = false;
-            return true;
-        }
-        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

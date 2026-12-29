@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -27,7 +28,7 @@ import java.util.function.Supplier;
 abstract class DialogScreen extends Screen {
     private final DialogText.Dialog dialog;
     private final ItemStack picture;
-    private final Arrival arrival = new Arrival();
+    private final HeldMouse mouse = new HeldMouse();
     protected int left;
     protected int top;
 
@@ -63,23 +64,21 @@ abstract class DialogScreen extends Screen {
 
     @Override
     public final void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.draw(graphics, () -> {
-            super.render(graphics, mouseX, mouseY, partialTick);
-            renderOver(graphics, mouseX, mouseY);
-            if (isOverBack(mouseX, mouseY)) {
-                Chrome.tooltip(graphics, font, WayBack.tooltip(), mouseX, mouseY);
+        super.render(graphics, mouseX, mouseY, partialTick);
+        renderOver(graphics, mouseX, mouseY);
+        if (isOverBack(mouseX, mouseY)) {
+            Chrome.tooltip(graphics, font, WayBack.tooltip(), mouseX, mouseY);
+        }
+        for (var child : children()) {
+            if (child instanceof KeyWidget key && key.isHovered() && key.key.get().hint() != null) {
+                Chrome.tooltip(graphics, font, List.of(key.key.get().hint()), mouseX, mouseY);
             }
-            for (var child : children()) {
-                if (child instanceof KeyWidget key && key.isHovered() && key.key.get().hint() != null) {
-                    Chrome.tooltip(graphics, font, List.of(key.key.get().hint()), mouseX, mouseY);
-                }
-            }
-        });
+        }
     }
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        arrival.still(graphics, () -> renderTransparentBackground(graphics));
+        renderTransparentBackground(graphics);
         Chrome.window(graphics, left, top, dialog.width(), dialog.height(), MachineLayout.HEADER_HEIGHT, Accents.PADS);
         Chrome.drawTitle(graphics, font, left, top, dialog.titleLine());
         MachineLayout.Box place = dialog.firstPlace();
@@ -94,18 +93,6 @@ abstract class DialogScreen extends Screen {
     @Override
     public void resize(Minecraft minecraft, int width, int height) {
         TypedText.keep(this, () -> super.resize(minecraft, width, height));
-    }
-
-    @Override
-    public void added() {
-        super.added();
-        arrival.comes();
-    }
-
-    @Override
-    public void removed() {
-        super.removed();
-        Arrival.leaves();
     }
 
     /** The key that opens the inventory shuts it, as in every window. */
@@ -127,6 +114,27 @@ abstract class DialogScreen extends Screen {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        return mouse.drag(getFocused(), mouseX, mouseY, button) || super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public void setFocused(@Nullable GuiEventListener next) {
+        if (HeldMouse.isNew(this, next)) {
+            super.setFocused(next);
+        }
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (mouse.release(getFocused(), button)) {
+            setDragging(false);
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

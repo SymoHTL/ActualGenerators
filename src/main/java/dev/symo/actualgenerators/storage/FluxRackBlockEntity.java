@@ -148,6 +148,24 @@ public class FluxRackBlockEntity extends BlockEntity {
         }
     }
 
+    /** Fills the crystals out of a vault's buffer, each up to what it holds on its own, as far as there is any. */
+    void fillFrom(MachineEnergyStorage vault) {
+        boolean moved = false;
+        for (ItemStack crystal : crystals) {
+            if (crystal.getItem() instanceof FluxCrystalItem kind) {
+                long charge = FluxCrystalItem.energyOf(crystal);
+                long given = vault.consume(kind.capacity() - charge);
+                if (given > 0) {
+                    FluxCrystalItem.setEnergy(crystal, charge + given);
+                    moved = true;
+                }
+            }
+        }
+        if (moved) {
+            setChanged();
+        }
+    }
+
     // ------------------------------------------------------------------ the look
 
     /** What the four cells show, packed for the model: {@link #content} reads it. */
@@ -192,9 +210,17 @@ public class FluxRackBlockEntity extends BlockEntity {
         }
     }
 
+    /**
+     * Whoever makes the rack's item is about to take the rack out of the world, or has just done so: a
+     * hand, an explosion, a Resize, another mod's breaker. A vault round it fills its crystals first.
+     */
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
+        FluxVaultBlockEntity vault = FluxVaultBlockEntity.around(level, worldPosition);
+        if (vault != null) {
+            vault.fill(this);
+        }
         ItemContainerContents contents = ItemContainerContents.fromItems(crystals);
         if (!contents.equals(ItemContainerContents.EMPTY)) {
             components.set(DataComponents.CONTAINER, contents);

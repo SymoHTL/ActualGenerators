@@ -217,14 +217,16 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
         return !processing.isEmpty();
     }
 
-    /** Hands the finished crystal to the output slot. False while that slot has no room. */
+    /** Hands the finished crystals on: past the faces, then into the output slot. False while some have nowhere to go. */
     private boolean deliver() {
-        FluxCrystalItem.setEnergy(processing, discharging ? 0 : FluxCrystalItem.capacity(processing));
-        if (!outputs.insertItem(0, processing, true).isEmpty()) {
+        ItemStack finished = processing;
+        FluxCrystalItem.setEnergy(finished, discharging ? 0 : FluxCrystalItem.capacity(finished));
+        processing = ItemStack.EMPTY;
+        processing = outputs.insertItem(0, handOn(finished), false);
+        if (!processing.isEmpty()) {
+            setChanged();
             return stop(Halt.NO_ROOM);
         }
-        outputs.insertItem(0, processing, false);
-        processing = ItemStack.EMPTY;
         started = 0;
         moved = 0;
         needed = 0;
@@ -232,11 +234,12 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
         return true;
     }
 
-    /** How many of {@code count} finished crystals the output slot takes, which is what gates the next lot. */
+    /** How many of {@code count} finished crystals the output slot takes, or a neighbour where it takes none, which is what gates the next lot. */
     private int roomInOutput(ItemStack template, int count) {
         ItemStack finished = FluxCrystalItem.withEnergy(template, count,
                 discharging ? 0 : FluxCrystalItem.capacity(template));
-        return count - outputs.insertItem(0, finished, true).getCount();
+        int here = count - outputs.insertItem(0, finished, true).getCount();
+        return here > 0 ? here : wouldTake(finished);
     }
 
     // ------------------------------------------------------------------ mode

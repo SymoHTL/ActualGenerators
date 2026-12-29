@@ -48,8 +48,10 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 // world with another mod's blocks in it is never opened without that mod.
 // `./gradlew runClient -Pshowroom` is that client opening the showroom (bench/Showroom): a normal
 // world of its own, made the first time, with every machine of the mod standing in it, set up and
-// running, laid new on every launch. It brings `-Pcompat` with it.
+// running, laid new on every launch. It brings `-Pcompat` with it. `-Pshowroom=frames` measures the
+// frames at every place of it by itself (bench/ShowroomFrames) and closes the client.
 def showroom = providers.gradleProperty('showroom').isPresent()
+def showroomFrames = providers.gradleProperty('showroom').getOrElse('') == 'frames'
 def compat = providers.gradleProperty('compat').isPresent() || showroom
 // `-Pnosodium` leaves Sodium, ImmediatelyFast and EntityCulling (client_mods) off that client: the
 // game's own renderer, for a comparison, or if one of them ever keeps the client from starting.
@@ -104,6 +106,9 @@ neoForge {
             if (showroom && !bench) {
                 // bench/Showroom and bench/ShowroomClient do nothing without this.
                 systemProperty 'actualgenerators.showroom', 'true'
+                if (showroomFrames) {
+                    systemProperty 'actualgenerators.showroom.frames', 'true'
+                }
             }
             if (bench) {
                 gameDirectory = file('run/bench-client')
@@ -516,6 +521,51 @@ def checkNoFirstLineOfASplit = tasks.register('checkNoFirstLineOfASplit') {
 }
 tasks.named('check') { dependsOn checkNoFirstLineOfASplit }
 
+// When something of ours is drawn into the world is decided in one class (client/WorldStages). The game's stained glass
+// and water write their depth, so what the world can hide and is drawn after them only is gone behind them: an arc, the
+// storm, the previews and the lines of the Linking Tool all were (2026-12-28). So nobody else asks for a stage of the frame, and whoever
+// draws after that layer also draws before it. What a class draws at which of the two calls is not seen here.
+def checkWhatIsDrawnIsSeenThroughGlass = tasks.register('checkWhatIsDrawnIsSeenThroughGlass') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def stages = file('src/main/java/dev/symo/actualgenerators/client/WorldStages.java')
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def files = 0
+        def strip = { String text -> text.replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '') }
+        sources.each { file ->
+            files++
+            def code = strip(file.getText('UTF-8'))
+            if (file != stages && (code =~ /RenderLevelStageEvent\s*\.\s*Stage/
+                    || code =~ /@SubscribeEvent[^;{]*\(\s*RenderLevelStageEvent\b/ || code =~ /addListener\([^;]*RenderLevelStageEvent/)) {
+                offenders << "${root.relativize(file.toPath())} draws at a stage of its own choice: let client/WorldStages call it"
+            }
+        }
+        def code = strip(stages.getText('UTF-8'))
+        def drawnIn = { String method ->
+            def body = code =~ /(?s)void\s+${method}\(RenderLevelStageEvent \w+\)\s*\{(.*?)\n    \}/
+            if (!body.find()) {
+                throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass: WorldStages has no method ${method}; nothing was checked")
+            }
+            (body.group(1) =~ /(\w+)\.\w+\(event/).collect { it[1] } as Set
+        }
+        def before = drawnIn('beforeTheGlass')
+        def after = drawnIn('throughWalls') + drawnIn('afterTheGlass')
+        if (files == 0 || before.isEmpty() || after.isEmpty()) {
+            throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass: nothing found that is drawn into the world; nothing was checked")
+        }
+        (after - before).each {
+            offenders << "${it} is drawn after the game's glass and water and not before them: behind stained glass it is not seen"
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWhatIsDrawnIsSeenThroughGlass:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWhatIsDrawnIsSeenThroughGlass: ${files} sources, ${before.size()} things drawn into the world, all of them before the glass")
+    }
+}
+tasks.named('check') { dependsOn checkWhatIsDrawnIsSeenThroughGlass }
+
 // Whether a place is there is asked in one spot (machine/LiveChunks). The game's own questions say
 // yes to a chunk that is only kept in memory or still being read: what is taken out of one is not
 // saved, and looking into one makes the server read it on the spot. Thirteen places still asked the
@@ -591,6 +641,46 @@ def checkTheClaimIsAskedOneWay = tasks.register('checkTheClaimIsAskedOneWay') {
     }
 }
 tasks.named('check') { dependsOn checkTheClaimIsAskedOneWay }
+
+// What anything of ours takes out of a player's inventory by itself is told to the player (menu/InventoryNews), so it
+// is taken there and nowhere else. Read: a slot of the inventory emptied by name, and a stack that was read out of a
+// slot of it and then made smaller. Not seen: an inventory handed on under another name, and a stack handed on to
+// another method.
+def checkWhatIsTakenIsTold = tasks.register('checkWhatIsTakenIsTold') {
+    def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def emptied = ~/[iI]nventory(?:\(\))?\s*\.\s*(?:removeItem|removeItemNoUpdate|removeFromSelected|clearOrCountMatchingItems|clearContent)\s*\(/
+        // A stack read out of a slot, and the rest of the method it was read in.
+        def read = ~/(?s)ItemStack\s+(\w+)\s*=\s*[\w.()]*[iI]nventory(?:\(\))?\s*\.\s*(?:getItem|getSelected)\s*\((?=(.*?)\n    \})/
+        def offenders = []
+        def told = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def takes = (code =~ emptied).size()
+            if (file.name == 'InventoryNews.java') {
+                told += takes
+            } else if (takes > 0) {
+                offenders << "${root.relativize(file.toPath())}: empties a slot of the inventory itself"
+            } else {
+                (code =~ read).collect { [it[1], it[2]] }.each { stack, rest ->
+                    if (rest =~ /\b${stack}\s*\.\s*(?:shrink|split|consume|consumeAndReturn|setCount)\s*\(/) {
+                        offenders << "${root.relativize(file.toPath())}: reads ${stack} out of the inventory and takes from it"
+                    }
+                }
+            }
+        }
+        if (told != 1) {
+            throw new GradleException("checkWhatIsTakenIsTold: InventoryNews takes in ${told} places and not in one; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWhatIsTakenIsTold: taken past menu/InventoryNews.take, so nobody is told:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWhatIsTakenIsTold: things leave a player's inventory by themselves in InventoryNews and nowhere else")
+    }
+}
+tasks.named('check') { dependsOn checkWhatIsTakenIsTold }
 
 // The game draws a screen's background itself, first thing in Screen.render. A window that asked for
 // it once more before that drew its whole panel twice a frame and darkened the world behind it twice;
@@ -716,6 +806,45 @@ def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
     }
 }
 tasks.named('check') { dependsOn checkCyclesGoBothWays }
+
+// A key whose press a menu can refuse (menu.canLeave() && over(..., LEAVE_BUTTON)) is asked for the same where it is drawn, worded
+// and explained. The network picker drew "Leave" for a visitor whose press did nothing and said nothing (2026-12-29).
+def checkAKeyIsDrawnWhereItsPressCounts = tasks.register('checkAKeyIsDrawnWhereItsPressCounts') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '**/*.java' }
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def keys = 0
+        sources.each { file ->
+            def lines = file.readLines('UTF-8').collect { it.replaceAll(~/\/\/.*/, '') }
+            def pairs = [] as Set
+            lines.each { line ->
+                def press = line =~ /menu\.(can\w+)\(\w*\)\s*&&\s*over\(\w+, \w+, (\w+Menu\.\w+)/
+                while (press.find()) {
+                    pairs << [press.group(1), press.group(2)]
+                }
+            }
+            keys += pairs.size()
+            pairs.each { pair ->
+                lines.eachWithIndex { line, at ->
+                    if ((line =~ ('\\b' + java.util.regex.Pattern.quote(pair[1]) + '\\b')).find()
+                            && !lines.subList(Math.max(0, at - 3), at + 1).any { it.contains('menu.' + pair[0] + '(') }) {
+                        offenders << "${file.name}:${at + 1}: ${pair[1]} without menu.${pair[0]}()"
+                    }
+                }
+            }
+        }
+        if (keys < 4) {
+            throw new GradleException("checkAKeyIsDrawnWhereItsPressCounts: found ${keys} keys a menu can refuse; the pattern no longer reads the screens")
+        }
+        if (offenders) {
+            throw new GradleException("checkAKeyIsDrawnWhereItsPressCounts: a key whose press the menu can refuse is drawn, worded and explained "
+                    + "only while the menu takes the press (ask it within the three lines above):\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkAKeyIsDrawnWhereItsPressCounts: ${keys} keys a menu can refuse, each asked for wherever it is used")
+    }
+}
+tasks.named('check') { dependsOn checkAKeyIsDrawnWhereItsPressCounts }
 
 // A line that puts a number before the thing it counts has a second form for exactly one, under
 // the same key with ".one" behind it ("3048 coil", "1 pads"), and Counted.key picks between them.
@@ -995,10 +1124,12 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
         }
         boxes.files.findAll { it.name != 'Chrome.java' }.each { file ->
             def text = code(file)
-            def made = (text =~ /\bnew\s+EditBox\s*\(/).size()
-            typed += made
-            if (made > (text =~ /\bChrome\s*\.\s*dressTextBox\s*\(/).size() || text =~ /\.\s*setHint\s*\(/) {
-                offenders << "${file.name}: a box to type in without Chrome.dressTextBox, its hint is the game's dark grey"
+            typed += (text =~ /\bnew\s+(TextBox|TextPage)\s*\(/).size()
+            if (text =~ /\bnew\s+(EditBox|MultiLineEditBox)\s*\(/) {
+                offenders << "${file.name}: the game's own box to type in, where no mouse chooses text: a TextBox or a TextPage"
+            }
+            if (text =~ /\.\s*setHint\s*\(/ || file.name != 'TextBox.java' && text =~ /\bdressTextBox\s*\(/) {
+                offenders << "${file.name}: dresses a box to type in by itself, which a TextBox has done"
             }
         }
         menus.files.findAll { it.name != 'WindowAnswer.java' }.each { file ->
@@ -1006,7 +1137,7 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
                 offenders << "${file.name}: an answer over the hotbar, behind the window it is meant for, not a WindowAnswer"
             }
         }
-        if (windows.files.size() < 18 || typed < 6 || menus.files.size() < 40) {
+        if (windows.files.size() < 18 || typed < 9 || menus.files.size() < 40) {
             throw new GradleException("checkPadWindowsDrawThroughChrome: ${windows.files.size()} files, ${typed} boxes to type in and ${menus.files.size()} menus found; too few to have checked anything")
         }
         if (!offenders.isEmpty()) {
@@ -1016,6 +1147,74 @@ def checkPadWindowsDrawThroughChrome = tasks.register('checkPadWindowsDrawThroug
     }
 }
 tasks.named('check') { dependsOn checkPadWindowsDrawThroughChrome }
+
+// What a held mouse goes on with (a scrollbar, text being chosen) is one piece of code, client/HeldMouse, and the
+// three screens every window of ours is built on bring it the clicks. They draw a window where it stands from its
+// first frame, with no opening animation, so none of them asks for the time or moves what it draws.
+def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') {
+    def sources = fileTree('src/main/java/dev/symo/actualgenerators/client') { include '*.java' }
+    def bases = ['WindowScreen.java', 'SlotlessScreen.java', 'DialogScreen.java']
+    // Its wheel turns a slider and no list.
+    def noList = ['GearScreen.java']
+    // Draw the bars, a page that runs by itself, and a row for each injector that is told once a second.
+    def noTicks = ['Chrome.java', 'Paint.java', 'PageDrawing.java', 'NetworkOverviewScreen.java']
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def bars = 0
+        def seen = 0
+        def glides = 0
+        def lifts = 0
+        sources.files.sort { it.name }.each { file ->
+            def text = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            bars += (text =~ /\bmouse\s*\.\s*scrollbar\s*\(/).size()
+            if (file.name != 'HeldMouse.java' && text =~ /\bScrollTrack\b/) {
+                offenders << "${file.name}: a scrollbar of its own, not HeldMouse.scrollbar"
+            }
+            if (text =~ /\bboolean\s+mouseScrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(/) && !(file.name in noList)) {
+                offenders << "${file.name}: a list the wheel scrolls and no bar to pull"
+            }
+            // A number of the menu's comes once a tick, so a bar drawn from it alone moves in jerks.
+            if (!(file.name in noTicks)) {
+                text.split(';').findAll { it =~ /\bChrome\s*\.\s*progress\s*\(|\bPaint\s*\.\s*(progress|bar|column|energy|energyAcross)\s*\(/ }.each { drawn ->
+                    glides++
+                    if (!(drawn =~ /\.\s*at\s*\(/)) {
+                        offenders << "${file.name}: a bar drawn as the ticks bring it, not through a Glide: ${drawn.trim().readLines().last().trim()}"
+                    }
+                }
+            }
+            ['mouseDragged', 'mouseReleased', 'mouseClicked'].each { heard ->
+                if (text =~ /\bboolean\s+${heard}\s*\(/ && text =~ /\bextends\s+\w*Screen\b/ && !(text =~ /\bsuper\s*\.\s*${heard}\s*\(/)) {
+                    offenders << "${file.name}: ${heard} without the window's own, so no bar and no text hears of it"
+                }
+            }
+            // How far something is lifted is said in menu/Layers, so that a tag icon is never below the item icon.
+            text.readLines().findAll { it =~ /\bgraphics\s*\.\s*pose\s*\(\s*\)\s*\.\s*translate\s*\(/ }.each { line ->
+                lifts++
+                def last = line.substring(0, line.lastIndexOf(')')).split(',').last().trim()
+                if (!(last =~ /^(0|0\.0F|Layers\.\w+(\(\w+\))?)$/)) {
+                    offenders << "${file.name}: lifts by a number of its own, not by one of Layers: ${line.trim()}"
+                }
+            }
+            if (file.name in bases) {
+                seen++
+                def parts = ['mouse.drag(', 'mouse.release(', 'if (HeldMouse.isNew(this, next)) {'] + (file.name == 'DialogScreen.java' ? [] : ['mouse.frame(', 'mouse.press('])
+                parts.findAll { !text.contains(it) }.each { offenders << "${file.name}: no ${it}), so a held mouse does nothing in these windows" }
+                if (text =~ /\bgetMillis\s*\(|\bnanoTime\s*\(|\bpose\s*\(|\bpartialTick\s*[*\/+-]/) {
+                    offenders << "${file.name}: moves a window by the time, and it is to stand at once"
+                }
+            }
+        }
+        if (bars < 8 || glides < 6 || lifts < 8 || seen != bases.size()) {
+            throw new GradleException("checkWindowsShareTheirParts: ${bars} scrollbars, ${glides} bars that fill, ${lifts} lifts and ${seen} of ${bases.size()} base screens found; the check is not reading them")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkWindowsShareTheirParts: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkWindowsShareTheirParts: ${bars} scrollbars pulled in one place, ${glides} bars that run between the ticks, every window stands at once")
+    }
+}
+tasks.named('check') { dependsOn checkWindowsShareTheirParts }
 
 // Escape and the back key go one window back: menu/Windows opens every window of ours and keeps the way, and
 // WindowScreen (with slots) and SlotlessScreen (without) hear Escape. A window opened or a screen written past them
@@ -1443,7 +1642,7 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 // 'localRuntime' deps are present when running the game but are not published as dependencies.
 configurations {
-    // The mods that draw the world, on the dev client's classpath and on nothing else's.
+    // The mods that draw the world: laid into the dev client's mods folder (layClientMods), on no classpath.
     clientMods
     runtimeClasspath.extendsFrom localRuntime
 }
@@ -1508,7 +1707,7 @@ dependencies {
     }
 }
 
-if (compat && !bench && !nosodium) {
+if (compat && !bench) {
     dependencies {
         project.client_mods.split(',').each { clientMods "maven.modrinth:${it.trim()}" }
     }
@@ -1517,15 +1716,31 @@ if (compat && !bench && !nosodium) {
     def built = project.neo_version.tokenize('.')*.toInteger()
     def asked = project.client_mods_neo.tokenize('.')*.toInteger()
     def tooOld = (0..2).findResult { built[it] == asked[it] ? null : built[it] < asked[it] } ?: false
-    def line = "client_mods are left off: they ask for NeoForge ${project.client_mods_neo}, this run is ${project.neo_version}" +
+    def line = nosodium ? "client_mods are left off: -Pnosodium." :
+            "client_mods are left off: they ask for NeoForge ${project.client_mods_neo}, this run is ${project.neo_version}" +
             " (the flags: knowledge/pack-compat-run.md). Its frames compare with no pack's."
-    tasks.named('runClient') {
-        if (tooOld) {
-            doFirst { println line }
-        } else {
-            classpathProvider.from(configurations.clientMods)
+    // Into the mods folder, where a launcher puts them, and never on the classpath: Sodium's jar is a small one with
+    // the mod inside it, and from the classpath the loader took the outer jar for the mod and dropped the inner one.
+    // The loader's table named Sodium, and the game's own renderer drew. Sodium draws from the
+    // folder and not from the classpath: both read off the loaded LevelRenderer, knowledge/showroom-frames.md.
+    def layClientMods = tasks.register('layClientMods') {
+        def folder = layout.projectDirectory.dir('run/compat-client/mods').asFile
+        def jars = nosodium || tooOld ? files() : files(configurations.clientMods)
+        inputs.files(jars)
+        outputs.upToDateWhen { false }
+        doLast {
+            folder.mkdirs()
+            // Only what an earlier launch laid is taken away: a jar somebody put there by hand stays.
+            def laid = new File(folder, 'laid-by-gradle.txt')
+            if (laid.exists()) {
+                laid.readLines().findAll { it }.each { new File(folder, it).delete() }
+            }
+            jars.each { jar -> java.nio.file.Files.copy(jar.toPath(), new File(folder, jar.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+            laid.text = jars.collect { it.name }.join('\n')
+            println jars.isEmpty() ? line : "client_mods in the mods folder: ${jars.collect { it.name }.join(', ')}"
         }
     }
+    tasks.named('runClient') { dependsOn layClientMods }
 }
 
 // Expands the properties below into everything under src/main/templates.

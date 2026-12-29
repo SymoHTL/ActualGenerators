@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-23T21:55:42.5383762	Loot Tables
+// 1.21.1	2026-12-28T22:14:22.2235659	Loot Tables
 c3789d45c1565da0a7a527bb260141397d3b8fd8 data/actualgenerators/loot_table/blocks/aluminum_block.json
 bb444147b4eada94a8f350bb7fcbe45efcbd20a2 data/actualgenerators/loot_table/blocks/annihilation_furnace.json
 f5bc7bfa6d351e3398e59963265c8b8909ab7788 data/actualgenerators/loot_table/blocks/arc_pylon.json
@@ -41,7 +41,7 @@ aacb38d69158410bf2351fc456dd4fb704a54ac8 data/actualgenerators/loot_table/blocks
 5173dde1ead45b645218f986ee3bec51678ac255 data/actualgenerators/loot_table/blocks/fluid_output_hatch.json
 69bff4dc0c18fab4fd4d345c04ee845fbb37a923 data/actualgenerators/loot_table/blocks/flux_glass.json
 a385fac6534b451ce8afd1b5e38be401bf989ada data/actualgenerators/loot_table/blocks/flux_rack.json
-4c25ae7429d3a2c282addc697d04fd24e06a3890 data/actualgenerators/loot_table/blocks/flux_vault.json
+fc307d37572b52abb5f6b3dd03637e6ab7d48075 data/actualgenerators/loot_table/blocks/flux_vault.json
 fae827206a5081133c9cc22b53847e2eba7b8220 data/actualgenerators/loot_table/blocks/geothermal_casing.json
 75c4eb71a0310f2cc5214aae522c9c4b6dae950f data/actualgenerators/loot_table/blocks/geothermal_tap.json
 6ae7a49ef57379d9051039884851b4c223b1ee88 data/actualgenerators/loot_table/blocks/gold_energy_input_hatch.json
