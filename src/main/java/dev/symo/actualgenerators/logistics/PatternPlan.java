@@ -67,8 +67,8 @@ final class PatternPlan {
         SOME
     }
 
-    /** A route a part may take, and how much of it the receiver's Keep lets in. */
-    private record Way(Route route, int room) {
+    /** A route a part may take, how much of it the receiver's Keep lets in, and what its Filter says of the part, of an item. */
+    private record Way(Route route, int room, FilterRule rule) {
     }
 
     /** What goes of a part through one route: the whole of it, nearly always. An item's by its slots, a fluid's or a chemical's by its store's tanks. */
@@ -84,6 +84,8 @@ final class PatternPlan {
     private final List<List<Way>> candidates = new ArrayList<>();
     private final List<List<Piece>> chosen = new ArrayList<>();
     private final Map<Route, Integer> uses = new IdentityHashMap<>();
+    /** By route, the first of those that are the same way for every part of the pattern. */
+    private final Map<Route, Route> alike = new IdentityHashMap<>();
     /** What is planned into a store, by every handler a route reached it through, for each kind of thing. */
     private final Map<Object, SlotPlan> slots = new IdentityHashMap<>();
     private final Map<Object, TankPlan> fluidTanks = new IdentityHashMap<>();
@@ -136,7 +138,8 @@ final class PatternPlan {
             for (Route route : routes) {
                 int room = route.lets(parts, part) ? roomFor(route, parts, part) : 0;
                 if (room > 0) {
-                    ways.add(new Way(route, room));
+                    ways.add(new Way(route, room, route.kind != TransferKind.ITEM ? FilterRule.PASS
+                            : LinkTransfer.at(route.receiver.targetItemsForAPattern(), route.receiving.itemRule(parts.item(part), PadAction.IN))));
                 }
             }
             if (ways.isEmpty()) {
@@ -178,7 +181,8 @@ final class PatternPlan {
         int part = order[index];
         int whole = parts.amountOf(part);
         boolean all = fit != Fit.SOME || parts.kindOf(part) == TransferKind.ITEM;
-        // Four pads on one machine are four ways to one and the same place: what the others found with this part there, they find again.
+        // Four pads on one machine are four ways to one and the same place, and what the others found with this part there, they find
+        // again: as long as the four are alike for them too.
         List<Piece> layBefore = new ArrayList<>();
         // a route no other part took yet first: two parts on one face is the case that can still go wrong
         for (int pass = 0; pass < 2; pass++) {
@@ -215,7 +219,41 @@ final class PatternPlan {
             return true;
         }
         Piece piece = lies.getFirst();
-        return layBefore.stream().noneMatch(piece::liesLike) && layBefore.add(piece);
+        return layBefore.stream().noneMatch(before -> piece.liesLike(before) && firstAlike(piece.route) == firstAlike(before.route))
+                && layBefore.add(piece);
+    }
+
+    private Route firstAlike(Route route) {
+        Route first = alike.get(route);
+        if (first == null) {
+            first = alike.values().stream().filter(other -> areAlike(route, other)).findFirst().orElse(route);
+            alike.put(route, first);
+        }
+        return first;
+    }
+
+    /**
+     * Whether two routes are the same way for every part. A part that is shared out goes through the routes no part took yet
+     * first, so which of two pads another part came through decides how much of it goes, where a Keep or named slots tell them apart.
+     */
+    private boolean areAlike(Route one, Route other) {
+        for (List<Way> ways : candidates) {
+            Way way = wayOf(ways, one);
+            Way too = wayOf(ways, other);
+            if (way == null ? too != null : too == null || way.room != too.room || !way.rule.equals(too.rule)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static @Nullable Way wayOf(List<Way> ways, Route route) {
+        for (Way way : ways) {
+            if (way.route == route) {
+                return way;
+            }
+        }
+        return null;
     }
 
     /** Shares a part no one route takes whole out over the routes it may go, in their order, those no part took yet first. */
@@ -270,9 +308,8 @@ final class PatternPlan {
         SlotPlan here = slotsBehind(way.route.receiver, store);
         // Keep counts what stands in the block, so what another pad on it was promised comes off
         int asked = Math.min(amount, way.room - here.planned(item));
-        FilterRule rule = LinkTransfer.at(store, way.route.receiving.itemRule(item, PadAction.IN));
-        int[] took = asked <= 0 ? null : store instanceof StoreDoor.Items door ? here.putInOneRoom(door, item, part, asked, whole, rule)
-                : here.put(store, item, asked, whole, rule);
+        int[] took = asked <= 0 ? null : store instanceof StoreDoor.Items door ? here.putInOneRoom(door, item, part, asked, whole, way.rule)
+                : here.put(store, item, asked, whole, way.rule);
         return took == null ? null : new Piece(way.route, Arrays.stream(took).sum(), here, took, null);
     }
 
@@ -281,7 +318,7 @@ final class PatternPlan {
         int fits = store == null ? 0 : Math.min(asked, store.fill(fluid.copyWithAmount(asked), IFluidHandler.FluidAction.SIMULATE));
         if (fits >= least && store instanceof StoreDoor.Fluids door) {
             TankPlan here = tanksBehind(route.receiver, store);
-            int beside = here.parts.contains(part) ? 0 : here.room.put(door::trial, fluid, part, fit == Fit.SOME ? 1 : fits, least);
+            int beside = here.parts.contains(part) ? 0 : here.room.put(door::trial, fluid, part, fits, least);
             if (beside == 0) {
                 return null;
             }

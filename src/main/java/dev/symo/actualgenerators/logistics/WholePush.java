@@ -31,7 +31,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
-import java.util.stream.IntStream;
 
 /**
  * A pattern pushed into a pad whole: every part of it to ONE machine, or over the many blocks of a
@@ -181,12 +180,8 @@ public final class WholePush {
             switch (route.kind()) {
                 case ITEM -> {
                     IItemHandler slots = route.receiver().targetItemsForAPattern();
-                    if (slots instanceof StoreDoor) {
-                        // One room for any number of things: a place for each, where one slot or another takes it.
-                        mark(route, parts, takes, stores.slotsBehind(route.receiver(), slots), parts.size(), part -> {
-                            boolean goes = IntStream.range(0, slots.getSlots()).anyMatch(slot -> slots.isItemValid(slot, parts.item(part)));
-                            return place -> goes;
-                        });
+                    if (slots instanceof StoreDoor.Items door) {
+                        markAStore(route, parts, placesASlot, takes, stores.slotsBehind(route.receiver(), slots), door, part -> door.isFor(parts.item(part)));
                     } else if (slots != null) {
                         mark(route, parts, takes, stores.slotsBehind(route.receiver(), slots), slots.getSlots() * placesASlot, part -> {
                             ItemStack item = parts.item(part);
@@ -201,11 +196,8 @@ public final class WholePush {
                 }
                 case FLUID -> {
                     IFluidHandler tanks = route.receiver().targetFluidsForAPattern();
-                    if (tanks instanceof StoreDoor) {
-                        mark(route, parts, takes, stores.tanksBehind(route.receiver(), tanks), parts.size(), part -> {
-                            boolean goes = IntStream.range(0, tanks.getTanks()).anyMatch(tank -> tanks.isFluidValid(tank, parts.fluid(part)));
-                            return place -> goes;
-                        });
+                    if (tanks instanceof StoreDoor.Fluids door) {
+                        markAStore(route, parts, placesASlot, takes, stores.tanksBehind(route.receiver(), tanks), door, part -> door.isFor(parts.fluid(part)));
                     } else if (tanks != null) {
                         mark(route, parts, takes, stores.tanksBehind(route.receiver(), tanks), tanks.getTanks(),
                                 part -> tank -> tanks.isFluidValid(tank, parts.fluid(part)));
@@ -221,6 +213,19 @@ public final class WholePush {
                 default -> {
                 }
             }
+        }
+
+        /**
+         * The same for a store of ours. What it shows is about what is in it now: one with other things in every Crate has no
+         * place for a new one, and would have it once empty. So it says itself how many different things it is good for.
+         */
+        private static void markAStore(Route route, PatternParts parts, int placesASlot, Map<Object, boolean[][]> takes, Object store,
+                                       StoreDoor.Room<?> room, IntPredicate isFor) {
+            int places = placesASlot > 1 ? parts.size() : Math.min(parts.size(), room.most());
+            mark(route, parts, takes, store, places, part -> {
+                boolean goes = isFor.test(part);
+                return place -> goes;
+            });
         }
 
         private static void mark(Route route, PatternParts parts, Map<Object, boolean[][]> takes, Object store, int places,

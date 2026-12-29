@@ -949,7 +949,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
         @Override
         public @Nullable Object storeBehind() {
-            return controllerEnergy();
+            return controllerEnergy() instanceof StoreDoor door ? door.storeBehind() : null;
         }
 
         @Override

@@ -16,13 +16,23 @@ public interface StoreDoor {
     @Nullable Object storeBehind();
 
     /** A door for items. */
-    interface Items extends IItemHandler, StoreDoor {
-        @Nullable Trial<ItemStack> trial();
+    interface Items extends IItemHandler, StoreDoor, Room<ItemStack> {
     }
 
     /** A door for fluids. */
-    interface Fluids extends IFluidHandler, StoreDoor {
-        @Nullable Trial<FluidStack> trial();
+    interface Fluids extends IFluidHandler, StoreDoor, Room<FluidStack> {
+    }
+
+    /** What its slots and tanks do not say of a store. */
+    interface Room<T> {
+        /** Null while nothing goes in here at all. */
+        @Nullable Trial<T> trial();
+
+        /** Whether this door lets a thing in, whatever is in the store at the moment. */
+        boolean isFor(T thing);
+
+        /** How many different things the store holds at the most. */
+        int most();
     }
 
     /**

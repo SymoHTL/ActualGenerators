@@ -40,6 +40,18 @@ final class HatchDoors {
             return store == null ? null : store.trial();
         }
 
+        @Override
+        public boolean isFor(ItemStack stack) {
+            StoreItems store = takesIn() ? store() : null;
+            return store != null && hatch.lets(stack) && store.isFor(stack);
+        }
+
+        @Override
+        public int most() {
+            StoreItems store = store();
+            return store == null ? 0 : store.most();
+        }
+
         /** Everything another inventory gives that the Filter lets through and the store has room for. */
         boolean pull(IItemHandler theirs) {
             StoreItems store = takesIn() ? store() : null;
@@ -104,6 +116,18 @@ final class HatchDoors {
         public @Nullable Trial<FluidStack> trial() {
             StoreDoor.Fluids store = takesIn() ? store() : null;
             return store == null ? null : store.trial();
+        }
+
+        @Override
+        public boolean isFor(FluidStack stack) {
+            StoreDoor.Fluids store = takesIn() ? store() : null;
+            return store != null && hatch.lets(stack) && store.isFor(stack);
+        }
+
+        @Override
+        public int most() {
+            StoreDoor.Fluids store = store();
+            return store == null ? 0 : store.most();
         }
 
         private boolean takesIn() {

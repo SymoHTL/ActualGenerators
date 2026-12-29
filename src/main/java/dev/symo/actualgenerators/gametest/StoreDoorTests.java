@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.logistics.Distribution;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.Nullable;
@@ -206,7 +208,7 @@ public final class StoreDoorTests {
                 .thenSucceed();
     }
 
-    /** The same for a Flux Vault. */
+    /** The same for a Flux Vault, whose front is a door as well. */
     @GameTest(template = FIELD)
     public static void aVaultsPushStaysOutOfIt(GameTestHelper helper) {
         StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 3);
@@ -217,7 +219,12 @@ public final class StoreDoorTests {
                 .thenExecuteAfter(STANDS, () -> {
                     long half = rig.vault().energyStorage().capacity() / 2;
                     rig.vault().energyStorage().setEnergy(half);
-                    PadFace pad = pushesOut(helper, rig, TransferKind.ENERGY);
+                    LogicPadTests.pad(helper, rig.controllerPos().north(), Direction.SOUTH);
+                    PadFace front = face(helper, rig.controllerPos().north(), Direction.SOUTH);
+                    PadFace pad = pushesOut(helper, rig, TransferKind.ENERGY, front);
+                    helper.assertTrue(front.targetEnergy() != null, "the rig: a vault's front takes FE");
+                    front.link(ITEMS, TransferKind.ENERGY).setRole(true, false);
+                    front.link(ITEMS, TransferKind.ENERGY).setPriority(2);
                     for (boolean simulate : new boolean[] {true, false}) {
                         helper.assertValueEqual(pad.pushEnergy(10_000, simulate), 4_000,
                                 "FE a vault pushes through its pad where the other receiver has room for 4,000, simulated " + simulate);
@@ -283,6 +290,119 @@ public final class StoreDoorTests {
                     helper.assertTrue(slotBySlot(hatch, false, sand, IRON), "one new thing goes in beside one that is there");
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * Whoever adds up what every slot takes is promised what there is room for. The empty slots all lead into the same
+     * Crates, and each of them answered for all of those.
+     */
+    @GameTest(template = FIELD)
+    public static void theSlotsOfADepotPromiseItsRoomOnce(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 3);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    IItemHandler hatch = StoreTests.items(helper, rig.crown(), Direction.UP);
+                    int before = ServerConfig.CRATE_ITEMS.get();
+                    ServerConfig.CRATE_ITEMS.set(100);
+                    try {
+                        assertPromisesItsRoomOnce(helper, stock, hatch, IRON, "a thing that is new to it");
+                        stock.insert(IRON, 40, false);
+                        assertPromisesItsRoomOnce(helper, stock, hatch, IRON, "a thing that is there");
+                        assertPromisesItsRoomOnce(helper, stock, hatch, IRON_BLOCK, "another form of a thing that is there");
+                        assertPromisesItsRoomOnce(helper, stock, hatch, GOLD, "a new thing beside one that is there");
+                    } finally {
+                        ServerConfig.CRATE_ITEMS.set(before);
+                    }
+                })
+                .thenSucceed();
+    }
+
+    private static void assertPromisesItsRoomOnce(GameTestHelper helper, DepotStock stock, IItemHandler hatch, ItemStack thing, String what) {
+        int many = 10_000;
+        int promised = IntStream.range(0, hatch.getSlots()).map(slot -> many - hatch.insertItem(slot, thing.copyWithCount(many), true).getCount()).sum();
+        int room = stock.insert(thing, many, true);
+        helper.assertTrue(room > 0 && room < many, "the rig: a room that ends, " + room);
+        helper.assertValueEqual(promised, room, "how many all slots of a Depot together promise of " + what);
+        int first = IntStream.range(0, hatch.getSlots()).filter(slot -> hatch.isItemValid(slot, thing)).findFirst().orElseThrow();
+        helper.assertTrue(hatch.insertItem(first, thing, true).isEmpty(), "and its first slot takes one of it");
+    }
+
+    /** A block that hands on what a Depot's hatch shows is that Depot: nothing goes round through it. */
+    @GameTest(template = FIELD)
+    public static void aBlockThatHandsOnADepotIsThatDepot(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 2);
+        ForeignInventoryTests.behindAPad(helper, PUSHED_INTO, new HandsOn(() -> StoreTests.items(helper, rig.crown(), Direction.UP)));
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.depot().stock().insert(IRON, 64, false);
+                    PadChannel out = out(helper, rig, TransferKind.ITEM);
+                    int moved = LinkTransfer.moveItems(out, Distribution.NEAREST_FIRST, StoreTests.items(helper, rig.floor(), Direction.EAST),
+                            List.of(face(helper, PUSHED_INTO.south())), ITEMS, 4);
+                    helper.assertValueEqual(moved, 0, "ingots sent out of a Depot into a block that hands on the same Depot");
+                    helper.assertValueEqual(rig.depot().stock().items(), 64L, "ingots in the Depot after it");
+                })
+                .thenSucceed();
+    }
+
+    /** Another inventory as it is, under a name of its own. */
+    private record HandsOn(Supplier<IItemHandler> behind) implements IItemHandler {
+        @Override
+        public int getSlots() {
+            return behind.get().getSlots();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return behind.get().getStackInSlot(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return behind.get().insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return behind.get().extractItem(slot, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return behind.get().getSlotLimit(slot);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return behind.get().isItemValid(slot, stack);
+        }
+    }
+
+    /**
+     * Two pads on one block, and one of them lets less of the gold in. Which of the two the iron came through decides which is
+     * asked for the gold first, and so how much of it goes: both have to be tried, whichever pad is which.
+     */
+    @GameTest(template = FIELD)
+    public static void twoPadsWithTwoFiltersAreTwoWays(GameTestHelper helper) {
+        ForeignInventories.DeepSlots block = ForeignInventoryTests.behindAPad(helper, BESIDE.getFirst(), new ForeignInventories.DeepSlots(4, 64, true));
+        LogicPadTests.pad(helper, BESIDE.getFirst().above(), Direction.DOWN);
+        PadFace side = face(helper, BESIDE.getFirst().south());
+        PadFace top = face(helper, BESIDE.getFirst().above(), Direction.DOWN);
+        PadFace door = door(helper, TransferKind.ITEM, side, top);
+        ItemStack less = StoreRigs.filter(inSlot(IRON, "3"), entry(GOLD, FilterTerms.NONE.withSlots(SlotList.parse("2")).withKeep(64)));
+        ItemStack all = StoreRigs.filter(inSlot(IRON, "3"), entry(GOLD, FilterTerms.NONE.withSlots(SlotList.parse("1")).withKeep(128)));
+        for (boolean sideIsLess : new boolean[] {true, false}) {
+            side.filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), (sideIsLess ? less : all).copy());
+            top.filterHandler().setStackInSlot(PadFace.filterSlot(ITEMS, TransferKind.ITEM), (sideIsLess ? all : less).copy());
+            boolean went = pushes(door, IRON, GOLD.copyWithCount(128));
+            helper.assertTrue(went, "iron and two stacks of gold go into a block whose two pads each let one stack in, the lesser pad at the side: " + sideIsLess);
+            helper.assertValueEqual(block.total(), 129L, "things in the block after it");
+            for (int slot = 0; slot < block.getSlots(); slot++) {
+                block.extractItem(slot, 64, false);
+            }
+            helper.assertValueEqual(block.total(), 0L, "the rig: the block is empty again");
+        }
+        helper.succeed();
     }
 
     /**
@@ -367,6 +487,75 @@ public final class StoreDoorTests {
                 .thenSucceed();
     }
 
+    /**
+     * A store full of other things takes nothing new, and would once they are out: it is waited for as well. One that could
+     * never hold the pattern is not.
+     */
+    @GameTest(template = FIELD)
+    public static void aDepotFullOfOtherThingsIsWaitedFor(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 2);
+        List<ForeignInventories.DeepSlots> stands = BESIDE.stream()
+                .map(pos -> ForeignInventoryTests.behindAPad(helper, pos, new ForeignInventories.DeepSlots(1, 64, true))).toList();
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    DepotStock stock = rig.depot().stock();
+                    stock.insert(new ItemStack(Items.DIRT), 64, false);
+                    stock.insert(new ItemStack(Items.SAND), 64, false);
+                    helper.assertValueEqual(stock.emptyCrates(), 0, "the rig: empty Crates");
+                    PadFace door = doorBeside(helper, TransferKind.ITEM, into(helper, rig));
+                    boolean went = pushes(door, IRON, GOLD);
+                    helper.assertValueEqual(stands.stream().mapToLong(ForeignInventories.DeepSlots::total).sum(), 0L,
+                            "things of a pattern on two stands, while every Crate of a Depot is full of other things");
+                    helper.assertTrue(!went, "the pattern waits for the Depot");
+                    boolean three = pushes(door, IRON, GOLD, new ItemStack(Items.STONE));
+                    helper.assertTrue(!three, "the rig: three things have no place on two stands");
+                })
+                .thenSucceed();
+    }
+
+    /** A Depot with one Crate never has room for two things, so nothing waits for it. */
+    @GameTest(template = FIELD)
+    public static void aDepotThatNeverHoldsAPatternIsNotWaitedFor(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 1);
+        List<ForeignInventories.DeepSlots> stands = BESIDE.stream()
+                .map(pos -> ForeignInventoryTests.behindAPad(helper, pos, new ForeignInventories.DeepSlots(1, 64, true))).toList();
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.depot().stock().insert(new ItemStack(Items.DIRT), 64, false);
+                    PadFace door = doorBeside(helper, TransferKind.ITEM, into(helper, rig));
+                    helper.assertTrue(pushes(door, IRON, GOLD), "two things go on two stands past a Depot with a single Crate, which never holds both");
+                    helper.assertValueEqual(stands.stream().mapToLong(ForeignInventories.DeepSlots::total).sum(), 2L, "things on the stands after it");
+                })
+                .thenSucceed();
+    }
+
+    /** The same for a tank that has as many fluids in it as it holds at the most. */
+    @GameTest(template = FIELD)
+    public static void aTankFullOfOtherFluidsIsWaitedFor(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 3).lay(HatchKind.FLUID);
+        List<ForeignInventories.Tanks> basins = BESIDE.stream()
+                .map(pos -> ForeignInventoryTests.behindAPad(helper, pos, new ForeignInventories.Tanks(1_000, FluidStack.EMPTY))).toList();
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    LayeredTank tank = rig.tank().tank();
+                    int before = ServerConfig.TANK_FLUIDS.get();
+                    ServerConfig.TANK_FLUIDS.set(2);
+                    try {
+                        tank.fill(new FluidStack(ModFluids.CORIUM.get(), 1_000), FluidAction.EXECUTE);
+                        tank.fill(new FluidStack(Fluids.LAVA, 1_000), FluidAction.EXECUTE);
+                        helper.assertValueEqual(tank.fill(new FluidStack(Fluids.WATER, 1_000), FluidAction.SIMULATE), 0, "the rig: mB of a third fluid");
+                        PadFace door = doorBeside(helper, TransferKind.FLUID, into(helper, rig));
+                        boolean went = pours(door, 1_000);
+                        helper.assertValueEqual(basins.stream().mapToLong(ForeignInventories.Tanks::total).sum(), 0L,
+                                "mB of a pattern in two basins, while a tank has all the fluids it holds");
+                        helper.assertTrue(!went, "the pattern waits for the tank");
+                    } finally {
+                        ServerConfig.TANK_FLUIDS.set(before);
+                    }
+                })
+                .thenSucceed();
+    }
+
     /** [perf] What a pattern costs that a Depot has no room for, reached through four pads: every way is tried before it is refused. */
     @GameTest(template = FIELD)
     public static void whatAPatternCostsThatAStoreRefuses(GameTestHelper helper) {
@@ -391,9 +580,21 @@ public final class StoreDoorTests {
                         best = Math.min(best, System.nanoTime() - started);
                         helper.assertTrue(!went, "nine new things have no room in eight empty Crates");
                     }
-                    helper.assertValueEqual(rig.depot().stock().items(), 0L, "things in a Depot that refused every pattern");
-                    helper.assertTrue(pushes(door, eight), "eight of them have");
-                    ActualGenerators.LOGGER.info("[perf] a pattern of nine things refused by a Depot with four pads: {} us", best / 1_000.0);
+                    DepotStock stock = rig.depot().stock();
+                    helper.assertValueEqual(stock.items(), 0L, "things in a Depot that refused every pattern");
+                    long goes = Long.MAX_VALUE;
+                    for (int round = 0; round < 300; round++) {
+                        long started = System.nanoTime();
+                        boolean went = pushes(door, eight);
+                        goes = Math.min(goes, System.nanoTime() - started);
+                        helper.assertTrue(went, "eight of them have");
+                        for (ItemStack thing : eight) {
+                            stock.extract(held(helper, stock, thing), ItemFamily.of(helper.getLevel(), thing).formOf(thing), 1, false);
+                        }
+                        helper.assertValueEqual(stock.emptyCrates(), 8, "the rig: empty Crates with the eight out again");
+                    }
+                    ActualGenerators.LOGGER.info("[perf] a pattern at a Depot with four pads, the lowest of 300 rounds: nine things refused {} us, eight taken {} us",
+                            best / 1_000.0, goes / 1_000.0);
                 })
                 .thenSucceed();
     }
@@ -554,12 +755,12 @@ public final class StoreDoorTests {
     }
 
     /** The pad on its output hatch, which hands what the store pushes on: to the pad on its own input hatch first, then to the one behind {@link #PUSHED_INTO}. */
-    private static PadFace pushesOut(GameTestHelper helper, StoreRigs.Store rig, TransferKind kind) {
+    private static PadFace pushesOut(GameTestHelper helper, StoreRigs.Store rig, TransferKind kind, PadFace... more) {
         PadChannel out = out(helper, rig, kind);
         PadFace pad = face(helper, rig.floor().east(), Direction.WEST);
         PadFace own = into(helper, rig);
         PadFace other = face(helper, PUSHED_INTO.south());
-        LogicPadTests.linkAll(helper, pad, own, other);
+        LogicPadTests.linkAll(helper, Stream.concat(Stream.of(pad, own, other), Arrays.stream(more)).toArray(PadFace[]::new));
         out.setRole(false, false);
         out.setPush(true);
         own.link(ITEMS, kind).setRole(true, false);
@@ -589,7 +790,11 @@ public final class StoreDoorTests {
 
     /** An item's entry that names a slot. */
     private static FilterContents.Entry inSlot(ItemStack item, String slots) {
-        return FilterContents.Entry.ofItem(item).withTerms(FilterTerms.NONE.withSlots(SlotList.parse(slots)));
+        return entry(item, FilterTerms.NONE.withSlots(SlotList.parse(slots)));
+    }
+
+    private static FilterContents.Entry entry(ItemStack item, FilterTerms terms) {
+        return FilterContents.Entry.ofItem(item).withTerms(terms);
     }
 
     /**

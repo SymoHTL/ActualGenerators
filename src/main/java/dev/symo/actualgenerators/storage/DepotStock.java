@@ -335,6 +335,17 @@ public final class DepotStock implements StoreItems {
         return look() ? new Later() : null;
     }
 
+    /** Everything but what no Crate takes. */
+    @Override
+    public boolean isFor(ItemStack stack) {
+        return !CrateContents.isInside(stack);
+    }
+
+    @Override
+    public int most() {
+        return look() ? crates : 0;
+    }
+
     /** What {@link #insert} would answer after others had gone in, Crate for Crate as it fills them. */
     private final class Later implements Trial<ItemStack> {
         /** What goes into each Crate beside what is in it, in the smallest form. */
@@ -510,8 +521,26 @@ public final class DepotStock implements StoreItems {
         if (!isItemValid(slot, stack)) {
             return stack;
         }
-        int put = insert(stack, stack.getCount(), simulate);
+        int put = insert(stack, simulate ? speaksFor(slot, stack) : stack.getCount(), simulate);
         return put == 0 ? stack : stack.copyWithCount(stack.getCount() - put);
+    }
+
+    /**
+     * How much of a stack a slot answers for when it is only asked. All the empty slots lead into one room, and whoever
+     * adds up what each of them says was promised it once for every one: they say a Crate each, and the first of them the rest.
+     */
+    private int speaksFor(int slot, ItemStack stack) {
+        int count = stack.getCount();
+        int others = emptySlots() - 1;
+        if (slot < slots.size() || others < 1) {
+            return count;
+        }
+        ItemFamily family = ItemFamily.of((ServerLevel) level.get(), stack);
+        long aCrate = CrateBlockEntity.capacityFor(family, factor) / family.unit(family.formOf(stack));
+        if (count <= aCrate) {
+            return count;
+        }
+        return (int) (slot > slots.size() ? aCrate : Math.clamp(insert(stack, Integer.MAX_VALUE, true) - others * aCrate, aCrate, count));
     }
 
     @Override

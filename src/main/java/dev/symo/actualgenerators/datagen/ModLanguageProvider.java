@@ -1550,7 +1550,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.no_power", "No power to send");
         add("gui.actualgenerators.statistics.why.no_power.tip", "Sending anything but FE takes power from an Energy Injector; this network's are empty or missing");
         add("gui.actualgenerators.statistics.why.no_receiver", "No receiver");
-        add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel");
+        add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel, or only pads on the same store");
         add("gui.actualgenerators.statistics.why.no_room", "Not accepted");
         add("gui.actualgenerators.statistics.why.no_room.tip", "It has something to send, but every receiver is full or refuses it");
         add("gui.actualgenerators.statistics.why.no_sender", "No sender");

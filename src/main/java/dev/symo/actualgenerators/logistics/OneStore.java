@@ -73,13 +73,16 @@ final class OneStore {
         });
     }
 
-    /** What the names say of two ways in, where either has one; null where neither does, and what they show has to tell. */
+    /**
+     * What the names say of two ways in; null where they do not tell, and what they show has to. Two doors of ours say it all,
+     * open or not; a door of ours and a block of another mod may still be one, where the block hands on what the door shows.
+     */
     private static @Nullable Boolean byName(Object one, Object other) {
         if (one == other) {
             return true;
         }
         if (one instanceof StoreDoor != other instanceof StoreDoor) {
-            return false;
+            return null;
         }
         Object name = toldBy(one);
         Object too = toldBy(other);

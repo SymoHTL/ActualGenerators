@@ -144,6 +144,16 @@ public final class LayeredTank implements StoreDoor.Fluids {
     }
 
     @Override
+    public boolean isFor(FluidStack fluid) {
+        return true;
+    }
+
+    @Override
+    public int most() {
+        return kinds.getAsInt();
+    }
+
+    @Override
     public int getTanks() {
         return layers.size() + (layers.size() < kinds.getAsInt() ? 1 : 0);
     }

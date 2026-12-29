@@ -1004,7 +1004,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.no_power", "Kein Strom zum Senden");
         add("gui.actualgenerators.statistics.why.no_power.tip", "Alles außer FE braucht zum Senden Strom aus Energieinjektoren, und die sind hier leer oder fehlen");
         add("gui.actualgenerators.statistics.why.no_receiver", "Kein Empfänger");
-        add("gui.actualgenerators.statistics.why.no_receiver.tip", "Kein Pad in Reichweite empfängt auf seinem Kanal");
+        add("gui.actualgenerators.statistics.why.no_receiver.tip", "Kein Pad in Reichweite empfängt auf seinem Kanal, oder nur Pads am selben Speicher");
         add("gui.actualgenerators.statistics.why.no_room", "Nicht angenommen");
         add("gui.actualgenerators.statistics.why.no_room.tip", "Es hat etwas zu senden, aber jeder Empfänger ist voll oder lehnt es ab");
         add("gui.actualgenerators.statistics.why.no_sender", "Kein Sender");
