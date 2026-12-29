@@ -19,6 +19,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -88,6 +89,8 @@ public final class FrozenWorldTests {
                     flyer.getAbilities().flying = true;
                     charge[0] = GearPower.energy(ArcSuitTests.chest(flyer));
                     source.setItem(0, new ItemStack(Items.COBBLESTONE, LogicPadTests.LOT));
+                    // As a hand lays it: a pad that hears of a block beside it wakes its network.
+                    helper.setBlock(LogicPadTests.SOURCE_PAD.above(), Blocks.STONE);
                 }
                 List.of(flyer, carrier, digger).forEach(ServerPlayer::doTick);
                 over = ++ticks[0] >= FROZEN;
@@ -106,8 +109,8 @@ public final class FrozenWorldTests {
             }
         };
         helper.startSequence()
-                // The pads have looked at their blocks and lie quiet.
-                .thenIdle(5)
+                // The pads have looked at their blocks and lie quiet, and their Delay is over: from here on a wake makes them send.
+                .thenIdle(LogicPadTests.items(helper, LogicPadTests.SOURCE_PAD).delayTicks() + 5)
                 .thenExecute(() -> {
                     server.tickRateManager().setFrozen(true);
                     NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, frozen);
