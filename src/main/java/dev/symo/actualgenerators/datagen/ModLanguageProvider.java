@@ -360,7 +360,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.modules", "Modules");
         add("gui.actualgenerators.gear.module.booster", "Mining speed: x%1$s");
         add("gui.actualgenerators.gear.module.booster.caster", "Time between shots: %1$s s");
-        add("gui.actualgenerators.gear.module.magnet", "Dropped items and experience come straight to you");
+        add("gui.actualgenerators.gear.module.magnet", "What you mine or kill with this tool goes straight into your inventory, experience included");
         add("gui.actualgenerators.gear.module.wide_field", "Mining area: %1$sx%1$s. Blocks per vein: up to %2$s");
         add("gui.actualgenerators.gear.module.wide_field.caster", "Additional targets: %1$s. Maximum distance between targets in blocks: %2$s");
         add("gui.actualgenerators.gear.module.induction", "Automatically smelts what you mine");
@@ -391,7 +391,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.stun.name", "Stun");
         add("gui.actualgenerators.gear.module.booster.short", "Speed: x%s");
         add("gui.actualgenerators.gear.module.booster.short.caster", "Every %s s");
-        add("gui.actualgenerators.gear.module.magnet.short", "Item Magnet");
+        add("gui.actualgenerators.gear.module.magnet.short", "Magnet");
         add("gui.actualgenerators.gear.module.wide_field.short", "%1$sx%1$s, vein %2$s");
         add("gui.actualgenerators.gear.module.wide_field.short.caster", "Targets: +%s");
         add("gui.actualgenerators.gear.module.induction.short", "Auto-Smelting");
@@ -431,7 +431,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.rests", "Inactive: %1$s, %2$s");
         add("gui.actualgenerators.gear.module.needs", "requires a %s");
         add("gui.actualgenerators.gear.module.silk_touch", "not with Silk Touch");
-        add("gui.actualgenerators.gear.module.rests.needs", "Off without");
+        add("gui.actualgenerators.gear.module.rests.needs", "Requires");
         add("gui.actualgenerators.gear.module.rests.now", "Inactive with");
         add("gui.actualgenerators.gear.module.is_off", "Off");
         add("gui.actualgenerators.gear.module.any", "Compatible modules:");
@@ -610,7 +610,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.pump", "Pump: only from a pool that never runs dry");
         add("gui.actualgenerators.area.mode.drain", "Drain: empties the pool");
         add("gui.actualgenerators.area.mode.hostile", "Hostile mobs only");
-        add("gui.actualgenerators.area.mode.all", "All mobs except young, tamed, named ones");
+        add("gui.actualgenerators.area.mode.all", "All mobs except young, tamed and named ones");
         add("gui.actualgenerators.area.mode.everything", "Everything: tamed, named and young mobs, all players too");
         add("gui.actualgenerators.area.mode.players", "Players only, you too");
         add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks, slowly wears out");
@@ -1037,7 +1037,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card.cleared", "Card cleared");
         add("gui.actualgenerators.card.apply.title", "Apply the pad setup to");
         add("gui.actualgenerators.card.apply.this", "This pad");
-        add("gui.actualgenerators.card.apply.flood", "This pad and every adjacent pad on this face");
+        add("gui.actualgenerators.card.apply.flood", "This pad and the whole wall of pads around it");
 
         add(ModItems.LINK_RANGE_UPGRADE.get(), "Link Range Upgrade");
         add("item.actualgenerators.link_range_upgrade.tooltip", "Doubles the network's reach. A full slot covers the whole dimension");
@@ -1046,7 +1046,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.unbound_link_card.taken", "This network already has one");
         add("item.actualgenerators.link_upgrade.install_hint", "Sneak and right-click an Energy Injector to install it");
         add("item.actualgenerators.link_upgrade.full", "This injector already has the maximum number of these upgrades");
-        add("item.actualgenerators.link_upgrade.on_pad", "Range Upgrades go into the network's Energy Injector");
+        add("item.actualgenerators.link_upgrade.on_pad", "Link Range Upgrades go into the network's Energy Injector");
 
         add("gui.actualgenerators.link.unlinked", "No network");
         add("gui.actualgenerators.link.out_of_reach", "out of reach");
@@ -1427,7 +1427,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.remembered", "This tool's last network");
         add("gui.actualgenerators.picker.remembered.hint", "Click or Enter: join this network");
         add("gui.actualgenerators.picker.view", "Overview");
-        add("gui.actualgenerators.picker.view.hint", "Click: its pads, injectors and channels · No joining");
+        add("gui.actualgenerators.picker.view.hint", "Click: its pads, injectors and channels · Does not join");
         add("gui.actualgenerators.picker.rename", "Rename this network");
         add("gui.actualgenerators.picker.rename.hint", "Click, then type \u00b7 Its pads, color and settings stay");
         add("gui.actualgenerators.picker.rename.name", "New name");
@@ -1572,12 +1572,12 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.delete.armed", "Click again to delete \"%s\"");
         add("gui.actualgenerators.link.label.delete.armed.hint", "Removed from every pad · They keep settings, filters and tiers");
         add("gui.actualgenerators.link.tier.label.in", "Every pad with the label gets one too, from your inventory");
-        add("gui.actualgenerators.link.tier.label.out", "Take it out and you get those of all the label's pads");
+        add("gui.actualgenerators.link.tier.label.out", "Take it out and it comes out of all the label's pads, back to you");
         add("gui.actualgenerators.link.guide", "Guide: Logic Pads");
         add("gui.actualgenerators.link.guide.hint", "Click: open its page");
         add("gui.actualgenerators.link.export", "Export");
         add("gui.actualgenerators.link.export.hint", "Click: this pad's setup as text, to the clipboard");
-        add("gui.actualgenerators.link.takes.pad", "Missing Filters and the tier upgrade are taken from your inventory");
+        add("gui.actualgenerators.link.takes.pad", "Missing Filters and a missing tier upgrade are taken from your inventory");
         add("gui.actualgenerators.link.takes.label", "Missing Filters and tier upgrades for it and its label's pads come from your inventory");
         add("gui.actualgenerators.link.takes.pads", "Missing Filters and tier upgrades are taken from your inventory");
         add("gui.actualgenerators.link.import", "Import");

@@ -57,7 +57,7 @@ Nine, every one of them built:
 | Tier | Generator | The twist |
 |---|---|---|
 | Early | Impact Dynamo | Catches falling blocks and keeps both halves of the impact: FE scaling with how far the block fell, and the block itself, banked instead of destroyed. Build stupidly tall gravel droppers. Back it up and it stops catching — the block lands on the lid where you can see the jam. |
-| Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
+| Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only water sources count, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
 | Early | Photovore | Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
 | Early | Corrosion Cell | A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
 | Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in the middle of one side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Output Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
@@ -74,7 +74,7 @@ Every machine in the mod ships with the same chassis:
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to. Switched on, what is made goes straight into the
-  neighbour, and only what does not fit there into the machine's own slots.
+  neighbor, and only what does not fit there into the machine's own slots.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
@@ -346,7 +346,7 @@ tick.
   in a lump. Energy upgrades only, since a lossless transfer has no speed to buy,
   only throughput. A button flips it between filling crystals and emptying them,
   and partly-charged ones are welcome either way, which is how a mixed pile gets
-  normalised back into something that stacks.
+  normalized back into something that stacks.
 - **Tools and the Arc Suit** — **Built.** Three tools and a suit of armor with a slot for a Flux Crystal, which
   is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
@@ -503,9 +503,9 @@ it has and is counted the same way. Taking a label the network knows asks which 
 or push this pad's onto it. The red cross beside a label in the list, clicked twice, deletes it: it comes off every pad,
 and they keep what they have. The **Config Card** copies a whole pad while you sneak
 and, used on another, asks whether it means this pad or this pad and every
-touching pad on the same face, neighbour to neighbour and never diagonally; held
-in the off hand it sets up every pad placed with the other; used at nothing it
-forgets the machines it was used on, and used at nothing again it is blank. Settings copied off a network you may not use go on nowhere. Used on
+adjacent pad on the same face, neighbor to neighbor and never diagonally; held
+in the off hand it sets up every pad placed with the other; used in the air it
+forgets the machines it was used on, and used in the air again it is cleared. Settings copied off a network you may not use go on nowhere. Used on
 the first and the last of many machines, a card that holds a pad opens a window
 that puts that pad on every one of them, on the sides you light: whole pads with
 their filters and upgrades, paid out of your inventory and your ME or Refined
@@ -542,7 +542,7 @@ anything when nothing is happening:
   ticked; the network runs the passes, and a network with no sending pad
   never runs at all. A sender that moved nothing looks again forty ticks
   later, or as soon as an event wakes its network — placing, breaking,
-  configuring or powering a pad, or a neighbour changing — and holds up no
+  configuring or powering a pad, or a neighbor changing — and holds up no
   other sender while it waits.
 - **There is no interval, only the senders' clocks.** Every sending pad has an
   amount per send and a delay between sends; a pass runs the senders whose
@@ -592,7 +592,7 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: sneak to copy, use to paste, use at nothing to blank it (a card with machines marked forgets those first). The **Wrench**
+card**: sneak to copy, use to paste, use in the air to clear it (a card with machines marked forgets those first). The **Wrench**
 used on a machine turns it; used while sneaking it takes the machine down into your inventory with
 everything it held but the FE in its buffer, which is lost as under a pickaxe. A controller whose
 multiblock stands, is being built or is half taken down is not turned. Used while sneaking on a

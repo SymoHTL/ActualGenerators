@@ -25,7 +25,7 @@ makes this pad like the others, **Push mine to it** makes the others like this p
 network has not seen yet takes this pad's settings. Empty the box to take the label off; a pad
 without a label follows nobody.
 
-A labelled pad off any network keeps its label, and is set up like the label when it joins one.
+A labeled pad off any network keeps its label, and is set up like the label when it joins one.
 Held, the Linking Tool shows a pad's label under its network name, and the overview lists it on
 the pad's line.
 
@@ -56,8 +56,8 @@ when it loads. Anybody who may use the network can delete its labels.
 ## The Config Card on a pad
 
 The **Config Card** copies a pad like it copies a machine: sneak and use it on the pad. Use it on
-another pad and it asks: **This pad**, or **This pad and every adjacent pad on this face**. The
-second walks from pad block to pad block, neighbour to neighbour and never diagonally, and sets up
+another pad and it asks: **This pad**, or **This pad and the whole wall of pads around it**. The
+second walks from pad block to pad block, neighbor to neighbor and never diagonally, and sets up
 every pad on the same side as the one you clicked, so a wall of chests with a pad on each is one
 click. A block with no pad on that side ends the walk there. Pads on networks that are not yours
 are skipped and counted. Filters and upgrades come out of your inventory, and an upgrade the
@@ -70,7 +70,7 @@ it goes on, filters and upgrades out of your inventory the same way.
 A card copied off a network you may not use sets up nothing, not even without the network; the same
 goes for imported text.
 
-Use the card at nothing (at the sky) to blank it.
+Use the card in the air to clear it.
 
 ## One pad on many machines
 
@@ -102,7 +102,7 @@ never placed.
 - Spots inside somebody's claim are skipped and counted.
 
 The box stays on the card. Use the card on any block inside it to open the window again, outside it to start
-a new box, and at nothing to give up the box; the card then still holds the pad. A box has up to 32,768
+a new box, and in the air to give up the box; the card then still holds the pad. A box has up to 32,768
 blocks and one press does up to 2,048 pads; a server can set other limits.
 
 <RecipeFor id="actualgenerators:config_card" />

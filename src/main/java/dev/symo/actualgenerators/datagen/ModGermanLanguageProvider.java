@@ -162,7 +162,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.blast.fuel", "Reicht für %s Items");
         add("gui.actualgenerators.blast.fuel.hint", "Kohle per Item-Luke. Brennt nur bei Arbeit; ein höherer Ofen ist schneller");
         add("gui.actualgenerators.blast.fuel.one", "Reicht für %s Item");
-        add("gui.actualgenerators.card.apply.flood", "Dieses und angrenzende Pads derselben Seite");
+        add("gui.actualgenerators.card.apply.flood", "Dieses und alle zusammenhängenden Pads");
         add("gui.actualgenerators.card.apply.this", "Dieses Pad");
         add("gui.actualgenerators.card.apply.title", "Pad-Setup anwenden auf");
         add("gui.actualgenerators.charge", "Ladung: %s%%");
@@ -405,7 +405,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.furnace.heat", "Hitze: %s%%");
         add("gui.actualgenerators.furnace.heat.hint", "Corium am Boden: volle Hitze. Lava: wenig. Ein Eimer je Bodenblock");
         add("gui.actualgenerators.furnace.load", "Last: %s / %s");
-        add("gui.actualgenerators.furnace.load.hint", "Items im Ofen je Charge. Darüber bringt jedes Item weniger");
+        add("gui.actualgenerators.furnace.load.hint", "Items im Ofen und Chargengröße. Darüber bringt jedes Item weniger");
         add("gui.actualgenerators.halt.buffer_full", "Energiepuffer voll");
         add("gui.actualgenerators.halt.no_crystal", "Kein Kristall");
         add("gui.actualgenerators.halt.no_ore", "Hier ist kein Erz");
@@ -645,7 +645,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.full.off", "Voll bei: jedem Bestand");
         add("gui.actualgenerators.link.guide", "Guide: Logik-Pads");
         add("gui.actualgenerators.link.guide.hint", "Klick: die Seite öffnen");
-        add("gui.actualgenerators.link.takes.pad", "Fehlende Filter und das Stufen-Upgrade kommen aus deinem Inventar");
+        add("gui.actualgenerators.link.takes.pad", "Fehlende Filter und ein fehlendes Stufen-Upgrade kommen aus deinem Inventar");
         add("gui.actualgenerators.link.takes.label", "Fehlende Filter und Stufen-Upgrades für alle Pads mit seinem Label kommen aus deinem Inventar");
         add("gui.actualgenerators.link.takes.pads", "Fehlende Filter und Stufen-Upgrades kommen aus deinem Inventar");
         add("gui.actualgenerators.link.import", "Import");
@@ -985,7 +985,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.all_pads", "Alle Pads");
         add("gui.actualgenerators.statistics.all_pads.tip", "Was es gab und nahm. Ein Item, ein Eimer und %s FE zählen als eins");
         add("gui.actualgenerators.statistics.others", "Andere");
-        add("gui.actualgenerators.statistics.others.tip", "Alles, was weniger bewegt wurde als die mit eigener Linie");
+        add("gui.actualgenerators.statistics.others.tip", "Alles, was weniger bewegt wurde als das mit eigener Linie");
         add("gui.actualgenerators.statistics.standing", "%s stehen still");
         add("gui.actualgenerators.statistics.standing.one", "%s steht still");
         add("gui.actualgenerators.statistics.standing.none", "Keines steht still");
@@ -1149,7 +1149,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.upgrade.transfer", "Transfer: %s FE/t %s");
         add("gui.actualgenerators.upgrade.yield", "Ertrag: %s%% %s");
         add("gui.actualgenerators.upgrades.buys.batch", "%sx Charge");
-        add("gui.actualgenerators.upgrades.buys.area", "Bereich bis %s");
+        add("gui.actualgenerators.upgrades.buys.area", "Zone bis %s");
         add("gui.actualgenerators.upgrades.buys.buffer", "%sx Puffer");
         add("gui.actualgenerators.upgrades.buys.peak", "%sx Spitzentempo");
         add("gui.actualgenerators.upgrades.buys.speed", "%sx Tempo");
@@ -1181,14 +1181,14 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card", "Konfigurationskarte");
         add("item.actualgenerators.config_card.cleared", "Karte geleert");
         add("item.actualgenerators.config_card.copied", "Setup kopiert");
-        add("item.actualgenerators.config_card.empty", "Leere Karte. Schleichen und Rechtsklick auf eine Maschine kopiert diese");
+        add("item.actualgenerators.config_card.empty", "Leere Karte. Schleichen und Rechtsklick auf eine Maschine kopiert deren Setup");
         add("item.actualgenerators.config_card.corner", "Erste Ecke gesetzt. Benutze die Karte jetzt an der letzten Maschine.");
         add("item.actualgenerators.config_card.corner.too_big", "Zu groß: %s von %s Blöcken");
         add("item.actualgenerators.config_card.corners.cleared", "Ecken gelöscht");
         add("item.actualgenerators.config_card.tooltip.corner", "Erste Ecke: %s");
         add("item.actualgenerators.config_card.tooltip.corners.clear", "In der Luft benutzen: löscht die Ecken");
         add("item.actualgenerators.config_card.tooltip.many", "Für viele Maschinen: an der ersten benutzen, dann an der letzten");
-        add("gui.actualgenerators.pad_area.title", "Bereich: %s");
+        add("gui.actualgenerators.pad_area.title", "Zone: %s");
         add("gui.actualgenerators.pad_area.network.gone", "Das Netzwerk der Karte ist weg");
         add("gui.actualgenerators.pad_area.label.tip", "Label: %s");
         add("gui.actualgenerators.pad_area.nothing", "Hier passt nirgends ein Pad hin");
@@ -1313,7 +1313,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.gear.no_crystal", "%s: kein Fluxkristall eingesetzt");
         add("gui.actualgenerators.gear.no_crystal", "Kein Fluxkristall eingesetzt");
         add("gui.actualgenerators.gear.hint.module", "Rechtsklick mit einem Modul, um es einzusetzen");
-        add("gui.actualgenerators.gear.hint.both", "Rechtsklick mit einem Fluxkristall oder Modul, um ihn oder es einzusetzen");
+        add("gui.actualgenerators.gear.hint.both", "Fluxkristall oder Modul per Rechtsklick einsetzen");
         add("gui.actualgenerators.gear.crystal", "Fluxkristall");
         add("gui.actualgenerators.gear.crystal.tip", "Bessere Kristalle machen es stärker");
         add("gui.actualgenerators.gear.mode.single", "1x1");
@@ -1407,7 +1407,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.modules", "Module");
         add("gui.actualgenerators.gear.module.booster", "Abbaugeschwindigkeit: x%1$s");
         add("gui.actualgenerators.gear.module.booster.caster", "Zeit zwischen Schüssen: %1$s s");
-        add("gui.actualgenerators.gear.module.magnet", "Fallen gelassene Items und Erfahrung kommen direkt zu dir");
+        add("gui.actualgenerators.gear.module.magnet", "Was du mit diesem Werkzeug abbaust oder tötest, kommt samt Erfahrung direkt in dein Inventar");
         add("gui.actualgenerators.gear.module.wide_field", "Abbaufläche: %1$sx%1$s. Blöcke pro Ader: bis zu %2$s");
         add("gui.actualgenerators.gear.module.wide_field.caster", "Zusätzliche Ziele: %1$s. Größter Abstand zwischen Zielen in Blöcken: %2$s");
         add("gui.actualgenerators.gear.module.induction", "Schmilzt automatisch, was du abbaust");
@@ -1424,9 +1424,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.costs.damper", "Pro Block Fallhöhe, der Schaden verursachen würde: %s");
         add("gui.actualgenerators.gear.module.costs.feeder", "Pro Mahlzeit: %s");
         add("gui.actualgenerators.gear.module.costs.purifier", "Pro entferntem Effekt: %s");
-        add("gui.actualgenerators.gear.module.costs.shield", "Pro regeneriertem halben Herz: %s");
+        add("gui.actualgenerators.gear.module.costs.shield", "Pro halbem Absorptionsherz: %s");
         add("gui.actualgenerators.gear.module.costs.long_reach", "Pro Block außerhalb deiner normalen Reichweite: %s");
-        add("gui.actualgenerators.gear.module.costs.heat_guard", "Pro verhindertem halben Herz Schaden: %s");
+        add("gui.actualgenerators.gear.module.costs.heat_guard", "Pro halbem Herz Feuerschaden: %s");
         add("gui.actualgenerators.gear.module.costs.spring", "Pro zusätzlichem Block Sprunghöhe: %s");
         add("gui.actualgenerators.gear.module.costs.soft_soles", "Pro lautlosem Schritt: %s");
         add("gui.actualgenerators.gear.module.booster.name", "Eile");
@@ -1438,7 +1438,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.stun.name", "Betäubung");
         add("gui.actualgenerators.gear.module.booster.short", "Abbau: x%s");
         add("gui.actualgenerators.gear.module.booster.short.caster", "Alle %s s");
-        add("gui.actualgenerators.gear.module.magnet.short", "Item-Magnet");
+        add("gui.actualgenerators.gear.module.magnet.short", "Magnet");
         add("gui.actualgenerators.gear.module.wide_field.short", "%1$sx%1$s, Erz %2$s");
         add("gui.actualgenerators.gear.module.wide_field.short.caster", "Ziele: +%s");
         add("gui.actualgenerators.gear.module.induction.short", "Schmelzen");
@@ -1572,7 +1572,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.knows_kinds.one", "Kennt %s Art von Blöcken");
         add("item.actualgenerators.blocks_left", "Reicht im Blockversetzer noch für %s Blöcke");
         add("item.actualgenerators.blocks_left.one", "Reicht im Blockversetzer noch für %s Block");
-        add("item.actualgenerators.tier_upgrade.tooltip.area", "Maschine mit Arbeitsbereich: bis zu %s Blöcke pro Seite");
+        add("item.actualgenerators.tier_upgrade.tooltip.area", "Maschine mit Zone: bis zu %s Blöcke pro Seite");
         add("item.actualgenerators.tier_upgrade.tooltip", "Maschine: Geschwindigkeit x%s, Charge x%s · Pad: %s Items/t, %s mB/t, %s FE/t");
         add("item.actualgenerators.tungsten_dust", "Wolframstaub");
         add("item.actualgenerators.tungsten_ingot", "Wolframbarren");

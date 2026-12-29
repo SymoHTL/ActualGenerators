@@ -42,7 +42,7 @@ speed upgrades make it burn faster, at a yield penalty per ingot.
 Output scales with the column of **still** water standing above it, up to a configured height.
 Flowing water never counts, so one bucket poured down a shaft earns nothing; waterlogged blocks
 do count, so the shaft can be built rather than dug. The column is measured on an interval and
-whenever a neighbour changes, never every tick. Energy upgrades only.
+whenever a neighbor changes, never every tick. Energy upgrades only.
 
 <RecipeFor id="actualgenerators:hydrostatic_generator" />
 

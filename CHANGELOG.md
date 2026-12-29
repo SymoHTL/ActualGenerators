@@ -10,7 +10,7 @@ guide is in English.
 ### Generators
 
 - **Impact Dynamo**: catches falling blocks, pays FE by how far they fell and keeps the block.
-- **Hydrostatic Generator**: paid by the still water standing above it.
+- **Hydrostatic Generator**: paid by the water sources above it.
 - **Photovore**: eats placed light sources and pays by how brightly they burned.
 - **Corrosion Cell**: weathers copper one stage at a time and harvests the reaction.
 - **Spawner Siphon**: holds a spawner's countdown and banks FE for every spawn it denies.

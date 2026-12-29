@@ -132,7 +132,7 @@ back.
 | Module | Goes into | Does | Costs |
 |---|---|---|---|
 | Haste | all three | 50 % more mining speed; the caster shoots every 0.6 s | Blocks, hits and shots cost 50 % more |
-| Magnet | all three | Dropped items and experience come straight to you | 0.005 % per swing, tree or shot that brought something |
+| Magnet | all three | What you mine or kill with this tool goes straight into your inventory, experience included | 0.005 % per swing, tree or shot that brought something |
 | Area | drill, caster | 5x5 instead of 3x3 and veins of up to 128 blocks; three more targets, each up to 12 blocks from the last | Shots cost 50 % more |
 | Smelting | drill | Automatically smelts what you mine, but not with Silk Touch | 0.005 % per item |
 | Replanting | cutter | Replants felled trees with their own saplings | 0.01 % per sapling |
@@ -143,7 +143,7 @@ back.
 Focus and Area are incompatible with each other, and no module goes in twice.
 
 The **Uplink** works by itself while you hold the tool in either hand. Stand as near to a network's pads as another pad could be: 16
-blocks from the middle of them, twice as far with each Range Upgrade in its [Energy Injector](injector-and-tool.md). It has to be a
+blocks from the middle of them, twice as far with each Link Range Upgrade in its [Energy Injector](injector-and-tool.md). It has to be a
 network that is yours or that you are a member of, and in the same dimension. Somebody else's Public one gives nothing. The tool charges as fast as its crystal
 takes it, and an injector keeps the last tenth for its pads. The tool's window says how it goes.
 

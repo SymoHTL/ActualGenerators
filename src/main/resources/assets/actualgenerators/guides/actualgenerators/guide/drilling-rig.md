@@ -23,7 +23,7 @@ Drilling Mud. It never runs dry, and it never touches a block of the world.
 
 ## Building it
 
-One slider with three stops. A floor and a crown of Extreme Temperature Casing, storeys of Derrick Frame
+One slider with three stops. A floor and a crown of Extreme Temperature Casing, stories of Derrick Frame
 between them, each narrower than the one below, and a string of Drill Pipe down the middle. The
 controller sits in the front of the floor, and the hatches go in the casing.
 

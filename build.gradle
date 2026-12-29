@@ -1473,13 +1473,17 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
     def lang = file('src/generated/resources/assets/actualgenerators/lang/en_us.json')
     def german = file('src/generated/resources/assets/actualgenerators/lang/de_de.json')
     def docs = [file('README.md'), file('CHANGELOG.md')]
+    // what a server's owner reads in the config file: every text with a space in it, for a key has none
+    def config = ['ServerConfig', 'ClientConfig'].collect { file("src/main/java/dev/symo/actualgenerators/config/${it}.java") }
     def root = projectDir.toPath()
-    inputs.files(guide, lang, german, docs)
+    inputs.files(guide, lang, german, docs, config)
     doLast {
         def retired = [
                 [~/(?i)(?<!\ba )\blots?\b(?! of\b)/, 'a machine works a batch, a pad sends an amount'],
                 [~/(?i)\bcrouch/, 'the game calls it Sneak'],
-                [~/(?i)\b(colour|centre|armour|grey|aluminium)/, 'the game writes American English: color, center, armor, gray, aluminum'],
+                [~/(?i)\b(colour|centre|armour|grey|aluminium|neighbour|labelled|normalis|storey)/,
+                        'the game writes American English: color, center, armor, gray, aluminum, neighbor'],
+                [~/(?i)\bat nothing\b/, 'a thing is used in the air'],
                 [~/\b(Sight|Breather|Servo|Damper|Booster|Wide Field|Induction|Seeder|Feeder|Purifier|Long Reach|Heat Guard|Soft Soles|(Shield|Spring) Module)\b/,
                         'a module is called what the game calls its effect: Night Vision, Water Breathing, Swiftness, Feather Falling and so on'],
                 [~/(?i)logic ports?\b/, 'Logic Pad'],
@@ -1499,6 +1503,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
         read.addAll(docs)
         read << lang
         read << german
+        read.addAll(config)
         def missing = read.findAll { !it.isFile() }
         if (guide.files.isEmpty() || !missing.isEmpty()) {
             throw new GradleException("checkProseUsesNoRetiredWord: ${guide.files.size()} guide pages, and not found: "
@@ -1508,7 +1513,8 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
         read.sort().each { file ->
             file.getText('UTF-8').readLines().eachWithIndex { text, index ->
                 // The key of a line of a language is nobody's word.
-                def line = file == german || file == lang ? text.replaceFirst(/^\s*"[^"]*"\s*:\s*/, '') : text
+                def line = file == german || file == lang ? text.replaceFirst(/^\s*"[^"]*"\s*:\s*/, '')
+                        : file in config ? (text =~ /"[^"]* [^"]*"/).collect { it }.join(' ') : text
                 (file == german ? retiredInGerman : retired).each { word ->
                     def matcher = line =~ word[0]
                     while (matcher.find()) {
@@ -1525,7 +1531,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
                     + "uses for the thing:\n  " + offenders.join('\n  '))
         }
         logger.lifecycle("checkProseUsesNoRetiredWord: ${read.size()} files (${guide.files.size()} guide pages, both "
-                + "lang files, the README, the CHANGELOG), ${retired.size()} retired words and ${retiredInGerman.size()} German ones, none used")
+                + "lang files, the README, the CHANGELOG, the config's comments), ${retired.size()} retired words and ${retiredInGerman.size()} German ones, none used")
     }
 }
 tasks.named('check') { dependsOn checkProseUsesNoRetiredWord }
