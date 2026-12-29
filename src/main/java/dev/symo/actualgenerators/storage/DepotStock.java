@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.multiblock.StoreItems;
@@ -30,6 +31,10 @@ import java.util.function.Supplier;
  * change goes through here. It is thrown away when a Crate comes or goes (or its chunk does), and
  * when the recipes are reloaded. A kind whose last item is gone keeps its slots until the next
  * tick, so whoever is walking the slots does not have them move under it.
+ *
+ * <p>The more Crates it counts, the more each of them holds: twice with every {@code cratesPerDoubling}
+ * ({@link #together}). The factor is worked out when they are counted and told to every one of them. A
+ * Crate that holds more than that leaves it room for, since others went, keeps it.
  */
 public final class DepotStock implements StoreItems {
     /** One kind and the Crates it is in; {@code count} in its smallest form, over all of them. */
@@ -38,6 +43,9 @@ public final class DepotStock implements StoreItems {
         private final List<CrateBlockEntity> crates = new ArrayList<>();
         private final ItemStack[] shown;
         private long count;
+        /** What lies in its Crates beyond what they have room for now, in the smallest form: some went, or a config got smaller. */
+        @NotSaved("worked out with the factor")
+        private long over;
         /** For each form the lines it is counted on, coming in and going out, so no item is looked up by name. */
         @NotSaved("statistics are never saved")
         private final Book.@Nullable Line<?>[] in;
@@ -68,10 +76,21 @@ public final class DepotStock implements StoreItems {
         public int crates() {
             return crates.size();
         }
+
+        /** Counts its Crates again: their sum may have been more than a long holds, and what lies over goes down only. */
+        private void add(double factor) {
+            long capacity = CrateBlockEntity.capacityFor(family, factor);
+            count = 0;
+            over = 0;
+            for (CrateBlockEntity crate : crates) {
+                count = LongMath.saturatedAdd(count, crate.count());
+                over = LongMath.saturatedAdd(over, Math.max(0, crate.count() - capacity));
+            }
+        }
     }
 
     private final Consumer<Consumer<CrateBlockEntity>> inside;
-    private final LongSupplier chunksThere;
+    private final LongSupplier chunksMissing;
     private final Supplier<@Nullable Level> level;
     private final Runnable onChanged;
     private final Supplier<@Nullable Ledger> ledger;
@@ -85,22 +104,29 @@ public final class DepotStock implements StoreItems {
     private boolean otherForms;
     @NotSaved("counted again by the first look at the inside")
     private int crates;
+    /** The Crates that make it as dense as it is: those counted, and while a chunk of it is away those there were before. */
+    @NotSaved("counted again by the first look at the inside")
+    private int standing;
+    @NotSaved("worked out again by the first look at the inside")
+    private long measuredBy;
+    @NotSaved("worked out again by the first look at the inside")
+    private double factor = 1;
     @NotSaved("counted again by the first look at the inside")
     private long items;
     /** Game time a kind ran out at, -1 for none: its slots go with the next tick. */
     @NotSaved("a note for the next tick: the first look after a load lists only what there is")
     private long ranOutAt = -1;
-    /** Which of the Depot's chunks were there when the Crates were counted, and when that was last asked. */
+    /** Which of the Depot's chunks were away when the Crates were counted, and when that was last asked. */
     @NotSaved("counted again by the first look at the inside")
-    private long countedOver;
+    private long countedWithout;
     @NotSaved("counted again by the first look at the inside")
     private long askedAt = -1;
 
     /** {@code inside} hands every Crate that stands in the Depot, in a chunk that is there, to whoever asks. */
-    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksThere, Supplier<@Nullable Level> level, Runnable onChanged,
+    DepotStock(Consumer<Consumer<CrateBlockEntity>> inside, LongSupplier chunksMissing, Supplier<@Nullable Level> level, Runnable onChanged,
                Supplier<@Nullable Ledger> ledger) {
         this.inside = inside;
-        this.chunksThere = chunksThere;
+        this.chunksMissing = chunksMissing;
         this.level = level;
         this.onChanged = onChanged;
         this.ledger = ledger;
@@ -120,10 +146,14 @@ public final class DepotStock implements StoreItems {
         }
         if (askedAt != server.getGameTime()) {
             askedAt = server.getGameTime();
-            long there = chunksThere.getAsLong();
-            if (there != countedOver) {
-                countedOver = there;
+            long missing = chunksMissing.getAsLong();
+            if (missing != countedWithout) {
+                countedWithout = missing;
                 forget();
+            }
+            if (recipes != null && measuredBy != measures()) {
+                // The config was read again.
+                tellTheCrates();
             }
         }
         if (recipes == null || !ItemFamily.isCurrent(server, recipes)) {
@@ -132,8 +162,8 @@ public final class DepotStock implements StoreItems {
             empties.clear();
             crates = 0;
             inside.accept(this::count);
-            items = 0;
-            holdings.values().forEach(holding -> items += holding.inMain());
+            standing = countedWithout == 0 ? crates : Math.max(crates, standing);
+            tellTheCrates();
             laySlots();
         } else if (ranOutAt >= 0 && ranOutAt != server.getGameTime()) {
             holdings.values().removeIf(holding -> holding.count <= 0);
@@ -152,7 +182,42 @@ public final class DepotStock implements StoreItems {
         }
         Holding holding = holdings.computeIfAbsent(family, Holding::new);
         holding.crates.add(crate);
-        holding.count += crate.count();
+    }
+
+    private static int perDoubling() {
+        return ServerConfig.valueOr(ServerConfig.DEPOT_CRATES_PER_DOUBLING, 50);
+    }
+
+    /** The config's two numbers a Crate's room comes from, in one. */
+    private static long measures() {
+        return CrateBlockEntity.itemsFor(1, Integer.MAX_VALUE) << 32 | perDoubling();
+    }
+
+    /** How often what a Crate holds on its own each of so many holds together. */
+    public static double together(int crates) {
+        return StoreBlockEntity.together(crates, perDoubling());
+    }
+
+    /** Items in a Depot with this many Crates, all of them full: a metal's in ingots, and up to what a long counts. */
+    public static long itemsIn(int crates) {
+        return LongMath.saturatedMultiply(CrateBlockEntity.itemsFor(together(crates), Long.MAX_VALUE), crates);
+    }
+
+    /** Works out how much they hold now, and adds up what is in them by it. */
+    private void tellTheCrates() {
+        measuredBy = measures();
+        factor = together(standing);
+        empties.forEach(crate -> crate.standsWith(factor));
+        for (Holding holding : holdings.values()) {
+            holding.crates.forEach(crate -> crate.standsWith(factor));
+            holding.add(factor);
+        }
+        addItems();
+    }
+
+    private void addItems() {
+        items = 0;
+        holdings.values().forEach(holding -> items = LongMath.saturatedAdd(items, holding.inMain()));
     }
 
     private void laySlots() {
@@ -192,6 +257,11 @@ public final class DepotStock implements StoreItems {
         return look() ? empties.size() : 0;
     }
 
+    /** The Crates its factor comes from; see {@link #together}. */
+    public int standing() {
+        return look() ? standing : 0;
+    }
+
     /** How full it is, in thousandths: a Crate with one item in it is as good as that item. */
     public int fillPermille() {
         if (!look() || crates == 0) {
@@ -199,7 +269,7 @@ public final class DepotStock implements StoreItems {
         }
         double full = 0;
         for (Holding holding : holdings.values()) {
-            full += holding.count / (double) CrateBlockEntity.capacityFor(holding.family);
+            full += holding.count / (double) CrateBlockEntity.capacityFor(holding.family, factor);
         }
         return full <= 0 ? 0 : (int) Math.clamp(Math.round(full * 1000 / crates), 1, 1000);
     }
@@ -282,9 +352,17 @@ public final class DepotStock implements StoreItems {
     }
 
     private void changeBy(Holding holding, long smallest) {
-        items -= holding.inMain();
-        holding.count += smallest;
-        items += holding.inMain();
+        long before = holding.inMain();
+        if (holding.over > 0 || holding.count == Long.MAX_VALUE) {
+            holding.add(factor);
+        } else {
+            holding.count = LongMath.saturatedAdd(holding.count, smallest);
+        }
+        if (items == Long.MAX_VALUE) {
+            addItems();
+        } else {
+            items = LongMath.saturatedAdd(items - before, holding.inMain());
+        }
     }
 
     /** What went in or out by a door or the window. A Crate that comes or goes with what is in it never passes here. */
@@ -345,7 +423,9 @@ public final class DepotStock implements StoreItems {
         if (form < 0) {
             return ItemStack.EMPTY;
         }
-        int count = (int) Math.min(Integer.MAX_VALUE, at.count / at.family.unit(form));
+        long unit = at.family.unit(form);
+        long held = at.count / unit;
+        int count = IntDoor.fits(held) ? (int) held : IntDoor.held(held, Math.max(0, mostOf(at) - at.count) / unit);
         if (count <= 0) {
             return ItemStack.EMPTY;
         }
@@ -394,11 +474,14 @@ public final class DepotStock implements StoreItems {
     public int getSlotLimit(int slot, Predicate<ItemStack> lets) {
         Holding at = slot(slot);
         int form = at == null ? -1 : formAt(at, lets);
-        if (form < 0) {
-            return ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536);
-        }
-        long each = CrateBlockEntity.capacityFor(at.family) / at.family.unit(form);
-        return (int) Math.min(Integer.MAX_VALUE, each * (at.crates.size() + empties.size()));
+        return form < 0 ? (int) CrateBlockEntity.itemsFor(factor, Integer.MAX_VALUE)
+                : (int) Math.min(Integer.MAX_VALUE, mostOf(at) / at.family.unit(form));
+    }
+
+    /** What there would be of a kind with its Crates and every empty one full of it, what lies over in some of them counted along. */
+    private long mostOf(Holding holding) {
+        long room = LongMath.saturatedMultiply(CrateBlockEntity.capacityFor(holding.family, factor), holding.crates.size() + empties.size());
+        return LongMath.saturatedAdd(room, holding.over);
     }
 
     /** A kind's own slot takes the form it shows; the empty one at the end its other forms, and what is not there yet. */

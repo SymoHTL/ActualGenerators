@@ -478,10 +478,10 @@ final class Chrome {
     }
 
     /** A fluid in its glass, as high as the tank is full. */
-    static void tank(GuiGraphics graphics, int left, int top, MachineLayout.Box fill, FluidStack fluid, int capacity) {
+    static void tank(GuiGraphics graphics, int left, int top, MachineLayout.Box fill, FluidStack fluid, long amount, long capacity) {
         well(graphics, left, top, fill);
         if (!fluid.isEmpty() && capacity > 0) {
-            int height = Math.max(1, (int) ((long) fill.height() * Math.min(fluid.getAmount(), capacity) / capacity));
+            int height = Math.max(1, (int) (fill.height() * (double) Math.min(amount, capacity) / capacity));
             // A fluid's sprite is a picture of its own: what lies under it has to be on the screen first.
             graphics.flush();
             drawFluidColumn(graphics, fluid, left + fill.x(), top + fill.y() + fill.height() - height, fill.width(), height);

@@ -215,7 +215,7 @@ public final class PadWindowText {
         if (Math.abs(value) < 10_000) {
             return Numbers.grouped(value);
         }
-        String[] units = {"k", "M", "G", "T"};
+        String[] units = {"k", "M", "G", "T", "P"};
         double scaled = value;
         for (String unit : units) {
             scaled /= 1000.0;
@@ -223,7 +223,7 @@ public final class PadWindowText {
                 return shortDecimal(scaled) + unit;
             }
         }
-        return shortDecimal(scaled) + "T";
+        return shortDecimal(scaled) + "P";
     }
 
     private static String shortDecimal(double value) {

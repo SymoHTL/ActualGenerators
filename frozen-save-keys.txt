@@ -51,6 +51,8 @@ field FilterTerms mod
 field FilterTerms name
 field FilterTerms slots
 field FilterTerms written
+field FluidLayer amount
+field FluidLayer fluid
 field MachineConfigSnapshot learned
 field MachineConfigSnapshot redstone_mode
 field MachineConfigSnapshot side_modes

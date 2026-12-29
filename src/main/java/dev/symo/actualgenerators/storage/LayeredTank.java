@@ -1,17 +1,21 @@
 package dev.symo.actualgenerators.storage;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.SavedCount;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import java.util.function.ObjIntConsumer;
 
 /**
@@ -19,27 +23,33 @@ import java.util.function.ObjIntConsumer;
  * one of them can be reached from anywhere, through any face and whatever the height it lies at.
  * From outside it is a tank a fluid, each as large as it could still grow, and an empty one while
  * another kind has a place.
+ *
+ * <p>It counts in longs. What it says from outside is an int ({@link IntDoor}); whoever wants to know how
+ * much there is asks {@link #layers}, {@link #amountOf} or {@link #stored}.
  */
 public final class LayeredTank implements IFluidHandler {
     private static final String KEY_FLUID = "Fluid";
     private static final String KEY_AMOUNT = "Amount";
 
-    private final IntSupplier capacity;
+    private final LongSupplier capacity;
     private final IntSupplier kinds;
     private final Runnable onChanged;
     private final ObjIntConsumer<FluidStack> onMoved;
     /** The heaviest first; none is ever empty. */
-    private final List<FluidStack> fluids = new ArrayList<>();
+    private final List<FluidLayer> layers = new ArrayList<>();
+    /** What {@link #getFluidInTank} shows of each of them: one stack for as long as the fluid is there. */
+    @NotSaved("made anew with every fluid that comes in")
+    private final List<FluidStack> shown = new ArrayList<>();
     @NotSaved("a counter for open windows: starts again with the world")
     private int changes;
 
-    public LayeredTank(IntSupplier capacity, IntSupplier kinds, Runnable onChanged) {
+    public LayeredTank(LongSupplier capacity, IntSupplier kinds, Runnable onChanged) {
         this(capacity, kinds, onChanged, (fluid, amount) -> {
         });
     }
 
     /** @param onMoved told of every fluid that went in, and with less than nought of every one that went out; {@link #set} moves none */
-    LayeredTank(IntSupplier capacity, IntSupplier kinds, Runnable onChanged, ObjIntConsumer<FluidStack> onMoved) {
+    LayeredTank(LongSupplier capacity, IntSupplier kinds, Runnable onChanged, ObjIntConsumer<FluidStack> onMoved) {
         this.capacity = capacity;
         this.kinds = kinds;
         this.onChanged = onChanged;
@@ -47,12 +57,18 @@ public final class LayeredTank implements IFluidHandler {
     }
 
     /** What is in it, the heaviest first. */
-    public List<FluidStack> fluids() {
-        return Collections.unmodifiableList(fluids);
+    public List<FluidLayer> layers() {
+        return Collections.unmodifiableList(layers);
     }
 
-    public int capacity() {
-        return capacity.getAsInt();
+    /** How much of one fluid there is. */
+    public long amountOf(FluidStack fluid) {
+        int found = find(fluid);
+        return found < 0 ? 0 : layers.get(found).amount();
+    }
+
+    public long capacity() {
+        return capacity.getAsLong();
     }
 
     /** Another number after every change: what a window compares to know that its list is old. */
@@ -65,22 +81,18 @@ public final class LayeredTank implements IFluidHandler {
         onChanged.run();
     }
 
-    public int stored() {
-        long all = 0;
-        for (FluidStack fluid : fluids) {
-            all += fluid.getAmount();
-        }
-        return (int) Math.min(Integer.MAX_VALUE, all);
+    public long stored() {
+        return FluidLayer.sum(layers);
     }
 
     /** What still goes in: nothing into a tank that got smaller than what it holds. */
-    public int room() {
+    public long room() {
         return Math.max(0, capacity() - stored());
     }
 
     private int find(FluidStack fluid) {
-        for (int index = 0; index < fluids.size(); index++) {
-            if (FluidStack.isSameFluidSameComponents(fluids.get(index), fluid)) {
+        for (int index = 0; index < layers.size(); index++) {
+            if (layers.get(index).is(fluid)) {
                 return index;
             }
         }
@@ -92,32 +104,50 @@ public final class LayeredTank implements IFluidHandler {
     }
 
     /** Puts a kind where its weight has its place, below every lighter one and above its equals. */
-    private void add(FluidStack fluid) {
+    private void add(FluidLayer layer) {
         int at = 0;
-        while (at < fluids.size() && weight(fluids.get(at)) >= weight(fluid)) {
+        while (at < layers.size() && weight(layers.get(at).fluid()) >= weight(layer.fluid())) {
             at++;
         }
-        fluids.add(at, fluid);
+        layers.add(at, layer);
+        shown.add(at, layer.fluid().copy());
     }
 
     @Override
     public int getTanks() {
-        return fluids.size() + (fluids.size() < kinds.getAsInt() ? 1 : 0);
+        return layers.size() + (layers.size() < kinds.getAsInt() ? 1 : 0);
     }
 
+    private @Nullable FluidLayer layer(int tank) {
+        return tank >= 0 && tank < layers.size() ? layers.get(tank) : null;
+    }
+
+    private int told(long amount) {
+        return IntDoor.fits(amount) ? (int) amount : IntDoor.held(amount, room());
+    }
+
+    /** The very same stack every time, as a chest shows its own: by that a pad knows two ways into one store. */
     @Override
     public FluidStack getFluidInTank(int tank) {
-        return tank >= 0 && tank < fluids.size() ? fluids.get(tank) : FluidStack.EMPTY;
+        FluidLayer layer = layer(tank);
+        if (layer == null) {
+            return FluidStack.EMPTY;
+        }
+        FluidStack stack = shown.get(tank);
+        stack.setAmount(told(layer.amount()));
+        return stack;
     }
 
     @Override
     public int getTankCapacity(int tank) {
-        return (int) Math.min(Integer.MAX_VALUE, (long) getFluidInTank(tank).getAmount() + room());
+        FluidLayer layer = layer(tank);
+        return IntDoor.most(layer == null ? 0 : layer.amount(), room());
     }
 
     @Override
     public boolean isFluidValid(int tank, FluidStack stack) {
-        return tank < fluids.size() ? FluidStack.isSameFluidSameComponents(getFluidInTank(tank), stack) : find(stack) < 0;
+        FluidLayer layer = layer(tank);
+        return layer == null ? find(stack) < 0 : layer.is(stack);
     }
 
     @Override
@@ -126,17 +156,18 @@ public final class LayeredTank implements IFluidHandler {
             return 0;
         }
         int found = find(resource);
-        if (found < 0 && fluids.size() >= kinds.getAsInt()) {
+        if (found < 0 && layers.size() >= kinds.getAsInt()) {
             return 0;
         }
-        int filled = Math.min(resource.getAmount(), room());
+        int filled = (int) Math.min(resource.getAmount(), room());
         if (filled <= 0 || action.simulate()) {
             return Math.max(0, filled);
         }
         if (found < 0) {
-            add(resource.copyWithAmount(filled));
+            add(FluidLayer.of(resource.copyWithAmount(filled)));
         } else {
-            fluids.get(found).grow(filled);
+            FluidLayer layer = layers.get(found);
+            layers.set(found, layer.with(layer.amount() + filled));
         }
         changed();
         onMoved.accept(resource, filled);
@@ -152,21 +183,22 @@ public final class LayeredTank implements IFluidHandler {
     /** Of the lowest one, for a caller that does not say what it wants. */
     @Override
     public FluidStack drain(int maxDrain, FluidAction action) {
-        return fluids.isEmpty() ? FluidStack.EMPTY : drain(0, maxDrain, action);
+        return layers.isEmpty() ? FluidStack.EMPTY : drain(0, maxDrain, action);
     }
 
     private FluidStack drain(int index, int amount, FluidAction action) {
-        FluidStack held = fluids.get(index);
-        int drained = Math.min(amount, held.getAmount());
+        FluidLayer held = layers.get(index);
+        int drained = (int) Math.min(amount, held.amount());
         if (drained <= 0) {
             return FluidStack.EMPTY;
         }
-        FluidStack out = held.copyWithAmount(drained);
+        FluidStack out = held.fluid().copyWithAmount(drained);
         if (action.execute()) {
-            if (drained == held.getAmount()) {
-                fluids.remove(index);
+            if (drained == held.amount()) {
+                layers.remove(index);
+                shown.remove(index);
             } else {
-                held.shrink(drained);
+                layers.set(index, held.with(held.amount() - drained));
             }
             changed();
             onMoved.accept(out, -drained);
@@ -177,11 +209,6 @@ public final class LayeredTank implements IFluidHandler {
     /** The tank as somebody who wants this one fluid of it sees it: the others are not there. */
     public IFluidHandler only(FluidStack kind) {
         return new IFluidHandler() {
-            private int amount() {
-                int found = find(kind);
-                return found < 0 ? 0 : fluids.get(found).getAmount();
-            }
-
             @Override
             public int getTanks() {
                 return 1;
@@ -189,13 +216,13 @@ public final class LayeredTank implements IFluidHandler {
 
             @Override
             public FluidStack getFluidInTank(int tank) {
-                int amount = amount();
-                return amount == 0 ? FluidStack.EMPTY : kind.copyWithAmount(amount);
+                long amount = amountOf(kind);
+                return amount == 0 ? FluidStack.EMPTY : kind.copyWithAmount(told(amount));
             }
 
             @Override
             public int getTankCapacity(int tank) {
-                return (int) Math.min(Integer.MAX_VALUE, (long) amount() + room());
+                return IntDoor.most(amountOf(kind), room());
             }
 
             @Override
@@ -223,39 +250,39 @@ public final class LayeredTank implements IFluidHandler {
     // ------------------------------------------------------------------ persistence
 
     /** Sets everything at once, more than there is room for included: what an item or a save held is never cut. */
-    public void set(List<FluidStack> held) {
+    public void set(List<FluidLayer> held) {
         changes++;
-        fluids.clear();
-        for (FluidStack fluid : held) {
-            int found = fluid.isEmpty() ? -1 : find(fluid);
+        layers.clear();
+        shown.clear();
+        for (FluidLayer layer : held) {
+            int found = layer.isEmpty() ? -1 : find(layer.fluid());
             if (found >= 0) {
-                FluidStack same = fluids.get(found);
-                same.setAmount((int) Math.min(Integer.MAX_VALUE, (long) same.getAmount() + fluid.getAmount()));
-            } else if (!fluid.isEmpty()) {
-                add(fluid.copy());
+                layers.set(found, layer.with(LongMath.saturatedAdd(layers.get(found).amount(), layer.amount())));
+            } else if (!layer.isEmpty()) {
+                add(layer);
             }
         }
     }
 
     public ListTag save(HolderLookup.Provider registries) {
         ListTag list = new ListTag();
-        for (FluidStack fluid : fluids) {
+        for (FluidLayer layer : layers) {
             CompoundTag entry = new CompoundTag();
-            entry.put(KEY_FLUID, fluid.copyWithAmount(1).save(registries));
-            entry.putInt(KEY_AMOUNT, fluid.getAmount());
+            entry.put(KEY_FLUID, layer.fluid().save(registries));
+            entry.putLong(KEY_AMOUNT, layer.amount());
             list.add(entry);
         }
         return list;
     }
 
-    /** A fluid whose mod is gone is dropped, as every tank does. */
+    /** A fluid whose mod is gone is dropped, as every tank does. Until 2026-12-29 an amount was an int, which reads as a long. */
     public void load(ListTag list, HolderLookup.Provider registries) {
-        List<FluidStack> held = new ArrayList<>();
+        List<FluidLayer> held = new ArrayList<>();
         for (Tag tag : list) {
             CompoundTag entry = (CompoundTag) tag;
             FluidStack fluid = FluidStack.parseOptional(registries, entry.getCompound(KEY_FLUID));
             if (!fluid.isEmpty()) {
-                held.add(fluid.copyWithAmount(entry.getInt(KEY_AMOUNT)));
+                held.add(new FluidLayer(fluid.copyWithAmount(1), SavedCount.ofLong(entry, KEY_AMOUNT)));
             }
         }
         set(held);

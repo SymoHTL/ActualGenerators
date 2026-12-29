@@ -822,6 +822,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.store.hatches", "Luken: nur Boden und Decke");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
         add("gui.actualgenerators.stratum_tank.would_hold", "Fasst so %s Eimer");
+        add("gui.actualgenerators.stratum_tank.together", "%1$s Blöcke: Platz ×%2$s");
+        add("gui.actualgenerators.stratum_tank.together.one", "%1$s Block: Platz ×%2$s");
         add("gui.actualgenerators.stratum_tank.fluid", "%1$s: %2$s mB");
         add("gui.actualgenerators.stratum_tank.fluid.hint", "Mit Eimer oder Tank anklicken, um es zu entnehmen");
         add("gui.actualgenerators.stratum_tank.gauge", "%s / %s mB");
@@ -853,8 +855,10 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depot.no_crates", "Keine Kisten drin");
         add("gui.actualgenerators.depot.crates", "%s von %s Kisten belegt");
         add("gui.actualgenerators.depot.crates.one", "%s von %s Kiste belegt");
-        add("gui.actualgenerators.depot.would_hold", "Fasst so %s Kisten");
-        add("gui.actualgenerators.depot.would_hold.one", "Fasst so %s Kiste");
+        add("gui.actualgenerators.depot.together", "%1$s/%2$s Kisten: Platz ×%3$s");
+        add("gui.actualgenerators.depot.together.one", "%1$s/%2$s Kiste: Platz ×%3$s");
+        add("gui.actualgenerators.depot.would_hold", "%1$s Kisten für %2$s Items");
+        add("gui.actualgenerators.depot.would_hold.one", "%1$s Kiste für %2$s Items");
         add("gui.actualgenerators.depot.search", "Suche");
         add("gui.actualgenerators.depot.count", "%s hier drin");
         add("gui.actualgenerators.hatch.door.depot.input", "Kommt ins Depot");

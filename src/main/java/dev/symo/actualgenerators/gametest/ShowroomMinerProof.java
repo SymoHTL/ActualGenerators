@@ -26,6 +26,7 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -442,7 +443,7 @@ final class ShowroomMinerProof {
                 + " ores low in every floor: they were not dug with Fortune");
         for (Fluid fluid : List.of(Fluids.WATER, Fluids.LAVA)) {
             long sources = was(state -> state.getFluidState().isSourceOfType(fluid));
-            long buckets = miner.tank().tank().tank().fluids().stream().filter(stack -> stack.is(fluid)).mapToLong(stack -> stack.getAmount()).sum() / 1000;
+            long buckets = miner.tank().tank().tank().amountOf(new FluidStack(fluid, 1)) / 1000;
             real.assertTrue(sources > 10 && buckets >= sources, buckets + " buckets of " + fluid + " are in the tank from " + sources + " in the chunk");
         }
     }

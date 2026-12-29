@@ -206,8 +206,10 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue VAULT_CRYSTALS_PER_DOUBLING;
     public static final ModConfigSpec.IntValue TANK_MAX_SIZE;
     public static final ModConfigSpec.IntValue TANK_BUCKETS_PER_BLOCK;
+    public static final ModConfigSpec.IntValue TANK_BLOCKS_PER_DOUBLING;
     public static final ModConfigSpec.IntValue TANK_FLUIDS;
     public static final ModConfigSpec.IntValue DEPOT_MAX_SIZE;
+    public static final ModConfigSpec.IntValue DEPOT_CRATES_PER_DOUBLING;
     public static final ModConfigSpec.IntValue CRATE_ITEMS;
 
     public static final ModConfigSpec.LongValue SURGE_BANK_CAPACITY;
@@ -1129,8 +1131,14 @@ public final class ServerConfig {
         BUILDER.comment("Longest side of a Stratum Tank, walls included. An even number counts as the odd one below it.");
         TANK_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
 
-        BUILDER.comment("Buckets every block of space inside holds, all fluids together. The whole tank stops at 2,147,483.");
+        BUILDER.comment("Buckets every block of space inside holds, all fluids together, before the blocks beside it are counted.");
         TANK_BUCKETS_PER_BLOCK = BUILDER.defineInRange("bucketsPerBlock", 256, 1, 1_000_000);
+
+        BUILDER.comment(
+                "Blocks of space inside that double a whole tank: with this many it holds twice what they",
+                "are worth on their own, with twice as many four times, and so on. One block alone adds nothing.",
+                "A tank of 9 has 343 inside, one of 7 has 125.");
+        TANK_BLOCKS_PER_DOUBLING = BUILDER.defineInRange("blocksPerDoubling", 50, 1, 1_000_000);
 
         BUILDER.comment("Different fluids one tank takes.");
         TANK_FLUIDS = BUILDER.defineInRange("fluids", 8, 1, 8);
@@ -1142,13 +1150,19 @@ public final class ServerConfig {
         BUILDER.comment("Longest side of a Depot, walls included. An even number counts as the odd one below it.");
         DEPOT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
 
+        BUILDER.comment(
+                "Crates that double a whole Depot: with this many in it, empty ones too, each holds twice what",
+                "it holds on its own, with twice as many four times, and so on. One Crate alone adds nothing.",
+                "A Depot of 9 takes 343, one of 7 takes 125.");
+        DEPOT_CRATES_PER_DOUBLING = BUILDER.defineInRange("cratesPerDoubling", 50, 1, 1_000_000);
+
         BUILDER.pop();
 
         BUILDER.push("crate");
 
         BUILDER.comment(
-                "Items of one kind a Crate holds. For a metal that comes as nuggets, ingots and blocks",
-                "this is the ingots, and nuggets and blocks count towards the same room.");
+                "Items of one kind a Crate holds on its own; in a Depot it holds more (cratesPerDoubling). For a metal",
+                "that comes as nuggets, ingots and blocks this is the ingots, and nuggets and blocks count towards the same room.");
         CRATE_ITEMS = BUILDER.defineInRange("items", 65_536, 1, 1_000_000_000);
 
         BUILDER.pop();

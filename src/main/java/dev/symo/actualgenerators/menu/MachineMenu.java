@@ -759,13 +759,18 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
     }
 
     /** The tank's capacity in millibuckets, on a window that has one. */
-    public int tankCapacity() {
+    public long tankCapacity() {
         return 0;
     }
 
     /** What the tank holds, for drawing; a window that has one says what and how much. */
     public FluidStack tankFluid() {
         return FluidStack.EMPTY;
+    }
+
+    /** How much of it there is: behind the hatch of a Stratum Tank more than a stack counts. */
+    public long tankAmount() {
+        return tankFluid().getAmount();
     }
 
     /**

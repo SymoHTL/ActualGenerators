@@ -27,7 +27,7 @@ public class StratumTankBlock extends MultiblockControllerBlock implements Keeps
 
     @Override
     public DataComponentType<?> contents() {
-        return ModDataComponents.FLUIDS.get();
+        return ModDataComponents.FLUID_LAYERS.get();
     }
 
     @Override

@@ -120,9 +120,15 @@ public final class Numbers {
     public static String compact(long count) {
         if (count >= 1_000_000) {
             // "1.2M", "45M", "3.1G": never rounded up to an amount that is not there.
-            long unit = count >= 1_000_000_000 ? 1_000_000_000 : 1_000_000;
+            String letters = "MGTPE";
+            long unit = 1_000_000;
+            int letter = 0;
+            while (count / unit >= 1000) {
+                unit *= 1000;
+                letter++;
+            }
             long tenths = count / (unit / 10);
-            return (tenths < 100 ? tenths(tenths) : grouped(count / unit)) + (unit == 1_000_000 ? "M" : "G");
+            return (tenths < 100 ? tenths(tenths) : grouped(count / unit)) + letters.charAt(letter);
         }
         if (count < 1000) {
             return grouped(count);

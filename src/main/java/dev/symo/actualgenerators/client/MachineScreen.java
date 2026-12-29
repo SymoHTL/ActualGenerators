@@ -235,7 +235,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
     /** The tank beside the gauge: the fluid's own sprite, filled from the bottom, in the gauge's frame. */
     protected void renderTank(GuiGraphics graphics) {
         MachineLayout.Box tank = MachineLayout.TANK_FILL;
-        Chrome.tank(graphics, leftPos, topPos, tank, menu.tankFluid(), menu.tankCapacity());
+        Chrome.tank(graphics, leftPos, topPos, tank, menu.tankFluid(), menu.tankAmount(), menu.tankCapacity());
     }
 
     /** What the tank holds, and that a container on the cursor fills from it. */
@@ -244,7 +244,7 @@ public class MachineScreen<M extends MachineMenu<?>> extends WindowScreen<M> {
         Component line = fluid.isEmpty()
                 ? Component.translatable("gui.actualgenerators.tank.empty", formatNumber(menu.tankCapacity()))
                 : Component.translatable("gui.actualgenerators.tank", fluid.getHoverName(),
-                        formatNumber(fluid.getAmount()), formatNumber(menu.tankCapacity()));
+                        formatNumber(menu.tankAmount()), formatNumber(menu.tankCapacity()));
         return List.of(line,
                 Component.translatable("gui.actualgenerators.tank.hint").withStyle(ChatFormatting.GRAY));
     }

@@ -31,7 +31,7 @@ import java.util.function.Consumer;
  * them whatever happens to the walls; the controller counts them and holds nothing.
  */
 public class DepotBlockEntity extends StoreBlockEntity {
-    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksThere, this::getLevel, this::stockChanged,
+    private final DepotStock stock = new DepotStock(this::eachCrate, this::chunksMissing, this::getLevel, this::stockChanged,
             () -> counting().open(this));
     /** Goes up with every change: what a window compares to know that its list is old. */
     @dev.symo.actualgenerators.machine.NotSaved("a counter for open windows: starts again with the world")
@@ -93,20 +93,31 @@ public class DepotBlockEntity extends StoreBlockEntity {
         }
     }
 
-    /** Which of the box's chunks are there, one bit each. One that only stays in memory goes and comes back without a word. */
-    private long chunksThere() {
+    /** Which of the box's chunks are away, one bit each. One that only stays in memory goes and comes back without a word. */
+    private long chunksMissing() {
         Structure box = structure();
         if (box == null || !(level instanceof ServerLevel server)) {
             return 0;
         }
-        long there = 0;
+        long missing = 0;
         ChunkPos last = new ChunkPos(box.max());
         for (int x = new ChunkPos(box.min()).x; x <= last.x; x++) {
             for (int z = new ChunkPos(box.min()).z; z <= last.z; z++) {
-                there = there << 1 | (LiveChunks.isThere(server, x, z) ? 1 : 0);
+                missing = missing << 1 | (LiveChunks.isThere(server, x, z) ? 0 : 1);
             }
         }
-        return there;
+        return missing;
+    }
+
+    /** What stood in it stands on its own again, and shows how full it is as that. */
+    @Override
+    protected void onStructureLeaving(ServerLevel level) {
+        super.onStructureLeaving(level);
+        stock.forget();
+        eachCrate(crate -> {
+            crate.countedBy(null);
+            crate.standsWith(1);
+        });
     }
 
     @Override

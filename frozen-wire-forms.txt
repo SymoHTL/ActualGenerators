@@ -2,7 +2,7 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 13
+protocol 14
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
 enum item.gear.Gait WALK, SPRINT
@@ -123,9 +123,10 @@ record network.SetFilterPayload containerId: int, index: int, entry: logistics.F
 record network.SetPadLabelPayload containerId: int, label: java.lang.String, push: boolean
 record network.SetPadNumberPayload containerId: int, field: int, value: long
 record network.StatisticsPayload containerId: int, told: menu.StatisticsMenu$Told
-record network.TankFluidsPayload containerId: int, fluids: java.util.List<net.neoforged.neoforge.fluids.FluidStack>
+record network.TankFluidsPayload containerId: int, fluids: java.util.List<storage.FluidLayer>
 record network.WindowBackPayload containerId: int
 record network.WindowLeadsBackPayload containerId: int
 record processing.BeamNews now: float, soon: float, in: int, inserted: boolean, left: int, what: processing.BeamNews$What
 record recipe.ChemicalRecipe$Vein weight: int, dimensions: java.util.List<net.minecraft.resources.ResourceLocation>
 record storage.CrateContents item: net.minecraft.world.item.ItemStack, count: long, shown: net.minecraft.world.item.ItemStack, each: long
+record storage.FluidLayer fluid: net.neoforged.neoforge.fluids.FluidStack, amount: long

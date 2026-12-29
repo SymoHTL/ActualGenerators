@@ -57,7 +57,8 @@ group, gives the unit. The server file's sections:
 - `flux_vault`, `stratum_tank`, `depot` and `crate`: the [Stores](stores.md). `maxSize` is the longest side of each
   (9, up to 15), `crystalFactor` what a crystal in a rack is worth against one on its own (10),
   `crystalsPerDoubling` how many crystals double a vault (200), `bucketsPerBlock` and `fluids` what a tank
-  holds (256 and 8), `items` what a Crate holds (65,536).
+  holds (256 and 8), `blocksPerDoubling` how many blocks of room double a tank (50), `items` what a Crate holds
+  on its own (65,536), `cratesPerDoubling` how many Crates double what each Crate in a Depot holds (50).
 - `gear`: the [tools and the Arc Suit](tools-and-suit.md). Its lists have one entry a crystal, the smallest
   first: `digsAs` (the tool material it digs like), `digSpeed`, `drillHit`, `cutterHit`, `casterDamage`,
   `casterJumps`, `casterReach`, `suitArmour`, `suitToughness`, `suitStandsFirm`, `suitBlocks` (the share of any damage a whole
@@ -185,3 +186,6 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
   claims mod is asked as it is for a hand.
 - A buffer larger than 2,147,483,647 FE says that as its size through the capability and its
   content as the same share of it, so a meter's bar reads right; Jade shows the whole figures.
+- A Stratum Tank or a Depot with more than 2,147,483,647 mB or items of a kind says as much as fits through the
+  capability, and leaves as much under that number as there still is room for. What goes in and comes out is exact.
+  Jade shows the whole figures of a tank.

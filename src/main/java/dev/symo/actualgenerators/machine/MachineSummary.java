@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.generator.AnnihilationFurnaceBlockEntity;
@@ -10,11 +11,16 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.processing.ElectricBlastFurnaceBlockEntity;
 import dev.symo.actualgenerators.processing.ParticleColliderBlockEntity;
 import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.storage.FluidLayer;
+import dev.symo.actualgenerators.storage.LayeredTank;
+import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -233,6 +239,32 @@ public final class MachineSummary {
             return controller == null ? null : controller.energyStorage();
         }
         return looked instanceof MachineBlockEntity machine ? machine.energyStorage() : null;
+    }
+
+    /** A fluid of a Stratum Tank, and how much of it there would be with all the room used up. */
+    public record Fill(FluidLayer layer, long most) {
+    }
+
+    /**
+     * What a look shows of the Stratum Tank behind it: at its controller every fluid, at a fluid hatch those the hatch
+     * shows, and of an empty one the room. Nothing for any other block, whose tanks count in ints and say so themselves.
+     */
+    public static List<Fill> fillsOf(@Nullable Object looked) {
+        HatchBlockEntity hatch = looked instanceof HatchBlockEntity at && at.isBareDoor() ? at : null;
+        IFluidHandler door = hatch != null ? hatch.fluidsForSide(null)
+                : looked instanceof StratumTankBlockEntity store ? store.fluidsForSide(null) : null;
+        if (door == null || !((hatch != null ? hatch.storeFluids() : door) instanceof LayeredTank tank)) {
+            return List.of();
+        }
+        List<Fill> fills = new ArrayList<>();
+        for (int index = 0; index < door.getTanks(); index++) {
+            FluidStack kind = door.getFluidInTank(index);
+            if (!kind.isEmpty()) {
+                long amount = tank.amountOf(kind);
+                fills.add(new Fill(new FluidLayer(kind.copyWithAmount(1), amount), LongMath.saturatedAdd(amount, tank.room())));
+            }
+        }
+        return fills.isEmpty() ? List.of(new Fill(FluidLayer.EMPTY, tank.room())) : fills;
     }
 
     private static int percent(double fraction) {

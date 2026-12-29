@@ -642,6 +642,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.store.hatches", "Hatches: floor and crown only");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
         add("gui.actualgenerators.stratum_tank.would_hold", "Holds %s buckets at this size");
+        add("gui.actualgenerators.stratum_tank.together", "%1$s blocks: room \u00d7%2$s");
+        add("gui.actualgenerators.stratum_tank.together.one", "%1$s block: room \u00d7%2$s");
         add("gui.actualgenerators.stratum_tank.fluid", "%1$s: %2$s mB");
         add("gui.actualgenerators.stratum_tank.fluid.hint", "Click it with a bucket or tank to take this one");
         add("gui.actualgenerators.stratum_tank.gauge", "%s / %s mB");
@@ -673,8 +675,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depot.no_crates", "No Crates inside");
         add("gui.actualgenerators.depot.crates", "%s of %s Crates in use");
         add("gui.actualgenerators.depot.crates.one", "%s of %s Crate in use");
-        add("gui.actualgenerators.depot.would_hold", "Holds %s Crates at this size");
-        add("gui.actualgenerators.depot.would_hold.one", "Holds %s Crate at this size");
+        add("gui.actualgenerators.depot.together", "%1$s/%2$s Crates: room \u00d7%3$s");
+        add("gui.actualgenerators.depot.together.one", "%1$s/%2$s Crate: room \u00d7%3$s");
+        add("gui.actualgenerators.depot.would_hold", "%1$s Crates for %2$s items");
+        add("gui.actualgenerators.depot.would_hold.one", "%1$s Crate for %2$s items");
         add("gui.actualgenerators.depot.search", "Search");
         add("gui.actualgenerators.depot.count", "%s in here");
         // What an item hatch says once it stands in the wall of a store: one line a store, by the store's own name.

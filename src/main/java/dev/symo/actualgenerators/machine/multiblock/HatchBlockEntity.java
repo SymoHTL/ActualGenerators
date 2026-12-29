@@ -232,8 +232,13 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return FluidStack.EMPTY;
     }
 
+    /** How much of a fluid a store has. */
+    public long storeAmount(IFluidHandler store, FluidStack fluid) {
+        return store instanceof LayeredTank tank ? tank.amountOf(fluid) : fluid.getAmount();
+    }
+
     /** What a store holds when it is full of one thing: what is in it now, and the room of its next kind. */
-    public int storeCapacity(IFluidHandler store) {
+    public long storeCapacity(IFluidHandler store) {
         return store instanceof LayeredTank tank ? tank.capacity() : store.getTankCapacity(0);
     }
 
