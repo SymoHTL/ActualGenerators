@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.FallingTrees;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearCost;
@@ -243,7 +244,7 @@ public final class GearTests {
                     helper.assertTrue(stat.better() == null || all.contains(stat.name(stat.better()).toString()),
                             name + ": its tooltip does not say what the next crystal makes of " + stat.id());
                 }
-                List<Component> written = GearMenu.said(stack, -1).stream().map(said -> said.line().forms().getFirst().apply(Component.empty())).toList();
+                List<Component> written = GearMenu.said(stack, -1, 0).stream().map(said -> said.line().forms().getFirst().apply(Component.empty())).toList();
                 for (GearWords.Stat stat : stats) {
                     helper.assertTrue(written.contains(stat.line()), name + ": its window leaves out " + stat.id() + ", it says " + written);
                 }
@@ -493,7 +494,7 @@ public final class GearTests {
     public static void aDrillDigsWhatItsCrystalIsGoodFor(GameTestHelper helper) {
         List<Block> harder = List.of(Blocks.IRON_ORE, Blocks.DIAMOND_ORE, Blocks.OBSIDIAN);
         int[] digs = {2, 3, 3, 3, 3};
-        double[] speed = {6, 8, 8.5, 9, 12};
+        double[] speed = {10, 18, 26, 36, 50};
         double[] hit = {3, 4, 4, 5, 5};
         for (int grade = 0; grade < digs.length; grade++) {
             ItemStack drill = drill(TuningDrillItem.Mode.SINGLE, full(grade));
@@ -764,13 +765,13 @@ public final class GearTests {
         BlockState stone = Blocks.STONE.defaultBlockState();
         ResourceLocation id = ResourceLocation.withDefaultNamespace("stone");
         int[] cut = {0, 1, 500, 999, 1_000};
-        float[] speed = {6, 6.006F, 9, 11.994F, 12};
+        float[] speed = {10, 10.01F, 15, 19.99F, 20};
         for (int at = 0; at < cut.length; at++) {
             drill.set(ModDataComponents.TUNING.get(), cut[at] == 0 ? Tuning.NONE : new Tuning(List.of(new Tuning.Kind(id, cut[at]))));
             helper.assertTrue(Math.abs(drill.getDestroySpeed(stone) - speed[at]) < 0.0005F,
                     "after " + cut[at] + " stones it digs at " + drill.getDestroySpeed(stone) + ", expected " + speed[at]);
         }
-        helper.assertValueEqual(drill.getDestroySpeed(Blocks.ANDESITE.defaultBlockState()), 6.0F, "its speed on what it never cut");
+        helper.assertValueEqual(drill.getDestroySpeed(Blocks.ANDESITE.defaultBlockState()), 10.0F, "its speed on what it never cut");
 
         // Fully tuned nothing on it changes any more, so nothing is sent for every block either.
         Tuning whole = TuningDrillItem.tuning(drill);
@@ -1570,7 +1571,8 @@ public final class GearTests {
                 int had = parts.get(place).getCount();
                 menu.clicked(menu.ownSlots() + place, 0, ClickType.QUICK_MOVE, player);
                 int in = (int) menu.slots.subList(0, menu.ownSlots()).stream().filter(slot -> slot.hasItem()).count();
-                fits += belongs ? 1 : 0;
+                // More modules go into a caster than it has slots for.
+                fits += belongs && fits < menu.ownSlots() ? 1 : 0;
                 helper.assertValueEqual(in, fits, name + ": slots filled after a shift-click on " + parts.get(place));
                 int left = IntStream.range(0, 36).mapToObj(bag::getItem).filter(stack -> !stack.isEmpty() && !stack.is(tool.get())
                         && !in(menu, stack)).mapToInt(ItemStack::getCount).sum();
@@ -1645,6 +1647,7 @@ public final class GearTests {
             helper.assertValueEqual(TuningDrillItem.mode(player.getMainHandItem()), mode, "what the drill is set to");
         }
         helper.assertTrue(!player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODULE), "no switch in a drill without a module");
+        helper.assertTrue(!player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_CUT), "no button of a cutter's in a drill");
         ItemStack drill = fitted(player.getMainHandItem(), module(GearModule.MAGNET));
         for (boolean on : new boolean[] {false, true}) {
             helper.assertTrue(player.containerMenu.clickMenuButton(player, GearMenu.BUTTON_MODULE), "the switch of the drill's module");
@@ -1982,7 +1985,15 @@ public final class GearTests {
                     helper.assertValueEqual(standing(helper, true), rest, "logs that stand a second after the cutter was put away");
                     helper.assertTrue(!FallingTrees.isAnyFalling(), "nothing falls any more");
                     helper.assertValueEqual(lying(helper, Items.MANGROVE_LOG), logs - rest.size(), "logs on the ground");
+                    // Set to one log it takes one of these as well, and the rest is still a half felled tree afterwards.
                     player[0].setItemInHand(InteractionHand.MAIN_HAND, cutter);
+                    ArcCutterItem.setCut(cutter, ArcCutterItem.Cut.ONE_LOG);
+                    breakBlock(helper, player[0], rest.removeLast());
+                })
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(standing(helper, true).size(), rest.size(), "logs of a half felled tree that stand after a cut set to one log");
+                    ArcCutterItem.setCut(cutter, ArcCutterItem.Cut.WHOLE_TREE);
                     breakBlock(helper, player[0], rest.getFirst());
                 })
                 .thenIdle(30)

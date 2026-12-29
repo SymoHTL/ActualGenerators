@@ -115,9 +115,13 @@ config server gear.hushShare int
 config server gear.jumpShare int
 config server gear.leapShare int
 config server gear.liveEdgeBlocks int
+config server gear.liveEdgeCosts int
+config server gear.liveEdgeDamage int
 config server gear.liveEdgeJumps int
 config server gear.liveEdgeKeeps int
+config server gear.liveEdgeTargets int
 config server gear.longReachBlocks int
+config server gear.miningSpeed list
 config server gear.moduleEnergy int
 config server gear.moduleShare int
 config server gear.neighbourHardness int
@@ -145,6 +149,9 @@ config server gear.toolSlots list
 config server gear.tuningBlocks int
 config server gear.tuningGain int
 config server gear.tuningKinds int
+config server gear.undyingHealth int
+config server gear.undyingRestTicks int
+config server gear.undyingShare int
 config server gear.uplinkLeaves int
 config server gear.veinBlocks int
 config server gear.wideFieldBlocks int
@@ -443,6 +450,7 @@ minecraft:data_component_type actualgenerators:blocks_left
 minecraft:data_component_type actualgenerators:calibrations
 minecraft:data_component_type actualgenerators:crate
 minecraft:data_component_type actualgenerators:energy
+minecraft:data_component_type actualgenerators:fells_trees
 minecraft:data_component_type actualgenerators:filter
 minecraft:data_component_type actualgenerators:fluids
 minecraft:data_component_type actualgenerators:gear_setting
@@ -744,6 +752,7 @@ minecraft:sound_event actualgenerators:tap.steam
 minecraft:sound_event actualgenerators:tesla.work
 minecraft:sound_event actualgenerators:tool.link
 minecraft:sound_event actualgenerators:tool.unlink
+neoforge:attachment_types actualgenerators:undying_rest
 neoforge:fluid_type actualgenerators:corium
 neoforge:fluid_type actualgenerators:drilling_mud
 neoforge:fluid_type actualgenerators:ethanol
@@ -769,6 +778,7 @@ number modules/arc_caster 2 WIDE_FIELD
 number modules/arc_caster 3 FOCUS
 number modules/arc_caster 4 STUN
 number modules/arc_caster 5 UPLINK
+number modules/arc_caster 6 LIVE_EDGE
 number modules/arc_chestplate 0 FLIGHT
 number modules/arc_chestplate 1 SHIELD
 number modules/arc_chestplate 2 LONG_REACH

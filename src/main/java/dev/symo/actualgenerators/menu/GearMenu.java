@@ -20,6 +20,7 @@ import dev.symo.actualgenerators.item.gear.Spring;
 import dev.symo.actualgenerators.item.gear.SuitLook;
 import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
+import dev.symo.actualgenerators.item.gear.Undying;
 import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.Costly;
@@ -47,7 +48,7 @@ import java.util.Locale;
 
 /**
  * The window of the Tuning Drill, the Arc Cutter, the Arc Caster and each piece of the Arc Suit:
- * its crystal, its modules with a switch for each, how the drill digs, and what the crystal in it
+ * its crystal, its modules with a switch for each, how the drill digs or the cutter fells, and what the crystal in it
  * makes of the tool, beside what the next better one would. A tool's modules stand in a panel off the left edge, as a
  * machine's upgrades do. A piece of the suit has a button for its look, in the same place on every tab.
  *
@@ -71,6 +72,8 @@ public class GearMenu extends HeldItemMenu {
     public static final int BUTTON_LOOK_BACK = 34;
     /** Whether the Servo's speed shows in the field of view. */
     public static final int BUTTON_VIEW = 35;
+    /** The cutter's two, one after the other. */
+    public static final int BUTTON_CUT = 36;
     /** The tabs, by {@link #PLACES}. */
     public static final int BUTTON_TAB = 40;
     /** The Servo's slider for a sprint, as the one for a walk; past the tabs. */
@@ -110,6 +113,8 @@ public class GearMenu extends HeldItemMenu {
     /** What the tool's Uplink did last, an {@link Uplink.State} by its place, and until when that stands. */
     private final DataSlot uplink = addDataSlot(DataSlot.standalone());
     private long uplinkStands;
+    /** For how many more seconds the Undying Module rests for the player whose window this is. */
+    private final DataSlot undyingRests = addDataSlot(DataSlot.standalone());
 
     /** Opens it on the tool in this slot of the player's inventory, a piece that is worn included. */
     public static void open(ServerPlayer player, int slot) {
@@ -191,7 +196,14 @@ public class GearMenu extends HeldItemMenu {
         addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y + further, HOTBAR_Y + further);
         if (playerInventory.player instanceof ServerPlayer player) {
             uplink.set(Uplink.look(player, gear()).ordinal());
+            undyingRests.set(Undying.restSeconds(player));
         }
+    }
+
+    @Override
+    public void broadcastChanges() {
+        undyingRests.set(Undying.restSeconds(playerInventory.player));
+        super.broadcastChanges();
     }
 
     /** The tool this window is open on, read back from the inventory each time it is needed. */
@@ -254,7 +266,16 @@ public class GearMenu extends HeldItemMenu {
 
     /** One of the drill's three buttons, in a row beside the crystal. */
     public static MachineLayout.Box modeButton(TuningDrillItem.Mode mode) {
-        return new MachineLayout.Box("mode " + mode.id(), 30 + mode.ordinal() * 18, FIRST_ROW - 1, 17, 17);
+        return besideTheCrystal("mode " + mode.id(), mode.ordinal());
+    }
+
+    /** One of the cutter's two, where the drill has its first ones. */
+    public static MachineLayout.Box cutButton(ArcCutterItem.Cut cut) {
+        return besideTheCrystal("cut " + cut.id(), cut.ordinal());
+    }
+
+    private static MachineLayout.Box besideTheCrystal(String name, int place) {
+        return new MachineLayout.Box(name, 30 + place * 18, FIRST_ROW - 1, 17, 17);
     }
 
     /** The switch of the module in this place, at the end of its row. */
@@ -361,9 +382,10 @@ public class GearMenu extends HeldItemMenu {
         return new MachineLayout.Box("view", 80, viewButton().y() + 5, 49, 9);
     }
 
-    /** Beside the crystal: how the drill digs, or the first thing the crystal makes of the suit. */
+    /** Beside the crystal: how the drill digs or the cutter fells, or the first thing the crystal makes of the suit. */
     private static MachineLayout.Box crystalText(Gear gear) {
-        int x = gear instanceof TuningDrillItem ? modeButton(TuningDrillItem.Mode.VEIN).x() + 21 : 30;
+        int x = gear instanceof TuningDrillItem ? modeButton(TuningDrillItem.Mode.VEIN).x() + 21
+                : gear instanceof ArcCutterItem ? cutButton(ArcCutterItem.Cut.WHOLE_TREE).x() + 21 : 30;
         return new MachineLayout.Box("beside the crystal", x, FIRST_ROW + 4, 148 - x, 9);
     }
 
@@ -383,13 +405,17 @@ public class GearMenu extends HeldItemMenu {
         return gear.host().isTool() ? 5 : gear.takesCrystal() ? 3 : 1;
     }
 
-    /** The picture a button wears: how the drill digs, or what the module does. */
+    /** The picture a button wears: how the drill digs, how the cutter fells, or what the module does. */
     public static Icons.Icon icon(TuningDrillItem.Mode mode) {
         return switch (mode) {
             case SINGLE -> Icons.ONE_BLOCK;
             case FACE -> Icons.NINE_BLOCKS;
             case VEIN -> Icons.VEIN;
         };
+    }
+
+    public static Icons.Icon icon(ArcCutterItem.Cut cut) {
+        return cut == ArcCutterItem.Cut.WHOLE_TREE ? Icons.WHOLE_TREE : Icons.ONE_LOG;
     }
 
     public static Icons.Icon icon(GearModule module) {
@@ -410,7 +436,7 @@ public class GearMenu extends HeldItemMenu {
             case UPLINK -> Icons.DISH;
             case FEEDER -> Icons.DRUMSTICK;
             case PURIFIER -> Icons.MILK;
-            case SHIELD -> Icons.SHIELD;
+            case SHIELD -> Icons.TOTEM;
             case LONG_REACH -> Icons.REACH;
             case FINS -> Icons.FINS;
             case HEAT_GUARD -> Icons.NO_FIRE;
@@ -436,6 +462,11 @@ public class GearMenu extends HeldItemMenu {
         if (gear instanceof TuningDrillItem) {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
                 boxes.add(modeButton(mode));
+            }
+        }
+        if (gear instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                boxes.add(cutButton(cut));
             }
         }
         for (int place = 0; place < places(gear); place++) {
@@ -543,7 +574,7 @@ public class GearMenu extends HeldItemMenu {
     }
 
     private List<Said> said() {
-        return said(gear(), ArcSuit.feeding(playerInventory.player));
+        return said(gear(), ArcSuit.feeding(playerInventory.player), undyingRests.get());
     }
 
     /** A line, and what is told of it under the pointer. */
@@ -553,9 +584,10 @@ public class GearMenu extends HeldItemMenu {
     /**
      * What the window of this tool says.
      *
-     * @param feeding the crystal in the chestplate its player wears, or -1
+     * @param feeding      the crystal in the chestplate its player wears, or -1
+     * @param undyingRests for how many more seconds the Undying Module rests for that player
      */
-    public static List<Said> said(ItemStack stack, int feeding) {
+    public static List<Said> said(ItemStack stack, int feeding, int undyingRests) {
         if (!(stack.getItem() instanceof Gear gear)) {
             return List.of();
         }
@@ -568,7 +600,8 @@ public class GearMenu extends HeldItemMenu {
                 inThePanel(stack, gear, place, said);
             } else {
                 GearModule module = gear.modules().get(place);
-                said.add(new Said(PadWindowText.line(moduleText(gear, place), toneOf(GearModules.isOn(stack, module)), module.inShort(gear.host()).getFirst()),
+                said.add(new Said(module == GearModule.SHIELD && GearModules.isOn(stack, module) ? undying(moduleText(gear, place), stack, undyingRests)
+                        : PadWindowText.line(moduleText(gear, place), toneOf(GearModules.isOn(stack, module)), module.inShort(gear.host()).getFirst()),
                         rowTip(gear, module)));
             }
         }
@@ -576,6 +609,9 @@ public class GearMenu extends HeldItemMenu {
         int grade = GearPower.grade(stack);
         if (gear instanceof TuningDrillItem) {
             said.add(plain(PadWindowText.line(crystalText(gear), PadWindowText.Tone.TEXT, TuningDrillItem.mode(stack).label(stack))));
+        }
+        if (gear instanceof ArcCutterItem) {
+            said.add(plain(PadWindowText.line(crystalText(gear), PadWindowText.Tone.TEXT, ArcCutterItem.cut(stack).label())));
         }
         if (gear instanceof ArcSuitItem) {
             said.add(plain(PadWindowText.aligned(LOOK_TEXT, PadWindowText.Align.CENTRE, 0, PadWindowText.Tone.LIGHT, look(stack))));
@@ -591,11 +627,18 @@ public class GearMenu extends HeldItemMenu {
             }
             if (gear instanceof TuningDrillItem) {
                 tuned(gear, TuningDrillItem.tuning(stack), row, said);
-            } else if (gear instanceof ArcCutterItem) {
-                said.add(plain(PadWindowText.line(textRow(gear, row), PadWindowText.Tone.MUTED, tr("cuts"))));
             }
         }
         return said;
+    }
+
+    /** The row of the module that saves from death, while it is switched on: whether it would now, or for how long it still rests. */
+    private static PadWindowText.Line undying(MachineLayout.Box row, ItemStack chest, int rests) {
+        if (rests > 0) {
+            return PadWindowText.line(row, PadWindowText.Tone.MUTED, tr("undying.rests", Numbers.grouped(rests)));
+        }
+        boolean ready = GearPower.grade(chest) >= 0 && GearPower.energy(chest) >= GearPower.cost(chest, GearCost.UNDYING);
+        return PadWindowText.line(row, ready ? PadWindowText.Tone.TEXT : PadWindowText.Tone.BAD, tr(ready ? "undying.ready" : "undying.low"));
     }
 
     /** What the row of a module of the suit's tells: all of what it does, and what it costs. Nothing where the row says it all. */
@@ -795,6 +838,10 @@ public class GearMenu extends HeldItemMenu {
         ItemStack stack = gear();
         if (stack.getItem() instanceof TuningDrillItem && id >= BUTTON_MODE && id < BUTTON_MODE + TuningDrillItem.Mode.values().length) {
             TuningDrillItem.setMode(stack, TuningDrillItem.Mode.values()[id - BUTTON_MODE]);
+            return true;
+        }
+        if (stack.getItem() instanceof ArcCutterItem && id >= BUTTON_CUT && id < BUTTON_CUT + ArcCutterItem.Cut.values().length) {
+            ArcCutterItem.setCut(stack, ArcCutterItem.Cut.values()[id - BUTTON_CUT]);
             return true;
         }
         for (Slider slider : Slider.values()) {

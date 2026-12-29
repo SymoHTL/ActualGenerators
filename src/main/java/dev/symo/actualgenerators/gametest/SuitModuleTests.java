@@ -19,6 +19,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
@@ -27,9 +28,15 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.Pig;
+import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -40,8 +47,13 @@ import net.minecraft.world.level.block.SculkSensorBlock;
 import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -55,6 +67,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -69,7 +82,7 @@ import static dev.symo.actualgenerators.gametest.GearRigs.full;
 import static dev.symo.actualgenerators.gametest.GearRigs.stand;
 
 /**
- * The eight modules the Arc Suit got on 2026-12-29. Each does what its one sentence says, is paid for what happened and for
+ * The modules the Arc Suit got on 2026-12-29, but for the one that saves from death ({@link UndyingTests}). Each does what its one sentence says, is paid for what happened and for
  * nothing else, and does nothing without charge, with its switch off or with its piece off. Prices are in millionths of the Lead
  * crystal's most ({@link #fe}).
  */
@@ -85,12 +98,12 @@ public final class SuitModuleTests {
     }
 
     /** What a module does nothing without. */
-    private enum Without {
+    enum Without {
         SWITCH, CHARGE, PIECE
     }
 
     /** Wears every module of the suit's that this test is about, with one of the three missing. {@code price} is what the first thing it does costs. */
-    private static ServerPlayer without(GameTestHelper helper, Without what, GearModule module, long price) {
+    static ServerPlayer without(GameTestHelper helper, Without what, GearModule module, long price) {
         ServerPlayer player = wearing(helper, what == Without.CHARGE ? crystal(LEAD, price - 1) : full(LEAD), module);
         ItemStack piece = player.getItemBySlot(slotOf(module));
         if (what == Without.SWITCH) {
@@ -111,7 +124,7 @@ public final class SuitModuleTests {
     }
 
     /** So many millionths of what a Lead crystal holds, in FE. */
-    private static long fe(long millionths) {
+    static long fe(long millionths) {
         return ModItems.fluxCrystals().get(LEAD).get().capacity() / 1_000_000 * millionths;
     }
 
@@ -200,124 +213,111 @@ public final class SuitModuleTests {
 
     /** Poison, Wither, Blindness, Nausea and Hunger are taken off the wearer for charge. */
     @GameTest(template = EMPTY)
-    public static void thePurifierTakesFiveEffectsOffAndNoOther(GameTestHelper helper) {
+    public static void thePurifierKeepsFiveEffectsOffAndNoOther(GameTestHelper helper) {
         Set<Holder<MobEffect>> tagged = BuiltInRegistries.MOB_EFFECT.getTag(ModTags.Effects.PURIFIED).orElseThrow().stream().collect(Collectors.toSet());
         helper.assertValueEqual(tagged, Set.copyOf(HARM), "what the tag holds");
 
         List<Holder<MobEffect>> stay = List.of(MobEffects.MOVEMENT_SLOWDOWN, MobEffects.REGENERATION, MobEffects.DIG_SLOWDOWN);
-        ServerPlayer player = wearing(helper, full(LEAD), GearModule.PURIFIER);
         List<String> kept = stay.stream().map(Holder::getRegisteredName).sorted().toList();
-        stay.forEach(effect -> player.addEffect(new MobEffectInstance(effect, 600)));
-        HARM.forEach(effect -> player.addEffect(new MobEffectInstance(effect, 600)));
-        long before = charge(player);
-        second(player);
-        helper.assertValueEqual(effects(player), kept, "effects that are left");
-        helper.assertValueEqual(before - charge(player), fe(5_000), "FE for five effects");
-        second(player);
-        helper.assertValueEqual(before - charge(player), fe(5_000), "FE after a second in which there was nothing to take off");
+        // What was there before the helmet went on is taken off within a second, and what comes after it never gets there.
+        for (boolean there : new boolean[] {true, false}) {
+            ServerPlayer player = wearing(helper, full(LEAD), GearModule.PURIFIER);
+            ItemStack helmet = player.getItemBySlot(EquipmentSlot.HEAD);
+            player.setItemSlot(EquipmentSlot.HEAD, there ? ItemStack.EMPTY : helmet);
+            stay.forEach(effect -> player.addEffect(new MobEffectInstance(effect, 600)));
+            HARM.forEach(effect -> player.addEffect(new MobEffectInstance(effect, 600)));
+            String when = there ? "were there before the helmet" : "came after it";
+            helper.assertValueEqual(player.getActiveEffects().size(), stay.size() + (there ? HARM.size() : 0), "effects at once, of those that " + when);
+            player.setItemSlot(EquipmentSlot.HEAD, helmet);
+            long before = there ? charge(player) : fe(1_000_000);
+            second(player);
+            helper.assertValueEqual(effects(player), kept, "effects that are left of those that " + when);
+            helper.assertValueEqual(before - charge(player), fe(5_000), "FE for five effects that " + when);
+            second(player);
+            helper.assertValueEqual(before - charge(player), fe(5_000), "FE after a second in which there was nothing to keep off, of those that " + when);
+        }
 
-        // With charge for one it takes one.
+        // With charge for one it keeps one off.
         ServerPlayer poor = wearing(helper, crystal(LEAD, fe(1_500)), GearModule.PURIFIER);
         HARM.forEach(effect -> poor.addEffect(new MobEffectInstance(effect, 600)));
-        second(poor);
-        helper.assertValueEqual(poor.getActiveEffects().size(), 4, "effects left with charge for one");
+        helper.assertValueEqual(poor.getActiveEffects().size(), 4, "effects that come with charge for one");
         helper.assertValueEqual(charge(poor), fe(500), "FE left with charge for one");
         for (Without what : Without.values()) {
             ServerPlayer ill = without(helper, what, GearModule.PURIFIER, fe(1_000));
-            ill.addEffect(new MobEffectInstance(MobEffects.WITHER, 600));
             long had = charge(ill);
+            ill.addEffect(new MobEffectInstance(MobEffects.WITHER, 600));
+            helper.assertTrue(ill.hasEffect(MobEffects.WITHER), "the Wither comes without the " + what);
             second(ill);
             helper.assertTrue(ill.hasEffect(MobEffects.WITHER), "the Wither goes on without the " + what);
             helper.assertValueEqual(charge(ill), had, "FE without the " + what);
         }
+
+        // What something else keeps off is not paid for.
+        ServerPlayer immune = wearing(helper, full(LEAD), GearModule.PURIFIER);
+        Consumer<MobEffectEvent.Applicable> other = event -> {
+            if (event.getEntity() == immune) {
+                event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(MobEffectEvent.Applicable.class, other);
+        try {
+            immune.addEffect(new MobEffectInstance(MobEffects.POISON, 600));
+        } finally {
+            NeoForge.EVENT_BUS.unregister(other);
+        }
+        helper.assertValueEqual(charge(immune), fe(1_000_000), "FE for a Poison something else keeps off");
         helper.succeed();
     }
 
-    // ---- the Shield
-
-    @GameTest(template = EMPTY, timeoutTicks = 400)
-    public static void theShieldBuildsUpYellowHeartsForCharge(GameTestHelper helper) {
-        ServerPlayer player = wearing(helper, full(LEAD), GearModule.SHIELD);
-        helper.assertValueEqual(player.getMaxAbsorption(), 8.0F, "room for yellow half hearts");
-        second(player);
-        helper.assertValueEqual(player.getAbsorptionAmount(), 0.0F, "yellow half hearts a moment after it was put on");
-        List<ServerPlayer> idle = Arrays.stream(Without.values()).map(what -> without(helper, what, GearModule.SHIELD, fe(2 * 2_500))).toList();
+    /**
+     * No tick of damage gets through: every effect of the tag, at levels from the lowest to where it hurts every
+     * tick, for two seconds, and a source that tries again every tick, as a Wither Rose does.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 100)
+    public static void whatThePurifierKeepsOffTakesNoHealth(GameTestHelper helper) {
+        int[] levels = {0, 1, 2, 3, 4, 5, 9, 127};
+        List<Holder<MobEffect>> hurting = List.of(MobEffects.POISON, MobEffects.WITHER);
+        Map<String, ServerPlayer> guarded = new LinkedHashMap<>();
+        Map<String, ServerPlayer> bare = new LinkedHashMap<>();
+        Map<String, Float> lowest = new LinkedHashMap<>();
+        for (Holder<MobEffect> effect : BuiltInRegistries.MOB_EFFECT.getTag(ModTags.Effects.PURIFIED).orElseThrow()) {
+            for (int level : levels) {
+                // Two hundred is a time at which Poison and Wither hurt in their first tick.
+                String name = effect.getRegisteredName() + " " + (level + 1);
+                ServerPlayer player = wearing(helper, full(LEAD), GearModule.PURIFIER);
+                player.addEffect(new MobEffectInstance(effect, 200, level));
+                guarded.put(name, player);
+                if (hurting.contains(effect)) {
+                    ServerPlayer other = LogicPadTests.testPlayer(helper);
+                    IntStream.range(0, 61).forEach(tick -> other.tick());
+                    other.addEffect(new MobEffectInstance(effect, 200, level));
+                    bare.put(name, other);
+                }
+            }
+        }
+        ServerPlayer among = wearing(helper, full(LEAD), GearModule.PURIFIER);
+        Runnable lookAt = () -> {
+            guarded.forEach((name, player) -> {
+                player.doTick();
+                lowest.merge(name, player.getHealth(), Math::min);
+            });
+            bare.forEach((name, player) -> {
+                player.doTick();
+                lowest.merge("without it " + name, player.getHealth(), Math::min);
+            });
+            among.addEffect(new MobEffectInstance(MobEffects.WITHER, 40));
+            among.doTick();
+            lowest.merge("among Wither Roses", among.getHealth(), Math::min);
+        };
         helper.startSequence()
-                .thenExecuteAfter(101, () -> {
-                    long before = charge(player);
-                    second(player);
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 2.0F, "yellow half hearts a second after five seconds without a hit");
-                    helper.assertValueEqual(before - charge(player), fe(5_000), "FE for the first two");
-                    IntStream.range(0, 5).forEach(time -> second(player));
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 8.0F, "yellow half hearts once it is full");
-                    helper.assertValueEqual(before - charge(player), fe(20_000), "FE for all eight, and nothing for the seconds after them");
-                    for (int which = 0; which < idle.size(); which++) {
-                        long had = charge(idle.get(which));
-                        second(idle.get(which));
-                        helper.assertValueEqual(idle.get(which).getAbsorptionAmount(), 0.0F, "yellow half hearts without the " + Without.values()[which]);
-                        helper.assertValueEqual(charge(idle.get(which)), had, "FE without the " + Without.values()[which]);
-                    }
-
-                    // A hit takes them before a heart, and none comes back until it was left alone again.
-                    player.invulnerableTime = 0;
-                    player.hurt(player.damageSources().magic(), 5);
-                    helper.assertValueEqual(player.getHealth(), 20.0F, "health after a hit the yellow hearts were there for");
-                    helper.assertTrue(player.getAbsorptionAmount() < 8 && player.getAbsorptionAmount() > 3, "they took it: " + player.getAbsorptionAmount());
-                    float left = player.getAbsorptionAmount();
-                    second(player);
-                    helper.assertValueEqual(player.getAbsorptionAmount(), left, "yellow half hearts a second after the hit");
-                })
-                .thenExecuteAfter(101, () -> {
-                    second(player);
-                    IntStream.range(0, 5).forEach(time -> second(player));
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 8.0F, "yellow half hearts after five more seconds without a hit");
-                    // Off with the chestplate go its hearts and the room for them.
-                    player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-                    player.doTick();
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 0.0F, "yellow half hearts without the chestplate");
-                    helper.assertValueEqual(player.getMaxAbsorption(), 0.0F, "room for yellow half hearts without it");
-                })
-                .thenSucceed();
-    }
-
-    /** A golden apple's yellow hearts add up with the Shield's, are not filled up for charge, and are left when the chestplate goes. */
-    @GameTest(template = EMPTY, timeoutTicks = 400)
-    public static void anApplesHeartsAreNeverTheShields(GameTestHelper helper) {
-        ServerPlayer player = wearing(helper, full(LEAD), GearModule.SHIELD);
-        helper.startSequence()
-                .thenExecuteAfter(101, () -> {
-                    IntStream.range(0, 5).forEach(time -> second(player));
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 8.0F, "the rig: the Shield is full");
-                    player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 2_400));
-                    // Its second may fall into the tick in which its hearts step aside for the apple's.
-                    long before = charge(player);
-                    second(player);
-                    helper.assertValueEqual(charge(player), before, "FE a full Shield takes while an apple is eaten");
-                    player.doTick();
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 12.0F, "yellow half hearts of the Shield and an apple");
-                    // Straight at the hearts: what is over the Shield's eight comes off the apple's four.
-                    player.setAbsorptionAmount(12);
-                    player.getAttribute(Attributes.ARMOR).setBaseValue(0);
-                    GearModules.flip(chest(player), GearModule.SHIELD);
-                    player.doTick();
-                    ArcSuit.refresh(player);
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 4.0F, "yellow half hearts once the Shield is switched off");
-                    helper.assertValueEqual(player.getMaxAbsorption(), 4.0F, "room for the apple's alone");
-                    GearModules.flip(chest(player), GearModule.SHIELD);
-                    ArcSuit.refresh(player);
-                })
-                .thenExecuteAfter(101, () -> {
-                    // Two of the apple's are gone by a hit while there was no Shield: none of them comes back for charge.
-                    player.setAbsorptionAmount(2);
-                    long before = charge(player);
-                    IntStream.range(0, 6).forEach(time -> second(player));
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 10.0F, "yellow half hearts: all of the Shield's and what is left of the apple's");
-                    helper.assertValueEqual(before - charge(player), fe(20_000), "FE for the Shield's eight");
-                    player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
-                    player.doTick();
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 2.0F, "yellow half hearts of the apple's without the chestplate");
-                    player.removeEffect(MobEffects.ABSORPTION);
-                    helper.assertValueEqual(player.getAbsorptionAmount(), 0.0F, "yellow half hearts after the apple");
+                .thenExecuteFor(41, lookAt)
+                .thenExecute(() -> {
+                    bare.keySet().forEach(name -> helper.assertTrue(lowest.get("without it " + name) < 20, "the rig: " + name + " hurts who has no helmet on"));
+                    List<String> hurt = lowest.entrySet().stream().filter(entry -> !entry.getKey().startsWith("without it") && entry.getValue() < 20)
+                            .map(entry -> entry.getKey() + " down to " + entry.getValue()).toList();
+                    helper.assertTrue(hurt.isEmpty(), "health lost under a Purifier: " + hurt);
+                    long paid = fe(1_000_000) - charge(among);
+                    helper.assertTrue(paid >= fe(2_000) && paid <= fe(3_000), "FE for two seconds among Wither Roses, at " + fe(1_000) + " a second: " + paid);
                 })
                 .thenSucceed();
     }
@@ -338,7 +338,7 @@ public final class SuitModuleTests {
         ServerPlayer player = wearing(helper, full(LEAD), GearModule.LONG_REACH);
         stand(helper, player, new Vec3(1.5, 2, 1.5), far);
         helper.assertValueEqual(value(player, Attributes.BLOCK_INTERACTION_RANGE), 7.5, "how far it reaches for blocks");
-        helper.assertValueEqual(value(player, Attributes.ENTITY_INTERACTION_RANGE), 3.0, "how far it reaches for monsters");
+        helper.assertValueEqual(value(player, Attributes.ENTITY_INTERACTION_RANGE), 6.0, "how far it reaches for mobs");
         long before = charge(player);
         for (BlockPos pos : List.of(near, far)) {
             helper.setBlock(pos, Blocks.SLIME_BLOCK);
@@ -372,6 +372,113 @@ public final class SuitModuleTests {
             helper.assertValueEqual(value(other, Attributes.BLOCK_INTERACTION_RANGE), 4.5, "how far it reaches without the " + what);
             helper.assertTrue(!hits(helper, other, far), "the block stays without the " + what);
         }
+        helper.succeed();
+    }
+
+    /** What the hand of a player does to a mob, with what in it, and how one sees that it did. */
+    private record Deed(String name, EntityType<? extends Mob> to, Item with, boolean hits, Predicate<Mob> done) {
+    }
+
+    private static final List<Deed> DEEDS = List.of(
+            new Deed("a hit", EntityType.COW, Items.AIR, true, mob -> mob.getHealth() < mob.getMaxHealth()),
+            new Deed("a hit with a sword", EntityType.ZOMBIE, Items.DIAMOND_SWORD, true, mob -> mob.getHealth() < mob.getMaxHealth()),
+            new Deed("wheat", EntityType.COW, Items.WHEAT, false, mob -> ((Animal) mob).isInLove()),
+            new Deed("shears", EntityType.SHEEP, Items.SHEARS, false, mob -> ((Sheep) mob).isSheared()),
+            new Deed("dye", EntityType.SHEEP, Items.RED_DYE, false, mob -> ((Sheep) mob).getColor() == DyeColor.RED),
+            new Deed("a lead", EntityType.COW, Items.LEAD, false, Mob::isLeashed),
+            new Deed("a saddle", EntityType.PIG, Items.SADDLE, false, mob -> ((Pig) mob).isSaddled()));
+
+    /** What the client sends when the player clicks a mob: the server looks at how far away it is before it does anything. */
+    private static void clicks(ServerPlayer player, Mob mob, Deed deed) {
+        player.connection.handleInteract(deed.hits() ? ServerboundInteractPacket.createAttackPacket(mob, false)
+                : ServerboundInteractPacket.createInteractionPacket(mob, false, InteractionHand.MAIN_HAND));
+    }
+
+    /**
+     * The longer reach holds for entities too: it hits, feeds and leads as far as it builds, and is paid for what
+     * only it reaches. A mob farther away than that is refused, and so is a far one without the module.
+     */
+    @GameTest(template = RING, timeoutTicks = 100)
+    public static void theLongReachGoesOutToMobsToo(GameTestHelper helper) {
+        Vec3 feet = new Vec3(2.5, 2, 10.5);
+        // The game's own three blocks and the one the server gives on top; then the three more; and past all of them.
+        BlockPos near = new BlockPos(4, 2, 10);
+        BlockPos far = new BlockPos(7, 2, 10);
+        BlockPos beyond = new BlockPos(11, 2, 10);
+        for (Deed deed : DEEDS) {
+            for (BlockPos at : List.of(near, far, beyond)) {
+                String where = deed.name() + " " + (at == near ? "near by" : at == far ? "farther away" : "beyond its reach");
+                Mob mob = helper.spawnWithNoFreeWill(deed.to(), at);
+                ServerPlayer player = wearing(helper, full(LEAD), GearModule.LONG_REACH);
+                stand(helper, player, feet, at);
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(deed.with()));
+                long before = charge(player);
+                clicks(player, mob, deed);
+                helper.assertValueEqual(deed.done().test(mob), at != beyond, "whether it did something: " + where);
+                helper.assertValueEqual(before - charge(player), at == far ? fe(50) : 0L, "FE for " + where);
+                mob.discard();
+            }
+            for (Without what : Without.values()) {
+                Mob mob = helper.spawnWithNoFreeWill(deed.to(), far);
+                ServerPlayer other = without(helper, what, GearModule.LONG_REACH, fe(50));
+                stand(helper, other, feet, far);
+                other.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(deed.with()));
+                long before = charge(other);
+                clicks(other, mob, deed);
+                helper.assertTrue(!deed.done().test(mob), deed.name() + " farther away does nothing without the " + what);
+                helper.assertValueEqual(charge(other), before, "FE for " + deed.name() + " without the " + what);
+                mob.discard();
+            }
+        }
+        helper.succeed();
+    }
+
+    /** Nothing is paid where nothing was done: a claim, a mob that was hit a moment ago, an empty hand on a cow; nor for an arc, which goes by itself. */
+    @GameTest(template = RING, timeoutTicks = 100)
+    public static void aFarMobThatWasLeftAloneCostsNothing(GameTestHelper helper) {
+        BlockPos far = new BlockPos(7, 2, 10);
+        Vec3 feet = new Vec3(2.5, 2, 10.5);
+        Mob cow = GearTests.target(helper, EntityType.COW, far);
+        ServerPlayer player = wearing(helper, full(LEAD), GearModule.LONG_REACH);
+        stand(helper, player, feet, far);
+        Deed hit = DEEDS.getFirst();
+        Deed use = new Deed("a use", EntityType.COW, Items.AIR, false, mob -> true);
+        long before = charge(player);
+        clicks(player, cow, use);
+        helper.assertValueEqual(before - charge(player), 0L, "FE for an empty hand on a cow");
+        Consumer<AttackEntityEvent> noHit = event -> event.setCanceled(event.getTarget() == cow);
+        Consumer<PlayerInteractEvent.EntityInteract> noUse = event -> event.setCanceled(event.getTarget() == cow);
+        NeoForge.EVENT_BUS.addListener(AttackEntityEvent.class, noHit);
+        NeoForge.EVENT_BUS.addListener(PlayerInteractEvent.EntityInteract.class, noUse);
+        try {
+            clicks(player, cow, hit);
+            for (Item item : List.of(Items.WHEAT, Items.LEAD)) {
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+                clicks(player, cow, use);
+                helper.assertValueEqual(player.getMainHandItem().getCount(), 1, "the rig: a claim keeps the cow from " + item);
+            }
+        } finally {
+            NeoForge.EVENT_BUS.unregister(noHit);
+            NeoForge.EVENT_BUS.unregister(noUse);
+        }
+        helper.assertValueEqual(GearTests.lost(cow), 0.0, "the rig: a claim keeps the cow from a hit");
+        helper.assertValueEqual(before - charge(player), 0L, "FE for what a claim forbade");
+
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        clicks(player, cow, hit);
+        helper.assertValueEqual(before - charge(player), fe(50), "FE for the first hit");
+        clicks(player, cow, hit);
+        helper.assertValueEqual(before - charge(player), fe(50), "FE after a second one in the same moment, which hurts nobody");
+
+        ItemStack caster = GearRigs.fitted(ModItems.ARC_CASTER.toStack(), full(LEAD));
+        player.setItemInHand(InteractionHand.MAIN_HAND, caster);
+        cow.discard();
+        Mob zombie = GearTests.target(helper, EntityType.ZOMBIE, far);
+        stand(helper, player, feet, far);
+        before = charge(player);
+        GearRigs.useInTheAir(helper, player, false);
+        helper.assertTrue(GearTests.lost(zombie) > 0, "the rig: the arc hits it");
+        helper.assertValueEqual(before - charge(player), 0L, "FE of the suit's for an arc that hits a far monster");
         helper.succeed();
     }
 
@@ -612,35 +719,61 @@ public final class SuitModuleTests {
 
     // ---- the Heat Guard
 
+    /** What the Heat Guard takes for so many half hearts. */
+    private static long heat(float halfHearts) {
+        return (long) Math.ceil(fe(500) * (double) halfHearts);
+    }
+
+    /**
+     * Burns the player, and says how much of it came as far as the guard: another mod may make a fire worse or weaker before it.
+     * With one that adds a fifth the test counted 4,801 FE for the 4,000 of four half hearts (2026-12-29).
+     */
+    private static float burns(ServerPlayer player, DamageSource fire, float amount) {
+        float[] came = {amount};
+        Consumer<LivingIncomingDamageEvent> looks = event -> {
+            if (event.getEntity() == player) {
+                came[0] = event.getAmount();
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, LivingIncomingDamageEvent.class, looks);
+        try {
+            player.hurt(fire, amount);
+        } finally {
+            NeoForge.EVENT_BUS.unregister(looks);
+        }
+        return came[0];
+    }
+
     /** Fire, lava and magma blocks cost charge and no hearts. */
     @GameTest(template = EMPTY, timeoutTicks = 100)
     public static void theHeatGuardPaysForFireLavaAndMagma(GameTestHelper helper) {
         ServerPlayer player = wearing(helper, full(LEAD), GearModule.HEAT_GUARD);
         long before = charge(player);
         player.setRemainingFireTicks(200);
-        player.hurt(player.damageSources().lava(), 4);
+        float lava = burns(player, player.damageSources().lava(), 4);
         helper.assertValueEqual(player.getHealth(), 20.0F, "health after lava");
-        helper.assertValueEqual(before - charge(player), fe(2_000), "FE for four half hearts of lava");
+        helper.assertValueEqual(before - charge(player), heat(lava), "FE for lava that comes to " + lava + " half hearts");
         helper.assertTrue(!player.isOnFire(), "it burns no more");
         // Lava asks every tick, and the game itself takes one hit of it every half second.
-        player.hurt(player.damageSources().lava(), 4);
-        player.hurt(player.damageSources().hotFloor(), 1);
-        helper.assertValueEqual(before - charge(player), fe(2_000), "FE for the same lava in the same moment");
-        player.hurt(player.damageSources().lava(), 6);
-        helper.assertValueEqual(before - charge(player), fe(3_000), "FE for what a worse one is worse");
+        burns(player, player.damageSources().lava(), 4);
+        burns(player, player.damageSources().hotFloor(), 1);
+        helper.assertValueEqual(before - charge(player), heat(lava), "FE for the same lava in the same moment");
+        float worse = burns(player, player.damageSources().lava(), 6);
+        helper.assertTrue(worse > lava, "the rig: six are more than four, " + worse + " and " + lava);
+        helper.assertValueEqual(before - charge(player), heat(lava) + heat(worse - lava), "FE for what a worse one is worse");
         List<DamageSource> fires = List.of(player.damageSources().inFire(), player.damageSources().onFire(), player.damageSources().hotFloor());
         for (DamageSource fire : fires) {
             ServerPlayer other = wearing(helper, full(LEAD), GearModule.HEAT_GUARD);
             long had = charge(other);
-            other.hurt(fire, 1);
+            float came = burns(other, fire, 1);
             helper.assertValueEqual(other.getHealth(), 20.0F, "health after " + fire.getMsgId());
-            helper.assertValueEqual(had - charge(other), fe(500), "FE for a half heart of " + fire.getMsgId());
+            helper.assertValueEqual(had - charge(other), heat(came), "FE for " + came + " half hearts of " + fire.getMsgId());
         }
         ServerPlayer hit = wearing(helper, full(LEAD), GearModule.HEAT_GUARD);
         hit.hurt(hit.damageSources().magic(), 4);
         helper.assertTrue(hit.getHealth() < 20, "what is no fire hurts as ever: " + hit.getHealth());
         for (Without what : Without.values()) {
-            ServerPlayer other = without(helper, what, GearModule.HEAT_GUARD, fe(4 * 500));
+            ServerPlayer other = without(helper, what, GearModule.HEAT_GUARD, heat(lava));
             other.hurt(other.damageSources().lava(), 4);
             helper.assertTrue(other.getHealth() < 20, "lava hurts without the " + what + ": " + other.getHealth());
         }
@@ -657,7 +790,7 @@ public final class SuitModuleTests {
                 .thenExecute(() -> {
                     helper.assertValueEqual(bathes.getHealth(), 20.0F, "health after two seconds in lava");
                     long paid = full - charge(bathes);
-                    helper.assertTrue(paid >= fe(4 * 2_000) && paid <= fe(5 * 2_000), "FE for two seconds in lava, four half hearts every half second: " + paid);
+                    helper.assertTrue(paid >= 4 * heat(lava) && paid <= 5 * heat(lava), "FE for two seconds in lava, " + lava + " half hearts every half second: " + paid);
                     box(helper, new BlockPos(1, 2, 1), new BlockPos(1, 3, 1), Blocks.AIR);
                 })
                 .thenSucceed();

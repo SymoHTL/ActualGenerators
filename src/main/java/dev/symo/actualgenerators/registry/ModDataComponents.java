@@ -136,6 +136,12 @@ public final class ModDataComponents {
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** Whether an Arc Cutter takes the whole tree or the one log ({@code ArcCutterItem.Cut}); the whole tree with nothing set. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> FELLS_TREES =
+            DATA_COMPONENTS.registerComponentType("fells_trees", builder -> builder
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL));
+
     /** How much of its speed the Servo in a pair of Arc Leggings uses for a walk, in per cent; all of it with nothing set. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_LEVEL =
             DATA_COMPONENTS.registerComponentType("servo_level", builder -> builder

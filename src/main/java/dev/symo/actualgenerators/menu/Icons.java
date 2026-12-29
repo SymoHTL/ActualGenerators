@@ -554,21 +554,21 @@ public final class Icons {
             "...#######...",
             ".............");
 
-    /** A shield: the module of that name. */
-    public static final Icon SHIELD = new Icon("a shield",
-            "......#......",
-            "....##+##....",
-            ".###..+..###.",
-            ".#....+....#.",
-            ".#....+....#.",
-            ".#....+....#.",
-            ".#+++++++++#.",
-            ".#....+....#.",
-            "..#...+...#..",
-            "..#...+...#..",
-            "...#..+..#...",
+    /** A Totem of Undying, its arms out: the module that saves from death. */
+    public static final Icon TOTEM = new Icon("a Totem of Undying",
+            "...#######...",
+            "..#.......#..",
+            "..#.##.##.#..",
+            "..#..#.#..#..",
+            "..#.......#..",
+            "..#..+++..#..",
+            "###.......###",
+            "#..+.....+..#",
+            ".##.+++++.##.",
+            "...#.....#...",
             "....#.+.#....",
-            ".....###.....");
+            ".....#.#.....",
+            "......#......");
 
     /** A hand that points at a block: the Long Reach. */
     public static final Icon REACH = new Icon("a hand that points at a block",
@@ -761,6 +761,38 @@ public final class Icons {
             ".+++.....+++.",
             ".............",
             ".............");
+
+    /** The foot of a tree, and the tree left alone: a cutter that takes the log it hits. */
+    public static final Icon ONE_LOG = new Icon("one log",
+            "....+++++....",
+            "..++.....++..",
+            ".+.........+.",
+            ".+.........+.",
+            ".+.........+.",
+            "..++.....++..",
+            "....++.++....",
+            ".....+.+.....",
+            "....#####....",
+            "....#####....",
+            "....#####....",
+            "....#####....",
+            "+++++++++++++");
+
+    /** A tree with its leaves: a cutter that takes all of it. */
+    public static final Icon WHOLE_TREE = new Icon("a whole tree",
+            "....#####....",
+            "..##.....##..",
+            ".#...+.+...#.",
+            ".#.+.....+.#.",
+            ".#...+.+...#.",
+            "..##.....##..",
+            "....##.##....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            "....#...#....",
+            "+++++++++++++");
 
     /** Two leaves on a stem out of the ground: the Seeder module. */
     public static final Icon SAPLING = new Icon("a sapling",

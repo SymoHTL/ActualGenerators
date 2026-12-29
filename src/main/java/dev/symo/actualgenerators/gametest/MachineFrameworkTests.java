@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.CorrosionCellBlockEntity;
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity;
+import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
@@ -3285,6 +3286,11 @@ public final class MachineFrameworkTests {
                     worn.put(GearMenu.modeButton(mode), GearMenu.icon(mode));
                 }
             }
+            if (gear.get() instanceof ArcCutterItem) {
+                for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                    worn.put(GearMenu.cutButton(cut), GearMenu.icon(cut));
+                }
+            }
             Gear kind = (Gear) gear.get();
             for (int place = 0; place < kind.modules().size(); place++) {
                 worn.put(GearMenu.moduleButton(kind, place), GearMenu.icon(kind.modules().get(place)));
@@ -3344,7 +3350,7 @@ public final class MachineFrameworkTests {
         helper.assertValueEqual(seen.getOrDefault("seed button", 0), 1, "seed buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("seed mode button", 0), 1, "seed mode buttons the walk found");
         helper.assertValueEqual(seen.getOrDefault("the coupler's switch", 0), 1, "coupler switches the walk found");
-        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length
+        helper.assertValueEqual(seen.getOrDefault("the gear's buttons", 0), TuningDrillItem.Mode.values().length + ArcCutterItem.Cut.values().length
                         + ModItems.gear().stream().mapToInt(gear -> ((Gear) gear.get()).modules().size()).sum() + 2,
                 "buttons in the windows of the tools and the suit, the Servo's two others with them");
         // A gametest's message goes into a book, which takes 1,024 characters: the list is in the log.
@@ -3370,6 +3376,12 @@ public final class MachineFrameworkTests {
             if (grade >= 0) {
                 GearPower.slots(stack).setStackInSlot(GearPower.SLOT_CRYSTAL, ModItems.fluxCrystals().get(grade).toStack());
             }
+            if (gear instanceof ArcCutterItem) {
+                for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                    ArcCutterItem.setCut(stack, cut);
+                    saidFits(words, stack, -1, stack.getItem() + " at grade " + grade + ", set to " + cut.id());
+                }
+            }
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
                 if (gear instanceof TuningDrillItem) {
                     TuningDrillItem.setMode(stack, mode);
@@ -3386,6 +3398,11 @@ public final class MachineFrameworkTests {
                         saidFits(words, stack, feeding, stack.getItem() + " at grade " + grade + ", fed by " + feeding + ", set to " + mode.id());
                     }
                 }
+            }
+            if (grade >= 0) {
+                // Full it says other things than with an empty crystal.
+                GearPower.slots(stack).setStackInSlot(GearPower.SLOT_CRYSTAL, GearRigs.full(grade));
+                saidFits(words, stack, -1, stack.getItem() + " with a full crystal of grade " + grade);
             }
             if (gear.host().isTool()) {
                 // Each of its modules in each of its slots: at work, switched off, and beside Silk Touch; a slot the crystal does not open too.
@@ -3417,8 +3434,11 @@ public final class MachineFrameworkTests {
     }
 
     private static void saidFits(PadWindowTests.LineCheck words, ItemStack stack, int feeding, String where) {
-        for (GearMenu.Said said : GearMenu.said(stack, feeding)) {
-            words.fitsAsWritten(where + ": " + said.line().box().name(), said.line());
+        // An hour is more than anybody lets the Undying Module rest.
+        for (int undyingRests : new int[] {0, 60, 3_600}) {
+            for (GearMenu.Said said : GearMenu.said(stack, feeding, undyingRests)) {
+                words.fitsAsWritten(where + ": " + said.line().box().name(), said.line());
+            }
         }
     }
 

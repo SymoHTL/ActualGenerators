@@ -369,6 +369,29 @@ public final class GearModuleTests {
         helper.succeed();
     }
 
+    /**
+     * The Arc Caster's upgrade for more targets and damage: three more monsters, each a quarter
+     * harder, for half a shot more. With Area as well it is three and three, and one shot more.
+     */
+    @GameTest(template = RING, timeoutTicks = 100)
+    public static void theLiveEdgeHitsMoreAndHarder(GameTestHelper helper) {
+        for (boolean edge : new boolean[] {false, true}) {
+            List<Mob> row = List.of(target(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 10)), target(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 10)));
+            ServerPlayer player = shoot(helper, edge ? caster(LEAD, GearModule.LIVE_EDGE) : caster(LEAD), new Vec3(2.5, 2, 10.5), row.getFirst());
+            helper.assertValueEqual(row.stream().map(GearTests::lost).toList(), edge ? List.of(10.0, 8.0) : List.of(8.0, 6.4),
+                    "health a shot took of two monsters, with a Live Edge " + edge);
+            helper.assertValueEqual(share(LEAD, 1_000_000) - charge(player), share(LEAD, edge ? 1_500 : 1_000), "FE for the shot, with a Live Edge " + edge);
+            row.forEach(Mob::discard);
+        }
+        helper.assertValueEqual(hitInARow(helper, caster(LEAD), 12, 2), 4, "monsters of twelve in a row an arc hits");
+        helper.assertValueEqual(hitInARow(helper, caster(LEAD, GearModule.LIVE_EDGE), 12, 2), 7, "monsters of twelve in a row an arc hits with a Live Edge");
+        int plain = hitInARow(helper, caster(NICKEL), 12, 2);
+        ItemStack both = caster(NICKEL, GearModule.LIVE_EDGE, GearModule.WIDE_FIELD);
+        helper.assertValueEqual(hitInARow(helper, both, 12, 2), plain + 6, "monsters of twelve in a row an arc hits with a Live Edge and a Wide Field");
+        helper.assertValueEqual(share(NICKEL, 1_000_000) - GearPower.energy(both), share(NICKEL, 2_000), "FE for a shot with both");
+        helper.succeed();
+    }
+
     /** How many of a row of monsters one shot at the first of them hurts. */
     private static int hitInARow(GameTestHelper helper, ItemStack caster, int many, int apart) {
         List<Mob> row = new ArrayList<>();
@@ -677,6 +700,8 @@ public final class GearModuleTests {
                 new Case(with(drill(TuningDrillItem.Mode.SINGLE, full(NICKEL)), GearModule.MAGNET, GearModule.INDUCTION), GearModule.BOOSTER, "next_slot"),
                 new Case(with(drill(TuningDrillItem.Mode.SINGLE, full(NICKEL)), GearModule.MAGNET), GearModule.MAGNET, "twice"),
                 new Case(caster(NICKEL, GearModule.WIDE_FIELD), GearModule.FOCUS, "against"),
+                new Case(caster(NICKEL, GearModule.LIVE_EDGE), GearModule.FOCUS, "against"),
+                new Case(caster(NICKEL, GearModule.FOCUS), GearModule.LIVE_EDGE, "against"),
                 new Case(ModItems.ARC_CUTTER.toStack(), GearModule.SEEDER, "next_slot"))) {
             ServerPlayer player = holding(helper, one.tool());
             click(player, module(one.module()));
@@ -696,7 +721,7 @@ public final class GearModuleTests {
     }
 
     private static boolean said(ItemStack gear, String key) {
-        return GearMenu.said(gear, -1).stream().map(said -> said.line().forms().getFirst().apply(Component.empty())).anyMatch(line -> is(line, key));
+        return GearMenu.said(gear, -1, 0).stream().map(said -> said.line().forms().getFirst().apply(Component.empty())).anyMatch(line -> is(line, key));
     }
 
     private static boolean tooltip(GameTestHelper helper, ItemStack gear, String key) {

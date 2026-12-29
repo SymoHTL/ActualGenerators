@@ -12,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +48,9 @@ public enum GearModule {
     INDUCTION(Host.DRILL),
     /** Plants the tree again. */
     SEEDER(Host.CUTTER),
-    LIVE_EDGE(),
+    /**
+     */
+    LIVE_EDGE(Host.CASTER),
     /** One hard hit instead of the jumps. */
     FOCUS(Host.CASTER),
     /** What is hit stands still. */
@@ -57,11 +60,11 @@ public enum GearModule {
 
     /** Eats out of the inventory ({@link Feeder}). */
     FEEDER(Host.HELMET),
-    /** Takes bad effects off ({@link Purifier}). */
+    /** Keeps bad effects off, and takes off those that are there ({@link Purifier}). */
     PURIFIER(Host.HELMET),
-    /** Yellow hearts for charge ({@link Shield}). */
+    /** Saves from death ({@link Undying}). Its name is from when it was a shield of yellow hearts, and what a world saves goes by it. */
     SHIELD(Host.CHESTPLATE),
-    /** Blocks farther away are in reach ({@link LongReach}). */
+    /** Blocks and mobs farther away are in reach ({@link LongReach}). */
     LONG_REACH(Host.CHESTPLATE),
     /** Nothing slows a step, a stroke or the digging ({@link Fins}). */
     FINS(Host.LEGGINGS),
@@ -94,6 +97,12 @@ public enum GearModule {
     }
 
     private static final Map<Host, List<GearModule>> BY_HOST = new EnumMap<>(Host.class);
+    private static final Map<Host, List<GearModule>> SWITCHES = new EnumMap<>(Host.class);
+    /**
+     * What an item took only after ones that stand behind it above, in the order it took them: their switches come after all the
+     * others, so that nobody's moves. Whatever else goes into that item from now on is one more here.
+     */
+    private static final Map<Host, List<GearModule>> CAME_LATE = Map.of(Host.CASTER, List.of(LIVE_EDGE));
 
     private final List<Host> hosts;
 
@@ -113,19 +122,9 @@ public enum GearModule {
         return Arrays.stream(values()).filter(module -> module.piece() != null).toArray(GearModule[]::new);
     }
 
-    /** The one piece of the suit it goes into; nothing for a tool's, nor for one that goes into nothing. */
+    /** The one piece of the suit it goes into; nothing for a tool's. */
     public @Nullable ArmorItem.Type piece() {
-        return isRetired() ? null : hosts.getFirst().piece;
-    }
-
-    /** Whether it goes into nothing any more: the item stays what it is, and nobody can make or find another one. */
-    public boolean isRetired() {
-        return hosts.isEmpty();
-    }
-
-    /** Every module there is to have: what goes into nothing any more is not among them. */
-    public static List<GearModule> toHave() {
-        return Arrays.stream(values()).filter(module -> !module.isRetired()).toList();
+        return hosts.getFirst().piece;
     }
 
     public String id() {
@@ -139,16 +138,15 @@ public enum GearModule {
 
     /** The place of its switch among those of this item, which is what an item saves: one that went into it once keeps its place. */
     int placeOfSwitch(Host host) {
-        return (int) Arrays.stream(values()).limit(ordinal()).filter(module -> module.hasASwitchIn(host)).count();
+        return switchesOf(host).indexOf(this);
     }
 
-    private boolean hasASwitchIn(Host host) {
-        return hosts.contains(host) || wentInto(host);
-    }
-
-    /** Every module with a switch in this item, each at its place ({@code FrozenIdTests} keeps them there). */
+    /** Every module with a switch in this item, each at its place ({@code FrozenIdTests} keeps them there): in the order they are declared in, and after them what came late. */
     public static List<GearModule> switchesOf(Host host) {
-        return Arrays.stream(values()).filter(module -> module.hasASwitchIn(host)).toList();
+        synchronized (SWITCHES) {
+            return SWITCHES.computeIfAbsent(host, of -> Arrays.stream(values()).filter(module -> module.hosts.contains(of) || module.wentInto(of))
+                    .sorted(Comparator.comparingInt(module -> CAME_LATE.getOrDefault(of, List.of()).indexOf(module))).toList());
+        }
     }
 
     /** The items it goes into. */
@@ -158,9 +156,6 @@ public enum GearModule {
 
     /** What it does: one line where that is the same in all it goes into, else a line for each with its name before it. */
     public List<Component> says() {
-        if (isRetired()) {
-            return List.of(Component.translatable("gui.actualgenerators.gear.module.retired"));
-        }
         Map<Component, List<Item>> does = new LinkedHashMap<>();
         into().forEach(item -> does.computeIfAbsent(tells(((Gear) item).host()), of -> new ArrayList<>()).add(item));
         return does.size() == 1 ? List.copyOf(does.keySet()) : does.entrySet().stream()
@@ -176,8 +171,9 @@ public enum GearModule {
             case WIDE_FIELD -> caster ? new Object[] {Numbers.grouped(GearStats.wideFieldJumps()), Numbers.grouped(GearStats.wideFieldJumpBlocks())}
                     : new Object[] {Numbers.grouped(GearStats.wideFieldWidth()), Numbers.grouped(GearStats.wideFieldVein())};
             case FOCUS -> new Object[] {trimmed(GearStats.focusDamage())};
+            case LIVE_EDGE -> new Object[] {Numbers.grouped(GearStats.liveEdgeTargets()), trimmed(GearStats.liveEdgeDamage())};
             case STUN -> new Object[] {seconds(GearStats.stunTicks())};
-            case SHIELD -> new Object[] {trimmed(GearStats.shieldPoints() / 2.0), seconds(GearStats.shieldTicks())};
+            case SHIELD -> new Object[] {trimmed(GearStats.undyingHealth() / 2.0), seconds(GearStats.undyingRestTicks())};
             case LONG_REACH -> new Object[] {Numbers.grouped(GearStats.longReachBlocks())};
             case SPRING -> new Object[] {Numbers.grouped(GearStats.springBlocks())};
             default -> new Object[0];
@@ -216,6 +212,7 @@ public enum GearModule {
         return switch (this) {
             case BOOSTER -> Component.translatable("gui.actualgenerators.gear.module.costs.booster", Numbers.grouped(GearStats.boosterCosts()));
             case WIDE_FIELD -> Component.translatable("gui.actualgenerators.gear.module.costs.wide_field", Numbers.grouped(GearStats.wideFieldCosts()));
+            case LIVE_EDGE -> Component.translatable("gui.actualgenerators.gear.module.costs.live_edge", Numbers.grouped(GearStats.liveEdgeCosts()));
             case FOCUS -> Component.translatable("gui.actualgenerators.gear.module.costs.focus", Numbers.grouped(GearStats.focusCosts()));
             default -> null;
         };
@@ -235,14 +232,15 @@ public enum GearModule {
             case WIDE_FIELD -> caster ? inShort(".caster", Numbers.grouped(GearStats.wideFieldJumps()))
                     : inShort("", Numbers.grouped(GearStats.wideFieldWidth()), Numbers.grouped(GearStats.wideFieldVein()));
             case FOCUS -> inShort("", trimmed(GearStats.focusDamage()));
+            case LIVE_EDGE -> inShort("", Numbers.grouped(GearStats.liveEdgeTargets()));
             case STUN -> inShort("", seconds(GearStats.stunTicks()));
-            case SHIELD -> inShort("", trimmed(GearStats.shieldPoints() / 2.0));
             case LONG_REACH -> inShort("", Numbers.grouped(GearStats.longReachBlocks()));
             default -> inShort("");
         };
         int more = switch (this) {
             case BOOSTER -> GearStats.boosterCosts();
             case WIDE_FIELD -> caster ? GearStats.wideFieldCosts() : 0;
+            case LIVE_EDGE -> GearStats.liveEdgeCosts();
             case FOCUS -> GearStats.focusCosts();
             default -> 0;
         };
@@ -267,7 +265,7 @@ public enum GearModule {
             case DAMPER -> GearCost.FALL;
             case FEEDER -> GearCost.FEED;
             case PURIFIER -> GearCost.CURE;
-            case SHIELD -> GearCost.SHIELD;
+            case SHIELD -> GearCost.UNDYING;
             case LONG_REACH -> GearCost.REACH;
             case HEAT_GUARD -> GearCost.HEAT;
             case SPRING -> GearCost.LEAP;

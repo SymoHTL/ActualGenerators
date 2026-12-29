@@ -5,18 +5,18 @@
     "B": {
       "item": "actualgenerators:circuit_board"
     },
-    "H": {
-      "item": "minecraft:shield"
-    },
     "M": {
       "item": "actualgenerators:magnet"
     },
     "T": {
       "tag": "c:ingots/tungsten"
+    },
+    "U": {
+      "item": "minecraft:totem_of_undying"
     }
   },
   "pattern": [
-    "THT",
+    "TUT",
     "MBM"
   ],
   "result": {

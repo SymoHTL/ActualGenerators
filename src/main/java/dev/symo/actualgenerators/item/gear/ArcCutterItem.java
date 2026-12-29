@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.world.TreeFeller;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -26,14 +27,28 @@ import net.neoforged.neoforge.common.ItemAbility;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
- * Axe and shears in one. A log of a tree that has its foot on earth and leaves of its own brings the
- * whole tree down ({@link TreeFeller}, the way the Harvester finds one; {@link FallingTrees}, how it goes); any other log
- * is one log.
+ * Axe and shears in one. A log of a tree that has its foot on earth and leaves of its own brings the whole tree down
+ * ({@link TreeFeller}, the way the Harvester finds one; {@link FallingTrees}, how it goes); any other log is one log,
+ * and so is every one of them with the cutter set to it.
  */
 public class ArcCutterItem extends ArcToolItem {
+    /** What it takes with a log of a tree, set the way a {@link TuningDrillItem.Mode} is. */
+    public enum Cut {
+        ONE_LOG, WHOLE_TREE;
+
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        public Component label() {
+            return Component.translatable("gui.actualgenerators.gear.cut." + id());
+        }
+    }
+
     /** As the game's shears. */
     private static final float SHEARS_ON_LEAVES = 15.0F;
     private static final float SHEARS_ON_WOOL = 5.0F;
@@ -47,6 +62,19 @@ public class ArcCutterItem extends ArcToolItem {
     @Override
     public GearModule.Host host() {
         return GearModule.Host.CUTTER;
+    }
+
+    public static Cut cut(ItemStack cutter) {
+        return cutter.getOrDefault(ModDataComponents.FELLS_TREES.get(), true) ? Cut.WHOLE_TREE : Cut.ONE_LOG;
+    }
+
+    /** The whole tree is not written down, so a cutter that is set back is as it was made. */
+    public static void setCut(ItemStack cutter, Cut cut) {
+        if (cut == Cut.WHOLE_TREE) {
+            cutter.remove(ModDataComponents.FELLS_TREES.get());
+        } else {
+            cutter.set(ModDataComponents.FELLS_TREES.get(), false);
+        }
     }
 
     // ---- digging
@@ -85,13 +113,13 @@ public class ArcCutterItem extends ArcToolItem {
         if (!(miner instanceof ServerPlayer player) || !(level instanceof ServerLevel server) || GearPower.liveGrade(stack) < 0) {
             return true;
         }
-        TreeFeller.Tree tree = Swing.isGathering() ? null : treeOf(server, player, pos, state);
+        TreeFeller.Tree tree = Swing.isGathering() ? null : treeOf(server, player, stack, pos, state);
         if (state.getDestroySpeed(level, pos) != 0 && !state.is(BlockTags.LEAVES)) {
             GearPower.pay(player, stack, GearPower.cost(stack, GearCost.BLOCK));
         }
         if (tree != null) {
             FallingTrees.fell(server, player, tree, pos);
-        } else if (!Swing.isGathering() && !(mayBeHalfATree(player, state) && FallingTrees.goOnWith(server, player, pos))) {
+        } else if (!Swing.isGathering() && !(mayBeHalfATree(player, stack, state) && FallingTrees.goOnWith(server, player, pos))) {
             Swing.alone(server, player, stack, pos);
         }
         return true;
@@ -101,21 +129,26 @@ public class ArcCutterItem extends ArcToolItem {
     @Override
     protected void hitInCreative(ServerPlayer player, ItemStack cutter, BlockPos pos, @Nullable Direction face) {
         ServerLevel level = player.serverLevel();
-        TreeFeller.Tree tree = treeOf(level, player, pos, level.getBlockState(pos));
+        TreeFeller.Tree tree = treeOf(level, player, cutter, pos, level.getBlockState(pos));
         if (tree != null) {
             FallingTrees.fell(level, player, tree, pos);
-        } else if (mayBeHalfATree(player, level.getBlockState(pos))) {
+        } else if (mayBeHalfATree(player, cutter, level.getBlockState(pos))) {
             FallingTrees.goOnWith(level, player, pos);
         }
     }
 
-    private static boolean mayBeHalfATree(ServerPlayer player, BlockState state) {
-        return !player.isSecondaryUseActive() && (state.is(BlockTags.LOGS) || TreeFeller.isRoot(state));
+    /** Whoever sneaks wants the one log, and so does whoever set the cutter to it. */
+    private static boolean wantsTheTree(ServerPlayer player, ItemStack cutter) {
+        return cut(cutter) == Cut.WHOLE_TREE && !player.isSecondaryUseActive();
+    }
+
+    private static boolean mayBeHalfATree(ServerPlayer player, ItemStack cutter, BlockState state) {
+        return wantsTheTree(player, cutter) && (state.is(BlockTags.LOGS) || TreeFeller.isRoot(state));
     }
 
     /** The tree this log is of, or nothing: it is no tree's, or the player wants the one log. */
-    private static TreeFeller.@Nullable Tree treeOf(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state) {
-        if (!state.is(BlockTags.LOGS) || player.isSecondaryUseActive()) {
+    private static TreeFeller.@Nullable Tree treeOf(ServerLevel level, ServerPlayer player, ItemStack cutter, BlockPos pos, BlockState state) {
+        if (!state.is(BlockTags.LOGS) || !wantsTheTree(player, cutter)) {
             return null;
         }
         TreeFeller.Tree tree = TreeFeller.treeAt(level, pos, GearStats.cutterMostLogs());
@@ -198,6 +231,6 @@ public class ArcCutterItem extends ArcToolItem {
 
     @Override
     protected void says(ItemStack stack, List<Component> tooltip) {
-        tooltip.add(Component.translatable("gui.actualgenerators.gear.cuts").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("gui.actualgenerators.gear.cuts", cut(stack).label()).withStyle(ChatFormatting.GRAY));
     }
 }

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.PictureRows;
+import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
@@ -104,6 +105,12 @@ public class GearScreen extends WindowScreen<GearMenu> {
                         GearMenu.icon(mode), mouseX, mouseY);
             }
         }
+        if (stack.getItem() instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.cutButton(cut), ArcCutterItem.cut(stack) == cut ? WindowColours.ON : WindowColours.OFF,
+                        GearMenu.icon(cut), mouseX, mouseY);
+            }
+        }
         for (int place = 0; place < GearMenu.places(gear); place++) {
             GearModule module = GearMenu.switchedAt(stack, place);
             if (module != null) {
@@ -195,6 +202,13 @@ public class GearScreen extends WindowScreen<GearMenu> {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
                 if (over(mouseX, mouseY, GearMenu.modeButton(mode))) {
                     return two(mode.label(stack), "gui.actualgenerators.gear.mode." + mode.id() + ".tip");
+                }
+            }
+        }
+        if (stack.getItem() instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                if (over(mouseX, mouseY, GearMenu.cutButton(cut))) {
+                    return two(cut.label(), "gui.actualgenerators.gear.cut." + cut.id() + ".tip");
                 }
             }
         }
@@ -329,6 +343,13 @@ public class GearScreen extends WindowScreen<GearMenu> {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
                 if (over(mouseX, mouseY, GearMenu.modeButton(mode))) {
                     return GearMenu.BUTTON_MODE + mode.ordinal();
+                }
+            }
+        }
+        if (stack.getItem() instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                if (over(mouseX, mouseY, GearMenu.cutButton(cut))) {
+                    return GearMenu.BUTTON_CUT + cut.ordinal();
                 }
             }
         }
