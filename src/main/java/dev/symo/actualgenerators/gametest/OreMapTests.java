@@ -270,6 +270,10 @@ public final class OreMapTests {
                         for (ItemStack map : List.of(menu.slots.get(0).getItem(), new ItemStack(ModItems.ORE_MAP.get()))) {
                             helper.assertValueEqual(tip(map), List.of("Switched off in the server's config: does nothing"), "what " + map + " itself says");
                         }
+                        ItemStack inTheSlot = menu.slots.get(0).getItem();
+                        List<Component> told = menu.mapTip(menu.slots.get(0), inTheSlot.getTooltipLines(Item.TooltipContext.EMPTY, null, TooltipFlag.NORMAL));
+                        helper.assertValueEqual(told.stream().map(OreMapTests::english).filter(line -> line.startsWith("Switched off")).count(), 1L,
+                                "times a map in a slot says that it is switched off");
                     } finally {
                         ServerConfig.RIG_ORE_MAP_BONUS.set(before);
                         ServerConfig.invalidate();

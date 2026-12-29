@@ -5,7 +5,6 @@ import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.processing.DrillingRigBlockEntity.MapState;
 import dev.symo.actualgenerators.registry.ModItems;
-import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -67,11 +66,7 @@ public class DrillingRigScreen extends MultiblockScreen<DrillingRigMenu> {
 
     @Override
     protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
-        List<Component> lines = new ArrayList<>(super.getTooltipFromContainerItem(stack));
-        Component line = menu.isMapSlot(hoveredSlot) && hoveredSlot.hasItem() ? menu.mapLine(hoveredSlot) : null;
-        if (line != null) {
-            lines.add(line);
-        }
-        return lines;
+        List<Component> itself = super.getTooltipFromContainerItem(stack);
+        return menu.isMapSlot(hoveredSlot) ? menu.mapTip(hoveredSlot, itself) : itself;
     }
 }

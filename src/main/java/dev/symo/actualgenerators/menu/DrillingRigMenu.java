@@ -113,6 +113,16 @@ public class DrillingRigMenu extends ChemicalPlantMenu {
         };
     }
 
+    /** What is told of a map in this slot: its own words, and what it does here where they do not say that already. */
+    public List<Component> mapTip(Slot slot, List<Component> itself) {
+        List<Component> lines = new ArrayList<>(itself);
+        Component line = slot.hasItem() ? mapLine(slot) : null;
+        if (line != null && !lines.contains(line)) {
+            lines.add(line);
+        }
+        return lines;
+    }
+
     // ------------------------------------------------------------------ the ores
 
     /** The ores under a rig that stands, the most plentiful of the chunk first. */
