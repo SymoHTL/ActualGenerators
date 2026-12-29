@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import com.mojang.logging.LogUtils;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenCustomHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenCustomHashMap;
@@ -188,13 +189,14 @@ public final class LinkTransfer {
         Stock sent = null;
         // The pads on the sender's own block, as soon as one of them is reached.
         OwnBlock within = null;
+        Object own = OneStore.storeOf(source);
 
         for (int slot = 0; slot < source.getSlots() && budget > 0; slot++) {
             // A deep slot (a drawer, a bin, one of our own machine slots) hands out a stack a
             // call, so the slot is asked again for as long as the receivers took all it gave.
             while (budget > 0) {
                 ItemStack probe = source.extractItem(slot, budget, true);
-                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : sender.itemRule(probe, PadAction.OUT);
+                FilterRule rule = probe.isEmpty() ? FilterRule.STOP : at(source, sender.itemRule(probe, PadAction.OUT));
                 if (!rule.passes() || !rule.slot(slot)) {
                     break;
                 }
@@ -231,6 +233,9 @@ public final class LinkTransfer {
                     IItemHandler handler = receiver.targetItems();
                     int arrived = REFUSED;
                     PadChannel link = null;
+                    if (own != null && own == OneStore.storeOf(handler)) {
+                        continue;
+                    }
                     if (handler != null && !OneStore.isItsOwnSystem(sender, handler)) {
                         link = receiver.link(channel, TransferKind.ITEM);
                         // Only Out is held to an Amount and a tier: a receiver takes what the send
@@ -324,9 +329,12 @@ public final class LinkTransfer {
         return carried;
     }
 
-    /** A rule for one store: a whole system's slots are none a player could name, so no entry's slots are about them. */
+    /**
+     * A rule for one store: a whole system's slots are none a player could name, and a Depot's come and go with
+     * what is in it, so no entry's slots are about them.
+     */
     static FilterRule at(IItemHandler store, FilterRule rule) {
-        return store instanceof SystemItems ? rule.inAnySlot() : rule;
+        return store instanceof SystemItems || store instanceof StoreDoor ? rule.inAnySlot() : rule;
     }
 
     /**
@@ -427,7 +435,7 @@ public final class LinkTransfer {
             if (probe.isEmpty() || ItemStack.isSameItemSameComponents(probe, kept)) {
                 continue;
             }
-            FilterRule rule = sender.itemRule(probe, PadAction.OUT);
+            FilterRule rule = at(source, sender.itemRule(probe, PadAction.OUT));
             if (!rule.passes() || !rule.slot(slot)) {
                 continue;
             }
@@ -746,7 +754,7 @@ public final class LinkTransfer {
                 continue;
             }
             boolean one = OneStore.areOne(source, handler);
-            if (one && handler.getTanks() < 2) {
+            if (one && (handler.getTanks() < 2 || handler instanceof StoreDoor)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -1053,9 +1061,11 @@ public final class LinkTransfer {
      * asked once. Nothing is put in between two simulated calls, so two of them on one block count
      * the same room twice.
      *
+     * @param own the store of ours that pushes ({@link OneStore#storeOf}), whose other doors get nothing of it; null for any other block
      * @return what nobody would take
      */
     public static ItemStack pushItems(PadChannel sender,
+                                      @Nullable Object own,
                                       Distribution distribution,
                                       ItemStack stack,
                                       List<PadFace> receivers,
@@ -1071,7 +1081,7 @@ public final class LinkTransfer {
         for (int index = turns.next(remaining.getCount()); index >= 0; index = turns.next(remaining.getCount())) {
             PadFace receiver = receivers.get(index);
             IItemHandler handler = receiver.targetItems();
-            if (handler == null) {
+            if (handler == null || own != null && own == OneStore.storeOf(handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.ITEM);
@@ -1129,6 +1139,7 @@ public final class LinkTransfer {
 
     /** @return how many millibuckets of the pushed fluid went somewhere */
     public static int pushFluid(PadChannel sender,
+                                @Nullable Object own,
                                 Distribution distribution,
                                 FluidStack fluid,
                                 List<PadFace> receivers,
@@ -1145,7 +1156,7 @@ public final class LinkTransfer {
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
-            if (handler == null) {
+            if (handler == null || own != null && own == OneStore.storeOf(handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -1214,7 +1225,8 @@ public final class LinkTransfer {
     }
 
     /** @return how much of the pushed FE went somewhere */
-    public static int pushEnergy(Distribution distribution,
+    public static int pushEnergy(@Nullable Object own,
+                                 Distribution distribution,
                                  int amount,
                                  List<PadFace> receivers,
                                  int channel,
@@ -1230,7 +1242,8 @@ public final class LinkTransfer {
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             IEnergyStorage handler = receiver.targetEnergy();
-            if (handler == null || !handler.canReceive() || asked != null && turns.took() == 0 && asked.before(receiver, handler)) {
+            if (handler == null || !handler.canReceive() || own != null && own == OneStore.storeOf(handler)
+                    || asked != null && turns.took() == 0 && asked.before(receiver, handler)) {
                 continue;
             }
             int due = (int) Math.min(turns.share(), remaining);

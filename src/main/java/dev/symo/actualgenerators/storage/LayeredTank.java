@@ -156,7 +156,7 @@ public final class LayeredTank implements StoreDoor.Fluids {
         return IntDoor.fits(amount) ? (int) amount : IntDoor.held(amount, room());
     }
 
-    /** The very same stack every time, as a chest shows its own: by that a pad knows two ways into one store. */
+    /** The very same stack every time, its amount brought up to date: whoever asks every tick makes none anew. */
     @Override
     public FluidStack getFluidInTank(int tank) {
         FluidLayer layer = layer(tank);

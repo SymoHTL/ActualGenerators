@@ -178,7 +178,9 @@ public final class StandingPads {
         if (!gives) {
             return manager.sends(network, link.index(), kind) || pushed.get(at(link)) ? Why.WAITING : Why.NO_SENDER;
         }
-        if (manager.receiversSeenFrom(pad, link.index(), kind).isEmpty()) {
+        // The other doors of a store of ours are no receivers of what comes out of it.
+        Object own = OneStore.storeOf(pad, kind);
+        if (manager.receiversSeenFrom(pad, link.index(), kind).stream().allMatch(receiver -> own != null && own == OneStore.storeOf(receiver, kind))) {
             return Why.NO_RECEIVER;
         }
         if (!link.extractEnabled()) {

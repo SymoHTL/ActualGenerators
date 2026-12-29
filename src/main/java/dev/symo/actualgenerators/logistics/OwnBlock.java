@@ -81,7 +81,7 @@ final class OwnBlock {
         ItemStack held = source.getStackInSlot(slot);
         boolean keeps = false;
         for (Door door : doors) {
-            door.taking = door.link.itemRule(thing, PadAction.IN);
+            door.taking = LinkTransfer.at(door.store, door.link.itemRule(thing, PadAction.IN));
             door.slot = door.store == source ? slot : slotOf(door.store, held, slot);
             if (door.link.priority() < into.priority() || !door.taking.passes()) {
                 continue;

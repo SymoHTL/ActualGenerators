@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
@@ -54,10 +55,42 @@ final class OneStore {
         return told != null ? told : held != null ? held : way;
     }
 
+    /**
+     * The store of ours a way in is a door of; null for everything else. Out of such a store and into itself nothing
+     * is anywhere else afterwards, since all it holds lies in one room: no send and no push does that.
+     */
+    static @Nullable Object storeOf(@Nullable Object way) {
+        return way instanceof StoreDoor door ? door.storeBehind() : null;
+    }
+
+    /** The same for what is behind a pad. */
+    static @Nullable Object storeOf(PadFace pad, TransferKind kind) {
+        return storeOf(switch (kind) {
+            case ITEM -> pad.targetItems();
+            case FLUID -> pad.targetFluids();
+            case ENERGY -> pad.targetEnergy();
+            default -> null;
+        });
+    }
+
+    /** What the names say of two ways in, where either has one; null where neither does, and what they show has to tell. */
+    private static @Nullable Boolean byName(Object one, Object other) {
+        if (one == other) {
+            return true;
+        }
+        if (one instanceof StoreDoor != other instanceof StoreDoor) {
+            return false;
+        }
+        Object name = toldBy(one);
+        Object too = toldBy(other);
+        return name == null && too == null ? null : name == too;
+    }
+
     /** @param slot one of the slots of {@code from} that holds something */
     static boolean areOne(IItemHandler from, IItemHandler to, int slot) {
-        if (nameOf(from) == nameOf(to)) {
-            return true;
+        Boolean named = byName(from, to);
+        if (named != null) {
+            return named;
         }
         if (from.getSlots() != to.getSlots() || slot >= to.getSlots()) {
             return false;
@@ -68,8 +101,9 @@ final class OneStore {
 
     /** The same for two stores nothing is taken out of: the first thing they show tells. */
     static boolean areOne(IItemHandler one, IItemHandler other) {
-        if (nameOf(one) == nameOf(other)) {
-            return true;
+        Boolean named = byName(one, other);
+        if (named != null) {
+            return named;
         }
         ItemStack held = one.getSlots() == other.getSlots() ? heldBy(one) : null;
         return held != null && held == heldBy(other);
@@ -125,8 +159,9 @@ final class OneStore {
     }
 
     static boolean areOne(IFluidHandler from, IFluidHandler to) {
-        if (nameOf(from) == nameOf(to)) {
-            return true;
+        Boolean named = byName(from, to);
+        if (named != null) {
+            return named;
         }
         Object held = from.getTanks() == to.getTanks() ? heldBy(from) : null;
         return held != null && held == heldBy(to);

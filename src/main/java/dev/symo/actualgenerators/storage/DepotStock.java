@@ -28,6 +28,11 @@ import java.util.function.Supplier;
 /**
  * Every Crate of a Depot as one inventory: what its hatches, its front and its window work on.
  *
+ * <p>One slot for every kind that is in it, in one form: a metal's
+ * ingots, or what the Filter of a hatch lets out instead. A slot for the nuggets and one for the
+ * blocks beside it would have an AE2 network count the same iron three times. After them comes an empty slot
+ * for every empty Crate ({@link #emptySlots}), which take the other forms, and the kinds that are not there
+ * yet. A kind fills the Crates it has before it takes another, and gives from the last one first.
  *
  * <p>The table is written once, by a walk over the inside, and kept along from then on: every
  * change goes through here. It is thrown away when a Crate comes or goes (or its chunk does), and
@@ -101,7 +106,7 @@ public final class DepotStock implements StoreItems {
     private final Map<ItemFamily, Holding> holdings = new LinkedHashMap<>();
     private final List<CrateBlockEntity> empties = new ArrayList<>();
     private final List<Holding> slots = new ArrayList<>();
-    /** Whether a kind is there in more than one form: the last slot takes those that no slot shows. */
+    /** Whether a kind is there in more than one form: an empty slot takes those that no slot shows. */
     @NotSaved("laid with the slots")
     private boolean otherForms;
     @NotSaved("counted again by the first look at the inside")
@@ -457,9 +462,20 @@ public final class DepotStock implements StoreItems {
         return -1;
     }
 
+    /** The most empty slots there are: as many as the largest pattern of an autocrafting mod has things. */
+    private static final int MOST_EMPTY_SLOTS = 81;
+
+    /**
+     * One for every empty Crate. Many an autocrafter fills an inventory slot by slot and each slot once, and
+     * with a single empty slot two things that were both new to a Depot were refused for ever.
+     */
+    private int emptySlots() {
+        return Math.clamp(empties.size(), otherForms ? 1 : 0, MOST_EMPTY_SLOTS);
+    }
+
     @Override
     public int getSlots() {
-        return look() ? slots.size() + (empties.isEmpty() && !otherForms ? 0 : 1) : 0;
+        return look() ? slots.size() + emptySlots() : 0;
     }
 
     @Override
@@ -535,7 +551,7 @@ public final class DepotStock implements StoreItems {
         return LongMath.saturatedAdd(room, holding.over);
     }
 
-    /** A kind's own slot takes the form it shows; the empty one at the end its other forms, and what is not there yet. */
+    /** A kind's own slot takes the form it shows; the empty ones after them its other forms, and what is not there yet. */
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
         if (stack.isEmpty() || !look()) {
@@ -545,7 +561,7 @@ public final class DepotStock implements StoreItems {
         if (at != null) {
             return ItemStack.isSameItemSameComponents(at.family.forms().get(at.family.main()), stack);
         }
-        if (slot != slots.size()) {
+        if (slot < slots.size() || slot >= slots.size() + emptySlots()) {
             return false;
         }
         ItemFamily family = ItemFamily.of((ServerLevel) level.get(), stack);

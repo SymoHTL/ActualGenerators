@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.resources.ResourceLocation;
@@ -30,6 +31,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 /**
  * A pattern pushed into a pad whole: every part of it to ONE machine, or over the many blocks of a
@@ -179,7 +181,13 @@ public final class WholePush {
             switch (route.kind()) {
                 case ITEM -> {
                     IItemHandler slots = route.receiver().targetItemsForAPattern();
-                    if (slots != null) {
+                    if (slots instanceof StoreDoor) {
+                        // One room for any number of things: a place for each, where one slot or another takes it.
+                        mark(route, parts, takes, stores.slotsBehind(route.receiver(), slots), parts.size(), part -> {
+                            boolean goes = IntStream.range(0, slots.getSlots()).anyMatch(slot -> slots.isItemValid(slot, parts.item(part)));
+                            return place -> goes;
+                        });
+                    } else if (slots != null) {
                         mark(route, parts, takes, stores.slotsBehind(route.receiver(), slots), slots.getSlots() * placesASlot, part -> {
                             ItemStack item = parts.item(part);
                             FilterRule rule = LinkTransfer.at(slots, route.receiving().itemRule(item, PadAction.IN));
@@ -193,7 +201,12 @@ public final class WholePush {
                 }
                 case FLUID -> {
                     IFluidHandler tanks = route.receiver().targetFluidsForAPattern();
-                    if (tanks != null) {
+                    if (tanks instanceof StoreDoor) {
+                        mark(route, parts, takes, stores.tanksBehind(route.receiver(), tanks), parts.size(), part -> {
+                            boolean goes = IntStream.range(0, tanks.getTanks()).anyMatch(tank -> tanks.isFluidValid(tank, parts.fluid(part)));
+                            return place -> goes;
+                        });
+                    } else if (tanks != null) {
                         mark(route, parts, takes, stores.tanksBehind(route.receiver(), tanks), tanks.getTanks(),
                                 part -> tank -> tanks.isFluidValid(tank, parts.fluid(part)));
                     }

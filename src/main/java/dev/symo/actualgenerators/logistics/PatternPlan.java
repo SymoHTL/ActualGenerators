@@ -73,6 +73,10 @@ final class PatternPlan {
 
     /** What goes of a part through one route: the whole of it, nearly always. An item's by its slots, a fluid's or a chemical's by its store's tanks. */
     private record Piece(Route route, int amount, @Nullable SlotPlan inSlots, int @Nullable [] slots, @Nullable TankPlan inTanks) {
+        /** Whether it lies where the other one does, the pad it came through aside. */
+        private boolean liesLike(Piece other) {
+            return amount == other.amount && inSlots == other.inSlots && inTanks == other.inTanks && Arrays.equals(slots, other.slots);
+        }
     }
 
     private final PatternParts parts;
@@ -174,6 +178,8 @@ final class PatternPlan {
         int part = order[index];
         int whole = parts.amountOf(part);
         boolean all = fit != Fit.SOME || parts.kindOf(part) == TransferKind.ITEM;
+        // Four pads on one machine are four ways to one and the same place: what the others found with this part there, they find again.
+        List<Piece> layBefore = new ArrayList<>();
         // a route no other part took yet first: two parts on one face is the case that can still go wrong
         for (int pass = 0; pass < 2; pass++) {
             for (Way way : candidates.get(part)) {
@@ -186,7 +192,7 @@ final class PatternPlan {
                 if (put(part, way, whole, all) == 0) {
                     continue;
                 }
-                if (place(order, index + 1)) {
+                if (isNew(part, layBefore) && place(order, index + 1)) {
                     return true;
                 }
                 takeBack(part);
@@ -195,11 +201,21 @@ final class PatternPlan {
                 }
             }
         }
-        if (shareOut(part, whole) && place(order, index + 1)) {
+        if (shareOut(part, whole) && isNew(part, layBefore) && place(order, index + 1)) {
             return true;
         }
         takeBack(part);
         return false;
+    }
+
+    /** Whether a part lies where it has not lain before with all others as they are. */
+    private boolean isNew(int part, List<Piece> layBefore) {
+        List<Piece> lies = chosen.get(part);
+        if (lies.size() != 1) {
+            return true;
+        }
+        Piece piece = lies.getFirst();
+        return layBefore.stream().noneMatch(piece::liesLike) && layBefore.add(piece);
     }
 
     /** Shares a part no one route takes whole out over the routes it may go, in their order, those no part took yet first. */
@@ -265,7 +281,7 @@ final class PatternPlan {
         int fits = store == null ? 0 : Math.min(asked, store.fill(fluid.copyWithAmount(asked), IFluidHandler.FluidAction.SIMULATE));
         if (fits >= least && store instanceof StoreDoor.Fluids door) {
             TankPlan here = tanksBehind(route.receiver, store);
-            int beside = here.parts.contains(part) ? 0 : here.room.put(door::trial, fluid, part, fits, least);
+            int beside = here.parts.contains(part) ? 0 : here.room.put(door::trial, fluid, part, fit == Fit.SOME ? 1 : fits, least);
             if (beside == 0) {
                 return null;
             }
