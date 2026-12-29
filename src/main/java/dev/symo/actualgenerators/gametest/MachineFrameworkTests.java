@@ -1114,7 +1114,7 @@ public final class MachineFrameworkTests {
             helper.assertTrue(GearMenu.height(gear.get()) <= 240, gear.getId() + "'s window is higher than the smallest screen: " + GearMenu.height(gear.get()));
             assertNothingOverlaps(helper, gear.getId().getPath(), GearMenu.chrome((Gear) gear.get()),
                     new GearMenu(1, player.getInventory(), 0).slots.stream().filter(slot -> slot.isActive()).toList(),
-                    MachineLayout.WIDTH + MachineLayout.BAY_WIDTH, GearMenu.height(gear.get()), ((Gear) gear.get()).host().isTool() ? GearMenu.panel() : null);
+                    MachineLayout.WIDTH + MachineLayout.BAY_WIDTH, GearMenu.height(gear.get()), ((Gear) gear.get()).host().isTool() ? GearMenu.panel((Gear) gear.get()) : null);
         }
 
         // And so does the logic pad, which is a block but not a machine. Its window has the most
@@ -3410,8 +3410,7 @@ public final class MachineFrameworkTests {
 
     /** Puts its modules into its slots whatever the crystal opens: the suit's each into its own, a tool's one after the other. */
     private static void fillModules(ItemStack stack, Gear gear, int first) {
-        int slots = gear.host().isTool() ? GearModules.TOOL_SLOTS : gear.modules().size();
-        for (int slot = 0; slot < slots; slot++) {
+        for (int slot = 0; slot < GearModules.slots(gear); slot++) {
             GearModule module = gear.modules().get((first + slot) % gear.modules().size());
             GearPower.slots(stack).setStackInSlot(1 + slot, ModItems.gearModule(module).toStack());
         }

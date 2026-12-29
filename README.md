@@ -355,7 +355,7 @@ tick.
   the helmet, Flight, Absorption and Reach in the chestplate, Swiftness, Fins and Fire Resistance in the leggings, Feather Falling, Jump Boost
   and Silencer in the boots), and each piece is worn in one of three looks, picked in its window. There are eight modules for the tools (Haste, Magnet,
   Area, Smelting, Replanting, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
-  crystal; Smelting smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
+  crystal, the Arc Cutter four at most; Smelting smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
   your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows what it takes. Nothing
   wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of

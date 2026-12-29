@@ -151,9 +151,9 @@ public class ActualGeneratorsJeiPlugin implements IModPlugin {
                     areas.add(new Rect2i(gui.getGuiLeft() + panel.x() - 1, gui.getGuiTop() + panel.y() - 1,
                             panel.width() + 2, panel.height() + 2));
                 }
-                if (gui instanceof dev.symo.actualgenerators.client.GearScreen gear && gear.hasPanel()) {
+                if (gui instanceof dev.symo.actualgenerators.client.GearScreen gear && gear.getMenu().panel() != null) {
                     // A tool's modules stand in the same place.
-                    MachineLayout.Box panel = dev.symo.actualgenerators.menu.GearMenu.panel().grow(1);
+                    MachineLayout.Box panel = gear.getMenu().panel().grow(1);
                     areas.add(new Rect2i(gui.getGuiLeft() + panel.x(), gui.getGuiTop() + panel.y(), panel.width(), panel.height()));
                 }
                 return areas;

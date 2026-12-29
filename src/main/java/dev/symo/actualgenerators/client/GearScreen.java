@@ -77,8 +77,8 @@ public class GearScreen extends WindowScreen<GearMenu> {
             Chrome.bayEar(graphics, leftPos, topPos, GearMenu.tab(index), menu.isOpen(tabs.get(index)), Accents.GEAR, over(mouseX, mouseY, GearMenu.tab(index)));
         }
         Chrome.window(graphics, leftPos, topPos, imageWidth, imageHeight, MachineLayout.HEADER_HEIGHT, Accents.GEAR);
-        if (hasPanel()) {
-            Chrome.upgradePanel(graphics, leftPos, topPos, GearMenu.panel(), GearModules.TOOL_SLOTS);
+        if (menu.panel() != null && menu.gear().getItem() instanceof Gear tool) {
+            Chrome.upgradePanel(graphics, leftPos, topPos, menu.panel(), GearMenu.places(tool));
         }
         Chrome.glass(graphics, leftPos, topPos, MachineLayout.content(imageHeight), Accents.GEAR);
         Chrome.glass(graphics, leftPos, topPos, MachineLayout.playerGlass(imageHeight), WindowColours.EDGE);
@@ -156,7 +156,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     /** Whether the window has the panel with a tool's modules off its left edge. */
     public boolean hasPanel() {
-        return menu.gear().getItem() instanceof Gear gear && gear.host().isTool();
+        return menu.panel() != null;
     }
 
     @Override
@@ -166,7 +166,8 @@ public class GearScreen extends WindowScreen<GearMenu> {
                 return true;
             }
         }
-        return hasPanel() && over(mouseX, mouseY, GearMenu.panel().grow(1));
+        MachineLayout.Box panel = menu.panel();
+        return panel != null && over(mouseX, mouseY, panel.grow(1));
     }
 
     private List<Component> tooltipAt(int mouseX, int mouseY) {

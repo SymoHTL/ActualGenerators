@@ -62,7 +62,7 @@ guide is in English.
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the color of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armor trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal: **Haste** (faster), **Magnet** (drops come to
+- Eight modules for the tools, one slot for each step of the crystal, four at most in the Arc Cutter: **Haste** (faster), **Magnet** (drops come to
   you), **Area** (5x5, longer veins, more targets), **Smelting** (smelts what the drill mines), **Replanting** (replants felled trees),
   **Focus** (one target, twice the damage), **Stun** and **Uplink** (wirelessly charges the tool in your hand from your networks' Energy
   Injectors).

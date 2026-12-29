@@ -211,12 +211,17 @@ public class GearMenu extends HeldItemMenu {
 
     /** Slots for modules: one for each of the suit's, and of a tool's as many as the best crystal opens. */
     public static int places(Gear gear) {
-        return gear.host().isTool() ? GearModules.TOOL_SLOTS : gear.modules().size();
+        return GearModules.slots(gear);
     }
 
-    /** The panel with a tool's modules. */
-    public static MachineLayout.Box panel() {
-        return MachineLayout.upgradePanel(GearModules.TOOL_SLOTS);
+    /** The panel with this tool's modules. */
+    public static MachineLayout.Box panel(Gear tool) {
+        return MachineLayout.upgradePanel(places(tool));
+    }
+
+    /** The panel off the left edge of this window, or null where it has none: a piece of the suit has its modules in its middle. */
+    public @Nullable MachineLayout.Box panel() {
+        return gear().getItem() instanceof Gear gear && gear.host().isTool() ? panel(gear) : null;
     }
 
     /** One of the three lines beside a slot of the panel; the two lower ones leave room for the switch. */

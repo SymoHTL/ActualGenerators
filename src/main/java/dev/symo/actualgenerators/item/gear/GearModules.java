@@ -20,10 +20,13 @@ import java.util.Set;
 /**
  * The modules in a piece of {@link Gear}: where each one is, whether it is switched on, and whether it does anything.
  *
+ * <p>A piece of the suit has a slot for each of its modules. A tool has slots any of its modules goes into, one more
+ * with every better crystal, and never more than it has modules, which makes four for the Arc Cutter. With a smaller
+ * crystal put in, what is in the slots past it stays there and rests.
  */
 public final class GearModules {
-    /** Slots for modules a tool has with the best of crystals. */
-    public static final int TOOL_SLOTS = 5;
+    /** The most slots for modules any tool has, which is what its component holds; how many this one has is {@link #slots}. */
+    static final int TOOL_SLOTS = 5;
     /** The bits below hold how the drill digs ({@link TuningDrillItem#mode}); a tool's switches come after them. */
     private static final int TOOL_SWITCHES = 8;
     /** Past every module's switch: set while the Servo in these leggings does not step up a block. */
@@ -43,12 +46,17 @@ public final class GearModules {
         return GearPower.in(gear, slot).getItem() instanceof GearModuleItem item ? item.module() : null;
     }
 
+    /** Slots for modules this has at the most: one for each of the suit's, and a tool no more than it has modules to put in. */
+    public static int slots(Gear kind) {
+        return kind.host().isTool() ? Math.min(TOOL_SLOTS, kind.modules().size()) : kind.modules().size();
+    }
+
     /** How many slots for modules are open at this grade: every one of the suit's, and of a tool's as many as the crystal is worth. */
     public static int openSlots(Gear kind, int grade) {
         if (!kind.host().isTool()) {
-            return kind.modules().size();
+            return slots(kind);
         }
-        return grade < 0 ? 0 : Math.clamp(GearStats.toolSlots(grade), 0, TOOL_SLOTS);
+        return grade < 0 ? 0 : Math.clamp(GearStats.toolSlots(grade), 0, slots(kind));
     }
 
     /** The least grade at which this slot is open, or -1 when none opens it. */
@@ -72,7 +80,7 @@ public final class GearModules {
         if (!kind.host().isTool()) {
             return 1 + kind.modules().indexOf(module);
         }
-        for (int slot = 1; slot <= TOOL_SLOTS; slot++) {
+        for (int slot = 1; slot <= slots(kind); slot++) {
             if (GearPower.in(gear, slot).isEmpty() && whyNotInto(gear, module, slot) == null) {
                 return slot;
             }
@@ -126,7 +134,7 @@ public final class GearModules {
 
     private static Component noSlot(ItemStack gear, @Nullable Gear kind) {
         int open = kind == null ? 0 : openSlots(kind, GearPower.grade(gear));
-        int next = kind == null || open >= TOOL_SLOTS ? -1 : opensAt(kind, open + 1);
+        int next = kind == null ? -1 : opensAt(kind, open + 1);
         return next < 0 ? Component.translatable("message.actualgenerators.gear.module.full", gear.getHoverName())
                 : Component.translatable("message.actualgenerators.gear.module.next_slot", gear.getHoverName(), crystalName(next));
     }
@@ -138,7 +146,8 @@ public final class GearModules {
 
     /**
      * A module that went into this one in an earlier version and does not any more goes back to its player: an Induction Module
-     * or a Live Edge Module in an Arc Cutter. Asked when the thing is taken into a hand or put on, and when its window opens.
+     * or a Live Edge Module in an Arc Cutter. One of its own in a slot it has no more, the Arc Cutter's fifth, moves into a free
+     * one. Asked when the thing is taken into a hand or put on, and when its window opens.
      */
     public static void giveBackWhatIsNoneOfIts(ServerPlayer player, ItemStack gear) {
         Gear kind = kind(gear);
@@ -149,6 +158,23 @@ public final class GearModules {
                 GearPower.slots(gear).setStackInSlot(slot, ItemStack.EMPTY);
                 set(gear, setting(gear) & ~bit(kind, module));
                 InventoryNews.ofThePress(player).giveBack(out);
+            }
+        }
+        // After the others are out: what they leave free is room for these.
+        for (int slot = kind == null ? GearPower.SLOT_COUNT : 1 + slots(kind); slot < GearPower.SLOT_COUNT; slot++) {
+            ItemStack beyond = GearPower.in(gear, slot).copy();
+            if (beyond.isEmpty()) {
+                continue;
+            }
+            GearPower.slots(gear).setStackInSlot(slot, ItemStack.EMPTY);
+            int free = 1;
+            while (free <= slots(kind) && !GearPower.in(gear, free).isEmpty()) {
+                free++;
+            }
+            if (free <= slots(kind)) {
+                GearPower.slots(gear).setStackInSlot(free, beyond);
+            } else {
+                InventoryNews.ofThePress(player).giveBack(beyond);
             }
         }
     }
