@@ -196,10 +196,11 @@ public final class PadNetworkTests {
         LinkNetworkManager manager = manager(helper);
         barrel(helper, SOURCE);
         for (boolean there : new boolean[]{true, false}) {
-            // Another player each time: one is answered eight presses a tick.
+            // Another player each time, and the pad theirs: one is answered eight presses a tick.
             ServerPlayer owner = testPlayer(helper, "ag-owner-" + there);
             UUID network = network(helper, owner);
             manager.leave(face(helper, SOURCE_PAD));
+            face(helper, SOURCE_PAD).setPlacer(owner.getUUID());
             manager.join(face(helper, SOURCE_PAD), network, owner);
             List<Sharing> all = there ? List.of(Sharing.PRIVATE, Sharing.TEAM, Sharing.PUBLIC) : List.of(Sharing.PRIVATE, Sharing.PUBLIC);
             with(there ? new StandInTeams() : null, () -> {
