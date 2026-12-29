@@ -815,9 +815,9 @@ public final class PadAreaTests {
                 .thenSucceed();
     }
 
-    /** The window may have been open when the player was set to a mode that lays no blocks: the run ends there. */
+    /** The window may have been open when the player was set to a mode that lays no blocks: no pad is laid or set up, and the window says why. */
     @GameTest(template = FIELD)
-    public static void aPlayerWhoMayNotBuildAnyMoreLaysNoPads(GameTestHelper helper) {
+    public static void aPlayerWhoMayNotBuildAnyMoreChangesNoPads(GameTestHelper helper) {
         row(helper);
         ServerPlayer player = withACard(helper);
         give(player, ModItems.LOGIC_PAD.get(), 5);
@@ -831,12 +831,25 @@ public final class PadAreaTests {
                     whenOver(helper, player);
                     helper.assertValueEqual(padsOf(helper).size(), 0, "pads a player in adventure mode laid");
                     helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 5, "pads the player still carries");
-                    helper.assertValueEqual(ended(player).end(), PadRun.End.STOPPED, "how the run ended");
+                    helper.assertValueEqual(ended(player).refused(), 5, "spots where a player in adventure mode may not build");
                     player.setGameMode(GameType.SURVIVAL);
                     press(helper, player, PadAreaMenu.BUTTON_PLACE);
                 })
                 .thenIdle(3)
-                .thenExecute(() -> helper.assertValueEqual(padsOf(helper).size(), 5, "pads laid once the player may build again"))
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 5, "pads laid once the player may build again");
+                    rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).setKeep(3);
+                    press(helper, player, PadAreaMenu.BUTTON_ALSO);
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                    player.setGameMode(GameType.ADVENTURE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(rowPad(helper, 0).link(ITEMS, TransferKind.ITEM).keep(PadAction.IN), 3, "Keep of a pad that was to be set up");
+                    helper.assertValueEqual(ended(player).refused(), 5, "standing pads a player in adventure mode may not set up");
+                })
                 .thenSucceed();
     }
 

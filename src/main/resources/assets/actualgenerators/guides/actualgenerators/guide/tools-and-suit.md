@@ -64,7 +64,7 @@ In creative nothing is paid, but there has to be a crystal in it.
 | Nickel | diamond | 8 | 12, 5, 32 | 20, toughness 8 | 55 % | 2 |
 | Silver | diamond | 8.5 | 16, 6, 40 | 20, toughness 10 | 65 % | 3 |
 | Lithium | netherite | 9 | 20, 8, 48 | 20, toughness 12 | 80 % | 4 |
-| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 | 95 % | 5 |
+| Darmstadtium | netherite | 12 | 26, 10, 64 | 24, toughness 16 | 95 % | 5, the Arc Cutter 4 |
 
 The window shows what the next crystal would give, after an arrow.
 

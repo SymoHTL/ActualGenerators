@@ -396,6 +396,15 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         inserted = tag.contains(KEY_INSERTED) ? tag.getBoolean(KEY_INSERTED) : progress > 0;
     }
 
+    /** Nothing drove the beam later than now: the clock may have been set back since, or be another world's, and it would hold for nothing till then. */
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level != null) {
+            drivenAt = Math.min(drivenAt, level.getGameTime());
+        }
+    }
+
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new ParticleColliderMenu(containerId, playerInventory, this);
