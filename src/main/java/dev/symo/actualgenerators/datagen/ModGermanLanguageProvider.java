@@ -838,7 +838,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.none_carried", "Du trägst keinen");
         add("gui.actualgenerators.flux_vault.charge_needs", "Die Ladung braucht %1$s der %2$s");
         add("gui.actualgenerators.flux_vault.charge_needs_them", "Die Ladung braucht sie");
-        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Die Ladung im Tresor braucht diesen Kristall. Verbrauche erst etwas davon.");
+        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Die Ladung braucht diesen Kristall. Verbrauche etwas oder bau das Regal ab: Was nicht passt, ist weg.");
         add("gui.actualgenerators.flux_vault.rebuild_smaller", "Ladung, die nicht mehr hineinpasst, geht verloren");
         add("gui.actualgenerators.flux_vault.only_crystals", "In die Regale kommen nur Fluxkristalle");
         add("gui.actualgenerators.flux_vault.free", "Freie Plätze: %s");

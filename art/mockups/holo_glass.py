@@ -57,6 +57,8 @@ METALS = {
     "plate": ramp("0B0E13 1C232D 333E4C 5A697E 8E9DB0 F0F5FA FFFFFF"),
     "gunmetal": ramp("0B0E13 1C232D 333E4C 55647A 8797AD F0F5FA"),
     "ceramic": ramp("1E2530 3A4454 8390A2 B7C2CF DDE4EB FFFFFF"),
+    # The same in deep shade, behind the white number of a stack.
+    "shaded ceramic": ramp("1E2530 3A4454 8390A2 414956 4F5662 5B606B"),
 }
 COPPER = ramp("5C2D1C C9753F F0AE74")
 GRIP = ramp("5C2D1C 8A4729 B8693D D88F5C F3BE8E")

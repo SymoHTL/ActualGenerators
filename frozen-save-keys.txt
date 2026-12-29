@@ -136,6 +136,7 @@ key EnergyInjectorBlockEntity NetworkName
 key EnergyInjectorBlockEntity Placer
 key FluxRackBlockEntity Cell
 key FluxVaultBlockEntity Crystals
+key FluxVaultBlockEntity Opened
 key GeothermalTapBlockEntity Fee
 key GrowthChamberBlockEntity QuietUntil
 key HarvesterBlockEntity Felling

@@ -193,6 +193,45 @@ public final class FluxCrystalTests {
     }
 
     /**
+     */
+    @GameTest(template = EMPTY)
+    public static void aStackHasADarkFootUnderItsNumber(GameTestHelper helper) {
+        for (FluxCrystalItem crystal : crystals()) {
+            String name = name(crystal);
+            ItemStack one = new ItemStack(crystal);
+            JsonObject model = PadLookTests.json("models/item/" + name + ".json");
+            String property = StackedBar.STACKED.toString();
+            check(picked(model, property, StackedBar.stacked(one)) == null, "one " + name + " is not drawn as itself");
+            for (int count : new int[]{2, one.getMaxStackSize()}) {
+                String drawn = picked(model, property, StackedBar.stacked(one.copyWithCount(count)));
+                String stack = ActualGenerators.MODID + ":item/flux_crystal/stack_" + name;
+                check(stack.equals(drawn), count + " of the " + name + " are drawn as " + drawn);
+                check(stack.equals(PadLookTests.json("models/" + stack.substring(stack.indexOf(':') + 1) + ".json")
+                        .getAsJsonObject("textures").get("layer0").getAsString()), "a stack of the " + name + " wears another texture than its own");
+                check(StackedBar.stacked(StackedBar.picture(one, count)) == 1, "a window that writes " + count + " on a " + name + " draws one");
+            }
+            check(StackedBar.picture(one, 1) == one, "a window that shows one " + name + " draws a stack");
+
+            java.awt.image.BufferedImage single = PadLookTests.image("textures/item/" + name + ".png");
+            java.awt.image.BufferedImage stacked = PadLookTests.image("textures/item/flux_crystal/stack_" + name + ".png");
+            int darker = 0;
+            for (int y = 0; y < single.getHeight(); y++) {
+                for (int x = 0; x < single.getWidth(); x++) {
+                    java.awt.Color was = new java.awt.Color(single.getRGB(x, y), true);
+                    java.awt.Color is = new java.awt.Color(stacked.getRGB(x, y), true);
+                    if (!was.equals(is)) {
+                        check(y >= StackedBar.NUMBER_TOP && was.getAlpha() == is.getAlpha() && is.getGreen() * 2 < was.getGreen(),
+                                "the pixel " + x + ", " + y + " of a stack of the " + name + " is " + is + ", one has " + was);
+                        darker++;
+                    }
+                }
+            }
+            check(darker >= 15, "only " + darker + " pixels of the foot of a stack of the " + name + " are dark");
+        }
+        helper.succeed();
+    }
+
+    /**
      * The Crystal Charger fills every crystal to its own top and empties it to nothing, the buffer
      * paying and getting exactly what the crystals gained and gave.
      */

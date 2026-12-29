@@ -219,7 +219,11 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
 
     /** Every spot inside the walls of what stands; none while nothing does. */
     protected final Iterable<BlockPos> inside() {
-        Structure box = structure();
+        return inside(structure());
+    }
+
+    /** The same of any box. */
+    protected static Iterable<BlockPos> inside(@Nullable Structure box) {
         return box == null ? List.of() : BlockPos.betweenClosed(box.min().offset(1, 1, 1), box.max().offset(-1, -1, -1));
     }
 }

@@ -724,6 +724,16 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     // ------------------------------------------------------------------ when to look
 
+    /** A resize took blocks of the old box down and nothing stands yet: what was inside may be in the player's bag, to be laid again. */
+    protected final boolean isBetweenSizes() {
+        return halfDown != null;
+    }
+
+    /** A build has laid the walls and is still putting in what the player carries: the box may stand before the last of it is inside. */
+    protected final boolean isBeingFilled() {
+        return building != null && !building.inside().isEmpty();
+    }
+
     /** Something in reach changed: look again on the next tick, and no sooner than that. */
     public void requestRevalidation() {
         revalidate = true;
@@ -1797,7 +1807,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** Whether a box is a size this controller still takes: the config may have got smaller since it was built. */
-    private boolean allowed(Structure box) {
+    protected final boolean allowed(Structure box) {
         for (Extent extent : Extent.values()) {
             int size = sizeOf(box, extent);
             if (size < minSize(extent) || size > maxSize(extent)) {
@@ -2296,7 +2306,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** A saved box this controller is in; null for one that it was carried away from with all it had. */
-    private @Nullable Structure stillHere(Structure saved) {
+    protected final @Nullable Structure stillHere(Structure saved) {
         return saved.contains(worldPosition) ? saved : null;
     }
 

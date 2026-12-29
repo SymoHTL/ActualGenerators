@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.FluxVaultBlockEntity;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
 import net.minecraft.core.BlockPos;
@@ -245,6 +246,9 @@ public final class DamagedSaveTests {
             saved.putLong("Unit", 9);
         } else if (entity instanceof MultiblockControllerBlockEntity) {
             saved.putLongArray("HalfDown", places);
+            if (entity instanceof FluxVaultBlockEntity) {
+                saved.putLongArray("Opened", new long[]{at.offset(-1, 0, -1).asLong(), at.offset(1, 2, 1).asLong()});
+            }
         }
     }
 

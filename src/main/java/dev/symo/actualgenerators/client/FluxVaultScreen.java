@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.menu.DepotMenu.Take;
 import dev.symo.actualgenerators.menu.FluxVaultMenu;
 import dev.symo.actualgenerators.menu.Glide;
@@ -44,7 +45,7 @@ public class FluxVaultScreen extends StoreScreen<FluxVaultMenu> {
                 // None of this kind: there, and faded, so the five always read as the five there are.
                 Chrome.slotHint(graphics, cell.getX(), cell.getY(), crystals.get(kind));
             } else {
-                graphics.renderItem(crystals.get(kind), cell.getX(), cell.getY());
+                graphics.renderItem(StackedBar.picture(crystals.get(kind), menu.crystals(kind)), cell.getX(), cell.getY());
             }
             if (kindAt(mouseX, mouseY) == kind) {
                 lightUp(graphics, cell.getX(), cell.getY());

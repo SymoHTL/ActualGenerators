@@ -375,7 +375,7 @@
   "gui.actualgenerators.flux_vault.charge": "%s / %s FE",
   "gui.actualgenerators.flux_vault.charge_needs": "Die Ladung braucht %1$s der %2$s",
   "gui.actualgenerators.flux_vault.charge_needs_them": "Die Ladung braucht sie",
-  "gui.actualgenerators.flux_vault.charge_needs_them.why": "Die Ladung im Tresor braucht diesen Kristall. Verbrauche erst etwas davon.",
+  "gui.actualgenerators.flux_vault.charge_needs_them.why": "Die Ladung braucht diesen Kristall. Verbrauche etwas oder bau das Regal ab: Was nicht passt, ist weg.",
   "gui.actualgenerators.flux_vault.crystal": "Je %s FE hier drin",
   "gui.actualgenerators.flux_vault.empty_in": "leer in %s",
   "gui.actualgenerators.flux_vault.flow": "%s FE/t",

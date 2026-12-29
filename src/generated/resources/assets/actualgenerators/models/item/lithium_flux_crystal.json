@@ -1,5 +1,13 @@
 {
   "parent": "minecraft:item/generated",
+  "overrides": [
+    {
+      "model": "actualgenerators:item/flux_crystal/stack_lithium_flux_crystal",
+      "predicate": {
+        "actualgenerators:stacked": 1.0
+      }
+    }
+  ],
   "textures": {
     "layer0": "actualgenerators:item/lithium_flux_crystal"
   }
