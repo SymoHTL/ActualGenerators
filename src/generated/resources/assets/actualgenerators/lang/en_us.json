@@ -163,7 +163,7 @@
   "gui.actualgenerators.block_shifter.batch": "%s blocks at a time",
   "gui.actualgenerators.block_shifter.batch.one": "%s block at a time",
   "gui.actualgenerators.block_shifter.blocks": "Blocks to place",
-  "gui.actualgenerators.block_shifter.book": "Silk Touch or Fortune book: applies to what it breaks, slowly wears out",
+  "gui.actualgenerators.block_shifter.book": "Silk Touch or Fortune book: applies to what it breaks and slowly wears out. With an Ultimate Tier Upgrade it never does.",
   "gui.actualgenerators.block_shifter.kinds": "Knows %s kinds of block",
   "gui.actualgenerators.block_shifter.kinds.one": "Knows %s kind of block",
   "gui.actualgenerators.block_shifter.learning": "The first of its kind takes longer",

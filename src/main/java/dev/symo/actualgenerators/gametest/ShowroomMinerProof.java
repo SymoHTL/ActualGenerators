@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.gametest.ShowroomMiner.Digger;
 import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.world.AreaMachineBlockEntity;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -59,6 +60,9 @@ final class ShowroomMinerProof {
     private static final double FORTUNE = 1.7;
     /** One jumps a block and a quarter, and not over a fence. */
     private static final double JUMP = 1.25;
+    /** Ticks over which its speed is measured, and the share of the usual one that no stretch between the first and the last may be under. */
+    private static final int STRETCH = 10;
+    private static final double EVEN = 0.6;
 
     private final GameTestHelper real;
     private final ServerLevel level;
@@ -72,6 +76,9 @@ final class ShowroomMinerProof {
     private long[] began = new long[0];
     /** The first floor that did not wait for the one above it. A step that waits swallows what it throws, so this is asked for after it. */
     private @Nullable String early;
+    /** Blocks dug in every {@link #STRETCH} ticks since the lever was pulled last, and how many stood at the end of the last one. */
+    private final List<Integer> paces = new ArrayList<>();
+    private int stood;
     private int leftStanding;
     private long lying;
     private long power;
@@ -184,6 +191,7 @@ final class ShowroomMinerProof {
                 .thenExecute(() -> {
                     row();
                     assertFloorAfterFloor();
+                    assertOneSpeed();
                     assertNothingElseChanged();
                     assertAllOfItLiesThere();
                     end();
@@ -230,8 +238,8 @@ final class ShowroomMinerProof {
         if (within(at, 22, 8, 20, 3, 2, 3)) {
             return Blocks.LAVA.defaultBlockState();
         }
-        // In the last layer of every Shifter, where its book is almost used up.
-        if (height % ShowroomMiner.LAYERS_EACH == 0 && Math.floorMod(at.getX(), 4) == 1 && Math.floorMod(at.getZ(), 4) == 1) {
+        // Low in every floor, where a book would long be used up.
+        if (height % 32 < 12 && height % 4 == 0 && Math.floorMod(at.getX(), 4) == 1 && Math.floorMod(at.getZ(), 4) == 1) {
             return Blocks.DIAMOND_ORE.defaultBlockState();
         }
         int kind = (int) Math.floorMod(Mth.getSeed(at.getX(), height, at.getZ()) >> 16, 100L);
@@ -248,6 +256,8 @@ final class ShowroomMinerProof {
 
     private void pull() {
         started = level.getGameTime();
+        paces.clear();
+        stood = dry();
         LogicPadTests.rightClick(miner.helper(), LogicPadTests.testPlayer(miner.helper(), "showroom", 2), miner.lever(), false);
     }
 
@@ -279,6 +289,11 @@ final class ShowroomMinerProof {
         nanos += took;
         // The first two are what this gate itself looked at before it clicked.
         worst = ticks > 2 ? Math.max(worst, took) : 0;
+        if (ticks % STRETCH == 0) {
+            int stands = dry();
+            paces.add(stood - stands);
+            stood = stands;
+        }
         for (int floor = 0; floor < began.length; floor++) {
             int top = miner.shifters().get(floor * ShowroomMiner.SHIFTERS_A_FLOOR).top();
             BlockPos first = new BlockPos(miner.holeFrom().getX(), top, miner.holeFrom().getZ());
@@ -302,6 +317,37 @@ final class ShowroomMinerProof {
         if (early != null) {
             throw new GameTestAssertException(early);
         }
+    }
+
+    /** From the first stretch it dug in to the last but one, none is slow: the pit goes down at one speed, from floor to floor as well. */
+    private void assertOneSpeed() {
+        int first = 0;
+        while (first < paces.size() && paces.get(first) == 0) {
+            first++;
+        }
+        List<Integer> dug = paces.subList(Math.min(first + 1, paces.size()), Math.max(first + 1, paces.size() - 1));
+        real.assertTrue(dug.size() > 50, "only " + dug.size() + " stretches of " + STRETCH + " ticks were dug in: " + paces);
+        int usual = dug.stream().sorted().toList().get(dug.size() / 2);
+        List<String> slow = new ArrayList<>();
+        for (int i = 0; i < dug.size(); i++) {
+            if (dug.get(i) < EVEN * usual) {
+                slow.add(dug.get(i) + " in stretch " + (first + 1 + i));
+            }
+        }
+        real.assertTrue(slow.isEmpty(), "the pit does not go down at one speed: usually " + usual + " blocks in " + STRETCH + " ticks, and " + slow.size()
+                + " of " + dug.size() + " stretches are slow: " + slow.subList(0, Math.min(12, slow.size())));
+    }
+
+    /** Blocks of the chunk that still stand, without what is a fluid. */
+    private int dry() {
+        int found = 0;
+        for (BlockPos at : BlockPos.betweenClosed(miner.holeFrom(), miner.holeTo())) {
+            BlockState is = at(at);
+            if (!is.isAir() && is.getFluidState().isEmpty()) {
+                found++;
+            }
+        }
+        return found;
     }
 
     private void look() {
@@ -341,7 +387,7 @@ final class ShowroomMinerProof {
         return held;
     }
 
-    /** Every machine works in the one chunk, and between them the Shifters reach each block of it once. */
+    /** Every machine works in the one chunk, a Pump in all its columns, and between them the Shifters reach each block of it once. */
     private void assertTheAreasAreTheChunk() {
         BlockPos from = miner.helper().absolutePos(miner.holeFrom());
         BlockPos to = miner.helper().absolutePos(miner.holeTo());
@@ -350,18 +396,16 @@ final class ShowroomMinerProof {
         BoundingBox hole = BoundingBox.fromCorners(from, to);
         List<AreaMachineBlockEntity> machines = new ArrayList<>();
         miner.shifters().forEach(digger -> machines.add(miner.shifter(digger)));
-        int[] times = new int[hole.getYSpan()];
-        for (AreaMachineBlockEntity shifter : machines) {
-            for (int y = Math.max(shifter.box().minY(), hole.minY()); y <= Math.min(shifter.box().maxY(), hole.maxY()); y++) {
-                times[y - hole.minY()]++;
-            }
+        for (BlockPos at : BlockPos.betweenClosed(from, to)) {
+            long times = machines.stream().filter(shifter -> shifter.box().isInside(at)).count();
+            real.assertTrue(times == 1, times + " Shifters dig " + at.toShortString());
         }
-        real.assertTrue(Arrays.stream(times).allMatch(one -> one == 1), "how many Shifters dig each layer: " + Arrays.toString(times));
         miner.pumps().forEach(digger -> machines.add(miner.pump(digger)));
         for (AreaMachineBlockEntity machine : machines) {
             BoundingBox box = machine.box();
-            boolean wide = box.minX() == hole.minX() && box.maxX() == hole.maxX() && box.minZ() == hole.minZ() && box.maxZ() == hole.maxZ();
-            real.assertTrue(wide && box.minY() >= hole.minY() && box.maxY() <= hole.maxY(), "the machine at " + machine.getBlockPos().toShortString()
+            boolean inside = box.minX() >= hole.minX() && box.maxX() <= hole.maxX() && box.minZ() >= hole.minZ() && box.maxZ() <= hole.maxZ();
+            boolean wide = !(machine instanceof PumpBlockEntity) || box.getXSpan() == hole.getXSpan() && box.getZSpan() == hole.getZSpan();
+            real.assertTrue(inside && wide && box.minY() >= hole.minY() && box.maxY() <= hole.maxY(), "the machine at " + machine.getBlockPos().toShortString()
                     + " works at " + box + " and not in the hole at " + hole);
         }
     }
@@ -395,7 +439,7 @@ final class ShowroomMinerProof {
         long ores = was(state -> state.is(Blocks.DIAMOND_ORE));
         long diamonds = inTheDepot(Items.DIAMOND);
         real.assertTrue(ores > 100 && diamonds > FORTUNE * ores, diamonds + " diamonds lie in the Depot from " + ores
-                + " ores in the last layer of every Shifter: they were not dug with Fortune");
+                + " ores low in every floor: they were not dug with Fortune");
         for (Fluid fluid : List.of(Fluids.WATER, Fluids.LAVA)) {
             long sources = was(state -> state.getFluidState().isSourceOfType(fluid));
             long buckets = miner.tank().tank().tank().fluids().stream().filter(stack -> stack.is(fluid)).mapToLong(stack -> stack.getAmount()).sum() / 1000;
@@ -482,7 +526,7 @@ final class ShowroomMinerProof {
         LOGGER.info(String.format(Locale.ROOT, "[showroom] miner: %d layers, %,d blocks by %d Block Shifters and %d Pumps in %,d ticks with the lever on (%.1f minutes),"
                         + " %.2f blocks a tick; floors began at %s; %,d FE of %,d, %,.0f a block; %,d items of %d kinds; a tick %.2f ms, the worst %.1f, before the lever %.2f",
                 miner.layers(), blocks, miner.shifters().size(), miner.pumps().size(), ticks, ticks / 1200.0, blocks / (double) ticks,
-                Arrays.toString(began), power - power(), power, (power - power()) / (double) blocks, miner.depot().depot().held(),
+                Arrays.toString(began) + ", dug every " + STRETCH + " ticks " + paces, power - power(), power, (power - power()) / (double) blocks, miner.depot().depot().held(),
                 miner.depot().depot().stock().holdings().size(), nanos / 1e6 / ticks, worst / 1e6, idleNanos / 1e6 / WATCHED));
     }
 }

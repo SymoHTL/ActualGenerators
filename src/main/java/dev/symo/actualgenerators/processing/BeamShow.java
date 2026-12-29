@@ -20,11 +20,15 @@ public final class BeamShow {
     /** Below this share of the speed it was let in at the light is no band any more: the ring is held, or short of power. */
     private static final double HOLDS = 0.97;
     private static final int LONG_AGO = 1 << 20;
+    /** A light so faint is at rest still, and comes out of the detector when it is seen. */
+    private static final float UNSEEN = 0.01F;
 
     private final double round;
     private BeamNews news = new BeamNews(0, 0, 1, false, 0, BeamNews.What.NOTHING);
     private int heard;
     private double phase;
+    /** Blocks it has gone since it came out of the detector; who comes by a ring that runs sees a light that has been round. */
+    private double came = LONG_AGO;
     private double pace;
     private double paceBefore;
     /** The speed it had when it was let in. */
@@ -53,6 +57,7 @@ public final class BeamShow {
      * What a frame shows.
      *
      * @param phase      where the light is, in blocks from the detector
+     * @param came       blocks it has gone since it came out of the detector: nothing of it is further behind
      * @param pace       blocks it goes in a tick
      * @param share      share of the way from the insertion to the collision, nought before the insertion
      * @param lays       share of it that the light takes once round
@@ -64,11 +69,16 @@ public final class BeamShow {
      * @param flash      how bright that one may be
      * @param shake      what of its shake is left
      */
-    public record Moment(double phase, double round, double pace, double share, double lays, float light, float letIn, double glide,
+    public record Moment(double phase, double came, double round, double pace, double share, double lays, float light, float letIn, double glide,
                          double sinceWave, double sinceHit, float flash, float shake) {
-        /** How much of a band there is so many blocks behind the light, 0 to 1: as much as it left there when it came by. */
+        /** How much of a band there is so many blocks behind the light, 0 to 1: as much as it left there when it came by, and nothing where it has not been. */
         public float laid(double behind) {
-            return BeamLight.laid(share - lays * behind / round);
+            return hasBeen(behind) ? BeamLight.laid(share - lays * behind / round) : 0;
+        }
+
+        /** Whether it has come by there on its way out of the detector. */
+        boolean hasBeen(double behind) {
+            return behind <= came + 1.0E-6;
         }
 
         /** The light has gone once round leaving all there is of it: it is one band, and nothing of it is seen to move. */
@@ -91,7 +101,7 @@ public final class BeamShow {
         news = said;
         heard = 0;
         if (said.what() == BeamNews.What.COLLISION) {
-            // The light is in the detector now, and nobody sees the jump behind the flash.
+            // The light is in the detector now, and nobody sees the jump behind the flash. The band it left lies there until the next particle.
             phase = 0;
             way = 0;
             shake = BeamLight.shakeAfter(sinceHit);
@@ -106,6 +116,9 @@ public final class BeamShow {
             letIn = letInBefore = 0;
             share = shareBefore = 0;
         }
+        if (anew || BeamLight.strength(said.now()) < UNSEEN) {
+            phase = came = 0;
+        }
         if (said.what() == BeamNews.What.INSERTION) {
             sinceInsertion = 0;
             way = said.left();
@@ -116,6 +129,7 @@ public final class BeamShow {
 
     public void tick() {
         phase = (phase + pace) % round;
+        came += pace;
         glide = (glide + BeamLight.glide(round)) % round;
         heard++;
         double speed = news.speedAfter(heard);
@@ -159,7 +173,7 @@ public final class BeamShow {
 
     /** What is seen {@code partial} of a tick after the last one. */
     public Moment at(float partial) {
-        return new Moment((phase + pace * partial) % round, round, Mth.lerp(partial, paceBefore, pace),
+        return new Moment((phase + pace * partial) % round, came + pace * partial, round, Mth.lerp(partial, paceBefore, pace),
                 Mth.lerp(partial, shareBefore, share), lays, Mth.lerp(partial, lightBefore, light), Mth.lerp(partial, letInBefore, letIn),
                 glide + BeamLight.glide(round) * partial, sinceInsertion + partial, sinceHit + partial, flash, shake);
     }

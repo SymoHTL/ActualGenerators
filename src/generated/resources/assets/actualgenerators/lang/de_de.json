@@ -163,7 +163,7 @@
   "gui.actualgenerators.block_shifter.batch": "%s Blöcke auf einmal",
   "gui.actualgenerators.block_shifter.batch.one": "%s Block auf einmal",
   "gui.actualgenerators.block_shifter.blocks": "Blöcke zum Setzen",
-  "gui.actualgenerators.block_shifter.book": "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab",
+  "gui.actualgenerators.block_shifter.book": "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab. Mit einem Ultimativen Stufen-Upgrade nutzt es sich nie ab.",
   "gui.actualgenerators.block_shifter.kinds": "Kennt %s Arten von Blöcken",
   "gui.actualgenerators.block_shifter.kinds.one": "Kennt %s Art von Blöcken",
   "gui.actualgenerators.block_shifter.learning": "Der erste seiner Art dauert länger",

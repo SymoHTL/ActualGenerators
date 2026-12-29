@@ -193,7 +193,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.all", "Alle Kreaturen außer jungen, zahmen und benannten");
         add("gui.actualgenerators.area.mode.everything", "Alles: auch zahme, benannte und junge Kreaturen und jeden Spieler");
         add("gui.actualgenerators.area.mode.players", "Nur Spieler, dich eingeschlossen");
-        add("gui.actualgenerators.block_shifter.book", "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab");
+        add("gui.actualgenerators.block_shifter.book", "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab. Mit einem Ultimativen Stufen-Upgrade nutzt es sich nie ab.");
         add("gui.actualgenerators.block_shifter.blocks", "Blöcke zum Setzen");
         add("gui.actualgenerators.block_shifter.learning", "Der erste seiner Art dauert länger");
         add("gui.actualgenerators.block_shifter.batch", "%s Blöcke auf einmal");

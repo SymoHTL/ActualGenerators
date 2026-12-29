@@ -37,7 +37,7 @@ guide is in English.
   the one before and four times its size and rate) and the **Flux Coupler**.
 - Four machines that work in a box of the world, its size and offset set for each axis and drawn
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
-  Silk Touch or Fortune book), the **Pump** (draws from a pool that never runs dry and leaves it, or
+  Silk Touch or Fortune book, which an Ultimate Tier Upgrade never uses up), the **Pump** (draws from a pool that never runs dry and leaves it, or
   drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
   tick, fells whole trees, mangroves with their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
@@ -88,8 +88,8 @@ guide is in English.
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
 - The Particle Collider shows the speed of its particle and the speed it is let in at, as a share of
   the speed of light, where other machines have a progress bar; Jade shows the same. You hear and see the
-  particle speed up, enter, collide and slow down: a light races round the tube, quicker from the insertion on,
-  until it is one ring, the magnets light up as it passes, and a collision sends out two rings of light, one level and one upright.
+  particle speed up, enter, collide and slow down: a light comes out of the detector and races round the tube, quicker from
+  the insertion on, until it is one ring, the hum rises with its pace and swells as it comes by, and a collision sends out two rings of light, one level and one upright.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says

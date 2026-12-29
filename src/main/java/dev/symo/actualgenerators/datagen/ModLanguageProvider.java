@@ -614,7 +614,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.all", "All mobs except young, tamed and named ones");
         add("gui.actualgenerators.area.mode.everything", "Everything: tamed, named and young mobs, all players too");
         add("gui.actualgenerators.area.mode.players", "Players only, you too");
-        add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks, slowly wears out");
+        add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks and slowly wears out. With an Ultimate Tier Upgrade it never does.");
         add("gui.actualgenerators.block_shifter.blocks", "Blocks to place");
         add("gui.actualgenerators.block_shifter.learning", "The first of its kind takes longer");
         add("gui.actualgenerators.block_shifter.batch", "%s blocks at a time");

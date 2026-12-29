@@ -1017,7 +1017,7 @@ public final class ServerConfig {
         BUILDER.comment("How much longer the first block of a kind takes, on its own and not in a batch.");
         SHIFTER_LEARN_MULTIPLIER = BUILDER.defineInRange("learnMultiplier", 4, 1, 64);
 
-        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for.");
+        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for. With an Ultimate Tier Upgrade a book never wears out.");
         SHIFTER_BLOCKS_PER_BOOK = BUILDER.defineInRange("blocksPerBook", 1024, 1, Integer.MAX_VALUE);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");

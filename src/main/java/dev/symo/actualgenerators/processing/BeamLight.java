@@ -41,7 +41,7 @@ public final class BeamLight {
     private static final float SHIMMER = 0.07F;
     /** Ticks the brighter place takes once round. */
     private static final int GLIDE_TICKS = 90;
-    private static final double AHEAD = 0.5;
+    public static final double AHEAD = 0.5;
 
     /** Ticks and blocks of the camera's shake, and its degrees right at the detector. */
     public static final int SHAKE_TICKS = 8;
@@ -90,24 +90,20 @@ public final class BeamLight {
 
     /** How bright the tube is at a place, 0 to 1. */
     public static float tube(double place, Moment moment) {
-        return spot(place, moment, 0, BAND);
+        return spot(place, moment);
     }
 
-    /** How bright a magnet at a place is: it glows a little longer than the light takes to pass it, and by two fifths in a closed ring. */
-    public static float magnet(double place, Moment moment) {
-        return spot(place, moment, 1.5, 0.42F);
-    }
-
-    private static float spot(double place, Moment moment, double more, float band) {
+    private static float spot(double place, Moment moment) {
         double round = moment.round();
         // One hill of light as long as the ring, so that no place is seen to be brighter than the next.
-        float closed = band * (1 + SHIMMER * Mth.cos((float) (Mth.TWO_PI * Mth.positiveModulo(place - moment.glide(), round) / round)));
+        float closed = BAND * (1 + SHIMMER * Mth.cos((float) (Mth.TWO_PI * Mth.positiveModulo(place - moment.glide(), round) / round)));
         if (moment.closed()) {
             return closed;
         }
         double behind = Mth.positiveModulo(moment.phase() - place, round);
-        double left = Math.max(0, 1 - behind / (tail(moment.pace()) + more));
-        double coming = Math.max(0, 1 - (round - behind) / (AHEAD + more / 2));
+        // It starts in the detector: before its first round is over nothing of it is on the other side of that.
+        double left = moment.hasBeen(behind) ? Math.max(0, 1 - behind / tail(moment.pace())) : 0;
+        double coming = Math.max(0, 1 - (round - behind) / AHEAD);
         return Mth.lerp(moment.laid(behind), (float) Math.max(left * left, coming), closed);
     }
 
@@ -118,7 +114,7 @@ public final class BeamLight {
         return ticks < 0 || ticks >= WAVE_TICKS ? 0 : (float) (Math.exp(-off * off) * (1 - ticks / WAVE_TICKS * 0.6));
     }
 
-    static final int WAVE_TICKS = 12;
+    public static final int WAVE_TICKS = 12;
 
     // ------------------------------------------------------------------ the flash
 

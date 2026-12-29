@@ -314,6 +314,43 @@ public final class BlockShifterTests {
     }
 
     /**
+     * The last tier of the Block Shifter consumes no enchanted books: with the tier before it a block
+     * wears the book by one, with the Ultimate Tier Upgrade no block does and it still breaks with it.
+     * Mutation: {@code keepsItsBook} is false.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void onTheLastTierABookIsNeverUsedUp(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    BlockShifterBlockEntity shifter = stand(helper, "break", 1, Blocks.STONE);
+                    shifter.tierSlot().setStackInSlot(0, new ItemStack(ModItems.NETHERITE_TIER_UPGRADE.get()));
+                    ItemStack book = book(helper, Enchantments.SILK_TOUCH, 1);
+                    book.set(ModDataComponents.BLOCKS_LEFT.get(), 2);
+                    ((IItemHandlerModifiable) shifter.bookHandler()).setStackInSlot(0, book);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    BlockShifterBlockEntity shifter = shifter(helper);
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter.bookHandler().getStackInSlot(0)), 1, "blocks left after one with a Netherite Tier Upgrade");
+                    shifter.tierSlot().setStackInSlot(0, new ItemStack(ModItems.ULTIMATE_TIER_UPGRADE.get()));
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 2, "stones broken with the book");
+                    helper.assertFalse(shifter(helper).bookHandler().getStackInSlot(0).isEmpty(), "a book is used up on the last tier");
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 3, "stones broken with the same book");
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 1, "blocks left on the last tier");
+                })
+                .thenSucceed();
+    }
+
+    /**
      * A hopper on it keeps it in books, so it runs on when one is used up. Only a book it breaks with goes in, one at a
      * time, and none while it places, when the window does not show the slot. Mutations: {@code autoInputHandler} is the
      * three slots alone, the feed does not ask for the mode.

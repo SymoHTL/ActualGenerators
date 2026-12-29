@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
+import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
@@ -65,8 +66,8 @@ import java.util.function.Consumer;
  * stays on its item and a Config Card carries it on.
  *
  * <p>A Silk Touch or Fortune book in its slot is what it breaks with, and wears out over
- * {@code blocksPerBook} blocks; what is left of it stays written on the book. Books come in from outside
- * as the blocks do. Blocks that hold
+ * {@code blocksPerBook} blocks; what is left of it stays written on the book. On the last tier it is not used up. Books come in
+ * from outside as the blocks do. Blocks that hold
  * something of their own (a chest, a machine), blocks nothing breaks and fluids it leaves alone.
  */
 public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
@@ -393,9 +394,14 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
                 ServerConfig.valueOr(ServerConfig.SHIFTER_BLOCKS_PER_BOOK, 1024));
     }
 
+    /** True at the last tier, where the Block Shifter does not consume its enchanted book. */
+    private boolean keepsItsBook() {
+        return tier() == MachineTier.ULTIMATE;
+    }
+
     private void wearTheBook() {
         ItemStack fitted = book.getStackInSlot(0);
-        if (fitted.isEmpty()) {
+        if (fitted.isEmpty() || keepsItsBook()) {
             return;
         }
         int left = blocksLeft(fitted) - 1;

@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.SoundPlace;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Structure;
 import dev.symo.actualgenerators.network.BeamPayload;
+import dev.symo.actualgenerators.processing.BeamHum;
 import dev.symo.actualgenerators.processing.BeamLight;
 import dev.symo.actualgenerators.processing.BeamShow;
 import dev.symo.actualgenerators.processing.BeamShow.Moment;
@@ -30,8 +32,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The light of every Particle Collider in sight that runs: one light that races round the tube, the magnets it passes, and what is seen of a
- * collision, with the camera's shake. What it looks like is {@link RingLight}'s and {@link CollisionLight}'s, how it moves
+ * The light of every Particle Collider in sight that runs: one light that races round in the tube, and what is seen of a collision, with
+ * the camera's shake. What it looks like is {@link RingLight}'s and {@link CollisionLight}'s, how it moves
  * {@link BeamShow}'s; this knows the rings and draws them, all in the one batch of {@link WorldLight}.
  *
  * <p>No block entity's own renderer, which would be gone with the controller behind one's back while half the ring is still in sight.
@@ -81,6 +83,40 @@ public final class ColliderLights {
     private static @Nullable ParticleColliderBlockEntity standing(ClientLevel level, BlockPos controller) {
         return level.getBlockEntity(controller) instanceof ParticleColliderBlockEntity collider && collider.structure() != null && collider.stop() > 0
                 ? collider : null;
+    }
+
+    /**
+     * What is heard of the ring whose hum comes from there, at the last tick: null for a ring nothing is seen of, whose hum is as the server says it.
+     * A look over the rings in sight, and two dozen places of the one.
+     */
+    static @Nullable Heard heard(SoundPlace place, Vec3 ear) {
+        ClientLevel level = seenIn;
+        if (level == null || level != Minecraft.getInstance().level) {
+            return null;
+        }
+        for (Map.Entry<BlockPos, Shown> ring : RINGS.entrySet()) {
+            BlockPos controller = ring.getKey();
+            ParticleColliderBlockEntity collider = standing(level, controller);
+            // The game sends a place in floats: millions of blocks out it is a fraction of a block off.
+            if (collider == null || collider.soundPlace().at().distanceToSqr(place.at()) >= 1) {
+                continue;
+            }
+            Shown shown = ring.getValue();
+            BeamHum hum = BeamHum.of(shown.ring(), shown.show().at(0), RingLight.inShape(within(ear, controller), collider.facing(), shown.across()));
+            Vector3f from = RingLight.inWorld(hum.from(), collider.facing(), shown.across());
+            Vec3 light = new Vec3(controller.getX() + from.x, controller.getY() + from.y, controller.getZ() + from.z);
+            return new Heard(hum.pitch(), hum.swell(), place.at().lerp(light, hum.told()));
+        }
+        return null;
+    }
+
+    /** @param swell what is left of the hum's loudness, {@code from} where it comes from */
+    record Heard(float pitch, float swell, Vec3 from) {
+    }
+
+    /** A place counted from the corner of a block. */
+    private static Vector3f within(Vec3 place, BlockPos block) {
+        return new Vector3f((float) (place.x - block.getX()), (float) (place.y - block.getY()), (float) (place.z - block.getZ()));
     }
 
     private static int across(Structure box) {
@@ -136,11 +172,10 @@ public final class ColliderLights {
                 return;
             }
             Direction facing = collider.facing();
-            Vector3f eye = RingLight.inShape(new Vector3f((float) (camera.x - controller.getX()), (float) (camera.y - controller.getY()),
-                    (float) (camera.z - controller.getZ())), facing, shown.across());
+            Vector3f eye = RingLight.inShape(within(camera, controller), facing, shown.across());
             LightQuads world = RingLight.over(light.from(controller.getX(), controller.getY(), controller.getZ()), facing, shown.across());
             float lift = LIFT + LIFT_A_BLOCK * (float) far;
-            shown.ring().write(world, eye, moment, lift);
+            shown.ring().write(world, moment, lift);
             CollisionLight.write(world, eye, shown.across(), shown.ring(), moment, lift);
         });
     }

@@ -116,20 +116,17 @@ def crusher_work():
     return steady(out, lambda x: room(x, 1.3, 0.3))
 
 
-def passes(samples, many, least, sharp):
-    """Louder once every time the particle comes by, a whole number of times in the clip: a swell and never a knock."""
-    count = len(samples)
-    return [value * (least + (1 - least) * (0.5 - 0.5 * math.cos(TAU * many * index / count)) ** sharp)
-            for index, value in enumerate(samples)]
-
-
 def collider_beam():
-    """Working note."""
-    chord = silence(2.4)
-    for ratio, gain in ((1, 0.8), (1.006, 0.2), (1.5, 0.22), (2.01, 0.16)):
-        wrap(chord, held(2.4, 150 * ratio, wobble=0.0006, wobble_waves=12), 0, gain)
-    out = wrap(silence(2.4), passes(chord, 10, 0.22, 1.6), 0, 0.8)
-    wrap(out, passes(steady(hiss(2.4, 201), lambda x: low(band(x, 520, 1.1), 900)), 10, 0.0, 3.0), 0, 0.55)
+    """
+    The first chord, an octave lower, and as loud at every moment: whatever swells in it would go at its own beat
+    beside the light one sees, out of step with its speed. The game adds the passes, one for each round of that
+    light, and plays the clip from half as fast to twice as fast (processing/BeamHum). Nothing over 300 Hz but
+    the overtones.
+    """
+    out = silence(2.4)
+    for ratio, gain in ((1, 0.9), (1.5, 0.22), (2, 0.16)):
+        wrap(out, held(2.4, 150 * ratio, wobble=0.0006, wobble_waves=12), 0, gain)
+    wrap(out, steady(hiss(2.4, 201), lambda x: low(band(x, 520, 1.1), 900)), 0, 0.2)
     return steady(out, lambda x: room(x, 1.9, 0.3))
 
 
@@ -383,8 +380,15 @@ def alike(one, other):
     return both / math.sqrt(max(1e-9, sum(a * a for a in one[:many]) * sum(b * b for b in other[:many])))
 
 
-def wrong_with(name, kind, path, drawn):
-    """What is wrong with a file, or None. drawn: the samples it was made from."""
+def swells(samples):
+    """How loud the quietest tenth of a second is beside the loudest."""
+    part = RATE // 10
+    loud = [math.sqrt(sum(v * v for v in samples[at:at + part]) / part) for at in range(0, len(samples) - part + 1, part)]
+    return min(loud) / max(loud)
+
+
+def wrong_with(name, kind, path, drawn, even=False):
+    """What is wrong with a file, or None. drawn: the samples it was made from; even: it may have no beat of its own."""
     if not path.exists():
         return f"{name}: no file"
     channels, rate, samples = read(path)
@@ -413,17 +417,21 @@ def wrong_with(name, kind, path, drawn):
         loud = [math.sqrt(sum(v * v for v in samples[at:at + part]) / part) for at in (0, len(samples) - part)]
         if min(loud) < 0.25 * max(loud):
             return f"{name}: its two ends are {loud[0]:.3f} and {loud[1]:.3f} loud, which is heard every time round"
+        if even and swells(samples) < 0.8:
+            return f"{name}: swells from {swells(samples):.2f} to 1 by itself, and the game gives it its beat"
     if alike(samples, drawn) < 0.9:
         return f"{name}: the file is not what the script draws ({alike(samples, drawn):.2f})"
     return None
 
 
+# Loops whose beat comes from what is seen in the game, so there may be none in the clip.
+EVEN = {"collider_beam"}
 # A strike has to be heard as one single sound, and one of 2.2 seconds was not.
 LONGEST_STRIKE = 1.0
 
 
 def check(folder, drawn):
-    wrong = [wrong_with(name, kind, folder / f"{name}.ogg", drawn[name]) for name, (kind, _, _) in CLIPS.items()]
+    wrong = [wrong_with(name, kind, folder / f"{name}.ogg", drawn[name], name in EVEN) for name, (kind, _, _) in CLIPS.items()]
     wrong += [f"{path.name}: no clip of this script" for path in sorted(folder.glob("*")) if path.stem not in CLIPS]
     return [line for line in wrong if line]
 
@@ -462,6 +470,13 @@ def selftest():
             fine = said is None if expected is None else said is not None and expected in said
             failed += not fine
             print(f"{'ok ' if fine else 'BAD'} {name}: {said}")
+        for name, samples, fine in (("a steady loop", good_loop, True), ("a loop with a beat", level(shaped(held(SECONDS, 220), lambda t: 0.6 + 0.4 * math.cos(TAU * 5 * t / SECONDS))), False)):
+            path = Path(folder) / "even.ogg"
+            write(path, samples)
+            said = wrong_with("case", LOOP, path, samples, True)
+            right = said is None if fine else said is not None and "by itself" in said
+            failed += not right
+            print(f"{'ok ' if right else 'BAD'} {name}: {said}")
         missing = wrong_with("case", LOOP, Path(folder) / "none.ogg", good_loop)
         failed += missing is None
         print(f"{'ok ' if missing else 'BAD'} no file: {missing}")
