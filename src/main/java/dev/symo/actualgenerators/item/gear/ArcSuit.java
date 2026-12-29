@@ -255,6 +255,7 @@ public final class ArcSuit {
             // Of endless damage there is no share to take off. Armour makes no number at all of it, which would leave the
             // wearer with a health that is none either: neither alive nor dead.
             event.setNewDamage(Float.MAX_VALUE);
+            Undying.onBlow(player, event);
             return;
         }
         double armour = 0;
@@ -284,6 +285,7 @@ public final class ArcSuit {
         if (off > 0) {
             event.setNewDamage((float) (event.getNewDamage() - off));
         }
+        Undying.onBlow(player, event);
     }
 
     /** The Damper takes the blocks of a fall that would hurt, as many as there is charge for. */

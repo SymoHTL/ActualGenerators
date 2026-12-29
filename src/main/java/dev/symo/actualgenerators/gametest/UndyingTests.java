@@ -26,13 +26,18 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import static dev.symo.actualgenerators.gametest.ArcSuitTests.chest;
 import static dev.symo.actualgenerators.gametest.ArcSuitTests.wearing;
@@ -145,6 +150,61 @@ public final class UndyingTests {
             standsAgain(helper, poor, "a blow with " + more + " FE more than its price in the crystal");
             helper.assertValueEqual(charge(poor), 0L, "FE left of its price and " + more);
         }
+        helper.succeed();
+    }
+
+    /** Where it saves its wearer nobody dies: nothing is told of a death, which is heard and counted before anybody can refuse it. */
+    @GameTest(template = EMPTY)
+    public static void nobodyHearsOfADeathThatDidNotCome(GameTestHelper helper) {
+        ServerPlayer player = wearer(helper);
+        List<String> deaths = new ArrayList<>();
+        Consumer<LivingDeathEvent> hears = event -> {
+            if (event.getEntity() == player) {
+                deaths.add(event.getSource().getMsgId());
+            }
+        };
+        Consumer<LivingUseTotemEvent> refuses = event -> {
+            if (event.getEntity() == player) {
+                event.setCanceled(true);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, hears);
+        NeoForge.EVENT_BUS.addListener(refuses);
+        try {
+            for (float amount : new float[] {1_000, Float.POSITIVE_INFINITY}) {
+                player.removeData(ModAttachments.UNDYING_REST);
+                refill(player);
+                player.invulnerableTime = 0;
+                player.hurt(player.damageSources().magic(), amount);
+                standsAgain(helper, player, "a blow of " + amount);
+                helper.assertTrue(deaths.isEmpty(), "a blow of " + amount + " that did not kill was told as a death: " + deaths);
+            }
+
+            // A Totem that somebody forbids is left in the hand, and the module does it.
+            player.removeData(ModAttachments.UNDYING_REST);
+            refill(player);
+            player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+            blow(player);
+            standsAgain(helper, player, "a blow with a Totem that is forbidden");
+            helper.assertTrue(!player.getOffhandItem().isEmpty(), "the forbidden Totem is used up");
+        } finally {
+            NeoForge.EVENT_BUS.unregister(hears);
+            NeoForge.EVENT_BUS.unregister(refuses);
+        }
+        helper.succeed();
+    }
+
+    /** The yellow hearts of a golden apple count: what they hold off does not use the module up. */
+    @GameTest(template = EMPTY)
+    public static void aBlowThatYellowHeartsHoldOffLeavesItReady(GameTestHelper helper) {
+        ServerPlayer player = wearer(helper);
+        player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 4));
+        helper.assertValueEqual(player.getAbsorptionAmount(), 20.0F, "the rig: yellow health");
+        player.invulnerableTime = 0;
+        player.hurt(player.damageSources().magic(), 38);
+        float left = player.getHealth() + player.getAbsorptionAmount();
+        helper.assertTrue(left > 0 && left < 20, "the rig: the blow is between the red hearts and all of them, " + left + " left of 40");
+        helper.assertValueEqual(rests(helper, player), 0, "ticks it rests after a blow the yellow hearts held off");
         helper.succeed();
     }
 

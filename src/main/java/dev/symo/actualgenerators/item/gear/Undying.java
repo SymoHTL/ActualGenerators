@@ -9,10 +9,12 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.EffectCures;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 /**
@@ -43,13 +45,30 @@ public final class Undying {
         return (int) Math.ceilDiv(restTicks(player), 20L);
     }
 
-    /** Before the ones who count a death or lay out what the dead had on them, and after those who forbid one. */
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    static void onDeath(LivingDeathEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !savesFrom(player, event.getSource())) {
+    /**
+     * A blow that has been through everything the wearer has on. One that would kill is taken off whole, so there is no death for
+     * anybody to hear, to count or to dig a grave for: the game plays its sound first and asks whether one dies afterwards.
+     */
+    static void onBlow(ServerPlayer player, LivingDamageEvent.Pre event) {
+        if (event.getNewDamage() < player.getHealth() + player.getAbsorptionAmount() || player.isHolding(Items.TOTEM_OF_UNDYING)
+                || !savesFrom(player, event.getSource())) {
             return;
         }
-        event.setCanceled(true);
+        event.setNewDamage(0);
+        player.setAbsorptionAmount(0);
+        save(player);
+    }
+
+    /** A death that came by no blow, or in spite of a Totem: before the ones who count it, after those who forbid it. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    static void onDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && savesFrom(player, event.getSource())) {
+            event.setCanceled(true);
+            save(player);
+        }
+    }
+
+    private static void save(ServerPlayer player) {
         player.setHealth(GearStats.undyingHealth());
         player.clearFire();
         player.removeEffectsCuredBy(EffectCures.PROTECTED_BY_TOTEM);
