@@ -132,9 +132,6 @@ public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
                 pressButton(TeslaArrayMenu.BUTTON_SEED);
             }
             return true;
-        } else if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, TeslaArrayMenu.SEED_MODE_BUTTON)) {
-            pressButton(button == 1 ? TeslaArrayMenu.BUTTON_SEED_MODE_BACK : TeslaArrayMenu.BUTTON_SEED_MODE);
-            return true;
         }
         return false;
     }

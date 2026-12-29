@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -310,6 +311,43 @@ public final class BlockShifterTests {
                 .thenIdle(20)
                 .thenExecute(() -> helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1,
                         "the cobblestone a stone gives without the book"))
+                .thenSucceed();
+    }
+
+    /**
+     * The last tier of the Block Shifter consumes no enchanted books: with the tier before it a block
+     * wears the book by one, with the Ultimate Tier Upgrade no block does and it still breaks with it.
+     * Mutation: {@code keepsItsBook} is false.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void onTheLastTierABookIsNeverUsedUp(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    BlockShifterBlockEntity shifter = stand(helper, "break", 1, Blocks.STONE);
+                    shifter.tierSlot().setStackInSlot(0, new ItemStack(ModItems.NETHERITE_TIER_UPGRADE.get()));
+                    ItemStack book = book(helper, Enchantments.SILK_TOUCH, 1);
+                    book.set(ModDataComponents.BLOCKS_LEFT.get(), 2);
+                    ((IItemHandlerModifiable) shifter.bookHandler()).setStackInSlot(0, book);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    BlockShifterBlockEntity shifter = shifter(helper);
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter.bookHandler().getStackInSlot(0)), 1, "blocks left after one with a Netherite Tier Upgrade");
+                    shifter.tierSlot().setStackInSlot(0, new ItemStack(ModItems.ULTIMATE_TIER_UPGRADE.get()));
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 2, "stones broken with the book");
+                    helper.assertFalse(shifter(helper).bookHandler().getStackInSlot(0).isEmpty(), "a book is used up on the last tier");
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 3, "stones broken with the same book");
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 1, "blocks left on the last tier");
+                })
                 .thenSucceed();
     }
 
@@ -680,6 +718,52 @@ public final class BlockShifterTests {
             });
         }
         steps.thenSucceed();
+    }
+
+    /**
+     * The button goes through the modes one by one, and so do the arrows of the area through the places: what lies between the
+     * old setting and the new one is not worked. A setting that stays is, a second later.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aSettingOnlyPassedThroughBreaksNothing(GameTestHelper helper) {
+        AreaMachineMenu<?>[] window = new AreaMachineMenu<?>[1];
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        int back = AreaMachineMenu.BUTTON_MODE_BACK;
+        int up = AreaMachineMenu.areaButton(3, true, false);
+        // Longer than an operation with a kind it knows, and shorter than a setting has to stand.
+        int between = 15;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    window[0] = (AreaMachineMenu<?>) stand(helper, "place", 1, Blocks.STONE).createMenu(1, player.getInventory(), player);
+                    press(helper, window[0], player, back);
+                    helper.assertValueEqual(shifter(helper).modes().get(shifter(helper).mode()), "break", "the rig: the mode between");
+                })
+                .thenIdle(between)
+                .thenExecute(() -> press(helper, window[0], player, back))
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertTrue(helper.getBlockState(SPOT).is(Blocks.STONE), "it broke the stone in a mode the button only passed");
+                    WorldMachineRigs.setMode(shifter(helper), "break");
+                    shifter(helper).setArea(new WorkArea(1, 1, 1, -1, 2, 0));
+                })
+                .thenIdle(between)
+                .thenExecute(() -> press(helper, window[0], player, up))
+                .thenIdle(between)
+                .thenExecute(() -> press(helper, window[0], player, up))
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(shifter(helper).area(), new WorkArea(1, 1, 1, 1, 2, 0), "the rig: the area beyond the stone");
+                    helper.assertTrue(helper.getBlockState(SPOT).is(Blocks.STONE), "it broke the stone in a place the area only passed");
+                    press(helper, window[0], player, AreaMachineMenu.areaButton(3, false, false));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> helper.assertTrue(helper.getBlockState(SPOT).isAir(), "it does not break the stone in a setting that stays"))
+                .thenSucceed();
+    }
+
+    private static void press(GameTestHelper helper, AreaMachineMenu<?> window, ServerPlayer player, int button) {
+        helper.assertTrue(window.clickMenuButton(player, button), "the rig: the window takes no press of button " + button);
     }
 
     /** A mode or an area set anew ends the operation under way, and with it what it was learning. */

@@ -171,12 +171,12 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
         if (menu.formed() && (indexAt(mouseX, mouseY) >= 0 || Chrome.isOver(mouseX, mouseY, leftPos, topPos, DepotMenu.SCROLL))) {
-            first = Math.clamp(first - (int) Math.signum(scrollY), 0, lastFirst(cells()));
+            first = Math.clamp(first - (int) Math.signum(by), 0, lastFirst(cells()));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return super.scrolled(mouseX, mouseY, by);
     }
 
     /** While somebody types in the search every key is its own, the inventory key included; Escape still closes. */

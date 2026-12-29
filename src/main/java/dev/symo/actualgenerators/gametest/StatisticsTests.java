@@ -595,7 +595,7 @@ public final class StatisticsTests {
     }
 
     /** As an open window does every tick. */
-    private static <T extends BlockEntity & CountedBlock> Ledger look(T block) {
+    static <T extends BlockEntity & CountedBlock> Ledger look(T block) {
         if (block.getLevel() instanceof ServerLevel level) {
             return block.counting().watch(level, block);
         }
@@ -607,7 +607,7 @@ public final class StatisticsTests {
     }
 
     /** All that went by, the second that is running among it. */
-    private static long sumNow(Ledger ledger, Subject<?> subject) {
+    static long sumNow(Ledger ledger, Subject<?> subject) {
         Book<?> book = ledger.written(subject);
         return book == null ? 0 : book.total().known(ledger.now());
     }

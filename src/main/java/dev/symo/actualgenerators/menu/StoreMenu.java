@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.CarriedClock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
@@ -46,6 +47,16 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     /** What a cube of this size would hold: the second of the three lines before anything stands. */
     protected abstract Component wouldHold(int size);
 
+    /** What a store of the picked size would hold stands on the Rebuild button as well. */
+    @Override
+    public List<Component> rebuildHints() {
+        List<Component> hints = new ArrayList<>(super.rebuildHints());
+        if (rebuildWanted()) {
+            hints.add(wouldHold(previewSize(Extent.WIDTH)));
+        }
+        return hints;
+    }
+
     /** Blocks inside a cube this long. */
     protected static int inside(int size) {
         int inner = Math.max(0, size - 2);
@@ -64,6 +75,11 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     }
 
     // ------------------------------------------------------------------ once it does
+
+    /** How often more all of it holds because it stands together: whole up to a million, then with a letter. */
+    protected static String factor(double together) {
+        return together < 1_000_000 ? Numbers.multiplier(Math.round(together * 100) / 100.0) : Numbers.scaled(Math.round(together));
+    }
 
     /** Every line of a standing store's window. */
     public abstract List<PadWindowText.Line> storeLines();

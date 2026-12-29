@@ -15,6 +15,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateContents;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -182,6 +183,7 @@ public final class DamagedItemTests {
         filled.put(ModDataComponents.FILTER.get(), filter.get(ModDataComponents.FILTER.get()));
         filled.put(ModDataComponents.LAST_NETWORK.get(), UUID.randomUUID());
         filled.put(ModDataComponents.FLUIDS.get(), List.of(SimpleFluidContent.copyOf(new FluidStack(Fluids.WATER, 1_000))));
+        filled.put(ModDataComponents.FLUID_LAYERS.get(), List.of(new FluidLayer(new FluidStack(Fluids.WATER, 1), 1_000L)));
         filled.put(ModDataComponents.NEXT_SEED.get(), 1_000L);
         filled.put(ModDataComponents.CALIBRATIONS.get(), List.of(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "crushing/nothing")));
         filled.put(ModDataComponents.BLOCKS_LEFT.get(), 100);
@@ -192,6 +194,7 @@ public final class DamagedItemTests {
         filled.put(ModDataComponents.SERVO_SPRINT.get(), 30);
         filled.put(ModDataComponents.SPRING_HEIGHT.get(), 30);
         filled.put(ModDataComponents.SUIT_LOOK.get(), 1);
+        filled.put(ModDataComponents.FELLS_TREES.get(), false);
         filled.put(ModDataComponents.TUNING.get(), new Tuning(List.of(new Tuning.Kind(ResourceLocation.withDefaultNamespace("stone"), 40))));
         filled.put(ModDataComponents.PAD_AREA.get(), new PadArea(helper.getLevel().dimension(), helper.absolutePos(FLOOR),
                 Optional.of(helper.absolutePos(MACHINE))));

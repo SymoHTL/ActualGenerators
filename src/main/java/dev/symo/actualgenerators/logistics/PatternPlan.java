@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -26,6 +27,7 @@ import java.util.UUID;
 import java.util.function.BiFunction;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.function.ToIntBiFunction;
 
 /**
@@ -65,12 +67,16 @@ final class PatternPlan {
         SOME
     }
 
-    /** A route a part may take, and how much of it the receiver's Keep lets in. */
-    private record Way(Route route, int room) {
+    /** A route a part may take, how much of it the receiver's Keep lets in, and what its Filter says of the part, of an item. */
+    private record Way(Route route, int room, FilterRule rule) {
     }
 
     /** What goes of a part through one route: the whole of it, nearly always. An item's by its slots, a fluid's or a chemical's by its store's tanks. */
     private record Piece(Route route, int amount, @Nullable SlotPlan inSlots, int @Nullable [] slots, @Nullable TankPlan inTanks) {
+        /** Whether it lies where the other one does, the pad it came through aside. */
+        private boolean liesLike(Piece other) {
+            return amount == other.amount && inSlots == other.inSlots && inTanks == other.inTanks && Arrays.equals(slots, other.slots);
+        }
     }
 
     private final PatternParts parts;
@@ -78,6 +84,8 @@ final class PatternPlan {
     private final List<List<Way>> candidates = new ArrayList<>();
     private final List<List<Piece>> chosen = new ArrayList<>();
     private final Map<Route, Integer> uses = new IdentityHashMap<>();
+    /** By route, the first of those that are the same way for every part of the pattern. */
+    private final Map<Route, Route> alike = new IdentityHashMap<>();
     /** What is planned into a store, by every handler a route reached it through, for each kind of thing. */
     private final Map<Object, SlotPlan> slots = new IdentityHashMap<>();
     private final Map<Object, TankPlan> fluidTanks = new IdentityHashMap<>();
@@ -130,7 +138,8 @@ final class PatternPlan {
             for (Route route : routes) {
                 int room = route.lets(parts, part) ? roomFor(route, parts, part) : 0;
                 if (room > 0) {
-                    ways.add(new Way(route, room));
+                    ways.add(new Way(route, room, route.kind != TransferKind.ITEM ? FilterRule.PASS
+                            : LinkTransfer.at(route.receiver.targetItemsForAPattern(), route.receiving.itemRule(parts.item(part), PadAction.IN))));
                 }
             }
             if (ways.isEmpty()) {
@@ -172,6 +181,9 @@ final class PatternPlan {
         int part = order[index];
         int whole = parts.amountOf(part);
         boolean all = fit != Fit.SOME || parts.kindOf(part) == TransferKind.ITEM;
+        // Four pads on one machine are four ways to one and the same place, and what the others found with this part there, they find
+        // again: as long as the four are alike for them too.
+        List<Piece> layBefore = new ArrayList<>();
         // a route no other part took yet first: two parts on one face is the case that can still go wrong
         for (int pass = 0; pass < 2; pass++) {
             for (Way way : candidates.get(part)) {
@@ -184,7 +196,7 @@ final class PatternPlan {
                 if (put(part, way, whole, all) == 0) {
                     continue;
                 }
-                if (place(order, index + 1)) {
+                if (isNew(part, layBefore) && place(order, index + 1)) {
                     return true;
                 }
                 takeBack(part);
@@ -193,11 +205,55 @@ final class PatternPlan {
                 }
             }
         }
-        if (shareOut(part, whole) && place(order, index + 1)) {
+        if (shareOut(part, whole) && isNew(part, layBefore) && place(order, index + 1)) {
             return true;
         }
         takeBack(part);
         return false;
+    }
+
+    /** Whether a part lies where it has not lain before with all others as they are. */
+    private boolean isNew(int part, List<Piece> layBefore) {
+        List<Piece> lies = chosen.get(part);
+        if (lies.size() != 1) {
+            return true;
+        }
+        Piece piece = lies.getFirst();
+        return layBefore.stream().noneMatch(before -> piece.liesLike(before) && firstAlike(piece.route) == firstAlike(before.route))
+                && layBefore.add(piece);
+    }
+
+    private Route firstAlike(Route route) {
+        Route first = alike.get(route);
+        if (first == null) {
+            first = alike.values().stream().filter(other -> areAlike(route, other)).findFirst().orElse(route);
+            alike.put(route, first);
+        }
+        return first;
+    }
+
+    /**
+     * Whether two routes are the same way for every part. A part that is shared out goes through the routes no part took yet
+     * first, so which of two pads another part came through decides how much of it goes, where a Keep or named slots tell them apart.
+     */
+    private boolean areAlike(Route one, Route other) {
+        for (List<Way> ways : candidates) {
+            Way way = wayOf(ways, one);
+            Way too = wayOf(ways, other);
+            if (way == null ? too != null : too == null || way.room != too.room || !way.rule.equals(too.rule)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static @Nullable Way wayOf(List<Way> ways, Route route) {
+        for (Way way : ways) {
+            if (way.route == route) {
+                return way;
+            }
+        }
+        return null;
     }
 
     /** Shares a part no one route takes whole out over the routes it may go, in their order, those no part took yet first. */
@@ -232,7 +288,7 @@ final class PatternPlan {
     private int put(int part, Way way, int amount, boolean whole) {
         int asked = Math.min(amount, way.room);
         Piece piece = switch (way.route.kind) {
-            case ITEM -> inSlots(parts.item(part), way, amount, whole);
+            case ITEM -> inSlots(parts.item(part), part, way, amount, whole);
             case FLUID -> inATank(parts.fluid(part), part, way.route, asked, whole ? amount : 1);
             default -> inATank(parts.chemical(part).chemical(), part, way.route, asked, whole ? amount : 1);
         };
@@ -244,7 +300,7 @@ final class PatternPlan {
         return piece.amount;
     }
 
-    private @Nullable Piece inSlots(ItemStack item, Way way, int amount, boolean whole) {
+    private @Nullable Piece inSlots(ItemStack item, int part, Way way, int amount, boolean whole) {
         IItemHandler store = way.route.receiver.targetItemsForAPattern();
         if (store == null) {
             return null;
@@ -252,13 +308,23 @@ final class PatternPlan {
         SlotPlan here = slotsBehind(way.route.receiver, store);
         // Keep counts what stands in the block, so what another pad on it was promised comes off
         int asked = Math.min(amount, way.room - here.planned(item));
-        int[] took = asked <= 0 ? null : here.put(store, item, asked, whole, LinkTransfer.at(store, way.route.receiving.itemRule(item, PadAction.IN)));
+        int[] took = asked <= 0 ? null : store instanceof StoreDoor.Items door ? here.putInOneRoom(door, item, part, asked, whole, way.rule)
+                : here.put(store, item, asked, whole, way.rule);
         return took == null ? null : new Piece(way.route, Arrays.stream(took).sum(), here, took, null);
     }
 
     private @Nullable Piece inATank(FluidStack fluid, int part, Route route, int asked, int least) {
         IFluidHandler store = route.receiver.targetFluidsForAPattern();
         int fits = store == null ? 0 : Math.min(asked, store.fill(fluid.copyWithAmount(asked), IFluidHandler.FluidAction.SIMULATE));
+        if (fits >= least && store instanceof StoreDoor.Fluids door) {
+            TankPlan here = tanksBehind(route.receiver, store);
+            int beside = here.parts.contains(part) ? 0 : here.room.put(door::trial, fluid, part, fits, least);
+            if (beside == 0) {
+                return null;
+            }
+            here.parts.add(part);
+            return new Piece(route, beside, null, null, here);
+        }
         return fits < least ? null : inATankOfItsOwn(tanksBehind(route.receiver, store), part, route, fits,
                 each -> tanksThatTake(route.receiver, store, parts.fluid(each)));
     }
@@ -315,9 +381,10 @@ final class PatternPlan {
         for (Piece piece : chosen.get(part)) {
             uses.merge(piece.route, -1, Integer::sum);
             if (piece.inSlots != null) {
-                piece.inSlots.take(piece.slots);
+                piece.inSlots.take(piece.slots, part);
             } else {
                 piece.inTanks.parts.remove(Integer.valueOf(part));
+                piece.inTanks.room.take(part);
             }
         }
         chosen.get(part).clear();
@@ -348,8 +415,7 @@ final class PatternPlan {
     private static <P extends StorePlan> P behind(Map<Object, P> plans, Object handler, PadFace receiver, int places,
                                                   ToIntBiFunction<Level, BlockPos> ofTheWholeBlock, Predicate<Object> isOne,
                                                   BiFunction<BlockPos, Integer, P> made) {
-        Object key = handler instanceof WholeSystem whole ? whole.system().identity()
-                : handler instanceof ChemicalStore tanks ? tanks.handler() : handler;
+        Object key = OneStore.nameOf(handler);
         P plan = plans.get(key);
         if (plan == null) {
             BlockPos store = WholePush.storeBehind(receiver);
@@ -487,6 +553,44 @@ final class PatternPlan {
     }
 
     /**
+     * What is planned into a store whose things share one room ({@link StoreDoor}). It is asked for all of them
+     * together, in the order the parts go in, so that no two are promised the same room.
+     */
+    private static final class OneRoom<T> {
+        private record Promise<T>(int part, T thing, int amount) {
+        }
+
+        private final List<Promise<T>> promised = new ArrayList<>();
+
+        /** @return how much of a part goes in beside the others; nought, with nothing planned, for less than {@code least} */
+        private int put(Supplier<StoreDoor.@Nullable Trial<T>> asIs, T thing, int part, int amount, int least) {
+            StoreDoor.Trial<T> trial = asIs.get();
+            if (trial == null) {
+                return 0;
+            }
+            int at = 0;
+            while (at < promised.size() && promised.get(at).part <= part) {
+                trial.put(promised.get(at).thing, promised.get(at++).amount);
+            }
+            int fits = trial.put(thing, amount);
+            for (Promise<T> later : promised.subList(at, promised.size())) {
+                if (trial.put(later.thing, later.amount) < later.amount) {
+                    return 0;
+                }
+            }
+            if (fits < Math.max(1, least)) {
+                return 0;
+            }
+            promised.add(at, new Promise<>(part, thing, fits));
+            return fits;
+        }
+
+        private void take(int part) {
+            promised.removeIf(promise -> promise.part == part);
+        }
+    }
+
+    /**
      * What is planned into one store's slots. A simulated insert sees only what
      * the block holds, so a slot planned for one item is closed to every other, and a slot planned
      * for the same item is asked with what is planned added: the block says how much of the lot
@@ -496,6 +600,7 @@ final class PatternPlan {
         private final BlockPos store;
         private final ItemStack[] item;
         private final int[] count;
+        private final OneRoom<ItemStack> room = new OneRoom<>();
 
         private SlotPlan(BlockPos store, int slots) {
             this.store = store;
@@ -519,7 +624,23 @@ final class PatternPlan {
             for (int slot = 0; slot < item.length; slot++) {
                 found += item[slot] != null && ItemStack.isSameItemSameComponents(item[slot], stack) ? count[slot] : 0;
             }
+            for (OneRoom.Promise<ItemStack> promise : room.promised) {
+                found += ItemStack.isSameItemSameComponents(promise.thing, stack) ? promise.amount : 0;
+            }
             return found;
+        }
+
+        /** The same as {@link #put} for a store of ours: any number of things may go by the one slot it has for all that is new. */
+        private int @Nullable [] putInOneRoom(StoreDoor.Items door, ItemStack stack, int part, int amount, boolean whole, FilterRule rule) {
+            for (int slot = 0; slot < Math.min(item.length, door.getSlots()); slot++) {
+                if (rule.slot(slot) && door.insertItem(slot, stack.copyWithCount(1), true).isEmpty()) {
+                    int fits = room.put(door::trial, stack, part, amount, whole ? amount : 1);
+                    int[] took = new int[item.length];
+                    took[slot] = fits;
+                    return fits == 0 ? null : took;
+                }
+            }
+            return null;
         }
 
         /**
@@ -561,7 +682,8 @@ final class PatternPlan {
             return took;
         }
 
-        private void take(int[] took) {
+        private void take(int[] took, int part) {
+            room.take(part);
             for (int slot = 0; slot < took.length; slot++) {
                 count[slot] -= took[slot];
                 if (count[slot] <= 0) {
@@ -573,9 +695,9 @@ final class PatternPlan {
     }
 
     /** What is planned into one store's tanks, by the number of the part. */
-    record TankPlan(BlockPos store, int places, List<Integer> parts) implements StorePlan {
+    record TankPlan(BlockPos store, int places, List<Integer> parts, OneRoom<FluidStack> room) implements StorePlan {
         private TankPlan(BlockPos store, int places) {
-            this(store, places, new ArrayList<>());
+            this(store, places, new ArrayList<>(), new OneRoom<>());
         }
     }
 

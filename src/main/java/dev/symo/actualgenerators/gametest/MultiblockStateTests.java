@@ -466,7 +466,9 @@ public final class MultiblockStateTests {
                         out += got.is(Items.GOLD_INGOT) ? got.getCount() : 0;
                     }
                     boolean loaded = chunk.isNextThere();
+                    int standing = stock.standing();
                     chunk.hold(HeldChunks.TICKED);
+                    helper.assertValueEqual(standing, 2, "Crates that make it as dense as it is while the gold's is away");
                     helper.assertValueEqual(gold, 0, "gold that goes into a Crate whose chunk is only in memory");
                     helper.assertValueEqual(out, 0, "gold that comes out of it");
                     helper.assertValueEqual(iron, 5, "iron that goes into the Crate whose chunk is there");

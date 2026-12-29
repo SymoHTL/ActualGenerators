@@ -364,11 +364,6 @@ public class FluxVaultMenu extends StoreMenu<FluxVaultBlockEntity> implements Wi
         return lines;
     }
 
-    /** Whole up to a million, then with a letter: the largest vault a config allows has a factor of fourteen digits. */
-    private static String factor(double together) {
-        return together < 1_000_000 ? Numbers.multiplier(Math.round(together * 100) / 100.0) : Numbers.scaled(Math.round(together));
-    }
-
     /** How long what passes takes to fill the vault, or to empty it; nothing while nothing passes. */
     private @Nullable Component time() {
         long flow = flow();

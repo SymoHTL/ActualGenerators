@@ -27,6 +27,7 @@ import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -49,22 +50,28 @@ import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
  * The showroom's chunk miner, started and stopped with a lever: one chunk from the grass to the bedrock, dug by Block
  * Shifters with an Ultimate Tier Upgrade, every upgrade they take and a Fortune III book each.
  *
- * <p><b>One Shifter for four layers.</b> A book is good for 1,024 blocks, and four layers of a chunk are 1,024 blocks: so every
- * block of the chunk is broken with Fortune, and the pit needs no supply of books. No tier reaches from the ground to the bedrock either, so the machines stand in a shaft beside the hole, each
- * at the layers it digs, the front in the hole's wall.
+ * <p><b>Four of them side by side, a quarter of the chunk each,</b> so the hole's ground goes down as one. They dig a floor of up to
+ * 32 layers without a stop. No tier reaches from the ground to the bedrock, so four more wait for them at every floor: the machines
+ * stand in a shaft beside the hole, at the layers they dig, the front in the hole's wall. On the last tier a book is not used up.
  *
- * <p><b>Four of them at once, floor after floor.</b> The lever starts the four at the top, the first floor. In the
- * corner every floor digs last stands a block of concrete, a colour a floor. One pad at the Depot reads the lever and the
- * Depot's stock: when a floor's colour has arrived, it gives the signal to the next floor, as long as the lever is on.
+ * <p><b>At one even speed.</b> It was four slices of four layers and eight floors, and at each the pit stood still
+ * for two seconds, went on at a crawl while four new machines learned every kind of block, and was fast for the last
+ * seconds only, when their Overclock Upgrades were warm. Now they know what is in the chunk, as from a Config Card,
+ * and a floor begins while the one above it digs its last layers: a little before their end stands a block of
+ * concrete, a colour a floor. One pad at the Depot reads the lever and the Depot's stock: when a floor's colour has
+ * arrived, it gives the signal to the next floor, as long as the lever is on.
  *
  * <p>A Block Shifter leaves fluids alone, so a Pump for every 32 layers drains them, on the same lever. The wall round
  * the hole is the world's own rock; where a cave or a lake opens into it stands glass.
@@ -86,10 +93,16 @@ public final class ShowroomMiner extends BenchStations.Station {
 
     /** A chunk's edge. */
     static final int EDGE = 16;
-    /** Layers one Shifter digs, as many as a book is good for, and how many Shifters are a floor. */
-    static final int LAYERS_EACH = 4;
+    /** The most layers a floor has, one less than the last tier's edge, and how many Shifters dig it: each has a quarter of every layer. */
+    private static final int LAYERS_A_FLOOR = 32;
     static final int SHIFTERS_A_FLOOR = 4;
-    private static final int LAYERS_A_PUMP = 32;
+    private static final int QUARTER = EDGE / 2;
+    /** Blocks between a machine of a floor and the next one down the shaft. */
+    private static final int SHIFTERS_APART = 8;
+    /** What a Shifter still has to dig when the colour goes: as much as it takes away while that is on its way and the next floor starts. */
+    private static final int BLOCKS_AHEAD = 250;
+    /** How a Config Card says that a Shifter knows a kind of block. */
+    private static final String KNOWS = "kind=";
     /** The world's lowest layers hold bedrock, five of them. */
     static final int BEDROCK = 5;
     /** Neither black nor yellow, which the rim has. A chunk has no concrete of its own. */
@@ -136,8 +149,8 @@ public final class ShowroomMiner extends BenchStations.Station {
     /** Nobody is told: the rock beside a wall that is laid stands as it stood, and no lake begins to run. */
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
-    /** One machine in the hole's wall, and the layers it works, both ends in. */
-    record Digger(BlockPos at, int top, int bottom) {
+    /** One machine in the hole's wall, the layers it works, both ends in, and the columns: from which corner on and how wide. */
+    record Digger(BlockPos at, int top, int bottom, int x, int z, int wide) {
     }
 
     private final ShowroomStations.Watch watch = new ShowroomStations.Watch();
@@ -238,7 +251,7 @@ public final class ShowroomMiner extends BenchStations.Station {
         return Math.ceilDiv(shifters.size(), SHIFTERS_A_FLOOR);
     }
 
-    /** What stands in the corner a floor digs last, or null under the last one. */
+    /** The colour a floor digs shortly before its end, or null under the last one. */
     @Nullable Item colourOf(int floor) {
         return floor < floors() - 1 ? COLOURS.get(floor).asItem() : null;
     }
@@ -254,15 +267,20 @@ public final class ShowroomMiner extends BenchStations.Station {
         ServerLevel level = helper.getLevel();
         watch.start(level.getGameTime());
         layers = helper.absolutePos(new BlockPos(0, 1, 0)).getY() - (level.getMinBuildHeight() + BEDROCK) + 1;
-        if (layers < LAYERS_EACH) {
+        if (layers < 2 * SHIFTERS_A_FLOOR) {
             throw new GameTestAssertException("there are " + layers + " layers between the grass and the bedrock, too few for a chunk miner");
         }
-        for (int top = 1; top >= lowest(); top -= LAYERS_EACH) {
-            shifters.add(new Digger(new BlockPos(EAST_WALL, Math.max(top - 1, lowest()), SHIFTER_ROW), top, Math.max(top - LAYERS_EACH + 1, lowest())));
-        }
-        // Never beside a Shifter at its own height: a block with a signal on it hands that on to the one beside it.
-        for (int top = 1; top >= lowest(); top -= LAYERS_A_PUMP) {
-            pumps.add(new Digger(new BlockPos(EAST_WALL, Math.max(top - 2, lowest()), PUMP_ROW), top, Math.max(top - LAYERS_A_PUMP + 1, lowest())));
+        int most = Math.ceilDiv(layers, LAYERS_A_FLOOR);
+        for (int floor = 0; floor < most; floor++) {
+            int top = 1 - floor * layers / most;
+            int bottom = 2 - (floor + 1) * layers / most;
+            int apart = Math.min(SHIFTERS_APART, (top - bottom + 1) / SHIFTERS_A_FLOOR);
+            for (int quarter = 0; quarter < SHIFTERS_A_FLOOR; quarter++) {
+                shifters.add(new Digger(new BlockPos(EAST_WALL, top - 1 - quarter * apart, SHIFTER_ROW), top, bottom,
+                        HOLE_X + quarter % 2 * QUARTER, HOLE_Z + quarter / 2 * QUARTER, QUARTER));
+            }
+            // Never beside a Shifter at its own height: a block with a signal on it hands that on to the one beside it.
+            pumps.add(new Digger(new BlockPos(EAST_WALL, top - 2, PUMP_ROW), top, bottom, HOLE_X, HOLE_Z, EDGE));
         }
         if (floors() - 1 > COLOURS.size() || LEVER_CHANNEL + floors() > PadFace.CHANNELS) {
             throw new GameTestAssertException(layers + " layers are " + floors() + " floors, more than a network has channels for");
@@ -282,18 +300,49 @@ public final class ShowroomMiner extends BenchStations.Station {
         ground(helper);
         wall(helper);
         shaft(helper);
-        shifters.forEach(digger -> shifter(helper, digger));
-        pumps.forEach(digger -> pump(helper, digger));
         for (int floor = 0; floor < floors() - 1; floor++) {
-            int last = shifters.get(floor * SHIFTERS_A_FLOOR + SHIFTERS_A_FLOOR - 1).bottom();
-            quietly(helper, new BlockPos(EAST_WALL - 1, last, SOUTH_WALL - 1), COLOURS.get(floor).defaultBlockState());
+            quietly(helper, colourAt(helper, floor), COLOURS.get(floor).defaultBlockState());
         }
+        List<String> kinds = kinds(helper);
+        shifters.forEach(digger -> shifter(helper, digger, kinds));
+        pumps.forEach(digger -> pump(helper, digger));
         stores(helper);
         lever(helper);
         rim(helper);
         signs(helper);
         pads.forEach((pad, label) -> manager.relabel(pad, label, true, null));
         manager.wake(network);
+    }
+
+    /** Where a floor's colour goes: a little before the end of what the second of its four has to dig that is through. Where caves are, one has less than another. */
+    private BlockPos colourAt(GameTestHelper helper, int floor) {
+        List<List<BlockPos>> toDig = new ArrayList<>();
+        for (Digger digger : shifters.subList(floor * SHIFTERS_A_FLOOR, (floor + 1) * SHIFTERS_A_FLOOR)) {
+            List<BlockPos> its = new ArrayList<>();
+            for (int y = digger.top(); y >= digger.bottom(); y--) {
+                for (int z = digger.z(); z < digger.z() + digger.wide(); z++) {
+                    for (int x = digger.x(); x < digger.x() + digger.wide(); x++) {
+                        BlockPos at = new BlockPos(x, y, z);
+                        if (BlockShifterBlockEntity.mayBreak(helper.getBlockState(at))) {
+                            its.add(at);
+                        }
+                    }
+                }
+            }
+            toDig.add(its);
+        }
+        toDig.sort(Comparator.comparingInt(List::size));
+        List<BlockPos> second = toDig.get(1);
+        return second.isEmpty() ? new BlockPos(HOLE_X, shifters.get(floor * SHIFTERS_A_FLOOR).bottom(), HOLE_Z) : second.get(Math.max(0, second.size() - BLOCKS_AHEAD));
+    }
+
+    /** Every kind of block in the hole, as a Config Card carries them from a Shifter that has dug there. */
+    private List<String> kinds(GameTestHelper helper) {
+        Set<Block> kinds = new LinkedHashSet<>();
+        for (BlockPos at : BlockPos.betweenClosed(holeFrom(), holeTo())) {
+            kinds.add(helper.getBlockState(at).getBlock());
+        }
+        return kinds.stream().map(kind -> KNOWS + BuiltInRegistries.BLOCK.getKey(kind)).toList();
     }
 
     private static void quietly(GameTestHelper helper, BlockPos at, BlockState state) {
@@ -385,23 +434,25 @@ public final class ShowroomMiner extends BenchStations.Station {
         machine.setRedstoneMode(RedstoneMode.WITH_SIGNAL);
     }
 
-    /** The layers it works, over the whole chunk, as six numbers of its window. */
+    /** Its layers and columns, as six numbers of its window. */
     private static WorkArea area(Digger digger) {
         int tall = digger.top() - digger.bottom() + 1;
-        return new WorkArea(EDGE, tall, EDGE, offset(digger.at().getX(), HOLE_X, EDGE), offset(digger.at().getY(), digger.bottom(), tall),
-                offset(digger.at().getZ(), HOLE_Z, EDGE));
+        int wide = digger.wide();
+        return new WorkArea(wide, tall, wide, offset(digger.at().getX(), digger.x(), wide), offset(digger.at().getY(), digger.bottom(), tall),
+                offset(digger.at().getZ(), digger.z(), wide));
     }
 
     private static int offset(int machine, int first, int size) {
         return first - machine + (size - 1) / 2;
     }
 
-    private void shifter(GameTestHelper helper, Digger digger) {
+    private void shifter(GameTestHelper helper, Digger digger, List<String> kinds) {
         helper.setBlock(digger.at(), ModBlocks.BLOCK_SHIFTER.get().defaultBlockState().setValue(MachineBlock.FACING, Direction.WEST));
         BlockShifterBlockEntity shifter = shifter(digger);
         fit(helper, digger.at(), shifter);
         ((IItemHandlerModifiable) shifter.bookHandler()).setStackInSlot(0, EnergyBalanceTests.book(helper, Enchantments.FORTUNE, 3));
         shifter.setArea(area(digger));
+        shifter.applyLearned(kinds);
         shifter.sideConfig().set(TransferKind.ITEM, RelativeSide.BACK, IoMode.OUTPUT);
         shifter.invalidateCapabilitiesOnSideChange();
         int floor = floorOf(shifters.indexOf(digger));

@@ -27,12 +27,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One tank for up to eight fluids, 256 buckets for every block inside. They lie in layers behind
+ * One tank for up to eight fluids, 256 buckets for every block inside, and the more of those the
+ * denser: every 50 double it ({@link #together}). They lie in layers behind
  * the glass, the heaviest lowest, and every door reaches every one of them ({@link LayeredTank}).
  *
  * <p>The fluids are the controller's: they stay in it when a wall falls, and leave on its item.
@@ -83,13 +83,19 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     }
 
     /** Millibuckets, all fluids together; nothing while no walls stand round them. */
-    public int tankCapacity() {
+    public long tankCapacity() {
         return isFormed() ? capacityOf(interiorVolume()) : 0;
     }
 
-    public static int capacityOf(int blocksInside) {
-        long buckets = (long) blocksInside * ServerConfig.valueOr(ServerConfig.TANK_BUCKETS_PER_BLOCK, 256);
-        return (int) Math.min(Integer.MAX_VALUE, buckets * MB_PER_BUCKET);
+    /** Millibuckets a tank with this many blocks inside holds: whole buckets, up to what a long counts. */
+    public static long capacityOf(int blocksInside) {
+        double alone = (double) blocksInside * ServerConfig.valueOr(ServerConfig.TANK_BUCKETS_PER_BLOCK, 256);
+        return dense(alone, together(blocksInside), Long.MAX_VALUE / MB_PER_BUCKET) * MB_PER_BUCKET;
+    }
+
+    /** How often what the blocks are worth on their own the tank holds. */
+    public static double together(int blocksInside) {
+        return together(blocksInside, ServerConfig.valueOr(ServerConfig.TANK_BLOCKS_PER_DOUBLING, 50));
     }
 
     /** So much of a fluid went in, or with less than nought out. */
@@ -181,7 +187,7 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     }
 
     @Override
-    public IFluidHandler doorFluids() {
+    public LayeredTank doorFluids() {
         return tank;
     }
 
@@ -201,16 +207,15 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (!tank.fluids().isEmpty()) {
-            components.set(ModDataComponents.FLUIDS.get(), tank.fluids().stream().map(SimpleFluidContent::copyOf).toList());
+        if (!tank.layers().isEmpty()) {
+            components.set(ModDataComponents.FLUID_LAYERS.get(), List.copyOf(tank.layers()));
         }
     }
 
     @Override
     protected void applyImplicitComponents(DataComponentInput input) {
         super.applyImplicitComponents(input);
-        List<FluidStack> held = input.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of()).stream()
-                .map(SimpleFluidContent::copy).toList();
+        List<FluidLayer> held = FluidLayer.onItem(input.get(ModDataComponents.FLUID_LAYERS.get()), input.get(ModDataComponents.FLUIDS.get()));
         if (!held.isEmpty()) {
             tank.set(held);
         }

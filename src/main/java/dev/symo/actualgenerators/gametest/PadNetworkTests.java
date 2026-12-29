@@ -340,6 +340,73 @@ public final class PadNetworkTests {
                                             @Nullable UUID remembered) {
         return new NetworkPickerMenu(1, player.getInventory(), helper.absolutePos(SOURCE_PAD), Direction.NORTH,
                 new NetworkPickerMenu.Snapshot(List.copyOf(choices), Optional.empty(), false, List.of(),
-                        Optional.ofNullable(remembered), false));
+                        Optional.ofNullable(remembered), NetworkPickerMenu.Opening.HARMLESS));
+    }
+
+    /**
+     * Closing a network, or claiming one that is nobody's, takes everybody else's pads off it, and opening it again brings none
+     * back. So the first press only asks and the wheel leaves the button alone while there are any, and nobody is asked for
+     * nothing. A window that has not heard of a pad yet is told, and closes nothing with that press.
+     */
+    @GameTest(template = PLATFORM)
+    public static void closingANetworkAsksWhileSomebodyElsesPadIsOnIt(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer owner = testPlayer(helper, "ag-owner");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        UUID network = network(helper, owner);
+        manager.join(face(helper, SOURCE_PAD), network, owner);
+        helper.assertTrue(manager.share(network, owner, Sharing.PUBLIC), "the rig: the network is open");
+        manager.join(face(helper, NEAR_PAD), network, guest);
+
+        NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);
+        for (int button : new int[] {NetworkPickerMenu.BUTTON_SHARED, NetworkPickerMenu.BUTTON_SHARED_BACK}) {
+            helper.assertTrue(picker.asksTwice(button), "closing a network with a guest's pad on it asks first, button " + button);
+        }
+        helper.assertTrue(picker.turns().getFirst().asks(), "and the wheel leaves the button alone then");
+        helper.assertTrue(picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_SHARED), "the second press is one the server takes");
+        helper.assertTrue(manager.sharing(network) == Sharing.PRIVATE && !face(helper, NEAR_PAD).isLinked(), "it closes, and the guest's pad is off");
+        helper.assertTrue(face(helper, SOURCE_PAD).isLinked(), "the owner's stays");
+
+        helper.assertTrue(!picker.asksTwice(NetworkPickerMenu.BUTTON_SHARED) && !picker.turns().getFirst().asks(),
+                "opening a network asks nothing");
+        while (manager.sharing(network) != Sharing.PUBLIC) {
+            helper.assertTrue(picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_SHARED), "the network opens step by step");
+        }
+        helper.assertTrue(!picker.asksTwice(NetworkPickerMenu.BUTTON_SHARED), "with the owner's own pad alone on it, closing it asks nothing either");
+        // The guest is back while the window is open.
+        manager.join(face(helper, NEAR_PAD), network, guest);
+        picker.clickMenuButton(owner, NetworkPickerMenu.BUTTON_SHARED);
+        helper.assertTrue(face(helper, NEAR_PAD).isLinked() && manager.sharing(network) == Sharing.PUBLIC,
+                "a press of a window that has not heard of the guest's pad closed the network");
+        helper.assertTrue(picker.asksTwice(NetworkPickerMenu.BUTTON_SHARED), "and it has heard of it now");
+
+        // Nothing is loaded in a book that belongs to no world: whose the pads are it cannot say.
+        manager.leave(face(helper, NEAR_PAD));
+        helper.assertTrue(!manager.sharingTakesOff(network, Sharing.PRIVATE), "the guest's pad is off, and closing takes nothing");
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        helper.assertTrue(LinkNetworkManager.load(manager.save(new CompoundTag(), registries), registries).sharingTakesOff(network, Sharing.PRIVATE),
+                "a pad in a chunk that is away counts as somebody else's");
+        helper.succeed();
+    }
+
+    /** The same of a network from before networks had owners: whoever claims it closes it. */
+    @GameTest(template = PLATFORM)
+    public static void claimingANetworkAsksWhileSomebodyElsesPadIsOnIt(GameTestHelper helper) {
+        LinkNetworkManager manager = manager(helper);
+        ServerPlayer claimer = testPlayer(helper, "ag-claimer");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        barrel(helper, SOURCE);
+        barrel(helper, NEAR);
+        UUID network = manager.create("Old " + UUID.randomUUID(), helper.getLevel().dimension());
+        manager.join(face(helper, SOURCE_PAD), network, claimer);
+        helper.assertTrue(!open(helper, claimer, SOURCE_PAD).asksTwice(NetworkPickerMenu.BUTTON_CLAIM), "with their own pad alone on it a claim asks nothing");
+        manager.join(face(helper, NEAR_PAD), network, guest);
+        NetworkPickerMenu picker = open(helper, claimer, SOURCE_PAD);
+        helper.assertTrue(picker.asksTwice(NetworkPickerMenu.BUTTON_CLAIM), "a claim with a guest's pad on the network asks first");
+        helper.assertTrue(picker.clickMenuButton(claimer, NetworkPickerMenu.BUTTON_CLAIM), "the second press is one the server takes");
+        helper.assertTrue(manager.isOwner(network, claimer) && !face(helper, NEAR_PAD).isLinked(), "it is theirs, and the guest's pad is off");
+        helper.succeed();
     }
 }

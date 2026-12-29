@@ -223,10 +223,8 @@ public final class ShowroomStores extends BenchStations.Station {
             ItemStack ready = ((Gear) tool.getItem()).takesCrystal() ? GearRigs.fitted(tool, GearRigs.full(GearRigs.LITHIUM)) : tool;
             ShowroomStations.stock(chest, place, place + 1, () -> ready);
         }
-        List<GearModule> modules = GearModule.toHave();
-        for (int place = 0; place < modules.size(); place++) {
-            GearModule module = modules.get(place);
-            ShowroomStations.stock(chest, 9 + place, 10 + place, () -> GearRigs.module(module));
+        for (GearModule module : GearModule.values()) {
+            ShowroomStations.stock(chest, 9 + module.ordinal(), 10 + module.ordinal(), () -> GearRigs.module(module));
         }
         for (int grade = 0; grade < ModItems.fluxCrystals().size(); grade++) {
             ItemStack crystal = GearRigs.full(grade);
@@ -261,7 +259,7 @@ public final class ShowroomStores extends BenchStations.Station {
         StratumTankBlockEntity tank = tankRig(helper).tank();
         watch.stands("Stratum Tank", tank, now);
         watch.lit("Stratum Tank", helper, lamp(tankRig(helper)), now);
-        watch.see("lava, Thermal Brine and water in the Stratum Tank, from the bottom up", tank.tank().fluids().stream().map(FluidStack::getFluid)
+        watch.see("lava, Thermal Brine and water in the Stratum Tank, from the bottom up", tank.tank().layers().stream().map(layer -> layer.fluid().getFluid())
                 .toList().equals(List.of(Fluids.LAVA, ModFluids.THERMAL_BRINE.source().get(), Fluids.WATER)), now);
         watch.see("a full cauldron at the Stratum Tank", helper.getBlockState(TANK.offset(SIZE, 0, SIZE / 2)).is(Blocks.WATER_CAULDRON), now);
 

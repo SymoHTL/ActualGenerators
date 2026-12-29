@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
 import dev.symo.actualgenerators.machine.MachineConfigSnapshot;
 import dev.symo.actualgenerators.storage.CrateContents;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponentType;
@@ -90,6 +91,16 @@ public final class ModDataComponents {
                     .networkSynchronized(SimpleFluidContent.STREAM_CODEC.apply(ByteBufCodecs.list())));
 
     /**
+     * The fluids of a Stratum Tank on its item, each counted in a long: {@link #FLUIDS} counts in an int, and a
+     * large tank holds more. An item from before (2026-12-29) carries those instead, and is read as it was
+     * ({@link FluidLayer#onItem}).
+     */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<List<FluidLayer>>> FLUID_LAYERS =
+            DATA_COMPONENTS.registerComponentType("fluid_layers", builder -> builder
+                    .persistent(FluidLayer.CODEC.listOf())
+                    .networkSynchronized(FluidLayer.STREAM_CODEC.apply(ByteBufCodecs.list())));
+
+    /**
      * The game time a Tesla Array may seed again, on its controller's item while the cooldown
      * runs: broken and placed back, the array seeds no sooner (a rebuild after every storm had
      * kept it in one). Gate {@code TeslaArrayTests.aControllerBrokenAndPlacedBackSeedsNoSooner}.
@@ -135,6 +146,12 @@ public final class ModDataComponents {
             DATA_COMPONENTS.registerComponentType("gear_setting", builder -> builder
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
+
+    /** Whether an Arc Cutter takes the whole tree or the one log ({@code ArcCutterItem.Cut}); the whole tree with nothing set. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> FELLS_TREES =
+            DATA_COMPONENTS.registerComponentType("fells_trees", builder -> builder
+                    .persistent(Codec.BOOL)
+                    .networkSynchronized(ByteBufCodecs.BOOL));
 
     /** How much of its speed the Servo in a pair of Arc Leggings uses for a walk, in per cent; all of it with nothing set. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SERVO_LEVEL =

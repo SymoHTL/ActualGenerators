@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.compat.refinedstorage.RefinedStorageCompat;
 import dev.symo.actualgenerators.config.ClientConfig;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.registry.ModArmorMaterials;
+import dev.symo.actualgenerators.registry.ModAttachments;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModCreativeTabs;
@@ -52,6 +53,7 @@ public class ActualGenerators {
         ModItems.register(modEventBus);
         ModBlockEntities.register(modEventBus);
         ModDataComponents.register(modEventBus);
+        ModAttachments.register(modEventBus);
         ModMenus.register(modEventBus);
         ModRecipes.register(modEventBus);
         ModCreativeTabs.register(modEventBus);

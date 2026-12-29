@@ -37,34 +37,36 @@ guide is in English.
   the one before and four times its size and rate) and the **Flux Coupler**.
 - Four machines that work in a box of the world, its size and offset set for each axis and drawn
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
-  Silk Touch or Fortune book), the **Pump** (draws from a pool that never runs dry and leaves it, or
+  Silk Touch or Fortune book, which an Ultimate Tier Upgrade never uses up), the **Pump** (draws from a pool that never runs dry and leaves it, or
   drains one and fills the hole), the **Harvester** (cuts what is ripe and sows it again in the same
   tick, fells whole trees, mangroves with their roots too, and plants again what stood there) and the **Arc Pylon** (arcs that jump from mob to mob,
   drops into its slots, experience into its tank as Liquid Experience; its button says hostile mobs, all
   mobs, everything or players only). A tier makes their area
   larger, up to 33 blocks an edge; the upgrades make them faster, and the config limits how many blocks they work in a tick.
 - Three stores, multiblocks of three to nine blocks a side that need no power: the **Flux Vault** (FE in **Flux
-  Racks**, four Flux Crystals of any metal to a rack, the whole vault twice as large with every 200 crystals), the
-  **Stratum Tank** (up to eight fluids in layers behind its glass) and the **Depot** (items in **Crates**, an ingot,
-  its block and its nuggets counted as one). Hatches in the floor and the crown, walls of **Flux Glass** or
+  Racks**, four Flux Crystals of any metal to a rack), the **Stratum Tank** (up to eight fluids in layers behind its
+  glass) and the **Depot** (items in **Crates**, an ingot, its block and its nuggets counted as one). What they hold
+  doubles with every 200 crystals, 50 blocks of room or 50 Crates inside: up to 816 TFE, 10.2 million buckets and
+  2.6 billion items. Hatches in the floor and the crown, walls of **Flux Glass** or
   casing. A Crate on its own is a drawer. The vault's window puts crystals in and takes them out by the stack, and all
   you carry with one key.
 - Tools and armor run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
-  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
-  alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
-  modules. Helmet: Night Vision, Water Breathing, **Saturation** (eats food from your inventory) and **Purification** (removes harmful effects).
-  Chestplate: Flight, **Absorption** (four extra hearts that regenerate) and **Reach**. Leggings: Swiftness (separate speeds for walking and
+  the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, or single logs by a switch, and
+  leaves a house beside them alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
+  modules. Helmet: Night Vision, Water Breathing, **Saturation** (eats food from your inventory) and **Purification** (keeps harmful effects off).
+  Chestplate: Flight, **Undying** (a hit that would kill you leaves you standing, once a minute) and **Reach** (blocks and mobs). Leggings: Swiftness (separate speeds for walking and
   sprinting, with or without FOV effects), **Fins** (nothing slows down your movement, swimming or mining) and **Fire Resistance**. Boots:
   Feather Falling, **Jump Boost** (up to four blocks) and **Silencer** (no vibrations from your steps). Everything they do costs a share of what the crystal
-  holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
+  holds, so a full charge does as much with every crystal. From Lithium on drill and cutter are faster than netherite with Efficiency V.
+  The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the color of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armor trims do not show on it.
-- Eight modules for the tools, one slot for each step of the crystal, four at most in the Arc Cutter: **Haste** (faster), **Magnet** (drops come to
+- Nine modules for the tools, one slot for each step of the crystal, four at most in the Arc Cutter: **Haste** (faster), **Magnet** (drops come to
   you), **Area** (5x5, longer veins, more targets), **Smelting** (smelts what the drill mines), **Replanting** (replants felled trees),
-  **Focus** (one target, twice the damage), **Stun** and **Uplink** (wirelessly charges the tool in your hand from your networks' Energy
+  **Live Edge** (three more targets, more damage), **Focus** (one target, twice the damage), **Stun** and **Uplink** (wirelessly charges the tool in your hand from your networks' Energy
   Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.
@@ -72,10 +74,13 @@ guide is in English.
 - The **Wrench** turns a machine and, used while sneaking, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.
-- One chassis for every machine: input and output per side, redstone modes, the Config Card
+- One chassis for every machine: input and output per side (or None, which leaves the side to pipes
+  and other machines), redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
+- The mouse wheel turns every button that goes through its settings, in every window, and puts a switch on (up) or off (down).
+  A machine that works in the world goes by a new setting after a second, so nothing breaks by one you only pass.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
   the Electric Blast Furnace and both plants on the third, the Growth
@@ -88,8 +93,8 @@ guide is in English.
   unlinks. Subtitles in both languages, and a volume for the machines in the client config.
 - The Particle Collider shows the speed of its particle and the speed it is let in at, as a share of
   the speed of light, where other machines have a progress bar; Jade shows the same. You hear and see the
-  particle speed up, enter, collide and slow down: a light races round the tube, quicker from the insertion on,
-  until it is one ring, the magnets light up as it passes, and a collision sends out two rings of light, one level and one upright.
+  particle speed up, enter, collide and slow down: a light comes out of the detector and races round the tube, quicker from
+  the insertion on, until it is one ring, the hum rises with its pace and swells as it comes by, and a collision sends out two rings of light, one level and one upright.
 - Multiblocks build themselves from the controller's window out of your inventory, show a
   hologram before the first block, and take hatches graded from plain to ultimate. A build or
   a resize that loses its player (logged out, dead, too far, the claim taken away) stops, says

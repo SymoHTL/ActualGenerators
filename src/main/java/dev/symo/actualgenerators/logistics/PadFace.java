@@ -314,18 +314,6 @@ public class PadFace {
         return links[Math.floorMod(channel, CHANNELS)][kind.ordinal()];
     }
 
-    /** Whether this pad sends or receives anything on any channel at all. */
-    public boolean participatesAnywhere() {
-        for (PadChannel[] perKind : links) {
-            for (PadChannel link : perKind) {
-                if (link.participates()) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     public ItemStackHandler filterHandler() {
         return filters;
     }
@@ -692,7 +680,7 @@ public class PadFace {
     public ItemStack pushItems(ItemStack stack, boolean simulate) {
         int went = (int) pushOverChannels(TransferKind.ITEM, stack.getCount(), simulate, (channel, link, receivers, left, ledger) -> {
             ItemStack pushed = left == stack.getCount() ? stack : stack.copyWithCount((int) left);
-            ItemStack rest = LinkTransfer.pushItems(link, link.distribution(PadAction.PUSH), pushed, receivers, channel, simulate, ledger);
+            ItemStack rest = LinkTransfer.pushItems(link, OneStore.doorOf(targetItems()), link.distribution(PadAction.PUSH), pushed, receivers, channel, simulate, ledger);
             int sent = (int) left - rest.getCount();
             if (ledger != null) {
                 ledger.sent(link, PadAction.PUSH, stack, sent);
@@ -749,7 +737,8 @@ public class PadFace {
     /** @return how much of the pushed fluid went somewhere, in millibuckets */
     public int pushFluid(FluidStack fluid, IFluidHandler.FluidAction action) {
         return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, ledger) -> {
-            int sent = LinkTransfer.pushFluid(link, link.distribution(PadAction.PUSH), fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
+            int sent = LinkTransfer.pushFluid(link, OneStore.doorOf(targetFluids()), link.distribution(PadAction.PUSH),
+                    fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
             if (ledger != null) {
                 ledger.sent(link, PadAction.PUSH, fluid, sent);
             }
@@ -774,7 +763,8 @@ public class PadFace {
             if (ledger != null) {
                 ledger.energyLeaves();
             }
-            int sent = LinkTransfer.pushEnergy(link.distribution(PadAction.PUSH), (int) left, receivers, channel, simulate, ledger);
+            int sent = LinkTransfer.pushEnergy(OneStore.doorOf(targetEnergy()), link.distribution(PadAction.PUSH),
+                    (int) left, receivers, channel, simulate, ledger);
             if (ledger != null) {
                 ledger.energySent(link, PadAction.PUSH, sent);
             }
@@ -867,8 +857,8 @@ public class PadFace {
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
                 ItemStack stack = handler.getStackInSlot(slot);
-                if (!stack.isEmpty() && isRead(FilterItem.itemRule(filter, stack, PadAction.IN), slot)
-                        && isRead(FilterItem.itemRule(filter, stack, PadAction.OUT), slot)) {
+                if (!stack.isEmpty() && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.IN)), slot)
+                        && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.OUT)), slot)) {
                     count += stack.getCount();
                 }
             }

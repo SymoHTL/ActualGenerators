@@ -206,8 +206,10 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue VAULT_CRYSTALS_PER_DOUBLING;
     public static final ModConfigSpec.IntValue TANK_MAX_SIZE;
     public static final ModConfigSpec.IntValue TANK_BUCKETS_PER_BLOCK;
+    public static final ModConfigSpec.IntValue TANK_BLOCKS_PER_DOUBLING;
     public static final ModConfigSpec.IntValue TANK_FLUIDS;
     public static final ModConfigSpec.IntValue DEPOT_MAX_SIZE;
+    public static final ModConfigSpec.IntValue DEPOT_CRATES_PER_DOUBLING;
     public static final ModConfigSpec.IntValue CRATE_ITEMS;
 
     public static final ModConfigSpec.LongValue SURGE_BANK_CAPACITY;
@@ -271,7 +273,7 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_STUN_SHARE;
     public static final ModConfigSpec.IntValue GEAR_FEED_SHARE;
     public static final ModConfigSpec.IntValue GEAR_CURE_SHARE;
-    public static final ModConfigSpec.IntValue GEAR_SHIELD_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_UNDYING_SHARE;
     public static final ModConfigSpec.IntValue GEAR_REACH_SHARE;
     public static final ModConfigSpec.IntValue GEAR_HEAT_SHARE;
     public static final ModConfigSpec.IntValue GEAR_LEAP_SHARE;
@@ -285,6 +287,9 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_JUMPS;
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_JUMP_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_COSTS;
+    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_TARGETS;
+    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_DAMAGE;
+    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_COSTS;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_DAMAGE;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_COSTS;
     public static final ModConfigSpec.IntValue GEAR_STUN_TICKS;
@@ -302,8 +307,8 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SUIT_PIECES;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SERVO_SPEEDS;
     public static final ModConfigSpec.IntValue GEAR_SERVO_STEP;
-    public static final ModConfigSpec.IntValue GEAR_SHIELD_POINTS;
-    public static final ModConfigSpec.IntValue GEAR_SHIELD_TICKS;
+    public static final ModConfigSpec.IntValue GEAR_UNDYING_HEALTH;
+    public static final ModConfigSpec.IntValue GEAR_UNDYING_REST_TICKS;
     public static final ModConfigSpec.IntValue GEAR_LONG_REACH_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_FINS_SPEED;
     public static final ModConfigSpec.IntValue GEAR_SPRING_BLOCKS;
@@ -1017,7 +1022,7 @@ public final class ServerConfig {
         BUILDER.comment("How much longer the first block of a kind takes, on its own and not in a batch.");
         SHIFTER_LEARN_MULTIPLIER = BUILDER.defineInRange("learnMultiplier", 4, 1, 64);
 
-        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for.");
+        BUILDER.comment("Blocks a Silk Touch or Fortune book in its slot is good for. With an Ultimate Tier Upgrade a book never wears out.");
         SHIFTER_BLOCKS_PER_BOOK = BUILDER.defineInRange("blocksPerBook", 1024, 1, Integer.MAX_VALUE);
 
         BUILDER.comment("Internal FE buffer, before energy upgrades.");
@@ -1129,8 +1134,14 @@ public final class ServerConfig {
         BUILDER.comment("Longest side of a Stratum Tank, walls included. An even number counts as the odd one below it.");
         TANK_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
 
-        BUILDER.comment("Buckets every block of space inside holds, all fluids together. The whole tank stops at 2,147,483.");
+        BUILDER.comment("Buckets every block of space inside holds, all fluids together, before the blocks beside it are counted.");
         TANK_BUCKETS_PER_BLOCK = BUILDER.defineInRange("bucketsPerBlock", 256, 1, 1_000_000);
+
+        BUILDER.comment(
+                "Blocks of space inside that double a whole tank: with this many it holds twice what they",
+                "are worth on their own, with twice as many four times, and so on. One block alone adds nothing.",
+                "A tank of 9 has 343 inside, one of 7 has 125.");
+        TANK_BLOCKS_PER_DOUBLING = BUILDER.defineInRange("blocksPerDoubling", 50, 1, 1_000_000);
 
         BUILDER.comment("Different fluids one tank takes.");
         TANK_FLUIDS = BUILDER.defineInRange("fluids", 8, 1, 8);
@@ -1142,13 +1153,19 @@ public final class ServerConfig {
         BUILDER.comment("Longest side of a Depot, walls included. An even number counts as the odd one below it.");
         DEPOT_MAX_SIZE = BUILDER.defineInRange("maxSize", 9, 3, 15);
 
+        BUILDER.comment(
+                "Crates that double a whole Depot: with this many in it, empty ones too, each holds twice what",
+                "it holds on its own, with twice as many four times, and so on. One Crate alone adds nothing.",
+                "A Depot of 9 takes 343, one of 7 takes 125.");
+        DEPOT_CRATES_PER_DOUBLING = BUILDER.defineInRange("cratesPerDoubling", 50, 1, 1_000_000);
+
         BUILDER.pop();
 
         BUILDER.push("crate");
 
         BUILDER.comment(
-                "Items of one kind a Crate holds. For a metal that comes as nuggets, ingots and blocks",
-                "this is the ingots, and nuggets and blocks count towards the same room.");
+                "Items of one kind a Crate holds on its own; in a Depot it holds more (cratesPerDoubling). For a metal",
+                "that comes as nuggets, ingots and blocks this is the ingots, and nuggets and blocks count towards the same room.");
         CRATE_ITEMS = BUILDER.defineInRange("items", 65_536, 1, 1_000_000_000);
 
         BUILDER.pop();
@@ -1283,8 +1300,14 @@ public final class ServerConfig {
                 "minecraft:diamond", "minecraft:netherite", "minecraft:netherite"), entry -> entry instanceof String);
 
         BUILDER.comment(
-                "Digging speed. The game's iron tools have 6, diamond 8, netherite 9, gold 12.");
-        GEAR_SPEED = BUILDER.<Number>defineList("digSpeed",
+                "How fast a drill or a cutter digs without an enchantment. The game's netherite tools have 9, and 35 with",
+                "Efficiency V, which adds 26 to these too.");
+        GEAR_SPEED = BUILDER.<Number>defineList("miningSpeed",
+                List.of(10.0, 18.0, 26.0, 36.0, 50.0), entry -> entry instanceof Number);
+
+        BUILDER.comment(
+                "No longer used since 2026-12-29: miningSpeed took its place.");
+        BUILDER.<Number>defineList("digSpeed",
                 List.of(6.0, 8.0, 8.5, 9.0, 12.0), entry -> entry instanceof Number);
 
         BUILDER.comment(
@@ -1495,15 +1518,27 @@ public final class ServerConfig {
         GEAR_WIDE_FIELD_COSTS = BUILDER.defineInRange("wideFieldCosts", 50, 0, 1000);
 
         BUILDER.comment(
-                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+                "How many more monsters an arc of the caster jumps on to with a Live Edge Module in it, on top of an Area Module's.");
+        GEAR_LIVE_EDGE_TARGETS = BUILDER.defineInRange("liveEdgeTargets", 3, 0, 32);
+
+        BUILDER.comment(
+                "Permille of its damage an arc of the caster does with a Live Edge Module in it.");
+        GEAR_LIVE_EDGE_DAMAGE = BUILDER.defineInRange("liveEdgeDamage", 1250, 1000, 100_000);
+
+        BUILDER.comment(
+                "Per cent on top of the price of a shot with a Live Edge Module in the caster.");
+        GEAR_LIVE_EDGE_COSTS = BUILDER.defineInRange("liveEdgeCosts", 50, 0, 1000);
+
+        BUILDER.comment(
+                "No longer used since 2026-12-29: the Live Edge goes into the Arc Caster, and liveEdgeTargets says what it adds there.");
         BUILDER.defineInRange("liveEdgeJumps", 2, 0, 32);
 
         BUILDER.comment(
-                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+                "No longer used since 2026-12-29: the Live Edge goes into the Arc Caster, whose arc jumps as far as it does without.");
         BUILDER.defineInRange("liveEdgeBlocks", 4, 1, 32);
 
         BUILDER.comment(
-                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+                "No longer used since 2026-12-29: the Live Edge goes into the Arc Caster, and liveEdgeDamage says what it adds there.");
         BUILDER.defineInRange("liveEdgeKeeps", 500, 0, 1000);
 
         BUILDER.comment(
@@ -1537,7 +1572,7 @@ public final class ServerConfig {
         GEAR_SAPLING_SHARE = BUILDER.defineInRange("saplingShare", 100, 0, 1_000_000);
 
         BUILDER.comment(
-                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+                "No longer used since 2026-12-29: liveEdgeCosts took its place.");
         BUILDER.defineInRange("jumpShare", 200, 0, 1_000_000);
 
         BUILDER.comment(
@@ -1549,29 +1584,42 @@ public final class ServerConfig {
         GEAR_FEED_SHARE = BUILDER.defineInRange("feedShare", 200, 0, 1_000_000);
 
         BUILDER.comment(
-                "What an effect costs that the Purification Module takes off, in millionths of the most the crystal holds. Which effects",
-                "those are says the tag actualgenerators:purified.");
+                "What an effect costs that the Purification Module keeps off or takes off, in millionths of the most the crystal holds.",
+                "One that comes again and again is paid once a second. Which effects those are says the tag actualgenerators:purified.");
         GEAR_CURE_SHARE = BUILDER.defineInRange("cureShare", 1_000, 0, 1_000_000);
 
         BUILDER.comment(
-                "The most the Absorption Module holds, in half hearts, on top of any other yellow hearts.");
-        GEAR_SHIELD_POINTS = BUILDER.defineInRange("shieldPoints", 8, 1, 1024);
+                "The half hearts the Undying Module leaves its wearer with after a hit that would have killed them.");
+        GEAR_UNDYING_HEALTH = BUILDER.defineInRange("undyingHealth", 8, 1, 1024);
 
         BUILDER.comment(
-                "Ticks without a hit after which the Absorption Module builds up again.");
-        GEAR_SHIELD_TICKS = BUILDER.defineInRange("shieldTicks", 100, 0, 72_000);
+                "Ticks after that until it saves the same player again, whichever chestplate it is in.");
+        GEAR_UNDYING_REST_TICKS = BUILDER.defineInRange("undyingRestTicks", 1200, 0, 72_000);
 
         BUILDER.comment(
-                "What a half heart costs that the Absorption Module builds up, in millionths of the most the crystal holds.");
-        GEAR_SHIELD_SHARE = BUILDER.defineInRange("shieldShare", 2_500, 0, 1_000_000);
+                "What it costs that the Undying Module saves its wearer, in millionths of the most the crystal holds: 250000 is a quarter.",
+                "With less in the crystal it does nothing.");
+        GEAR_UNDYING_SHARE = BUILDER.defineInRange("undyingShare", 250_000, 0, 1_000_000);
 
         BUILDER.comment(
-                "Blocks the Reach Module adds to how far its wearer builds and breaks.");
+                "No longer used since 2026-12-29: that module saves from death instead, and undyingHealth is what it leaves.");
+        BUILDER.defineInRange("shieldPoints", 8, 1, 1024);
+
+        BUILDER.comment(
+                "No longer used since 2026-12-29: that module saves from death instead, and undyingRestTicks is how long it rests.");
+        BUILDER.defineInRange("shieldTicks", 100, 0, 72_000);
+
+        BUILDER.comment(
+                "No longer used since 2026-12-29: that module saves from death instead, and undyingShare is what that costs.");
+        BUILDER.defineInRange("shieldShare", 2_500, 0, 1_000_000);
+
+        BUILDER.comment(
+                "Blocks the Reach Module adds to how far its wearer builds and breaks, and to how far they hit and use mobs.");
         GEAR_LONG_REACH_BLOCKS = BUILDER.defineInRange("longReachBlocks", 3, 1, 32);
 
         BUILDER.comment(
-                "What a block costs that is built or broken from beyond the wearer's own reach, in millionths of the most",
-                "the crystal holds.");
+                "What a block costs that is built or broken from beyond the wearer's own reach, and a hit or a use on a mob from",
+                "there, in millionths of the most the crystal holds.");
         GEAR_REACH_SHARE = BUILDER.defineInRange("reachShare", 50, 0, 1_000_000);
 
         BUILDER.comment(

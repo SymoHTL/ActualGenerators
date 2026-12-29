@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
+import dev.symo.actualgenerators.machine.TransferKind;
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import it.unimi.dsi.fastutil.objects.ReferenceSet;
 import net.minecraft.core.GlobalPos;
@@ -20,10 +22,11 @@ import java.util.Set;
  * room as well, and what lies in the store where the receiving door would put it is left there: it would
  * go round for ever, for a fee ({@link OwnBlock}, for the pads on one block as well).
  *
- * <p>No block is known by name here. The two are one when they are the same object, or when they show
- * the very same stack, the object and not one like it, in the same slot: a chest makes a new view of
+ * <p>No block of another mod is known by name here. The two are one when they are the same object, or when they
+ * show the very same stack, the object and not one like it, in the same slot: a chest makes a new view of
  * itself for everybody who asks, and all of them show the chest's own stacks. A store that shows copies of
- * what it holds, or holds nothing yet, is not found out that way, and is served as two.
+ * what it holds, or holds nothing yet, is not found out that way, and is served as two. A store of ours tells
+ * at every door which one it is ({@link StoreDoor}), empty or behind a Filter.
  */
 final class OneStore {
     /** Slots looked through for one that holds something, before a store counts as empty. */
@@ -32,10 +35,70 @@ final class OneStore {
     private OneStore() {
     }
 
+    /** The store a way in names itself; null where it does not. */
+    private static @Nullable Object toldBy(Object way) {
+        return way instanceof WholeSystem whole ? whole.system().identity()
+                : way instanceof ChemicalStore tanks ? tanks.handler()
+                : way instanceof StoreDoor door ? door.storeBehind() : null;
+    }
+
+    /** What a way in goes by among others: the store it names, else itself. */
+    static Object nameOf(Object way) {
+        Object told = toldBy(way);
+        return told == null ? way : told;
+    }
+
+    /** The same, where a store that names itself nowhere goes by the first thing it shows. */
+    static Object nameByContents(IItemHandler way) {
+        Object told = toldBy(way);
+        ItemStack held = told == null ? heldBy(way) : null;
+        return told != null ? told : held != null ? held : way;
+    }
+
+    /**
+     * The store of ours a way in is a door of; null for everything else. Out of such a store and into itself nothing
+     * is anywhere else afterwards, since all it holds lies in one room: no send and no push does that.
+     */
+    static @Nullable Object storeOf(@Nullable Object way) {
+        return way instanceof StoreDoor door ? door.storeBehind() : null;
+    }
+
+    /** The way in itself where it is a door of such a store, and null for everything else: what comes out of it is held against it. */
+    static <T> @Nullable T doorOf(@Nullable T way) {
+        return storeOf(way) == null ? null : way;
+    }
+
+    /** Whether a pad is on a door of a store of ours, and what another one gives to ends in the same store. */
+    static boolean leadIntoOneOfOurs(PadFace pad, PadFace receiver, TransferKind kind) {
+        return switch (kind) {
+            case ITEM -> doorOf(pad.targetItems()) instanceof IItemHandler own && receiver.targetItems() instanceof IItemHandler other && areOne(own, other);
+            case FLUID -> doorOf(pad.targetFluids()) instanceof IFluidHandler own && receiver.targetFluids() instanceof IFluidHandler other && areOne(own, other);
+            case ENERGY -> doorOf(pad.targetEnergy()) instanceof IEnergyStorage own && receiver.targetEnergy() instanceof IEnergyStorage other && areOne(own, other);
+            default -> false;
+        };
+    }
+
+    /**
+     * What the names say of two ways in; null where they do not tell, and what they show has to. Two doors of ours say it all,
+     * open or not; a door of ours and a block of another mod may still be one, where the block hands on what the door shows.
+     */
+    private static @Nullable Boolean byName(Object one, Object other) {
+        if (one == other) {
+            return true;
+        }
+        if (one instanceof StoreDoor != other instanceof StoreDoor) {
+            return null;
+        }
+        Object name = toldBy(one);
+        Object too = toldBy(other);
+        return name == null && too == null ? null : name == too;
+    }
+
     /** @param slot one of the slots of {@code from} that holds something */
     static boolean areOne(IItemHandler from, IItemHandler to, int slot) {
-        if (from == to) {
-            return true;
+        Boolean named = byName(from, to);
+        if (named != null) {
+            return named;
         }
         if (from.getSlots() != to.getSlots() || slot >= to.getSlots()) {
             return false;
@@ -46,8 +109,9 @@ final class OneStore {
 
     /** The same for two stores nothing is taken out of: the first thing they show tells. */
     static boolean areOne(IItemHandler one, IItemHandler other) {
-        if (one == other) {
-            return true;
+        Boolean named = byName(one, other);
+        if (named != null) {
+            return named;
         }
         ItemStack held = one.getSlots() == other.getSlots() ? heldBy(one) : null;
         return held != null && held == heldBy(other);
@@ -103,19 +167,20 @@ final class OneStore {
     }
 
     static boolean areOne(IFluidHandler from, IFluidHandler to) {
-        if (from == to) {
-            return true;
+        Boolean named = byName(from, to);
+        if (named != null) {
+            return named;
         }
         Object held = from.getTanks() == to.getTanks() ? heldBy(from) : null;
         return held != null && held == heldBy(to);
     }
 
     static boolean areOne(ChemicalStore from, ChemicalStore to) {
-        return from.handler() == to.handler();
+        return nameOf(from) == nameOf(to);
     }
 
     static boolean areOne(IEnergyStorage from, IEnergyStorage to) {
-        return from == to;
+        return nameOf(from) == nameOf(to);
     }
 
     /**
@@ -173,7 +238,7 @@ final class OneStore {
         }
 
         boolean before(PadFace receiver, ChemicalStore store) {
-            return before(receiver, store.handler(), null);
+            return before(receiver, store, null);
         }
 
         boolean before(PadFace receiver, IEnergyStorage store) {
@@ -186,7 +251,7 @@ final class OneStore {
                 return !stores.add(system.identity());
             }
             boolean anotherPlace = places.add(placeOf(receiver));
-            boolean anotherStore = stores.add(store);
+            boolean anotherStore = stores.add(nameOf(store));
             return !(held == null || stores.add(held)) || !anotherPlace || !anotherStore;
         }
     }

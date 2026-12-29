@@ -221,7 +221,7 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** The menu's button under the mouse, or -1. While a run goes on there is only Stop. */
+    /** The menu's button under the mouse, or -1; what is turned is the menu's to say. While a run goes on there is only Stop. */
     private int pressed(double mouseX, double mouseY) {
         PadAreaMenu.State state = menu.state();
         if (state.running()) {
@@ -233,14 +233,6 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
         if (menu.canTakeOff() && over(mouseX, mouseY, PadAreaMenu.TAKE_OFF_BUTTON)) {
             return PadAreaMenu.BUTTON_TAKE_OFF;
         }
-        if (menu.showsAlso() && over(mouseX, mouseY, PadAreaMenu.ALSO_BUTTON)) {
-            return PadAreaMenu.BUTTON_ALSO;
-        }
-        for (RelativeSide side : RelativeSide.all()) {
-            if (over(mouseX, mouseY, PadAreaMenu.side(side))) {
-                return PadAreaMenu.BUTTON_SIDE_BASE + side.toDirection(menu.head().front()).get3DDataValue();
-            }
-        }
         for (int row = 0; row < rows(); row++) {
             if (over(mouseX, mouseY, PadAreaMenu.row(row))) {
                 return PadAreaMenu.BUTTON_KIND_BASE + scroll + row;
@@ -250,9 +242,9 @@ public class PadAreaScreen extends SlotlessScreen<PadAreaMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
         int most = Math.max(0, menu.head().kinds().size() - PadAreaMenu.ROWS);
-        scroll = Mth.clamp(scroll - (int) Math.signum(scrollY), 0, most);
+        scroll = Mth.clamp(scroll - (int) Math.signum(by), 0, most);
         return true;
     }
 }

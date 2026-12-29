@@ -200,6 +200,12 @@ public abstract class AreaMachineBlockEntity extends MachineBlockEntity implemen
 
     // ------------------------------------------------------------------ the mode
 
+    /** A Block Shifter on its way from swapping to placing would break what stands there, a pylon strike whoever is beside it. */
+    @Override
+    protected boolean waitsWhileItIsSet() {
+        return true;
+    }
+
     public int mode() {
         return mode;
     }

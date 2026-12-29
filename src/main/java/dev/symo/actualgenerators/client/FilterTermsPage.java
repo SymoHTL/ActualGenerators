@@ -131,16 +131,6 @@ final class FilterTermsPage {
         }
     }
 
-    /** The button under the mouse, or null; the boxes take their clicks themselves. */
-    @Nullable Term buttonAt(double mouseX, double mouseY, int left, int top) {
-        for (Placed placed : rows) {
-            if (!placed.term().isTyped() && Chrome.isOver(mouseX, mouseY, left, top, placed.control())) {
-                return placed.term();
-            }
-        }
-        return null;
-    }
-
     List<Component> tooltip(double mouseX, double mouseY, int left, int top) {
         for (Placed placed : rows) {
             boolean typing = boxes.containsKey(placed.term()) && boxes.get(placed.term()).isFocused();

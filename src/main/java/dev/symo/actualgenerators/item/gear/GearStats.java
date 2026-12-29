@@ -13,7 +13,7 @@ import java.util.Set;
 /** What a crystal makes of a tool, out of the server config. A grade is the crystal's place, the Lead one nought. */
 public final class GearStats {
     private static final String[] DIGS_AS = {"minecraft:iron", "minecraft:diamond", "minecraft:diamond", "minecraft:netherite", "minecraft:netherite"};
-    private static final double[] SPEED = {6, 8, 8.5, 9, 12};
+    private static final double[] SPEED = {10, 18, 26, 36, 50};
     private static final double[] DRILL_HIT = {3, 4, 4, 5, 5};
     private static final double[] CUTTER_HIT = {8, 8, 8, 9, 9};
     private static final double[] CASTER_DAMAGE = {8, 12, 16, 20, 26};
@@ -121,12 +121,12 @@ public final class GearStats {
 
     public static float casterDamage(int grade, Set<GearModule> on) {
         return (float) (ServerConfig.tierValue(ServerConfig.GEAR_CASTER_DAMAGE, grade, CASTER_DAMAGE)
-                * (on.contains(GearModule.FOCUS) ? focusDamage() : 1));
+                * (on.contains(GearModule.FOCUS) ? focusDamage() : 1) * (on.contains(GearModule.LIVE_EDGE) ? liveEdgeDamage() : 1));
     }
 
     public static int casterJumps(int grade, Set<GearModule> on) {
         return on.contains(GearModule.FOCUS) ? 0 : Math.max(0, ServerConfig.tierValue(ServerConfig.GEAR_CASTER_JUMPS, grade, CASTER_JUMPS))
-                + (on.contains(GearModule.WIDE_FIELD) ? wideFieldJumps() : 0);
+                + (on.contains(GearModule.WIDE_FIELD) ? wideFieldJumps() : 0) + (on.contains(GearModule.LIVE_EDGE) ? liveEdgeTargets() : 0);
     }
 
     public static int casterReach(int grade) {
@@ -182,6 +182,18 @@ public final class GearStats {
 
     static int wideFieldCosts() {
         return ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_COSTS, 50);
+    }
+
+    public static int liveEdgeTargets() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_TARGETS, 3);
+    }
+
+    public static double liveEdgeDamage() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_DAMAGE, 1250) / 1000.0;
+    }
+
+    static int liveEdgeCosts() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_COSTS, 50);
     }
 
     static double focusDamage() {
@@ -244,14 +256,14 @@ public final class GearStats {
         return ServerConfig.valueOr(ServerConfig.GEAR_SERVO_STEP, 500) / 1000.0;
     }
 
-    /** The most half hearts the Shield holds. */
-    public static int shieldPoints() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_SHIELD_POINTS, 8);
+    /** The half hearts its wearer is left with when the Undying Module saves them. */
+    public static int undyingHealth() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_UNDYING_HEALTH, 8);
     }
 
-    /** How long nothing may hurt its wearer before it builds up again. */
-    public static int shieldTicks() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_SHIELD_TICKS, 100);
+    /** How long it rests after that. */
+    public static int undyingRestTicks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_UNDYING_REST_TICKS, 1200);
     }
 
     public static int longReachBlocks() {

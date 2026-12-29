@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.PictureRows;
+import dev.symo.actualgenerators.item.gear.ArcCutterItem;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
@@ -104,6 +105,12 @@ public class GearScreen extends WindowScreen<GearMenu> {
                         GearMenu.icon(mode), mouseX, mouseY);
             }
         }
+        if (stack.getItem() instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                Chrome.iconButton(graphics, leftPos, topPos, GearMenu.cutButton(cut), ArcCutterItem.cut(stack) == cut ? WindowColours.ON : WindowColours.OFF,
+                        GearMenu.icon(cut), mouseX, mouseY);
+            }
+        }
         for (int place = 0; place < GearMenu.places(gear); place++) {
             GearModule module = GearMenu.switchedAt(stack, place);
             if (module != null) {
@@ -195,6 +202,13 @@ public class GearScreen extends WindowScreen<GearMenu> {
             for (TuningDrillItem.Mode mode : TuningDrillItem.Mode.values()) {
                 if (over(mouseX, mouseY, GearMenu.modeButton(mode))) {
                     return two(mode.label(stack), "gui.actualgenerators.gear.mode." + mode.id() + ".tip");
+                }
+            }
+        }
+        if (stack.getItem() instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                if (over(mouseX, mouseY, GearMenu.cutButton(cut))) {
+                    return two(cut.label(), "gui.actualgenerators.gear.cut." + cut.id() + ".tip");
                 }
             }
         }
@@ -298,12 +312,8 @@ public class GearScreen extends WindowScreen<GearMenu> {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         ItemStack stack = menu.gear();
-        if ((button == 0 || button == 1) && minecraft != null && stack.getItem() instanceof ArcSuitItem && over(mouseX, mouseY, GearMenu.LOOK_BUTTON)) {
-            Chrome.press(minecraft, menu.containerId, button == 1 ? GearMenu.BUTTON_LOOK_BACK : GearMenu.BUTTON_LOOK);
-            return true;
-        }
-        if (button == 0 && minecraft != null && stack.getItem() instanceof Gear gear) {
-            int pressed = buttonAt(stack, gear, mouseX, mouseY);
+        if (button == 0 && minecraft != null && stack.getItem() instanceof Gear) {
+            int pressed = buttonAt(stack, mouseX, mouseY);
             if (pressed >= 0) {
                 Chrome.press(minecraft, menu.containerId, pressed);
                 return true;
@@ -317,8 +327,8 @@ public class GearScreen extends WindowScreen<GearMenu> {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** The button of the menu's under the pointer, or -1. */
-    private int buttonAt(ItemStack stack, Gear gear, double mouseX, double mouseY) {
+    /** The tab or the drill's mode under the pointer, or -1; what is turned is the menu's to say. */
+    private int buttonAt(ItemStack stack, double mouseX, double mouseY) {
         List<GearMenu.Tab> tabs = menu.tabs();
         for (int index = 0; index < tabs.size(); index++) {
             if (!menu.isOpen(tabs.get(index)) && over(mouseX, mouseY, GearMenu.tab(index))) {
@@ -332,16 +342,12 @@ public class GearScreen extends WindowScreen<GearMenu> {
                 }
             }
         }
-        for (int place = 0; place < GearMenu.places(gear); place++) {
-            if (GearMenu.switchedAt(stack, place) != null && over(mouseX, mouseY, GearMenu.moduleButton(gear, place))) {
-                return GearMenu.BUTTON_MODULE + place;
+        if (stack.getItem() instanceof ArcCutterItem) {
+            for (ArcCutterItem.Cut cut : ArcCutterItem.Cut.values()) {
+                if (over(mouseX, mouseY, GearMenu.cutButton(cut))) {
+                    return GearMenu.BUTTON_CUT + cut.ordinal();
+                }
             }
-        }
-        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.stepButton())) {
-            return GearMenu.BUTTON_STEP;
-        }
-        if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.viewButton())) {
-            return GearMenu.BUTTON_VIEW;
         }
         return -1;
     }
@@ -366,14 +372,14 @@ public class GearScreen extends WindowScreen<GearMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
         ItemStack stack = menu.gear();
         GearMenu.Slider slider = sliderAt(stack, mouseX, mouseY);
-        if (scrollY != 0 && holds == null && slider != null) {
-            set(slider, stepOf(stack, slider) + (scrollY > 0 ? 1 : -1));
+        if (by != 0 && holds == null && slider != null) {
+            set(slider, stepOf(stack, slider) + (by > 0 ? 1 : -1));
             return true;
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return false;
     }
 
     /** The key that opened the window closes it, as the inventory's does. */

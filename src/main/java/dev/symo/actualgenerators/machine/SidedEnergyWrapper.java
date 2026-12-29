@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /**
@@ -7,9 +8,11 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
  *
  * <p>The buffer itself stays fully capable; this wrapper is what enforces the face's
  * {@link IoMode}, so a face set to output cannot be used to push energy in.
+ *
+ * <p>Every face of a machine and every hatch of a multiblock leads into the one buffer behind it, and says so.
  */
 public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode, boolean unthrottled)
-        implements IEnergyStorage {
+        implements IEnergyStorage, StoreDoor {
 
     public SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode) {
         this(delegate, mode, false);
@@ -25,6 +28,11 @@ public record SidedEnergyWrapper(MachineEnergyStorage delegate, IoMode mode, boo
      */
     public static SidedEnergyWrapper unthrottled(MachineEnergyStorage delegate, IoMode mode) {
         return new SidedEnergyWrapper(delegate, mode, true);
+    }
+
+    @Override
+    public Object storeBehind() {
+        return delegate;
     }
 
     @Override

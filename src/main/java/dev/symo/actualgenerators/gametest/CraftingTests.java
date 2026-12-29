@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
-import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.processing.HeatingCoilBlock;
 import dev.symo.actualgenerators.recipe.BlastSmeltingRecipe;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockPlan;
@@ -98,8 +97,7 @@ public final class CraftingTests {
 
         for (var holder : ModItems.ITEMS.getEntries()) {
             Item item = holder.get();
-            // A module that goes into nothing any more is only what somebody still has of it.
-            if (!reach.has(item) && !(item instanceof GearModuleItem gear && gear.module().isRetired())) {
+            if (!reach.has(item)) {
                 missing.add(holder.getId() + " (" + reach.why(item) + ")");
             }
         }

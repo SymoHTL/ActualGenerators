@@ -39,6 +39,8 @@ import java.util.stream.Stream;
 public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity implements MenuProvider, CountedBlock {
     public static final int SMALLEST = 3;
     private static final int STEP = 2;
+    /** A factor below this is none: it is where a window writes 1.02. */
+    private static final double LEAST_FACTOR = 1.015;
 
     private final IntSupplier longest;
     @NotSaved("statistics are never saved")
@@ -125,6 +127,25 @@ public abstract class StoreBlockEntity extends MultiblockControllerBlockEntity i
     @Override
     public final boolean interiorAccepts(BlockPos pos, BlockState state, boolean floor) {
         return state.isAir() || interiorPart(state);
+    }
+
+    // ------------------------------------------------------------------ bigger is denser
+
+    /**
+     * How often what each block or Crate inside holds on its own it holds because they stand together: twice with
+     * every {@code perDoubling} of them, as a Flux Vault's crystals do, so a bigger store is a denser one. What would
+     * read as {@code 1.01} in a window is nothing yet, so the smallest store holds what it always did. More than
+     * there is a number for when a config asks for it: {@link #dense} stops at the most.
+     */
+    public static double together(int inside, int perDoubling) {
+        double factor = Math.pow(2, inside / (double) perDoubling);
+        return factor < LEAST_FACTOR ? 1 : factor;
+    }
+
+    /** What something that holds this much on its own holds with that factor, in whole ones, and never more than {@code most}. */
+    public static long dense(double alone, double factor, long most) {
+        double whole = alone * factor;
+        return whole >= most ? most : Math.round(whole);
     }
 
     // ------------------------------------------------------------------ doors

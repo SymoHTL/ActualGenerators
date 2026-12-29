@@ -3,10 +3,14 @@ package dev.symo.actualgenerators.item;
 import net.minecraft.world.item.ItemStack;
 
 /**
+ * An item that stacks and has a bar. The game draws every item's bar at its foot, over the lower half of a
+ * stack's number, which makes the number hard to read. One alone keeps its bar where every item has it; a
+ * stack has the same bar right above its number, drawn by {@code client/StackBar} in every slot of every
+ * window. The number is white, so nothing but glass is bright in the rows it stands in.
  */
 public interface StackedBar {
-    /** The first row of the picture the bar takes on a stack. */
-    int TOP = 0;
+    /** The first row of the picture the bar takes on a stack, a little below the top edge. */
+    int TOP = 6;
     int HEIGHT = 2;
     /** The first row of the picture the game writes a stack's number in. */
     int NUMBER_TOP = 9;

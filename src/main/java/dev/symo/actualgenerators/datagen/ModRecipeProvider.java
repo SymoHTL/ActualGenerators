@@ -1241,10 +1241,10 @@ public class ModRecipeProvider extends RecipeProvider {
                 .save(output);
 
         gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.SHIELD).get())
-                .pattern("THT")
+                .pattern("TUT")
                 .pattern("MBM")
                 .define('T', ModTags.Items.common("ingots/tungsten"))
-                .define('H', Items.SHIELD)
+                .define('U', Items.TOTEM_OF_UNDYING)
                 .define('M', ModItems.MAGNET.get())
                 .define('B', ModItems.CIRCUIT_BOARD.get())
                 .save(output);
@@ -1337,6 +1337,14 @@ public class ModRecipeProvider extends RecipeProvider {
                 .define('M', Items.BONE_MEAL)
                 .define('D', Items.DISPENSER)
                 .define('P', ModItems.POLYMER.get())
+                .define('B', ModItems.CIRCUIT_BOARD.get())
+                .save(output);
+
+        gear(RecipeCategory.COMBAT, ModItems.gearModule(GearModule.LIVE_EDGE).get())
+                .pattern("SSS")
+                .pattern("IBI")
+                .define('S', ModOres.SILVER.ingots())
+                .define('I', ModTags.Items.INGOTS_STEEL)
                 .define('B', ModItems.CIRCUIT_BOARD.get())
                 .save(output);
 

@@ -63,7 +63,7 @@ with a mark where this recipe lets it in, and the figure beside it is the same s
 too: the hum gets higher and faster with the particle, then the insertion, then the collision, and it
 runs down when nothing is left to collide.
 
-And you see it: a light leaves the detector and races round the tube, and the magnets light up as it passes.
+And you see it: a light leaves the detector on one side, races round on the beam tubes and goes in on the other side.
 From the insertion on it is quicker, and on its way to the collision it becomes one ring of light. A collision is a small flash in the detector and
 two rings of light that run out from it, one level and one upright. Close by the ground shakes a little; the
 game's own Distortion Effects slider takes that down or off.

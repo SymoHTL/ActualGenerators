@@ -43,6 +43,7 @@ import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.DepotStock;
 import dev.symo.actualgenerators.storage.CrystalChargerBlockEntity;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.SurgeBankBlockEntity;
@@ -945,13 +946,16 @@ public final class EnergyBalanceTests {
         helper.succeed();
     }
 
-    /** The Stratum Tank and the Depot take no power: their number is what a block of room is worth. */
+    /** The Stratum Tank and the Depot take no power: their number is what a block of room is worth, more in a larger one. */
     @GameTest(template = PLATFORM)
     public static void stratumTankCapacity(GameTestHelper helper) {
+        long before = 0;
         for (int inside = 1; inside <= 7; inside += 2) {
-            int holds = dev.symo.actualgenerators.storage.StratumTankBlockEntity.capacityOf(inside * inside * inside);
+            long holds = dev.symo.actualgenerators.storage.StratumTankBlockEntity.capacityOf(inside * inside * inside);
+            long each = holds / (inside * inside * inside);
             note("stratum_tank", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide: holds %,d buckets", inside + 2, holds / 1_000));
-            helper.assertTrue(holds > 0 && holds < Integer.MAX_VALUE, "a tank " + (inside + 2) + " wide holds a number a pipe can read: " + holds);
+            helper.assertTrue(each > before, "a block of a tank " + (inside + 2) + " wide is worth more than of a smaller one: " + each + " mB after " + before);
+            before = each;
         }
         helper.succeed();
     }
@@ -960,10 +964,13 @@ public final class EnergyBalanceTests {
     @GameTest(template = PLATFORM)
     public static void depotCapacity(GameTestHelper helper) {
         long crate = CrateBlockEntity.capacityFor(ItemFamily.of(helper.getLevel(), new ItemStack(Items.COBBLESTONE)));
+        long before = 0;
         for (int inside = 1; inside <= 7; inside += 2) {
             int crates = inside * inside * inside;
-            note("depot", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide, %,d Crates: holds %,d items",
-                    inside + 2, crates, crates * crate));
+            long holds = DepotStock.itemsIn(crates);
+            note("depot", inside == 7 ? "max" : "bare", String.format(Locale.ROOT, "%d wide, %,d Crates: holds %,d items", inside + 2, crates, holds));
+            helper.assertTrue(holds / crates > before, "a Crate of a Depot " + (inside + 2) + " wide holds more than of a smaller one: " + holds / crates + " after " + before);
+            before = holds / crates;
         }
         helper.assertTrue(crate >= 64, "a Crate holds a stack at the least: " + crate);
         helper.succeed();
@@ -2157,8 +2164,8 @@ public final class EnergyBalanceTests {
             case DRILLING -> tag.putInt("Depth", 1_000_000);
             case COLLIDING -> {
                 tag.putInt("Beam", 1_000_000);
-                // It coasts down until it is driven, and the structure is found a tick or two from now.
-                tag.putLong("DrivenAt", now + 100);
+                // It coasts down from now on until it is driven: called again where the work begins, a tick or two later.
+                tag.putLong("DrivenAt", now);
             }
             default -> {
                 return;

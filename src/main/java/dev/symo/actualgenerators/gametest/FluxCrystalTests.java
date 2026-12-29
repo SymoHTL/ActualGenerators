@@ -166,6 +166,9 @@ public final class FluxCrystalTests {
     }
 
     /**
+     * An energy bar must not make the number of a stack hard to read: whatever of ours stacks and has a
+     * bar has none at its foot as a stack, where the number is, and is one of the items whose bar
+     * {@code client/StackBar} draws: right above the number, not at the very top, and before the picture.
      */
     @GameTest(template = EMPTY)
     public static void noBarLiesOnTheNumberOfAStack(GameTestHelper helper) {
@@ -186,6 +189,9 @@ public final class FluxCrystalTests {
         }
         if (StackedBar.TOP + StackedBar.HEIGHT > StackedBar.NUMBER_TOP) {
             wrong.add("the bar of a stack reaches into its number");
+        }
+        if (StackedBar.NUMBER_TOP - StackedBar.TOP - StackedBar.HEIGHT > 1) {
+            wrong.add("the bar of a stack is not right above its number");
         }
         helper.assertValueEqual(seen, crystals().size(), "items that stack and have a bar");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join("; ", wrong));

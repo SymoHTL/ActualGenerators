@@ -56,7 +56,9 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     private static final int DATA_CRATES = MULTIBLOCK_DATA_SIZE;
     private static final int DATA_EMPTY = MULTIBLOCK_DATA_SIZE + 1;
-    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 2;
+    /** The Crates that make it as dense as it is. */
+    private static final int DATA_STANDING = MULTIBLOCK_DATA_SIZE + 2;
+    public static final int DATA_SIZE = MULTIBLOCK_DATA_SIZE + 3;
 
     /** Everything on the cursor goes in. */
     public static final int BUTTON_PUT = SUBCLASS_BUTTON_START;
@@ -299,16 +301,24 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
 
     @Override
     public List<Line> storeLines() {
+        String used = Numbers.grouped(crates() - emptyCrates());
+        String all = Numbers.grouped(crates());
+        double together = DepotStock.together(data.get(DATA_STANDING));
+        if (together > 1) {
+            return List.of(PadWindowText.line(CRATES, Tone.TEXT,
+                    Component.translatable(Counted.key("gui.actualgenerators.depot.together", crates()), used, all, factor(together)),
+                    Component.literal(used + "/" + all + ": ×" + factor(together))));
+        }
         return List.of(PadWindowText.line(CRATES, Tone.MUTED, crates() == 0
                 ? Component.translatable("gui.actualgenerators.depot.no_crates")
-                : Component.translatable(Counted.key("gui.actualgenerators.depot.crates", crates()),
-                        Numbers.grouped(crates() - emptyCrates()), Numbers.grouped(crates()))));
+                : Component.translatable(Counted.key("gui.actualgenerators.depot.crates", crates()), used, all)));
     }
 
     @Override
     protected Component wouldHold(int size) {
         int room = inside(size);
-        return Component.translatable(Counted.key("gui.actualgenerators.depot.would_hold", room), Numbers.grouped(room));
+        return Component.translatable(Counted.key("gui.actualgenerators.depot.would_hold", room), Numbers.grouped(room),
+                Numbers.scaled(DepotStock.itemsIn(room)));
     }
 
     // ------------------------------------------------------------------ clicks
@@ -392,6 +402,7 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
             return switch (index) {
                 case DATA_CRATES -> machine.stock().crateCount();
                 case DATA_EMPTY -> machine.stock().emptyCrates();
+                case DATA_STANDING -> machine.stock().standing();
                 default -> 0;
             };
         }

@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.menu.BlockShifterMenu;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.ChatFormatting;
@@ -17,6 +18,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,9 @@ import java.util.stream.IntStream;
 public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScreen<M> {
     /** By the mode's place in the machine's list. */
     private static final int[] MODE_COLOURS = {WindowColours.KEY, WindowColours.WAY_IN, WindowColours.ON, WindowColours.WAY_OUT};
+
+    /** The eye that shows the box in the world: the client's own. */
+    private static final int PRESS_EYE = -11;
 
     public AreaMachineScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -198,22 +203,37 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
             return true;
         }
         if (isOverArea(mouseX, mouseY)) {
-            areaClicked(mouseX, mouseY, button == 1 || Screen.hasShiftDown());
+            if (!clickTurn(mouseX, mouseY, button)) {
+                areaClicked(mouseX, mouseY, button == 1 || Screen.hasShiftDown());
+            }
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private void areaClicked(double mouseX, double mouseY, boolean big) {
-        if (Chrome.isOver(mouseX, mouseY, leftPos, topPos, AreaMachineMenu.AREA_EYE_BUTTON)) {
-            if (AreaPreview.isShown(machine())) {
-                AreaPreview.hide(machine());
-            } else {
-                AreaPreview.show(machine(), menu.area().around(machine()));
-            }
-            playClick();
+    /** Of what the open popover covers, its own eye alone. */
+    @Override
+    public @Nullable Turn turnAt(double mouseX, double mouseY) {
+        return !isOverArea(mouseX, mouseY) ? super.turnAt(mouseX, mouseY)
+                : Turn.at(List.of(Turn.eitherWay(AreaMachineMenu.AREA_EYE_BUTTON, PRESS_EYE, AreaPreview.isShown(machine()))),
+                        mouseX - leftPos, mouseY - topPos);
+    }
+
+    @Override
+    public void pressTurn(int id) {
+        if (id != PRESS_EYE) {
+            super.pressTurn(id);
             return;
         }
+        if (AreaPreview.isShown(machine())) {
+            AreaPreview.hide(machine());
+        } else {
+            AreaPreview.show(machine(), menu.area().around(machine()));
+        }
+        playClick();
+    }
+
+    private void areaClicked(double mouseX, double mouseY, boolean big) {
         for (int index = 0; index < WorkArea.NUMBERS; index++) {
             for (boolean up : new boolean[]{true, false}) {
                 if (menu.canStep(index, up)

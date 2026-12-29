@@ -493,7 +493,7 @@ public final class ModBlocks {
             DepotBlock::new,
             shell());
 
-    /** One kind of item, 65,536 of it: a drawer by itself, a Depot's shelf inside one. */
+    /** One kind of item: 65,536 of it as a drawer by itself, more as a Depot's shelf inside one. */
     public static final DeferredBlock<CrateBlock> CRATE = BLOCKS.registerBlock(
             CrateBlock.SURFACE,
             CrateBlock::new,

@@ -1,6 +1,8 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.Turn;
+import dev.symo.actualgenerators.menu.Turns;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -11,12 +13,14 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.List;
+
 /**
  * Every window of ours with slots in it: Escape closes the innermost thing first and goes one window back where it was
  * opened out of another, and the header's first place is the way back or the window's picture. One without slots is a
  * {@link SlotlessScreen}, which does the same.
  */
-abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractContainerScreen<M> {
+abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractContainerScreen<M> implements TurnedButtons.Window {
     protected WindowScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -95,11 +99,49 @@ abstract class WindowScreen<M extends AbstractContainerMenu> extends AbstractCon
             WayBack.press(menu);
             return true;
         }
-        if (mouse.press(mouseX, mouseY, button)) {
+        if (mouse.press(mouseX, mouseY, button) || clickTurn(mouseX, mouseY, button)) {
             return true;
         }
         pressed |= 1 << button;
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    // ------------------------------------------------------------------ buttons that are turned
+
+    /** What a click and the mouse wheel turn. */
+    private final TurnedButtons turned = new TurnedButtons(this);
+
+    /** The buttons that are turned, as the window stands: the menu's. */
+    protected List<Turn> turns() {
+        return menu instanceof Turns own ? own.turns() : List.of();
+    }
+
+    @Override
+    public @Nullable Turn turnAt(double mouseX, double mouseY) {
+        return Turn.at(turns(), mouseX - leftPos, mouseY - topPos);
+    }
+
+    @Override
+    public void pressTurn(int id) {
+        if (minecraft != null) {
+            Chrome.press(minecraft, menu.containerId, id);
+        }
+    }
+
+    /** A click on one of them. Every window's clicks end here; one that takes them all for a while asks this first. */
+    protected final boolean clickTurn(double mouseX, double mouseY, int button) {
+        return turned.click(mouseX, mouseY, button);
+    }
+
+    /** What the wheel does anywhere else: a list, a slider. */
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        return false;
+    }
+
+    @Override
+    public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return turned.scroll(mouseX, mouseY, scrollY) || scrolled(mouseX, mouseY, scrollY)
+                || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     // ------------------------------------------------------------------ drawing

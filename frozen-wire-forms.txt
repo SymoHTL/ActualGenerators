@@ -2,11 +2,12 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 13
+protocol 14
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
+enum item.gear.ArcCutterItem$Cut ONE_LOG, WHOLE_TREE
 enum item.gear.Gait WALK, SPRINT
-enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, STUN, FEED, CURE, SHIELD, REACH, HEAT, LEAP, HUSH
+enum item.gear.GearCost BLOCK, SHOT, DAMAGE, MODULE, FLIGHT, FALL, PULL, SMELT, SAPLING, STUN, FEED, CURE, UNDYING, REACH, HEAT, LEAP, HUSH
 enum item.gear.GearModule SIGHT, BREATHER, FLIGHT, SERVO, DAMPER, BOOSTER, MAGNET, WIDE_FIELD, INDUCTION, SEEDER, LIVE_EDGE, FOCUS, STUN, UPLINK, FEEDER, PURIFIER, SHIELD, LONG_REACH, FINS, HEAT_GUARD, SPRING, SOFT_SOLES
 enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTER, CASTER
 enum item.gear.Replanting$Tree FALLING, FELLED, STOPPED
@@ -28,7 +29,7 @@ enum logistics.SignalSource SIGNAL, COMPARATOR, STOCK
 enum logistics.StandingPads$Why OUT_OF_REACH, SYSTEM_OFF, NO_POWER, NO_RECEIVER, NO_ROOM, NO_SENDER, PAUSED, REDSTONE, EMPTY, WAITING, UNSET, UNLOADED, UNCLEAR
 enum machine.AsPlayer$Break REFUSED, GONE, MINE
 enum machine.Halt NONE, REDSTONE, NOT_FORMED, NO_INPUT, NO_RECIPE, TOO_LITTLE, NO_ROOM, NO_POWER, BUFFER_FULL, NO_FUEL, NO_ITEM_INPUT_HATCH, NO_ITEM_OUTPUT_HATCH, NO_FLUID_INPUT_HATCH, NO_FLUID_OUTPUT_HATCH, NO_ENERGY_HATCH, NO_HEAT, TOO_COLD, NO_SPAWNER, NO_LIGHT, NO_WATER, NO_POCKET, POCKET_SPENT, NO_SKY, NO_IMPACT, NO_CRYSTAL, NO_ORE, NO_MUD, RING_TOO_SMALL, LOOKING, CLAIMED, NOTHING_TO_BREAK, NO_FREE_SPOT, NO_SOURCE, NOT_ENDLESS, NOTHING_RIPE, NO_TARGET, FILTERED, PVP_OFF, HATCH_TAKEN, CANNOT_STAND
-enum machine.IoMode DISABLED, INPUT, OUTPUT, BOTH
+enum machine.IoMode DISABLED, INPUT, OUTPUT, BOTH, NONE
 enum machine.MachineSummary$Bar NONE, PROGRESS, RAMP, SPEED
 enum machine.MachineTier NONE, IRON, GOLD, DIAMOND, NETHERITE, ULTIMATE
 enum machine.RedstoneMode ALWAYS, WITH_SIGNAL, WITHOUT_SIGNAL
@@ -90,7 +91,8 @@ record menu.LogicPadMenu$Afar place: logistics.LinkedPlace, network: java.util.U
 record menu.NetworkOverviewMenu$Flow channel: int, kind: machine.TransferKind, amount: long
 record menu.NetworkOverviewMenu$Live tab: menu.NetworkOverviewMenu$Tab, kind: machine.TransferKind, channel: int, second: int, kept: int, flows: java.util.List<menu.NetworkOverviewMenu$Flow>, powered: boolean, things: java.util.Optional<java.util.List<logistics.FilterContents$Entry>>, amounts: java.util.List<java.lang.Long>, injectors: java.util.List<logistics.NetworkOverview$Injector>, overview: java.util.Optional<logistics.NetworkOverview>, refused: boolean
 record menu.NetworkOverviewMenu$Row index: int, pad: java.util.Optional<logistics.NetworkOverview$Pad>
-record menu.NetworkPickerMenu$Snapshot choices: java.util.List<logistics.LinkNetworkManager$Summary>, current: java.util.Optional<java.util.UUID>, owns: boolean, members: java.util.List<logistics.LinkNetworkManager$Member>, remembered: java.util.Optional<java.util.UUID>, teams: boolean
+record menu.NetworkPickerMenu$Opening teams: boolean, next: boolean, previous: boolean, claim: boolean
+record menu.NetworkPickerMenu$Snapshot choices: java.util.List<logistics.LinkNetworkManager$Summary>, current: java.util.Optional<java.util.UUID>, owns: boolean, members: java.util.List<logistics.LinkNetworkManager$Member>, remembered: java.util.Optional<java.util.UUID>, opening: menu.NetworkPickerMenu$Opening
 record menu.PadAreaMenu$Head network: java.lang.String, colour: int, gone: boolean, label: java.lang.String, width: int, height: int, depth: int, front: net.minecraft.core.Direction, kinds: java.util.List<menu.PadAreaMenu$Kind>
 record menu.PadAreaMenu$Kind block: net.minecraft.world.level.block.Block, count: int
 record menu.PadAreaMenu$State kind: int, sides: int, also: boolean, found: logistics.PadSurvey$Result, run: java.util.Optional<logistics.PadRun$Tally>
@@ -123,9 +125,10 @@ record network.SetFilterPayload containerId: int, index: int, entry: logistics.F
 record network.SetPadLabelPayload containerId: int, label: java.lang.String, push: boolean
 record network.SetPadNumberPayload containerId: int, field: int, value: long
 record network.StatisticsPayload containerId: int, told: menu.StatisticsMenu$Told
-record network.TankFluidsPayload containerId: int, fluids: java.util.List<net.neoforged.neoforge.fluids.FluidStack>
+record network.TankFluidsPayload containerId: int, fluids: java.util.List<storage.FluidLayer>
 record network.WindowBackPayload containerId: int
 record network.WindowLeadsBackPayload containerId: int
 record processing.BeamNews now: float, soon: float, in: int, inserted: boolean, left: int, what: processing.BeamNews$What
 record recipe.ChemicalRecipe$Vein weight: int, dimensions: java.util.List<net.minecraft.resources.ResourceLocation>
 record storage.CrateContents item: net.minecraft.world.item.ItemStack, count: long, shown: net.minecraft.world.item.ItemStack, each: long
+record storage.FluidLayer fluid: net.neoforged.neoforge.fluids.FluidStack, amount: long

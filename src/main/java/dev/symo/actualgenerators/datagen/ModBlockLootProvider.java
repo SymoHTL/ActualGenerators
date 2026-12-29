@@ -83,7 +83,7 @@ public class ModBlockLootProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.FLUX_GLASS.get());
         add(ModBlocks.FLUX_RACK.get(), block -> itselfCarrying(block, DataComponents.CONTAINER));
         add(ModBlocks.CRATE.get(), block -> itselfCarrying(block, ModDataComponents.CRATE.get()));
-        add(ModBlocks.STRATUM_TANK.get(), this::itselfWithItsFluid);
+        add(ModBlocks.STRATUM_TANK.get(), block -> itselfCarrying(block, ModDataComponents.FLUID_LAYERS.get()));
         dropSelf(ModBlocks.FLUX_VAULT.get());
         dropSelf(ModBlocks.DEPOT.get());
         dropSelf(ModBlocks.POLYMER_DECKING.get());

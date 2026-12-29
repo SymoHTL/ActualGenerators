@@ -70,9 +70,9 @@ import java.util.function.Consumer;
  * outside or out of the structure, and nothing it refuses goes through a store's.
  *
  * <p>Being a machine, a hatch has the machine's faces: a {@link SideConfig} relative to the way
- * it was placed, every face open the hatch's own way or off, set up in the same side panel every
- * machine has, and one auto toggle, IN on an input hatch or OUT on an output one, for whether
- * it pulls or pushes through its open faces itself. Faces that look into the structure are
+ * it was placed, every face open the hatch's own way, left to others ({@link IoMode#NONE}, that way
+ * too) or off, set up in the same side panel every machine has, and one auto toggle, IN on an input
+ * hatch or OUT on an output one, for whether it pulls or pushes through its open faces itself. Faces that look into the structure are
  * blocked. The hatch's redstone mode gates that, the way a machine's gates its work. It never
  * ticks: the controller's transfer pass works every hatch ({@link #autoTransfer}).
  *
@@ -87,6 +87,9 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     private static final String KEY_ITEMS = "Items";
     private static final String KEY_TANK = "Tank";
     private static final String KEY_FILTER = "Filter";
+    /** How many markers a face can wear, none among them, and the bits of one. */
+    public static final int MARKERS = IoMode.values().length + 1;
+    private static final int MARKER_BITS = 3;
     /** The proxy for a query with no side. */
     private static final int NO_SIDE = Direction.values().length;
 
@@ -232,8 +235,13 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return FluidStack.EMPTY;
     }
 
+    /** How much of a fluid a store has. */
+    public long storeAmount(IFluidHandler store, FluidStack fluid) {
+        return store instanceof LayeredTank tank ? tank.amountOf(fluid) : fluid.getAmount();
+    }
+
     /** What a store holds when it is full of one thing: what is in it now, and the room of its next kind. */
-    public int storeCapacity(IFluidHandler store) {
+    public long storeCapacity(IFluidHandler store) {
         return store instanceof LayeredTank tank ? tank.capacity() : store.getTankCapacity(0);
     }
 
@@ -417,7 +425,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      */
     @Override
     public @Nullable IEnergyStorage energyForSide(@Nullable Direction side) {
-        if (kind() != HatchKind.ENERGY || (side != null && (blocked(side) || !mode(side).isActive()))) {
+        if (kind() != HatchKind.ENERGY || !opensTo(side)) {
             return null;
         }
         int index = side == null ? NO_SIDE : side.ordinal();
@@ -450,14 +458,52 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return kind != null && sideConfig.auto(kind, goesOut());
     }
 
-    /** The side panel's face button: off, open, off again. Nothing on a face that looks into the structure. */
-    public void toggleSide(RelativeSide side) {
+    /** What a face can be set to, in the order its button goes through: shut, left to others, open the hatch's own way. */
+    public List<IoMode> sideChoices() {
+        return List.of(IoMode.DISABLED, IoMode.NONE, direction().mode());
+    }
+
+    /** The side panel's face button, a click on or a click back. Nothing on a face that looks into the structure. */
+    public void cycleSide(RelativeSide side, boolean back) {
         TransferKind kind = transferKind();
         if (kind == null || blocked(side)) {
             return;
         }
-        sideConfig.set(kind, side, sideConfig.get(kind, side).isActive() ? IoMode.DISABLED : direction().mode());
+        sideConfig.set(kind, side, sideConfig.get(kind, side).step(sideChoices(), back));
         changed(true);
+    }
+
+    /** A hatch is a door one way, for others too: through a face that is left to them an input hatch is filled and an output hatch emptied. */
+    @Override
+    protected IoMode opens(TransferKind kind, Direction side) {
+        IoMode mode = super.opens(kind, side);
+        return mode == IoMode.NONE ? direction().mode() : mode;
+    }
+
+    @Override
+    public void takeSides(List<Integer> ordinals) {
+        super.takeSides(ordinals);
+        keepToOwnWay();
+    }
+
+    /**
+     * Every face is one of the hatch's own choices, whatever a save or a card says, and the one auto flag is the one its kind and
+     * direction can use: a hatch is one block per direction.
+     */
+    private void keepToOwnWay() {
+        IoMode open = direction().mode();
+        for (TransferKind kind : TransferKind.material()) {
+            for (RelativeSide side : RelativeSide.all()) {
+                IoMode mode = sideConfig.get(kind, side);
+                sideConfig.set(kind, side, mode.isWorked() ? open : mode);
+            }
+        }
+        boolean auto = auto();
+        sideConfig.setAutoMask(0);
+        TransferKind kind = transferKind();
+        if (kind != null && auto) {
+            sideConfig.setAuto(kind, goesOut(), true);
+        }
     }
 
     /** The panel's IN toggle on an input hatch, OUT on an output one; the wrench flips the same flag. */
@@ -508,6 +554,22 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         return box != null && inStructure(controller, box, worldPosition.relative(side));
     }
 
+    /** The marker every face of the block wears in the world, three bits a world direction ({@link #marker}). */
+    public int markers() {
+        int markers = 0;
+        for (Direction side : Direction.values()) {
+            IoMode mode = mode(side);
+            int marker = mode == IoMode.NONE && goesOut() ? MARKERS - 1 : mode.ordinal();
+            markers |= marker << side.ordinal() * MARKER_BITS;
+        }
+        return markers;
+    }
+
+    /** One face's out of them: 0 for none, then by {@link IoMode}, the last two being {@code NONE} on an input and on an output hatch. */
+    public static int marker(int markers, Direction side) {
+        return markers >> side.ordinal() * MARKER_BITS & (1 << MARKER_BITS) - 1;
+    }
+
     private static boolean inStructure(MultiblockControllerBlockEntity controller,
                                        MultiblockControllerBlockEntity.Structure box,
                                        BlockPos pos) {
@@ -543,6 +605,12 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /**
+     * Moves things through this hatch of its own accord, for the controller's transfer pass: the
+     * hatch's own slots or tank, or for an energy hatch the controller's buffer, against whatever
+     * stands past every face that is open that way, not left to others, and does not look into the structure. Never
+     * into the structure itself: a hatch pushing into the next hatch along the wall would be a
+     * loop. No redstone mode: the auto toggle is the whole switch, the same auto input and auto
+     * output setting the machines have.
      */
     void autoTransfer(ServerLevel level, MultiblockControllerBlockEntity controller, int ticks) {
         handOver();
@@ -564,7 +632,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
                 continue;
             }
             IoMode mode = sideConfig.get(kind, facing, side);
-            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.canInput() : mode.canOutput())) {
+            if (inStructure(controller, box, worldPosition.relative(side)) || !(inward ? mode.pulls() : mode.pushes())) {
                 perTick.drop(side, !inward);
             } else {
                 through(level, controller, kind, side, inward, ticks);
@@ -694,7 +762,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         }
         Direction facing = facing();
         for (Direction side : Direction.values()) {
-            if (!sideConfig.get(kind, facing, side).canOutput() || inStructure(controller, box, worldPosition.relative(side))) {
+            if (!sideConfig.get(kind, facing, side).pushes() || inStructure(controller, box, worldPosition.relative(side))) {
                 continue;
             }
             T theirs = beside(capability, caches, level, side);
@@ -833,20 +901,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         controllerPos = tag.contains(KEY_CONTROLLER, Tag.TAG_LONG) ? BlockPos.of(tag.getLong(KEY_CONTROLLER)) : null;
         mode = HatchSignal.byOrdinal(tag.getInt(KEY_MODE));
         emitted = tag.getInt(KEY_EMITTED);
-        // A face is the hatch's own way or off, whatever a save says, and the one auto flag is
-        // the one its kind and direction can use: a hatch is one block per direction.
-        IoMode open = direction().mode();
-        for (TransferKind kind : TransferKind.material()) {
-            for (RelativeSide side : RelativeSide.all()) {
-                sideConfig.set(kind, side, sideConfig.get(kind, side).isActive() ? open : IoMode.DISABLED);
-            }
-        }
-        boolean auto = auto();
-        sideConfig.setAutoMask(0);
-        TransferKind kind = transferKind();
-        if (kind != null && auto) {
-            sideConfig.setAuto(kind, goesOut(), true);
-        }
+        keepToOwnWay();
         OversizedStacks.load(tag, KEY_ITEMS, items, registries);
         OversizedStacks.load(tag, KEY_FILTER, filter, registries);
         if (tag.contains(KEY_TANK, Tag.TAG_COMPOUND)) {
@@ -876,7 +931,7 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
 
     /** What a face lets through right now; a query with no side is answered as if both ways were open. */
     private IoMode allowed(@Nullable Direction side) {
-        return side == null ? IoMode.BOTH : mode(side);
+        return side == null ? IoMode.BOTH : opens(TransferKind.ENERGY, side);
     }
 
     private @Nullable IEnergyStorage controllerEnergy() {
@@ -885,11 +940,16 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** Holds nothing and moves nothing until a formed controller stands behind it. */
-    private final class EnergyProxy implements IEnergyStorage {
+    private final class EnergyProxy implements IEnergyStorage, StoreDoor {
         private final @Nullable Direction side;
 
         EnergyProxy(@Nullable Direction side) {
             this.side = side;
+        }
+
+        @Override
+        public @Nullable Object storeBehind() {
+            return controllerEnergy() instanceof StoreDoor door ? door.storeBehind() : null;
         }
 
         @Override

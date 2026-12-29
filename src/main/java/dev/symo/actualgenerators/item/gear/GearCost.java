@@ -29,11 +29,11 @@ public enum GearCost {
     STUN,
     /** A thing the Feeder eats. */
     FEED,
-    /** An effect the Purifier takes off. */
+    /** An effect the Purifier keeps off or takes off. */
     CURE,
-    /** A half heart the Shield builds up. */
-    SHIELD,
-    /** A block built or broken that only the Long Reach reaches. */
+    /** A death the Undying Module prevents. */
+    UNDYING,
+    /** A block built or broken that only the Long Reach reaches, and a hit or a use on such a mob. */
     REACH,
     /** A half heart of fire the Heat Guard takes. */
     HEAT,
@@ -59,7 +59,7 @@ public enum GearCost {
             case STUN -> ServerConfig.valueOr(ServerConfig.GEAR_STUN_SHARE, 200);
             case FEED -> ServerConfig.valueOr(ServerConfig.GEAR_FEED_SHARE, 200);
             case CURE -> ServerConfig.valueOr(ServerConfig.GEAR_CURE_SHARE, 1_000);
-            case SHIELD -> ServerConfig.valueOr(ServerConfig.GEAR_SHIELD_SHARE, 2_500);
+            case UNDYING -> ServerConfig.valueOr(ServerConfig.GEAR_UNDYING_SHARE, 250_000);
             case REACH -> ServerConfig.valueOr(ServerConfig.GEAR_REACH_SHARE, 50);
             case HEAT -> ServerConfig.valueOr(ServerConfig.GEAR_HEAT_SHARE, 500);
             case LEAP -> ServerConfig.valueOr(ServerConfig.GEAR_LEAP_SHARE, 100);

@@ -16,6 +16,7 @@ import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.level.block.Block;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -176,6 +177,15 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     }
 
     @Override
+    public List<Turn> turns() {
+        List<Turn> turns = new ArrayList<>(super.turns());
+        if (formed()) {
+            turns.add(Turn.cycle(SEED_MODE_BUTTON, BUTTON_SEED_MODE, BUTTON_SEED_MODE_BACK));
+        }
+        return turns;
+    }
+
+    @Override
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_SEED) {
             if (player.level() instanceof ServerLevel level) {
@@ -185,6 +195,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         }
         if (id == BUTTON_SEED_MODE || id == BUTTON_SEED_MODE_BACK) {
             machine.setSeedMode(id == BUTTON_SEED_MODE ? machine.seedMode().next() : machine.seedMode().previous());
+            machine.turnedByHand();
             return true;
         }
         return super.clickMenuButton(player, id);

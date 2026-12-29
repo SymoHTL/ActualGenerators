@@ -1,9 +1,13 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
+import dev.symo.actualgenerators.menu.Turn;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The window of a multiblock's controller: the chassis, and the preview row, the Build tab and the resize popover
@@ -56,6 +60,26 @@ public class MultiblockScreen<M extends MultiblockControllerMenu<?>> extends Mac
     @Override
     protected boolean closeInner() {
         return preview.closePopover() || super.closeInner();
+    }
+
+    /** With the hologram's eye, and nothing but that while the resize popover has the window. */
+    @Override
+    protected List<Turn> turns() {
+        Turn eye = preview.eye();
+        List<Turn> turns = new ArrayList<>(preview.resizing() ? List.of() : super.turns());
+        if (eye != null) {
+            turns.add(eye);
+        }
+        return turns;
+    }
+
+    @Override
+    public void pressTurn(int id) {
+        if (id == MultiblockPreviewRow.PRESS_EYE) {
+            preview.pressEye();
+        } else {
+            super.pressTurn(id);
+        }
     }
 
     @Override

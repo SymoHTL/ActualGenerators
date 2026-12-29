@@ -44,7 +44,7 @@ import java.util.UUID;
  * every press and at the end of a run, and sends it down; the window shows that and nothing it looked up
  * itself. While a run goes on only how far it is travels, every few ticks.
  */
-public class PadAreaMenu extends AbstractContainerMenu {
+public class PadAreaMenu extends AbstractContainerMenu implements Turns {
     public static final int BUTTON_PLACE = 0;
     public static final int BUTTON_TAKE_OFF = 1;
     public static final int BUTTON_STOP = 2;
@@ -291,6 +291,23 @@ public class PadAreaMenu extends AbstractContainerMenu {
     /** There only with a pad on one of the lit sides: with none it would change nothing. */
     public boolean showsAlso() {
         return !state.running() && state.found.standing() > 0;
+    }
+
+    /** The sides, and whether pads that stand there are set up too; none while a run goes on. */
+    @Override
+    public List<Turn> turns() {
+        List<Turn> turns = new ArrayList<>();
+        if (state.running()) {
+            return turns;
+        }
+        if (showsAlso()) {
+            turns.add(Turn.eitherWay(ALSO_BUTTON, BUTTON_ALSO, state.also));
+        }
+        for (RelativeSide side : RelativeSide.all()) {
+            Direction facing = side.toDirection(head.front());
+            turns.add(Turn.toggle(side(side), BUTTON_SIDE_BASE + facing.get3DDataValue(), state.lit(facing)));
+        }
+        return turns;
     }
 
     /** A side the pads go on, blue in a white edge as a picked row is; or one they do not. */

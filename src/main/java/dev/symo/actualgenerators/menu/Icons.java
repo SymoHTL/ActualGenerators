@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The pictures the windows' square buttons wear, as data a server can read: a button that is a
@@ -554,21 +556,21 @@ public final class Icons {
             "...#######...",
             ".............");
 
-    /** A shield: the module of that name. */
-    public static final Icon SHIELD = new Icon("a shield",
-            "......#......",
-            "....##+##....",
-            ".###..+..###.",
-            ".#....+....#.",
-            ".#....+....#.",
-            ".#....+....#.",
-            ".#+++++++++#.",
-            ".#....+....#.",
-            "..#...+...#..",
-            "..#...+...#..",
-            "...#..+..#...",
+    /** A Totem of Undying, its arms out: the module that saves from death. */
+    public static final Icon TOTEM = new Icon("a Totem of Undying",
+            "...#######...",
+            "..#.......#..",
+            "..#.##.##.#..",
+            "..#..#.#..#..",
+            "..#.......#..",
+            "..#..+++..#..",
+            "###.......###",
+            "#..+.....+..#",
+            ".##.+++++.##.",
+            "...#.....#...",
             "....#.+.#....",
-            ".....###.....");
+            ".....#.#.....",
+            "......#......");
 
     /** A hand that points at a block: the Long Reach. */
     public static final Icon REACH = new Icon("a hand that points at a block",
@@ -761,6 +763,38 @@ public final class Icons {
             ".+++.....+++.",
             ".............",
             ".............");
+
+    /** The foot of a tree, and the tree left alone: a cutter that takes the log it hits. */
+    public static final Icon ONE_LOG = new Icon("one log",
+            "....+++++....",
+            "..++.....++..",
+            ".+.........+.",
+            ".+.........+.",
+            ".+.........+.",
+            "..++.....++..",
+            "....++.++....",
+            ".....+.+.....",
+            "....#####....",
+            "....#####....",
+            "....#####....",
+            "....#####....",
+            "+++++++++++++");
+
+    /** A tree with its leaves: a cutter that takes all of it. */
+    public static final Icon WHOLE_TREE = new Icon("a whole tree",
+            "....#####....",
+            "..##.....##..",
+            ".#...+.+...#.",
+            ".#.+.....+.#.",
+            ".#...+.+...#.",
+            "..##.....##..",
+            "....##.##....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            ".....#.#.....",
+            "....#...#....",
+            "+++++++++++++");
 
     /** Two leaves on a stem out of the ground: the Seeder module. */
     public static final Icon SAPLING = new Icon("a sapling",
@@ -1138,6 +1172,28 @@ public final class Icons {
             "#####",
             ".###.",
             "..#..");
+
+    /** The two for a way that is open to others and none the machine goes itself. */
+    public static final Icon UP_OPEN = new Icon("an open arrowhead up",
+            "..#..",
+            ".#.#.",
+            "#...#");
+
+    public static final Icon DOWN_OPEN = new Icon("an open arrowhead down",
+            "#...#",
+            ".#.#.",
+            "..#..");
+
+    /**
+     * The mark on a side of a machine for one of its two ways, in or out: an arrowhead for a way the machine goes itself once it is
+     * told to, an open one for a way that is left to others, null for one that is shut.
+     */
+    public static @Nullable Icon way(IoMode mode, boolean out) {
+        if (out ? !mode.canOutput() : !mode.canInput()) {
+            return null;
+        }
+        return out ? mode.pushes() ? UP : UP_OPEN : mode.pulls() ? DOWN : DOWN_OPEN;
+    }
 
     public static final Icon BEFORE = new Icon("an arrowhead to the left",
             "..#",

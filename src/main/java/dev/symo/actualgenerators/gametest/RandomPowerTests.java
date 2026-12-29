@@ -268,14 +268,14 @@ public final class RandomPowerTests {
                         }
                         IoMode out = from.sideConfig().get(TransferKind.ENERGY, from.getBlockState().getValue(MachineBlock.FACING), side);
                         IoMode in = to.sideConfig().get(TransferKind.ENERGY, to.getBlockState().getValue(MachineBlock.FACING), side.getOpposite());
-                        boolean pooled = from instanceof SurgeBankBlockEntity && to instanceof SurgeBankBlockEntity && out.isActive() && in.isActive();
+                        boolean pooled = from instanceof SurgeBankBlockEntity && to instanceof SurgeBankBlockEntity && out.isActive() && in.isActive() && (out.isWorked() || in.isWorked());
                         if (pass == 0 && pooled) {
                             int gone = pool[one];
                             for (int i = 0; i < many; i++) {
                                 pool[i] = pool[i] == gone ? pool[other] : pool[i];
                             }
-                        } else if (pass == 1 && !pooled && out.canOutput() && in.canInput()
-                                && (from.sideConfig().autoPush(TransferKind.ENERGY) || to.sideConfig().autoPull(TransferKind.ENERGY))) {
+                        } else if (pass == 1 && !pooled && (from.sideConfig().autoPush(TransferKind.ENERGY) && out.pushes() && in.canInput()
+                                || to.sideConfig().autoPull(TransferKind.ENERGY) && in.pulls() && out.canOutput())) {
                             flows[pool[one]][pool[other]] = true;
                             if (to instanceof SurgeBankBlockEntity && from.energyStorage().stored() > 0) {
                                 return true;

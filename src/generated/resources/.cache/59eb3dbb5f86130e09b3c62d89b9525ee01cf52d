@@ -1,4 +1,4 @@
-// 1.21.1	2026-12-28T22:14:22.2235659	Loot Tables
+// 1.21.1	2026-12-29T19:01:12.0501207	Loot Tables
 c3789d45c1565da0a7a527bb260141397d3b8fd8 data/actualgenerators/loot_table/blocks/aluminum_block.json
 bb444147b4eada94a8f350bb7fcbe45efcbd20a2 data/actualgenerators/loot_table/blocks/annihilation_furnace.json
 f5bc7bfa6d351e3398e59963265c8b8909ab7788 data/actualgenerators/loot_table/blocks/arc_pylon.json
@@ -94,7 +94,7 @@ e386590e31fb63356240894cb238feb2ee0cff72 data/actualgenerators/loot_table/blocks
 7a9b6192c7881e966bc2c069d4686c448eb2aa22 data/actualgenerators/loot_table/blocks/silver_block.json
 642a4ef5d89aa885f1000cdc98412d4957894e9e data/actualgenerators/loot_table/blocks/silver_ore.json
 6f3cdbf73936779af072193ffaa151302f9526aa data/actualgenerators/loot_table/blocks/spawner_siphon.json
-982a9396bed44ff7cf20fdac09a544658d4895b3 data/actualgenerators/loot_table/blocks/stratum_tank.json
+a587b0e973b9576613da7cdd6ca49a3fd20af32e data/actualgenerators/loot_table/blocks/stratum_tank.json
 202ad6b7bac2b7c21d95856abbe3a6a1491caf64 data/actualgenerators/loot_table/blocks/surge_bank.json
 2697d8df0f1049006215f81cf4f42167df98efd5 data/actualgenerators/loot_table/blocks/tesla_array.json
 aea6ccae3ec4c135c75dc251db2800a529c4c164 data/actualgenerators/loot_table/blocks/tesla_coil.json

@@ -91,9 +91,6 @@ public final class GearModules {
     /** Why this module does not go into this slot of a tool that takes it, or null where it does. */
     public static @Nullable Component whyNotInto(ItemStack gear, GearModule module, int slot) {
         Gear kind = kind(gear);
-        if (module.isRetired()) {
-            return module.says().getFirst();
-        }
         if (kind == null || !kind.modules().contains(module)) {
             return Component.translatable("message.actualgenerators.gear.module.other", Fits.names(module.into()));
         }
@@ -108,13 +105,17 @@ public final class GearModules {
             if (there == module) {
                 return Component.translatable("message.actualgenerators.gear.module.twice", ModItems.gearModule(module).get().getDescription());
             }
-            if (there != null && (there == GearModule.FOCUS && module == GearModule.WIDE_FIELD
-                    || there == GearModule.WIDE_FIELD && module == GearModule.FOCUS)) {
+            if (there != null && (undoes(there, module) || undoes(module, there))) {
                 return Component.translatable("message.actualgenerators.gear.module.against", ModItems.gearModule(module).get().getDescription(),
                         ModItems.gearModule(there).get().getDescription());
             }
         }
         return null;
+    }
+
+    /** A Focus takes the jumps away that these two add to. */
+    private static boolean undoes(GearModule module, GearModule other) {
+        return module == GearModule.FOCUS && (other == GearModule.WIDE_FIELD || other == GearModule.LIVE_EDGE);
     }
 
     /** Why a click with this module onto the tool puts it nowhere. */
@@ -318,6 +319,7 @@ public final class GearModules {
         }
         if (what == GearCost.SHOT && kind.host() == GearModule.Host.CASTER) {
             percent += on.contains(GearModule.WIDE_FIELD) ? GearStats.wideFieldCosts() : 0;
+            percent += on.contains(GearModule.LIVE_EDGE) ? GearStats.liveEdgeCosts() : 0;
             percent += on.contains(GearModule.FOCUS) ? GearStats.focusCosts() : 0;
         }
         return percent;

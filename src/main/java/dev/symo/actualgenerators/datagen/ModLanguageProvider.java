@@ -245,7 +245,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.uplink_module", "Uplink Module");
         add("item.actualgenerators.feeder_module", "Saturation Module");
         add("item.actualgenerators.purifier_module", "Purification Module");
-        add("item.actualgenerators.shield_module", "Absorption Module");
+        add("item.actualgenerators.shield_module", "Undying Module");
         add("item.actualgenerators.long_reach_module", "Reach Module");
         add("item.actualgenerators.fins_module", "Fins Module");
         add("item.actualgenerators.heat_guard_module", "Fire Resistance Module");
@@ -279,7 +279,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.digs", "Mines: %s");
         add("gui.actualgenerators.gear.untuned", "Not tuned to a block yet");
         add("gui.actualgenerators.gear.tuned", "%1$s: +%2$s%%");
-        add("gui.actualgenerators.gear.cuts", "Fells whole trees");
+        add("gui.actualgenerators.gear.cuts", "Fells: %s");
+        add("gui.actualgenerators.gear.cut.one_log", "Single logs");
+        add("gui.actualgenerators.gear.cut.whole_tree", "Whole trees");
+        add("gui.actualgenerators.gear.cut.one_log.tip", "Only the log you mine");
+        add("gui.actualgenerators.gear.cut.whole_tree.tip", "The whole tree. Sneak to mine only one log");
         add("gui.actualgenerators.gear.fed", "Powered by the chestplate");
         add("key.categories.actualgenerators", "Actual Generators");
         add("key.actualgenerators.gear", "Arc Suit and tool settings");
@@ -350,14 +354,13 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.servo", "Increases your walking and sprinting speed and your step height");
         add("gui.actualgenerators.gear.module.damper", "Prevents fall damage");
         add("gui.actualgenerators.gear.module.feeder", "Automatically eats food from your inventory when you are hungry, without wasting any");
-        add("gui.actualgenerators.gear.module.purifier", "Removes Poison, Wither, Blindness, Nausea and Hunger");
-        add("gui.actualgenerators.gear.module.shield", "Absorption hearts: %1$s. They start to regenerate %2$s s after you last took damage");
-        add("gui.actualgenerators.gear.module.long_reach", "Block interaction range: +%s");
+        add("gui.actualgenerators.gear.module.purifier", "Protects you from Poison, Wither, Blindness, Nausea and Hunger");
+        add("gui.actualgenerators.gear.module.shield", "Saves you from a hit that would kill you. Hearts left: %1$s. Cooldown: %2$s s");
+        add("gui.actualgenerators.gear.module.long_reach", "Block and entity interaction range: +%s");
         add("gui.actualgenerators.gear.module.fins", "You swim much faster. Water, soul sand, honey and cobwebs no longer slow you down, and you mine at full speed while swimming and flying");
         add("gui.actualgenerators.gear.module.heat_guard", "Fire, lava and magma blocks no longer hurt you");
         add("gui.actualgenerators.gear.module.spring", "Jump height: up to %s, adjustable in the window. Sneak for a normal jump");
         add("gui.actualgenerators.gear.module.soft_soles", "Sculk Sensors and Wardens do not notice your footsteps");
-        add("gui.actualgenerators.gear.module.retired", "This module no longer fits into anything. You can throw it away");
         add("gui.actualgenerators.gear.modules", "Modules");
         add("gui.actualgenerators.gear.module.booster", "Mining speed: x%1$s");
         add("gui.actualgenerators.gear.module.booster.caster", "Time between shots: %1$s s");
@@ -366,6 +369,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.wide_field.caster", "Additional targets: %1$s. Maximum distance between targets in blocks: %2$s");
         add("gui.actualgenerators.gear.module.induction", "Automatically smelts what you mine");
         add("gui.actualgenerators.gear.module.seeder", "Replants felled trees with their own saplings");
+        add("gui.actualgenerators.gear.module.live_edge", "Additional targets: %1$s. Damage: x%2$s");
         add("gui.actualgenerators.gear.module.focus", "The arc hits only one target, with %1$sx the damage");
         add("gui.actualgenerators.gear.module.stun", "Stuns targets for %1$s s. Bosses and players get Slowness at most");
         add("gui.actualgenerators.gear.module.costs.booster", "Blocks, hits and shots cost %s%% more");
@@ -373,13 +377,14 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.costs.wide_field", "Shots cost %s%% more");
         add("gui.actualgenerators.gear.module.costs.induction", "Per smelted item: %s");
         add("gui.actualgenerators.gear.module.costs.seeder", "Per planted sapling: %s");
+        add("gui.actualgenerators.gear.module.costs.live_edge", "Shots cost %s%% more");
         add("gui.actualgenerators.gear.module.costs.focus", "Shots cost %s%% more");
         add("gui.actualgenerators.gear.module.costs.stun", "Per target: %s");
         add("gui.actualgenerators.gear.module.costs.damper", "Per block of fall height that would cause damage: %s");
         add("gui.actualgenerators.gear.module.costs.feeder", "Per food item: %s");
-        add("gui.actualgenerators.gear.module.costs.purifier", "Per removed effect: %s");
-        add("gui.actualgenerators.gear.module.costs.shield", "Per regenerated half heart: %s");
-        add("gui.actualgenerators.gear.module.costs.long_reach", "Per block beyond your normal range: %s");
+        add("gui.actualgenerators.gear.module.costs.purifier", "Per effect: %s");
+        add("gui.actualgenerators.gear.module.costs.shield", "Per prevented death: %s");
+        add("gui.actualgenerators.gear.module.costs.long_reach", "Per block, hit or use beyond your normal range: %s");
         add("gui.actualgenerators.gear.module.costs.heat_guard", "Per half heart of damage prevented: %s");
         add("gui.actualgenerators.gear.module.costs.spring", "Per extra block of jump height: %s");
         add("gui.actualgenerators.gear.module.costs.soft_soles", "Per silent step: %s");
@@ -388,6 +393,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.wide_field.name", "Area");
         add("gui.actualgenerators.gear.module.induction.name", "Smelting");
         add("gui.actualgenerators.gear.module.seeder.name", "Replanting");
+        add("gui.actualgenerators.gear.module.live_edge.name", "Live Edge");
         add("gui.actualgenerators.gear.module.focus.name", "Focus");
         add("gui.actualgenerators.gear.module.stun.name", "Stun");
         add("gui.actualgenerators.gear.module.booster.short", "Speed: x%s");
@@ -397,6 +403,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.wide_field.short.caster", "Targets: +%s");
         add("gui.actualgenerators.gear.module.induction.short", "Auto-Smelting");
         add("gui.actualgenerators.gear.module.seeder.short", "Replants");
+        add("gui.actualgenerators.gear.module.live_edge.short", "Targets: +%s");
         add("gui.actualgenerators.gear.module.sight.short", "Night Vision");
         add("gui.actualgenerators.gear.module.breather.short", "Water Breathing");
         add("gui.actualgenerators.gear.module.flight.short", "Creative Flight");
@@ -404,7 +411,11 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.damper.short", "Feather Falling");
         add("gui.actualgenerators.gear.module.feeder.short", "Saturation");
         add("gui.actualgenerators.gear.module.purifier.short", "Purification");
-        add("gui.actualgenerators.gear.module.shield.short", "Absorption: +%s");
+        add("gui.actualgenerators.gear.module.shield.short", "Undying");
+        add("gui.actualgenerators.gear.undying.ready", "Undying: ready");
+        add("gui.actualgenerators.gear.undying.rests", "Ready in %s s");
+        add("gui.actualgenerators.gear.undying.low", "Undying: low on FE");
+        add("message.actualgenerators.gear.undying", "The Undying Module saved you. Ready again in %s s");
         add("gui.actualgenerators.gear.module.long_reach.short", "Reach: +%s");
         add("gui.actualgenerators.gear.module.fins.short", "No Slowdown");
         add("gui.actualgenerators.gear.module.heat_guard.short", "Fire Resistance");
@@ -614,7 +625,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.all", "All mobs except young, tamed and named ones");
         add("gui.actualgenerators.area.mode.everything", "Everything: tamed, named and young mobs, all players too");
         add("gui.actualgenerators.area.mode.players", "Players only, you too");
-        add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks, slowly wears out");
+        add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks and slowly wears out. With an Ultimate Tier Upgrade it never does.");
         add("gui.actualgenerators.block_shifter.blocks", "Blocks to place");
         add("gui.actualgenerators.block_shifter.learning", "The first of its kind takes longer");
         add("gui.actualgenerators.block_shifter.batch", "%s blocks at a time");
@@ -642,6 +653,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.store.hatches", "Hatches: floor and crown only");
         add("gui.actualgenerators.stratum_tank.total", "%s / %s B");
         add("gui.actualgenerators.stratum_tank.would_hold", "Holds %s buckets at this size");
+        add("gui.actualgenerators.stratum_tank.together", "%1$s blocks: room \u00d7%2$s");
+        add("gui.actualgenerators.stratum_tank.together.one", "%1$s block: room \u00d7%2$s");
         add("gui.actualgenerators.stratum_tank.fluid", "%1$s: %2$s mB");
         add("gui.actualgenerators.stratum_tank.fluid.hint", "Click it with a bucket or tank to take this one");
         add("gui.actualgenerators.stratum_tank.gauge", "%s / %s mB");
@@ -673,8 +686,10 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.depot.no_crates", "No Crates inside");
         add("gui.actualgenerators.depot.crates", "%s of %s Crates in use");
         add("gui.actualgenerators.depot.crates.one", "%s of %s Crate in use");
-        add("gui.actualgenerators.depot.would_hold", "Holds %s Crates at this size");
-        add("gui.actualgenerators.depot.would_hold.one", "Holds %s Crate at this size");
+        add("gui.actualgenerators.depot.together", "%1$s/%2$s Crates: room \u00d7%3$s");
+        add("gui.actualgenerators.depot.together.one", "%1$s/%2$s Crate: room \u00d7%3$s");
+        add("gui.actualgenerators.depot.would_hold", "%1$s Crates for %2$s items");
+        add("gui.actualgenerators.depot.would_hold.one", "%1$s Crate for %2$s items");
         add("gui.actualgenerators.depot.search", "Search");
         add("gui.actualgenerators.depot.count", "%s in here");
         // What an item hatch says once it stands in the wall of a store: one line a store, by the store's own name.
@@ -952,9 +967,15 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Needs a signal");
         add("gui.actualgenerators.redstone.without_signal", "Needs no signal");
         add("gui.actualgenerators.mode.disabled", "Disabled");
+        add("gui.actualgenerators.mode.none", "None");
         add("gui.actualgenerators.mode.input", "Input");
         add("gui.actualgenerators.mode.output", "Output");
         add("gui.actualgenerators.mode.both", "Input and output");
+        add("gui.actualgenerators.mode.disabled.tip", "Nothing passes here");
+        add("gui.actualgenerators.mode.none.tip", "This block moves nothing here itself, others may");
+        add("gui.actualgenerators.mode.input.tip", "Things only go in here");
+        add("gui.actualgenerators.mode.output.tip", "Things only come out here");
+        add("gui.actualgenerators.mode.both.tip", "Things go in and come out here");
         add("gui.actualgenerators.side.front", "Front");
         add("gui.actualgenerators.side.back", "Back");
         add("gui.actualgenerators.side.left", "Left");
@@ -1529,7 +1550,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.why.no_power", "No power to send");
         add("gui.actualgenerators.statistics.why.no_power.tip", "Sending anything but FE takes power from an Energy Injector; this network's are empty or missing");
         add("gui.actualgenerators.statistics.why.no_receiver", "No receiver");
-        add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel");
+        add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel, or only pads on the same store");
         add("gui.actualgenerators.statistics.why.no_room", "Not accepted");
         add("gui.actualgenerators.statistics.why.no_room.tip", "It has something to send, but every receiver is full or refuses it");
         add("gui.actualgenerators.statistics.why.no_sender", "No sender");
@@ -1613,6 +1634,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.claim", "Claim");
         add("gui.actualgenerators.picker.claim.tip", "No owner yet: anyone may manage it");
         add("gui.actualgenerators.picker.claim.hint", "Click: make it yours and private");
+        add("gui.actualgenerators.picker.claim.armed", "Click again to make it yours");
         add("gui.actualgenerators.picker.shared.public", "Public");
         add("gui.actualgenerators.picker.shared.private", "Private");
         add("gui.actualgenerators.picker.shared.team", "Team");
@@ -1620,6 +1642,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.shared.private.tip", "Private: the owner and invited players");
         add("gui.actualgenerators.picker.shared.team.tip", "Team: the owner, their team and invited players");
         add("gui.actualgenerators.picker.shared.hint", "Click: switch");
+        add("gui.actualgenerators.picker.shared.armed", "Click again to switch to %s");
+        add("gui.actualgenerators.picker.shared.armed.back", "Right-click again to switch to %s");
+        add("gui.actualgenerators.picker.shared.armed.hint", "Other players' pads and injectors come off the network");
         add("gui.actualgenerators.picker.invite", "Invite");
         add("gui.actualgenerators.picker.invite.name", "Player name");
         add("gui.actualgenerators.picker.invite.tip", "Lets a player see, join and set up this network");

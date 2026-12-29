@@ -33,7 +33,7 @@ import java.util.List;
  * menu's tick, so a click that arrives between the two found the view one pass old and wrote it
  * back over the pass, and the FE the pass had handed to the gear was made twice.
  */
-public class FluxCouplerMenu extends HeldItemMenu {
+public class FluxCouplerMenu extends HeldItemMenu implements Turns {
     /** Flips the coupler on or off. Same id as the machine menus use, for one habit rather than two. */
     public static final int BUTTON_TOGGLE_ACTIVE = MachineMenu.BUTTON_TOGGLE_MODE;
 
@@ -154,6 +154,11 @@ public class FluxCouplerMenu extends HeldItemMenu {
 
     public static int maxUpgrades() {
         return ServerConfig.tuning().maxUpgrades(UpgradeType.ENERGY);
+    }
+
+    @Override
+    public List<Turn> turns() {
+        return List.of(Turn.eitherWay(TOGGLE_BUTTON, BUTTON_TOGGLE_ACTIVE, isActive()));
     }
 
     @Override

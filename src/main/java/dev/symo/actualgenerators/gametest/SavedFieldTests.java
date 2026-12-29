@@ -694,10 +694,20 @@ public final class SavedFieldTests {
             BlockEntity chamber = helper.getBlockEntity(beside);
             aWaitOf(helper, chamber.saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("QuietUntil") - helper.getLevel().getGameTime(),
                     ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100), "a shaken chamber stays quiet");
-            long driven = helper.getBlockEntity(ring).saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("DrivenAt");
-            helper.assertTrue(driven <= helper.getLevel().getGameTime(), "a collider's beam was last driven "
-                    + (driven - helper.getLevel().getGameTime()) + " ticks from now");
+            drivenByNow(helper, ring, "that came into the world");
+            // What a command reads into a block that stands there comes by no loading of a chunk.
+            HolderLookup.Provider registries = helper.getLevel().registryAccess();
+            CompoundTag saved = helper.getBlockEntity(ring).saveWithoutMetadata(registries);
+            saved.putLong("DrivenAt", far);
+            helper.getBlockEntity(ring).loadWithComponents(saved, registries);
+            drivenByNow(helper, ring, "whose data was put into it");
         }).thenSucceed();
+    }
+
+    private static void drivenByNow(GameTestHelper helper, BlockPos ring, String which) {
+        long from = helper.getBlockEntity(ring).saveWithoutMetadata(helper.getLevel().registryAccess()).getLong("DrivenAt")
+                - helper.getLevel().getGameTime();
+        helper.assertTrue(from <= 0, "the beam of a collider " + which + " was last driven " + from + " ticks from now");
     }
 
     /** All of the wait, but for the few ticks since the load. */

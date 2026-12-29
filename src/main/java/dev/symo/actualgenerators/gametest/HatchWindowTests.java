@@ -108,11 +108,11 @@ public final class HatchWindowTests {
         List<Runnable> all = new ArrayList<>();
         switch (hatch.kind()) {
             case FLUID -> {
-                int most = window.isDoor() ? Integer.MAX_VALUE : hatch.tank().getCapacity();
+                long most = window.isDoor() ? Long.MAX_VALUE : hatch.tank().getCapacity();
                 for (long amount : StoreTests.figures(most)) {
                     all.add(() -> {
-                        StoreTests.wide(window, HatchMenu.DATA_TANK_AMOUNT_LO, 2, amount);
-                        StoreTests.wide(window, HatchMenu.DATA_TANK_CAPACITY_LO, 2, most);
+                        StoreTests.wide(window, HatchMenu.DATA_TANK_AMOUNT, 4, amount);
+                        StoreTests.wide(window, HatchMenu.DATA_TANK_CAPACITY, 4, most);
                         StoreTests.wide(window, HatchMenu.DATA_TANK_FLUID_LO, 2, BuiltInRegistries.FLUID.getId(Fluids.WATER));
                     });
                 }

@@ -22,7 +22,7 @@ import snownee.jade.api.WailaPlugin;
  *
  * <p>The energy bar is Jade's own; only the numbers behind it are ours ({@link
  * MachineEnergyView}), because the capability Jade would read them from is an int and a
- * controller's buffer is not.
+ * controller's buffer is not. The same goes for a Stratum Tank's fluids ({@link TankFluidView}).
  *
  * <p>Loaded by Jade itself, so nothing here runs when Jade is absent.
  */
@@ -36,6 +36,7 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockDataProvider(LogicPadStatusProvider.INSTANCE, LogicPadBlockEntity.class);
         // Hatches are machines now, so the one registration covers them; a second would draw the bar twice.
         registration.registerEnergyStorage(MachineEnergyView.INSTANCE, MachineBlockEntity.class);
+        registration.registerFluidStorage(TankFluidView.INSTANCE, MachineBlockEntity.class);
     }
 
     @Override
@@ -44,6 +45,7 @@ public class ActualGeneratorsJadePlugin implements IWailaPlugin {
         registration.registerBlockComponent(HatchStatusProvider.INSTANCE, HatchBlock.class);
         registration.registerBlockComponent(LogicPadStatusProvider.INSTANCE, LogicPadBlock.class);
         registration.registerEnergyStorageClient(MachineEnergyView.INSTANCE);
+        registration.registerFluidStorageClient(TankFluidView.INSTANCE);
         // The upper half of a machine two blocks tall has nothing to say of its own.
         registration.addRayTraceCallback((hit, accessor, original) -> accessor instanceof BlockAccessor block
                 ? atItsMainBlock(registration, block) : accessor);

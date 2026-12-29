@@ -7,12 +7,12 @@ import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.FilterMenu;
-import dev.symo.actualgenerators.menu.FilterTermsLayout;
 import dev.symo.actualgenerators.menu.FilterWindowText;
 import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
@@ -1011,11 +1011,6 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             }
             return true;
         }
-        if (terms.buttonAt(mouseX, mouseY, leftPos, topPos) == FilterTermsLayout.Term.ENCHANTED) {
-            click();
-            send(index, FilterTermsLayout.turned(entry, button == 1));
-            return true;
-        }
         if (button != 0) {
             return false;
         }
@@ -1120,20 +1115,26 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
             toggle(Drawer.DATA);
             return true;
         }
-        if (FilterMenu.canLookElsewhere(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_WRITTEN_BUTTON)) {
+        return false;
+    }
+
+    /** What is turned on the open entry's page; the list has nothing of the kind. */
+    @Override
+    protected List<Turn> turns() {
+        return page == Page.LIST ? List.of() : menu.turns(index, drawer == Drawer.MORE);
+    }
+
+    /** By a click or by the wheel, it takes what stands in a box first, which is part of the entry it changes. */
+    @Override
+    public void pressTurn(int id) {
+        leave();
+        FilterContents.Entry next = FilterMenu.turned(menu.entry(index), id);
+        if (next == null) {
+            press(id);
+        } else {
             click();
-            send(index, entry.withTerms(entry.terms().withWritten(!entry.terms().written())));
-            return true;
+            send(index, next);
         }
-        int which = FilterMenu.canMatch(entry) && over(mouseX, mouseY, FilterMenu.ENTRY_MATCH_BUTTON) ? FilterMenu.ENTRY_MATCH
-                : over(mouseX, mouseY, FilterMenu.ENTRY_RECEIVE_BUTTON) ? FilterMenu.ENTRY_RECEIVE
-                : over(mouseX, mouseY, FilterMenu.ENTRY_SEND_BUTTON) ? FilterMenu.ENTRY_SEND
-                : over(mouseX, mouseY, FilterMenu.ENTRY_PUSH_BUTTON) ? FilterMenu.ENTRY_PUSH
-                : over(mouseX, mouseY, FilterMenu.ENTRY_MODE_BUTTON) ? FilterMenu.ENTRY_MODE : -1;
-        if (which >= 0) {
-            press(FilterMenu.entryButton(index, which));
-        }
-        return which >= 0;
     }
 
     /** Which tag or mod is under the mouse, or -1; what a name fits is only shown. */
@@ -1220,14 +1221,14 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int step = (int) Math.signum(scrollY);
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        int step = (int) Math.signum(by);
         switch (drawer) {
             case NONE -> first = Math.clamp(first - step, 0, Math.max(0, menu.contents().size() - FilterMenu.ROWS));
             case PICK -> scroll = Math.max(0, scroll - step);
             case DATA -> {
                 return dataEditor != null && (dataEditor.isMouseOver(mouseX, mouseY) || over(mouseX, mouseY, FilterMenu.DATA_BAR))
-                        && dataEditor.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+                        && dataEditor.mouseScrolled(mouseX, mouseY, 0, by);
             }
             case MORE -> {
                 return false;

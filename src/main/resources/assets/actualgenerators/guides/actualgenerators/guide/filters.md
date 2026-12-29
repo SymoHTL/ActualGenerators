@@ -92,7 +92,8 @@ alone has no Keep, no Amount and no slots.
 
 When several entries fit one thing, the first one that has a Keep gives the Keep, the first one that has an
 Amount gives the Amount, and the slots of all of them count together. An ME or Refined Storage system has no slots,
-so there an entry counts without them. A [hatch](multiblocks.md) reads what an entry lets through, and none
+and those of a [Depot](stores.md) change with what is in it: there the slots of an Allow entry do not count, and a Block for
+some slots blocks nothing. A [hatch](multiblocks.md) reads what an entry lets through, and none
 of its numbers.
 
 ## Four switches on every entry

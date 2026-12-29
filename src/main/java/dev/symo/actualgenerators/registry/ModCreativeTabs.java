@@ -87,7 +87,7 @@ public final class ModCreativeTabs {
                         for (var gear : ModItems.gear()) {
                             output.accept(gear.get());
                         }
-                        for (GearModule module : GearModule.toHave()) {
+                        for (GearModule module : GearModule.values()) {
                             output.accept(ModItems.gearModule(module).get());
                         }
                         output.accept(ModItems.IRON_DUST.get());

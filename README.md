@@ -74,7 +74,9 @@ Every machine in the mod ships with the same chassis:
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to. Switched on, what is made goes straight into the
-  neighbor, and only what does not fit there into the machine's own slots.
+  neighbor, and only what does not fit there into the machine's own slots. A face is Disabled
+  (nothing passes), None (the machine moves nothing there itself, pipes and other machines
+  do what they like), Input, Output, or Input and output.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
@@ -201,7 +203,7 @@ tick.
   one) for whether the hatch moves things itself on the structure's transfer pass; no
   redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
   as well: what may come in, or which product leaves here. The **Wrench**, used on the hatch while sneaking, flips that toggle
-  without opening anything. Every open face wears a marker. No pipes needed; the tab
+  without opening anything. Every face that is not disabled wears a marker. No pipes needed; the tab
   with the controller's picture beside the window opens the controller's window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
   surface, rimmed only where the structure ends; the tap's plate becomes rings of fins round its
@@ -297,7 +299,7 @@ tick.
   - The **Block Shifter** breaks, places or swaps blocks. The first of a kind takes four
     times as long, after that it knows the kind and keeps it when it is taken down. An
     enchanted book with Silk Touch or Fortune works in it for 1,024 blocks, and a hopper,
-    a pipe or a pad can bring the next one.
+    a pipe or a pad can bring the next one; with an Ultimate Tier Upgrade it lasts forever.
   - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
     three in a row of water, or more than 10,000 sources of anything) and leaves it as it is,
     Drain takes the pool away and sets a block of yours in its place if you give it some.
@@ -322,8 +324,10 @@ tick.
     crystals: 81.1 MFE for the smallest full of Lead crystals, 816 TFE for the largest full of
     Darmstadtium ones. Take racks out and what the other crystals have no room for is lost.
   - The **Stratum Tank** keeps up to eight fluids in layers you see through its glass, the heaviest at
-    the bottom, 256 to 87,808 buckets. Every hatch reaches every layer.
-  - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate. An ingot, its block and its
+    the bottom. A block of room is worth 256 buckets, and the whole tank doubles with every 50 of them: 256 buckets for
+    the smallest, 10.2 million for the largest. Every hatch reaches every layer.
+  - The **Depot** keeps items in **Crates**, 65,536 of one kind to a Crate, and each of them holds twice as much with
+    every 50 Crates in it: 2.6 billion items in the largest. An ingot, its block and its
     nuggets are one kind: blocks go in, nuggets come out. Pipes and AE2 count it once, as ingots, and a Filter in an
     output hatch gives blocks or nuggets instead. A Crate on its own is a drawer.
 - **Crystal Charger** (energy storage) — **Built.** Charger/discharger
@@ -350,11 +354,11 @@ tick.
 - **Tools and the Arc Suit** — **Built.** Three tools and a suit of armor with a slot for a Flux Crystal, which
   is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
-  whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
+  whole tree, or one log by a switch, and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
   monster to monster; the **Arc Suit** takes a share of any damage and thirteen modules (Night Vision, Water Breathing, Saturation and Purification in
-  the helmet, Flight, Absorption and Reach in the chestplate, Swiftness, Fins and Fire Resistance in the leggings, Feather Falling, Jump Boost
-  and Silencer in the boots), and each piece is worn in one of three looks, picked in its window. There are eight modules for the tools (Haste, Magnet,
-  Area, Smelting, Replanting, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
+  the helmet, Flight, Undying and Reach in the chestplate, Swiftness, Fins and Fire Resistance in the leggings, Feather Falling, Jump Boost
+  and Silencer in the boots), and each piece is worn in one of three looks, picked in its window. There are nine modules for the tools (Haste, Magnet,
+  Area, Smelting, Replanting, Live Edge, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
   crystal, the Arc Cutter four at most; Smelting smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
   your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows what it takes. Nothing
   wears out.
@@ -395,7 +399,8 @@ channel can each spread their own way. Priority decides before the spread, which
 receivers of the highest priority are served first, and a lower one gets only
 what they have no room for. In, Out and Push each have a redstone mode of their own
 (on a fresh pad Out needs a signal, In and Push ignore it), and
-every button that cycles goes on with a left click and back with a right. The
+every button that cycles goes on with a left click and back with a right, and the mouse
+wheel over it does the same; over a switch, up is on and down is off. The
 **Filter** item in the link's slot is per link as well. A Filter is set
 up in its own window: one list of up to 270 entries, each saying what it does, beside
 it the entry you click, or the ways to add one (an item or the fluid in it, a tag, a

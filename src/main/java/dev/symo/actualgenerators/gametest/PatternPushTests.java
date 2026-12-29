@@ -150,6 +150,17 @@ public final class PatternPushTests {
         helper.succeed();
     }
 
+    /** Coal that is named first takes the input slot, the only one there is for the iron: it moves over to the fuel slot, and the pattern goes. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void aPartThatLiesInTheOnlyPlaceOfAnotherMovesOver(GameTestHelper helper) {
+        PadFace door = oneNetwork(helper);
+        FURNACES.forEach(furnace -> LogicPadTests.face(helper, furnace.above(), Direction.DOWN).link(CHANNEL, TransferKind.ITEM).setPriority(1));
+        boolean went = door.pushWhole(new PatternParts(List.of(new ItemStack(Items.COAL), new ItemStack(Items.RAW_IRON)), List.of(), List.of()), BOTH_DOORS, null);
+        helper.assertTrue(went, "coal and iron go into one furnace, whichever is named first: " + furnaces(helper));
+        assertHolds(helper, FURNACES.get(0), 1, 1);
+        helper.succeed();
+    }
+
     /**
      * A part goes into one machine or nowhere: two raw iron, and every furnace with room for one
      * more. Before, a push handed one to each.

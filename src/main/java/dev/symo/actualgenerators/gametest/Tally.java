@@ -1,8 +1,8 @@
 package dev.symo.actualgenerators.gametest;
 
 import org.jetbrains.annotations.Nullable;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.minecraft.server.level.ServerLevel;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.ItemFamily;
 import dev.symo.actualgenerators.storage.CrateContents;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -82,10 +82,8 @@ final class Tally {
             // A filled bucket or a tank in there counts like one anywhere else.
             add(crate.item().copyWithCount(1), many * crate.count());
         }
-        for (SimpleFluidContent fluid : stack.getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of())) {
-            if (!fluid.isEmpty()) {
-                add(fluid(fluid.copy()), many * fluid.getAmount());
-            }
+        for (FluidLayer layer : FluidLayer.onItem(stack)) {
+            add(fluid(layer.fluid()), many * layer.amount());
         }
         for (var part : List.of(ModDataComponents.SLOTS.get(), DataComponents.CONTAINER)) {
             stack.getOrDefault(part, ItemContainerContents.EMPTY).nonEmptyItems().forEach(inside -> add(inside, many));

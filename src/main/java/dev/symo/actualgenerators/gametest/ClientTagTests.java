@@ -11,6 +11,7 @@ import dev.symo.actualgenerators.network.ClientTag;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateBlockEntity;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.storage.StratumTankBlockEntity;
 import io.netty.buffer.Unpooled;
@@ -205,7 +206,7 @@ public final class ClientTagTests {
             machine.energyStorage().setEnergy(full ? machine.energyStorage().capacity() : 0);
         }
         if (block instanceof StratumTankBlockEntity tank) {
-            tank.tank().set(full ? List.of(new FluidStack(Fluids.WATER, 1_000), new FluidStack(Fluids.LAVA, 500)) : List.of());
+            tank.tank().set(full ? List.of(FluidLayer.of(new FluidStack(Fluids.WATER, 1_000)), FluidLayer.of(new FluidStack(Fluids.LAVA, 500))) : List.of());
         }
         for (FluidTank tank : fieldsOf(block, FluidTank.class)) {
             tank.setFluid(full ? new FluidStack(Fluids.WATER, 1_000) : FluidStack.EMPTY);

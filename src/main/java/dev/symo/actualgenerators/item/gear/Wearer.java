@@ -2,9 +2,12 @@ package dev.symo.actualgenerators.item.gear;
 
 import com.google.common.collect.MapMaker;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffect;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -15,12 +18,11 @@ final class Wearer {
     /** By the player itself and not by its number, which whoever respawns takes over. */
     private static final Map<ServerPlayer, Wearer> WEARERS = new MapMaker().weakKeys().makeMap();
 
-    /** How many of the player's yellow half hearts are the Shield's. */
-    float shield;
-    /** Those of them that step aside for an Absorption, until the next tick ({@link Shield#onEffect}). */
-    float aside;
-    /** When something last hurt the player. */
-    long hurtAt;
+    /** No entity has this number. */
+    static final int NOBODY = -1;
+
+    /** When the Purifier was last paid for keeping one of these off. */
+    final Map<Holder<MobEffect>, Long> keptOffAt = new HashMap<>();
     /** The last fire the Heat Guard was paid for: when, and how much of it. */
     long burnedAt = Long.MIN_VALUE / 2;
     float burned;
@@ -31,6 +33,9 @@ final class Wearer {
     /** The block the player clicked last, where only the Long Reach reaches it, and when. */
     @Nullable BlockPos far;
     long farAt;
+    /** Whom the player hit or used last, by the entity's number, where only the Long Reach reaches them, and when. */
+    int farMob = NOBODY;
+    long farMobAt;
 
     private Wearer() {
     }

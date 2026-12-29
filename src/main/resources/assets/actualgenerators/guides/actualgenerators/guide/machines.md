@@ -13,8 +13,15 @@ Every machine in the mod, generators included, is built on one chassis. Learn it
 
 ## Faces
 
-Each of the six faces has a mode per kind of thing the machine moves (items, fluids, energy): Input, Output, Input and output, or Disabled. The
-face buttons in the window are a cross of six squares; a left click steps a face forward, a right
+Each of the six faces has a mode per kind of thing the machine moves (items, fluids, energy):
+
+- **Disabled**: nothing passes, whoever moves it.
+- **None**: the machine moves nothing here itself. Pipes, hoppers, pads and other machines put in and take out as they like.
+- **Input**: things only go in.
+- **Output**: things only come out.
+- **Input and output**: things go in and come out.
+
+The face buttons in the window are a cross of six squares; a left click steps a face forward, a right
 click steps it back. A face says what is *allowed* through it. A pipe or a pad on that face may pull
 or push whatever the mode allows, whenever it likes.
 
@@ -35,7 +42,8 @@ On a hatch, used while sneaking, it is a switch and not a change: whoever may op
 
 Under the face cross sit two more switches per kind: **Auto-output** and **Auto-input**. These are
 the machine's own initiative: with Auto-output on, it shoves its output into whatever sits on an
-output face; with Auto-input on, it takes from whatever sits on an input face.
+output face; with Auto-input on, it takes from whatever sits on an input face. A face set to None is
+left out of both.
 
 What a machine makes with Auto-output on goes straight into the neighbor and never through its own
 slot. Only what the neighbor has no room for lies in the slot or the tank, until there is room again.
@@ -57,6 +65,9 @@ The redstone button, a small square that is gray, red or green by its mode, cycl
 redstone modes: Ignored, Needs a signal and Needs no signal.
 Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
+
+The mouse wheel turns every such button too, in every window of the mod: down is the left click, up the right one.
+Over a switch, up turns it on and down turns it off.
 
 ## What you hear
 

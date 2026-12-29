@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.machine.Movers;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -19,7 +20,7 @@ final class HatchDoors {
     }
 
     /** Items. What an output hatch may not give is not shown there either. */
-    record Items(HatchBlockEntity hatch, @Nullable Direction side) implements IItemHandler {
+    record Items(HatchBlockEntity hatch, @Nullable Direction side) implements StoreDoor.Items {
         private @Nullable StoreItems store() {
             MultiblockControllerBlockEntity controller = hatch.controller();
             return controller == null || !hatch.opensTo(side) ? null : controller.doorItems();
@@ -27,6 +28,29 @@ final class HatchDoors {
 
         private boolean takesIn() {
             return hatch.direction() == HatchDirection.INPUT;
+        }
+
+        @Override
+        public @Nullable Object storeBehind() {
+            return store();
+        }
+
+        @Override
+        public @Nullable Trial<ItemStack> trial() {
+            StoreItems store = takesIn() ? store() : null;
+            return store == null ? null : store.trial();
+        }
+
+        @Override
+        public boolean isFor(ItemStack stack) {
+            StoreItems store = takesIn() ? store() : null;
+            return store != null && hatch.lets(stack) && store.isFor(stack);
+        }
+
+        @Override
+        public int placesFor(List<ItemStack> things) {
+            StoreItems store = store();
+            return store == null ? 0 : store.placesFor(things);
         }
 
         /** Everything another inventory gives that the Filter lets through and the store has room for. */
@@ -78,10 +102,33 @@ final class HatchDoors {
     }
 
     /** Fluids. Asked for no fluid by name, an output hatch gives the first one its Filter allows. */
-    record Fluids(HatchBlockEntity hatch, @Nullable Direction side) implements IFluidHandler {
-        private @Nullable IFluidHandler store() {
+    record Fluids(HatchBlockEntity hatch, @Nullable Direction side) implements StoreDoor.Fluids {
+        private @Nullable StoreDoor.Fluids store() {
             MultiblockControllerBlockEntity controller = hatch.controller();
             return controller == null || !hatch.opensTo(side) ? null : controller.doorFluids();
+        }
+
+        @Override
+        public @Nullable Object storeBehind() {
+            return store();
+        }
+
+        @Override
+        public @Nullable Trial<FluidStack> trial() {
+            StoreDoor.Fluids store = takesIn() ? store() : null;
+            return store == null ? null : store.trial();
+        }
+
+        @Override
+        public boolean isFor(FluidStack stack) {
+            StoreDoor.Fluids store = takesIn() ? store() : null;
+            return store != null && hatch.lets(stack) && store.isFor(stack);
+        }
+
+        @Override
+        public int placesFor(List<FluidStack> things) {
+            StoreDoor.Fluids store = store();
+            return store == null ? 0 : store.placesFor(things);
         }
 
         private boolean takesIn() {

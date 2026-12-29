@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -23,7 +24,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What is in a Crate: a kind of item ({@link ItemFamily}) and how many, counted in its smallest
  * form. It holds 65,536 of the main one, ingots for a metal, and forgets its kind when the last is
- * taken. Broken, it keeps everything on its item.
+ * taken. In a Depot that stands it holds more, the more Crates there are ({@link #standsWith}). Broken, it
+ * keeps everything on its item. One that holds more than it has room for now, because it came out of a
+ * Depot or the Depot got smaller, keeps all of it and takes nothing in until it is below again.
  *
  * <p>Every way in and out is {@link #insert} and {@link #extract}; a Depot round it counts along
  * and works its Crates through the same two.
@@ -50,6 +53,9 @@ public class CrateBlockEntity extends BlockEntity {
     /** The Depot that counts this one, told when it goes. */
     @NotSaved("set again by the Depot's next look at its inside")
     private @Nullable DepotStock counted;
+    /** How often what it holds on its own it holds now: more than once only in a Depot that stands. */
+    @NotSaved("set again by the Depot's next look at its inside")
+    private double factor = 1;
 
     private final IItemHandler drawer = new Drawer();
 
@@ -75,7 +81,7 @@ public class CrateBlockEntity extends BlockEntity {
                 family = countInMain(server);
             }
             int form = Math.max(0, family.formOf(item));
-            count *= family.unit(form);
+            count = LongMath.saturatedMultiply(count, family.unit(form));
             item = family.forms().getFirst();
             isCountedBy(family);
         }
@@ -114,13 +120,30 @@ public class CrateBlockEntity extends BlockEntity {
         return count;
     }
 
-    /** How many of the smallest form of a kind fit into one Crate. */
+    /** How many of the smallest form of a kind fit into one Crate that stands on its own. */
     public static long capacityFor(ItemFamily family) {
-        return ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536) * family.unit(family.main());
+        return capacityFor(family, 1);
+    }
+
+    /** The same for one that holds this many times as much: whole ones of the main form, up to what a long counts. */
+    public static long capacityFor(ItemFamily family, double factor) {
+        long unit = family.unit(family.main());
+        return itemsFor(factor, Long.MAX_VALUE / unit) * unit;
+    }
+
+    /** Items of one kind in such a Crate, and never more than {@code most}. */
+    static long itemsFor(double factor, long most) {
+        return StoreBlockEntity.dense(ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536), factor, most);
     }
 
     void countedBy(@Nullable DepotStock depot) {
         counted = depot;
+    }
+
+    /** The Depot round it says how many times as much as on its own it holds; 1 for a Crate that stands alone again. */
+    void standsWith(double times) {
+        factor = times;
+        showFill();
     }
 
     /** Puts as many of a stack in as go; how many that are. Nothing of another kind than the one in it. */
@@ -138,7 +161,7 @@ public class CrateBlockEntity extends BlockEntity {
             return 0;
         }
         long unit = kind.unit(form);
-        int fits = (int) Math.clamp((capacityFor(kind) - count) / unit, 0, amount);
+        int fits = (int) Math.clamp((capacityFor(kind, factor) - count) / unit, 0, amount);
         if (fits > 0 && !simulate) {
             if (isEmpty()) {
                 count = 0;
@@ -184,7 +207,7 @@ public class CrateBlockEntity extends BlockEntity {
             return;
         }
         ItemFamily kind = family();
-        int fill = kind == null ? 0 : (int) Math.clamp(-Math.floorDiv(-count * FULLEST, capacityFor(kind)), 1, FULLEST);
+        int fill = kind == null ? 0 : (int) Math.clamp(Math.ceil(count * (double) FULLEST / capacityFor(kind, factor)), 1, FULLEST);
         if (state.getValue(CrateBlock.FILL) != fill) {
             level.setBlock(worldPosition, state.setValue(CrateBlock.FILL, fill), Block.UPDATE_CLIENTS);
         }
@@ -225,7 +248,7 @@ public class CrateBlockEntity extends BlockEntity {
         }
         long unit = kind.unit(kind.main());
         return Component.translatable("message.actualgenerators.crate.holds", kind.forms().get(kind.main()).getHoverName(),
-                Numbers.sent(count / unit), Numbers.sent(capacityFor(kind) / unit));
+                Numbers.sent(count / unit), Numbers.sent(capacityFor(kind, factor) / unit));
     }
 
     // ------------------------------------------------------------------ the drawer
@@ -252,7 +275,8 @@ public class CrateBlockEntity extends BlockEntity {
             if (kind == null || slot != 0) {
                 return ItemStack.EMPTY;
             }
-            return kind.forms().get(kind.main()).copyWithCount((int) Math.min(Integer.MAX_VALUE, count / kind.unit(kind.main())));
+            long unit = kind.unit(kind.main());
+            return kind.forms().get(kind.main()).copyWithCount(IntDoor.held(count / unit, Math.max(0, capacityFor(kind, factor) - count) / unit));
         }
 
         @Override
@@ -279,8 +303,9 @@ public class CrateBlockEntity extends BlockEntity {
         @Override
         public int getSlotLimit(int slot) {
             ItemFamily kind = family();
-            return kind == null || slot != 0 ? ServerConfig.valueOr(ServerConfig.CRATE_ITEMS, 65_536)
-                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind) / kind.unit(kind.main()));
+            // One out of a Depot may hold more than it has room for, and no slot shows more than its limit.
+            return kind == null || slot != 0 ? (int) itemsFor(factor, Integer.MAX_VALUE)
+                    : (int) Math.min(Integer.MAX_VALUE, Math.max(count, capacityFor(kind, factor)) / kind.unit(kind.main()));
         }
 
         @Override

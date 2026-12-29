@@ -24,6 +24,7 @@ import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.PadCards;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.network.DeletePadLabelPayload;
@@ -1192,6 +1193,9 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             // A click anywhere else is the player moving on, with what they typed.
             leaveEditor(BoxLeft.CLICK);
         }
+        if (clickTurn(mouseX, mouseY, button)) {
+            return true;
+        }
         LogicPadMenu.Target target = targetAt(mouseX, mouseY);
         if (button == 1) {
             // On the Filter in the slot its window; else what the place has for a right click, and nothing where it has none.
@@ -1208,12 +1212,24 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** A right click is the bigger step on a stepper, one back on a button that cycles, and leaving on the network's key, the second time. */
+    /** Nothing under the label's popover, nor where a number is typed. */
+    @Override
+    public @Nullable Turn turnAt(double mouseX, double mouseY) {
+        boolean covered = editor != null && (editing == EDIT_LABEL || editor.isMouseOver(mouseX, mouseY) || isOverTheTyping(mouseX, mouseY));
+        return covered ? null : super.turnAt(mouseX, mouseY);
+    }
+
+    /** By a click or by the wheel, it is the player moving on, with what they typed. */
+    @Override
+    public void pressTurn(int id) {
+        leaveEditor(BoxLeft.CLICK);
+        press(id);
+    }
+
+    /** A right click is the bigger step on a stepper, and leaving on the network's key, the second time. */
     private boolean pressRight(LogicPadMenu.Target target) {
         switch (target.part()) {
             case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(target.which(), stepIndex(true), target.part() == LogicPadMenu.Part.PLUS));
-            case REDSTONE -> press(LogicPadMenu.redstonePress(PadAction.byOrdinal(target.which()), true));
-            case SPREAD -> press(LogicPadMenu.spreadPress(PadAction.byOrdinal(target.which()), true));
             case NETWORK -> {
                 if (menu.isLinked()) {
                     pressAsked(LogicPadMenu.BUTTON_NETWORK_LEAVE);
@@ -1236,7 +1252,6 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
             case NETWORK -> press(LogicPadMenu.BUTTON_NETWORK_PICK);
             case EXPORT -> press(LogicPadMenu.BUTTON_EXPORT);
             case IMPORT -> importClipboard();
-            case PAUSE -> press(LogicPadMenu.BUTTON_PAUSE);
             case RESET -> pressAsked(LogicPadMenu.BUTTON_RESET);
             case GUIDE -> {
                 if (minecraft != null && minecraft.player != null) {
@@ -1251,16 +1266,16 @@ public class LogicPadScreen extends WindowScreen<LogicPadMenu> {
                 }
             }
             case TAB -> press(LogicPadMenu.BUTTON_TAB_BASE + which);
-            case ROLE -> press(LogicPadMenu.rolePress(PadAction.byOrdinal(which)));
-            case REDSTONE -> press(LogicPadMenu.redstonePress(PadAction.byOrdinal(which), false));
             case SOURCE -> press(LogicPadMenu.BUTTON_SOURCE_BASE + which);
-            case SPREAD -> press(LogicPadMenu.spreadPress(PadAction.byOrdinal(which), false));
             case NUMBER -> openEditor(which);
             case MINUS, PLUS -> press(LogicPadMenu.nudgeButton(which, stepIndex(false), target.part() == LogicPadMenu.Part.PLUS));
             case FILTER -> {
                 if (menu.opensFilter()) {
                     press(LogicPadMenu.BUTTON_FILTER);
                 }
+            }
+            case PAUSE, ROLE, REDSTONE, SPREAD -> {
+                // Turned, by the click before this.
             }
         }
     }

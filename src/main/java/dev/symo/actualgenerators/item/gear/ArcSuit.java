@@ -40,7 +40,7 @@ import java.util.Map;
  *
  * <p>A hit and a fall are paid for when they come, and what draws all the time once a second ({@link #pass}). Every tick only
  * one thing is asked here, of leggings with a speed of their own for a sprint: whether their wearer sprints ({@link #tick}). The
- * modules that do more than set a number have a class each beside this one, and {@link Fins} and {@link Shield} look every tick too.
+ * modules that do more than set a number have a class each beside this one, and {@link Fins} look every tick too.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public final class ArcSuit {
@@ -102,7 +102,6 @@ public final class ArcSuit {
         set(player, Attributes.STEP_HEIGHT, steps ? GearStats.servoStep() : 0, AttributeModifier.Operation.ADD_VALUE);
         hurry(player, grade);
         set(player, NeoForgeMod.CREATIVE_FLIGHT, works(player, GearModule.FLIGHT) ? 1 : 0, AttributeModifier.Operation.ADD_VALUE);
-        Shield.refresh(player);
         LongReach.refresh(player);
         Fins.refresh(player);
         MobEffectInstance sight = player.getEffect(MobEffects.NIGHT_VISION);
@@ -147,7 +146,6 @@ public final class ArcSuit {
         } else if (ArcSuitItem.hasTwoSpeeds(player.getItemBySlot(EquipmentSlot.LEGS))) {
             hurry(player, gradeOf(player, chest));
         }
-        Shield.putBack(player);
     }
 
     /** Once a second: what works is paid for, and what ran out of charge stops. */
@@ -171,8 +169,8 @@ public final class ArcSuit {
         Feeder.pass(player, chest);
         Purifier.pass(player, chest);
         Spring.pass(player);
+        Undying.dropOldHearts(player);
         refresh(player);
-        Shield.pass(player, chest);
     }
 
     /** How much of itself the Servo gives and costs, in per cent: it has a slider for each gait. */
@@ -257,6 +255,7 @@ public final class ArcSuit {
             // Of endless damage there is no share to take off. Armour makes no number at all of it, which would leave the
             // wearer with a health that is none either: neither alive nor dead.
             event.setNewDamage(Float.MAX_VALUE);
+            Undying.takes(player, event);
             return;
         }
         double armour = 0;
@@ -275,8 +274,17 @@ public final class ArcSuit {
         if (each > 0 && !player.hasInfiniteMaterials()) {
             off = Math.clamp(GearPower.energy(chest) / (double) each - byArmour, 0, off);
         }
+        boolean kills = event.getNewDamage() - off >= player.getHealth() + player.getAbsorptionAmount();
+        if (kills && Undying.takes(player, event)) {
+            return;
+        }
         if (byArmour + off > 0) {
-            GearPower.pay(player, chest, Math.round((byArmour + off) * each));
+            long due = Math.round((byArmour + off) * each);
+            if (kills && Undying.savesFrom(player, event.getSource())) {
+                // A Totem takes this one, and what the next one costs is not to go along with it.
+                due = Math.min(due, GearPower.energy(chest) - GearPower.cost(chest, GearCost.UNDYING));
+            }
+            GearPower.pay(player, chest, due);
         }
         if (off > 0) {
             event.setNewDamage((float) (event.getNewDamage() - off));

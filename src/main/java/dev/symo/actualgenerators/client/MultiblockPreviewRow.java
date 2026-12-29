@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.menu.Icons;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowColours;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -36,7 +37,8 @@ import java.util.List;
  * there the player leaves the window to dig, and digs by the marks.
  */
 final class MultiblockPreviewRow {
-
+    /** The eye that shows the hologram: the client's own. */
+    static final int PRESS_EYE = -11;
 
     /** Ticks a shopping list is good for. */
     private static final int NEEDS_KEPT = 20;
@@ -68,7 +70,7 @@ final class MultiblockPreviewRow {
     }
 
     /** Whether the resize popover is up over a standing structure's window: {@link MultiblockPreview} keeps it. */
-    private boolean resizing() {
+    boolean resizing() {
         return MultiblockPreview.isResizing(controller());
     }
 
@@ -333,7 +335,7 @@ final class MultiblockPreviewRow {
                 }
                 return true;
             }
-            if (clickRow(mouseX, mouseY, button) || clickBuildTab(mouseX, mouseY, button)) {
+            if (screen.clickTurn(mouseX, mouseY, button) || clickRow(mouseX, mouseY, button) || clickBuildTab(mouseX, mouseY, button)) {
                 return true;
             }
             // The popover has the window: a click anywhere else reaches nothing under it.
@@ -345,19 +347,24 @@ final class MultiblockPreviewRow {
         return !menu.formed() && clickRow(mouseX, mouseY, button);
     }
 
-    /** The eye and the steppers' arrows. A step while the popover is up asks for the plan again. */
+    /** The eye, where there is one: on the row, and on the resize popover, which has it in the same place. */
+    @Nullable Turn eye() {
+        return menu.formed() && !resizing() ? null : Turn.toggle(MachineLayout.PREVIEW_BUTTON, PRESS_EYE, MultiblockPreview.isShown(controller()));
+    }
+
+    void pressEye() {
+        if (MultiblockPreview.isShown(controller())) {
+            MultiblockPreview.hide(controller());
+        } else {
+            MultiblockPreview.show(controller(), size());
+        }
+        screen.playClick();
+    }
+
+    /** The steppers' arrows. A step while the popover is up asks for the plan again. */
     private boolean clickRow(double mouseX, double mouseY, int button) {
         int left = screen.getGuiLeft();
         int top = screen.getGuiTop();
-        if (button == 0 && Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.PREVIEW_BUTTON)) {
-            if (MultiblockPreview.isShown(controller())) {
-                MultiblockPreview.hide(controller());
-            } else {
-                MultiblockPreview.show(controller(), size());
-            }
-            screen.playClick();
-            return true;
-        }
         for (Extent extent : menu.sliders()) {
             MachineLayout.Box box = stepperBox(extent);
             boolean up = Chrome.isOver(mouseX, mouseY, left, top, MachineLayout.stepHalf(box, true));

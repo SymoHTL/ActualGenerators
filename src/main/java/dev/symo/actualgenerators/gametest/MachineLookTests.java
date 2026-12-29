@@ -274,7 +274,7 @@ public class MachineLookTests {
     @GameTest(template = EMPTY)
     public static void everyCompactCountFitsItsSlot(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
-        for (long count = 1; count > 0 && count < 1_000_000_000_000L; count = count * 10 / 9 + 1) {
+        for (long count = 1; count < Long.MAX_VALUE / 2; count += count / 9 + 1) {
             for (long shown : new long[] {count, Math.max(1, count - 1)}) {
                 String text = Numbers.compact(shown);
                 int width = TextWidth.width(text);

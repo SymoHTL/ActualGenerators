@@ -142,6 +142,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private Halt cutShort = Halt.NONE;
     @NotSaved("the game time cutShort is said until: a second of what the status line says")
     private long saidUntil;
+    /**
+     * How long a setting a player turns has to stand before the machine goes by it, where what it does cannot be taken back: the
+     * button goes through the ones between, and a notch of the wheel is a quarter of a second.
+     */
+    public static final int SETTLE_TICKS = 20;
+    @NotSaved("the game time a setting turned by hand counts from: whoever turned it is a second further after a load")
+    private long settledAt;
     @NotSaved("true on every load, so the first tick reads the redstone again")
     private boolean powerUnread = true;
     private boolean working;
@@ -524,6 +531,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return sideConfig;
     }
 
+    /** Takes over the sides a Config Card holds, which may be those of quite another block. */
+    public void takeSides(List<Integer> ordinals) {
+        sideConfig.loadOrdinals(ordinals);
+    }
+
     public OverclockState overclockState() {
         return overclock;
     }
@@ -544,6 +556,30 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /** Whether a player may change its settings at all: a machine on a network of somebody else's is that network's. */
     public boolean mayBeSetBy(Player player) {
+        return true;
+    }
+
+    // ------------------------------------------------------------------ settings turned by hand
+
+    /** A window's word: a player has just turned a setting that says what the machine does to the world. */
+    public final void turnedByHand() {
+        if (level != null) {
+            settledAt = level.getGameTime() + SETTLE_TICKS;
+        }
+    }
+
+    /** Whether a setting turned by hand has not stood for {@link #SETTLE_TICKS} yet. */
+    protected final boolean isBeingSet() {
+        return level != null && level.getGameTime() < settledAt;
+    }
+
+    /** Whether all its work waits for that: what it does to the world by the setting between is done. */
+    protected boolean waitsWhileItIsSet() {
+        return false;
+    }
+
+    /** Whether its faces can be set at all: a controller's move nothing, and neither a Config Card nor a save opens one. */
+    public boolean hasSides() {
         return true;
     }
 
@@ -568,7 +604,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             workCooldown = 0;
         }
 
-        if (allowed) {
+        if (allowed && !(waitsWhileItIsSet() && isBeingSet())) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
@@ -821,12 +857,15 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * <p>Only ever called on a tick the machine did work, so an idle one costs nothing.
      */
     private void hurryTransferIfSlotsAreTight() {
-        if (autoIoCooldown <= 1 || !sideConfig.autoAny(TransferKind.ITEM)) {
+        if (autoIoCooldown <= 1) {
+            return;
+        }
+        IItemHandler outputs = sideConfig.moves(TransferKind.ITEM, true) ? autoOutputHandler() : null;
+        IItemHandler inputs = sideConfig.moves(TransferKind.ITEM, false) ? autoInputHandler() : null;
+        if (outputs == null && inputs == null) {
             return;
         }
         int batch = maxBatch();
-        IItemHandler outputs = sideConfig.autoPush(TransferKind.ITEM) ? autoOutputHandler() : null;
-        IItemHandler inputs = sideConfig.autoPull(TransferKind.ITEM) ? autoInputHandler() : null;
         if ((outputs != null && outputIsBackedUp(outputs, batch * outputsPerBatchItem()))
                 || (inputs != null && inputIsShort(inputs, batch * inputsPerBatchItem()))) {
             requestAutoIo();
@@ -873,11 +912,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     /**
      * Whether this machine's own transfer pass moves power the given way: out of the buffer for
-     * {@code push}, into it otherwise. For a machine with faces that is the auto flag of the way;
-     * a multiblock answers for its hatches.
+     * {@code push}, into it otherwise. For a machine with faces that is the auto flag of the way and
+     * a side it uses; a multiblock answers for its hatches.
      */
     protected boolean movesEnergyItself(boolean push) {
-        return sideConfig.auto(TransferKind.ENERGY, push);
+        return sideConfig.moves(TransferKind.ENERGY, push);
     }
 
     /**
@@ -912,14 +951,15 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     private void autoIo(ServerLevel level, BlockPos pos, BlockState state, int ticks) {
         Direction facing = facing(state);
-        // A kind with both auto flags off is nobody's business but the neighbours': the faces stay
-        // open for anything that comes looking, and the machine itself does not go out.
-        if (sideConfig.hasAny(TransferKind.ENERGY) && sideConfig.autoAny(TransferKind.ENERGY)) {
+        // A kind with both auto flags off, or with no side of the machine's own, is nobody's business
+        // but the neighbours': the faces stay open for anything that comes looking, and the machine
+        // itself does not go out.
+        if (sideConfig.moves(TransferKind.ENERGY)) {
             autoIoEnergy(level, pos, facing, ticks, false);
         } else {
             perTick.clear();
         }
-        if (sideConfig.hasAny(TransferKind.ITEM) && sideConfig.autoAny(TransferKind.ITEM)) {
+        if (sideConfig.moves(TransferKind.ITEM)) {
             autoIoItems(level, pos, facing);
         }
         autoIoFluids(level, pos, facing, false);
@@ -933,7 +973,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      */
     private void autoIoEveryTick(ServerLevel level, BlockPos pos, BlockState state) {
         if (perTick.any()) {
-            if (sideConfig.hasAny(TransferKind.ENERGY) && sideConfig.autoAny(TransferKind.ENERGY)) {
+            if (sideConfig.moves(TransferKind.ENERGY)) {
                 autoIoEnergy(level, pos, facing(state), 1, true);
             } else {
                 perTick.clear();
@@ -981,13 +1021,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                 continue;
             }
             IoMode mode = sideConfig.get(TransferKind.ENERGY, facing, side);
-            IEnergyStorage neighbour = mode.isActive() ? neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, level, pos, side) : null;
-            if (neighbour != null && pushHere && mode.canOutput() && energy.canExtract()) {
+            IEnergyStorage neighbour = mode.isWorked() ? neighbour(energyNeighbours, Capabilities.EnergyStorage.BLOCK, level, pos, side) : null;
+            if (neighbour != null && pushHere && mode.pushes() && energy.canExtract()) {
                 pushEnergy(neighbour, side, ticks);
             } else {
                 perTick.drop(side, true);
             }
-            if (neighbour != null && pullHere && mode.canInput() && !energy.isFull()) {
+            if (neighbour != null && pullHere && mode.pulls() && !energy.isFull()) {
                 pullEnergy(neighbour, side, ticks);
             } else {
                 perTick.drop(side, false);
@@ -1060,17 +1100,17 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
         for (Direction side : Direction.values()) {
             IoMode mode = sideConfig.get(TransferKind.ITEM, facing, side);
-            if (!mode.isActive()) {
+            if (!mode.isWorked()) {
                 continue;
             }
             IItemHandler neighbour = neighbour(itemNeighbours, Capabilities.ItemHandler.BLOCK, level, pos, side);
             if (neighbour == null) {
                 continue;
             }
-            if (mode.canOutput() && outputs != null) {
+            if (mode.pushes() && outputs != null) {
                 pushItems(outputs, neighbour);
             }
-            if (mode.canInput() && inputs != null) {
+            if (mode.pulls() && inputs != null) {
                 pullItems(inputs, neighbour);
             }
         }
@@ -1082,7 +1122,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * of them) and one that does not go out itself cost two comparisons a pass.
      */
     private void autoIoFluids(ServerLevel level, BlockPos pos, Direction facing, boolean everyTickOnly) {
-        IFluidHandler tank = sideConfig.autoAny(TransferKind.FLUID) ? fluidTank() : null;
+        IFluidHandler tank = sideConfig.moves(TransferKind.FLUID) ? fluidTank() : null;
         if (tank == null) {
             perTickFluid.clear();
             return;
@@ -1093,7 +1133,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                     continue;
                 }
                 IoMode mode = sideConfig.get(TransferKind.FLUID, facing, side);
-                boolean open = sideConfig.auto(TransferKind.FLUID, push) && (push ? mode.canOutput() : mode.canInput());
+                boolean open = sideConfig.auto(TransferKind.FLUID, push) && (push ? mode.pushes() : mode.pulls());
                 IFluidHandler neighbour = open ? neighbour(fluidNeighbours, Capabilities.FluidHandler.BLOCK, level, pos, side) : null;
                 if (neighbour == null) {
                     perTickFluid.drop(side, push);
@@ -1144,8 +1184,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
-     * Shows {@code way} what stands past every face that may hand this item out, one after the other until it has enough, while
-     * the machine brings its items out itself; with the auto output off it shows nothing and costs a comparison.
+     * Shows {@code way} what stands past every face the machine gives items out through, one after the other until it has enough,
+     * while it brings them out itself; with the auto output off it shows nothing and costs a comparison.
      */
     protected void waysOut(ItemStack made, WayOut<IItemHandler> way) {
         waysOut(TransferKind.ITEM, Capabilities.ItemHandler.BLOCK, itemNeighbours, null, way);
@@ -1158,12 +1198,12 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     private <T> void waysOut(TransferKind kind, BlockCapability<T, @Nullable Direction> capability,
                              BlockCapabilityCache<T, @Nullable Direction>[] kept, @Nullable PerTickDoors doors, WayOut<T> way) {
-        if (!sideConfig.autoPush(kind) || !sideConfig.hasAny(kind) || !(level instanceof ServerLevel server)) {
+        if (!sideConfig.autoPush(kind) || !(level instanceof ServerLevel server)) {
             return;
         }
         Direction facing = facing(getBlockState());
         for (Direction side : Direction.values()) {
-            if (!sideConfig.get(kind, facing, side).canOutput() || !LiveChunks.isThere(server, worldPosition.relative(side))) {
+            if (!sideConfig.get(kind, facing, side).pushes() || !LiveChunks.isThere(server, worldPosition.relative(side))) {
                 continue;
             }
             T theirs = neighbour(kept, capability, server, worldPosition, side);
@@ -1245,12 +1285,17 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
 
     // ------------------------------------------------------------------ capabilities
 
+    /** What everybody else may do through a side: what it is set to. One that goes a single way by itself narrows what is left to others to that. */
+    protected IoMode opens(TransferKind kind, Direction side) {
+        return sideConfig.get(kind, facing(getBlockState()), side);
+    }
+
     /** The energy view a given face exposes, or null if that face is disabled for energy. */
     public @Nullable IEnergyStorage energyForSide(@Nullable Direction side) {
         if (side == null) {
             return energy;
         }
-        IoMode mode = sideConfig.get(TransferKind.ENERGY, facing(getBlockState()), side);
+        IoMode mode = opens(TransferKind.ENERGY, side);
         return mode.isActive() ? new SidedEnergyWrapper(energy, mode) : null;
     }
 
@@ -1264,7 +1309,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (side == null) {
             return new SidedItemHandler(machineInputs, machineOutputs);
         }
-        IoMode mode = sideConfig.get(TransferKind.ITEM, facing(getBlockState()), side);
+        IoMode mode = opens(TransferKind.ITEM, side);
         if (!mode.isActive()) {
             return null;
         }
@@ -1283,7 +1328,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (side == null) {
             return tank;
         }
-        IoMode mode = sideConfig.get(TransferKind.FLUID, facing(getBlockState()), side);
+        IoMode mode = opens(TransferKind.FLUID, side);
         return mode.isActive() ? new SidedFluidHandler(tank, mode) : null;
     }
 
@@ -1474,7 +1519,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         super.loadAdditional(tag, registries);
         OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
         OversizedStacks.load(tag, KEY_TIER, tierSlot, registries);
-        if (tag.contains(KEY_SIDES)) {
+        if (tag.contains(KEY_SIDES) && hasSides()) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
         }
         redstoneMode = RedstoneMode.byOrdinal(tag.getByte(KEY_REDSTONE));

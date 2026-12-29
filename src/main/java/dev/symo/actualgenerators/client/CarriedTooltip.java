@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.storage.CrateContents;
+import dev.symo.actualgenerators.storage.FluidLayer;
 import dev.symo.actualgenerators.storage.FluxRackBlockEntity;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import net.minecraft.ChatFormatting;
@@ -17,7 +18,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import net.neoforged.neoforge.fluids.SimpleFluidContent;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,7 +26,7 @@ import java.util.Map;
 
 /**
  * What a block of ours that came off carries says so on its item, under the name: a line a fluid
- * ({@code ModDataComponents.FLUIDS}: a fluid hatch's tank, a plant's lot that had nowhere to go),
+ * ({@link FluidLayer#onItem}: a fluid hatch's tank, a plant's lot that had nowhere to go, a Stratum Tank's layers),
  * how many materials a Resonance Crusher is tuned to ({@code CALIBRATIONS}), a Flux Vault's charge,
  * a Flux Rack's crystals and a Crate's items.
  */
@@ -38,7 +38,6 @@ public final class CarriedTooltip {
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
         List<ResourceLocation> tuned = event.getItemStack().getOrDefault(ModDataComponents.CALIBRATIONS.get(), List.of());
-        List<SimpleFluidContent> fluids = event.getItemStack().getOrDefault(ModDataComponents.FLUIDS.get(), List.of());
         int at = Math.min(1, event.getToolTip().size());
         if (!tuned.isEmpty()) {
             // A Resonance Crusher knows materials and a Block Shifter kinds of block.
@@ -55,12 +54,9 @@ public final class CarriedTooltip {
         for (Component line : ofAStore(event.getItemStack())) {
             event.getToolTip().add(at++, line.copy().withStyle(ChatFormatting.GRAY));
         }
-        for (SimpleFluidContent fluid : fluids) {
-            if (fluid.isEmpty()) {
-                continue;
-            }
+        for (FluidLayer layer : FluidLayer.onItem(event.getItemStack())) {
             event.getToolTip().add(at++, Component.translatable("item.actualgenerators.holds_fluid",
-                    Numbers.grouped(fluid.getAmount()), fluid.copy().getHoverName()).withStyle(ChatFormatting.GRAY));
+                    Numbers.grouped(layer.amount()), layer.name()).withStyle(ChatFormatting.GRAY));
         }
     }
 

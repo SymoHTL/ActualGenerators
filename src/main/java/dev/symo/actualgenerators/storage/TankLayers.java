@@ -1,7 +1,5 @@
 package dev.symo.actualgenerators.storage;
 
-import net.neoforged.neoforge.fluids.FluidStack;
-
 import java.util.List;
 
 /**
@@ -18,17 +16,13 @@ public final class TankLayers {
      * and what is still to come keeps that much room: the top ones are never pushed out. A tank
      * that holds more than it has room for stands full to the top.
      */
-    public static float[] heights(List<FluidStack> fluids, int capacity, float height, float thinnest) {
-        long stored = 0;
-        for (FluidStack fluid : fluids) {
-            stored += fluid.getAmount();
-        }
-        double all = Math.max(1, Math.max(capacity, stored));
-        float[] heights = new float[fluids.size()];
+    public static float[] heights(List<FluidLayer> layers, long capacity, float height, float thinnest) {
+        double all = Math.max(1, Math.max(capacity, FluidLayer.sum(layers)));
+        float[] heights = new float[layers.size()];
         float left = height;
         for (int layer = 0; layer < heights.length; layer++) {
             float most = Math.max(thinnest, left - (heights.length - 1 - layer) * thinnest);
-            heights[layer] = Math.clamp((float) (height * fluids.get(layer).getAmount() / all), thinnest, most);
+            heights[layer] = Math.clamp((float) (height * layers.get(layer).amount() / all), thinnest, most);
             left -= heights[layer];
         }
         return heights;

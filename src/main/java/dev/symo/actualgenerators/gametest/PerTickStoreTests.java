@@ -379,7 +379,7 @@ public final class PerTickStoreTests {
         ForeignInventories.Pipe pipe = new ForeignInventories.Pipe(helper.getLevel()::getGameTime, PIPE, FluidStack.EMPTY);
         goods(helper, true, rig.floor(), Direction.EAST, rig::tank, () -> rig.lay(HatchKind.FLUID), pipe, PIPE, "mB",
                 () -> pipe.received + pipe.given,
-                hatch -> rig.tank().tank().fill(new FluidStack(Fluids.WATER, rig.tank().tankCapacity()), IFluidHandler.FluidAction.EXECUTE));
+                hatch -> rig.tank().tank().fill(new FluidStack(Fluids.WATER, Math.toIntExact(rig.tank().tankCapacity())), IFluidHandler.FluidAction.EXECUTE));
     }
 
     /** Water off a pipe into its fluid input hatch. */

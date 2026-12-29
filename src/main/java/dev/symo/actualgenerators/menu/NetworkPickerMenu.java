@@ -59,7 +59,7 @@ import java.util.UUID;
  * it already; the screen frames that row and Enter picks it. Every pick and every new network is
  * remembered by the tool in hand.
  */
-public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
+public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPress.Asks, Turns, WindowAnswer.Holder {
     /**
      * The ids each list's buttons have to themselves. The networks a player may use and the
      * players a network lets on grow with the world, so a list's rows start at a multiple of this
@@ -263,15 +263,15 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
      * Everything the window shows, as of the last time the server looked: the networks the viewer
      * may use, the one the block is on, whether the viewer owns that one, who is invited to it, the
      * one the viewer's Linking Tool remembers, first in {@code choices} when there is one, and
-     * whether a network can be a team's here.
+     * what there is to know about {@link Opening opening and closing} it.
      */
     public record Snapshot(List<LinkNetworkManager.Summary> choices,
                            Optional<UUID> current,
                            boolean owns,
                            List<LinkNetworkManager.Member> members,
                            Optional<UUID> remembered,
-                           boolean teams) {
-        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of(), Optional.empty(), false);
+                           Opening opening) {
+        public static final Snapshot EMPTY = new Snapshot(List.of(), Optional.empty(), false, List.of(), Optional.empty(), Opening.HARMLESS);
 
         public static final StreamCodec<ByteBuf, Snapshot> STREAM_CODEC = StreamCodec.composite(
                 LinkNetworkManager.Summary.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::choices,
@@ -279,7 +279,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
                 ByteBufCodecs.BOOL, Snapshot::owns,
                 LinkNetworkManager.Member.STREAM_CODEC.apply(ByteBufCodecs.list()), Snapshot::members,
                 ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), Snapshot::remembered,
-                ByteBufCodecs.BOOL, Snapshot::teams,
+                Opening.STREAM_CODEC, Snapshot::opening,
                 Snapshot::new);
 
         static Snapshot of(LinkNetworkManager manager, ServerPlayer player, ServerLevel level, LinkedPlace place) {
@@ -296,7 +296,35 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             }
             return new Snapshot(choices, Optional.ofNullable(current),
                     current != null && manager.isOwner(current, player), manager.members(current), remembered,
-                    Teams.exist());
+                    Opening.of(manager, player, current));
+        }
+    }
+
+    /**
+     * Whether a network can be a team's here, and which of the presses about who may use the viewer's takes pads or injectors of
+     * others off it: the button's next step, the one before it, and making a network one's own that is nobody's.
+     */
+    public record Opening(boolean teams, boolean next, boolean previous, boolean claim) {
+        /** No teams, and nothing of anybody's on it. */
+        public static final Opening HARMLESS = new Opening(false, false, false, false);
+
+        static final StreamCodec<ByteBuf, Opening> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Opening::teams,
+                ByteBufCodecs.BOOL, Opening::next,
+                ByteBufCodecs.BOOL, Opening::previous,
+                ByteBufCodecs.BOOL, Opening::claim,
+                Opening::new);
+
+        static Opening of(LinkNetworkManager manager, Player player, @Nullable UUID current) {
+            boolean teams = Teams.exist();
+            boolean owns = current != null && manager.isOwner(current, player);
+            Sharing now = manager.sharing(current);
+            return new Opening(teams, owns && manager.sharingTakesOff(current, now.step(false, teams)),
+                    owns && manager.sharingTakesOff(current, now.step(true, teams)), manager.claimTakesOff(current, player));
+        }
+
+        boolean takesOff(int button) {
+            return button == BUTTON_SHARED && next || button == BUTTON_SHARED_BACK && previous || button == BUTTON_CLAIM && claim;
         }
     }
 
@@ -389,7 +417,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     /** What the button beside the owner goes through: with a team in it only where there are teams. */
     public List<Sharing> sharings() {
-        return Sharing.choices(snapshot.teams());
+        return Sharing.choices(snapshot.opening().teams());
     }
 
     /** Whether the list has a search box: there are more networks than rows to show them in. */
@@ -472,11 +500,14 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
     }
 
     /**
+     * Leave, a cross and a crown, which take pads off, or the network out of the player's hands, and closing or
+     * claiming a network while somebody else's are on it: opening it again brings none back.
+     * The bin of an empty network does not: nothing is on it.
      */
     @Override
     public boolean asksTwice(int button) {
         return button == BUTTON_LEAVE ? canLeave()
-                : row(button, BUTTON_MEMBER_BASE, members().size()) >= 0 || row(button, BUTTON_TRANSFER_BASE, members().size()) >= 0;
+                : snapshot.opening().takesOff(button) || row(button, BUTTON_MEMBER_BASE, members().size()) >= 0 || row(button, BUTTON_TRANSFER_BASE, members().size()) >= 0;
     }
 
     @Override
@@ -485,10 +516,26 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             return List.of(Component.translatable("gui.actualgenerators.picker.leave.armed"),
                     Component.translatable("gui.actualgenerators.picker.leave.armed.hint"));
         }
+        if (button == BUTTON_CLAIM) {
+            return List.of(Component.translatable("gui.actualgenerators.picker.claim.armed"),
+                    Component.translatable("gui.actualgenerators.picker.shared.armed.hint"));
+        }
+        if (button == BUTTON_SHARED || button == BUTTON_SHARED_BACK) {
+            boolean back = button == BUTTON_SHARED_BACK;
+            return List.of(Component.translatable("gui.actualgenerators.picker.shared.armed" + (back ? ".back" : ""),
+                            Component.translatable(sharing().step(back, snapshot.opening().teams()).key())),
+                    Component.translatable("gui.actualgenerators.picker.shared.armed.hint"));
+        }
         int heir = row(button, BUTTON_TRANSFER_BASE, members().size());
         int member = heir >= 0 ? heir : row(button, BUTTON_MEMBER_BASE, members().size());
         String key = heir >= 0 ? "gui.actualgenerators.picker.member.transfer.armed" : "gui.actualgenerators.picker.member.remove.armed";
         return List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint"));
+    }
+
+    /** Who may use the network the block is on, as of the last snapshot; private for none. */
+    private Sharing sharing() {
+        return choices().stream().filter(summary -> summary.id().equals(current())).findFirst()
+                .map(summary -> summary.access().sharing()).orElse(Sharing.PRIVATE);
     }
 
     /** Who is invited onto the current network, as of the last snapshot. */
@@ -523,6 +570,13 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     // ------------------------------------------------------------------ choices
 
+    /** Who may use the network, for whoever owns it. */
+    @Override
+    public List<Turn> turns() {
+        return current() != null && owns() ? List.of(Turn.cycle(SHARED_BUTTON, BUTTON_SHARED, BUTTON_SHARED_BACK)
+                .asking(asksTwice(BUTTON_SHARED) || asksTwice(BUTTON_SHARED_BACK))) : List.of();
+    }
+
     @Override
     public boolean clickMenuButton(Player player, int pressed) {
         if (!(player.level() instanceof ServerLevel level)) {
@@ -547,6 +601,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
                 return false;
             }
             manager.setColour(current, dyeColour(id - BUTTON_COLOUR_BASE));
+            return true;
+        }
+        if (!asksTwice(id) && Opening.of(manager, player, current).takesOff(id)) {
+            // Somebody's pad has come onto it since the window was told: it is told now, and asks first.
+            resend(player, level);
             return true;
         }
         if (id == BUTTON_SHARED || id == BUTTON_SHARED_BACK) {

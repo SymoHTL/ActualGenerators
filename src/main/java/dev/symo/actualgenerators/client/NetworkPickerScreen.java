@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
@@ -64,6 +65,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     /** The colour last clicked, shown at once until the next snapshot. */
     private int pickedColour = -1;
     /** Leaving, a cross and a crown ask before they do it. */
+    private static final int NONE = -1;
     private final SecondPress asked = new SecondPress();
     /** The last snapshot the widgets were made for. */
     private int seenVersion;
@@ -367,11 +369,12 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         MachineLayout.Box name = NetworkPickerMenu.CURRENT;
         Chrome.swatch(graphics, left + name.x(), top + name.y(), 8, 8, Chrome.networkColour(painted));
         if (access.ownerName().isEmpty()) {
-            key(graphics, NetworkPickerMenu.OWNER_LINE, WindowColours.ACCENT, mouseX, mouseY);
+            key(graphics, NetworkPickerMenu.OWNER_LINE,
+                    Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_CLAIM) ? WindowColours.ARMED : WindowColours.ACCENT, mouseX, mouseY);
         }
         if (owns) {
             groundColours(graphics, painted, mouseX, mouseY);
-            key(graphics, NetworkPickerMenu.SHARED_BUTTON, switch (access.sharing()) {
+            key(graphics, NetworkPickerMenu.SHARED_BUTTON, armedSharing() != NONE ? WindowColours.ARMED : switch (access.sharing()) {
                 case PRIVATE -> WindowColours.OFF;
                 case TEAM -> WindowColours.ACCENT;
                 case PUBLIC -> WindowColours.ON;
@@ -506,6 +509,9 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
         }
         if (over(mouseX, mouseY, NetworkPickerMenu.OWNER_LINE)) {
+            if (access.ownerName().isEmpty() && Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_CLAIM)) {
+                return Chrome.askedAgain(menu, NetworkPickerMenu.BUTTON_CLAIM);
+            }
             lines.add(access.ownerName().isEmpty()
                     ? Component.translatable("gui.actualgenerators.picker.claim.tip")
                     : ownerLine(access));
@@ -519,6 +525,9 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             return lines;
         }
         if (owns && over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
+            if (armedSharing() != NONE) {
+                return Chrome.askedAgain(menu, armedSharing());
+            }
             // Three choices say themselves how the button turns; with two a click is all there is.
             lines.addAll(Chrome.cycleTooltip(sharedLine(access), menu.sharings(), access.sharing(),
                     sharing -> Component.translatable(sharing.key())));
@@ -596,10 +605,6 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 1 && menu.current() != null && menu.owns() && over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
-            press(NetworkPickerMenu.BUTTON_SHARED_BACK);
-            return true;
-        }
         if (renameField != null && !renameField.isMouseOver(mouseX, mouseY) && !clickedTheTick(mouseX, mouseY) && takeNewName()) {
             // A click anywhere else takes the new name. That is all it does: the list is on its way again, and a
             // press of a row of the old one would be turned down.
@@ -642,7 +647,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
             if (menu.current() != null) {
                 if (currentAccess().ownerName().isEmpty() && over(mouseX, mouseY, NetworkPickerMenu.OWNER_LINE)) {
-                    press(NetworkPickerMenu.BUTTON_CLAIM);
+                    pressAsked(NetworkPickerMenu.BUTTON_CLAIM);
                     return true;
                 }
                 if (menu.owns() && clickedOwnerControl(mouseX, mouseY)) {
@@ -671,10 +676,6 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                 return true;
             }
         }
-        if (over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
-            press(NetworkPickerMenu.BUTTON_SHARED);
-            return true;
-        }
         if (canInvite() && over(mouseX, mouseY, NetworkPickerMenu.INVITE_BUTTON)) {
             invite();
             return true;
@@ -694,8 +695,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     /** The wheel scrolls whichever list is under it: the invited over the network's own side, the networks elsewhere. */
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int step = (int) Math.signum(scrollY);
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        int step = (int) Math.signum(by);
         stale = true;
         if (menu.current() != null && over(mouseX, mouseY, NetworkPickerMenu.CURRENT_GLASS)) {
             int most = Math.max(0, menu.members().size() - NetworkPickerMenu.memberRows(menu.owns()));
@@ -763,6 +764,27 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         if (minecraft != null && !Chrome.onlyAsks(minecraft, asked, menu, button)) {
             press(button);
         }
+    }
+
+    /** As a click does, it takes a new name first, and that is all it does then. */
+    @Override
+    public void pressTurn(int id) {
+        if (!takeNewName()) {
+            pressAsked(id);
+        }
+    }
+
+    /** Which click on the button beside the owner has asked, or {@link #NONE}. */
+    private int armedSharing() {
+        for (Turn turn : menu.turns()) {
+            if (Chrome.isArmed(asked, turn.on())) {
+                return turn.on();
+            }
+            if (Chrome.isArmed(asked, turn.back())) {
+                return turn.back();
+            }
+        }
+        return NONE;
     }
 
     private void press(int button) {
