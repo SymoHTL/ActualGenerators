@@ -1026,6 +1026,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.held.energy", "%s FE");
         add("gui.actualgenerators.picker.claim", "Nehmen");
         add("gui.actualgenerators.picker.claim.hint", "Klick: übernehmen und privat machen");
+        add("gui.actualgenerators.picker.claim.armed", "Nochmal klicken: übernehmen");
         add("gui.actualgenerators.picker.claim.tip", "Gehört noch niemandem: jeder darf es verwalten");
         add("gui.actualgenerators.picker.colour", "Farbe: %s");
         add("gui.actualgenerators.picker.colour.hint", "Färbt das Netzwerk dieses Blocks");
@@ -1081,6 +1082,9 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.row.hint", "Klick: diesem Netzwerk beitreten");
         add("gui.actualgenerators.picker.row.one", "%s Pad · %s Inj");
         add("gui.actualgenerators.picker.shared.hint", "Klick: wechseln");
+        add("gui.actualgenerators.picker.shared.armed", "Nochmal klicken: %s");
+        add("gui.actualgenerators.picker.shared.armed.back", "Nochmal rechtsklicken: %s");
+        add("gui.actualgenerators.picker.shared.armed.hint", "Pads und Injektoren anderer Spieler verlassen das Netzwerk");
         add("gui.actualgenerators.picker.shared.private", "Privat");
         add("gui.actualgenerators.picker.shared.private.tip", "Privat: nur der Besitzer und die Eingeladenen");
         add("gui.actualgenerators.picker.shared.team", "Team");

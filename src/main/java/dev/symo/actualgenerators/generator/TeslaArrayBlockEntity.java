@@ -533,6 +533,10 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
     @Override
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
         super.serverTick(level, pos, state);
+        if (isBeingSet()) {
+            // On its way from off to a signal the button passes "when ready", and a seeding is a full tank.
+            return;
+        }
         boolean signal = isPowered();
         if (seedMode == SeedMode.WHEN_READY || (seedMode == SeedMode.WITH_SIGNAL && signal && !lastSignal)) {
             seed(level);

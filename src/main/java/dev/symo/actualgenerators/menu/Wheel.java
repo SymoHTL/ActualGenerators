@@ -31,6 +31,9 @@ public final class Wheel {
      * @param by how far, up above zero
      */
     public int scroll(Turn turn, double by, long now) {
+        if (turn.asks()) {
+            return Turn.NOTHING;
+        }
         if (turn.on() != over || turned * by < 0) {
             turned = 0;
         }

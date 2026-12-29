@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.NotSaved;
@@ -80,7 +81,7 @@ public class CrateBlockEntity extends BlockEntity {
                 family = countInMain(server);
             }
             int form = Math.max(0, family.formOf(item));
-            count *= family.unit(form);
+            count = LongMath.saturatedMultiply(count, family.unit(form));
             item = family.forms().getFirst();
             isCountedBy(family);
         }
@@ -302,8 +303,9 @@ public class CrateBlockEntity extends BlockEntity {
         @Override
         public int getSlotLimit(int slot) {
             ItemFamily kind = family();
+            // One out of a Depot may hold more than it has room for, and no slot shows more than its limit.
             return kind == null || slot != 0 ? (int) itemsFor(factor, Integer.MAX_VALUE)
-                    : (int) Math.min(Integer.MAX_VALUE, capacityFor(kind, factor) / kind.unit(kind.main()));
+                    : (int) Math.min(Integer.MAX_VALUE, Math.max(count, capacityFor(kind, factor)) / kind.unit(kind.main()));
         }
 
         @Override

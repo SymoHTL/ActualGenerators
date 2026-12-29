@@ -80,6 +80,7 @@ guide is in English.
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
 - The mouse wheel turns every button that goes through its settings, in every window, and puts a switch on (up) or off (down).
+  A machine that works in the world goes by a new setting after a second, so nothing breaks by one you only pass.
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
   the Electric Blast Furnace and both plants on the third, the Growth

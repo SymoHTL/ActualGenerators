@@ -44,6 +44,7 @@ final class TurnedButtons {
         if (id != Turn.NOTHING) {
             window.pressTurn(id);
         }
-        return turn != null;
+        // One the wheel leaves alone is as if there were none: the list it lies in scrolls on.
+        return turn != null && !turn.asks();
     }
 }

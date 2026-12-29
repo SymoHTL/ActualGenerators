@@ -113,11 +113,6 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         };
     }
 
-    @Override
-    public boolean hasSideConfig() {
-        return false;
-    }
-
     /** The preview and its three sizes. A window that shows something else there once the structure stands overrides. */
     /**
      * What a controller's window says while nothing stands: not formed, the sizes it takes, and

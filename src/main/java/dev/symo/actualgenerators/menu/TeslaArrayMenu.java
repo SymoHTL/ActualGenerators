@@ -195,6 +195,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         }
         if (id == BUTTON_SEED_MODE || id == BUTTON_SEED_MODE_BACK) {
             machine.setSeedMode(id == BUTTON_SEED_MODE ? machine.seedMode().next() : machine.seedMode().previous());
+            machine.turnedByHand();
             return true;
         }
         return super.clickMenuButton(player, id);

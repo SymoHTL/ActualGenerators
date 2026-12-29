@@ -319,6 +319,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
                 return false;
             }
             machine.setMode(machine.mode() + (id == BUTTON_MODE_BACK ? -1 : 1));
+            machine.turnedByHand();
             return true;
         }
         int step = id - BUTTON_AREA_START;
@@ -330,6 +331,7 @@ public abstract class AreaMachineMenu<T extends AreaMachineBlockEntity> extends 
             }
             int by = (step & 2) == 0 ? 1 : BIG_STEP;
             machine.setAreaNumber(index, machine.area().number(index) + (up ? by : -by));
+            machine.turnedByHand();
             return true;
         }
         return super.clickMenuButton(player, id);

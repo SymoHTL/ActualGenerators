@@ -142,6 +142,13 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private Halt cutShort = Halt.NONE;
     @NotSaved("the game time cutShort is said until: a second of what the status line says")
     private long saidUntil;
+    /**
+     * How long a setting a player turns has to stand before the machine goes by it, where what it does cannot be taken back: the
+     * button goes through the ones between, and a notch of the wheel is a quarter of a second.
+     */
+    public static final int SETTLE_TICKS = 20;
+    @NotSaved("the game time a setting turned by hand counts from: whoever turned it is a second further after a load")
+    private long settledAt;
     @NotSaved("true on every load, so the first tick reads the redstone again")
     private boolean powerUnread = true;
     private boolean working;
@@ -552,6 +559,30 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return true;
     }
 
+    // ------------------------------------------------------------------ settings turned by hand
+
+    /** A window's word: a player has just turned a setting that says what the machine does to the world. */
+    public final void turnedByHand() {
+        if (level != null) {
+            settledAt = level.getGameTime() + SETTLE_TICKS;
+        }
+    }
+
+    /** Whether a setting turned by hand has not stood for {@link #SETTLE_TICKS} yet. */
+    protected final boolean isBeingSet() {
+        return level != null && level.getGameTime() < settledAt;
+    }
+
+    /** Whether all its work waits for that: what it does to the world by the setting between is done. */
+    protected boolean waitsWhileItIsSet() {
+        return false;
+    }
+
+    /** Whether its faces can be set at all: a controller's move nothing, and neither a Config Card nor a save opens one. */
+    public boolean hasSides() {
+        return true;
+    }
+
     // ------------------------------------------------------------------ ticking
 
     public void serverTick(ServerLevel level, BlockPos pos, BlockState state) {
@@ -573,7 +604,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             workCooldown = 0;
         }
 
-        if (allowed) {
+        if (allowed && !(waitsWhileItIsSet() && isBeingSet())) {
             if (workCooldown > 0) {
                 workCooldown--;
             } else {
@@ -1488,7 +1519,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         super.loadAdditional(tag, registries);
         OversizedStacks.load(tag, KEY_UPGRADES, upgrades, registries);
         OversizedStacks.load(tag, KEY_TIER, tierSlot, registries);
-        if (tag.contains(KEY_SIDES)) {
+        if (tag.contains(KEY_SIDES) && hasSides()) {
             sideConfig.load(tag.getCompound(KEY_SIDES));
         }
         redstoneMode = RedstoneMode.byOrdinal(tag.getByte(KEY_REDSTONE));

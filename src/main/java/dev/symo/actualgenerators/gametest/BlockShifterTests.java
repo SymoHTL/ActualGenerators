@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -717,6 +718,52 @@ public final class BlockShifterTests {
             });
         }
         steps.thenSucceed();
+    }
+
+    /**
+     * The button goes through the modes one by one, and so do the arrows of the area through the places: what lies between the
+     * old setting and the new one is not worked. A setting that stays is, a second later.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aSettingOnlyPassedThroughBreaksNothing(GameTestHelper helper) {
+        AreaMachineMenu<?>[] window = new AreaMachineMenu<?>[1];
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        int back = AreaMachineMenu.BUTTON_MODE_BACK;
+        int up = AreaMachineMenu.areaButton(3, true, false);
+        // Longer than an operation with a kind it knows, and shorter than a setting has to stand.
+        int between = 15;
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    window[0] = (AreaMachineMenu<?>) stand(helper, "place", 1, Blocks.STONE).createMenu(1, player.getInventory(), player);
+                    press(helper, window[0], player, back);
+                    helper.assertValueEqual(shifter(helper).modes().get(shifter(helper).mode()), "break", "the rig: the mode between");
+                })
+                .thenIdle(between)
+                .thenExecute(() -> press(helper, window[0], player, back))
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertTrue(helper.getBlockState(SPOT).is(Blocks.STONE), "it broke the stone in a mode the button only passed");
+                    WorldMachineRigs.setMode(shifter(helper), "break");
+                    shifter(helper).setArea(new WorkArea(1, 1, 1, -1, 2, 0));
+                })
+                .thenIdle(between)
+                .thenExecute(() -> press(helper, window[0], player, up))
+                .thenIdle(between)
+                .thenExecute(() -> press(helper, window[0], player, up))
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(shifter(helper).area(), new WorkArea(1, 1, 1, 1, 2, 0), "the rig: the area beyond the stone");
+                    helper.assertTrue(helper.getBlockState(SPOT).is(Blocks.STONE), "it broke the stone in a place the area only passed");
+                    press(helper, window[0], player, AreaMachineMenu.areaButton(3, false, false));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> helper.assertTrue(helper.getBlockState(SPOT).isAir(), "it does not break the stone in a setting that stays"))
+                .thenSucceed();
+    }
+
+    private static void press(GameTestHelper helper, AreaMachineMenu<?> window, ServerPlayer player, int button) {
+        helper.assertTrue(window.clickMenuButton(player, button), "the rig: the window takes no press of button " + button);
     }
 
     /** A mode or an area set anew ends the operation under way, and with it what it was learning. */

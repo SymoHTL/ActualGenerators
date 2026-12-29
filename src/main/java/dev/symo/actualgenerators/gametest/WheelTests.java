@@ -99,6 +99,8 @@ public final class WheelTests {
         helper.assertValueEqual(new Wheel().click(cycle, 0, 0), 7, "the button a left click presses");
         helper.assertValueEqual(new Wheel().click(cycle, 1, 0), 8, "the button a right click presses");
         helper.assertValueEqual(new Wheel().click(cycle, 2, 0), Turn.NOTHING, "the button the wheel's own click presses");
+        helper.assertValueEqual(new Wheel().scroll(cycle.asking(true), DOWN, 0), Turn.NOTHING, "what a notch presses on a button that asks first");
+        helper.assertValueEqual(new Wheel().click(cycle.asking(true), 0, 0), 7, "what a click presses there");
 
         Wheel touchpad = new Wheel();
         int presses = 0;
@@ -236,8 +238,10 @@ public final class WheelTests {
         for (Turn turn : open.turns.get()) {
             String what = open.name + ", " + turn.box().name();
             found.turned.merge(open.menu().getClass().getSimpleName() + (turn.isSwitch() ? " switch" : " cycle"), 1, Integer::sum);
-            if (open.menu() instanceof SecondPress.Asks asks && asks.asksTwice(turn.on())) {
-                found.wrong.add(what + ": the first press only asks, and the wheel presses it");
+            boolean asksFirst = open.menu() instanceof SecondPress.Asks asks && (asks.asksTwice(turn.on()) || asks.asksTwice(turn.back()));
+            if (asksFirst != turn.asks()) {
+                found.wrong.add(what + (asksFirst ? ": the first press only asks, and the wheel presses it"
+                        : ": nothing asks first, and the wheel leaves it alone"));
                 continue;
             }
             Object start = open.state.get();

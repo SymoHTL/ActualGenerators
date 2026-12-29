@@ -91,7 +91,8 @@ record menu.LogicPadMenu$Afar place: logistics.LinkedPlace, network: java.util.U
 record menu.NetworkOverviewMenu$Flow channel: int, kind: machine.TransferKind, amount: long
 record menu.NetworkOverviewMenu$Live tab: menu.NetworkOverviewMenu$Tab, kind: machine.TransferKind, channel: int, second: int, kept: int, flows: java.util.List<menu.NetworkOverviewMenu$Flow>, powered: boolean, things: java.util.Optional<java.util.List<logistics.FilterContents$Entry>>, amounts: java.util.List<java.lang.Long>, injectors: java.util.List<logistics.NetworkOverview$Injector>, overview: java.util.Optional<logistics.NetworkOverview>, refused: boolean
 record menu.NetworkOverviewMenu$Row index: int, pad: java.util.Optional<logistics.NetworkOverview$Pad>
-record menu.NetworkPickerMenu$Snapshot choices: java.util.List<logistics.LinkNetworkManager$Summary>, current: java.util.Optional<java.util.UUID>, owns: boolean, members: java.util.List<logistics.LinkNetworkManager$Member>, remembered: java.util.Optional<java.util.UUID>, teams: boolean
+record menu.NetworkPickerMenu$Opening teams: boolean, next: boolean, previous: boolean, claim: boolean
+record menu.NetworkPickerMenu$Snapshot choices: java.util.List<logistics.LinkNetworkManager$Summary>, current: java.util.Optional<java.util.UUID>, owns: boolean, members: java.util.List<logistics.LinkNetworkManager$Member>, remembered: java.util.Optional<java.util.UUID>, opening: menu.NetworkPickerMenu$Opening
 record menu.PadAreaMenu$Head network: java.lang.String, colour: int, gone: boolean, label: java.lang.String, width: int, height: int, depth: int, front: net.minecraft.core.Direction, kinds: java.util.List<menu.PadAreaMenu$Kind>
 record menu.PadAreaMenu$Kind block: net.minecraft.world.level.block.Block, count: int
 record menu.PadAreaMenu$State kind: int, sides: int, also: boolean, found: logistics.PadSurvey$Result, run: java.util.Optional<logistics.PadRun$Tally>

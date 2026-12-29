@@ -637,6 +637,15 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return Integer.MAX_VALUE;
     }
 
+    /**
+     * A Config Card of a machine opened them until 2026-12-29, where no window shows it and none shuts them again: a cable then
+     * filled and emptied the buffer without a hatch. A controller of such a world is shut again as it loads.
+     */
+    @Override
+    public boolean hasSides() {
+        return false;
+    }
+
     /** A controller's faces move nothing: its door is a hatch. */
     @Override
     public int ownEnergyRate(boolean push) {

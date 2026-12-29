@@ -1456,7 +1456,8 @@ public final class LogicPadTests {
         barrel(helper, SOURCE);
         List<LinkNetworkManager.Summary> theirs = manager.summaries(owner);
         NetworkPickerMenu forged = new NetworkPickerMenu(1, guest.getInventory(), helper.absolutePos(SOURCE_PAD),
-                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(), false));
+                Direction.NORTH, new NetworkPickerMenu.Snapshot(theirs, Optional.empty(), false, List.of(), Optional.empty(),
+                NetworkPickerMenu.Opening.HARMLESS));
         for (int index = 0; index < theirs.size(); index++) {
             if (theirs.get(index).id().equals(mine)) {
                 helper.assertTrue(!forged.clickMenuButton(guest, forged.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + index)),
@@ -3416,7 +3417,7 @@ public final class LogicPadTests {
             members.add(new LinkNetworkManager.Member(new UUID(-n, n), "member_" + n));
         }
         NetworkPickerMenu.Snapshot sent = new NetworkPickerMenu.Snapshot(choices, Optional.of(choices.get(7).id()), true,
-                members, Optional.of(choices.get(0).id()), true);
+                members, Optional.of(choices.get(0).id()), new NetworkPickerMenu.Opening(true, true, false, true));
         ByteBuf buffer = Unpooled.buffer();
         try {
             try {

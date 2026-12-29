@@ -1634,6 +1634,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.claim", "Claim");
         add("gui.actualgenerators.picker.claim.tip", "No owner yet: anyone may manage it");
         add("gui.actualgenerators.picker.claim.hint", "Click: make it yours and private");
+        add("gui.actualgenerators.picker.claim.armed", "Click again to make it yours");
         add("gui.actualgenerators.picker.shared.public", "Public");
         add("gui.actualgenerators.picker.shared.private", "Private");
         add("gui.actualgenerators.picker.shared.team", "Team");
@@ -1641,6 +1642,9 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.shared.private.tip", "Private: the owner and invited players");
         add("gui.actualgenerators.picker.shared.team.tip", "Team: the owner, their team and invited players");
         add("gui.actualgenerators.picker.shared.hint", "Click: switch");
+        add("gui.actualgenerators.picker.shared.armed", "Click again to switch to %s");
+        add("gui.actualgenerators.picker.shared.armed.back", "Right-click again to switch to %s");
+        add("gui.actualgenerators.picker.shared.armed.hint", "Other players' pads and injectors come off the network");
         add("gui.actualgenerators.picker.invite", "Invite");
         add("gui.actualgenerators.picker.invite.name", "Player name");
         add("gui.actualgenerators.picker.invite.tip", "Lets a player see, join and set up this network");

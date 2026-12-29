@@ -749,9 +749,14 @@ public class LinkNetworkManager extends SavedData {
      * the mod that knows may be away for one start, and the pads would be gone for good.
      */
     private static boolean admitsId(Network network, @Nullable UUID player) {
-        return player == null || network.sharing == Sharing.PUBLIC || network.owner == null || network.owner.equals(player)
+        return admitsId(network, network.owner, network.sharing, player);
+    }
+
+    /** The same if the network were this one's and shared like this. */
+    private static boolean admitsId(Network network, @Nullable UUID owner, Sharing sharing, @Nullable UUID player) {
+        return player == null || sharing == Sharing.PUBLIC || owner == null || owner.equals(player)
                 || network.members.containsKey(player)
-                || network.sharing == Sharing.TEAM && (Teams.unknown() || Teams.together(network.owner, player));
+                || sharing == Sharing.TEAM && (Teams.unknown() || Teams.together(owner, player));
     }
 
     /** What the windows say of it. */
@@ -817,6 +822,31 @@ public class LinkNetworkManager extends SavedData {
         evict(network);
         setDirty();
         return true;
+    }
+
+    /** Whether pads or injectors would come off the network with this one of {@link #share}'s choices. */
+    public boolean sharingTakesOff(@Nullable UUID id, Sharing sharing) {
+        Network network = of(id);
+        return network != null && network.owner != null && sharing.compareTo(network.sharing) < 0
+                && takesOff(network, network.owner, sharing);
+    }
+
+    /** The same for a network nobody owns once it is the player's ({@link #claim}). */
+    public boolean claimTakesOff(@Nullable UUID id, Player player) {
+        Network network = of(id);
+        return network != null && network.owner == null && takesOff(network, player.getUUID(), network.sharing);
+    }
+
+    /** What {@link #evict} would find. One in a chunk that is away says whose it is once it loads, so it counts as somebody else's. */
+    private boolean takesOff(Network network, UUID owner, Sharing sharing) {
+        if (sharing == Sharing.PUBLIC) {
+            return false;
+        }
+        List<PadFace> pads = loadedPads(network);
+        List<EnergyInjectorBlockEntity> injectors = loadedInjectors(network);
+        return pads.size() < network.pads.size() || injectors.size() < network.injectors.size()
+                || pads.stream().anyMatch(face -> !admitsId(network, owner, sharing, face.placer()))
+                || injectors.stream().anyMatch(injector -> !admitsId(network, owner, sharing, injector.placer()));
     }
 
     /**

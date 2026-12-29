@@ -64,6 +64,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     /** The colour last clicked, shown at once until the next snapshot. */
     private int pickedColour = -1;
     /** Leaving, a cross and a crown ask before they do it. */
+    private static final int NONE = -1;
     private final SecondPress asked = new SecondPress();
     /** The last snapshot the widgets were made for. */
     private int seenVersion;
@@ -367,11 +368,12 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         MachineLayout.Box name = NetworkPickerMenu.CURRENT;
         Chrome.swatch(graphics, left + name.x(), top + name.y(), 8, 8, Chrome.networkColour(painted));
         if (access.ownerName().isEmpty()) {
-            key(graphics, NetworkPickerMenu.OWNER_LINE, WindowColours.ACCENT, mouseX, mouseY);
+            key(graphics, NetworkPickerMenu.OWNER_LINE,
+                    Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_CLAIM) ? WindowColours.ARMED : WindowColours.ACCENT, mouseX, mouseY);
         }
         if (owns) {
             groundColours(graphics, painted, mouseX, mouseY);
-            key(graphics, NetworkPickerMenu.SHARED_BUTTON, switch (access.sharing()) {
+            key(graphics, NetworkPickerMenu.SHARED_BUTTON, armedSharing() != NONE ? WindowColours.ARMED : switch (access.sharing()) {
                 case PRIVATE -> WindowColours.OFF;
                 case TEAM -> WindowColours.ACCENT;
                 case PUBLIC -> WindowColours.ON;
@@ -506,6 +508,9 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
         }
         if (over(mouseX, mouseY, NetworkPickerMenu.OWNER_LINE)) {
+            if (access.ownerName().isEmpty() && Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_CLAIM)) {
+                return Chrome.askedAgain(menu, NetworkPickerMenu.BUTTON_CLAIM);
+            }
             lines.add(access.ownerName().isEmpty()
                     ? Component.translatable("gui.actualgenerators.picker.claim.tip")
                     : ownerLine(access));
@@ -519,6 +524,9 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             return lines;
         }
         if (owns && over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
+            if (armedSharing() != NONE) {
+                return Chrome.askedAgain(menu, armedSharing());
+            }
             // Three choices say themselves how the button turns; with two a click is all there is.
             lines.addAll(Chrome.cycleTooltip(sharedLine(access), menu.sharings(), access.sharing(),
                     sharing -> Component.translatable(sharing.key())));
@@ -638,7 +646,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
             }
             if (menu.current() != null) {
                 if (currentAccess().ownerName().isEmpty() && over(mouseX, mouseY, NetworkPickerMenu.OWNER_LINE)) {
-                    press(NetworkPickerMenu.BUTTON_CLAIM);
+                    pressAsked(NetworkPickerMenu.BUTTON_CLAIM);
                     return true;
                 }
                 if (menu.owns() && clickedOwnerControl(mouseX, mouseY)) {
@@ -761,8 +769,14 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     @Override
     public void pressTurn(int id) {
         if (!takeNewName()) {
-            press(id);
+            pressAsked(id);
         }
+    }
+
+    /** Which click on the button beside the owner has asked, or {@link #NONE}. */
+    private int armedSharing() {
+        return Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_SHARED) ? NetworkPickerMenu.BUTTON_SHARED
+                : Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_SHARED_BACK) ? NetworkPickerMenu.BUTTON_SHARED_BACK : NONE;
     }
 
     private void press(int button) {

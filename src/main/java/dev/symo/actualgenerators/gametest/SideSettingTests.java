@@ -561,6 +561,57 @@ public final class SideSettingTests {
                 .thenSucceed();
     }
 
+    /**
+     * A controller's faces move nothing and no window sets them. A Config Card of a machine opened them all the same until
+     * 2026-12-29, for good: neither a card nor a world of then does any more, and a controller's card shuts no machine.
+     */
+    @GameTest(template = FIELD)
+    public static void nothingOpensTheSidesOfAController(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        int controllers = 0;
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            if (!(fresh(helper, entry.get()) instanceof MultiblockControllerBlockEntity controller)) {
+                continue;
+            }
+            controllers++;
+            String name = entry.getId().getPath();
+            card(IoMode.BOTH).applyTo(controller);
+            if (isOpen(controller)) {
+                wrong.add(name + ": a Config Card opened it");
+            }
+            var registries = helper.getLevel().registryAccess();
+            var saved = controller.saveWithoutMetadata(registries);
+            SideConfig open = SideConfig.empty();
+            open.loadOrdinals(card(IoMode.BOTH).sideModes());
+            helper.assertTrue(saved.contains("Sides"), "the rig: the sides are saved under another name");
+            saved.put("Sides", open.save());
+            controller.loadWithComponents(saved, registries);
+            if (isOpen(controller)) {
+                wrong.add(name + ": it is open after a load of a world where a card had opened it");
+            }
+            MachineConfigSnapshot itsCard = MachineConfigSnapshot.copyOf(controller);
+            MachineBlockEntity machine = set(helper, ModBlocks.RESONANCE_CRUSHER.get(), TransferKind.ITEM, IoMode.BOTH);
+            itsCard.applyTo(machine);
+            if (!isOpen(machine)) {
+                wrong.add(name + ": its card shut a machine");
+            }
+        }
+        helper.assertTrue(controllers > 10, "the walk found the controllers: " + controllers);
+        verdict(helper, wrong, controllers * 3, "ways to set the sides of a controller");
+        helper.succeed();
+    }
+
+    private static boolean isOpen(MachineBlockEntity machine) {
+        for (TransferKind kind : TransferKind.material()) {
+            for (RelativeSide side : RelativeSide.all()) {
+                if (machine.sideConfig().get(kind, side) != IoMode.DISABLED) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** What a Config Card brings that was held to a machine with every side set so and everything automatic. */
     private static MachineConfigSnapshot card(IoMode mode) {
         SideConfig sides = SideConfig.empty();

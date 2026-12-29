@@ -436,6 +436,8 @@ public final class DenseStoreTests {
         IItemHandler drawer = crate.drawer();
         helper.assertTrue(drawer != null, "a Crate " + where + " is a drawer");
         helper.assertValueEqual(crate.count(), (long) count, "dirt in a Crate " + where);
+        helper.assertValueEqual(drawer.getStackInSlot(0).getCount(), count, "dirt a Crate shows " + where);
+        helper.assertValueEqual(drawer.getSlotLimit(0), count, "the most its slot may show then, " + where);
         helper.assertValueEqual(drawer.extractItem(0, 1, false).getCount(), 1, "dirt out of a Crate " + where);
         helper.assertValueEqual(drawer.insertItem(0, kind.copyWithCount(64), false).getCount(), 64,
                 "dirt that a Crate gives back which still holds too much, " + where);

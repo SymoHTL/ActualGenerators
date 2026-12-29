@@ -462,6 +462,45 @@ public final class TeslaArrayTests {
     }
 
     /**
+     * From off the button goes to "when ready" and on to "with a signal": a ready array it only passed on the way seeds nothing,
+     * and one that is left on "when ready" does, a second later.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 400, skyAccess = true)
+    public static void aSeedModeOnlyPassedThroughSeedsNothing(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.arrayPos(CENTRE, SEED_SIZE);
+        BlockPos hatch = CENTRE.east(TeslaShape.layout(SEED_SIZE).radius() - 1);
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        TeslaArrayMenu[] window = new TeslaArrayMenu[1];
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.getLevel().setWeatherParameters(6_000, 0, false, false);
+                    MultiblockRigs.buildArray(helper, CENTRE, SEED_SIZE, pos -> !pos.equals(hatch));
+                    helper.setBlock(hatch, ModBlocks.hatch(HatchKind.FLUID, HatchDirection.INPUT, MachineTier.NETHERITE).get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    entity.inputTanks().fill(new FluidStack(Fluids.WATER, SEED_WATER), IFluidHandler.FluidAction.EXECUTE);
+                    entity.energyStorage().generate(SEED_ENERGY);
+                    helper.assertTrue(entity.canSeed(), "the rig: it is ready to seed");
+                    window[0] = (TeslaArrayMenu) entity.createMenu(1, player.getInventory(), player);
+                    window[0].clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED_MODE);
+                    helper.assertValueEqual(entity.seedMode(), SeedMode.WHEN_READY, "the rig: the mode between");
+                })
+                .thenIdle(10)
+                .thenExecute(() -> window[0].clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED_MODE))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    TeslaArrayBlockEntity entity = array(helper, controller);
+                    helper.assertValueEqual(entity.seedMode(), SeedMode.WITH_SIGNAL, "the rig: the mode it is set to");
+                    helper.assertValueEqual(entity.waterHeld(), SEED_WATER, "water left after a mode the button only passed");
+                    window[0].clickMenuButton(player, TeslaArrayMenu.BUTTON_SEED_MODE_BACK);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> helper.assertTrue(array(helper, controller).hasLocalStorm(), "left on \"when ready\" it seeds nothing"))
+                .thenSucceed();
+    }
+
+    /**
      * The seeding cooldown rides on the controller's item: broken with a pickaxe and placed back,
      * the array seeds no sooner than it would have (before, the block entity was new and a rebuild
      * after every storm kept the array in one), and an item that says later than one whole

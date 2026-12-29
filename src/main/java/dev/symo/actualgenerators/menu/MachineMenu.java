@@ -646,8 +646,8 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
      * <p>False for a multiblock controller: its own faces move nothing, the hatches in its shell
      * do, and a panel of six faces that cannot be opened would be a lie.
      */
-    public boolean hasSideConfig() {
-        return true;
+    public final boolean hasSideConfig() {
+        return machine.hasSides();
     }
 
     /**

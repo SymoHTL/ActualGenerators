@@ -54,7 +54,8 @@ A network belongs to whoever created it, and it is **private** until they say ot
 else sees it in their picker, can put a pad or injector on it, or can so much as open the window of
 one that is on it. A refused click says so on the action bar. The picker shows the owner over the
 colors, and under them a button that reads **Private** or **Public**; the owner clicks it to open the
-network to everyone, and again to close it.
+network to everyone, and again to close it. Closing it takes the pads and injectors of everyone else off,
+so while there are any the first click only asks.
 
 With FTB Teams installed the button has a third state, **Team**: everyone in the owner's FTB team
 uses the network as an invited player does. Allies are not in the team. Who leaves the team is off
