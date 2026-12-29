@@ -2,7 +2,7 @@
 # values in order, and the fields of every record that is sent.
 # Checked by gametest/WireFormTests on every gametest run. When a line changes: raise ModNetwork.PROTOCOL, then
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
-protocol 11
+protocol 12
 enum generator.TeslaArrayBlockEntity$SeedMode OFF, WHEN_READY, WITH_SIGNAL
 enum generator.TeslaShape$Part NONE, DECK, COIL, CORE, CAGE
 enum item.gear.Gait WALK, SPRINT
@@ -125,6 +125,6 @@ record network.StatisticsPayload containerId: int, told: menu.StatisticsMenu$Tol
 record network.TankFluidsPayload containerId: int, fluids: java.util.List<net.neoforged.neoforge.fluids.FluidStack>
 record network.WindowBackPayload containerId: int
 record network.WindowLeadsBackPayload containerId: int
-record processing.BeamNews now: float, soon: float, in: int, inserted: boolean, what: processing.BeamNews$What
+record processing.BeamNews now: float, soon: float, in: int, inserted: boolean, left: int, what: processing.BeamNews$What
 record recipe.ChemicalRecipe$Vein weight: int, dimensions: java.util.List<net.minecraft.resources.ResourceLocation>
 record storage.CrateContents item: net.minecraft.world.item.ItemStack, count: long, shown: net.minecraft.world.item.ItemStack, each: long

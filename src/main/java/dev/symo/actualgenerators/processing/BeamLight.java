@@ -1,27 +1,46 @@
 package dev.symo.actualgenerators.processing;
 
+import dev.symo.actualgenerators.processing.BeamShow.Moment;
 import net.minecraft.util.Mth;
 
 /**
- * The arithmetic of a Particle Collider's light, without a class of the client in it: where the two bunches are, how bright a spot of
+ * The arithmetic of a Particle Collider's light, without a class of the client in it: how fast the one light goes, how bright a spot of
  * the ring is, how often it may flash and how hard it shakes. Looks and no balance numbers, so none of it is in the config.
  *
- * <p>A place on the way round is its distance in blocks from the middle of the box the beams meet in, the way the first bunch goes. The
- * second is always as far on the other side, so they meet in the detector and once more across the ring.
+ * <p>There is one light, the particle that rides. What it is shot at is let in and waits in the detector, so nothing
+ * runs the other way and no second light is seen at low speed.
+ *
+ * <p>A place on the way round is its distance in blocks from the middle of the box they meet in, the way the light goes.
  */
 public final class BeamLight {
-    /** Blocks a tick a bunch would go at the speed of light. A tenth of it by the eye is slow, and half of it fast. */
-    private static final double FASTEST = 12;
+    /** Blocks a tick the light would go at the speed of light, before its insertion. */
+    private static final double FASTEST = 6.75;
     /** From which share of light's speed on the light has all its strength. */
     private static final double FULL_STRENGTH = 0.12;
     /**
-     * How often a second a spot may light up. Up to {@link #SEEN} bunches are seen as bunches, from {@link #CLOSED} on the ring is one
-     * band of light: three flashes a second are the most that is held to be safe for people who get fits from them, and an eye makes a line of it anyway.
+     * How often a second a spot may light up while the light is seen by itself: three flashes a second are the most that is held to be safe for
+     * people who get fits from them. By so many it is passed at most when it is one band.
      */
-    static final double SEEN = 1.5;
-    static final double CLOSED = 3;
-    /** How bright the closed band is beside the head of a bunch. */
+    private static final double SAFE = 3;
+    /** The same up to a second after the insertion, whose wave lights up every spot once more. */
+    static final double CALM = 1.95;
+    /** Ticks after the insertion until that second is over, and those after them in which it comes to go as fast as it may. */
+    private static final int CALM_TICKS = 24;
+    private static final int LET_GO = 20;
+    /** How much faster the light goes once its particle is let in, and the ticks it takes to come to that. */
+    static final double QUICKER = 1.35;
+    static final int QUICKER_TICKS = 6;
+    /**
+     * Over which share of the way from the insertion to the collision the light comes to leave all of itself behind, and which share of it at most
+     * is one round more, until the last dark place is gone. A band that came everywhere at once would light up every spot between two passes.
+     */
+    static final double RACES = 0.45;
+    static final double LAYS = 0.4;
+    /** How bright the closed band is beside the head of the light, and by how much of that the one brighter place gliding round in it is brighter. */
     static final float BAND = 0.88F;
+    private static final float SHIMMER = 0.07F;
+    /** Ticks the brighter place takes once round. */
+    private static final int GLIDE_TICKS = 90;
     private static final double AHEAD = 0.5;
 
     /** Ticks and blocks of the camera's shake, and its degrees right at the detector. */
@@ -34,19 +53,24 @@ public final class BeamLight {
     private BeamLight() {
     }
 
-    /** Blocks a tick at a share of the speed of light. */
-    public static double pace(double speed) {
-        return FASTEST * speed * speed;
+    /** Blocks a tick at a share of the speed of light before the insertion: never so many that it would flash too often, nor right after it. */
+    public static double pace(double speed, double round) {
+        return Math.min(FASTEST * speed * speed, CALM / QUICKER * round / 20);
     }
 
-    /** How often a second a spot of a way of so many blocks is passed, by either bunch. */
-    public static double passes(double pace, double round) {
-        return 2 * 20 * pace / round;
+    /** Blocks a tick the light comes to while it becomes a band, if there is time for it. */
+    public static double fastest(double round) {
+        return SAFE * round / 20;
     }
 
-    /** 0 while the bunches are seen one by one, 1 once they are one band of light. */
-    public static float closure(double pace, double round) {
-        return smooth(SEEN, CLOSED, passes(pace, round));
+    /** How much of a band the light leaves behind it after a share of the way from the insertion to the collision. */
+    static float laid(double share) {
+        return smooth(0, RACES, share);
+    }
+
+    /** How much of its last haste the light may have so many ticks after the insertion. */
+    static float haste(double ticks) {
+        return smooth(CALM_TICKS, CALM_TICKS + LET_GO, ticks);
     }
 
     /** How strong the whole light is: none at rest. */
@@ -54,38 +78,37 @@ public final class BeamLight {
         return smooth(0, FULL_STRENGTH, speed);
     }
 
-    /** How long the tail of a bunch is, in blocks. */
+    /** How long the tail of the light is, in blocks. */
     public static double tail(double pace) {
         return 1.2 + 3 * pace;
     }
 
-    /** How bright a bunch is at a spot so many blocks behind it, on a way of so many blocks. */
-    private static float bunch(double behind, double round, double tail, double ahead) {
-        double back = Mth.positiveModulo(behind, round);
-        double left = Math.max(0, 1 - back / tail);
-        double coming = Math.max(0, 1 - (round - back) / ahead);
-        return (float) Math.max(left * left, coming);
+    /** Blocks the brighter place in the band goes in a tick. */
+    static double glide(double round) {
+        return round / GLIDE_TICKS;
     }
 
-    /** How bright the tube is at a place, 0 to 1. {@code phase} is where the first bunch is. */
-    public static float tube(double place, double phase, double round, double pace) {
-        return spot(place, phase, round, pace, 0, BAND);
+    /** How bright the tube is at a place, 0 to 1. */
+    public static float tube(double place, Moment moment) {
+        return spot(place, moment, 0, BAND);
     }
 
-    /** How bright a magnet at a place is: it glows a little longer than a bunch takes to pass it, and by a third in a closed ring. */
-    public static float magnet(double place, double phase, double round, double pace) {
-        return spot(place, phase, round, pace, 1.5, 0.36F);
+    /** How bright a magnet at a place is: it glows a little longer than the light takes to pass it, and by two fifths in a closed ring. */
+    public static float magnet(double place, Moment moment) {
+        return spot(place, moment, 1.5, 0.42F);
     }
 
-    private static float spot(double place, double phase, double round, double pace, double more, float band) {
-        float closed = closure(pace, round);
-        if (closed >= 1) {
-            return band;
+    private static float spot(double place, Moment moment, double more, float band) {
+        double round = moment.round();
+        // One hill of light as long as the ring, so that no place is seen to be brighter than the next.
+        float closed = band * (1 + SHIMMER * Mth.cos((float) (Mth.TWO_PI * Mth.positiveModulo(place - moment.glide(), round) / round)));
+        if (moment.closed()) {
+            return closed;
         }
-        double tail = tail(pace) + more;
-        float one = bunch(phase - place, round, tail, AHEAD + more / 2);
-        float other = bunch(phase + place, round, tail, AHEAD + more / 2);
-        return Mth.lerp(closed, 1 - (1 - one) * (1 - other), band);
+        double behind = Mth.positiveModulo(moment.phase() - place, round);
+        double left = Math.max(0, 1 - behind / (tail(moment.pace()) + more));
+        double coming = Math.max(0, 1 - (round - behind) / (AHEAD + more / 2));
+        return Mth.lerp(moment.laid(behind), (float) Math.max(left * left, coming), closed);
     }
 
     /** How bright the wave is that runs from the detector both ways round when a particle is let in. */
