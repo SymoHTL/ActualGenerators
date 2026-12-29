@@ -112,10 +112,23 @@ public final class RandomPadTests {
 
     @GameTest(template = FIELD, batch = "random_pads", timeoutTicks = 100_000_000)
     public static void aNetworkPlayedAtRandomKeepsEverythingAndNeverOversleeps(GameTestHelper helper) {
+        play(helper, false);
+    }
+
+    /**
+     * The same among blocks of other mods that say one thing and do another ({@link Liar}). What moves is still all there, on the
+     * floor at the worst. Whether such a network rests cannot be asked: it may be told something else the next time.
+     */
+    @GameTest(template = FIELD, batch = "random_pads", timeoutTicks = 100_000_000)
+    public static void aNetworkAmongBlocksThatBreakTheirWordKeepsEverything(GameTestHelper helper) {
+        play(helper, true);
+    }
+
+    private static void play(GameTestHelper helper, boolean liars) {
         List<Rig> rigs = new ArrayList<>();
         for (int x = 0; x < RIGS; x++) {
             for (int z = 0; z < RIGS; z++) {
-                rigs.add(new Rig(helper, new BlockPos(1 + x * (WIDE + 2), 2, 1 + z * (WIDE + 2)), x * RIGS + z));
+                rigs.add(new Rig(helper, new BlockPos(1 + x * (WIDE + 2), 2, 1 + z * (WIDE + 2)), x * RIGS + z + (liars ? RIGS * RIGS : 0), liars));
             }
         }
         List<String> wrong = new ArrayList<>();
@@ -149,12 +162,12 @@ public final class RandomPadTests {
         }).thenExecute(() -> {
             rigs.forEach(Rig::clear);
             ActualGenerators.LOGGER.info("[random] pads: {} networks played, {} came to rest, {} ticks with something moving, {} went wrong",
-                    played[0], rested[0], moved[0], wrong.size());
+                    played[0] + (liars ? " among liars" : ""), rested[0], moved[0], wrong.size());
             wrong.forEach(line -> ActualGenerators.LOGGER.info("[random] {}", line));
             helper.assertTrue(wrong.isEmpty(), wrong.size() + " networks went wrong, each in the log as [random]; the first: "
                     + (wrong.isEmpty() ? "" : wrong.getFirst().substring(0, Math.min(500, wrong.getFirst().length()))));
             helper.assertTrue(ConfigAtItsEdge.inUse() || moved[0] > 4 * played[0], "the networks move things: " + moved[0] + " in " + played[0]);
-            helper.assertTrue(ConfigAtItsEdge.inUse() || rested[0] * 2 > played[0], "most networks come to rest: " + rested[0] + " of " + played[0]);
+            helper.assertTrue(liars || ConfigAtItsEdge.inUse() || rested[0] * 2 > played[0], "most networks come to rest: " + rested[0] + " of " + played[0]);
         }).thenSucceed();
     }
 
@@ -180,11 +193,15 @@ public final class RandomPadTests {
         private String resting = "";
         /** What each place held a tick ago, for the message of a network that went wrong. */
         private final Map<BlockPos, String> held = new HashMap<>();
+        /** The blocks of other mods that break their word, in a rig that has any. */
+        private final Map<BlockPos, Liar> liars = new HashMap<>();
+        private final boolean mayLie;
         private int moved;
         private boolean rested;
         private String wrong;
 
-        Rig(GameTestHelper helper, BlockPos corner, int number) {
+        Rig(GameTestHelper helper, BlockPos corner, int number, boolean mayLie) {
+            this.mayLie = mayLie;
             this.helper = helper;
             this.level = helper.getLevel();
             this.corner = corner;
@@ -228,7 +245,7 @@ public final class RandomPadTests {
             check("tick " + now + ", left alone");
             if (now == PLAY + REST) {
                 resting = contents();
-                rested = !waitsLongerThanItIsWatched();
+                rested = !mayLie && !waitsLongerThanItIsWatched();
             } else if (now < PLAY + REST + WATCH) {
                 // Two pads that both take and give send a thing round for ever: that is no rest, and nothing to look at here.
                 rested &= now < PLAY + REST || contents().equals(resting);
@@ -410,7 +427,7 @@ public final class RandomPadTests {
             if (chance < 2) {
                 IFluidHandler tank = level.getCapability(Capabilities.FluidHandler.BLOCK, at, side);
                 FluidStack fluid = new FluidStack(FLUIDS.get(random.nextInt(FLUIDS.size())), 1_000 * (1 + random.nextInt(4)));
-                int filled = tank == null ? 0 : tank.fill(fluid, IFluidHandler.FluidAction.EXECUTE);
+                int filled = tank == null ? 0 : tank.fill(fluid.copy(), IFluidHandler.FluidAction.EXECUTE);
                 expected.add(fluid.copyWithAmount(filled));
                 return "puts " + filled + " of " + fluid + " into " + short_(at);
             }
@@ -465,11 +482,27 @@ public final class RandomPadTests {
             }
             level.destroyBlock(at, true);
             level.setBlock(at, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            Liar gone = liars.remove(at);
+            if (gone != null) {
+                gone.items().forEach(expected::take);
+                energy -= gone.stored();
+            }
             sweep();
         }
 
         private void hold(BlockPos at) {
+            liars.remove(at);
+            if (mayLie && random.nextBoolean()) {
+                liars.put(at, ForeignInventories.install(helper, at.subtract(helper.absolutePos(BlockPos.ZERO)), new Liar(random)));
+                return;
+            }
             BlockState state = HOLDERS.get(random.nextInt(HOLDERS.size())).get();
+            // A fluid that one of the liars took less of goes back to where it came from, and the first two take none back. The game's
+            // own droppers and hoppers put things into the block beside them and never look at what it left.
+            while (mayLie && (state.is(Blocks.CAULDRON) || state.is(ModBlocks.FLUID_OUTPUT_HATCH.get())
+                    || state.is(Blocks.DROPPER) || state.is(Blocks.HOPPER))) {
+                state = HOLDERS.get(random.nextInt(HOLDERS.size())).get();
+            }
             level.setBlock(at, state, Block.UPDATE_ALL);
             if (!(state.getBlock() instanceof ChestBlock)) {
                 return;
@@ -565,6 +598,9 @@ public final class RandomPadTests {
 
         private Tally at(BlockPos at) {
             Tally all = new Tally();
+            if (liars.containsKey(at)) {
+                liars.get(at).items().forEach(all::add);
+            }
             BlockEntity entity = level.getBlockEntity(at);
             if (entity instanceof Container container) {
                 for (int slot = 0; slot < container.getContainerSize(); slot++) {
@@ -586,6 +622,9 @@ public final class RandomPadTests {
                 if (level.getBlockEntity(at) instanceof MachineBlockEntity machine) {
                     all += machine.energyStorage().stored();
                 }
+            }
+            for (Liar liar : liars.values()) {
+                all += liar.stored();
             }
             return all;
         }
@@ -652,7 +691,8 @@ public final class RandomPadTests {
         private String describe() {
             StringBuilder all = new StringBuilder();
             for (BlockPos at : holders) {
-                all.append(short_(at)).append('=').append(level.getBlockState(at).getBlock().getDescriptionId()).append(' ');
+                all.append(short_(at)).append('=').append(liars.containsKey(at) ? liars.get(at)
+                        : level.getBlockState(at).getBlock().getDescriptionId()).append(' ');
             }
             for (BlockPos at : lanes) {
                 if (!(level.getBlockEntity(at) instanceof LogicPadBlockEntity pad)) {

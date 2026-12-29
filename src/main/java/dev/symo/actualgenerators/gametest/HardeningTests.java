@@ -150,7 +150,8 @@ public final class HardeningTests {
                     return stack.copyWithCount(stack.getCount() - Math.min(10, stack.getCount()) + rest.getCount());
                 }
             };
-            boolean moved = push ? Movers.pushItems(from, to) : Movers.pullItems(to, from);
+            boolean moved = push ? Movers.pushItems(from, to) : Movers.pullItems(to, from, rest -> {
+            });
             int after = from.getStackInSlot(0).getCount() + to.getStackInSlot(0).getCount();
             if (!moved || after != 64) {
                 wrong.add((push ? "pushed" : "pulled") + ": 64 iron before, " + after + " after, moved " + moved);

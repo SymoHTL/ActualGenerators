@@ -535,6 +535,78 @@ public final class BuildInterruptionTests {
         helper.assertTrue(machine.isBuilding(), "the rig: the press started " + job.name);
     }
 
+    // ------------------------------------------------------------------ others at work on the same spot
+
+    /**
+     * While a build is on its way somebody lays one of its blocks by hand and something else in another of its spots: the
+     * first is not laid again nor paid for, the second is left standing, and once it is gone the next press closes the box.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void whatOthersLayUnderABuildIsNeitherLaidAgainNorBroken(GameTestHelper helper) {
+        ServerPlayer player = builder(helper);
+        BlockPos byHand = CORNER.above(AnnihilationFurnaceTests.HEIGHT - 1);
+        BlockPos foreign = byHand.east();
+        helper.startSequence()
+                .thenExecute(() -> layOut(helper, Job.BUILD, player))
+                .thenExecuteAfter(5, () -> begin(helper, Job.BUILD, player))
+                .thenExecuteAfter(Job.BUILD.ticksIn, () -> {
+                    helper.assertTrue(helper.getBlockState(byHand).isAir() && helper.getBlockState(foreign).isAir(), "the rig: the build is not up there yet");
+                    helper.setBlock(byHand, ModBlocks.EXTREME_TEMPERATURE_CASING.get());
+                    helper.setBlock(foreign, Blocks.OBSIDIAN);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    helper.assertTrue(!machine.isBuilding() && !machine.isFormed(), "the rig: the build has ended with a hole in it");
+                    helper.assertTrue(helper.getBlockState(foreign).is(Blocks.OBSIDIAN), "a block somebody laid under a build is broken by it");
+                    helper.assertValueEqual(standing(helper), SMALL - 1, "casings standing beside what was in the way");
+                    helper.assertValueEqual(machine.buildBlocked(), 1, "spots the window says something is in the way of");
+                    helper.assertValueEqual(carried(player), Job.BUILD.given - (SMALL - 2), "casings carried, one of the box was laid by somebody else");
+                    helper.setBlock(foreign, Blocks.AIR);
+                    pressTheTab(helper, player);
+                })
+                .thenIdle(10)
+                .thenExecute(() -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isFormed(), "the next press leaves the hole");
+                    helper.assertValueEqual(carried(player), Job.BUILD.given - (SMALL - 1), "casings carried with the box whole");
+                })
+                .thenSucceed();
+    }
+
+    /** While a Resize takes the old walls down one of their blocks is swapped by hand: what stands there now is not the box's, and stays. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aBlockSwappedUnderAResizeIsNotTakenDownWithTheWalls(GameTestHelper helper) {
+        ServerPlayer player = builder(helper);
+        BlockPos[] swapped = new BlockPos[1];
+        int[] before = new int[1];
+        helper.startSequence()
+                .thenExecute(() -> layOut(helper, Job.COMING_DOWN, player))
+                .thenExecuteAfter(5, () -> {
+                    before[0] = standing(helper) + carried(player);
+                    begin(helper, Job.COMING_DOWN, player);
+                    // The lowest wall of the old box that is inside the new one: the last to come down.
+                    swapped[0] = CORNER.offset(0, 1, 1);
+                    helper.assertTrue(helper.getBlockState(swapped[0]).is(ModBlocks.EXTREME_TEMPERATURE_CASING.get()), "the rig: a wall stands there");
+                    helper.setBlock(swapped[0], Blocks.OBSIDIAN);
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    helper.assertTrue(!machine.isBuilding(), "the rig: the resize has ended");
+                    helper.assertTrue(helper.getBlockState(swapped[0]).is(Blocks.OBSIDIAN), "a block swapped under a resize is taken down with the old walls");
+                    helper.assertValueEqual(standing(helper) + carried(player), before[0] - 1, "casings standing and carried, all but the one that was swapped");
+                    helper.setBlock(swapped[0], Blocks.AIR);
+                    pressTheTab(helper, player);
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    helper.assertTrue(AnnihilationFurnaceTests.furnace(helper, CONTROLLER).isFormed(), "with it gone the bigger box does not stand");
+                    helper.assertValueEqual(standing(helper), BIG, "casings of the bigger box");
+                    helper.assertValueEqual(standing(helper) + carried(player), before[0] - 1, "casings standing and carried in the end");
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ a wrench on a controller at work
 
     @GameTest(template = ARENA, timeoutTicks = 100)

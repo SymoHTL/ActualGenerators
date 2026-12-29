@@ -296,7 +296,8 @@ public final class MultiblockStateTests {
             }
         };
         store.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 64));
-        HatchIntake.anyOf(stack -> true).pull(slots, store);
+        HatchIntake.anyOf(stack -> true).pull(slots, store, rest -> {
+        });
         helper.assertValueEqual(slots.getStackInSlot(0).getCount(), before + 10, "the iron in the hatch, which had room for ten");
         int left = store.getStackInSlot(0).getCount() + store.getStackInSlot(1).getCount();
         helper.assertValueEqual(left, 54, "the iron in the store that gave 64 for the ten it was asked for");

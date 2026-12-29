@@ -36,6 +36,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -818,6 +819,114 @@ public final class PadAreaTests {
                 .thenExecute(() -> {
                     helper.assertTrue(PadRun.of(player) == null, "it ends with the player");
                     helper.assertTrue(saidLast(player).contains(WINDOW + "ended.left"), "and says so: " + saidLast(player));
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * What hears of a run may change what it is at: a machine that is another block by its turn, a pad that is gone
+     * as it is placed, one that is gone as it is taken off. Each is passed over, and every pad and Filter is still there.
+     */
+    @GameTest(template = ARENA)
+    public static void whatChangesUnderARunIsPassedOver(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 5);
+        overTheRow(helper, player);
+        BlockPos takenAsPlaced = helper.absolutePos(ROW.get(2).north());
+        BlockPos takenAsBroken = helper.absolutePos(ROW.get(3).north());
+        Consumer<BlockEvent.EntityPlaceEvent> placing = event -> {
+            if (event.getPos().equals(takenAsPlaced)) {
+                level.setBlock(takenAsPlaced, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        };
+        Consumer<BlockEvent.BreakEvent> breaking = event -> {
+            if (event.getPos().equals(takenAsBroken)) {
+                level.destroyBlock(takenAsBroken, true);
+            }
+        };
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        helper.setBlock(ROW.get(1), Blocks.STONE);
+        NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, placing);
+        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, breaking);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(placing);
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper), List.of(ROW.get(0).north(), ROW.get(3).north(), ROW.get(4).north()), "pads after a run with two spots changed under it");
+                    helper.assertTrue(ended(player).done() == 3 && ended(player).passed() == 2, "what the window says of the placing: " + ended(player));
+                    everyPadAndFilter(helper, player, 3, "after the placing");
+                    press(helper, player, PadAreaMenu.BUTTON_TAKE_OFF);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    NeoForge.EVENT_BUS.unregister(breaking);
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper), List.of(), "pads after the taking off");
+                    helper.assertValueEqual(ended(player).done(), 2, "pads the window says the run took off");
+                    everyPadAndFilter(helper, player, 0, "after the taking off");
+                    helper.assertValueEqual(onTheFloor(helper), 2, "things on the floor: the pad somebody else broke, and its Filter");
+                })
+                .thenSucceed();
+    }
+
+    /** Five of each came along: they are carried, on the floor or on a machine. */
+    private static void everyPadAndFilter(GameTestHelper helper, ServerPlayer player, int onMachines, String when) {
+        for (Item item : List.of(ModItems.LOGIC_PAD.get(), ModItems.FILTER.get())) {
+            int lying = helper.getLevel().getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(2)).stream()
+                    .filter(drop -> drop.getItem().is(item)).mapToInt(drop -> drop.getItem().getCount()).sum();
+            helper.assertValueEqual(carried(player, item) + lying + onMachines, 5, item + " " + when);
+        }
+    }
+
+    /** The network's owner closes it while somebody else's run puts pads on it: the run stops there, and nothing is lost. */
+    @GameTest(template = FIELD, timeoutTicks = 100)
+    public static void aRunStopsWhenItsNetworkIsClosedToThePlayer(GameTestHelper helper) {
+        for (int x = 2; x < 22; x++) {
+            for (int y = 2; y < 8; y++) {
+                helper.setBlock(new BlockPos(x, y, 7), Blocks.BARREL);
+            }
+        }
+        ServerPlayer owner = withACard(helper);
+        manager(helper).leave(face(helper, SOURCE_PAD));
+        UUID theirs = networkOf(helper, owner);
+        manager(helper).join(face(helper, SOURCE_PAD), theirs, owner);
+        helper.assertTrue(manager(helper).share(theirs, owner, Sharing.PUBLIC), "the rig: the network is open to everyone");
+        ServerPlayer guest = testPlayer(helper, "ag-guest");
+        guest.setPos(owner.position());
+        guest.setYRot(0.0F);
+        guest.setItemInHand(InteractionHand.MAIN_HAND, card(owner).copy());
+        card(guest).set(ModDataComponents.PAD_CONFIG.get(), PadSnapshot.of(face(helper, SOURCE_PAD)));
+        give(guest, ModItems.LOGIC_PAD.get(), 120);
+        give(guest, ModItems.FILTER.get(), 120);
+        click(helper, guest, new BlockPos(2, 2, 7), Direction.NORTH);
+        click(helper, guest, new BlockPos(21, 7, 7), Direction.NORTH);
+        press(helper, guest, PadAreaMenu.BUTTON_PLACE);
+        int[] placed = {0};
+        helper.startSequence()
+                .thenIdle(2)
+                .thenExecute(() -> {
+                    helper.assertTrue(PadRun.of(guest) != null, "the rig: the run is under way");
+                    placed[0] = manager(helper).padCount(theirs) - 1;
+                    helper.assertTrue(placed[0] > 0, "the rig: it has placed some");
+                    helper.assertTrue(manager(helper).share(theirs, owner, Sharing.PRIVATE), "the rig: the network is closed again");
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    helper.assertTrue(PadRun.of(guest) == null, "a run goes on onto a network that is closed to its player");
+                    helper.assertValueEqual(manager(helper).padCount(theirs), 1, "pads left on the network that was closed");
+                    int standing = 0;
+                    for (int x = 2; x < 22; x++) {
+                        for (int y = 2; y < 8; y++) {
+                            standing += helper.getBlockState(new BlockPos(x, y, 6)).is(ModBlocks.LOGIC_PAD.get()) ? 1 : 0;
+                        }
+                    }
+                    helper.assertValueEqual(standing, placed[0], "pads standing after it was closed");
+                    helper.assertValueEqual(carried(guest, ModItems.LOGIC_PAD.get()), 120 - placed[0], "pads the guest still carries");
+                    helper.assertValueEqual(carried(guest, ModItems.FILTER.get()), 120 - placed[0], "Filters the guest still carries");
                 })
                 .thenSucceed();
     }
