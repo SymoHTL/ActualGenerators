@@ -37,7 +37,7 @@ TIERS = ("iron", "gold", "diamond", "netherite", "ultimate")
 ALIKE = 60  # pixels of 256 two items must differ in
 STEP = 5  # of brightness (CIE L*) between any two crystals
 NUMBER_TOP = 9  # the first row the game writes a stack's number in (`item/StackedBar.NUMBER_TOP`)
-DARK_FOOT = 45  # the brightness a stack's foot may have behind that white number
+DARK_FOOT = 45  # the brightness a crystal's foot may have behind that white number
 
 
 def rows(text):
@@ -623,7 +623,6 @@ def drawn():
     for crystal in CRYSTALS:
         out[f"item/flux_coupler/holding_{crystal}_flux_crystal"] = coupler(crystal)
         out[f"item/{crystal}_flux_crystal"] = holo.painted(rows(CRYSTAL), holo.table("ceramic", crystal))
-        out[f"item/flux_crystal/stack_{crystal}_flux_crystal"] = holo.painted(rows(CRYSTAL), holo.table("shaded ceramic", crystal))
     for step, tier in enumerate(TIERS, 1):
         out[f"item/{tier}_tier_upgrade"] = holo.painted(bars(step), holo.table("plate", tier))
     for name, (light, glass) in CHIPS.items():
@@ -756,7 +755,7 @@ HANDHELD = (*WORKS_WITH, *TOOLS)
 
 def check(textures=None, light=None, parts=None, models=model):
     textures, light = textures or drawn(), light or holo.LIGHTS
-    assert len(textures) == 88, f"{len(textures)} textures instead of 88"
+    assert len(textures) == 83, f"{len(textures)} textures instead of 83"
     for name, image in textures.items():
         assert image.size == (holo.SIZE, holo.SIZE), f"{name} is {image.size}"
         clear = [colour for colour in holo.pixels(image).values() if colour[3] not in (0, 255)]
@@ -764,11 +763,12 @@ def check(textures=None, light=None, parts=None, models=model):
 
     items = {name: shown(textures, name) for name in textures if name.startswith("item/") or name == "block/logic_pad"}
     for name, image in items.items():
-        if "/stack_" in name:
-            continue
-        for slot, ground in (("the game's", holo.VANILLA), ("our dark", holo.DARK)):
-            share = holo.stands_out(image, ground)
-            assert share >= .9, f"only {share:.0%} of the outline of {name} stands out on {slot} slot"
+        # A crystal's foot is dark for the number's sake and melts into our dark slot: there the glass over it is
+        # what is seen, and its side in the shade is under that contrast on the three darker ones.
+        to, least = (NUMBER_TOP, .7) if family(name) == "crystals" else (holo.SIZE, .9)
+        for slot, ground, to, least in (("the game's", holo.VANILLA, holo.SIZE, .9), ("our dark", holo.DARK, to, least)):
+            share = holo.stands_out(image, ground, to=to)
+            assert share >= least, f"only {share:.0%} of the outline of {name} stands out on {slot} slot"
 
     names = list(items)
     for n, name in enumerate(names):
@@ -803,14 +803,10 @@ def check(textures=None, light=None, parts=None, models=model):
         assert step >= STEP, f"the crystals {dark} and {bright} are told apart by their colour alone, {step:.1f} of brightness apart"
 
     for crystal in CRYSTALS:
-        one, stack = textures[f"item/{crystal}_flux_crystal"], textures[f"item/flux_crystal/stack_{crystal}_flux_crystal"]
-        assert holo.seen(one) == holo.seen(stack), f"a stack of {crystal} crystals has another outline than one"
-        foot = {at for at in holo.seen(one) if one.getpixel(at) != stack.getpixel(at)}
-        assert min(y for _, y in foot | {(0, 16)}) >= NUMBER_TOP, f"a stack of {crystal} crystals differs from one by more than its foot"
-        white = {at for at in holo.seen(stack) if at[1] >= NUMBER_TOP and stack.getpixel(at)[:3] in holo.METALS["ceramic"][2:]}
-        assert foot and not white, f"the number of a stack of {crystal} crystals stands on {len(white)} pixels of white foot"
-        dark = max(holo.lightness(stack.getpixel(at)[:3]) for at in foot)
-        assert dark <= DARK_FOOT, f"the foot of a stack of {crystal} crystals is as bright as {dark:.0f}"
+        image = textures[f"item/{crystal}_flux_crystal"]
+        foot = [at for at in holo.seen(image) if at[1] >= NUMBER_TOP and image.getpixel(at)[:3] not in light[crystal]]
+        dark = max(holo.lightness(image.getpixel(at)[:3]) for at in foot)
+        assert dark <= DARK_FOOT, f"the foot of a {crystal} crystal is as bright as {dark:.0f} under a stack's number"
 
     for name in HANDHELD:
         spots = lit(textures, f"item/{name}")
@@ -912,7 +908,7 @@ def selftest():
     white = (255, 255, 255, 255)
     cases = [
         ("the textures as they are", dict, None),
-        ("a texture missing", missing, "instead of 88"),
+        ("a texture missing", missing, "instead of 83"),
         ("a texture of the wrong size", put("item/filter", lambda t: Image.new("RGBA", (32, 16))), "is (32, 16)"),
         ("a half-clear pixel", put("item/filter", dot("item/filter", (5, 5), (255, 0, 0, 128))), "half-clear"),
         ("an icon lost on the game's slot", put("item/filter", lambda t: Image.new("RGBA", (16, 16), (0x80, 0x88, 0x90, 255))), "on the game's slot"),
@@ -924,13 +920,12 @@ def selftest():
         ("a tool that hides its crystal", put("item/arc_cutter/silver_flux_crystal", lambda t: t["item/arc_cutter/nickel_flux_crystal"]), "look the same"),
         ("two tiers with as many bars", same_bars, "lights 1 bars instead of 2"),
         ("two crystals as bright as each other", as_he_saw_them, "by their colour alone"),
-        ("a stack of crystals that looks like one", put("item/flux_crystal/stack_lead_flux_crystal", lambda t: t["item/lead_flux_crystal"]), "of white foot"),
-        ("a stack of crystals with another tip", put("item/flux_crystal/stack_lead_flux_crystal",
-                                                     dot("item/flux_crystal/stack_lead_flux_crystal", (7, 3), white)), "more than its foot"),
-        ("a stack of crystals of another shape", put("item/flux_crystal/stack_lead_flux_crystal",
-                                                     dot("item/flux_crystal/stack_lead_flux_crystal", (0, 0), white)), "another outline"),
-        ("a stack of crystals on a grey foot", put("item/flux_crystal/stack_lead_flux_crystal",
-                                                   dot("item/flux_crystal/stack_lead_flux_crystal", (7, 13), (0xA0, 0xA0, 0xA0, 255))), "is as bright as"),
+        ("a crystal with a white foot", put("item/lead_flux_crystal", lambda t: holo.painted(rows(CRYSTAL), {
+            **holo.table("ceramic", "lead"), "5": (255, 255, 255)})), "is as bright as 100"),
+        ("a crystal with one grey pixel in its foot", put("item/lead_flux_crystal", dot("item/lead_flux_crystal", (7, 13), (0xA0, 0xA0, 0xA0, 255))),
+         "is as bright as"),
+        ("a crystal whose glass is lost on the dark slot", put("item/lead_flux_crystal", lambda t: Image.new("RGBA", (16, 16), (0x1A, 0x1D, 0x24, 255))),
+         "on our dark slot"),
         ("a cutter with its blade towards the player", flipped("arc_cutter", Image.TRANSPOSE, Image.ROTATE_180), "looks at the player"),
         ("a wrench held by its head", flipped("wrench", Image.ROTATE_180), "held by its working end"),
         ("a hammer held like a clock", modelled("item/hammer", lambda found: found.update(parent="item/generated")), "is held as"),

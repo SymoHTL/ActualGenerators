@@ -838,7 +838,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.flux_vault.none_carried", "Du trägst keinen");
         add("gui.actualgenerators.flux_vault.charge_needs", "Die Ladung braucht %1$s der %2$s");
         add("gui.actualgenerators.flux_vault.charge_needs_them", "Die Ladung braucht sie");
-        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Die Ladung braucht diesen Kristall. Verbrauche etwas oder bau das Regal ab: Was nicht passt, ist weg.");
+        add("gui.actualgenerators.flux_vault.charge_needs_them.why", "Die Ladung braucht ihn. Verbrauch etwas, oder bau das Regal ab: Der Rest ist weg.");
         add("gui.actualgenerators.flux_vault.rebuild_smaller", "Ladung, die nicht mehr hineinpasst, geht verloren");
         add("gui.actualgenerators.flux_vault.only_crystals", "In die Regale kommen nur Fluxkristalle");
         add("gui.actualgenerators.flux_vault.free", "Freie Plätze: %s");
@@ -1090,7 +1090,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Braucht Signal");
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
-        add("message.actualgenerators.network.injector_not_yours", "Diesen Injektor kann nur umhängen, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
+        add("message.actualgenerators.network.injector_not_yours", "Umhängen kann ihn nur, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele Netzwerke, in denen nichts ist (%s). Lösche erst welche.");
         add("gui.actualgenerators.side.blocked", "In der Struktur");
         add("gui.actualgenerators.side.bottom", "Unten");
@@ -1179,7 +1179,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card", "Konfigurationskarte");
         add("item.actualgenerators.config_card.cleared", "Karte geleert");
         add("item.actualgenerators.config_card.copied", "Setup kopiert");
-        add("item.actualgenerators.config_card.empty", "Diese Karte ist leer -- geduckt an einer Maschine benutzen, um ihr Setup zu kopieren");
+        add("item.actualgenerators.config_card.empty", "Diese Karte ist leer -- geduckt an einer Maschine benutzen kopiert ihr Setup");
         add("item.actualgenerators.config_card.corner", "Erste Ecke gesetzt. Benutze die Karte jetzt an der letzten Maschine.");
         add("item.actualgenerators.config_card.corner.too_big", "Zu groß: %s von %s Blöcken");
         add("item.actualgenerators.config_card.corners.cleared", "Ecken gelöscht");

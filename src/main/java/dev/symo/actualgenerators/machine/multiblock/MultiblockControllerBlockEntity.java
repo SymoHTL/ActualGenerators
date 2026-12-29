@@ -29,6 +29,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeManager;
@@ -116,18 +118,47 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * looked up in.
      */
     private record Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
-                         List<BlockPos> inside, BlockPos min, BlockPos max, InventoryNews news) {
+                         List<BlockPos> inside, BlockPos min, BlockPos max, InventoryNews news, List<ItemEntity> onTheGround) {
         private Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
                       List<BlockPos> inside, BlockPos min, BlockPos max) {
-            this(player, old, down, left, inside, min, max, new InventoryNews(player));
+            this(player, old, down, left, inside, min, max, new InventoryNews(player), new ArrayList<>());
+        }
+
+        private boolean isDone() {
+            return left.isEmpty() && inside.isEmpty();
+        }
+
+        /** What this build itself threw down for want of room in the bag and still lies there, or null. */
+        private @Nullable ItemEntity lying(Predicate<ItemStack> which) {
+            onTheGround.removeIf(item -> !item.isAlive());
+            return onTheGround.stream().filter(item -> which.test(item.getItem())).findFirst().orElse(null);
+        }
+
+        /** One of them out of the bag, else off the ground. */
+        private void take(Predicate<ItemStack> which) {
+            ItemEntity lies = news.take(which, 1).isEmpty() ? lying(which) : null;
+            if (lies != null) {
+                ItemStack rest = lies.getItem().copyWithCount(lies.getItem().getCount() - 1);
+                if (rest.isEmpty()) {
+                    lies.discard();
+                } else {
+                    lies.setItem(rest);
+                }
+                news.pickedUp(1);
+            }
         }
     }
 
-    /** No build runs any more, and its player hears once what it all came to in their inventory. */
+    /**
+     * No build runs any more, and its player hears once what it all came to in their inventory. However it ended, the
+     * controller looks at what stands now: a resize that only adds lays every block outside of what it watches, and
+     * a box that stood while it was being filled has not counted what is inside.
+     */
     private void endBuild() {
         if (building != null) {
             building.news().tell();
             building = null;
+            revalidate = true;
         }
     }
 
@@ -729,7 +760,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return halfDown != null;
     }
 
-    /** A build has laid the walls and is still putting in what the player carries: the box may stand before the last of it is inside. */
+    /**
+     * A build still puts in what the player carries. The last block of the walls waits for that, so the box stands
+     * meanwhile only where somebody else closes it.
+     */
     protected final boolean isBeingFilled() {
         return building != null && !building.inside().isEmpty();
     }
@@ -1404,65 +1438,73 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             return;
         }
         BlockState placed = null;
-        while (budget > 0 && !build.left().isEmpty()) {
-            BlockPos pos = build.left().get(build.left().size() - 1);
-            Block wanted = wantedAt(build.min(), build.max(), pos);
-            if (wanted == null || alreadyRight(build.min(), build.max(), pos, level.getBlockState(pos))) {
-                build.left().remove(build.left().size() - 1);
-                continue;
+        while (budget > 0 && building != null && !build.isDone()) {
+            // The last block of the walls waits until everything is inside, so that a box never stands half filled.
+            BlockState laid = build.left().size() > 1 || build.inside().isEmpty() ? layWall(level, build) : layInside(level, build);
+            if (laid != null) {
+                placed = laid;
+                budget--;
             }
-            if (!level.getBlockState(pos).canBeReplaced()) {
-                build.left().remove(build.left().size() - 1);
-                blockedByBuild++;
-                continue;
-            }
-            List<Block> takes = layable(build.min(), build.max(), pos);
-            wanted = takes.stream().filter(block -> has(player, block)).findFirst().orElse(null);
-            if (wanted == null) {
-                tell(player, "message.actualgenerators.build.missing", eitherOf(takes));
-                endBuild();
-                setChanged();
-                return;
-            }
-            build.left().remove(build.left().size() - 1);
-            if (!placeFor(level, player, pos, new ItemStack(wanted), wanted)) {
-                continue;
-            }
-            take(build, wanted);
-            placed = wanted.defaultBlockState();
-            budget--;
-        }
-        while (budget > 0 && build.left().isEmpty() && !build.inside().isEmpty()) {
-            BlockPos pos = build.inside().get(build.inside().size() - 1);
-            ItemStack part = carriedPart(player);
-            if (part.isEmpty()) {
-                // As many as the player has: a box with fewer inside is a whole box.
-                build.inside().clear();
-                break;
-            }
-            build.inside().remove(build.inside().size() - 1);
-            Block block = Block.byItem(part.getItem());
-            if (!level.getBlockState(pos).isAir() || !placeFor(level, player, pos, part, block)) {
-                continue;
-            }
-            // There is one of a full one, in creative too: laid and kept, what is in it would be there twice.
-            if (KeepsContents.holds(part) || !player.hasInfiniteMaterials()) {
-                build.news().take(stack -> stack == part, 1);
-            }
-            placed = block.defaultBlockState();
-            budget--;
         }
         if (placed != null) {
             level.playSound(null, worldPosition, placed.getSoundType().getPlaceSound(),
                     SoundSource.BLOCKS, 0.6F, 0.9F + level.random.nextFloat() * 0.2F);
         }
-        if (build.left().isEmpty() && build.inside().isEmpty()) {
+        if (build.isDone()) {
             endBuild();
-            // A resize that only adds (a wider plate under the same cap) lays every block outside
-            // what stands: nothing else tells the controller to look.
-            revalidate = true;
         }
         setChanged();
+    }
+
+    /** Lays the next block of the walls, or passes over a spot that needs none; ends the build where the player has none left. */
+    private @Nullable BlockState layWall(ServerLevel level, Build build) {
+        ServerPlayer player = build.player();
+        BlockPos pos = build.left().get(build.left().size() - 1);
+        if (wantedAt(build.min(), build.max(), pos) == null || alreadyRight(build.min(), build.max(), pos, level.getBlockState(pos))) {
+            build.left().remove(build.left().size() - 1);
+            return null;
+        }
+        if (!level.getBlockState(pos).canBeReplaced()) {
+            build.left().remove(build.left().size() - 1);
+            blockedByBuild++;
+            return null;
+        }
+        List<Block> takes = layable(build.min(), build.max(), pos);
+        Block wanted = takes.stream().filter(block -> player.isCreative() || player.getInventory().contains(stack -> stack.is(block.asItem()))
+                || build.lying(stack -> stack.is(block.asItem())) != null).findFirst().orElse(null);
+        if (wanted == null) {
+            tell(player, "message.actualgenerators.build.missing", eitherOf(takes));
+            endBuild();
+            return null;
+        }
+        build.left().remove(build.left().size() - 1);
+        if (!placeFor(level, player, pos, new ItemStack(wanted), wanted)) {
+            return null;
+        }
+        if (!player.isCreative()) {
+            build.take(stack -> stack.is(wanted.asItem()));
+        }
+        return wanted.defaultBlockState();
+    }
+
+    /** Lays the next thing that belongs inside, as many as the player has: a box with fewer inside is a whole box. */
+    private @Nullable BlockState layInside(ServerLevel level, Build build) {
+        ServerPlayer player = build.player();
+        ItemStack part = carriedPart(build);
+        if (part.isEmpty()) {
+            build.inside().clear();
+            return null;
+        }
+        BlockPos pos = build.inside().remove(build.inside().size() - 1);
+        Block block = Block.byItem(part.getItem());
+        if (!level.getBlockState(pos).isAir() || !placeFor(level, player, pos, part, block)) {
+            return null;
+        }
+        // There is one of a full one, in creative too: laid and kept, what is in it would be there twice.
+        if (KeepsContents.holds(part) || !player.hasInfiniteMaterials()) {
+            build.take(stack -> stack == part);
+        }
+        return block.defaultBlockState();
     }
 
     /**
@@ -1492,17 +1534,17 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return true;
     }
 
-    /** The first stack of {@link #interiorBlocks} the player carries, or empty. */
-    private ItemStack carriedPart(ServerPlayer player) {
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            ItemStack stack = player.getInventory().getItem(slot);
-            for (Block part : interiorBlocks()) {
-                if (stack.is(part.asItem())) {
-                    return stack;
-                }
+    /** The first stack of {@link #interiorBlocks} the player carries, else one this build had no room in the bag for; or empty. */
+    private ItemStack carriedPart(Build build) {
+        Predicate<ItemStack> belongs = stack -> interiorBlocks().stream().anyMatch(part -> stack.is(part.asItem()));
+        Inventory bag = build.player().getInventory();
+        for (int slot = 0; slot < bag.getContainerSize(); slot++) {
+            if (belongs.test(bag.getItem(slot))) {
+                return bag.getItem(slot);
             }
         }
-        return ItemStack.EMPTY;
+        ItemEntity lies = build.lying(belongs);
+        return lies == null ? ItemStack.EMPTY : lies.getItem();
     }
 
     /** The name of a block, or "this or that" where Build takes either. */
@@ -1523,7 +1565,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     /**
      * Takes one of the structure's own blocks down for a player, the way that player breaking it
      * by hand would be ({@link AsPlayer#breaking}, the real player again), then the block into the
-     * player's inventory, or on the ground at the controller when there is no room. One that
+     * player's inventory, or on the ground at the controller when there is no room, where the build
+     * finds it again. It is no drop of a block: a world without those gets it all the same. One that
      * another mod took down while it was asked is down, and that mod has handed it over.
      */
     private boolean takeDownFor(ServerLevel level, Build build, BlockPos pos, BlockState there) {
@@ -1545,7 +1588,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 build.news().put(back);
             } else {
                 build.news().fell(back.getCount());
-                Block.popResource(level, worldPosition.above(), back);
+                ItemEntity lies = new ItemEntity(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1.25, worldPosition.getZ() + 0.5, back);
+                lies.setDefaultPickUpDelay();
+                level.addFreshEntity(lies);
+                build.onTheGround().add(lies);
             }
         }
         return true;
@@ -1562,18 +1608,6 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             stack.applyComponents(entity.collectComponents());
         }
         return stack;
-    }
-
-    /** Whether the player still has one of that block to give, whatever it is called: as {@link #take} takes it and the list counts it. */
-    private boolean has(ServerPlayer player, Block wanted) {
-        return player.isCreative() || player.getInventory().contains(stack -> stack.is(wanted.asItem()));
-    }
-
-    /** One of that block out of the inventory of whoever builds. */
-    private static void take(Build build, Block wanted) {
-        if (!build.player().isCreative()) {
-            build.news().take(stack -> stack.is(wanted.asItem()), 1);
-        }
     }
 
     /** How many spots something else's protection refused: a claim, spawn, or the world border. */

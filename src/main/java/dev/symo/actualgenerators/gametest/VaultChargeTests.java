@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.MachineTier;
+import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.menu.DepotMenu.Take;
@@ -260,10 +262,146 @@ public final class VaultChargeTests {
                 .thenSucceed();
     }
 
+    /**
+     * Racks that another vault stands round are that one's: an open vault that remembers them keeps no charge for
+     * them, also when nothing but the other one's standing tells it. Mutations: {@code itsRoom} is the whole box, no
+     * {@code requestRevalidation} in {@code onStructureChanged}.
+     */
+    @GameTest(template = "field", timeoutTicks = 200)
+    public static void anOpenVaultKeepsNothingForRacksAnotherStandsRound(GameTestHelper helper) {
+        StoreRigs.Store first = StoreRigs.vault(helper, new BlockPos(5, 1, 5), 5);
+        // A block further back: the first one's controller stands before it, the racks are inside of both.
+        StoreRigs.Store second = StoreRigs.vault(helper, new BlockPos(5, 1, 6), 5);
+        List<BlockPos> racks = List.of(first.inside(0, 0, 1), first.inside(1, 0, 1));
+        racks.forEach(pos -> StoreRigs.rack(helper, pos, LEAD));
+        first.lay(HatchKind.ENERGY);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    first.vault().energyStorage().setEnergy(first.vault().energyStorage().capacity());
+                    for (BlockPos pos : BlockPos.betweenClosed(first.corner(), first.corner().offset(4, 4, 4))) {
+                        if (!pos.equals(first.controllerPos()) && !racks.contains(pos)) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                    }
+                })
+                .thenExecuteAfter(STANDS, () -> {
+                    long left = open(helper, first).energyStorage().stored();
+                    helper.assertTrue(left > alone() * CELLS, "the rig: an open vault keeps what its racks have room for, " + left);
+                    second.lay(HatchKind.ENERGY);
+                })
+                .thenExecuteAfter(STANDS, () -> {
+                    helper.assertValueEqual(second.vault().energyStorage().stored(), 2 * CELLS * alone(), "FE the second vault got with the racks");
+                    helper.assertTrue(open(helper, first).energyStorage().stored() <= 1,
+                            "the open vault still holds " + open(helper, first).energyStorage().stored() + " FE for racks another stands round");
+                })
+                .thenSucceed();
+    }
+
+    /** A crystal put into an open vault leaves full when its controller goes, as the others do. Mutation: no {@code fillRacks} in {@code onRemovedFromWorld}. */
+    @GameTest(template = ARENA)
+    public static void theControllerOfAnOpenVaultFillsWhatCameSince(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        StoreRigs.Store rig = StoreRigs.vault(helper, CORNER, 5);
+        FluxRackBlockEntity rack = StoreRigs.rack(helper, rig.inside(0, 0, 0), LEAD);
+        rack.put(0, ItemStack.EMPTY);
+        rig.lay(HatchKind.ENERGY);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.vault().energyStorage().setEnergy(rig.vault().energyStorage().capacity());
+                    helper.setBlock(rig.inside(1, 0, -1).above(), Blocks.AIR);
+                })
+                .thenExecuteAfter(STANDS, () -> {
+                    open(helper, rig);
+                    rack.put(0, crystal(LEAD));
+                    helper.assertValueEqual(inRacks(helper, rig), (CELLS - 1) * alone(), "the rig: FE on the crystals before the controller goes");
+                    broken(helper, player, rig.controllerPos());
+                    helper.assertValueEqual(inRacks(helper, rig), CELLS * alone(), "FE on the crystals once the controller of an open vault is gone");
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A build closes a box only once everything the player carries is in it, or a store would stand with the first
+     * few of its racks. Mutation: the last block of the walls does not wait.
+     */
+    @GameTest(template = "field", timeoutTicks = 200)
+    public static void aBuildClosesABoxOnceItsRacksAreIn(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        StoreRigs.Store rig = StoreRigs.vault(helper, new BlockPos(8, 2, 8), 5);
+        int racks = 27;
+        helper.setBlock(rig.controllerPos(), ModBlocks.FLUX_VAULT.get());
+        helper.setBlock(rig.crown(), ModBlocks.hatch(HatchKind.ENERGY, HatchDirection.INPUT, MachineTier.NONE).get());
+        FluxVaultBlockEntity vault = open(helper, rig);
+        int[] inside = {-1};
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    player.setPos(helper.absoluteVec(net.minecraft.world.phys.Vec3.atCenterOf(rig.controllerPos().north())));
+                    player.setGameMode(GameType.SURVIVAL);
+                    player.getInventory().add(new ItemStack(ModItems.FLUX_RACK.get(), racks));
+                    for (int stack = 0; stack < 3; stack++) {
+                        player.getInventory().add(new ItemStack(ModBlocks.FLUX_GLASS.get(), 64));
+                        player.getInventory().add(new ItemStack(ModBlocks.PRESSURE_CASING.get(), 64));
+                    }
+                    vault.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 5);
+                    vault.startBuild(player);
+                })
+                .thenExecuteFor(40, () -> {
+                    if (vault.isFormed() && inside[0] < 0) {
+                        inside[0] = 0;
+                        for (BlockPos pos : rig.inside()) {
+                            inside[0] += helper.getBlockState(pos).is(ModBlocks.FLUX_RACK.get()) ? 1 : 0;
+                        }
+                    }
+                })
+                .thenExecute(() -> helper.assertValueEqual(inside[0], racks, "racks in the vault when it stood"))
+                .thenSucceed();
+    }
+
+    /**
+     * However a build ends, the controller looks at what stands then: a box somebody closed while it was being filled
+     * has not counted its racks. Mutation: no {@code revalidate} in {@code endBuild}.
+     */
+    @GameTest(template = "field", timeoutTicks = 200)
+    public static void aBuildThatLosesItsPlayerLooksAgain(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.vault(helper, new BlockPos(8, 2, 8), 5);
+        helper.setBlock(rig.controllerPos(), ModBlocks.FLUX_VAULT.get());
+        FluxVaultBlockEntity vault = open(helper, rig);
+        var sequence = helper.startSequence();
+        for (String how : List.of("walked away", "died")) {
+            ServerPlayer player = LogicPadTests.testPlayer(helper);
+            Boolean[] looks = {null};
+            boolean[] built = {false};
+            sequence.thenExecuteAfter(STANDS, () -> {
+                        player.setPos(helper.absoluteVec(net.minecraft.world.phys.Vec3.atCenterOf(rig.controllerPos().north())));
+                        player.setGameMode(GameType.CREATIVE);
+                        // More than it lays in the ticks until its player is gone.
+                        vault.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, 9);
+                        vault.startBuild(player);
+                        built[0] = vault.isBuilding();
+                    })
+                    .thenExecuteAfter(2, () -> {
+                        if (how.equals("died")) {
+                            player.setHealth(0);
+                        } else {
+                            player.setPos(player.position().add(0, 200, 0));
+                        }
+                    })
+                    .thenExecuteFor(3, () -> {
+                        if (looks[0] == null && !vault.isBuilding()) {
+                            looks[0] = vault.looksNext();
+                        }
+                    })
+                    .thenExecute(() -> helper.assertTrue(built[0] && Boolean.TRUE.equals(looks[0]),
+                            "the controller looks again once whoever built " + how + ": " + (built[0] ? looks[0] : "nothing was built")));
+        }
+        sequence.thenSucceed();
+    }
+
     /** A Resize of a vault, and how it is stopped on its way: not at all, for want of glass, or by a second press. */
     private record Resize(int from, int to, String stop) {
         private static final String FOR_GLASS = " that stopped for want of glass";
         private static final String BY_A_PRESS = " that a second press stopped";
+        private static final String FULL_BAG = " with no room in the bag";
 
         @Override
         public String toString() {
@@ -274,9 +412,8 @@ public final class VaultChargeTests {
     /**
      * A Resize of a full vault keeps every FE the crystals in the new size have room for: straight through, and
      * stopped half way and gone on with. From 7 to 5 the racks stand where the smaller one has no room, so they
-     * are in the bag meanwhile, and there are more of them than a build lays in one tick: the new box stands
-     * before the last is in it. Mutations: no {@code isBetweenSizes} and no {@code isBeingFilled} in
-     * {@code onStructureValidated}.
+     * are in the bag meanwhile, or on the ground where the bag is full, and the build finds them there. Mutations: no
+     * {@code isBetweenSizes} in {@code onStructureValidated}, nothing {@code lying} for {@code carriedPart}.
      */
     @GameTest(template = "field", timeoutTicks = 900)
     public static void aResizeLosesNoChargeThatHasRoom(GameTestHelper helper) {
@@ -285,9 +422,10 @@ public final class VaultChargeTests {
         int racks = 18;
         var sequence = helper.startSequence();
         for (Resize resize : List.of(new Resize(5, 7, ""), new Resize(5, 7, Resize.FOR_GLASS), new Resize(5, 3, ""),
-                new Resize(7, 5, ""), new Resize(7, 5, Resize.BY_A_PRESS))) {
+                new Resize(7, 5, ""), new Resize(7, 5, Resize.BY_A_PRESS), new Resize(7, 5, Resize.FULL_BAG))) {
             StoreRigs.Store rig = StoreRigs.vault(helper, controller.west(resize.from() / 2), resize.from());
-            boolean stops = !resize.stop().isEmpty();
+            boolean full = resize.stop().equals(Resize.FULL_BAG);
+            boolean stops = !full && !resize.stop().isEmpty();
             long[] held = new long[1];
             sequence.thenExecute(() -> {
                         for (BlockPos pos : BlockPos.betweenClosed(controller.offset(-4, 0, -1), controller.offset(4, 8, 8))) {
@@ -305,7 +443,10 @@ public final class VaultChargeTests {
                         helper.assertValueEqual(held[0], FluxVaultBlockEntity.capacityOf(new int[]{racks * CELLS, 0, 0, 0, 0}), "the rig: FE it has room for");
                         vault.energyStorage().setEnergy(held[0]);
                         player.setPos(helper.absoluteVec(net.minecraft.world.phys.Vec3.atCenterOf(controller.north())));
-                        player.setGameMode(stops ? GameType.SURVIVAL : GameType.CREATIVE);
+                        player.setGameMode(stops || full ? GameType.SURVIVAL : GameType.CREATIVE);
+                        for (int slot = 0; full && slot < player.getInventory().items.size(); slot++) {
+                            player.getInventory().items.set(slot, new ItemStack(Items.DIRT, 64));
+                        }
                         vault.setPreviewSize(MultiblockControllerBlockEntity.Extent.WIDTH, resize.to());
                         vault.startRebuild(player);
                     })

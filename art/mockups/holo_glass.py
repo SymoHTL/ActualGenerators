@@ -56,9 +56,8 @@ METALS = {
     "housing": ramp("0A0D12 1E2530 3A4555 6C7C92 8E9DB0 E6EDF4"),
     "plate": ramp("0B0E13 1C232D 333E4C 5A697E 8E9DB0 F0F5FA FFFFFF"),
     "gunmetal": ramp("0B0E13 1C232D 333E4C 55647A 8797AD F0F5FA"),
-    "ceramic": ramp("1E2530 3A4454 8390A2 B7C2CF DDE4EB FFFFFF"),
-    # The same in deep shade, behind the white number of a stack.
-    "shaded ceramic": ramp("1E2530 3A4454 8390A2 414956 4F5662 5B606B"),
+    # A crystal's foot: in deep shade, because a stack's white number stands on it.
+    "ceramic": ramp("1E2530 3A4454 8390A2 414956 4F5662 5B606B"),
 }
 COPPER = ramp("5C2D1C C9753F F0AE74")
 GRIP = ramp("5C2D1C 8A4729 B8693D D88F5C F3BE8E")
@@ -120,10 +119,11 @@ def contrast(first, second):
     return (max(a, b) + .05) / (min(a, b) + .05)
 
 
-def stands_out(image, ground, ratio=3):
-    """The share of the outline that is told from the slot: there, or in the two pixels inside it, is one with that contrast."""
+def stands_out(image, ground, ratio=3, to=SIZE):
+    """The share of the outline, down to the row `to`, that is told from the slot: there, or in the two pixels inside it, is one
+    with that contrast."""
     there = seen(image)
-    rim = [(x, y) for x, y in there if not {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} <= there]
+    rim = [(x, y) for x, y in there if y < to and not {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)} <= there]
     clear = {at for at in there if contrast(image.getpixel(at), ground) >= ratio}
     near = [(i, j) for i in range(-2, 3) for j in range(-2, 3)]
     return sum(any((x + i, y + j) in clear for i, j in near) for x, y in rim) / len(rim)

@@ -193,40 +193,32 @@ public final class FluxCrystalTests {
     }
 
     /**
+     * The number of a stack is white, so no crystal has white metal in the rows it stands in, one alone as
+     * little as a stack: the foot of each is dark. The glass there is its color and stays. Mutation: a
+     * number that begins at the first row.
      */
     @GameTest(template = EMPTY)
-    public static void aStackHasADarkFootUnderItsNumber(GameTestHelper helper) {
+    public static void everyCrystalHasADarkFootUnderANumber(GameTestHelper helper) {
         for (FluxCrystalItem crystal : crystals()) {
             String name = name(crystal);
-            ItemStack one = new ItemStack(crystal);
             JsonObject model = PadLookTests.json("models/item/" + name + ".json");
-            String property = StackedBar.STACKED.toString();
-            check(picked(model, property, StackedBar.stacked(one)) == null, "one " + name + " is not drawn as itself");
-            for (int count : new int[]{2, one.getMaxStackSize()}) {
-                String drawn = picked(model, property, StackedBar.stacked(one.copyWithCount(count)));
-                String stack = ActualGenerators.MODID + ":item/flux_crystal/stack_" + name;
-                check(stack.equals(drawn), count + " of the " + name + " are drawn as " + drawn);
-                check(stack.equals(PadLookTests.json("models/" + stack.substring(stack.indexOf(':') + 1) + ".json")
-                        .getAsJsonObject("textures").get("layer0").getAsString()), "a stack of the " + name + " wears another texture than its own");
-                check(StackedBar.stacked(StackedBar.picture(one, count)) == 1, "a window that writes " + count + " on a " + name + " draws one");
-            }
-            check(StackedBar.picture(one, 1) == one, "a window that shows one " + name + " draws a stack");
-
-            java.awt.image.BufferedImage single = PadLookTests.image("textures/item/" + name + ".png");
-            java.awt.image.BufferedImage stacked = PadLookTests.image("textures/item/flux_crystal/stack_" + name + ".png");
-            int darker = 0;
-            for (int y = 0; y < single.getHeight(); y++) {
-                for (int x = 0; x < single.getWidth(); x++) {
-                    java.awt.Color was = new java.awt.Color(single.getRGB(x, y), true);
-                    java.awt.Color is = new java.awt.Color(stacked.getRGB(x, y), true);
-                    if (!was.equals(is)) {
-                        check(y >= StackedBar.NUMBER_TOP && was.getAlpha() == is.getAlpha() && is.getGreen() * 2 < was.getGreen(),
-                                "the pixel " + x + ", " + y + " of a stack of the " + name + " is " + is + ", one has " + was);
-                        darker++;
+            check(!model.has("overrides"), "the " + name + " has more than one picture");
+            check((ActualGenerators.MODID + ":item/" + name).equals(model.getAsJsonObject("textures").get("layer0").getAsString()),
+                    "the " + name + " wears another texture than its own");
+            java.awt.image.BufferedImage image = PadLookTests.image("textures/item/" + name + ".png");
+            int foot = 0;
+            for (int y = StackedBar.NUMBER_TOP; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    java.awt.Color is = new java.awt.Color(image.getRGB(x, y), true);
+                    int most = Math.max(is.getRed(), Math.max(is.getGreen(), is.getBlue()));
+                    boolean metal = is.getAlpha() > 0 && most - Math.min(is.getRed(), Math.min(is.getGreen(), is.getBlue())) <= 32;
+                    if (metal) {
+                        check(most <= 0x70, "the pixel " + x + ", " + y + " under the number on a " + name + " is as bright as " + is);
+                        foot++;
                     }
                 }
             }
-            check(darker >= 15, "only " + darker + " pixels of the foot of a stack of the " + name + " are dark");
+            check(foot >= 15, "only " + foot + " pixels of the foot of a " + name + " were seen");
         }
         helper.succeed();
     }

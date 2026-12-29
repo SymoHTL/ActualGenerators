@@ -79,8 +79,8 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
             int at = first * DepotMenu.COLUMNS + index;
             if (at < cells.size()) {
                 Cell cell = cells.get(at);
-                // As a pile where there is one: a charge's bar then stands over the number, and a crystal's foot is dark under it.
-                ItemStack shown = StackedBar.picture(cell.stack(), cell.count());
+                // As a pile where there is one: a charge's bar then stands over the number.
+                ItemStack shown = StackedBar.pile(cell.stack(), cell.count());
                 graphics.renderItem(shown, x, y);
                 graphics.renderItemDecorations(font, shown, x, y, "");
                 if (cell.count() > 1) {

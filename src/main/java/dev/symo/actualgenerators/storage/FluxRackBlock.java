@@ -24,8 +24,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Four cells for Flux Crystals, what a Flux Vault is filled with. A crystal in the hand goes into
  * the cell that was clicked, into a free one when that is taken, and takes the clicked one's place
- * when all four are; an empty hand takes the clicked cell's crystal out. In a standing vault a crystal
- * its charge needs stays, and the player is told.
+ * when all four are; an empty hand takes the clicked cell's crystal out. In a vault, standing or
+ * open, a crystal its charge needs stays, and the player is told.
  */
 public class FluxRackBlock extends MultiblockCasingBlock implements EntityBlock, KeepsContents {
     public static final String SURFACE = "flux_rack";

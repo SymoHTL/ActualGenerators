@@ -225,9 +225,6 @@ public final class ModClientEvents {
             // most three stacks looked at for every coupler a frame draws.
             ItemProperties.register(ModItems.FLUX_COUPLER.get(), FluxCouplerItem.SHOWN_CRYSTAL,
                     (stack, level, entity, seed) -> FluxCouplerItem.shownValue(stack));
-            // One number of the stack a frame draws.
-            BuiltInRegistries.ITEM.stream().filter(StackedBar.class::isInstance).forEach(item ->
-                    ItemProperties.register(item, StackedBar.STACKED, (stack, level, entity, seed) -> StackedBar.stacked(stack)));
             for (var tool : ModItems.gear()) {
                 if (!(tool.get() instanceof ArcSuitItem)) {
                     ItemProperties.register(tool.get(), GearPower.SHOWN_CRYSTAL, (stack, level, entity, seed) -> GearPower.shownValue(stack));

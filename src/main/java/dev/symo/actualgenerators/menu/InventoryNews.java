@@ -140,6 +140,11 @@ public final class InventoryNews {
         fell += Math.max(0, count);
     }
 
+    /** So many of those are off the ground again. */
+    public void pickedUp(int count) {
+        fell = Math.max(0, fell - count);
+    }
+
     private long carried(ItemStack kind) {
         Inventory inventory = player.getInventory();
         long count = 0;

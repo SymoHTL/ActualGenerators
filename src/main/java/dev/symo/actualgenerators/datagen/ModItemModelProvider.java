@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.datagen;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
-import dev.symo.actualgenerators.item.StackedBar;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearPower;
 import dev.symo.actualgenerators.item.gear.SuitLook;
@@ -59,11 +58,7 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.GOLD_DUST.get());
         basicItem(ModItems.FILTER.get());
         basicItem(ModItems.CONFIG_CARD.get());
-        for (var crystal : ModItems.fluxCrystals()) {
-            String stack = "item/flux_crystal/stack_" + crystal.getId().getPath();
-            basicItem(crystal.get()).override().predicate(StackedBar.STACKED, 1)
-                    .model(withExistingParent(stack, mcLoc("item/generated")).texture("layer0", modLoc(stack))).end();
-        }
+        ModItems.fluxCrystals().forEach(crystal -> basicItem(crystal.get()));
         // The coupler shows the crystal it holds in its clip: a model a crystal, that crystal's
         // own picture under the clip, picked by FluxCouplerItem.SHOWN_CRYSTAL. The game takes the
         // LAST override whose value the property reaches, so they stand lowest first.

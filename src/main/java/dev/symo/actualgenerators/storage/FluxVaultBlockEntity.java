@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.stats.Ledger;
 import dev.symo.actualgenerators.stats.Subject;
 import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenCustomHashMap;
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Predicate;
@@ -35,6 +36,7 @@ import net.minecraft.world.item.ItemStackLinkedSet;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import org.jetbrains.annotations.Nullable;
 
@@ -281,9 +283,44 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         return standing;
     }
 
-    /** Every spot inside, of an open vault too. */
+    /** Every spot inside, of an open vault too: there but for those another vault stands round, whose racks are that one's. */
     private Iterable<BlockPos> itsRoom() {
-        return inside(isFormed() ? structure() : opened);
+        if (isFormed() || opened == null || !(level instanceof ServerLevel server)) {
+            return inside(structure());
+        }
+        List<Structure> others = new ArrayList<>();
+        for (MultiblockControllerBlockEntity controller : loadedControllers(server)) {
+            if (controller instanceof FluxVaultBlockEntity vault && vault.isFormed() && meet(vault.structure(), opened)) {
+                others.add(vault.structure());
+            }
+        }
+        if (others.isEmpty()) {
+            return inside(opened);
+        }
+        List<BlockPos> its = new ArrayList<>();
+        for (BlockPos pos : inside(opened)) {
+            if (others.stream().noneMatch(box -> box.contains(pos))) {
+                its.add(pos.immutable());
+            }
+        }
+        return its;
+    }
+
+    private static boolean meet(Structure one, Structure other) {
+        return BoundingBox.fromCorners(one.min(), one.max()).intersects(BoundingBox.fromCorners(other.min(), other.max()));
+    }
+
+    /** It stands: the racks in it are no longer those of an open vault that remembers them. */
+    @Override
+    protected void onStructureChanged() {
+        super.onStructureChanged();
+        if (isFormed() && level instanceof ServerLevel server) {
+            for (MultiblockControllerBlockEntity controller : loadedControllers(server)) {
+                if (controller instanceof FluxVaultBlockEntity vault && vault.opened != null && meet(vault.opened, structure())) {
+                    vault.requestRevalidation();
+                }
+            }
+        }
     }
 
     /** FE on the crystals in the racks inside: next to nothing while it stands. */
@@ -328,15 +365,28 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
     @Override
     protected void onStructureLeaving(ServerLevel level) {
         super.onStructureLeaving(level);
+        fillRacks();
+        opened = structure();
+    }
+
+    /** An open vault goes: a crystal put into it since it was opened leaves full as well. */
+    @Override
+    public void onRemovedFromWorld(Level level, BlockPos pos) {
+        if (!isFormed()) {
+            fillRacks();
+        }
+        super.onRemovedFromWorld(level, pos);
+    }
+
+    private void fillRacks() {
         takingOver = true;
-        for (BlockPos pos : inside()) {
+        for (BlockPos pos : itsRoom()) {
             FluxRackBlockEntity rack = energy.stored() > 0 ? rackAt(pos) : null;
             if (rack != null) {
                 rack.fillFrom(energy);
             }
         }
         takingOver = false;
-        opened = structure();
     }
 
     private @Nullable FluxRackBlockEntity rackAt(BlockPos pos) {
