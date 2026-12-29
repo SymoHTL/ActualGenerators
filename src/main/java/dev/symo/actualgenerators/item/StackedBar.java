@@ -14,8 +14,6 @@ public interface StackedBar {
     int HEIGHT = 2;
     /** The first row of the picture the game writes a stack's number in. */
     int NUMBER_TOP = 9;
-    /** How far before the window it is drawn: an item's picture is 150 before it, a stack's number 200. */
-    int BEFORE_THE_ITEM = 200;
 
     /** Whether the bar stands at the foot, where the game draws it: what {@code isBarVisible} answers. */
     static boolean atTheFoot(ItemStack stack) {

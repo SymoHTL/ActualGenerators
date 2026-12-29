@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.StackedBar;
+import dev.symo.actualgenerators.menu.Layers;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderType;
@@ -20,7 +21,7 @@ final class StackBar implements IItemDecorator {
             int left = x + 2;
             int top = y + StackedBar.TOP;
             graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, StackedBar.BEFORE_THE_ITEM);
+            graphics.pose().translate(0, 0, Layers.ON_ITEM);
             graphics.fill(RenderType.guiOverlay(), left, top, left + 13, top + StackedBar.HEIGHT, 0xFF000000);
             graphics.fill(RenderType.guiOverlay(), left, top, left + stack.getBarWidth(), top + 1, 0xFF000000 | stack.getBarColor());
             graphics.pose().popPose();

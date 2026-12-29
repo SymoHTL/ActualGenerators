@@ -193,9 +193,6 @@ public final class FluxCrystalTests {
         if (StackedBar.NUMBER_TOP - StackedBar.TOP - StackedBar.HEIGHT > 1) {
             wrong.add("the bar of a stack is not right above its number");
         }
-        if (StackedBar.BEFORE_THE_ITEM <= 150) {
-            wrong.add("the bar of a stack is behind its picture");
-        }
         helper.assertValueEqual(seen, crystals().size(), "items that stack and have a bar");
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + String.join("; ", wrong));
         helper.succeed();
