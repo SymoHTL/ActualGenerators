@@ -51,17 +51,19 @@ guide is in English.
   you carry with one key.
 - Tools and armour run by the Flux Crystal in them, better with a better one: the **Tuning Drill** (one block, 3x3 or
   the vein, and faster at what it has dug before), the **Arc Cutter** (whole trees, a big one over several ticks, and leaves a house beside them
-  alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with five modules: Sight,
-  Breather, Flight, Servo (a speed for walking, one for sprinting, and whether it widens the view) and Damper. Everything they do costs a share of what the crystal
+  alone that keeps clear of the leaves), the **Arc Caster** (an arc that jumps from monster to monster) and the **Arc Suit** with thirteen
+  modules. Helmet: Sight, Breather, **Feeder** (eats out of your inventory) and **Purifier** (takes bad effects off). Chestplate: Flight, **Shield**
+  (four hearts on top that fill up again) and **Long Reach**. Leggings: Servo (a speed for walking, one for sprinting, and whether it widens the
+  view), **Fins** (nothing slows your step, your stroke or your digging) and **Heat Guard**. Boots: Damper, **Spring** (jumps up to four
+  blocks) and **Soft Soles**. Everything they do costs a share of what the crystal
   holds, so a full charge does as much with every crystal. The suit takes 40 to 95 % off any damage, magic and falls too.
   What one swing or tree drops lies in one place, and the drill outlines what it will take, through walls as well. Their window
   opens with a key of its own (I).
 - The Arc Suit is worn as a model of its own in three looks, **Bulwark**, **Vector** and **Stormcaller**, picked for each piece
   in its window, free. Its lights shine in the dark in the colour of the crystal. The leggings step up a block by a switch
   of their own, whatever the speed is set to. Armour trims do not show on it.
-- Nine modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
-  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Live Edge** (a blow
-  of the cutter jumps on), **Focus** (one target, twice the damage), **Stun** (holds what the arc hits) and **Uplink** (charges the tool in
+- Eight modules for the tools, one slot for each step of the crystal: **Booster** (faster), **Magnet** (what drops comes to
+  you), **Wide Field** (5x5, longer veins, more jumps), **Induction** (smelts what the drill brings up), **Seeder** (plants the tree again), **Focus** (one target, twice the damage), **Stun** (holds what the arc hits) and **Uplink** (charges the tool in
   your hand out of your networks' Energy Injectors).
 - Every module and upgrade says what it fits. With Shift held a tool, a piece of the suit and an upgrade show it in pictures, a free
   slot shows what goes in, and the modules you carry that would go in are marked while the tool's window is open.

@@ -58,9 +58,8 @@ import java.util.UUID;
  * The showroom's chunk miner, started and stopped with a lever: one chunk from the grass to the bedrock, dug by Block
  * Shifters with an Ultimate Tier Upgrade, every upgrade they take and a Fortune III book each.
  *
- * <p><b>One Shifter for four layers.</b> A book is good for 1,024 blocks and no pad or hopper reaches its slot, and four
- * layers of a chunk are 1,024 blocks: so every block of the chunk is broken with Fortune, and nobody has to put a book in
- * again. No tier reaches from the ground to the bedrock either, so the machines stand in a shaft beside the hole, each
+ * <p><b>One Shifter for four layers.</b> A book is good for 1,024 blocks, and four layers of a chunk are 1,024 blocks: so every
+ * block of the chunk is broken with Fortune, and the pit needs no supply of books. No tier reaches from the ground to the bedrock either, so the machines stand in a shaft beside the hole, each
  * at the layers it digs, the front in the hole's wall.
  *
  * <p><b>Four of them at once, floor after floor.</b> The lever starts the four at the top, the first floor. In the
