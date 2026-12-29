@@ -1188,7 +1188,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.label.exists.short", "\"%s\" exists:");
         add("gui.actualgenerators.link.label.none.short", "No labels yet");
         add("gui.actualgenerators.link.label.nomatch.short", "No label like that");
-        add("gui.actualgenerators.link.carries.nothing", "carries nothing");
+        add("gui.actualgenerators.link.channel.carries", "On the network: %s");
         add("gui.actualgenerators.link.band.named", "Channel name: %s");
         add("gui.actualgenerators.link.band.unnamed", "Channel name: none (%s)");
         add("gui.actualgenerators.link.band.hint", "Click: type one, for the whole network");
@@ -1400,6 +1400,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.search", "Search name or owner");
         add("gui.actualgenerators.picker.search.none", "No network by that name");
         add("gui.actualgenerators.picker.delete", "Delete this network");
+        add("gui.actualgenerators.picker.delete.in_use", "Can be deleted once no pad and no injector is on it");
+        add("gui.actualgenerators.picker.delete.not_yours", "Only its owner can delete it");
         add("gui.actualgenerators.picker.delete.hint", "Click: forget it, with its channels, colour and labels");
         add("gui.actualgenerators.overview.channel.counts.tip", "%s sending, %s receiving, of the loaded pads");
         add("gui.actualgenerators.overview.pad.unloaded", "Unloaded");

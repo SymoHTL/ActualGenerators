@@ -483,6 +483,10 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                 } else {
                     lines.add(hint("gui.actualgenerators.picker.row.hint"));
                 }
+                Component whyNoBin = PickerWindowText.whyNoBin(summary);
+                if (whyNoBin != null) {
+                    lines.add(whyNoBin.copy().withStyle(ChatFormatting.GRAY));
+                }
                 return lines;
             }
         }

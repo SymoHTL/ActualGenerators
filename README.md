@@ -381,8 +381,8 @@ per channel *and per kind* whether it sends, receives, or stays out. The pad's
 window is three levels: pick one of the sixteen channels, pick a kind on its
 tabs, and the open tab is that one link: a card each for In, Out and Push, with what
 really goes through it a tick in its head, or why nothing does. Nothing is set up for
-you: a pad does nothing until you press In or Out on a kind, and a
-green line on each tab says whether any pad of the network has that kind on for the channel. A pad can be set up completely before it is on any
+you: a pad does nothing until you press In or Out on a kind. A channel this pad does something on
+is filled with its colour, and three marks under the channel and under each kind's tab say what: In, Out, Push. A pad can be set up completely before it is on any
 network. Per link,
 four quiet numbers: priority (steps both ways, goes negative), keep-N (In
 stops filling at its N, Out leaves its own N behind), amount (what one send

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.ActualGenerators;
@@ -1565,6 +1566,12 @@ public final class LogicPadTests {
     }
 
     /**
+     * The picker's cross and its Leave are there only while a press does something. The screen
+     * draws a row's cross where {@code NetworkPickerMenu.canDelete} says so and Leave where
+     * {@code canLeave} does, so what they say is held against what the press does: the owner's
+     * empty network, the owner's network with a pad on it, and the owner's empty network seen by
+     * a guest invited to it; a row without a cross says why, a claimed network's too; Leave on a pad
+     * on no network and on one that is on one.
      */
     @GameTest(template = PLATFORM)
     public static void aPickersCrossAndLeaveAreThereOnlyWhileAPressDoesSomething(GameTestHelper helper) {
@@ -1581,18 +1588,23 @@ public final class LogicPadTests {
         manager.join(face(helper, NEAR_PAD), used);
         BlockPos pad = helper.absolutePos(SOURCE_PAD);
 
-        record Case(String what, ServerPlayer by, UUID network, boolean cross) {
+        record Case(String what, ServerPlayer by, UUID network, boolean cross, String why) {
         }
         List<String> wrong = new ArrayList<>();
-        for (Case each : List.of(new Case("the guest's cross on a network they are invited to", guest, shared, false),
-                new Case("the owner's cross on a network with a pad on it", owner, used, false),
-                new Case("the owner's cross on an empty network", owner, empty, true),
-                new Case("the owner's cross on the empty network the guest could not forget", owner, shared, true))) {
+        for (Case each : List.of(new Case("the guest's cross on a network they are invited to", guest, shared, false, ".not_yours"),
+                new Case("the owner's cross on a network with a pad on it", owner, used, false, ".in_use"),
+                new Case("the owner's cross on an empty network", owner, empty, true, ""),
+                new Case("the owner's cross on the empty network the guest could not forget", owner, shared, true, ""))) {
             NetworkPickerMenu.open(each.by(), helper.getLevel(), new LinkedPlace(pad, Direction.NORTH));
             NetworkPickerMenu picker = picker(helper, each.by());
             int row = rowOf(picker, each.network());
             helper.assertTrue(row >= 0, "the rig: " + each.what() + " has a row");
             boolean said = NetworkPickerMenu.canDelete(picker.choices().get(row));
+            Component why = PickerWindowText.whyNoBin(picker.choices().get(row));
+            String told = why != null && why.getContents() instanceof TranslatableContents says ? says.getKey() : "";
+            if (each.why().isEmpty() ? why != null : !told.endsWith(each.why())) {
+                wrong.add(each.what() + ": the row says \"" + told + "\"");
+            }
             picker.clickMenuButton(each.by(), picker.pressOf(NetworkPickerMenu.BUTTON_DELETE_BASE + row));
             boolean gone = !manager.exists(each.network());
             if (said != each.cross() || gone != said) {
