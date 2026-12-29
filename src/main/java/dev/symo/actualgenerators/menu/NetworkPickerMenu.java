@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.NetworkOverview;
 import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.logistics.Teams;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.PickerSnapshotPayload;
 import dev.symo.actualgenerators.registry.ModMenus;
 import io.netty.buffer.ByteBuf;
@@ -528,7 +529,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             return false;
         }
         int id = pressed < LIST_ROOM ? pressed : pressed % ROW_BUTTONS;
-        if (pressOf(id) != pressed || !mayChange(player)) {
+        if (pressOf(id) != pressed || !mayChange(player) || isTooOften(player)) {
             return false;
         }
         LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
@@ -574,8 +575,13 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         }
         int heir = row(id, BUTTON_TRANSFER_BASE, members.size());
         if (heir >= 0) {
-            if (current == null || !manager.transfer(current, player, members.get(heir).id())) {
+            UUID to = members.get(heir).id();
+            if (current == null || !manager.isOwner(current, player)) {
                 return false;
+            }
+            if (!manager.transfer(current, player, to)) {
+                WindowAnswer.tell(player, WindowAnswer.HEIR_FULL);
+                return true;
             }
             resend(player, level);
             return true;
@@ -615,6 +621,11 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         return false;
     }
 
+    /** Every change here goes to all the network's pads, or makes the whole list anew. */
+    private static boolean isTooOften(Player player) {
+        return player instanceof ServerPlayer server && !Costly.allows(server);
+    }
+
     /** The row of a list a button id presses, or -1 when the id is not one of that list's rows. */
     private static int row(int id, int base, int size) {
         int at = id - base;
@@ -623,7 +634,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     /** Makes a new network with the given name, owned by the player, and puts the block on it. */
     public void create(Player player, String name) {
-        if (!mayChange(player)) {
+        if (!mayChange(player) || isTooOften(player)) {
             return;
         }
         if (player.level() instanceof ServerLevel level) {
@@ -631,7 +642,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
                 return;
             }
             LinkNetworkManager manager = LinkNetworkManager.get(level.getServer());
-            if (manager.hasTooManyEmpty(player)) {
+            if (manager.hasTooManyEmpty(player.getUUID())) {
                 WindowAnswer.tell(player, WindowAnswer.TOO_MANY_EMPTY);
                 return;
             }
@@ -644,7 +655,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     /** Calls a network something else, whichever the block is on; its owner's call. */
     public void rename(Player player, UUID network, String name) {
-        if (mayChange(player) && player.level() instanceof ServerLevel level
+        if (mayChange(player) && !isTooOften(player) && player.level() instanceof ServerLevel level
                 && LinkNetworkManager.get(level.getServer()).rename(network, player, name)) {
             resend(player, level);
         }
@@ -652,7 +663,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
 
     public void invite(Player player, String name) {
         UUID current = current();
-        if (current != null && mayChange(player) && player.level() instanceof ServerLevel level) {
+        if (current != null && mayChange(player) && !isTooOften(player) && player.level() instanceof ServerLevel level) {
             LinkNetworkManager.get(level.getServer()).invite(current, player, name, () -> {
                 // The name may have taken a while to look up.
                 if (player.containerMenu == this) {

@@ -273,6 +273,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.data.apply", "Setzen");
         add("gui.actualgenerators.filter.entry.data.apply.tip", "Klick: übernimmt den Text als Daten des Eintrags und schaltet NBT ein");
         add("gui.actualgenerators.filter.entry.data.bad", "Nicht gesetzt: %s");
+        add("gui.actualgenerators.filter.entry.data.too_deep", "zu tief verschachtelt");
         add("gui.actualgenerators.filter.entry.data.placeholder", "Keine Daten in diesem Eintrag. Komponenten hier eintippen und Setzen.");
         add("gui.actualgenerators.filter.entry.item", "Item-Eintrag");
         add("gui.actualgenerators.filter.entry.match", "NBT");
@@ -1042,6 +1043,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Nochmal klicken: übergeben an %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Nur der neue Besitzer kann es zurückgeben");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Zu viele leere Netzwerke");
+        add("gui.actualgenerators.picker.answer.heir_full", "Spieler hat zu viele Netzwerke");
         add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
         add("gui.actualgenerators.picker.members", "Eingeladen");
         add("gui.actualgenerators.picker.members.none", "Niemand eingeladen");
@@ -1092,6 +1094,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Braucht Signal");
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
+        add("message.actualgenerators.network.heir_full", "Dieser Spieler hat zu viele leere Netzwerke oder Labels");
         add("message.actualgenerators.network.injector_not_yours", "Umhängen kann ihn nur, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele leere Netzwerke (%s). Lösche zuerst einige.");
         add("gui.actualgenerators.side.blocked", "In der Struktur");
@@ -1258,6 +1261,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.blank", "Leer: alles geht durch");
         add("item.actualgenerators.filter.full", "Der Filter ist voll: %s Einträge");
         add("item.actualgenerators.filter.full.one", "Der Filter ist voll: %s Eintrag");
+        add("item.actualgenerators.filter.too_heavy", "Nicht hinzugefügt: Die Daten der Items sind zu groß für einen Filter");
         add("item.actualgenerators.filter.has_all", "Alles darin steht schon auf der Liste");
         add("item.actualgenerators.filter.hint", "Rechtsklick zum Bearbeiten; schleichen und Rechtsklick auf Kiste, Tank oder Pad, um den Inhalt einzutragen; craften zum Kopieren oder Leeren");
         add("item.actualgenerators.filter.pad_has_none", "Dieses Pad hat keinen eingestellten Filter");

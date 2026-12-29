@@ -715,6 +715,98 @@ def checkNoWindowDrawsItsBackgroundTwice = tasks.register('checkNoWindowDrawsIts
 }
 tasks.named('check') { dependsOn checkNoWindowDrawsItsBackgroundTwice }
 
+// A static field of the client that holds a world, a block entity or an entity keeps the whole old
+// world in memory after its player has left it: the drill's outline and the caster's holder did
+// (2026-12-29). Whoever keeps one lets go of it when that world is unloaded.
+def checkTheClientLetsGoOfAWorld = tasks.register('checkTheClientLetsGoOfAWorld') {
+    def sources = fileTree('src/main/java') { include '**/client/**/*.java' }
+    def root = projectDir.toPath()
+    // Each lets go in its own way, said here.
+    def otherwise = ['MachineSounds.java': 'asked every tick, without a world too, and stops all it plays', 'CasterMuzzles.java': 'null again at the end of every frame']
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def keepers = [] as Set
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            def keeps = (code =~ /\bstatic\s[^(=;{}]*\b(?:\w*Level|\w*Entity|\w*Player)\b[^(=;{}]*[=;]/).collect { it.trim() }
+            if (!keeps.isEmpty()) {
+                keepers << file.name
+                if (!otherwise.containsKey(file.name) && !(code =~ /\bLoggingOut\b|\bLevelEvent\.Unload\b/)) {
+                    offenders << "${root.relativize(file.toPath())}: ${keeps.join(' ')}"
+                }
+            }
+        }
+        if (keepers.size() < 4 || !keepers.containsAll(otherwise.keySet())) {
+            throw new GradleException("checkTheClientLetsGoOfAWorld: only ${keepers} keep something of a world; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkTheClientLetsGoOfAWorld: these keep a world the player has left; let go of it on LevelEvent.Unload:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkTheClientLetsGoOfAWorld: ${keepers.size()} classes keep something of a world and let go of it")
+    }
+}
+tasks.named('check') { dependsOn checkTheClientLetsGoOfAWorld }
+
+// F1 hides the game's own lines over the hotbar, and nothing of a mod: a layer of ours asks for itself.
+// The two lines that tell what was put into the inventory stood in every screenshot (2026-12-29).
+def checkLayersHideWithTheGui = tasks.register('checkLayersHideWithTheGui') {
+    def sources = fileTree('src/main/java') { include '**/client/**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def layers = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            if (code =~ /\bregister(?:Above|Below)(?:All)?\s*\(/) {
+                layers++
+                if (!(code =~ /\bhideGui\b/)) {
+                    offenders << root.relativize(file.toPath()).toString()
+                }
+            }
+        }
+        if (layers == 0) {
+            throw new GradleException("checkLayersHideWithTheGui: no layer found; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkLayersHideWithTheGui: drawn with F1 on too, ask options.hideGui first:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkLayersHideWithTheGui: ${layers} class(es) with a layer over the game, each asks for F1")
+    }
+}
+tasks.named('check') { dependsOn checkLayersHideWithTheGui }
+
+// The game's own reader of written data goes a call deeper for every bracket: a pasted text of some
+// thousand of them closed the game of whoever pasted it (2026-12-29). FromClient.read counts first.
+def checkTypedDataIsReadOnce = tasks.register('checkTypedDataIsReadOnce') {
+    def sources = fileTree('src/main/java') { include '**/*.java' }
+    def root = projectDir.toPath()
+    inputs.files(sources)
+    doLast {
+        def offenders = []
+        def allowed = 0
+        sources.each { file ->
+            def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+            if (code =~ /\bTagParser\s*(?:\.\s*parseTag|\(|::)|\bnew\s+TagParser\b/) {
+                if (file.name == 'FromClient.java') {
+                    allowed++
+                } else {
+                    offenders << root.relativize(file.toPath()).toString()
+                }
+            }
+        }
+        if (allowed != 1) {
+            throw new GradleException("checkTypedDataIsReadOnce: network/FromClient reads no data; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkTypedDataIsReadOnce: read it with FromClient.read, which counts the brackets first:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkTypedDataIsReadOnce: written data is read in FromClient and nowhere else")
+    }
+}
+tasks.named('check') { dependsOn checkTypedDataIsReadOnce }
+
 // A step of a gametest sequence (thenExecute, thenWaitUntil) catches GameTestAssertException and
 // nothing else: any other exception thrown inside one ends the whole server ("Game test server
 // crashed"), with no "required tests" line and every later result lost. A rig helper that said

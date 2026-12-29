@@ -28,7 +28,8 @@ public enum WindowAnswer {
     CLAIMED("halt.claimed", "gui.actualgenerators.halt.claimed", true),
     LABEL_GONE("link.answer.label_gone", "gui.actualgenerators.link.label_gone", true),
     CHARGE_NEEDS_THEM("flux_vault.charge_needs_them", "gui.actualgenerators.flux_vault.charge_needs_them.why", true),
-    NOT_YOURS("picker.answer.not_yours", "message.actualgenerators.network.injector_not_yours", true);
+    NOT_YOURS("picker.answer.not_yours", "message.actualgenerators.network.injector_not_yours", true),
+    HEIR_FULL("picker.answer.heir_full", "message.actualgenerators.network.heir_full", true);
 
     /** Three seconds. */
     public static final int TICKS = 60;

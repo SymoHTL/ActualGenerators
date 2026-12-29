@@ -558,6 +558,7 @@ public class StoreTests {
                     helper.assertValueEqual(names(window.cells("")), List.of("30 dirt", "200 iron_ingot", "22 iron_block", "1800 iron_nugget"),
                             "the cells, by name, a metal's forms side by side");
                     helper.assertValueEqual(names(window.cells("nugget")), List.of("1800 iron_nugget"), "those a search for \"nugget\" leaves");
+                    helper.assertTrue(window.cells("nugget") == window.cells("Nugget "), "a search is looked for anew every time it is asked, twice a frame");
                     helper.assertValueEqual(window.cells("@minecraft").size(), 4, "those of the game itself");
                     helper.assertValueEqual(window.cells("@create").size(), 0, "those of a mod that is not in there");
 

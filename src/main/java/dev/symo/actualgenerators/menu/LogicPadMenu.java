@@ -669,6 +669,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     private final @Nullable Afar afar;
     /** Server side, from afar: how often the pad's clients had been told of it when this one last was. */
     private int toldSyncs;
+    private final OnceATick tellsAfar = new OnceATick();
     /** Server side: what {@link #DATA_MOVED_BASE} tells, by action. */
     private final float[] moved = {Float.NaN, Float.NaN, Float.NaN};
 
@@ -851,7 +852,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         readMoved();
         super.broadcastChanges();
         handOn();
-        if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs()) {
+        if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs() && tellsAfar.now(player)) {
             toldSyncs = padBlock.syncs();
             PacketDistributor.sendToPlayer(player, new AfarPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
         }
@@ -993,7 +994,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         PadFace face = face();
         if (face == null || !face.isLinked() || !mayUse(face, viewer)
                 || channel < 0 || channel >= PadFace.CHANNELS
-                || !(face.level() instanceof ServerLevel level)) {
+                || !(face.level() instanceof ServerLevel level)
+                || viewer instanceof ServerPlayer namer && !Costly.allows(namer)) {
             return;
         }
         UUID network = face.networkId();

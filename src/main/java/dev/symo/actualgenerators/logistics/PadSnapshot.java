@@ -17,7 +17,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.RegistryOps;
@@ -283,12 +282,11 @@ public record PadSnapshot(CompoundTag tag) {
 
     /** What the clipboard held, if it was one of these; nothing for anything else, quietly. */
     public static Optional<PadSnapshot> parse(@Nullable String text) {
-        // Asked before the game's own reader, which goes a call deeper for every bracket.
-        if (text == null || text.isBlank() || text.length() > MAX_TEXT || !FromClient.isShallow(text)) {
+        if (text == null || text.isBlank() || text.length() > MAX_TEXT) {
             return Optional.empty();
         }
         try {
-            CompoundTag tag = TagParser.parseTag(text.strip());
+            CompoundTag tag = FromClient.read(text.strip());
             return tag.contains(KEY_LINKS, Tag.TAG_LIST) && FromClient.isShallow(tag)
                     ? Optional.of(new PadSnapshot(tag)) : Optional.empty();
         } catch (CommandSyntaxException e) {

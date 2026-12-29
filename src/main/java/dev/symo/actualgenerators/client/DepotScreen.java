@@ -95,9 +95,12 @@ public class DepotScreen extends StoreScreen<DepotMenu> {
 
     private @Nullable Cell cellAt(double mouseX, double mouseY) {
         int index = indexAt(mouseX, mouseY);
+        if (index < 0) {
+            return null;
+        }
         List<Cell> cells = cells();
         int at = first * DepotMenu.COLUMNS + index;
-        return index >= 0 && at < cells.size() ? cells.get(at) : null;
+        return at < cells.size() ? cells.get(at) : null;
     }
 
     private int indexAt(double mouseX, double mouseY) {

@@ -46,7 +46,7 @@ public class HotbarLineTests {
     /** Said there by an item in a hand, under the item's own name. */
     private static final Set<String> BY_ITEMS = Set.of("config_card.empty", "config_card.corner.too_big", "link_upgrade.on_pad", "link_upgrade.full",
             "unbound_link_card.taken", "tier_upgrade.lower", "tier_upgrade.refused", "tier_upgrade.installed", "tier_upgrade.installed.label",
-            "upgrade.full", "upgrade.refused", "upgrade.installed", "filter.took", "filter.pad_has_none", "filter.took_nothing", "filter.full", "filter.has_all",
+            "upgrade.full", "upgrade.refused", "upgrade.installed", "filter.took", "filter.pad_has_none", "filter.took_nothing", "filter.full", "filter.has_all", "filter.too_heavy",
             "thermal_probe.none", "thermal_probe.pocket", "config_card.pad.copied", "config_card.pad.machine");
 
     private static final Predicate<Item> GEAR = Gear.class::isInstance;

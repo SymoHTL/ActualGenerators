@@ -311,6 +311,10 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             return Outcome.GONE;
         }
         FluidStack bucket = bucketOf(state.getFluidState());
+        if (!madeFluid.isEmpty() && !FluidStack.isSameFluidSameComponents(madeFluid, bucket)) {
+            // Another fluid by now than when it was picked. What the tick took so far goes on as one.
+            return Outcome.GONE;
+        }
         if (tank.roomFor(bucket) - madeFluid.getAmount() < FluidType.BUCKET_VOLUME) {
             return FluidStack.isSameFluidSameComponents(tank.getFluid(), bucket) ? Outcome.NO_ROOM : Outcome.GONE;
         }

@@ -98,7 +98,8 @@ final class CasterMuzzles {
         private final ItemOverrides overrides = new ItemOverrides() {
             @Override
             public @Nullable BakedModel resolve(BakedModel model, ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity, int seed) {
-                holder = entity;
+                // Only for the entities of the world, which come right after: in a window nobody would let go of it again.
+                holder = inTheWorld ? entity : null;
                 BakedModel shown = originalModel.getOverrides().resolve(originalModel, stack, level, entity, seed);
                 return shown == null || shown == originalModel ? Held.this : withACrystal.computeIfAbsent(shown, Held::new);
             }

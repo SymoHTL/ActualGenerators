@@ -3504,6 +3504,13 @@ public final class LogicPadTests {
         return TOLD_LAST.get(player.getUUID());
     }
 
+    /** How often a {@link #testPlayer} was sent each kind of them. */
+    private static final Map<UUID, Map<Class<?>, Integer>> TIMES_TOLD = new HashMap<>();
+
+    static int timesTold(ServerPlayer player, Class<? extends CustomPacketPayload> what) {
+        return TIMES_TOLD.getOrDefault(player.getUUID(), Map.of()).getOrDefault(what, 0);
+    }
+
     /** What a {@link #testPlayer} was told of their inventory, oldest first. */
     private static final Map<UUID, List<InventoryNewsPayload>> INVENTORY_NEWS = new HashMap<>();
 
@@ -3670,6 +3677,7 @@ public final class LogicPadTests {
             public void send(Packet<?> packet, @Nullable PacketSendListener listener) {
                 if (packet instanceof ClientboundCustomPayloadPacket(CustomPacketPayload payload)) {
                     TOLD_LAST.put(player.getUUID(), payload);
+                    TIMES_TOLD.computeIfAbsent(player.getUUID(), id -> new HashMap<>()).merge(payload.getClass(), 1, Integer::sum);
                     if (payload instanceof InventoryNewsPayload news) {
                         INVENTORY_NEWS.computeIfAbsent(player.getUUID(), id -> new ArrayList<>()).add(news);
                     }

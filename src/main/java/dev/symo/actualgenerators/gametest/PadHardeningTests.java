@@ -372,6 +372,18 @@ public final class PadHardeningTests {
             weight += networks.contains(id) ? labels : 0;
             light += networks.getLast().equals(id) ? labels : 0;
         }
+        // Another player's network with labels of its own: beside what this one has it is too much.
+        ServerPlayer giver = testPlayer(helper, "ag-giver");
+        UUID gift = manager.create("Gift", helper.getLevel().dimension(), giver);
+        manager.join(pads.getLast(), gift, giver);
+        pads.getLast().setLabel("gift");
+        manager.publish(pads.getLast(), giver);
+        boolean labelled = manager.labels(gift).contains("gift");
+        manager.invite(gift, giver, player.getUUID(), "ag-heavy");
+        boolean handed = manager.transfer(gift, giver, player.getUUID());
+        manager.leave(pads.getLast());
+        manager.delete(gift, handed ? player : giver);
+
         for (int index = 0; index < 2; index++) {
             pads.get(index).filterHandler().setStackInSlot(0, ItemStack.EMPTY);
             manager.leave(pads.get(index));
@@ -379,6 +391,8 @@ public final class PadHardeningTests {
         }
         helper.assertTrue(weight > LinkNetworkManager.MOST_LABELLED / 2 && weight < LinkNetworkManager.MOST_LABELLED * 1.01,
                 "the labels of one player weigh " + weight + " of " + LinkNetworkManager.MOST_LABELLED + " in the save");
+        helper.assertTrue(labelled, "the rig: the other player's network has a label");
+        helper.assertTrue(!handed, "a network with labels was handed to a player whose labels weigh all they may");
         helper.assertTrue(first.contains("label 19") && !first.contains("label 0"), "the newest is one of them and the oldest is not: " + first);
         helper.assertValueEqual(second, List.of("last", "spare"), "the labels of the network whose pad got too heavy for its own");
         helper.assertTrue(light < 100_000, "the label took " + light + " bytes there is no room for");
@@ -529,6 +543,42 @@ public final class PadHardeningTests {
         helper.succeed();
     }
 
+    /** Nobody is asked before they are handed a network: one with all the empty ones they may have is given none, and whoever gives is told. */
+    @GameTest(template = PLATFORM)
+    public static void nobodyIsHandedMoreNetworksThanTheyMayHave(GameTestHelper helper) {
+        ServerPlayer giver = testPlayer(helper, "ag-gives");
+        ServerPlayer heir = testPlayer(helper, "ag-is-given");
+        giver.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
+        BlockPos at = new BlockPos(1, 2, 1);
+        barrel(helper, at);
+        LogicPadTests.pad(helper, at.south(), Direction.NORTH);
+        PadFace pad = face(helper, at.south());
+        LinkNetworkManager manager = manager(helper);
+        List<UUID> theirs = new ArrayList<>();
+        for (int count = 0; count < LinkNetworkManager.MOST_EMPTY_NETWORKS; count++) {
+            theirs.add(manager.create("Theirs " + count, helper.getLevel().dimension(), heir));
+        }
+        UUID given = manager.create("Given", helper.getLevel().dimension(), giver);
+        manager.join(pad, given, giver);
+        manager.invite(given, giver, heir.getUUID(), "ag-is-given");
+        List<WindowAnswer> said = new ArrayList<>();
+        List<Boolean> handed = new ArrayList<>();
+        for (int round = 0; round < 2; round++) {
+            NetworkPickerMenu.open(giver, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));
+            NetworkPickerMenu picker = LogicPadTests.picker(helper, giver);
+            picker.clickMenuButton(giver, picker.pressOf(NetworkPickerMenu.BUTTON_TRANSFER_BASE));
+            said.add(picker.answer());
+            handed.add(manager.isOwner(given, heir));
+            manager.delete(theirs.removeLast(), heir);
+        }
+        manager.leave(pad);
+        manager.delete(given, manager.isOwner(given, heir) ? heir : giver);
+        theirs.forEach(id -> manager.delete(id, heir));
+        helper.assertValueEqual(handed, List.of(false, true), "whether it was handed over to a player with " + LinkNetworkManager.MOST_EMPTY_NETWORKS + " empty ones, and with one less");
+        helper.assertValueEqual(said, List.of(WindowAnswer.HEIR_FULL, WindowAnswer.NONE), "what the window says to it");
+        helper.succeed();
+    }
+
     /** A player makes networks until there are too many with nothing on them, and is told so; one deleted, and it goes on. */
     @GameTest(template = PLATFORM)
     public static void nobodyFillsTheSaveWithEmptyNetworks(GameTestHelper helper) {
@@ -539,7 +589,7 @@ public final class PadHardeningTests {
         LinkNetworkManager manager = manager(helper);
         List<UUID> made = new ArrayList<>();
         for (int count = 0; count < LinkNetworkManager.MOST_EMPTY_NETWORKS; count++) {
-            helper.assertTrue(!manager.hasTooManyEmpty(player), "with " + count + " empty networks there is room for one more");
+            helper.assertTrue(!manager.hasTooManyEmpty(player.getUUID()), "with " + count + " empty networks there is room for one more");
             made.add(manager.create("Empty " + count, helper.getLevel().dimension(), player));
         }
         NetworkPickerMenu.open(player, helper.getLevel(), new LinkedPlace(helper.absolutePos(at.south()), Direction.NORTH));

@@ -212,6 +212,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.pad_has_none", "This pad has no filter set");
         add("item.actualgenerators.filter.full", "The filter is full: %s entries");
         add("item.actualgenerators.filter.full.one", "The filter is full: %s entry");
+        add("item.actualgenerators.filter.too_heavy", "Not added: the items' data is too big for one filter");
         add("item.actualgenerators.filter.has_all", "Everything in it is on the list already");
         add(ModItems.CONFIG_CARD.get(), "Config Card");
         add(ModItems.LEAD_FLUX_CRYSTAL.get(), "Lead Flux Crystal");
@@ -861,6 +862,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("message.actualgenerators.break.gone", "Something else took it first");
         add("message.actualgenerators.network.too_many_empty", "Too many empty networks (%s). Delete some first.");
+        add("message.actualgenerators.network.heir_full", "This player has too many empty networks or labels");
         add("message.actualgenerators.network.injector_not_yours", "Only whoever placed the injector or is invited to its network can move it");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Signal: %s");
@@ -1288,6 +1290,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.filter.entry.data.apply.tip", "Click: makes the text the entry's data and turns NBT on");
         add("gui.actualgenerators.filter.entry.data.applied", "Applied");
         add("gui.actualgenerators.filter.entry.data.bad", "Not applied: %s");
+        add("gui.actualgenerators.filter.entry.data.too_deep", "nested too deeply");
         add("gui.actualgenerators.filter.marks", "%s, for %s");
         add("gui.actualgenerators.filter.marks.none", "Applies to nothing yet");
         add("gui.actualgenerators.filter.remove.short", "Remove");
@@ -1632,6 +1635,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Click again to hand it to %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Only the new owner can give it back");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Too many empty networks");
+        add("gui.actualgenerators.picker.answer.heir_full", "Player has too many networks");
         add("gui.actualgenerators.picker.answer.not_yours", "Not yours to move");
         add("jade.actualgenerators.link.pad", "%s pad: %s");
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");
