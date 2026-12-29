@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
 import dev.symo.actualgenerators.machine.Movers;
+import java.util.List;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -47,9 +48,9 @@ final class HatchDoors {
         }
 
         @Override
-        public int most() {
+        public int placesFor(List<ItemStack> things) {
             StoreItems store = store();
-            return store == null ? 0 : store.most();
+            return store == null ? 0 : store.placesFor(things);
         }
 
         /** Everything another inventory gives that the Filter lets through and the store has room for. */
@@ -125,9 +126,9 @@ final class HatchDoors {
         }
 
         @Override
-        public int most() {
+        public int placesFor(List<FluidStack> things) {
             StoreDoor.Fluids store = store();
-            return store == null ? 0 : store.most();
+            return store == null ? 0 : store.placesFor(things);
         }
 
         private boolean takesIn() {

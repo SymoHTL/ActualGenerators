@@ -39,6 +39,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -318,6 +319,28 @@ public final class StoreDoorTests {
                 .thenSucceed();
     }
 
+    /** Whoever asks all slots first and fills them afterwards gets in what they said, though the first of it has a slot of its own by then. */
+    @GameTest(template = FIELD)
+    public static void whatTheSlotsOfADepotSaidGoesInThroughThem(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 3);
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    IItemHandler hatch = StoreTests.items(helper, rig.crown(), Direction.UP);
+                    int before = ServerConfig.CRATE_ITEMS.get();
+                    ServerConfig.CRATE_ITEMS.set(10);
+                    try {
+                        int[] said = IntStream.range(0, hatch.getSlots()).map(slot -> 64 - hatch.insertItem(slot, IRON.copyWithCount(64), true).getCount()).toArray();
+                        helper.assertValueEqual(Arrays.stream(said).sum(), 30, "the rig: ingots three Crates of ten say they take");
+                        int over = IntStream.range(0, said.length).map(slot -> hatch.insertItem(slot, IRON.copyWithCount(said[slot]), false).getCount()).sum();
+                        helper.assertValueEqual(over, 0, "ingots that do not go in through the slots that said they would");
+                        helper.assertValueEqual(rig.depot().stock().items(), 30L, "ingots in the Depot after it");
+                    } finally {
+                        ServerConfig.CRATE_ITEMS.set(before);
+                    }
+                })
+                .thenSucceed();
+    }
+
     private static void assertPromisesItsRoomOnce(GameTestHelper helper, DepotStock stock, IItemHandler hatch, ItemStack thing, String what) {
         int many = 10_000;
         int promised = IntStream.range(0, hatch.getSlots()).map(slot -> many - hatch.insertItem(slot, thing.copyWithCount(many), true).getCount()).sum();
@@ -340,9 +363,75 @@ public final class StoreDoorTests {
                     int moved = LinkTransfer.moveItems(out, Distribution.NEAREST_FIRST, StoreTests.items(helper, rig.floor(), Direction.EAST),
                             List.of(face(helper, PUSHED_INTO.south())), ITEMS, 4);
                     helper.assertValueEqual(moved, 0, "ingots sent out of a Depot into a block that hands on the same Depot");
+                    PadFace pad = pushesOut(helper, rig, TransferKind.ITEM);
+                    for (boolean simulate : new boolean[] {true, false}) {
+                        helper.assertValueEqual(pad.pushItems(IRON.copyWithCount(10), simulate).getCount(), 10,
+                                "ingots left of ten that a Depot pushes into a block that hands on the same Depot, simulated " + simulate);
+                    }
                     helper.assertValueEqual(rig.depot().stock().items(), 64L, "ingots in the Depot after it");
                 })
                 .thenSucceed();
+    }
+
+    /** The same for a tank. */
+    @GameTest(template = FIELD)
+    public static void aBlockThatHandsOnATankIsThatTank(GameTestHelper helper) {
+        StoreRigs.Store rig = StoreRigs.tank(helper, CORNER, 3).lay(HatchKind.FLUID);
+        ForeignInventoryTests.behindAPad(helper, PUSHED_INTO, new PoursOn(() -> StoreTests.fluids(helper, rig.crown(), Direction.UP)));
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    LayeredTank tank = rig.tank().tank();
+                    tank.fill(new FluidStack(Fluids.WATER, 5_000), FluidAction.EXECUTE);
+                    PadChannel out = out(helper, rig, TransferKind.FLUID);
+                    int moved = LinkTransfer.moveFluid(out, Distribution.NEAREST_FIRST, StoreTests.fluids(helper, rig.floor(), Direction.EAST),
+                            List.of(face(helper, PUSHED_INTO.south())), ITEMS, 1_000, null);
+                    helper.assertValueEqual(moved, 0, "mB sent out of a tank into a block that hands on the same tank");
+                    PadFace pad = pushesOut(helper, rig, TransferKind.FLUID);
+                    for (FluidAction action : FluidAction.values()) {
+                        helper.assertValueEqual(pad.pushFluid(new FluidStack(Fluids.WATER, 1_000), action), 0,
+                                "mB a tank pushes into a block that hands on the same tank, " + action);
+                    }
+                    helper.assertValueEqual(tank.stored(), 5_000L, "mB in the tank after it");
+                })
+                .thenSucceed();
+    }
+
+    /** Another block's tanks as they are, under a name of its own. */
+    private record PoursOn(Supplier<IFluidHandler> behind) implements IFluidHandler {
+        @Override
+        public int getTanks() {
+            return behind.get().getTanks();
+        }
+
+        @Override
+        public FluidStack getFluidInTank(int tank) {
+            return behind.get().getFluidInTank(tank);
+        }
+
+        @Override
+        public int getTankCapacity(int tank) {
+            return behind.get().getTankCapacity(tank);
+        }
+
+        @Override
+        public boolean isFluidValid(int tank, FluidStack stack) {
+            return behind.get().isFluidValid(tank, stack);
+        }
+
+        @Override
+        public int fill(FluidStack resource, FluidAction action) {
+            return behind.get().fill(resource, action);
+        }
+
+        @Override
+        public FluidStack drain(FluidStack resource, FluidAction action) {
+            return behind.get().drain(resource, action);
+        }
+
+        @Override
+        public FluidStack drain(int maxDrain, FluidAction action) {
+            return behind.get().drain(maxDrain, action);
+        }
     }
 
     /** Another inventory as it is, under a name of its own. */
@@ -525,6 +614,31 @@ public final class StoreDoorTests {
                     PadFace door = doorBeside(helper, TransferKind.ITEM, into(helper, rig));
                     helper.assertTrue(pushes(door, IRON, GOLD), "two things go on two stands past a Depot with a single Crate, which never holds both");
                     helper.assertValueEqual(stands.stream().mapToLong(ForeignInventories.DeepSlots::total).sum(), 2L, "things on the stands after it");
+                })
+                .thenSucceed();
+    }
+
+    /** An ingot and its block lie in one Crate, so one Crate is good for a pattern of both. One set to hold fewer than nine ingots never holds the block. */
+    @GameTest(template = FIELD)
+    public static void aPatternOfOneThingInTwoFormsNeedsOneCrate(GameTestHelper helper) {
+        StoreRigs.Store rig = depot(helper, 1);
+        List<ForeignInventories.DeepSlots> stands = BESIDE.stream()
+                .map(pos -> ForeignInventoryTests.behindAPad(helper, pos, new ForeignInventories.DeepSlots(1, 64, true))).toList();
+        helper.startSequence()
+                .thenExecuteAfter(STANDS, () -> {
+                    rig.depot().stock().insert(new ItemStack(Items.DIRT), 64, false);
+                    PadFace door = doorBeside(helper, TransferKind.ITEM, into(helper, rig));
+                    boolean went = pushes(door, IRON, IRON_BLOCK);
+                    helper.assertValueEqual(stands.stream().mapToLong(ForeignInventories.DeepSlots::total).sum(), 0L,
+                            "an ingot and its block on two stands, while the one Crate that holds both is full of dirt");
+                    helper.assertTrue(!went, "the pattern waits for the Crate");
+                    int before = ServerConfig.CRATE_ITEMS.get();
+                    ServerConfig.CRATE_ITEMS.set(8);
+                    try {
+                        helper.assertTrue(pushes(door, IRON, IRON_BLOCK), "nobody waits for a Crate of eight ingots to take a block of nine");
+                    } finally {
+                        ServerConfig.CRATE_ITEMS.set(before);
+                    }
                 })
                 .thenSucceed();
     }

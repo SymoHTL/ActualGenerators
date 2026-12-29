@@ -680,7 +680,7 @@ public class PadFace {
     public ItemStack pushItems(ItemStack stack, boolean simulate) {
         int went = (int) pushOverChannels(TransferKind.ITEM, stack.getCount(), simulate, (channel, link, receivers, left, ledger) -> {
             ItemStack pushed = left == stack.getCount() ? stack : stack.copyWithCount((int) left);
-            ItemStack rest = LinkTransfer.pushItems(link, OneStore.storeOf(this, TransferKind.ITEM), link.distribution(PadAction.PUSH), pushed, receivers, channel, simulate, ledger);
+            ItemStack rest = LinkTransfer.pushItems(link, OneStore.doorOf(targetItems()), link.distribution(PadAction.PUSH), pushed, receivers, channel, simulate, ledger);
             int sent = (int) left - rest.getCount();
             if (ledger != null) {
                 ledger.sent(link, PadAction.PUSH, stack, sent);
@@ -737,7 +737,7 @@ public class PadFace {
     /** @return how much of the pushed fluid went somewhere, in millibuckets */
     public int pushFluid(FluidStack fluid, IFluidHandler.FluidAction action) {
         return (int) pushOverChannels(TransferKind.FLUID, fluid.getAmount(), action.simulate(), (channel, link, receivers, left, ledger) -> {
-            int sent = LinkTransfer.pushFluid(link, OneStore.storeOf(this, TransferKind.FLUID), link.distribution(PadAction.PUSH),
+            int sent = LinkTransfer.pushFluid(link, OneStore.doorOf(targetFluids()), link.distribution(PadAction.PUSH),
                     fluid.copyWithAmount((int) left), receivers, channel, action, ledger);
             if (ledger != null) {
                 ledger.sent(link, PadAction.PUSH, fluid, sent);
@@ -763,7 +763,7 @@ public class PadFace {
             if (ledger != null) {
                 ledger.energyLeaves();
             }
-            int sent = LinkTransfer.pushEnergy(OneStore.storeOf(this, TransferKind.ENERGY), link.distribution(PadAction.PUSH),
+            int sent = LinkTransfer.pushEnergy(OneStore.doorOf(targetEnergy()), link.distribution(PadAction.PUSH),
                     (int) left, receivers, channel, simulate, ledger);
             if (ledger != null) {
                 ledger.energySent(link, PadAction.PUSH, sent);

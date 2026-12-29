@@ -63,14 +63,19 @@ final class OneStore {
         return way instanceof StoreDoor door ? door.storeBehind() : null;
     }
 
-    /** The same for what is behind a pad. */
-    static @Nullable Object storeOf(PadFace pad, TransferKind kind) {
-        return storeOf(switch (kind) {
-            case ITEM -> pad.targetItems();
-            case FLUID -> pad.targetFluids();
-            case ENERGY -> pad.targetEnergy();
-            default -> null;
-        });
+    /** The way in itself where it is a door of such a store, and null for everything else: what comes out of it is held against it. */
+    static <T> @Nullable T doorOf(@Nullable T way) {
+        return storeOf(way) == null ? null : way;
+    }
+
+    /** Whether a pad is on a door of a store of ours, and what another one gives to ends in the same store. */
+    static boolean leadIntoOneOfOurs(PadFace pad, PadFace receiver, TransferKind kind) {
+        return switch (kind) {
+            case ITEM -> doorOf(pad.targetItems()) instanceof IItemHandler own && receiver.targetItems() instanceof IItemHandler other && areOne(own, other);
+            case FLUID -> doorOf(pad.targetFluids()) instanceof IFluidHandler own && receiver.targetFluids() instanceof IFluidHandler other && areOne(own, other);
+            case ENERGY -> doorOf(pad.targetEnergy()) instanceof IEnergyStorage own && receiver.targetEnergy() instanceof IEnergyStorage other && areOne(own, other);
+            default -> false;
+        };
     }
 
     /**

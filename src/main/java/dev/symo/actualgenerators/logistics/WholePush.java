@@ -181,7 +181,7 @@ public final class WholePush {
                 case ITEM -> {
                     IItemHandler slots = route.receiver().targetItemsForAPattern();
                     if (slots instanceof StoreDoor.Items door) {
-                        markAStore(route, parts, placesASlot, takes, stores.slotsBehind(route.receiver(), slots), door, part -> door.isFor(parts.item(part)));
+                        markAStore(route, parts, takes, stores.slotsBehind(route.receiver(), slots), door.placesFor(parts.items()), part -> door.isFor(parts.item(part)));
                     } else if (slots != null) {
                         mark(route, parts, takes, stores.slotsBehind(route.receiver(), slots), slots.getSlots() * placesASlot, part -> {
                             ItemStack item = parts.item(part);
@@ -197,7 +197,7 @@ public final class WholePush {
                 case FLUID -> {
                     IFluidHandler tanks = route.receiver().targetFluidsForAPattern();
                     if (tanks instanceof StoreDoor.Fluids door) {
-                        markAStore(route, parts, placesASlot, takes, stores.tanksBehind(route.receiver(), tanks), door, part -> door.isFor(parts.fluid(part)));
+                        markAStore(route, parts, takes, stores.tanksBehind(route.receiver(), tanks), door.placesFor(parts.fluids()), part -> door.isFor(parts.fluid(part)));
                     } else if (tanks != null) {
                         mark(route, parts, takes, stores.tanksBehind(route.receiver(), tanks), tanks.getTanks(),
                                 part -> tank -> tanks.isFluidValid(tank, parts.fluid(part)));
@@ -217,11 +217,9 @@ public final class WholePush {
 
         /**
          * The same for a store of ours. What it shows is about what is in it now: one with other things in every Crate has no
-         * place for a new one, and would have it once empty. So it says itself how many different things it is good for.
+         * place for a new one, and would have it once empty. So it says itself how many of the parts it has a place for.
          */
-        private static void markAStore(Route route, PatternParts parts, int placesASlot, Map<Object, boolean[][]> takes, Object store,
-                                       StoreDoor.Room<?> room, IntPredicate isFor) {
-            int places = placesASlot > 1 ? parts.size() : Math.min(parts.size(), room.most());
+        private static void markAStore(Route route, PatternParts parts, Map<Object, boolean[][]> takes, Object store, int places, IntPredicate isFor) {
             mark(route, parts, takes, store, places, part -> {
                 boolean goes = isFor.test(part);
                 return place -> goes;

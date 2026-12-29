@@ -335,15 +335,24 @@ public final class DepotStock implements StoreItems {
         return look() ? new Later() : null;
     }
 
-    /** Everything but what no Crate takes. */
+    /** Everything but what no Crate takes, and a block of nine where a Crate is set to hold fewer than nine. */
     @Override
     public boolean isFor(ItemStack stack) {
-        return !CrateContents.isInside(stack);
+        if (!look() || CrateContents.isInside(stack)) {
+            return false;
+        }
+        ItemFamily family = ItemFamily.of((ServerLevel) level.get(), stack);
+        return CrateBlockEntity.capacityFor(family, factor) >= family.unit(family.formOf(stack));
     }
 
+    /** A Crate for each kind, and an ingot and its block are one. */
     @Override
-    public int most() {
-        return look() ? crates : 0;
+    public int placesFor(List<ItemStack> things) {
+        if (!look()) {
+            return 0;
+        }
+        long kinds = things.stream().map(thing -> ItemFamily.of((ServerLevel) level.get(), thing)).distinct().count();
+        return kinds <= crates ? things.size() : crates;
     }
 
     /** What {@link #insert} would answer after others had gone in, Crate for Crate as it fills them. */
@@ -516,9 +525,13 @@ public final class DepotStock implements StoreItems {
         return shown;
     }
 
+    /**
+     * In earnest the empty slots take whatever there is room for. The first of what they were asked for may have made
+     * a slot of its own by then, and what the others promised still goes in through them.
+     */
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-        if (!isItemValid(slot, stack)) {
+        if (!isItemValid(slot, stack) && (simulate || slot < slots.size())) {
             return stack;
         }
         int put = insert(stack, simulate ? speaksFor(slot, stack) : stack.getCount(), simulate);

@@ -149,8 +149,8 @@ public final class LayeredTank implements StoreDoor.Fluids {
     }
 
     @Override
-    public int most() {
-        return kinds.getAsInt();
+    public int placesFor(List<FluidStack> fluids) {
+        return Math.min(fluids.size(), kinds.getAsInt());
     }
 
     @Override

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import java.util.List;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -31,8 +32,8 @@ public interface StoreDoor {
         /** Whether this door lets a thing in, whatever is in the store at the moment. */
         boolean isFor(T thing);
 
-        /** How many different things the store holds at the most. */
-        int most();
+        /** How many of these things have a place in the store once it is empty. */
+        int placesFor(List<T> things);
     }
 
     /**

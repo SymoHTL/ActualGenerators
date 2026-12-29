@@ -1061,11 +1061,12 @@ public final class LinkTransfer {
      * asked once. Nothing is put in between two simulated calls, so two of them on one block count
      * the same room twice.
      *
-     * @param own the store of ours that pushes ({@link OneStore#storeOf}), whose other doors get nothing of it; null for any other block
+     * @param own the door of a store of ours that pushes ({@link OneStore#doorOf}): what else leads into that store gets nothing of
+     *            it; null for any other block
      * @return what nobody would take
      */
     public static ItemStack pushItems(PadChannel sender,
-                                      @Nullable Object own,
+                                      @Nullable IItemHandler own,
                                       Distribution distribution,
                                       ItemStack stack,
                                       List<PadFace> receivers,
@@ -1081,7 +1082,7 @@ public final class LinkTransfer {
         for (int index = turns.next(remaining.getCount()); index >= 0; index = turns.next(remaining.getCount())) {
             PadFace receiver = receivers.get(index);
             IItemHandler handler = receiver.targetItems();
-            if (handler == null || own != null && own == OneStore.storeOf(handler)) {
+            if (handler == null || own != null && OneStore.areOne(own, handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.ITEM);
@@ -1139,7 +1140,7 @@ public final class LinkTransfer {
 
     /** @return how many millibuckets of the pushed fluid went somewhere */
     public static int pushFluid(PadChannel sender,
-                                @Nullable Object own,
+                                @Nullable IFluidHandler own,
                                 Distribution distribution,
                                 FluidStack fluid,
                                 List<PadFace> receivers,
@@ -1156,7 +1157,7 @@ public final class LinkTransfer {
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             IFluidHandler handler = receiver.targetFluids();
-            if (handler == null || own != null && own == OneStore.storeOf(handler)) {
+            if (handler == null || own != null && OneStore.areOne(own, handler)) {
                 continue;
             }
             PadChannel link = receiver.link(channel, TransferKind.FLUID);
@@ -1225,7 +1226,7 @@ public final class LinkTransfer {
     }
 
     /** @return how much of the pushed FE went somewhere */
-    public static int pushEnergy(@Nullable Object own,
+    public static int pushEnergy(@Nullable IEnergyStorage own,
                                  Distribution distribution,
                                  int amount,
                                  List<PadFace> receivers,
@@ -1242,7 +1243,7 @@ public final class LinkTransfer {
         for (int index = turns.next(remaining); index >= 0; index = turns.next(remaining)) {
             PadFace receiver = receivers.get(index);
             IEnergyStorage handler = receiver.targetEnergy();
-            if (handler == null || !handler.canReceive() || own != null && own == OneStore.storeOf(handler)
+            if (handler == null || !handler.canReceive() || own != null && OneStore.areOne(own, handler)
                     || asked != null && turns.took() == 0 && asked.before(receiver, handler)) {
                 continue;
             }
