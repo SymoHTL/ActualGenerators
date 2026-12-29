@@ -75,7 +75,8 @@ Server operators (permission level 2) own every network, so nothing is stuck whe
 for good.
 
 A network from before there were owners belongs to everyone, and its owner line reads **Claim**:
-one click makes it yours, and private.
+one click makes it yours, and private. While somebody else has pads or injectors on it, the first
+click only asks, as they come off it.
 
 ## Reach is measured from the center
 

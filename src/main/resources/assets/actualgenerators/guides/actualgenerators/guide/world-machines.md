@@ -19,6 +19,9 @@ and sows them again, the **Arc Pylon** strikes mobs.
 Each has the [chassis](machines.md) of every machine: faces, redstone modes, the Config Card,
 the four [upgrades](upgrades.md).
 
+A new mode or area counts once you have left it alone for a second. So you can click through the
+modes, or turn them with the mouse wheel, and nothing happens on the way.
+
 ## The area
 
 Each works in a box. The **Area** tab on the window's right edge opens it: a size and an offset for

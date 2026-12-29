@@ -35,6 +35,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.Pig;
 import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -386,7 +387,8 @@ public final class SuitModuleTests {
             new Deed("shears", EntityType.SHEEP, Items.SHEARS, false, mob -> ((Sheep) mob).isSheared()),
             new Deed("dye", EntityType.SHEEP, Items.RED_DYE, false, mob -> ((Sheep) mob).getColor() == DyeColor.RED),
             new Deed("a lead", EntityType.COW, Items.LEAD, false, Mob::isLeashed),
-            new Deed("a saddle", EntityType.PIG, Items.SADDLE, false, mob -> ((Pig) mob).isSaddled()));
+            new Deed("a saddle", EntityType.PIG, Items.SADDLE, false, mob -> ((Pig) mob).isSaddled()),
+            new Deed("a trade", EntityType.WANDERING_TRADER, Items.AIR, false, mob -> ((AbstractVillager) mob).isTrading()));
 
     /** What the client sends when the player clicks a mob: the server looks at how far away it is before it does anything. */
     private static void clicks(ServerPlayer player, Mob mob, Deed deed) {

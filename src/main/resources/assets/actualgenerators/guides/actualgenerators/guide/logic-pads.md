@@ -39,7 +39,8 @@ Nothing else is set up for you: a fresh network carries nothing, and a
 pad does nothing until In or Out is on. Filters, priorities, keep, amount and delay are all optional.
 
 What cannot be taken back asks for a second click within three seconds: leaving a network, Reset,
-and Import on a pad that is already set up. The button turns red and its tooltip says what is lost.
+Import on a pad that is already set up, and closing or claiming a network other players have pads on.
+The button turns red and its tooltip says what is lost.
 
 A pad can be set up completely before it is on any network. The network line reads red until it
 is on one, and what you set comes along.

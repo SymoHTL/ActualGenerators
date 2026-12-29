@@ -50,10 +50,12 @@ final class HeldChunks {
         ServerChunkCache chunks = level.getChunkSource();
         if (radius != LET_GO) {
             chunks.addRegionTicket(HELD, chunk, radius, chunk);
-            if (radius >= ALONE) {
-                // The test server's ticks do not wait for the clock: on a busy machine 1,200 of them went by while
-                // the chunk was still being made on its own threads (2026-12-27).
-                chunks.getChunk(chunk.x, chunk.z, true);
+            // The test server's ticks do not wait for the clock: on a busy machine 1,200 of them went by while the chunk
+            // was still being made on its own threads (2026-12-27), and once while the one beside it was (2026-12-29).
+            for (int x = -radius; x <= radius; x++) {
+                for (int z = -radius; z <= radius; z++) {
+                    chunks.getChunk(chunk.x + x, chunk.z + z, true);
+                }
             }
         }
         if (held != LET_GO) {

@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.PerTickDoors;
@@ -603,6 +604,18 @@ public final class HardeningTests {
             throw new GameTestAssertException("a storage system that is too old throws in the middle of a send");
         }
         helper.assertValueEqual(tried[0], 1, "how often it was asked");
+        helper.succeed();
+    }
+
+    /** What a rig holds is there when it goes on: one that waited for the chunk beside its own ran out of ticks on CI. */
+    @GameTest(template = EMPTY)
+    public static void whatARigHoldsIsThereAtOnce(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -73_000, -71_100);
+        chunk.hold(HeldChunks.TICKED);
+        List<ChunkPos> away = new ArrayList<>();
+        ChunkPos.rangeClosed(new ChunkPos(-73_000, -71_100), HeldChunks.TICKED).filter(at -> !LiveChunks.isThere(helper.getLevel(), at.x, at.z)).forEach(away::add);
+        chunk.letGo();
+        helper.assertValueEqual(away, List.of(), "chunks a rig holds that are not there yet");
         helper.succeed();
     }
 
