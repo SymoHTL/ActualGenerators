@@ -329,6 +329,16 @@ public final class BenchStations {
             return new BlockPos(claim().getX() / 2, 8, -8);
         }
 
+        /** How far down one looks from there, in degrees. */
+        public float viewPitch() {
+            return 30;
+        }
+
+        /** Whether it works under the ground it stands on: nothing else may lie below it then, and it needs that ground. */
+        public boolean digs() {
+            return false;
+        }
+
         /** Ticks after {@link #enter} before a window is worth opening. */
         public int settleTicks() {
             return 100;

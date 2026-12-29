@@ -930,6 +930,8 @@ public final class ShowroomStations {
                 new Site("plants", "the plants", new ShowroomPlants(base), at -> ShowroomPlants.originBeside(at, size), 180,
                         "the five plants stand south-east of the base, the Growth Chamber, the Drilling Rig and the Particle"
                                 + " Collider among them", false),
+                new Site("miner", "the chunk miner", new ShowroomMiner(), ShowroomMiner::originBeside, -90,
+                        "east of the stores Block Shifters wait round a chunk; pull the lever and they dig it down to the bedrock", false),
                 new Site("world", "the machines that work an area", new ShowroomWorld(base), ShowroomWorld::originBeside, 0,
                         "the Block Shifter, the Harvester and the Arc Pylon stand west of the base; the Pump is among the plants", false),
                 new Site("stores", "the stores", new ShowroomStores(base), at -> ShowroomStores.originBeside(at, size), 0,
@@ -944,7 +946,8 @@ public final class ShowroomStations {
     /**
      * Builds the base far from every test and the tap on the first chunk east of it that has a
      * heat pocket, and waits until every check of both has held once. Nothing is fed: the test
-     * only forces the chunks and looks. Whatever happens, both are taken down at the end.
+     * only forces the chunks and looks. Whatever happens, both are taken down at the end. The chunk miner
+     * needs ground to dig, which this flat world has none of: {@link ShowroomMinerProof} brings it some.
      */
     static void prove(GameTestHelper real) {
         prove(real, BenchStations.all().size() * BenchStations.FAR_STEP, false);
@@ -963,7 +966,7 @@ public final class ShowroomStations {
         Base base = new Base();
         Tap tap = new Tap(base);
         ShowroomFactory factory = new ShowroomFactory();
-        List<Site> sites = sites(base, factory).stream().filter(site -> withMods || !site.amongMods()).toList();
+        List<Site> sites = sites(base, factory).stream().filter(site -> (withMods || !site.amongMods()) && !site.station().digs()).toList();
         int z = BenchStations.FAR_Z;
         BlockPos baseColumn = new BlockPos(x, 0, z);
         ChunkPos pocket = null;
