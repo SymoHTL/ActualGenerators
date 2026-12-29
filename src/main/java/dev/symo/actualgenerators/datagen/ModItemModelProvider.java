@@ -58,9 +58,7 @@ public class ModItemModelProvider extends ItemModelProvider {
         basicItem(ModItems.GOLD_DUST.get());
         basicItem(ModItems.FILTER.get());
         basicItem(ModItems.CONFIG_CARD.get());
-        for (var crystal : ModItems.fluxCrystals()) {
-            basicItem(crystal.get());
-        }
+        ModItems.fluxCrystals().forEach(crystal -> basicItem(crystal.get()));
         // The coupler shows the crystal it holds in its clip: a model a crystal, that crystal's
         // own picture under the clip, picked by FluxCouplerItem.SHOWN_CRYSTAL. The game takes the
         // LAST override whose value the property reaches, so they stand lowest first.

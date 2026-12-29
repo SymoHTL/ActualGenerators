@@ -352,6 +352,8 @@ public final class UplinkTests {
         LinkNetworkManager manager = manager(helper);
         ItemStack tool = player.getMainHandItem();
         long most = FluxCrystalItem.capacity(GearPower.crystal(tool));
+        // Asked in every tick: a pass in the first of them is out of the last second by the end.
+        long[] paid = new long[1];
 
         helper.startSequence()
                 .thenExecute(() -> {
@@ -362,12 +364,13 @@ public final class UplinkTests {
                     manager.watch(network);
                     mine.counting().watch(helper.getLevel(), mine);
                     player.doTick();
+                    paid[0] = Math.max(paid[0], mine.paidOverTheLastSecond());
                 })
                 .thenExecute(() -> {
                     helper.assertValueEqual(GearPower.energy(tool), 12_346L, "FE in the crystal, out of 12,345 to spare and 1");
                     helper.assertValueEqual(mine.energyStorage().stored(), floor(mine), "FE left in the player's injector: the pads' share");
                     helper.assertValueEqual(theirs.energyStorage().stored(), floor(theirs), "FE left in the friend's");
-                    helper.assertValueEqual(mine.paidOverTheLastSecond(), 12_345L, "FE its window says it gave over the last second");
+                    helper.assertValueEqual(paid[0], 12_345L, "FE its window says it gave over the last second");
                     helper.assertValueEqual(StatisticsTests.sum(manager.watch(network), Subject.ENERGY_OUT), 12_345L, "FE the network's statistics say went out");
                     helper.assertValueEqual(StatisticsTests.sum(mine.counting().watch(helper.getLevel(), mine), Subject.ENERGY_OUT), 12_345L,
                             "FE the injector's own say went out");
@@ -451,7 +454,10 @@ public final class UplinkTests {
 
     // ---- the fifth slot
 
-    /** Of every tool with the best crystal: whatever is in it already, some module goes into the next free slot, up to the last. */
+    /**
+     * Of every tool with the best crystal: whatever is in it already, some module goes into the next free slot, up to the last. The
+     * cutter has four modules for its five slots since the Live Edge went out of it, and takes all four of them.
+     */
     @GameTest(template = "empty")
     public static void everyToolHasAModuleForEverySlot(GameTestHelper helper) {
         List<String> seen = new ArrayList<>();
@@ -471,7 +477,7 @@ public final class UplinkTests {
                         in.add(gear.modules().get(place));
                     }
                 }
-                helper.assertTrue(in.size() == slots || gear.modules().stream().anyMatch(module -> gear.slotFor(tool, module(module)) > 0),
+                helper.assertTrue(in.size() == Math.min(slots, gear.host() == GearModule.Host.CUTTER ? 4 : slots) || gear.modules().stream().anyMatch(module -> gear.slotFor(tool, module(module)) > 0),
                         item.getId().getPath() + " has " + slots + " slots and nothing goes into the next one beside " + in);
             }
             seen.add(item.getId().getPath());

@@ -189,7 +189,8 @@ public class FilterItem extends Item {
         }
 
         int added = after.size() - before.size();
-        if (added > 0) {
+        boolean tooHeavy = added > 0 && !after.fits(level.registryAccess());
+        if (added > 0 && !tooHeavy) {
             if (held.getCount() > 1) {
                 ItemStack one = held.split(1);
                 setContents(one, after);
@@ -199,7 +200,9 @@ public class FilterItem extends Item {
             }
         }
         Component said;
-        if (added > 0) {
+        if (tooHeavy) {
+            said = Component.translatable("item.actualgenerators.filter.too_heavy").withStyle(ChatFormatting.RED);
+        } else if (added > 0) {
             said = Component.translatable("item.actualgenerators.filter.took", Numbers.sent(added), Numbers.sent(after.size()), Numbers.sent(FilterContents.MAX_ENTRIES));
             level.playSound(null, pos, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6F, 1.4F);
         } else if (empty) {

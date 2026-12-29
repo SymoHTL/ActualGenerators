@@ -24,6 +24,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -77,6 +78,18 @@ public final class DrillOutline {
         Vec3 from = Vec3.atLowerCornerOf(event.getTarget().getBlockPos()).subtract(event.getCamera().getPosition());
         draw(event.getPoseStack().last(), event.getMultiBufferSource().getBuffer(ModRenderTypes.LINES_SEE_THROUGH), from, 1, BEHIND_ALPHA);
         draw(event.getPoseStack().last(), event.getMultiBufferSource().getBuffer(RenderType.lines()), from, 0, ALPHA);
+    }
+
+    /** A world that is left is let go of, with all its chunks. */
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() == askedIn) {
+            asked = null;
+            askedIn = null;
+            there = List.of();
+            goes = List.of();
+            lines = new FloatArrayList();
+        }
     }
 
     private static void look(ClientLevel level, LocalPlayer player, ItemStack drill, BlockHitResult target) {

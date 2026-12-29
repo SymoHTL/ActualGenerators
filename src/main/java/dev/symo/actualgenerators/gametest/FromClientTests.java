@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.gametest;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
@@ -11,6 +12,7 @@ import dev.symo.actualgenerators.network.FromClient;
 import dev.symo.actualgenerators.network.SetFilterPayload;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
@@ -213,6 +215,56 @@ public final class FromClientTests {
                 throw new GameTestAssertException("a text of brackets goes a call deeper for every one of them");
             }
         }
+        helper.succeed();
+    }
+
+    /** The same of an entry's data, typed or pasted: it closed the game of whoever pasted it. */
+    @GameTest(template = EMPTY)
+    public static void aTextOfBracketsIsNoData(GameTestHelper helper) {
+        for (String text : List.of("[".repeat(200_000), "{a:".repeat(60_000), "{a:" + "[".repeat(100_000) + "]".repeat(100_000) + "}")) {
+            try {
+                FromClient.read(text);
+                throw new GameTestAssertException("brackets read as an entry's data");
+            } catch (CommandSyntaxException refused) {
+                helper.assertTrue(refused.getMessage() != null && !refused.getMessage().isBlank(), "it is refused without a reason");
+            } catch (StackOverflowError tooDeep) {
+                throw new GameTestAssertException("the data of brackets goes a call deeper for every one of them");
+            }
+        }
+        helper.succeed();
+    }
+
+    /** What a Filter in the hand takes off a pad's Filter is weighed like what its window writes: every client near it is sent all of it. */
+    @GameTest(template = PLATFORM)
+    public static void aFilterUsedOnAPadIsWeighed(GameTestHelper helper) {
+        HolderLookup.Provider registries = helper.getLevel().registryAccess();
+        BlockPos source = new BlockPos(1, 2, 1);
+        barrel(helper, source);
+        LogicPadTests.pad(helper, source.south(), Direction.NORTH);
+        List<FilterContents> heavy = new ArrayList<>();
+        for (String whose : List.of("hand", "pad")) {
+            FilterContents list = FilterContents.EMPTY;
+            for (int index = 0; index < 11; index++) {
+                CompoundTag data = new CompoundTag();
+                data.putString("whose", whose + index);
+                data.putByteArray("much", new byte[FromClient.MOST - 2_000]);
+                list = list.add(FilterContents.Entry.ofItem(withData(data)));
+            }
+            heavy.add(list);
+            helper.assertTrue(list.fits(registries), "the rig: one of them fits a Filter");
+        }
+        ItemStack onPad = ModItems.FILTER.toStack();
+        FilterItem.setContents(onPad, heavy.getLast());
+        face(helper, source.south()).filterHandler().setStackInSlot(0, onPad);
+        ItemStack inHand = ModItems.FILTER.toStack();
+        FilterItem.setContents(inHand, heavy.getFirst());
+        ServerPlayer player = testPlayer(helper, "ag-heavy-filter");
+        player.setItemInHand(InteractionHand.MAIN_HAND, inHand);
+        LogicPadTests.rightClick(helper, player, source.south(), true);
+        FilterContents after = FilterItem.contents(player.getMainHandItem());
+        helper.assertTrue(after.fits(registries), "a Filter used on a pad's holds " + after.size() + " entries and is too heavy");
+        helper.assertValueEqual(after.size(), heavy.getFirst().size(), "entries on it: all of them or none");
+        helper.assertTrue(LogicPadTests.heard(player).contains("item.actualgenerators.filter.too_heavy"), "nobody was told, they heard " + LogicPadTests.heard(player));
         helper.succeed();
     }
 

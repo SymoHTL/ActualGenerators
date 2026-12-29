@@ -131,6 +131,11 @@ public class FluxRackBlockEntity extends BlockEntity {
         }
     }
 
+    /** FE on the four crystals. */
+    long charge() {
+        return crystals.stream().mapToLong(FluxCrystalItem::energyOf).sum();
+    }
+
     /** Moves what the crystals hold into a vault's buffer, as far as it has room. */
     void emptyInto(MachineEnergyStorage vault) {
         boolean moved = false;

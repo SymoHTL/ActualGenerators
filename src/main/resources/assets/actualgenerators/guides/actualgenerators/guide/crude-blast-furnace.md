@@ -45,7 +45,7 @@ hatch's own slots, by hand through its window or by hopper, pipe or pad. The fur
 charge and its coal out of every input hatch in the wall and the steel lands in an **Item
 Output Hatch**'s slots. A hatch's faces are set up in its own side panel like any machine's,
 and its IN or OUT toggle
-(or the Wrench, crouched and used on the hatch) makes it move things itself: an input hatch on IN beside a
+(or the Wrench, used on the hatch while sneaking) makes it move things itself: an input hatch on IN beside a
 chest of dust and coal, an output hatch on OUT beside an empty one, and the furnace runs on its
 own. An energy or fluid hatch in the wall is a foreign
 block: the box will not form round one, and the hologram marks it red.
@@ -55,7 +55,7 @@ block: the box will not form round one, and the hologram marks it red.
 
 ## The fire
 
-The flame beside the arrow is the fuel in hand, up to a piece of coal's worth. Fuel is burnt only
+The flame beside the arrow is the fuel in hand, up to a piece of coal's worth. Fuel is burned only
 when an operation starts and only as much as it needs: two hundred burn ticks per item made, so
 a piece of coal covers eight items and a block of coal eighty. Nothing burns while the furnace
 waits for a charge, and the window says **No fuel** when a charge waits and there is nothing left to burn.

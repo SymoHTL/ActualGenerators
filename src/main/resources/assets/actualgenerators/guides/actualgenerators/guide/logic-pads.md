@@ -18,7 +18,7 @@ each other.
 
 ## A pad is a face
 
-Crouch and place a Logic Pad against a face of a chest, tank or machine. One block position holds
+Sneak and place a Logic Pad against a face of a chest, tank or machine. One block position holds
 up to six pads, one per direction, so a single pad block in a one-wide gap serves the machines on
 both sides. Pads are waterloggable and water never washes one off. A pad aimed at the edge of
 another pad goes beside it, on the machine behind its own spot, so a row along a wall of machines
@@ -46,7 +46,7 @@ is on one, and what you set comes along.
 
 ## What a pad shows
 
-A placed pad wears what it does. Its ring takes the colour of every channel the pad sends, receives
+A placed pad wears what it does. Its ring takes the color of every channel the pad sends, receives
 or passes a push on, shared between them, lowest channel first, clockwise from the top; a pad that
 does nothing yet has a dark ring. The corners say what the pad asks of redstone: bright red where a
 job that is switched on needs a signal, and while the pad is paused; dark red where
@@ -61,7 +61,7 @@ looks.
 An **Energy Injector** is linked onto a network the same way a pad is, and pays FE for the items,
 fluids and chemicals its pads send; the prices per item and per bucket are server config. Energy, redstone and
 what a block pushes into a pad are free, so a network whose injectors are flat still carries those. A network's
-reach is fitted in its injector too: without one it reaches sixteen blocks from its centre. An injector's window says what it
+reach is fitted in its injector too: without one it reaches sixteen blocks from its center. An injector's window says what it
 paid a tick, over the last second.
 
 ## Pushing into a pad
@@ -154,10 +154,10 @@ Radioactive chemicals move like any other. What a tank refuses stays where it wa
 
 ## Pages
 
-- [Channels](channels.md): sixteen colours, any set of kinds, a tab per kind, spread and redstone.
+- [Channels](channels.md): sixteen colors, any set of kinds, a tab per kind, spread and redstone.
 - [The four numbers](pad-numbers.md): priority, keep, amount, delay, and typing them.
 - [Redstone over the network](redstone.md): a level read at one pad and put out at another, for free.
 - [Filters](filters.md): a filter item per channel and kind, a list of items, tags, mods and names, each allowing or blocking, with a Keep, an Amount and slots of its own.
-- [The injector and the tool](injector-and-tool.md): networks, names, colours, reach and its upgrades, the overlay, the overview.
+- [The injector and the tool](injector-and-tool.md): networks, names, colors, reach and its upgrades, the overlay, the overview.
 - [Pad upgrades](pad-upgrades.md): the tier of a pad.
 - [Labels, the card and the clipboard](labels-and-cards.md): the same settings on many pads at once.

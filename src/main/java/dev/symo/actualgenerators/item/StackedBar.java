@@ -15,4 +15,9 @@ public interface StackedBar {
     static boolean atTheFoot(ItemStack stack) {
         return stack.getCount() == 1;
     }
+
+    /** What a window that writes the number itself hands the game for {@code count} of an item, so the bar stands where that number is not. */
+    static ItemStack pile(ItemStack one, long count) {
+        return count > 1 && one.getItem() instanceof StackedBar ? one.copyWithCount(2) : one;
+    }
 }

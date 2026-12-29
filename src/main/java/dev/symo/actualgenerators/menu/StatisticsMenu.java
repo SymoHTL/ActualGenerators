@@ -215,6 +215,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
     private final Player viewer;
     /** On the server; null on a client. */
     private final @Nullable StatisticsTeller teller;
+    private final OnceATick looks = new OnceATick();
     private final int accent;
     /** What the block it is about counts; null for a network. */
     private final @Nullable TransferKind counted;
@@ -292,7 +293,7 @@ public class StatisticsMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        if (viewer instanceof ServerPlayer player) {
+        if (viewer instanceof ServerPlayer player && looks.now(player)) {
             look().ifPresent(news -> PacketDistributor.sendToPlayer(player, new StatisticsPayload(containerId, news)));
         }
     }

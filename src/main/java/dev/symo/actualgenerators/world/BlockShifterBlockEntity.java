@@ -47,6 +47,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.wrapper.CombinedInvWrapper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -64,7 +65,8 @@ import java.util.function.Consumer;
  * stays on its item and a Config Card carries it on.
  *
  * <p>A Silk Touch or Fortune book in its slot is what it breaks with, and wears out over
- * {@code blocksPerBook} blocks; what is left of it stays written on the book. Blocks that hold
+ * {@code blocksPerBook} blocks; what is left of it stays written on the book. Books come in from outside
+ * as the blocks do. Blocks that hold
  * something of their own (a chest, a machine), blocks nothing breaks and fluids it leaves alone.
  */
 public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
@@ -102,6 +104,14 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         protected void onContentsChanged(int slot) {
             tool = null;
             contentsChanged();
+        }
+    };
+    /** What comes in from outside: the three slots, and the book's while it breaks. */
+    private final IItemHandler feed = new CombinedInvWrapper(inputs, book) {
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            // The window shows no book slot while it places: one that went in there would be lost to the player.
+            return slot == INPUTS && mode() == PLACE ? stack : super.insertItem(slot, stack, simulate);
         }
     };
     /** The kinds of block it has broken or placed once. In the order it met them, so a card is stable. */
@@ -451,7 +461,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
 
     @Override
     protected @Nullable IItemHandler autoInputHandler() {
-        return inputs;
+        return feed;
     }
 
     @Override

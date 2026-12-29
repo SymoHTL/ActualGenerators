@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "G": {
+      "tag": "c:glass_panes"
+    },
+    "L": {
+      "item": "minecraft:milk_bucket"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "GLG",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:purifier_module"
+  }
+}

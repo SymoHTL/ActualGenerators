@@ -368,6 +368,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     private final Set<PadRef> listed = new HashSet<>();
     private int lookedAt;
     private boolean allTold;
+    private final OnceATick looks = new OnceATick();
     private int sinceLook;
     private int toldSecond = -1;
     private List<FilterContents.Entry> toldThings = List.of();
@@ -430,7 +431,7 @@ public class NetworkOverviewMenu extends AbstractContainerMenu {
     @Override
     public void broadcastChanges() {
         super.broadcastChanges();
-        if (!(viewer instanceof ServerPlayer player)) {
+        if (!(viewer instanceof ServerPlayer player) || !looks.now(player)) {
             return;
         }
         List<Row> rows = lookAtPads();

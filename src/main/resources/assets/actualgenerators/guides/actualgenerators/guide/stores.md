@@ -88,7 +88,8 @@ vault comes out empty. A vault never holds more than its crystals have room for:
 
 - A crystal the charge needs stays where it is. Use some of the charge first.
 - Break a rack and its crystals come out full. **What the crystals left inside have no room for is lost.**
-- Break a wall and nothing is lost: close it and the vault has its charge back.
+- Break a wall and nothing is lost: close it and the vault has its charge back. A rack you carry off meanwhile costs as much as one
+  out of a closed vault.
 - Break the controller and every crystal in the racks is filled. The rest is lost, and it is most of a full vault.
 
 <RecipeFor id="actualgenerators:flux_vault" />
@@ -149,7 +150,7 @@ click with something in your hand puts it in. The items stay in the Crates when 
 <BlockImage id="actualgenerators:crate" scale="4" />
 
 On its own a Crate is a drawer: a click with items puts them in, an empty hand takes a stack out, and
-a crouched empty hand reads how much is in it. A Crate with something in it goes into no other Crate. Pipes, hoppers and pads reach it from every side. Broken, it keeps what it holds. Inside a
+an empty hand while sneaking reads how much is in it. A Crate with something in it goes into no other Crate. Pipes, hoppers and pads reach it from every side. Broken, it keeps what it holds. Inside a
 standing Depot only the Depot's doors reach it.
 
 <RecipeFor id="actualgenerators:crate" />

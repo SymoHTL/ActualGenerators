@@ -66,17 +66,26 @@ public class ArcSuitItem extends ArmorItem implements Gear {
     }
 
     /** What goes without saying is not written down, so two leggings that are set alike are alike. */
-    private static void set(ItemStack piece, DataComponentType<Integer> kind, int percent, int unsaid) {
-        if (percent == unsaid) {
+    private static void set(ItemStack piece, DataComponentType<Integer> kind, int value, int unsaid) {
+        if (value == unsaid) {
             piece.remove(kind);
         } else {
-            piece.set(kind, percent);
+            piece.set(kind, value);
         }
     }
 
     /** Whether the Servo in these is set to another speed for a sprint than for a walk. */
     static boolean hasTwoSpeeds(ItemStack piece) {
         return piece.has(ModDataComponents.SERVO_SPRINT.get());
+    }
+
+    /** How high the Spring in these boots jumps, in tenths of a block one can jump on to: from one block, the game's own jump, to the most there is. */
+    public static int springHeight(ItemStack boots) {
+        return Math.clamp(boots.getOrDefault(ModDataComponents.SPRING_HEIGHT.get(), Spring.UNSAID), Spring.OWN, GearStats.springBlocks() * 10);
+    }
+
+    public static void setSpringHeight(ItemStack boots, int tenths) {
+        set(boots, ModDataComponents.SPRING_HEIGHT.get(), Math.clamp(tenths, Spring.OWN, GearStats.springBlocks() * 10), Spring.UNSAID);
     }
 
     // ---- its window

@@ -16,6 +16,7 @@ import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
+import dev.symo.actualgenerators.network.FromClient;
 import dev.symo.actualgenerators.network.SetFilterPayload;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
@@ -27,7 +28,6 @@ import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.resources.ResourceLocation;
@@ -772,7 +772,7 @@ public class FilterScreen extends WindowScreen<FilterMenu> {
         String text = dataEditor.getValue().strip();
         DataComponentPatch patch;
         try {
-            patch = text.isEmpty() ? DataComponentPatch.EMPTY : DataComponentPatch.CODEC.parse(ops(), TagParser.parseTag(text)).getOrThrow();
+            patch = text.isEmpty() ? DataComponentPatch.EMPTY : DataComponentPatch.CODEC.parse(ops(), FromClient.read(text)).getOrThrow();
         } catch (CommandSyntaxException | IllegalStateException e) {
             status(Component.translatable("gui.actualgenerators.filter.entry.data.bad", e.getMessage() == null ? "?" : e.getMessage()), true);
             return;

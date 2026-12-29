@@ -86,10 +86,10 @@ nine back.
 <BlockImage id="actualgenerators:wolframite_ore" scale="4" />
 <BlockImage id="actualgenerators:bauxite_ore" scale="4" />
 
-No furnace smelts these two: tungsten and aluminium need more heat than coal gives. The
-[Electric Blast Furnace](electric-blast-furnace.md) makes their ingots, aluminium on copper
+No furnace smelts these two: tungsten and aluminum need more heat than coal gives. The
+[Electric Blast Furnace](electric-blast-furnace.md) makes their ingots, aluminum on copper
 coils and tungsten on constantan, from the raw lump or its dust with a Coal Dust. The crusher
-and the Hammer make **Tungsten Dust** and **Aluminium Dust** as they do for every metal, and
+and the Hammer make **Tungsten Dust** and **Aluminum Dust** as they do for every metal, and
 nine lumps or nine ingots make a block.
 
 <RecipesFor id="actualgenerators:tungsten_dust" />
@@ -113,7 +113,7 @@ Block of Salt.
 - **Silver**: the Link Range Upgrade, the reach of a pad network.
 - **Tungsten**: the netherite [tier](tiers.md) upgrade, and a block of it in the Tesla Array's
   controller.
-- **Aluminium**: the Tesla Array's Capacitance Cages.
+- **Aluminum**: the Tesla Array's Capacitance Cages.
 - **Salt**: the Corrosion Cell.
 
 ## Other mods' metals

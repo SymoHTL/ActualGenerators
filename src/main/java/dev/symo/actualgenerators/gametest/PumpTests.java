@@ -2,7 +2,9 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.PumpBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
@@ -16,6 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -27,7 +30,9 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The Pump: which pools it draws from for ever, which it takes away, and whom it asks. */
 @GameTestHolder(ActualGenerators.MODID)
@@ -449,6 +454,38 @@ public final class PumpTests {
                     assertHolds(helper, pump(helper, MACHINE), Fluids.EMPTY, 0);
                 })
                 .thenSucceed();
+    }
+
+    /** Sources that became another fluid while the operation waited for power: a bucket of lava came out for every one of water. */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void aSourceThatIsAnotherFluidByNowIsTakenAsWhatItIs(GameTestHelper helper) {
+        List<BlockPos> corners = List.of(MACHINE.offset(-1, 0, -1), MACHINE.offset(1, 0, -1), MACHINE.offset(-1, 0, 1), MACHINE.offset(1, 0, 1));
+        Map<Fluid, Integer> came = new HashMap<>();
+        var steps = helper.startSequence();
+        for (Block first : List.of(Blocks.LAVA, Blocks.WATER)) {
+            Block then = first == Blocks.LAVA ? Blocks.WATER : Blocks.LAVA;
+            steps.thenExecute(() -> {
+                came.clear();
+                WorldMachineRigs.pool(helper, RAISED, corners, first);
+                PumpBlockEntity pump = stand(helper, RAISED, "drain", WorldMachineRigs.sheet(-2));
+                pump.upgradeInventory().insertItem(UpgradeType.STACK.ordinal(), new ItemStack(ModItems.STACK_UPGRADE.get(), 64), false);
+                pump.energyStorage().setEnergy(0);
+            }).thenWaitUntil(() -> helper.assertTrue(pump(helper, RAISED).batch() == corners.size(),
+                    "the rig: it is about to take " + pump(helper, RAISED).batch() + " of four sources")
+            ).thenExecute(() -> corners.subList(1, corners.size()).forEach(pos -> helper.setBlock(pos, then))
+            ).thenExecuteFor(200, () -> {
+                PumpBlockEntity pump = pump(helper, RAISED);
+                WorldMachineRigs.power(pump);
+                FluidStack out = pump.tank().drain(Integer.MAX_VALUE, IFluidHandler.FluidAction.EXECUTE);
+                came.merge(out.getFluid(), out.getAmount(), Integer::sum);
+            }).thenExecute(() -> {
+                came.remove(Fluids.EMPTY);
+                helper.assertValueEqual(sources(helper, corners), 0L, "sources left of " + first + " and " + then);
+                helper.assertValueEqual(came, Map.of(((LiquidBlock) first).fluid, 1_000, ((LiquidBlock) then).fluid, 3_000),
+                        "the mB out of one source of " + first + " and three of " + then);
+            });
+        }
+        steps.thenSucceed();
     }
 
     private static ServerPlayer placed(GameTestHelper helper, String mode, List<BlockPos> pool) {

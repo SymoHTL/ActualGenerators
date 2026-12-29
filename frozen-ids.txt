@@ -90,6 +90,7 @@ config server gear.casterJumpKeeps int
 config server gear.casterJumps list
 config server gear.casterReach list
 config server gear.casterTicks int
+config server gear.cureShare int
 config server gear.cutterBlocksPerTick int
 config server gear.cutterHit list
 config server gear.cutterHitsPerSecond double
@@ -103,24 +104,35 @@ config server gear.drillHitsPerSecond double
 config server gear.enchantability int
 config server gear.energyPerBlock int
 config server gear.fallShare int
+config server gear.feedShare int
+config server gear.finsSpeed int
 config server gear.flightEnergy int
 config server gear.flightShare int
 config server gear.focusCosts int
 config server gear.focusDamage int
+config server gear.heatShare int
+config server gear.hushShare int
 config server gear.jumpShare int
+config server gear.leapShare int
 config server gear.liveEdgeBlocks int
 config server gear.liveEdgeJumps int
 config server gear.liveEdgeKeeps int
+config server gear.longReachBlocks int
 config server gear.moduleEnergy int
 config server gear.moduleShare int
 config server gear.neighbourHardness int
 config server gear.pullShare int
+config server gear.reachShare int
 config server gear.saplingShare int
 config server gear.servoSpeed int
 config server gear.servoSpeeds list
 config server gear.servoStep int
+config server gear.shieldPoints int
+config server gear.shieldShare int
+config server gear.shieldTicks int
 config server gear.shotShare int
 config server gear.smeltShare int
+config server gear.springBlocks int
 config server gear.stunShare int
 config server gear.stunTicks int
 config server gear.suitArmour list
@@ -443,6 +455,7 @@ minecraft:data_component_type actualgenerators:pad_config
 minecraft:data_component_type actualgenerators:servo_level
 minecraft:data_component_type actualgenerators:servo_sprint
 minecraft:data_component_type actualgenerators:slots
+minecraft:data_component_type actualgenerators:spring_height
 minecraft:data_component_type actualgenerators:suit_look
 minecraft:data_component_type actualgenerators:tuning
 minecraft:fluid actualgenerators:corium
@@ -523,7 +536,9 @@ minecraft:item actualgenerators:energy_upgrade
 minecraft:item actualgenerators:ethanol_bucket
 minecraft:item actualgenerators:ethylene_bucket
 minecraft:item actualgenerators:extreme_temperature_casing
+minecraft:item actualgenerators:feeder_module
 minecraft:item actualgenerators:filter
+minecraft:item actualgenerators:fins_module
 minecraft:item actualgenerators:flight_module
 minecraft:item actualgenerators:fluid_input_hatch
 minecraft:item actualgenerators:fluid_output_hatch
@@ -545,6 +560,7 @@ minecraft:item actualgenerators:gold_tier_upgrade
 minecraft:item actualgenerators:growth_chamber
 minecraft:item actualgenerators:hammer
 minecraft:item actualgenerators:harvester
+minecraft:item actualgenerators:heat_guard_module
 minecraft:item actualgenerators:hydrostatic_generator
 minecraft:item actualgenerators:impact_dynamo
 minecraft:item actualgenerators:induction_module
@@ -570,6 +586,7 @@ minecraft:item actualgenerators:lithium_carbonate
 minecraft:item actualgenerators:lithium_flux_crystal
 minecraft:item actualgenerators:live_edge_module
 minecraft:item actualgenerators:logic_pad
+minecraft:item actualgenerators:long_reach_module
 minecraft:item actualgenerators:machine_casing
 minecraft:item actualgenerators:magnet
 minecraft:item actualgenerators:magnet_module
@@ -593,6 +610,7 @@ minecraft:item actualgenerators:polymer
 minecraft:item actualgenerators:polymer_decking
 minecraft:item actualgenerators:pressure_casing
 minecraft:item actualgenerators:pump
+minecraft:item actualgenerators:purifier_module
 minecraft:item actualgenerators:raw_bauxite
 minecraft:item actualgenerators:raw_bauxite_block
 minecraft:item actualgenerators:raw_lead
@@ -614,6 +632,7 @@ minecraft:item actualgenerators:salt_block
 minecraft:item actualgenerators:scintillator_crystal
 minecraft:item actualgenerators:seeder_module
 minecraft:item actualgenerators:servo_module
+minecraft:item actualgenerators:shield_module
 minecraft:item actualgenerators:sight_module
 minecraft:item actualgenerators:silicon
 minecraft:item actualgenerators:silver_block
@@ -621,8 +640,10 @@ minecraft:item actualgenerators:silver_dust
 minecraft:item actualgenerators:silver_flux_crystal
 minecraft:item actualgenerators:silver_ingot
 minecraft:item actualgenerators:silver_ore
+minecraft:item actualgenerators:soft_soles_module
 minecraft:item actualgenerators:spawner_siphon
 minecraft:item actualgenerators:speed_upgrade
+minecraft:item actualgenerators:spring_module
 minecraft:item actualgenerators:stack_upgrade
 minecraft:item actualgenerators:steel_ingot
 minecraft:item actualgenerators:stratum_tank
@@ -740,6 +761,8 @@ number hatch_signal 3 ENERGY
 number hatch_signal 4 ITEMS
 number hatch_signal 5 EFFICIENCY
 number modules/arc_boots 0 DAMPER
+number modules/arc_boots 1 SPRING
+number modules/arc_boots 2 SOFT_SOLES
 number modules/arc_caster 0 BOOSTER
 number modules/arc_caster 1 MAGNET
 number modules/arc_caster 2 WIDE_FIELD
@@ -747,6 +770,8 @@ number modules/arc_caster 3 FOCUS
 number modules/arc_caster 4 STUN
 number modules/arc_caster 5 UPLINK
 number modules/arc_chestplate 0 FLIGHT
+number modules/arc_chestplate 1 SHIELD
+number modules/arc_chestplate 2 LONG_REACH
 number modules/arc_cutter 0 BOOSTER
 number modules/arc_cutter 1 MAGNET
 number modules/arc_cutter 2 INDUCTION
@@ -755,7 +780,11 @@ number modules/arc_cutter 4 LIVE_EDGE
 number modules/arc_cutter 5 UPLINK
 number modules/arc_helmet 0 SIGHT
 number modules/arc_helmet 1 BREATHER
+number modules/arc_helmet 2 FEEDER
+number modules/arc_helmet 3 PURIFIER
 number modules/arc_leggings 0 SERVO
+number modules/arc_leggings 1 FINS
+number modules/arc_leggings 2 HEAT_GUARD
 number modules/tuning_drill 0 BOOSTER
 number modules/tuning_drill 1 MAGNET
 number modules/tuning_drill 2 WIDE_FIELD

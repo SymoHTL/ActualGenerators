@@ -148,6 +148,12 @@ public final class ModDataComponents {
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
+    /** How high the Spring in a pair of Arc Boots jumps, in tenths of a block one can jump on to; two blocks with nothing set. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SPRING_HEIGHT =
+            DATA_COMPONENTS.registerComponentType("spring_height", builder -> builder
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT));
+
     /** What a piece of the Arc Suit looks like ({@code SuitLook}), by its place; the first look with nothing set. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SUIT_LOOK =
             DATA_COMPONENTS.registerComponentType("suit_look", builder -> builder

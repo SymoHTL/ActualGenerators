@@ -846,14 +846,14 @@ public final class MachineFrameworkTests {
             Map.entry("gui.actualgenerators.tesla.seed.cooldown", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.storm", "a time"),
             Map.entry("gui.actualgenerators.tesla.seed.small", "a size"),
-            Map.entry("item.actualgenerators.tier_upgrade.installed", "a tier's name"),
             Map.entry("item.actualgenerators.tier_upgrade.tooltip.area", "an area's longest edge, five at the least"),
             Map.entry("gui.actualgenerators.tier.area", "an area's longest edge, five at the least"),
             Map.entry("item.actualgenerators.tier_upgrade.lower", "a tier's name"),
             Map.entry("message.actualgenerators.wrench.off", "a kind's name"));
 
+    /** A placeholder with a word after it: "%s pads", "%s coil", "%s blocks in the way". A rate ("%s items/t", "%s per shot") is a unit. */
     private static final java.util.regex.Pattern COUNTS_SOMETHING =
-            java.util.regex.Pattern.compile("%(\\d\\$)?s [a-z]{3,}(?![a-z/])");
+            java.util.regex.Pattern.compile("%(\\d\\$)?s (?!per\\b)[a-z]{3,}(?![a-z/])");
 
     /**
      * A line that counts something reads right at one and at many (the Tesla Array once said
@@ -1111,9 +1111,10 @@ public final class MachineFrameworkTests {
         assertNothingOverlaps(helper, "flux_coupler", FluxCouplerMenu.chrome(), coupler.slots.stream().filter(slot -> slot.isActive()).toList());
         for (var gear : ModItems.gear()) {
             player.getInventory().setItem(0, gear.toStack());
+            helper.assertTrue(GearMenu.height(gear.get()) <= 240, gear.getId() + "'s window is higher than the smallest screen: " + GearMenu.height(gear.get()));
             assertNothingOverlaps(helper, gear.getId().getPath(), GearMenu.chrome((Gear) gear.get()),
                     new GearMenu(1, player.getInventory(), 0).slots.stream().filter(slot -> slot.isActive()).toList(),
-                    MachineLayout.WIDTH + MachineLayout.BAY_WIDTH, MachineLayout.HEIGHT, ((Gear) gear.get()).host().isTool() ? GearMenu.panel() : null);
+                    MachineLayout.WIDTH + MachineLayout.BAY_WIDTH, GearMenu.height(gear.get()), ((Gear) gear.get()).host().isTool() ? GearMenu.panel() : null);
         }
 
         // And so does the logic pad, which is a block but not a machine. Its window has the most

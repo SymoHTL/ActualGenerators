@@ -129,9 +129,21 @@ public final class GearFitsTests {
                 if (shown(takes).contains(held.getItem()) != goesIn) {
                     wrong.add(gear.getId().getPath() + (goesIn ? " takes " : " does not take ") + module + " and shows " + shown(takes));
                 }
+                if (goesIn && module.isRetired()) {
+                    wrong.add(module + " goes into nothing any more, and into " + gear.getId().getPath());
+                }
                 if (goesIn && !module.says().toString().contains(module.tells(((Gear) tool.getItem()).host()).toString())) {
                     wrong.add(module + " does not say what it does in " + gear.getId().getPath());
                 }
+            }
+            if (module.isRetired()) {
+                // It says that and nothing of what it does no more, and the recipe viewer has no page for it.
+                List<Component> says = tooltip(helper, held, TooltipFlag.NORMAL);
+                if (says.stream().filter(line -> line.getContents() instanceof TranslatableContents words && words.getKey().startsWith("gui.")).count() != 1
+                        || says.stream().noneMatch(line -> has(line, "gui.actualgenerators.gear.module.retired")) || Fits.pages().containsKey(held.getItem())) {
+                    wrong.add(module + " goes into nothing any more and says " + says.stream().map(Component::getString).toList());
+                }
+                continue;
             }
             if (take.isEmpty()) {
                 wrong.add(module + " goes into nothing");
@@ -276,9 +288,10 @@ public final class GearFitsTests {
                 new Case(fitted(ModItems.ARC_CASTER.toStack(), full(SILVER), module(GearModule.FOCUS)), 2,
                         List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.STUN, GearModule.UPLINK)),
                 new Case(fitted(ModItems.ARC_CUTTER.toStack(), full(SILVER)), 1,
-                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.SEEDER, GearModule.LIVE_EDGE, GearModule.UPLINK)),
-                new Case(ModItems.ARC_HELMET.toStack(), 1, List.of(GearModule.SIGHT, GearModule.BREATHER)),
-                new Case(fitted(ModItems.ARC_HELMET.toStack(), module(GearModule.SIGHT)), 2, List.of(GearModule.BREATHER)))) {
+                        List.of(GearModule.BOOSTER, GearModule.MAGNET, GearModule.SEEDER, GearModule.UPLINK)),
+                new Case(ModItems.ARC_HELMET.toStack(), 1, List.of(GearModule.SIGHT, GearModule.BREATHER, GearModule.FEEDER, GearModule.PURIFIER)),
+                new Case(fitted(ModItems.ARC_HELMET.toStack(), module(GearModule.SIGHT), module(GearModule.PURIFIER)), 2,
+                        List.of(GearModule.BREATHER, GearModule.FEEDER)))) {
             ServerPlayer player = holding(helper, one.tool());
             Inventory bag = player.getInventory();
             for (GearModule module : GearModule.values()) {
@@ -309,17 +322,18 @@ public final class GearFitsTests {
 
     // ---- no auto-smelting of trees
 
-    /** A cutter from before with an Induction Module: the module comes back once, told of, and the other switches are where they were. */
+    /** A cutter from before with the two modules that went out of it: each comes back once, told of, and the other switches are where they were. */
     @GameTest(template = "arena")
-    public static void aCutterFromBeforeGivesItsInductionModuleBack(GameTestHelper helper) {
-        Item induction = ModItems.gearModule(GearModule.INDUCTION).get();
+    public static void aCutterFromBeforeGivesBackWhatWentOutOfIt(GameTestHelper helper) {
+        List<GearModule> out = List.of(GearModule.INDUCTION, GearModule.LIVE_EDGE);
         for (String how : List.of("held", "opened", "held, with a full inventory")) {
             GearRigs.sweep(helper);
-            ItemStack cutter = fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM), module(GearModule.MAGNET), module(GearModule.SEEDER), module(GearModule.LIVE_EDGE));
+            ItemStack cutter = fitted(ModItems.ARC_CUTTER.toStack(), full(DARMSTADTIUM), module(GearModule.MAGNET), module(GearModule.SEEDER), module(GearModule.UPLINK));
             GearPower.slots(cutter).setStackInSlot(4, module(GearModule.INDUCTION));
-            // As that version wrote it: of the cutter's five Booster 0, Magnet 1, Induction 2, Seeder 3, Live Edge 4.
-            cutter.set(ModDataComponents.GEAR_SETTING.get(), 1 << 8 + 2 | 1 << 8 + 3);
-            helper.assertValueEqual(GearModules.on(cutter), Set.of(GearModule.MAGNET, GearModule.LIVE_EDGE), "what works in it before it is held");
+            GearPower.slots(cutter).setStackInSlot(5, module(GearModule.LIVE_EDGE));
+            // As those versions wrote it: of the cutter's six Booster 0, Magnet 1, Induction 2, Seeder 3, Live Edge 4, Uplink 5.
+            cutter.set(ModDataComponents.GEAR_SETTING.get(), 1 << 8 + 2 | 1 << 8 + 3 | 1 << 8 + 4 | 1 << 8 + 5);
+            helper.assertValueEqual(GearModules.on(cutter), Set.of(GearModule.MAGNET), "what works in it before it is held");
             ServerPlayer player = holding(helper, new ItemStack(Items.STICK));
             GearRigs.stand(helper, player, new Vec3(3.5, 2, 3.5), new BlockPos(3, 20, 3));
             player.doTick();
@@ -339,13 +353,16 @@ public final class GearFitsTests {
             InventoryNews.ofThePress(player).tell();
             player.closeContainer();
             player.doTick();
-            helper.assertTrue(GearPower.in(cutter, 4).isEmpty(), how + ": the slot the Induction Module was in is empty");
-            helper.assertValueEqual(player.getInventory().countItem(induction), full ? 0 : 1, how + ": Induction Modules in the inventory");
-            helper.assertValueEqual(GearRigs.lying(helper, induction), full ? 1 : 0, how + ": Induction Modules at the player's feet");
-            helper.assertValueEqual(LogicPadTests.newsOf(player, induction), full ? 0 : 1, how + ": Induction Modules the player is told came back");
+            for (int place = 0; place < out.size(); place++) {
+                Item item = ModItems.gearModule(out.get(place)).get();
+                helper.assertTrue(GearPower.in(cutter, 4 + place).isEmpty(), how + ": the slot " + item + " was in is empty");
+                helper.assertValueEqual(player.getInventory().countItem(item), full ? 0 : 1, how + ": " + item + " in the inventory");
+                helper.assertValueEqual(GearRigs.lying(helper, item), full ? 1 : 0, how + ": " + item + " at the player's feet");
+                helper.assertValueEqual(LogicPadTests.newsOf(player, item), full ? 0 : 1, how + ": " + item + " the player is told came back");
+            }
             helper.assertValueEqual(LogicPadTests.inventoryNews(player).size(), 1, how + ": times the player is told");
-            helper.assertValueEqual(cutter.get(ModDataComponents.GEAR_SETTING.get()), 1 << 8 + 3, how + ": the switches that are left");
-            helper.assertValueEqual(GearModules.on(cutter), Set.of(GearModule.MAGNET, GearModule.LIVE_EDGE), how + ": what works in it after");
+            helper.assertValueEqual(cutter.get(ModDataComponents.GEAR_SETTING.get()), 1 << 8 + 3 | 1 << 8 + 5, how + ": the switches that are left");
+            helper.assertValueEqual(GearModules.on(cutter), Set.of(GearModule.MAGNET), how + ": what works in it after");
         }
         GearRigs.sweep(helper);
         helper.succeed();

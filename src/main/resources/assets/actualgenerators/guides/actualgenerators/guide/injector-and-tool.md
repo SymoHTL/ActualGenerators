@@ -25,27 +25,27 @@ The tool remembers the last network it put a block on. The picker lists that one
 white, and **Enter** puts the block on it, so linking a row of pads is a click and Enter each. Type
 a name first and Enter makes that network instead.
 
-Hold the tool and every pad and injector in view is drawn through walls, in its network's colour,
-with the network's name; each network's centre is drawn too, with a line from it to each pad. Round
-the centre a globe of lines marks the sphere a pad has to stand inside, with the reach written at
+Hold the tool and every pad and injector in view is drawn through walls, in its network's color,
+with the network's name; each network's center is drawn too, with a line from it to each pad. Round
+the center a globe of lines marks the sphere a pad has to stand inside, with the reach written at
 the top; the world hides it, so inside a base it stays out of the way. A network that reaches its
-whole dimension has no globe. **Crouch and use** the tool to choose what it draws: pads, centres and lines, the reach,
+whole dimension has no globe. **Sneak and use** the tool to choose what it draws: pads, centers and lines, the reach,
 and whether the first two show through walls. **Use** it in the air, with no block in reach, and the
 **statistics** of the network it last picked open, from anywhere.
 
 Under a pad's network name the tool draws small triangles for what that pad does, a column a
-channel in the channel's colour: up for sending, down for receiving. They are dim while the pad is
+channel in the channel's color: up for sending, down for receiving. They are dim while the pad is
 paused and on a pad that is on no network yet, where they show what it would do.
 
-## A network is a named, coloured thing you make
+## A network is a named, colored thing you make
 
 No pad ever joins a network on its own. A network with nothing left on it is kept, with its
-channels, colour and labels, until its owner clicks the cross on its row in the picker; there is no cross while anything is still on the
+channels, color and labels, until its owner clicks the cross on its row in the picker; there is no cross while anything is still on the
 network. The **pencil** on a row gives one of your networks another name: type it, then the green
 tick or Enter; Esc leaves it as it was. Its pads, labels and invited players stay. With more than eight
 networks a **search box** stands over the list: it looks in the names and in the owners' names, and
 Enter takes the first one found. The picker has sixteen dye cells
-that paint the current network; a fresh network gets a colour of its own so two are told apart
+that paint the current network; a fresh network gets a color of its own so two are told apart
 before anyone picks.
 
 ## Whose network it is
@@ -53,7 +53,7 @@ before anyone picks.
 A network belongs to whoever created it, and it is **private** until they say otherwise: nobody
 else sees it in their picker, can put a pad or injector on it, or can so much as open the window of
 one that is on it. A refused click says so on the action bar. The picker shows the owner over the
-colours, and under them a button that reads **Private** or **Public**; the owner clicks it to open the
+colors, and under them a button that reads **Private** or **Public**; the owner clicks it to open the
 network to everyone, and again to close it.
 
 With FTB Teams installed the button has a third state, **Team**: everyone in the owner's FTB team
@@ -76,15 +76,15 @@ for good.
 A network from before there were owners belongs to everyone, and its owner line reads **Claim**:
 one click makes it yours, and private.
 
-## Reach is measured from the centre
+## Reach is measured from the center
 
-A network's centre is the mean position of its pads in its home dimension, the one with the most
+A network's center is the mean position of its pads in its home dimension, the one with the most
 pads, moved every time a pad joins or leaves. Every pad of the network reaches as far from that
-centre as the network does, so a network grows from the middle out rather than from whichever pad
+center as the network does, so a network grows from the middle out rather than from whichever pad
 was placed first. The injectors do not count: one pays from anywhere while its chunk is loaded.
 
 A network reaches 16 blocks until its reach is fitted in an **Energy Injector** on it: put Link Range
-Upgrades and the Unbound Link Card in the injector's window, or crouch and use them on the injector. With more
+Upgrades and the Unbound Link Card in the injector's window, or sneak and use them on the injector. With more
 than one injector on the network, the best one counts. Break an injector and it drops what it held,
 and the network loses that reach.
 
@@ -101,7 +101,7 @@ them, reaches every pad in the network's home dimension, however far.
 
 <RecipeFor id="actualgenerators:unbound_link_card" />
 
-Every dimension, at any distance: the only way a pad in the Nether joins a network centred in the
+Every dimension, at any distance: the only way a pad in the Nether joins a network centered in the
 Overworld. A network takes one card; every other injector on it refuses a second.
 
 ## The Energy Injector
@@ -128,22 +128,22 @@ it is opened. Point at the graph and both rows show that second. Point at the ne
 and what they cost it.
 
 Injectors are drawn by the tool like pads, but they are not part of the reach and get no line to
-the centre.
+the center.
 
 ## The overview
 
 Every network row in the picker ends in an eye. Click it and the network is laid out in three tabs at the
-right edge, under its name, its owner and its centre. Looking joins nothing; the arrow at the top left is the picker again.
+right edge, under its name, its owner and its center. Looking joins nothing; the arrow at the top left is the picker again.
 
 - **Live** is what the network moves. Pick items, fluids or energy (chemicals too with Mekanism) and a channel, or all
   channels. The rate is per tick, averaged over the last ten seconds; the chart has a column for every second and
   holds two minutes; at the bottom right are the things that move most, with how much of each came in during the last minute, hover one for
   its rate. Counting starts when the window opens.
 - **Pads** is every pad on the network: the block it is on, its label or place, and a piece for each link in the channel's
-  colour with the kind's picture and an arrow for In, Out and Push; "+3" says how many more there are, and pointing at the line
+  color with the kind's picture and an arrow for In, Out and Push; "+3" says how many more there are, and pointing at the line
   names them all. Under the name stands how the pad does: "In reach", or what is wrong with it, such as "Paused", or "System off" for a pad on
   an ME or Refined Storage system without power or a channel. The bar at the front of the line is green, red where something is wrong
-  and grey where the chunk is not loaded. Type in the box to find a pad by its label, its block or its place.
+  and gray where the chunk is not loaded. Type in the box to find a pad by its label, its block or its place.
 - **Injectors** is every injector, what it holds and what it pays a tick.
 
 Click a pad or injector line and the block flashes red in the world for seven and a half seconds, through walls, tool in

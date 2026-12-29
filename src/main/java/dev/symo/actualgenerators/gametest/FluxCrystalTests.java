@@ -193,6 +193,37 @@ public final class FluxCrystalTests {
     }
 
     /**
+     * The number of a stack is white, so no crystal has white metal in the rows it stands in, one alone as
+     * little as a stack: the foot of each is dark. The glass there is its color and stays. Mutation: a
+     * number that begins at the first row.
+     */
+    @GameTest(template = EMPTY)
+    public static void everyCrystalHasADarkFootUnderANumber(GameTestHelper helper) {
+        for (FluxCrystalItem crystal : crystals()) {
+            String name = name(crystal);
+            JsonObject model = PadLookTests.json("models/item/" + name + ".json");
+            check(!model.has("overrides"), "the " + name + " has more than one picture");
+            check((ActualGenerators.MODID + ":item/" + name).equals(model.getAsJsonObject("textures").get("layer0").getAsString()),
+                    "the " + name + " wears another texture than its own");
+            java.awt.image.BufferedImage image = PadLookTests.image("textures/item/" + name + ".png");
+            int foot = 0;
+            for (int y = StackedBar.NUMBER_TOP; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    java.awt.Color is = new java.awt.Color(image.getRGB(x, y), true);
+                    int most = Math.max(is.getRed(), Math.max(is.getGreen(), is.getBlue()));
+                    boolean metal = is.getAlpha() > 0 && most - Math.min(is.getRed(), Math.min(is.getGreen(), is.getBlue())) <= 32;
+                    if (metal) {
+                        check(most <= 0x70, "the pixel " + x + ", " + y + " under the number on a " + name + " is as bright as " + is);
+                        foot++;
+                    }
+                }
+            }
+            check(foot >= 15, "only " + foot + " pixels of the foot of a " + name + " were seen");
+        }
+        helper.succeed();
+    }
+
+    /**
      * The Crystal Charger fills every crystal to its own top and empties it to nothing, the buffer
      * paying and getting exactly what the crystals gained and gave.
      */

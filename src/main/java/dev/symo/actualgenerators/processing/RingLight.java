@@ -1,19 +1,23 @@
 package dev.symo.actualgenerators.processing;
 
 import dev.symo.actualgenerators.processing.BeamShow.Moment;
+import dev.symo.actualgenerators.processing.BehindBox.Blocks;
 import dev.symo.actualgenerators.processing.PlantShape.Part;
 import dev.symo.actualgenerators.world.LightQuads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
- * The light in the tube and on the magnets of a Particle Collider ({@link BeamShow}), as quads. The blocks are solid, so it lies just
- * before the faces that are seen, along the painted beam, and a wide soft glow of it stands towards the eye.
+ *
+ * <p>The tube goes round the slants of the ring in steps, a bend a block. The line does not: it runs through the middle of the steps, or
+ * its glow would lie over itself in every bend.
  *
  * <p>Where all of it goes is worked out once for each of the three sizes of ring and kept: a structure of another size is another of
  * them. In the places of {@link PlantShape}, which {@link #over} turns into the world for a controller facing any way.
@@ -22,64 +26,141 @@ import java.util.List;
  */
 public final class RingLight {
     private static final RingLight[] RINGS = new RingLight[ChemicalPlantBlockEntity.MAX_STOP + 1];
-    /** Pieces a block of tube is cut into where a bunch is, for its light to be as round as it is. */
+    /** Pieces a block of tube is cut into where the light is, for it to be as round as it is. */
     private static final int FINE = 4;
-    /** Half as wide as the painted beam, as the glass it lights up, and as the glow before all of it. */
+    /** Half as wide as the beam, as the glass it lights up, and as the glow round it. */
     private static final float CORE = 2 / 16F;
     private static final float GLASS = 7 / 16F;
     private static final float GLOW = 1.6F;
-    /** How far the glow is moved to the eye, so that neither the tube nor the magnets over it hide it, and how far what is right in the tube. */
-    private static final float GLOW_FORWARD = 2.1F;
-    private static final float CORE_FORWARD = 0.85F;
+    /**
+     * How many blocks the beam is moved to the eye, so that neither the tube nor the magnets round it hide it: that far where the eye looks across
+     * it, and much further where it looks along a row of them, but no more than {@link #MOST_FORWARD} and that share of the way.
+     */
+    private static final float FORWARD = 2.6F;
+    private static final float MOST_FORWARD = 8;
+    private static final float MOST_OF_THE_WAY = 0.6F;
+    /** Blocks before the side of the detector's box in which the glow goes out. The beam itself goes into it. */
+    private static final float SOFT = 0.6F;
+    /** The steps of a slant are two bends long, and so many places in them are looked at for the middle of the tube round them. */
+    private static final double STEPS = Math.PI / 2;
+    private static final int LOOKS = 16;
     private static final float BEAM_HEIGHT = 1.5F;
     private static final float DARK = 0.012F;
     static final Vector3f UP = new Vector3f(0, 1, 0);
 
+    /** The box the beams meet in, and the blocks of the tube and of the first magnet on both sides of it, which hide a side of it from where the eye is beside it. */
+    private final Blocks box;
+    private final List<Blocks> besideBox = new ArrayList<>();
     private final double round;
+    /** Tube by tube along the way: {@link #FINE} cuts for each and one at the end, which is the first again. */
+    private final Cut[] line;
     private final List<Stretch> tube = new ArrayList<>();
-    private final List<Way> way = new ArrayList<>();
     private final List<Plate> magnets = new ArrayList<>();
     private final List<Plate> detector = new ArrayList<>();
 
-    /** One block of the way: the beam's middle line at {@link #FINE} + 1 places, three numbers each, and its direction there. */
-    private record Way(double from, double length, Vector3f[] middle, Vector3f[] along) {
+    /** One block of the way as it is laid: where the tube comes in and where it goes out. */
+    private record Bend(BlockPos block, Direction in, Direction out) {
+        private double length() {
+            return in == out ? 1 : Math.PI / 4;
+        }
+
+        /** The middle of the tube after a share of the block: a quarter of a circle round the corner of a bend. */
+        private Vector3f middle(float share) {
+            Vector3f center = new Vector3f(block.getX() + 0.5F, BEAM_HEIGHT, block.getZ() + 0.5F);
+            float turn = share * Mth.HALF_PI;
+            return in == out ? center.fma(share - 0.5F, in.step())
+                    : center.fma(-0.5F + 0.5F * Mth.sin(turn), in.step()).fma(0.5F - 0.5F * Mth.cos(turn), out.step());
+        }
+
+        private Vector3f along(float share) {
+            float turn = share * Mth.HALF_PI;
+            return in == out ? in.step() : new Vector3f(in.step()).mul(Mth.cos(turn)).fma(Mth.sin(turn), out.step());
+        }
+    }
+
+    /** A place on the line of light, where it is and which way it goes there. */
+    private record Cut(double place, Vector3f middle, Vector3f along) {
     }
 
     /**
-     * One face of a block of tube that is seen: at each of the places the four corners across it, from the edge of the glass over the painted
-     * beam to the other edge.
+     * One face of a block of tube that is seen: at each of the places across it the edge of the glass, the beam and the other edge.
      */
-    private record Stretch(BlockPos block, Direction face, double from, double length, Vector3f[][] rows) {
+    private record Stretch(Direction face, boolean bend, double from, double length, Vector3f[][] rows) {
     }
 
     /** One face of a magnet or of the detector, as high as the blocks of its kind that stand on each other. */
-    private record Plate(BlockPos block, Direction face, double place, Vector3f[] corners) {
+    private record Plate(Direction face, double place, Vector3f[] corners) {
     }
 
     private RingLight(PlantShape shape) {
         BlockPos start = new BlockPos(shape.across() / 2, 1, 1);
-        List<BlockPos> blocks = new ArrayList<>();
+        int half = PlantShape.MEETING / 2;
+        box = blocks(start.offset(-half, -half, -half), start.offset(half, half, half));
+        for (int off = 1; off <= 2; off++) {
+            besideBox(shape, start.getX() - half - off);
+            besideBox(shape, start.getX() + half + off);
+        }
+        List<Bend> way = new ArrayList<>();
         BlockPos at = start;
         Direction going = Direction.EAST;
-        double place = 0;
-        List<double[]> places = new ArrayList<>();
         do {
             Direction next = next(shape, at, going);
-            double length = next == going ? 1 : Math.PI / 4;
-            // The way is counted from the middle of the first block, and it is a straight one.
-            add(shape, at, going, next, place - 0.5, length);
-            blocks.add(at);
-            places.add(new double[]{place - 0.5 + length / 2});
-            place += length;
+            way.add(new Bend(at, going, next));
             at = at.relative(next);
             going = next;
         } while (!at.equals(start));
-        round = place;
+        line = line(way);
+        round = line[line.length - 1].place() - line[0].place();
+        for (int i = 0; i < way.size(); i++) {
+            double from = line[i * FINE].place();
+            add(shape, way.get(i), from, line[(i + 1) * FINE].place() - from);
+        }
         for (int x = 0; x < shape.across(); x++) {
             for (int z = 0; z < shape.deep(); z++) {
-                plates(shape, x, z, blocks, places);
+                plates(shape, x, z, way);
             }
         }
+    }
+
+    /** The middle of the tube with its steps smoothed out, and how far each place of it is from the middle of the first block. */
+    private static Cut[] line(List<Bend> way) {
+        Cut[] line = new Cut[way.size() * FINE + 1];
+        double all = way.stream().mapToDouble(Bend::length).sum();
+        double laid = 0;
+        double place = 0;
+        for (int i = 0; i < line.length; i++) {
+            Bend bend = way.get(i / FINE % way.size());
+            double here = laid + bend.length() * (i % FINE) / FINE;
+            Vector3f middle = smooth(way, all, here);
+            place += i == 0 ? 0 : middle.distance(line[i - 1].middle());
+            line[i] = new Cut(place, middle, smooth(way, all, here + 0.1).sub(smooth(way, all, here - 0.1)).normalize());
+            laid += i % FINE == FINE - 1 ? bend.length() : 0;
+        }
+        double first = line[FINE / 2].place();
+        for (int i = 0; i < line.length; i++) {
+            line[i] = new Cut(line[i].place() - first, line[i].middle(), line[i].along());
+        }
+        return line;
+    }
+
+    /** The middle of the tube round a place, that which is near counting for more: over two steps of a slant they cancel out. */
+    private static Vector3f smooth(List<Bend> way, double all, double place) {
+        Vector3f sum = new Vector3f();
+        for (int look = 1 - LOOKS; look < LOOKS; look++) {
+            sum.fma((LOOKS - Math.abs(look)) / (float) (LOOKS * LOOKS), laid(way, Mth.positiveModulo(place + look * STEPS / LOOKS, all)));
+        }
+        return sum;
+    }
+
+    private static Vector3f laid(List<Bend> way, double place) {
+        double left = place;
+        for (Bend bend : way) {
+            if (left < bend.length()) {
+                return bend.middle((float) (left / bend.length()));
+            }
+            left -= bend.length();
+        }
+        return way.getFirst().middle(0);
     }
 
     public static RingLight of(int stop) {
@@ -95,6 +176,45 @@ public final class RingLight {
     }
 
     // ------------------------------------------------------------------ worked out once
+
+    private static Blocks blocks(BlockPos min, BlockPos max) {
+        return new Blocks(new Vector3f(min.getX(), min.getY(), min.getZ()), new Vector3f(max.getX() + 1, max.getY() + 1, max.getZ() + 1));
+    }
+
+    /** The blocks before one side of the box, all of one {@code x}, in as few pieces as they go into when each is laid along the ground first. */
+    private void besideBox(PlantShape shape, int x) {
+        int tall = shape.tall();
+        // A magnet stands out by one behind the box, and hides its side from the middle of the ring.
+        int deep = PlantShape.MEETING + 1;
+        boolean[][] laid = new boolean[tall][deep];
+        for (int y = 0; y < tall; y++) {
+            for (int z = 0; z < deep; z++) {
+                if (laid[y][z] || shape.partAt(x, y, z) == null) {
+                    continue;
+                }
+                int far = z + 1;
+                while (far < deep && !laid[y][far] && shape.partAt(x, y, far) != null) {
+                    far++;
+                }
+                int high = y + 1;
+                while (high < tall && whole(shape, x, high, z, far)) {
+                    high++;
+                }
+                for (int up = y; up < high; up++) {
+                    Arrays.fill(laid[up], z, far, true);
+                }
+                besideBox.add(blocks(new BlockPos(x, y, z), new BlockPos(x, high - 1, far - 1)));
+            }
+        }
+    }
+
+    private static boolean whole(PlantShape shape, int x, int y, int from, int to) {
+        boolean whole = true;
+        for (int z = from; z < to; z++) {
+            whole &= shape.partAt(x, y, z) != null;
+        }
+        return whole;
+    }
 
     private static boolean beam(PlantShape shape, BlockPos pos) {
         Part part = shape.partAt(pos.getX(), pos.getY(), pos.getZ());
@@ -116,35 +236,20 @@ public final class RingLight {
         return before.getY() >= 0 && shape.partAt(before.getX(), before.getY(), before.getZ()) == null;
     }
 
-    private void add(PlantShape shape, BlockPos block, Direction in, Direction out, double from, double length) {
-        Vector3f[] middle = new Vector3f[FINE + 1];
-        Vector3f[] along = new Vector3f[FINE + 1];
-        Vector3f center = new Vector3f(block.getX() + 0.5F, BEAM_HEIGHT, block.getZ() + 0.5F);
-        Vector3f before = in.step();
-        Vector3f after = out.step();
-        for (int cut = 0; cut <= FINE; cut++) {
-            float share = cut / (float) FINE;
-            if (in == out) {
-                middle[cut] = new Vector3f(center).fma(share - 0.5F, before);
-                along[cut] = before;
-            } else {
-                // A quarter of a circle round the corner between the way in and the way out.
-                float turn = share * Mth.HALF_PI;
-                middle[cut] = new Vector3f(center).fma(-0.5F + 0.5F * Mth.sin(turn), before).fma(0.5F - 0.5F * Mth.cos(turn), after);
-                along[cut] = new Vector3f(before).mul(Mth.cos(turn)).fma(Mth.sin(turn), after);
-            }
-        }
-        way.add(new Way(from, length, middle, along));
+    private void add(PlantShape shape, Bend bend, double from, double length) {
+        BlockPos block = bend.block();
         if (shape.partAt(block.getX(), 1, block.getZ()) != Part.TUBE) {
             return;
         }
+        Direction in = bend.in();
+        Direction out = bend.out();
         if (open(shape, block, Direction.UP)) {
             Vector3f[][] rows = new Vector3f[FINE + 1][];
             for (int cut = 0; cut <= FINE; cut++) {
-                Vector3f side = new Vector3f(along[cut]).cross(0, 1, 0);
-                rows[cut] = across(new Vector3f(middle[cut].x, 2, middle[cut].z), side);
+                float share = cut / (float) FINE;
+                rows[cut] = across(bend.middle(share).setComponent(1, 2), bend.along(share).cross(0, 1, 0));
             }
-            tube.add(new Stretch(block, Direction.UP, from, length, rows));
+            tube.add(new Stretch(Direction.UP, in != out, from, length, rows));
         }
         if (in == out) {
             side(shape, block, in.getClockWise(), in, from, length);
@@ -165,15 +270,14 @@ public final class RingLight {
         for (int cut = 0; cut <= FINE; cut++) {
             rows[cut] = across(new Vector3f(middle).fma(cut / (float) FINE - 0.5F, along.step()), new Vector3f(0, 1, 0));
         }
-        tube.add(new Stretch(block, face, from, length, rows));
+        tube.add(new Stretch(face, false, from, length, rows));
     }
 
     private static Vector3f[] across(Vector3f middle, Vector3f side) {
-        return new Vector3f[]{new Vector3f(middle).fma(-GLASS, side), new Vector3f(middle).fma(-CORE, side),
-                new Vector3f(middle).fma(CORE, side), new Vector3f(middle).fma(GLASS, side)};
+        return new Vector3f[]{new Vector3f(middle).fma(-GLASS, side), middle, new Vector3f(middle).fma(GLASS, side)};
     }
 
-    private void plates(PlantShape shape, int x, int z, List<BlockPos> blocks, List<double[]> places) {
+    private void plates(PlantShape shape, int x, int z, List<Bend> way) {
         for (int y = 0; y < shape.tall(); y++) {
             Part part = shape.partAt(x, y, z);
             if (part != Part.MAGNET && part != Part.DETECTOR) {
@@ -182,11 +286,11 @@ public final class RingLight {
             BlockPos block = new BlockPos(x, y, z);
             double place = 0;
             int nearest = Integer.MAX_VALUE;
-            for (int i = 0; i < blocks.size(); i++) {
-                int off = Math.abs(blocks.get(i).getX() - x) + Math.abs(blocks.get(i).getZ() - z);
+            for (int i = 0; i < way.size(); i++) {
+                int off = Math.abs(way.get(i).block().getX() - x) + Math.abs(way.get(i).block().getZ() - z);
                 if (off < nearest) {
                     nearest = off;
-                    place = places.get(i)[0];
+                    place = line[i * FINE + FINE / 2].place();
                 }
             }
             for (Direction face : Direction.values()) {
@@ -198,7 +302,7 @@ public final class RingLight {
                 while (upright && goesOn(shape, block.above(high), face, part)) {
                     high++;
                 }
-                (part == Part.MAGNET ? magnets : detector).add(new Plate(block, face, place, corners(block, face, high)));
+                (part == Part.MAGNET ? magnets : detector).add(new Plate(face, place, corners(block, face, high)));
             }
         }
     }
@@ -244,40 +348,115 @@ public final class RingLight {
 
     /** What stands in the air before them. */
     private void glow(LightQuads to, Vector3f eye, Moment moment) {
-        for (Way piece : way) {
-            glow(to, eye, piece, moment);
-        }
-        float apart = moment.light() * (1 - BeamLight.closure(moment.pace(), moment.round()));
-        if (apart > DARK) {
-            head(to, eye, moment.phase(), apart, moment.inserted());
-            head(to, eye, round - moment.phase(), apart, moment.inserted());
-        }
-    }
-
-    /** The round light of a bunch by itself. */
-    private void head(LightQuads to, Vector3f eye, double place, float bright, boolean inserted) {
-        Vector3f middle = at(place);
-        CollisionLight.disc(to, forward(middle, eye, GLOW_FORWARD), eye, inserted ? 2.8F : 2.5F, 0.34F, 0.78F, 1, 0.62F * bright);
-        CollisionLight.disc(to, forward(middle, eye, CORE_FORWARD), eye, inserted ? 0.9F : 0.7F, 1, 1, 1, 0.92F * bright);
-    }
-
-    /** Where the beam is so many blocks from the detector, in the shape's own places. */
-    public Vector3f at(double place) {
-        for (Way piece : way) {
-            double off = Mth.positiveModulo(place - piece.from(), round);
-            if (off < piece.length()) {
-                double cuts = off / piece.length() * FINE;
-                int cut = Math.min(FINE - 1, (int) cuts);
-                return new Vector3f(piece.middle()[cut]).lerp(piece.middle()[cut + 1], (float) (cuts - cut));
+        BehindBox behind = new BehindBox(to, eye, box, besideBox);
+        Seen here = null;
+        for (int block = 0; block + FINE < line.length; block += FINE) {
+            int step = FINE / cut(line[block + FINE / 2].place(), moment);
+            for (int cut = block; cut < block + FINE; cut += step) {
+                here = here == null ? seen(line[cut], eye, moment, null) : here;
+                Seen there = seen(line[cut + step], eye, moment, here.side());
+                if (here.bright() > DARK || there.bright() > DARK) {
+                    here.glow(behind, there, GLOW);
+                    here.glow(behind, there, -GLOW);
+                    here.beam(behind, there);
+                }
+                here = there;
             }
         }
-        // The last of the way and its beginning are the same place but for the last digit of a sum.
-        return new Vector3f(way.getFirst().middle()[0]);
+        float apart = moment.light() * (1 - moment.laid(moment.round()));
+        if (apart > DARK) {
+            head(behind, eye, moment.phase(), apart, moment.letIn());
+        }
+    }
+
+    /**
+     * What is seen of the line at one cut: a soft band that turns to the eye, bright in its middle and nothing at its edges, and the beam in it.
+     *
+     * @param at    drawn before its place, towards the eye
+     * @param by    which share of the way there
+     * @param side  across the line as the eye sees it, a block there as long as it is at its place
+     * @param round how much of it is seen: little where the line runs away from the eye, which would look at the band from its end
+     */
+    private record Seen(Vector3f at, float by, Vector3f side, float bright, float round) {
+        private void glow(BehindBox to, Seen there, float half) {
+            glow(to, 0, 0.44F * bright * round);
+            there.glow(to, 0, 0.44F * there.bright * there.round);
+            there.glow(to, half, 0);
+            glow(to, half, 0);
+        }
+
+        private void glow(BehindBox to, float off, float alpha) {
+            to.corner(by, SOFT, at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.32F, 0.72F, 1, alpha);
+        }
+
+        private void beam(BehindBox to, Seen there) {
+            beam(to, -CORE);
+            there.beam(to, -CORE);
+            there.beam(to, CORE);
+            beam(to, CORE);
+        }
+
+        private void beam(BehindBox to, float off) {
+            to.corner(by, 0, at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.55F + 0.45F * bright, 0.88F + 0.12F * bright, 1,
+                    Math.min(1, 1.2F * bright) * round);
+        }
+    }
+
+    /** @param last across the cut before, or null: the side does not turn over between two cuts, or the piece would be a bow tie */
+    private static Seen seen(Cut cut, Vector3f eye, Moment moment, @Nullable Vector3f last) {
+        float by = forward(cut, eye);
+        Vector3f side = aside(cut.middle(), cut.along(), eye).mul(1 - by);
+        if (last != null && side.dot(last) < 0) {
+            side.negate();
+        }
+        return new Seen(new Vector3f(cut.middle()).lerp(eye, by), by, side, tube(cut.place(), moment),
+                BeamLight.smooth(0, 0.3, across(cut, eye)));
+    }
+
+    /** 1 where the eye looks across the line, 0 where it looks along it. */
+    private static float across(Cut cut, Vector3f eye) {
+        Vector3f look = new Vector3f(eye).sub(cut.middle());
+        float far = look.length();
+        return far < 1.0E-3F ? 0 : look.cross(cut.along()).length() / far;
+    }
+
+    /** Which share of the way to the eye the light is moved there. It is drawn smaller by as much, to look as large as it is. */
+    private static float forward(Cut cut, Vector3f eye) {
+        float across = Math.max(across(cut, eye), 0.1F);
+        float blocks = Math.min(MOST_FORWARD, FORWARD / (across * across * across));
+        return Math.min(MOST_OF_THE_WAY, blocks / Math.max(cut.middle().distance(eye), 1.0E-3F));
+    }
+
+    /** The round light at the head of it. */
+    private void head(BehindBox behind, Vector3f eye, double place, float bright, float letIn) {
+        Cut here = cutAt(place);
+        float by = forward(here, eye);
+        LightQuads to = behind.nearer(by, SOFT);
+        Vector3f middle = new Vector3f(here.middle()).lerp(eye, by);
+        CollisionLight.disc(to, middle, eye, (1 - by) * (2.5F + 0.6F * letIn), 0.34F, 0.78F, 1, 0.62F * bright);
+        CollisionLight.disc(to, middle, eye, (1 - by) * (0.7F + 0.3F * letIn), 1, 1, 1, 0.92F * bright);
+    }
+
+    /** Where the light is so many blocks from the detector, in the shape's own places. */
+    public Vector3f at(double place) {
+        return cutAt(place).middle();
+    }
+
+    private Cut cutAt(double place) {
+        double off = line[0].place() + Mth.positiveModulo(place - line[0].place(), round);
+        int cut = 1;
+        while (cut < line.length - 1 && line[cut].place() < off) {
+            cut++;
+        }
+        Cut before = line[cut - 1];
+        Cut after = line[cut];
+        float share = (float) ((off - before.place()) / (after.place() - before.place()));
+        return new Cut(off, new Vector3f(before.middle()).lerp(after.middle(), share), new Vector3f(before.along()).lerp(after.along(), share).normalize());
     }
 
     private static void plates(LightQuads to, List<Plate> plates, Moment moment, float lift) {
         for (Plate plate : plates) {
-            float bright = moment.light() * lit(BeamLight.magnet(plate.place(), moment.phase(), moment.round(), moment.pace()), plate.place(), moment);
+            float bright = magnet(plate.place(), moment);
             if (bright > DARK) {
                 plate(to, plate, lift, 0.16F + 0.24F * bright, 0.62F + 0.22F * bright, 1, 0.72F * bright);
             }
@@ -297,103 +476,59 @@ public final class RingLight {
 
     /** What the insertion's wave adds to what is there. */
     private static float lit(float bright, double place, Moment moment) {
-        float held = moment.inserted() ? bright : 0.8F * bright;
+        float held = (0.8F + 0.2F * moment.letIn()) * bright;
         return 1 - (1 - held) * (1 - BeamLight.wave(Mth.positiveModulo(place, moment.round()), moment.round(), moment.sinceWave()));
     }
 
-    private static float tube(double place, Moment moment) {
-        return moment.light() * lit(BeamLight.tube(place, moment.phase(), moment.round(), moment.pace()), place, moment);
+    /** How bright the tube is at a place, all of it: the light, the band and the insertion's wave. */
+    public static float tube(double place, Moment moment) {
+        return moment.light() * lit(BeamLight.tube(place, moment), place, moment);
     }
 
-    /** How many pieces a block is drawn in: as many as it has where a bunch is, one where the light hardly changes along it. */
+    /** The same of a magnet there. */
+    public static float magnet(double place, Moment moment) {
+        return moment.light() * lit(BeamLight.magnet(place, moment), place, moment);
+    }
+
+    /** How many pieces a block is drawn in: as many as it has where the light is, one where it hardly changes along it. */
     private static int cut(double middle, Moment moment) {
-        if (BeamLight.closure(moment.pace(), moment.round()) >= 1) {
+        if (moment.closed()) {
             return 1;
         }
         double near = Math.min(BeamLight.tail(moment.pace()), 3) + 1;
-        double one = Mth.positiveModulo(moment.phase() - middle + 1.5, moment.round());
-        double other = Mth.positiveModulo(moment.phase() + middle + 1.5, moment.round());
-        return Math.min(one, other) < near + 1.5 ? FINE : 1;
+        return Mth.positiveModulo(moment.phase() - middle + 1.5, moment.round()) < near + 1.5 ? FINE : 1;
     }
 
     private static void write(LightQuads to, Stretch stretch, Moment moment, float lift) {
         int cuts = cut(stretch.from() + stretch.length() / 2, moment);
         // A bend seen from above is round however evenly it is lit.
-        int step = FINE / (stretch.face() == Direction.UP && stretch.length() < 1 ? Math.max(cuts, 2) : cuts);
+        int step = FINE / (stretch.bend() ? Math.max(cuts, 2) : cuts);
         float bright = tube(stretch.from(), moment);
         for (int cut = 0; cut < FINE; cut += step) {
             float then = tube(stretch.from() + stretch.length() * (cut + step) / FINE, moment);
             if (bright > DARK || then > DARK) {
                 Vector3f[] here = stretch.rows()[cut];
                 Vector3f[] there = stretch.rows()[cut + step];
-                strip(to, stretch.face(), lift, here, there, 0, bright, then, 0.10F, 0.62F);
-                strip(to, stretch.face(), lift, here, there, 1, bright, then, 1, 1);
-                strip(to, stretch.face(), lift, here, there, 2, bright, then, 0.62F, 0.10F);
-            }
-            bright = then;
-        }
-    }
-
-    /** One of the three strips a face is lit in: glass, beam, glass. */
-    private static void strip(LightQuads to, Direction face, float lift, Vector3f[] here, Vector3f[] there, int strip, float bright, float then,
-                              float one, float other) {
-        boolean beam = strip == 1;
-        lit(to, here[strip], face, lift, beam, bright, one);
-        lit(to, there[strip], face, lift, beam, then, one);
-        lit(to, there[strip + 1], face, lift, beam, then, other);
-        lit(to, here[strip + 1], face, lift, beam, bright, other);
-    }
-
-    private static void lit(LightQuads to, Vector3f at, Direction face, float lift, boolean beam, float bright, float share) {
-        if (beam) {
-            corner(to, at, face, lift, 0.55F + 0.45F * bright, 0.88F + 0.12F * bright, 1, share * Math.min(1, 1.5F * bright));
-        } else {
-            corner(to, at, face, lift, 0.22F + 0.35F * bright, 0.66F + 0.20F * bright, 1, share * bright);
-        }
-    }
-
-    private static void corner(LightQuads to, Vector3f at, Direction face, float lift, float red, float green, float blue, float alpha) {
-        to.corner(at.x + face.getStepX() * lift, at.y + face.getStepY() * lift, at.z + face.getStepZ() * lift, red, green, blue, alpha);
-    }
-
-    /** A soft band along the beam that turns to the eye, bright in its middle and nothing at its edges. */
-    private static void glow(LightQuads to, Vector3f eye, Way piece, Moment moment) {
-        int step = FINE / cut(piece.from() + piece.length() / 2, moment);
-        float bright = tube(piece.from(), moment);
-        for (int cut = 0; cut < FINE; cut += step) {
-            float then = tube(piece.from() + piece.length() * (cut + step) / FINE, moment);
-            if (bright > DARK || then > DARK) {
-                Vector3f here = forward(piece.middle()[cut], eye);
-                Vector3f there = forward(piece.middle()[cut + step], eye);
-                Vector3f side = aside(piece.middle()[cut], piece.along()[cut], eye);
-                Vector3f sideThere = aside(piece.middle()[cut + step], piece.along()[cut + step], eye);
-                for (int half = -1; half <= 1; half += 2) {
-                    halo(to, here, side, 0, 0.44F * bright * seenAcross(piece, cut, eye));
-                    halo(to, there, sideThere, 0, 0.44F * then * seenAcross(piece, cut + step, eye));
-                    halo(to, there, sideThere, half * GLOW, 0);
-                    halo(to, here, side, half * GLOW, 0);
+                for (int edge = 0; edge <= 2; edge += 2) {
+                    glass(to, here[edge], stretch.face(), lift, bright, 0.10F);
+                    glass(to, there[edge], stretch.face(), lift, then, 0.10F);
+                    glass(to, there[1], stretch.face(), lift, then, 0.50F);
+                    glass(to, here[1], stretch.face(), lift, bright, 0.50F);
                 }
             }
             bright = then;
         }
     }
 
-    /** All of a glow where the beam runs across the view, none where it runs away from the eye: there the band would be seen from its end. */
-    private static float seenAcross(Way piece, int cut, Vector3f eye) {
-        Vector3f look = new Vector3f(eye).sub(piece.middle()[cut]);
-        float far = look.lengthSquared();
-        return far < 1.0E-3F ? 0 : Math.min(1, look.cross(piece.along()[cut]).lengthSquared() / far);
+    private static void glass(LightQuads to, Vector3f at, Direction face, float lift, float bright, float share) {
+        corner(to, at, face, lift, 0.22F + 0.35F * bright, 0.66F + 0.20F * bright, 1, share * bright);
     }
 
-    private static void halo(LightQuads to, Vector3f at, Vector3f side, float off, float alpha) {
-        to.corner(at.x + side.x * off, at.y + side.y * off, at.z + side.z * off, 0.32F, 0.72F, 1, alpha);
+    private static void corner(LightQuads to, Vector3f at, Direction face, float lift, float red, float green, float blue, float alpha) {
+        to.corner(at.x + face.getStepX() * lift, at.y + face.getStepY() * lift, at.z + face.getStepZ() * lift, red, green, blue, alpha);
     }
 
     /** Moved towards the eye, but never past it. */
-    static Vector3f forward(Vector3f from, Vector3f eye) {
-        return forward(from, eye, GLOW_FORWARD);
-    }
-
     static Vector3f forward(Vector3f from, Vector3f eye, float by) {
         Vector3f way = new Vector3f(eye).sub(from);
         float far = way.length();

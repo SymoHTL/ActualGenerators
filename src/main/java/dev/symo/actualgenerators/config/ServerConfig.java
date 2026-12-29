@@ -268,8 +268,14 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_PULL_SHARE;
     public static final ModConfigSpec.IntValue GEAR_SMELT_SHARE;
     public static final ModConfigSpec.IntValue GEAR_SAPLING_SHARE;
-    public static final ModConfigSpec.IntValue GEAR_JUMP_SHARE;
     public static final ModConfigSpec.IntValue GEAR_STUN_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_FEED_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_CURE_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_SHIELD_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_REACH_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_HEAT_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_LEAP_SHARE;
+    public static final ModConfigSpec.IntValue GEAR_HUSH_SHARE;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_TOOL_SLOTS;
     public static final ModConfigSpec.IntValue GEAR_BOOSTER_SPEED;
     public static final ModConfigSpec.IntValue GEAR_BOOSTER_CASTER_TICKS;
@@ -279,9 +285,6 @@ public final class ServerConfig {
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_JUMPS;
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_JUMP_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_WIDE_FIELD_COSTS;
-    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_JUMPS;
-    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_BLOCKS;
-    public static final ModConfigSpec.IntValue GEAR_LIVE_EDGE_KEEPS;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_DAMAGE;
     public static final ModConfigSpec.IntValue GEAR_FOCUS_COSTS;
     public static final ModConfigSpec.IntValue GEAR_STUN_TICKS;
@@ -299,6 +302,11 @@ public final class ServerConfig {
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SUIT_PIECES;
     public static final ModConfigSpec.ConfigValue<List<? extends Number>> GEAR_SERVO_SPEEDS;
     public static final ModConfigSpec.IntValue GEAR_SERVO_STEP;
+    public static final ModConfigSpec.IntValue GEAR_SHIELD_POINTS;
+    public static final ModConfigSpec.IntValue GEAR_SHIELD_TICKS;
+    public static final ModConfigSpec.IntValue GEAR_LONG_REACH_BLOCKS;
+    public static final ModConfigSpec.IntValue GEAR_FINS_SPEED;
+    public static final ModConfigSpec.IntValue GEAR_SPRING_BLOCKS;
     public static final ModConfigSpec.IntValue GEAR_TUNING_KINDS;
     public static final ModConfigSpec.IntValue GEAR_ENCHANTABILITY;
     public static final ModConfigSpec.DoubleValue GEAR_DRILL_HITS_PER_SECOND;
@@ -423,7 +431,7 @@ public final class ServerConfig {
         BUILDER.comment(
                 "What the machines that make things draw. Each of them names its tier (energyTier in",
                 "its own section), 1 the simplest to 5 the hardest, and draws that tier's FE a tick",
-                "for one operation, bare: a multiblock draws it for every item of its lot, and speed,",
+                "for one operation, bare: a multiblock draws it for every item of its batch, and speed,",
                 "overclock and the tier upgrade scale on top.").push("energy_tiers");
         BUILDER.comment("FE a tick of one operation at tiers 1 to 5:");
         ENERGY_TIER_PER_TICK = BUILDER.<Number>defineList("energyPerTick",
@@ -434,9 +442,9 @@ public final class ServerConfig {
         BUILDER.comment("Per-machine balance.").push("corrosion_cell");
 
         BUILDER.comment(
-                "FE/t produced while oxidising, before speed and batch scaling.",
+                "FE/t produced while oxidizing, before speed and batch scaling.",
                 "A low trickle for a long time: the cell is a slow burner rather than a burst",
-                "generator, so the copper it converts is worth a lot and the rate never is.",
+                "generator, so the copper it converts is worth a batch and the rate never is.",
                 "Fully sped up and overclocked one still only makes about 33 x sqrt(9) = 99 FE/t,",
                 "and only stack upgrades take it past that.");
         CORROSION_CELL_FE_PER_TICK = BUILDER.defineInRange("energyPerTick", 33, 0, 1_000_000);
@@ -445,7 +453,7 @@ public final class ServerConfig {
                 "Ticks to advance one copper item by one oxidation stage, at base speed.",
                 "This is what decides the value of the copper rather than the rate: at the defaults",
                 "one stage is worth 33 x 1200 = 39,600 FE, and a block taken all the way from fresh",
-                "to oxidised is worth three stages, 118,800 FE. Running the cell hot cuts that yield",
+                "to oxidized is worth three stages, 118,800 FE. Running the cell hot cuts that yield",
                 "-- speed pays sublinearly for generators -- so patience is the efficient play.");
         CORROSION_CELL_TICKS_PER_STAGE = BUILDER.defineInRange("ticksPerStage", 1200, 1, 72000);
 
@@ -645,7 +653,7 @@ public final class ServerConfig {
         BUILDER.push("electric_blast_furnace");
 
         BUILDER.comment(
-                "Internal FE buffer per block of interior. The interior is the lot, so a bigger furnace",
+                "Internal FE buffer per block of interior. The interior is the batch, so a bigger furnace",
                 "holds the same seconds of its own work.");
         EBF_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 100_000L, 0L, Long.MAX_VALUE);
 
@@ -653,7 +661,7 @@ public final class ServerConfig {
         EBF_ENERGY_PER_ITEM_TICK_PER_HEAT = BUILDER.defineInRange("energyPerItemTickPerHeat", 20, 1, 1_000_000);
 
         BUILDER.comment(
-                "Its tier in energy_tiers. It draws the tier's FE a tick for every item of the lot on",
+                "Its tier in energy_tiers. It draws the tier's FE a tick for every item of the batch on",
                 "copper coils and more on hotter ones by the ratio of the heats; a hotter furnace runs a",
                 "recipe faster by the same ratio, so an item costs the same whatever the coils.");
         EBF_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
@@ -669,7 +677,7 @@ public final class ServerConfig {
         BUILDER.push("refinery");
 
         BUILDER.comment(
-                "Internal FE buffer per block of interior. The interior is the lot, so a bigger column",
+                "Internal FE buffer per block of interior. The interior is the batch, so a bigger column",
                 "holds the same seconds of its own work.");
         REFINERY_CAPACITY = BUILDER.defineInRange("capacityPerInteriorBlock", 400_000L, 0L, Long.MAX_VALUE);
 
@@ -677,7 +685,7 @@ public final class ServerConfig {
         REFINERY_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 10, 1, 1_000_000);
 
         BUILDER.comment(
-                "Its tier in energy_tiers: the tier's FE a tick for every operation in the lot. An",
+                "Its tier in energy_tiers: the tier's FE a tick for every operation in the batch. An",
                 "operation's FE is that times its recipe's ticks, whatever the stop.");
         REFINERY_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
 
@@ -692,7 +700,7 @@ public final class ServerConfig {
         REACTOR_ENERGY_PER_OPERATION_TICK = BUILDER.defineInRange("energyPerOperationTick", 20, 1, 1_000_000);
 
         BUILDER.comment(
-                "Its tier in energy_tiers: the tier's FE a tick for every operation in the lot. An",
+                "Its tier in energy_tiers: the tier's FE a tick for every operation in the batch. An",
                 "operation's FE is that times its recipe's ticks, whatever the stop.");
         REACTOR_ENERGY_TIER = BUILDER.defineInRange("energyTier", 3, 1, 5);
 
@@ -811,7 +819,7 @@ public final class ServerConfig {
         ANNIHILATION_ITEMS_PER_INTERIOR_BLOCK = BUILDER.defineInRange("itemsPerInteriorBlock", 1, 1, 64);
 
         BUILDER.comment(
-                "Ticks one operation takes, whatever its size. The FE for the lot is paid out evenly",
+                "Ticks one operation takes, whatever its size. The FE for the batch is paid out evenly",
                 "over them. Short on purpose: blocks are cheap and the furnace is a trash can, so it",
                 "should be visibly eating. Raising this without raising energyPerHardness with it",
                 "lowers the rate.");
@@ -890,7 +898,7 @@ public final class ServerConfig {
                 "so a small tap starts a base and only a wide one runs it.");
         GEOTHERMAL_FE_PER_TICK_AT_15 = BUILDER.defineInRange("energyPerTickAt15x15", 67_500, 0, 100_000_000);
 
-        BUILDER.comment("The widest the plate may be on a side. Odd, so the cap sits centred; an even value rounds down.");
+        BUILDER.comment("The widest the plate may be on a side. Odd, so the cap sits centered; an even value rounds down.");
         GEOTHERMAL_MAX_SIZE = BUILDER.defineInRange("maxSize", 15, 5, 31);
 
         BUILDER.comment(
@@ -1308,7 +1316,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("energyPerBlock", 200, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "How many times as hard as the block that was hit a neighbour may be to come along in 3x3.");
+                "How many times as hard as the block that was hit a neighbor may be to come along in 3x3.");
         GEAR_NEIGHBOUR_HARDNESS = BUILDER.defineInRange("neighbourHardness", 3, 1, 1000);
 
         BUILDER.comment(
@@ -1371,12 +1379,12 @@ public final class ServerConfig {
         GEAR_CASTER_JUMP_BLOCKS = BUILDER.defineInRange("casterJumpBlocks", 8, 1, 32);
 
         BUILDER.comment(
-                "Armour the whole suit gives while it has charge. Without charge it is leather: 7.");
+                "Armor the whole suit gives while it has charge. Without charge it is leather: 7.");
         GEAR_SUIT_ARMOUR = BUILDER.<Number>defineList("suitArmour",
                 List.of(15, 20, 20, 20, 24), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "Armour toughness the whole suit gives while it has charge.");
+                "Armor toughness the whole suit gives while it has charge.");
         GEAR_SUIT_TOUGHNESS = BUILDER.<Number>defineList("suitToughness",
                 List.of(0.0, 8.0, 10.0, 12.0, 16.0), entry -> entry instanceof Number);
 
@@ -1386,7 +1394,7 @@ public final class ServerConfig {
                 List.of(0.0, 0.0, 0.2, 0.4, 0.6), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "How much of any damage the whole suit takes off while it has charge, after its armour had its turn:",
+                "How much of any damage the whole suit takes off while it has charge, after its armor had its turn:",
                 "1.0 is all of it. Fire, falls, explosions and magic are damage too; the void and /kill are not stopped.");
         GEAR_SUIT_BLOCKS = BUILDER.<Number>defineList("suitBlocks",
                 List.of(0.40, 0.55, 0.65, 0.80, 0.95), entry -> entry instanceof Number);
@@ -1405,8 +1413,8 @@ public final class ServerConfig {
         BUILDER.defineInRange("suitEnergyPerDamage", 5_000, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "What a tick of a Sight, a Breather or a Servo costs while it works, in millionths of the most the",
-                "crystal holds. A Servo that is set to less than all of its speed takes that much less.");
+                "What a tick of Night Vision, Water Breathing, Swiftness or Fins costs while it works, in millionths of the most the",
+                "crystal holds. Swiftness set to less than all of its speed takes that much less.");
         GEAR_MODULE_SHARE = BUILDER.defineInRange("moduleShare", 10, 0, 1_000_000);
 
         BUILDER.comment(
@@ -1422,7 +1430,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("flightEnergy", 500, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "What a block of a fall costs the Damper, past the ones that hurt nobody, in millionths of the most",
+                "What a block of a fall costs Feather Falling, past the ones that hurt nobody, in millionths of the most",
                 "the crystal holds.");
         GEAR_FALL_SHARE = BUILDER.defineInRange("fallShare", 500, 0, 1_000_000);
 
@@ -1431,7 +1439,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("damperEnergy", 1_000, 0, Integer.MAX_VALUE);
 
         BUILDER.comment(
-                "Speed the Servo adds to a walk or a sprint at the top of its slider for it: 1.0 is twice as fast.");
+                "Speed the Swiftness Module adds to a walk or a sprint at the top of its slider for it: 1.0 is twice as fast.");
         GEAR_SERVO_SPEEDS = BUILDER.<Number>defineList("servoSpeeds",
                 List.of(0.6, 0.7, 0.8, 0.9, 1.0), entry -> entry instanceof Number);
 
@@ -1440,7 +1448,7 @@ public final class ServerConfig {
         BUILDER.defineInRange("servoSpeed", 200, 0, 10000);
 
         BUILDER.comment(
-                "Thousandths of a block the Servo adds to the step its wearer walks up; the player's own is 600.");
+                "Thousandths of a block the Swiftness Module adds to the step its wearer walks up; the player's own is 600.");
         GEAR_SERVO_STEP = BUILDER.defineInRange("servoStep", 500, 0, 10000);
 
         BUILDER.comment(
@@ -1454,48 +1462,48 @@ public final class ServerConfig {
         GEAR_TOOL_SLOTS = BUILDER.<Number>defineList("toolSlots", List.of(1, 2, 3, 4, 5), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "Permille of its speed a tool digs at with a Booster in it.");
+                "Permille of its speed a tool digs at with a Haste Module in it.");
         GEAR_BOOSTER_SPEED = BUILDER.defineInRange("boosterSpeed", 1500, 1000, 100_000);
 
         BUILDER.comment(
-                "Ticks between two shots of the caster with a Booster in it.");
+                "Ticks between two shots of the caster with a Haste Module in it.");
         GEAR_BOOSTER_CASTER_TICKS = BUILDER.defineInRange("boosterCasterTicks", 12, 1, 1200);
 
         BUILDER.comment(
-                "Per cent on top of the price of a block, a hit and a shot with a Booster in the tool.");
+                "Per cent on top of the price of a block, a hit and a shot with a Haste Module in the tool.");
         GEAR_BOOSTER_COSTS = BUILDER.defineInRange("boosterCosts", 50, 0, 1000);
 
         BUILDER.comment(
-                "How wide the drill digs with a Wide Field in it, where it digs 3x3 without. An even number counts as the odd one below it.");
+                "How wide the drill digs with an Area Module in it, where it digs 3x3 without. An even number counts as the odd one below it.");
         GEAR_WIDE_FIELD_BLOCKS = BUILDER.defineInRange("wideFieldBlocks", 5, 3, 9);
 
         BUILDER.comment(
-                "Most blocks of a vein the drill takes with a Wide Field in it.");
+                "Most blocks of a vein the drill takes with an Area Module in it.");
         GEAR_WIDE_FIELD_VEIN = BUILDER.defineInRange("wideFieldVein", 128, 1, 512);
 
         BUILDER.comment(
-                "How many more monsters an arc of the caster jumps on to with a Wide Field in it.");
+                "How many more monsters an arc of the caster jumps on to with an Area Module in it.");
         GEAR_WIDE_FIELD_JUMPS = BUILDER.defineInRange("wideFieldJumps", 3, 0, 32);
 
         BUILDER.comment(
-                "How far an arc of the caster jumps with a Wide Field in it, in blocks.");
+                "How far an arc of the caster jumps with an Area Module in it, in blocks.");
         GEAR_WIDE_FIELD_JUMP_BLOCKS = BUILDER.defineInRange("wideFieldJumpBlocks", 12, 1, 32);
 
         BUILDER.comment(
-                "Per cent on top of the price of a shot with a Wide Field in the caster. The drill pays for the blocks it digs.");
+                "Per cent on top of the price of a shot with an Area Module in the caster. The drill pays for the blocks it digs.");
         GEAR_WIDE_FIELD_COSTS = BUILDER.defineInRange("wideFieldCosts", 50, 0, 1000);
 
         BUILDER.comment(
-                "How many more monsters a blow of the cutter jumps on to with a Live Edge in it.");
-        GEAR_LIVE_EDGE_JUMPS = BUILDER.defineInRange("liveEdgeJumps", 2, 0, 32);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("liveEdgeJumps", 2, 0, 32);
 
         BUILDER.comment(
-                "How far it jumps, in blocks.");
-        GEAR_LIVE_EDGE_BLOCKS = BUILDER.defineInRange("liveEdgeBlocks", 4, 1, 32);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("liveEdgeBlocks", 4, 1, 32);
 
         BUILDER.comment(
-                "Permille of the blow's damage each of them takes.");
-        GEAR_LIVE_EDGE_KEEPS = BUILDER.defineInRange("liveEdgeKeeps", 500, 0, 1000);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("liveEdgeKeeps", 500, 0, 1000);
 
         BUILDER.comment(
                 "Permille of its damage an arc of the caster does with a Focus in it. It does not jump.");
@@ -1520,20 +1528,71 @@ public final class ServerConfig {
         GEAR_PULL_SHARE = BUILDER.defineInRange("pullShare", 50, 0, 1_000_000);
 
         BUILDER.comment(
-                "What an item costs that the Induction module smelts, in millionths of the most the crystal holds.");
+                "What an item costs that the Smelting Module smelts, in millionths of the most the crystal holds.");
         GEAR_SMELT_SHARE = BUILDER.defineInRange("smeltShare", 50, 0, 1_000_000);
 
         BUILDER.comment(
-                "What a sapling costs that the Seeder plants, in millionths of the most the crystal holds.");
+                "What a sapling costs that the Replanting Module plants, in millionths of the most the crystal holds.");
         GEAR_SAPLING_SHARE = BUILDER.defineInRange("saplingShare", 100, 0, 1_000_000);
 
         BUILDER.comment(
-                "What a jump of the Live Edge costs, in millionths of the most the crystal holds.");
-        GEAR_JUMP_SHARE = BUILDER.defineInRange("jumpShare", 200, 0, 1_000_000);
+                "No longer used since 2026-12-29: the Live Edge goes into nothing any more.");
+        BUILDER.defineInRange("jumpShare", 200, 0, 1_000_000);
 
         BUILDER.comment(
                 "What each one costs that the Stun module holds, in millionths of the most the crystal holds.");
         GEAR_STUN_SHARE = BUILDER.defineInRange("stunShare", 200, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What a thing the Saturation Module eats costs, in millionths of the most the crystal in the chestplate holds.");
+        GEAR_FEED_SHARE = BUILDER.defineInRange("feedShare", 200, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What an effect costs that the Purification Module takes off, in millionths of the most the crystal holds. Which effects",
+                "those are says the tag actualgenerators:purified.");
+        GEAR_CURE_SHARE = BUILDER.defineInRange("cureShare", 1_000, 0, 1_000_000);
+
+        BUILDER.comment(
+                "The most the Absorption Module holds, in half hearts, on top of any other yellow hearts.");
+        GEAR_SHIELD_POINTS = BUILDER.defineInRange("shieldPoints", 8, 1, 1024);
+
+        BUILDER.comment(
+                "Ticks without a hit after which the Absorption Module builds up again.");
+        GEAR_SHIELD_TICKS = BUILDER.defineInRange("shieldTicks", 100, 0, 72_000);
+
+        BUILDER.comment(
+                "What a half heart costs that the Absorption Module builds up, in millionths of the most the crystal holds.");
+        GEAR_SHIELD_SHARE = BUILDER.defineInRange("shieldShare", 2_500, 0, 1_000_000);
+
+        BUILDER.comment(
+                "Blocks the Reach Module adds to how far its wearer builds and breaks.");
+        GEAR_LONG_REACH_BLOCKS = BUILDER.defineInRange("longReachBlocks", 3, 1, 32);
+
+        BUILDER.comment(
+                "What a block costs that is built or broken from beyond the wearer's own reach, in millionths of the most",
+                "the crystal holds.");
+        GEAR_REACH_SHARE = BUILDER.defineInRange("reachShare", 50, 0, 1_000_000);
+
+        BUILDER.comment(
+                "Permille Fins add to how fast their wearer swims: 1000 is twice as fast. What they take away, which is",
+                "everything that slows a step or the digging, has no number.");
+        GEAR_FINS_SPEED = BUILDER.defineInRange("finsSpeed", 1000, 0, 10_000);
+
+        BUILDER.comment(
+                "What a half heart of fire costs the Fire Resistance Module, in millionths of the most the crystal holds.");
+        GEAR_HEAT_SHARE = BUILDER.defineInRange("heatShare", 500, 0, 1_000_000);
+
+        BUILDER.comment(
+                "The highest the slider of the Jump Boost Module goes, in blocks its wearer can jump on to; 1 is the game's own jump.");
+        GEAR_SPRING_BLOCKS = BUILDER.defineInRange("springBlocks", 4, 1, 10);
+
+        BUILDER.comment(
+                "What each block costs that a jump is higher with the Jump Boost Module, in millionths of the most the crystal holds.");
+        GEAR_LEAP_SHARE = BUILDER.defineInRange("leapShare", 100, 0, 1_000_000);
+
+        BUILDER.comment(
+                "What a step, a landing or a stroke costs that the Silencer Module swallows, in millionths of the most the crystal holds.");
+        GEAR_HUSH_SHARE = BUILDER.defineInRange("hushShare", 20, 0, 1_000_000);
 
         BUILDER.pop();
 
@@ -1575,7 +1634,7 @@ public final class ServerConfig {
                 List.of(10, 8, 5, 2, 1, 1), entry -> entry instanceof Number);
 
         BUILDER.comment(
-                "How far a network's pads reach from its centre with no Link Range Upgrade in its",
+                "How far a network's pads reach from its center with no Link Range Upgrade in its",
                 "Energy Injectors, in blocks. Every Link Range Upgrade doubles it.");
         LINK_BASE_RANGE = BUILDER.defineInRange("baseRange", 16, 0, 30_000_000);
 

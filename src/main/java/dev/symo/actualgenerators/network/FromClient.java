@@ -1,9 +1,13 @@
 package dev.symo.actualgenerators.network;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
 
 /**
  * What the server keeps of a thing a client sent, as far as its shape goes: an item with any
@@ -20,6 +24,8 @@ public final class FromClient {
     /** How many names made of other names, and how many places for them, a thing may have in all. */
     private static final int MOST_NAMES = 8;
     private static final String NAME_OF_NAMES = "translate";
+    private static final SimpleCommandExceptionType TOO_DEEP =
+            new SimpleCommandExceptionType(Component.translatable("gui.actualgenerators.filter.entry.data.too_deep"));
 
     private FromClient() {
     }
@@ -61,6 +67,14 @@ public final class FromClient {
             }
         }
         return true;
+    }
+
+    /** A typed or pasted text as data. The game's own reader goes a call deeper for every bracket, so that is asked before it. */
+    public static CompoundTag read(String text) throws CommandSyntaxException {
+        if (!isShallow(text)) {
+            throw TOO_DEEP.create();
+        }
+        return TagParser.parseTag(text);
     }
 
     /** The same of a text before anything reads it: how deep its brackets go, those in quotes left out. */

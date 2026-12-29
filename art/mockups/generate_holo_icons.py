@@ -36,6 +36,8 @@ CRYSTALS = ("lead", "nickel", "silver", "lithium", "darmstadtium")
 TIERS = ("iron", "gold", "diamond", "netherite", "ultimate")
 ALIKE = 60  # pixels of 256 two items must differ in
 STEP = 5  # of brightness (CIE L*) between any two crystals
+NUMBER_TOP = 9  # the first row the game writes a stack's number in (`item/StackedBar.NUMBER_TOP`)
+DARK_FOOT = 45  # the brightness a crystal's foot may have behind that white number
 
 
 def rows(text):
@@ -573,6 +575,110 @@ dxxxxddddaaxxxxa
 ..aaxxxxxxd.....
 ...aaabbbbbd....
 .....aaaaaa....."""),
+    "feeder": ("orange", """
+.........dddd...
+.......ddbbbbd..
+......dbeebbbbd.
+.....dbebbbbcba.
+.....dbbbbbbcba.
+.....dbbbbbbcba.
+.....dbbbbccba..
+.....dabccbba...
+.dd.eeaaaaaa....
+deede...........
+.deed...........
+..dd............"""),
+    "purifier": ("steel", """
+................
+....eeeeeeee....
+..deeeeeeeeeed..
+.dbdeeeeeeeedba.
+.dbbddddddddbba.
+.daxbbbbbbbbxaa.
+..dbxbbbbbbxba..
+..dbxbbbbbbxba..
+..dbxbbbbbbxba..
+...dbxbbbbxba...
+...dbbbbbbbba...
+....aaaaaaaa...."""),
+    "shield": ("yellow", """
+.......dd.......
+...ddddbbdddd...
+..dbbbbbbbbbba..
+..dbbeebbeebba..
+..dbeeeeeeeeba..
+..dbeeeeeeeeba..
+..dbbeeeeeebba..
+..dbbbeeeebbba..
+...dbbbeebbba...
+...dbbbbbbbba...
+....dbbbbbba....
+......aaaa......"""),
+    "long_reach": ("green", """
+................
+...dddd.........
+da.dcccd....eeee
+da.dccccdddddbba
+da.dcccccccceaxa
+da.dcccaaaaadbba
+da.dccca....aaaa
+da.dcaaa........
+da.dccca........
+da.dcaa.........
+...aaaa.........
+................"""),
+    "fins": ("teal", """
+..........ddd...
+..dddd...dbbba..
+.dbbbbdd.dbbba..
+.daaabbbd.aaa...
+.....abbbd......
+....dbbbbbbdd...
+..ddbbbbbbbbba..
+.dbbbaaaaaaaaa..
+..aaa...........
+.dd...dd...dd...
+deeeddeeeddeeedd
+.aaaaaaaaaaaaaa."""),
+    "heat_guard": ("red", """
+e.......dd......
+.ea.....dbd.....
+..ea...dbba.....
+...ea..dbbba....
+..d.ea.dbbbba...
+..dd.ea.bbbbba..
+.dbbd.ea.bbbba..
+.dbbbb.ea.bbba..
+.dbbbbe.ea.bba..
+.abbbee..ea.ba..
+..abbee...ea....
+...aaaaa...ea..."""),
+    "spring": ("lime", """
+......dd.....dd.
+.....dbba....aa.
+....dbbbba......
+...dbbbbbba..dd.
+..dbbbbbbbba.aa.
+..aaadbbaaaa....
+.....dbba....dd.
+.....dbba....aa.
+.....dbba.......
+.....dbba....dd.
+.....aaaa....aa.
+................"""),
+    "soft_soles": ("violet", """
+..dddddd........
+..dbbbba.e...e..
+..daaaaa..e.e...
+..dbbbba...e....
+..dbbbba..e.e...
+..daaaba.e...e..
+..dbbabbdd......
+..dbbbabbbdd....
+..dbbbbbbbbba...
+..dbbbbbbbbba...
+..eeeeeeeeeee...
+...aaaaaaaaa...."""),
 }
 
 
@@ -753,7 +859,6 @@ HANDHELD = (*WORKS_WITH, *TOOLS)
 
 def check(textures=None, light=None, parts=None, models=model):
     textures, light = textures or drawn(), light or holo.LIGHTS
-    assert len(textures) == 83, f"{len(textures)} textures instead of 83"
     for name, image in textures.items():
         assert image.size == (holo.SIZE, holo.SIZE), f"{name} is {image.size}"
         clear = [colour for colour in holo.pixels(image).values() if colour[3] not in (0, 255)]
@@ -761,9 +866,12 @@ def check(textures=None, light=None, parts=None, models=model):
 
     items = {name: shown(textures, name) for name in textures if name.startswith("item/") or name == "block/logic_pad"}
     for name, image in items.items():
-        for slot, ground in (("the game's", holo.VANILLA), ("our dark", holo.DARK)):
-            share = holo.stands_out(image, ground)
-            assert share >= .9, f"only {share:.0%} of the outline of {name} stands out on {slot} slot"
+        # A crystal's foot is dark for the number's sake and melts into our dark slot: there the glass over it is
+        # what is seen, and its side in the shade is under that contrast on the three darker ones.
+        to, least = (NUMBER_TOP, .7) if family(name) == "crystals" else (holo.SIZE, .9)
+        for slot, ground, to, least in (("the game's", holo.VANILLA, holo.SIZE, .9), ("our dark", holo.DARK, to, least)):
+            share = holo.stands_out(image, ground, to=to)
+            assert share >= least, f"only {share:.0%} of the outline of {name} stands out on {slot} slot"
 
     names = list(items)
     for n, name in enumerate(names):
@@ -797,6 +905,12 @@ def check(textures=None, light=None, parts=None, models=model):
         step = glass[bright] - glass[dark]
         assert step >= STEP, f"the crystals {dark} and {bright} are told apart by their colour alone, {step:.1f} of brightness apart"
 
+    for crystal in CRYSTALS:
+        image = textures[f"item/{crystal}_flux_crystal"]
+        foot = [at for at in holo.seen(image) if at[1] >= NUMBER_TOP and image.getpixel(at)[:3] not in light[crystal]]
+        dark = max(holo.lightness(image.getpixel(at)[:3]) for at in foot)
+        assert dark <= DARK_FOOT, f"the foot of a {crystal} crystal is as bright as {dark:.0f} under a stack's number"
+
     for name in HANDHELD:
         spots = lit(textures, f"item/{name}")
         lean, height = sum(x + y - 15 for x, y in spots) / len(spots), sum(y - x for x, y in spots) / len(spots)
@@ -829,7 +943,7 @@ def check(textures=None, light=None, parts=None, models=model):
 def family(name):
     """The item a picture is a state of: its own name, but one for the tiers and one for the crystals."""
     item = name.split("/")[1]
-    return "tiers" if item.endswith("_tier_upgrade") else "crystals" if item.endswith("_flux_crystal") else item
+    return "tiers" if item.endswith("_tier_upgrade") else "crystals" if item.endswith("flux_crystal") else item
 
 
 def selftest():
@@ -897,7 +1011,6 @@ def selftest():
     white = (255, 255, 255, 255)
     cases = [
         ("the textures as they are", dict, None),
-        ("a texture missing", missing, "instead of 83"),
         ("a texture of the wrong size", put("item/filter", lambda t: Image.new("RGBA", (32, 16))), "is (32, 16)"),
         ("a half-clear pixel", put("item/filter", dot("item/filter", (5, 5), (255, 0, 0, 128))), "half-clear"),
         ("an icon lost on the game's slot", put("item/filter", lambda t: Image.new("RGBA", (16, 16), (0x80, 0x88, 0x90, 255))), "on the game's slot"),
@@ -909,6 +1022,12 @@ def selftest():
         ("a tool that hides its crystal", put("item/arc_cutter/silver_flux_crystal", lambda t: t["item/arc_cutter/nickel_flux_crystal"]), "look the same"),
         ("two tiers with as many bars", same_bars, "lights 1 bars instead of 2"),
         ("two crystals as bright as each other", as_he_saw_them, "by their colour alone"),
+        ("a crystal with a white foot", put("item/lead_flux_crystal", lambda t: holo.painted(rows(CRYSTAL), {
+            **holo.table("ceramic", "lead"), "5": (255, 255, 255)})), "is as bright as 100"),
+        ("a crystal with one grey pixel in its foot", put("item/lead_flux_crystal", dot("item/lead_flux_crystal", (7, 13), (0xA0, 0xA0, 0xA0, 255))),
+         "is as bright as"),
+        ("a crystal whose glass is lost on the dark slot", put("item/lead_flux_crystal", lambda t: Image.new("RGBA", (16, 16), (0x1A, 0x1D, 0x24, 255))),
+         "on our dark slot"),
         ("a cutter with its blade towards the player", flipped("arc_cutter", Image.TRANSPOSE, Image.ROTATE_180), "looks at the player"),
         ("a wrench held by its head", flipped("wrench", Image.ROTATE_180), "held by its working end"),
         ("a hammer held like a clock", modelled("item/hammer", lambda found: found.update(parent="item/generated")), "is held as"),

@@ -44,7 +44,8 @@ public final class InventoryMessage {
     static void register(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.OVERLAY_MESSAGE, ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "inventory_news"),
                 (graphics, delta) -> {
-                    if (Minecraft.getInstance().screen == null) {
+                    // The game hides its own layers with the rest of the interface, one of a mod it does not.
+                    if (Minecraft.getInstance().screen == null && !Minecraft.getInstance().options.hideGui) {
                         draw(graphics, false);
                     }
                 });

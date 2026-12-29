@@ -61,7 +61,7 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     private String renamedFrom = "";
     private int scroll;
     private int memberScroll;
-    /** The colour last clicked, shown at once; the list itself is a snapshot from when the window opened. */
+    /** The colour last clicked, shown at once until the next snapshot. */
     private int pickedColour = -1;
     /** Leaving, a cross and a crown ask before they do it. */
     private final SecondPress asked = new SecondPress();
@@ -200,6 +200,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
         if (menu.version() != seenVersion) {
             seenVersion = menu.version();
             stale = true;
+            // The list knows the colour by now, and it may stand at another network.
+            pickedColour = -1;
             // The row that was asked about may be another one's now.
             asked.forget();
             memberScroll = 0;
@@ -482,6 +484,10 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                     lines.add(hint("gui.actualgenerators.picker.remembered.hint"));
                 } else {
                     lines.add(hint("gui.actualgenerators.picker.row.hint"));
+                }
+                Component whyNoBin = PickerWindowText.whyNoBin(summary);
+                if (whyNoBin != null) {
+                    lines.add(whyNoBin.copy().withStyle(ChatFormatting.GRAY));
                 }
                 return lines;
             }

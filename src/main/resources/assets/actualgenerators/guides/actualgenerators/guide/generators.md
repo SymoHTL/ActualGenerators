@@ -42,7 +42,7 @@ speed upgrades make it burn faster, at a yield penalty per ingot.
 Output scales with the column of **still** water standing above it, up to a configured height.
 Flowing water never counts, so one bucket poured down a shaft earns nothing; waterlogged blocks
 do count, so the shaft can be built rather than dug. The column is measured on an interval and
-whenever a neighbour changes, never every tick. Energy upgrades only.
+whenever a neighbor changes, never every tick. Energy upgrades only.
 
 <RecipeFor id="actualgenerators:hydrostatic_generator" />
 
@@ -117,7 +117,7 @@ to drink from. A drained pocket regrows at a trickle; a chunk with no pocket mak
 all, and the window says so: relocate.
 
 It is a flat [multiblock](multiblocks.md): a square plate of **Geothermal Casing** laid on the
-ground, five to fifteen blocks on a side and always odd, a 3×3 cap of Machine Casing centred on
+ground, five to fifteen blocks on a side and always odd, a 3×3 cap of Machine Casing centered on
 top of it, and the tap in the middle of one of the cap's sides, facing out.
 
 <GameScene zoom="4" interactive={true}>

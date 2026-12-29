@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.bench;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.gametest.BenchStations;
 import dev.symo.actualgenerators.gametest.ShowroomFactory;
+import dev.symo.actualgenerators.gametest.ShowroomMiner;
 import dev.symo.actualgenerators.gametest.ShowroomStations;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -72,7 +73,8 @@ import java.util.concurrent.CompletableFuture;
  * of the world on a chunk's heat pocket, its power on the same network
  * ({@link ShowroomStations.Tap}). Round the base stand the other sites, each on a place of its own
  * ({@link ShowroomStations#sites}): the five plants, the machines that work an area, the three
- * stores and the other mods' rigs on the base's power, and south of all of them the Factory
+ * stores and the other mods' rigs on the base's power, the chunk miner that a lever starts
+ * ({@link ShowroomMiner}), and south of all of them the Factory
  * ({@link ShowroomFactory}), a second base in five halls that feed each other, with a path to it.
  * The gametest {@code theShowroomRunsOnItsOwn} builds the same sites and sees every machine work
  * with nothing of ours helping; {@code theShowroomsModsRunOnTheirOwn} ({@code -Pcompat}) builds
@@ -94,7 +96,7 @@ import java.util.concurrent.CompletableFuture;
  * cost what they cost in any base. Until then, a look a tick at whether the few chunks of each of
  * the two tick, which they do once the player is in the world, and five ticks later its last step
  * ({@link BenchStations.Station#finish}). Once a launch the ground is flattened (every column of the
- * area cleared down to the floor, some 16,000 of them) and the tap's room cut, a few seconds of the
+ * area cleared down to the floor, some 20,000 of them) and the tap's room cut, a few seconds of the
  * "loading" screen.
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID)
@@ -302,12 +304,26 @@ public final class Showroom {
         fresh = false;
         ServerLevel level = event.getServer().overworld();
         BlockPos spawn = level.getSharedSpawnPos();
-        level.setDefaultSpawnPos(new BlockPos(spawn.getX(), build(level, spawn).floor() + 1, spawn.getZ()), 0);
+        level.setDefaultSpawnPos(new BlockPos(spawn.getX(), build(level, spawn, level.getMinBuildHeight()).floor() + 1, spawn.getZ()), 0);
     }
 
-    /** The build as a launch does it, for the gametest that wants every site to stand; the test takes the stations down again. */
-    public static Laid lay(ServerLevel level, BlockPos spawn) {
-        Laid laid = build(level, spawn);
+    /**
+     * The build as a launch does it, for the gametest that wants every site to stand; the test takes the stations down
+     * again. The floor lies no lower than {@code lowest}: a flat world has no ground for a site that digs.
+     */
+    public static Laid lay(ServerLevel level, BlockPos spawn, int lowest) {
+        Laid laid = build(level, spawn, lowest);
+        // A site that digs one chunk of the world lies nearer to the base or further off, wherever the spawn is in its chunk.
+        BlockPos origin = laid.base().origin();
+        for (int x = 0; origin != null && x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                for (String crossing : crossings(laid.base(), laid.sites(), origin.offset(x, 0, z))) {
+                    if (!laid.missing().contains(crossing)) {
+                        laid.missing().add(crossing);
+                    }
+                }
+            }
+        }
         forget();
         return laid;
     }
@@ -376,7 +392,7 @@ public final class Showroom {
      * with a heat pocket, cuts the tap's room at the bottom of the world in it, builds the tap and
      * a ladder up to the ground, then every other site and the path to the Factory.
      */
-    private static Laid build(ServerLevel level, BlockPos spawn) {
+    private static Laid build(ServerLevel level, BlockPos spawn, int lowest) {
         long started = System.nanoTime();
         ShowroomStations.Base base = new ShowroomStations.Base();
         ShowroomStations.Tap tap = new ShowroomStations.Tap(base);
@@ -394,7 +410,8 @@ public final class Showroom {
         }
 
         int bottom = level.getMinBuildHeight() + 3;
-        ChunkPos pocket = pocket(level, built, spawn);
+        List<Area> dug = sites.stream().filter(site -> site.station().digs()).map(site -> areaOf(site, baseColumn)).toList();
+        ChunkPos pocket = pocket(level, built, dug, tap.claim(), spawn);
         BlockPos tapOrigin = pocket == null ? null : ShowroomStations.tapOrigin(pocket, bottom);
         Area ground = built.with(spawn.getX(), spawn.getZ());
         if (tapOrigin != null) {
@@ -404,13 +421,16 @@ public final class Showroom {
         ground = ground.grown(BORDER);
         Set<ChunkPos> changedChunks = chunks(ground.grown(RING));
         load(level, ground.grown(RING));
-        int floor = measure(level, ground);
+        int floor = Math.max(measure(level, ground), lowest);
         long changed = flatten(level, ground, floor);
         landing = new Place(spawn.getX() + 0.5, floor + 1, spawn.getZ() + 0.5, 0, 15, false);
 
         Properties places = new Properties();
         BlockPos baseOrigin = new BlockPos(left, floor - 1, front);
         List<String> missing = new ArrayList<>(crossings(base, sites, baseOrigin));
+        if (tapOrigin != null && dug.stream().anyMatch(tapRoom(tapOrigin, tap.claim())::meets)) {
+            missing.add("the Geothermal Tap's room lies under a site that digs");
+        }
         try {
             base.build(level, baseOrigin);
             BlockPos view = baseOrigin.offset(base.viewpoint());
@@ -430,7 +450,7 @@ public final class Showroom {
         } else if (base.network() == null) {
             NEWS.add("showroom: the Geothermal Tap is not built either: it sends its power to the base's network.");
         } else {
-            Area room = Area.of(tapOrigin, tap.claim()).grown(2);
+            Area room = tapRoom(tapOrigin, tap.claim());
             changedChunks.addAll(chunks(room));
             load(level, room);
             carve(level, tapOrigin, tap.claim());
@@ -512,7 +532,8 @@ public final class Showroom {
             return thrown.getMessage();
         }
         BlockPos view = origin.offset(site.station().viewpoint());
-        places.setProperty(site.place(), new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, site.yaw(), 30, true).write());
+        places.setProperty(site.place(), new Place(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, site.yaw(),
+                site.station().viewPitch(), true).write());
         if (site.news() != null) {
             NEWS.add("showroom: " + site.news() + " (/showroom go " + site.place() + ").");
         }
@@ -541,9 +562,9 @@ public final class Showroom {
 
     /**
      * The chunk nearest the base whose heat pocket the tap can stand on, and whose ladder comes up
-     * neither in the base nor on the spawn.
+     * neither in the base nor on the spawn; never one whose room would lie under a site that digs.
      */
-    private static @Nullable ChunkPos pocket(ServerLevel level, Area base, BlockPos spawn) {
+    private static @Nullable ChunkPos pocket(ServerLevel level, Area base, List<Area> dug, Vec3i tap, BlockPos spawn) {
         int middleX = (base.minX() + base.maxX()) / 2;
         int middleZ = (base.minZ() + base.maxZ()) / 2;
         ChunkPos centre = new ChunkPos(new BlockPos(middleX, 0, middleZ));
@@ -556,7 +577,11 @@ public final class Showroom {
         }
         candidates.sort((one, two) -> Integer.compare(one.distanceSquared(centre), two.distanceSquared(centre)));
         for (ChunkPos chunk : candidates) {
-            BlockPos shaft = shaftColumn(ShowroomStations.tapOrigin(chunk, 0));
+            BlockPos origin = ShowroomStations.tapOrigin(chunk, 0);
+            BlockPos shaft = shaftColumn(origin);
+            if (dug.stream().anyMatch(tapRoom(origin, tap)::meets)) {
+                continue;
+            }
             if (Math.abs(shaft.getX() - spawn.getX()) <= 1 && Math.abs(shaft.getZ() - spawn.getZ()) <= 1) {
                 continue;
             }
@@ -565,6 +590,11 @@ public final class Showroom {
             }
         }
         return null;
+    }
+
+    /** The ground the tap's room lies under, its walls in. */
+    private static Area tapRoom(BlockPos tapOrigin, Vec3i claim) {
+        return Area.of(tapOrigin, claim).grown(2);
     }
 
     /** The ladder's column: on the walkway in front of the tap's room. */

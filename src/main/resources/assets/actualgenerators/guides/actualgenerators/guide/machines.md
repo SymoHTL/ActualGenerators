@@ -21,7 +21,7 @@ or push whatever the mode allows, whenever it likes.
 ## The Wrench
 
 Use the **Wrench** on a machine and it turns a quarter clockwise, its side settings going round with
-its front. Crouch and use it, and the machine comes down into your inventory with everything it
+its front. Sneak and use it, and the machine comes down into your inventory with everything it
 held: upgrades, the items in its slots, a batch it was working on. What finds no room falls where
 the machine stood, and the FE in its buffer is lost, as under a pickaxe. A controller whose
 multiblock stands, is being built or is half taken down is not turned, since the structure needs it
@@ -29,7 +29,7 @@ where it is; it can still be taken down.
 
 Any other mod's wrench does the same, and ours turns other mods' machines or takes them down
 where that mod lets any wrench do it. In somebody else's claim neither happens.
-On a hatch, crouched, it is a switch and not a change: whoever may open the hatch there may flip it.
+On a hatch, used while sneaking, it is a switch and not a change: whoever may open the hatch there may flip it.
 
 ## Auto-input and auto-output
 
@@ -37,8 +37,8 @@ Under the face cross sit two more switches per kind: **Auto-output** and **Auto-
 the machine's own initiative: with Auto-output on, it shoves its output into whatever sits on an
 output face; with Auto-input on, it takes from whatever sits on an input face.
 
-What a machine makes with Auto-output on goes straight into the neighbour and never through its own
-slot. Only what the neighbour has no room for lies in the slot or the tank, until there is room again.
+What a machine makes with Auto-output on goes straight into the neighbor and never through its own
+slot. Only what the neighbor has no room for lies in the slot or the tank, until there is room again.
 A multiblock does the same past its output hatches: first into whatever stands past the ones that push,
 then into the slots of any of them.
 
@@ -53,7 +53,7 @@ brought forward whenever a slot can no longer cover one more batch.
 
 ## Redstone
 
-The redstone button, a small square that is grey, red or green by its mode, cycles through the
+The redstone button, a small square that is gray, red or green by its mode, cycles through the
 redstone modes: Ignored, Needs a signal and Needs no signal.
 Left click next, right click previous. A machine that is not allowed to run keeps its
 buffer and does nothing.
@@ -70,7 +70,7 @@ clanks once when it forms. Of each kind the two nearest machines are played. The
 
 The **Config Card** copies a machine's whole configuration: face modes, auto switches, redstone
 mode, the Resonance Crusher's learned recipes, and the area and the setting of a
-[World Machine](world-machines.md). Crouch and use it on a machine to copy;
+[World Machine](world-machines.md). Sneak and use it on a machine to copy;
 use it on another to paste. The card is cheap on purpose, so copying is what you do rather than
 clicking six faces twice.
 

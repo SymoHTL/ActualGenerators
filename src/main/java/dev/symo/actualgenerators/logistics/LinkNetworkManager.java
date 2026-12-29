@@ -475,10 +475,10 @@ public class LinkNetworkManager extends SavedData {
      * Whether the player has as many networks with nothing on them as anybody may: a network is kept
      * until its owner deletes it, so without an end to them a client could fill the save.
      */
-    public boolean hasTooManyEmpty(Player owner) {
+    public boolean hasTooManyEmpty(UUID owner) {
         int empty = 0;
         for (Network network : networks.values()) {
-            if (owner.getUUID().equals(network.owner) && network.pads.isEmpty() && network.injectors.isEmpty()) {
+            if (owner.equals(network.owner) && network.pads.isEmpty() && network.injectors.isEmpty()) {
                 empty++;
             }
         }
@@ -891,10 +891,26 @@ public class LinkNetworkManager extends SavedData {
         return true;
     }
 
+    /**
+     * Whether this player can be given the network beside what is theirs: nobody is asked before they are handed one, and
+     * the bounds on empty networks and on labels hold for what one was given as for what one made.
+     */
+    public boolean canBeHanded(@Nullable UUID id, UUID heir) {
+        Network network = of(id);
+        if (network == null || hasTooManyEmpty(heir)) {
+            return false;
+        }
+        long labelled = network.labelled;
+        for (Network each : networks.values()) {
+            labelled += heir.equals(each.owner) ? each.labelled : 0;
+        }
+        return labelled <= MOST_LABELLED;
+    }
+
     /** Hands the network to one of the invited; the owner's call, and the old owner stays invited. */
     public boolean transfer(@Nullable UUID id, Player by, UUID newOwner) {
         Network network = of(id);
-        if (network == null || !owns(network, by) || !network.members.containsKey(newOwner)) {
+        if (network == null || !owns(network, by) || !network.members.containsKey(newOwner) || !canBeHanded(id, newOwner)) {
             return false;
         }
         String newName = network.members.remove(newOwner);

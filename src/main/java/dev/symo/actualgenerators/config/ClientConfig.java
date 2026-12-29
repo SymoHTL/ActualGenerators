@@ -35,11 +35,11 @@ public final class ClientConfig {
         BUILDER.push("overlay");
         OVERLAY_PADS = BUILDER.comment("Draw a box and the network name on every pad and injector in view.")
                 .define("pads", true);
-        OVERLAY_LINES = BUILDER.comment("Draw each network's centre and a line from it to every pad.")
+        OVERLAY_LINES = BUILDER.comment("Draw each network's center and a line from it to every pad.")
                 .define("lines", true);
-        OVERLAY_REACH = BUILDER.comment("Draw the reach sphere round each network's centre. The world always hides it.")
+        OVERLAY_REACH = BUILDER.comment("Draw the reach sphere round each network's center. The world always hides it.")
                 .define("reach", true);
-        OVERLAY_THROUGH_WALLS = BUILDER.comment("Draw pads, centres and lines through walls.")
+        OVERLAY_THROUGH_WALLS = BUILDER.comment("Draw pads, centers and lines through walls.")
                 .define("throughWalls", true);
         BUILDER.pop();
 

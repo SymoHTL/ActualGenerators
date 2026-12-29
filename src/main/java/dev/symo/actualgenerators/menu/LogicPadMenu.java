@@ -239,7 +239,10 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public static final MachineLayout.Box PLAYER_GLASS = new MachineLayout.Box("player glass", 5, 156, 168, 80);
     public static final MachineLayout.Box FILTER_GLASS = new MachineLayout.Box("filter glass", 176, 156, 115, 80);
 
-    /** The channels in one row, each with its number over a line of its colour. */
+    /**
+     * The channels in one row, each with its number. Where this pad does something the cell is filled with the channel's colour
+     * and says at its foot which way, by place and by colour: In, Out, Push. Elsewhere it is dark over a quiet line of its colour.
+     */
     private static final int CELL_WIDTH = 13;
     private static final int CELL_HEIGHT = 15;
     private static final MachineLayout.Box[] CELLS = new MachineLayout.Box[PadFace.CHANNELS];
@@ -255,24 +258,56 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         }
     }
 
+    /** The ways in the order their marks stand in, on a channel's cell and on a kind's tab. */
+    private static final List<PadAction> WAYS = List.of(PadAction.IN, PadAction.OUT, PadAction.PUSH);
+    private static final int MARK_HEIGHT = 2;
+
+    public static List<PadAction> ways() {
+        return WAYS;
+    }
+
+    /** Where a way's mark is in a channel's cell: at its foot, inside of the edge. */
+    public static MachineLayout.Box cellMark(int channel, PadAction action) {
+        return mark(CELLS[channel], 1, CELL_HEIGHT - 1 - MARK_HEIGHT, CELL_WIDTH - 2, action);
+    }
+
+    private static MachineLayout.Box mark(MachineLayout.Box in, int dx, int dy, int room, PadAction action) {
+        int width = (room - WAYS.size() + 1) / WAYS.size();
+        return PadWindowText.part(in, "mark " + action, dx + WAYS.indexOf(action) * (width + 1), dy, width, MARK_HEIGHT);
+    }
+
+    /** What a mark is drawn in: the way's colour where the pad has the card on, dark where it has not. */
+    public static int markColour(PadAction action, boolean on) {
+        return on ? wayColour(action) : WindowColours.UNLIT;
+    }
+
     /** Where one channel's cell is. */
     public static MachineLayout.Box channelCell(int channel) {
         return CELLS[channel];
     }
 
-    /** What a cell is filled with: the channel's colour taken well down into the dark, and nearly all the way while it carries nothing. */
-    public static int cellGround(int colour, boolean used) {
-        return WindowColours.towards(colour, WindowColours.WELL, used ? 0.62F : 0.88F);
+    /** What a cell is filled with: the channel's colour, as bright as its number still reads on it, where this pad works; dark where it does not. */
+    public static int cellGround(int colour, boolean worked) {
+        if (!worked) {
+            return WindowColours.WELL;
+        }
+        for (float down = 0.15F; down < 1; down += 0.05F) {
+            int ground = WindowColours.towards(colour, WindowColours.WELL, down);
+            if (WindowColours.contrast(ground, WindowColours.TEXT) >= WindowColours.WORDS) {
+                return ground;
+            }
+        }
+        return WindowColours.WELL;
     }
 
-    /** A channel's colour as a light, lifted where it is too dark to be one: the open cell's edge, the line under a number, the bar before the name. */
+    /** A channel's colour as a light, lifted where it is too dark to be one: the open cell's edge and the bar before the name. */
     public static int channelLight(int colour) {
         return WindowColours.readableOn(cellGround(colour, true), colour, WindowColours.PICTURES);
     }
 
-    /** The line under a cell's number: the channel's light, and quieter where this pad does nothing on it. */
-    public static int cellLineColour(int colour, boolean worked) {
-        return worked ? channelLight(colour) : WindowColours.towards(colour, WindowColours.WELL, 0.45F);
+    /** The line at the foot of a cell this pad does nothing on: which colour the channel has. */
+    public static int idleLine(int colour) {
+        return WindowColours.towards(colour, WindowColours.WELL, 0.45F);
     }
 
     /** The chosen channel's name after the last cell, a bar of its colour before it and a pencil at its end. */
@@ -404,11 +439,15 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     private static final List<TransferKind> FIVE_TABS = List.of(TransferKind.listed());
     private static final List<TransferKind> FOUR_TABS = FIVE_TABS.stream().filter(kind -> kind != TransferKind.CHEMICAL).toList();
 
-    /** One kind's tab: its key, the run of its picture and its word, and the line under them that is green while the channel carries the kind. */
-    public record Tab(MachineLayout.Box box, MachineLayout.Box text, MachineLayout.Box line) {
+    /** One kind's tab: its key, the run of its picture and its word, and under them the marks of what this pad does with the kind on the open channel. */
+    public record Tab(MachineLayout.Box box, MachineLayout.Box text) {
         private static Tab at(TransferKind kind, int x, int width) {
             MachineLayout.Box box = new MachineLayout.Box("tab " + kind.name().toLowerCase(Locale.ROOT), x, 45, width, 16);
-            return new Tab(box, PadWindowText.part(box, "word", 2, 5, width - 4, 8), PadWindowText.part(box, "line", 3, 13, width - 6, 1));
+            return new Tab(box, PadWindowText.part(box, "word", 2, 4, width - 4, 8));
+        }
+
+        public MachineLayout.Box mark(PadAction action) {
+            return LogicPadMenu.mark(box, 3, 12, box.width() - 6, action);
         }
 
         /** Each as wide as its word is in the language that needs the most, over the whole window in both sets. */
@@ -630,6 +669,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     private final @Nullable Afar afar;
     /** Server side, from afar: how often the pad's clients had been told of it when this one last was. */
     private int toldSyncs;
+    private final OnceATick tellsAfar = new OnceATick();
     /** Server side: what {@link #DATA_MOVED_BASE} tells, by action. */
     private final float[] moved = {Float.NaN, Float.NaN, Float.NaN};
 
@@ -812,7 +852,7 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         readMoved();
         super.broadcastChanges();
         handOn();
-        if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs()) {
+        if (afar != null && viewer instanceof ServerPlayer player && toldSyncs != padBlock.syncs() && tellsAfar.now(player)) {
             toldSyncs = padBlock.syncs();
             PacketDistributor.sendToPlayer(player, new AfarPadPayload(containerId, padBlock.tagOf(facing, player.registryAccess())));
         }
@@ -954,7 +994,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         PadFace face = face();
         if (face == null || !face.isLinked() || !mayUse(face, viewer)
                 || channel < 0 || channel >= PadFace.CHANNELS
-                || !(face.level() instanceof ServerLevel level)) {
+                || !(face.level() instanceof ServerLevel level)
+                || viewer instanceof ServerPlayer namer && !Costly.allows(namer)) {
             return;
         }
         UUID network = face.networkId();
@@ -1251,13 +1292,31 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
     public boolean channelCarries(int channel, TransferKind kind) {
         return (channelKinds(channel) & ChannelSettings.bit(kind)) != 0;
     }
-    /** Whether this pad does anything on a channel: the line under its number is as bright as its colour then. */
-    public boolean worksOn(int channel) {
+
+    /** Whether this pad has a card of a way on for a kind on a channel, or for any kind where that is null. */
+    public boolean worksOn(int channel, @Nullable TransferKind kind, PadAction action) {
         PadFace face = face();
         if (face == null) {
             return false;
         }
-        return face.cardsOn(channel) != 0;
+        for (TransferKind of : TransferKind.listed()) {
+            if ((kind == null || kind == of) && PadWindowText.isOn(face.link(channel, of), action)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether this pad does anything on a channel: its cell is filled then. */
+    public boolean worksOn(int channel) {
+        PadFace face = face();
+        return face != null && face.cardsOn(channel) != 0;
+    }
+
+    /** Whether it does anything with a kind on the open channel: the kind's tab has its marks then. */
+    public boolean worksWith(TransferKind kind) {
+        PadFace face = face();
+        return face != null && (face.cardsOn(activeChannel()) & ChannelSettings.bit(kind)) != 0;
     }
 
     /** Whether the pad's block has a redstone signal right now. */

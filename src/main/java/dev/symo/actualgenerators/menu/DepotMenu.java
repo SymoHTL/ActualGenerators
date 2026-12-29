@@ -97,6 +97,9 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
     // The client's list, by a kind's number.
     private final Map<Integer, Row> rows = new TreeMap<>();
     private @Nullable List<Cell> cells;
+    private List<Cell> foundIn = List.of();
+    private String foundFor = "";
+    private List<Cell> found = List.of();
 
     // What the server told this player.
     private record Told(int id, int forms, long count) {
@@ -255,18 +258,28 @@ public class DepotMenu extends StoreMenu<DepotBlockEntity> {
         return stack.getHoverName().getString().toLowerCase(Locale.ROOT);
     }
 
-    /** The cells a search leaves: what has the words in its name, or after an @ in its mod's. */
+    /** The cells a search leaves, asked several times a frame and looked for once: a Depot may hold thousands of kinds. */
     public List<Cell> cells(String search) {
+        List<Cell> all = cells();
         String wanted = search.strip().toLowerCase(Locale.ROOT);
         if (wanted.isEmpty()) {
-            return cells();
+            return all;
         }
+        if (all != foundIn || !wanted.equals(foundFor)) {
+            foundIn = all;
+            foundFor = wanted;
+            found = found(all, wanted);
+        }
+        return found;
+    }
+
+    /** What has the words in its name, or after an @ in its mod's. */
+    private static List<Cell> found(List<Cell> all, String wanted) {
         if (wanted.startsWith("@")) {
             String mod = wanted.substring(1);
-            return cells().stream()
-                    .filter(cell -> BuiltInRegistries.ITEM.getKey(cell.stack.getItem()).getNamespace().contains(mod)).toList();
+            return all.stream().filter(cell -> BuiltInRegistries.ITEM.getKey(cell.stack.getItem()).getNamespace().contains(mod)).toList();
         }
-        return cells().stream().filter(cell -> name(cell.stack).contains(wanted)).toList();
+        return all.stream().filter(cell -> name(cell.stack).contains(wanted)).toList();
     }
 
     // ------------------------------------------------------------------ the window

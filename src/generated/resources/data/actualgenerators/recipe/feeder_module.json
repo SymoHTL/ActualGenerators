@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "B": {
+      "item": "actualgenerators:circuit_board"
+    },
+    "G": {
+      "item": "minecraft:golden_carrot"
+    },
+    "P": {
+      "item": "actualgenerators:polymer"
+    }
+  },
+  "pattern": [
+    "PGP",
+    "PBP"
+  ],
+  "result": {
+    "count": 1,
+    "id": "actualgenerators:feeder_module"
+  }
+}

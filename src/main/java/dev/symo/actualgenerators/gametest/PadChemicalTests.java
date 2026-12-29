@@ -344,9 +344,9 @@ public final class PadChemicalTests {
                 MachineLayout.Box box = tab.box();
                 helper.assertTrue(box.x() >= end && box.x() + box.width() <= LogicPadMenu.WIDTH, kind + "'s tab lies in the window and beside the one before: " + box);
                 end = box.x() + box.width();
-                helper.assertTrue(PadWindowTests.inside(tab.text(), box) && PadWindowTests.inside(tab.line(), box)
-                                && tab.text().y() + tab.text().height() <= tab.line().y(),
-                        "on a tab " + box.width() + " wide the word stands clear of the line under it");
+                helper.assertTrue(PadWindowTests.inside(tab.text(), box) && LogicPadMenu.ways().stream().allMatch(way ->
+                                PadWindowTests.inside(tab.mark(way), box) && tab.text().y() + tab.text().height() <= tab.mark(way).y()),
+                        "on a tab " + box.width() + " wide the word stands clear of the marks under it");
             }
             helper.assertTrue(chemicals || LogicPadMenu.tab(TransferKind.CHEMICAL, false) == null, "no tab for what the game has not");
         }

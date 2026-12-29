@@ -27,7 +27,7 @@ was redesigned from scratch.
   world, carries risk, or feeds on gameplay itself.
 - **A full progression.** Early, mid, late and endgame, capped by the Tesla
   Array reactor. Each stage is gated by what the machine before it makes: steel
-  from the Crude Blast Furnace, tungsten and aluminium from the Electric Blast
+  from the Crude Blast Furnace, tungsten and aluminum from the Electric Blast
   Furnace, Polymer and Circuit Boards from the Chemical Reactor, Darmstadtium from
   the Particle Collider. The Tesla Array
   asks for a Nether Star and a bottle of Dragon's Breath besides.
@@ -57,7 +57,7 @@ Nine, every one of them built:
 | Tier | Generator | The twist |
 |---|---|---|
 | Early | Impact Dynamo | Catches falling blocks and keeps both halves of the impact: FE scaling with how far the block fell, and the block itself, banked instead of destroyed. Build stupidly tall gravel droppers. Back it up and it stops catching — the block lands on the lid where you can see the jam. |
-| Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only still water counts, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
+| Early | Hydrostatic Generator | Output scales with the water column standing above it — flood a shaft, let pressure pay. Only water sources count, so one bucket down a hole earns nothing; waterlogged blocks do, so the shaft can be built rather than dug. It burns no fuel, and so takes no speed or overclock upgrades: what you built is what it pays. (Physically impossible. Kept anyway.) |
 | Early | Photovore | Grazes on placed light sources: eats the nearest one and pays by how brightly it burned. What counts as food is a tag, so it will never touch a beacon, a portal or a lava lake — but it will absolutely eat your torches, and then come the mobs. |
 | Early | Corrosion Cell | A galvanic pile that drives copper up the weathering ladder and harvests the reaction. Copper in, the next oxidation stage out, FE the whole way — nothing is destroyed. Waxed copper is sealed and refused. |
 | Mid | Geothermal Fissure Tap | IRL-style geothermal: taps the finite heat pockets under its plate, one per chunk it lies in, rolled once from the seed, full only near the world floor and fading to nothing higher up. The pocket drains as it runs and regrows at a trickle; a chunk with no pocket makes nothing — relocate, and the **Thermal Probe** reads a chunk before you build. A flat multiblock: a plate of Geothermal Casing five to fifteen on a side, a 3×3 cap of Machine Casing on top, the tap in the middle of one side of the cap, and the plate is the bore — the rating grows with the square of the plate, 833 FE/t at 5×5 and 67,500 at 15×15, depth measured at the plate, so lay it on bedrock. Brings up Thermal Brine, a millibucket per hundred thousand FE, through Fluid Output Hatches; the Refinery and the Chemical Reactor make Corium of it, the heat the Annihilation Furnace runs on. |
@@ -74,7 +74,7 @@ Every machine in the mod ships with the same chassis:
   machine's own initiative on a separate switch, off until you ask for it: a face left
   open for a pipe to pull from is not the same thing as a machine shoving its results
   into whatever it was set down next to. Switched on, what is made goes straight into the
-  neighbour, and only what does not fit there into the machine's own slots.
+  neighbor, and only what does not fit there into the machine's own slots.
 - **Redstone modes** — ignored, needs a signal, needs no signal.
 - **Copy & paste** — the machine's sides and redstone mode, on a crusher
   what it has calibrated and on a world machine its area, copy to a Config Card and paste onto any other machine.
@@ -95,7 +95,7 @@ Every machine in the mod ships with the same chassis:
   linearly with the tier the way it does with batching, never the way it does
   with speed upgrades. Processing machines only; a generator has no fuel to
   trade for it, and on a machine that works in the world a tier buys a larger
-  area and no speed. A higher tier, used on the block while crouching, swaps in and hands the
+  area and no speed. A higher tier, used on the block while sneaking, swaps in and hands the
   old one back. Each rung up to netherite is four of its material round the rung
   below, plus a gate item from gold up; ultimate is a netherite tier, a Nether
   Star and a Darmstadtium Ingot.
@@ -184,7 +184,7 @@ tick.
   press the eye and a hologram of the structure stands round the controller, a ghost of every
   block still to place drawn as itself, orange where a floor wants a fluid, red through walls
   where something is in the way. Hold a hatch and every spot it may go is framed green, and a
-  hatch used on a casing while crouching takes its place; one the standing structure has no use
+  hatch used on a casing while sneaking takes its place; one the standing structure has no use
   for, there or at all, is refused and says so. The sizes stick with the controller. The guide shows
   every structure as a scene generated from the same conventions.
 - **Hatches come in grades.** Iron, gold, diamond, netherite and ultimate item, energy and
@@ -197,15 +197,15 @@ tick.
 - **A hatch is a machine and is set up like one.** Click it and its own window opens: its slots
   or its tank, the structure's buffer on an energy hatch, and the same side panel every
   machine has: the hatch's six faces relative to how you placed it, the ones looking into the
-  structure greyed out, and the IN toggle (on an input hatch) or the OUT toggle (on an output
+  structure grayed out, and the IN toggle (on an input hatch) or the OUT toggle (on an output
   one) for whether the hatch moves things itself on the structure's transfer pass; no
   redstone mode, the toggle is the switch. An item or a fluid hatch has a slot for a **Filter**
-  as well: what may come in, or which product leaves here. The **Wrench**, crouched and used on the hatch, flips that toggle
+  as well: what may come in, or which product leaves here. The **Wrench**, used on the hatch while sneaking, flips that toggle
   without opening anything. Every open face wears a marker. No pipes needed; the tab
   with the controller's picture beside the window opens the controller's window.
 - **A formed structure looks like one machine.** Casings, hatches and the controller join into one
   surface, rimmed only where the structure ends; the tap's plate becomes rings of fins round its
-  centre, every second block from the outside in.
+  center, every second block from the outside in.
 - **Tanks take a click.** A block with a tank draws it in its window; a bucket or any fluid
   container on the cursor, clicked on the tank, fills from it or empties into it, and a bucket
   on the block does the same before the window opens. The tap's brine and the array's water
@@ -243,7 +243,7 @@ tick.
   courses of Refractory Bricks and Heating Coils in turn between them. Its heat
   is its worst coil (copper 2, constantan 3); a recipe runs at or under the
   heat and faster the hotter the furnace, while an item costs the same FE on
-  either coil. It makes steel, silicon, constantan, and the aluminium and
+  either coil. It makes steel, silicon, constantan, and the aluminum and
   tungsten ingots nothing else of ours smelts. The first box that takes the
   four upgrades, in its window's upgrade panel once it stands.
 - **Refinery** and **Chemical Reactor** — **Built.** The fluid plants, on FE, one
@@ -272,7 +272,7 @@ tick.
   whose size is the speed of its particle: 0.667, 0.875 or 0.933 of the speed of light. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
   Shards and Nether Stars. The beam climbs over a minute of full power and falls
-  five times as fast when the power dips. You see it: two lights race round the tube until they are
+  five times as fast when the power dips. You see it: a light races round the tube until it is
   one ring, and every collision sends out two rings of light, one level and one upright. Recipes of all three are datapack types
   (`actualgenerators:growing`, `drilling`, `colliding`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a
@@ -296,7 +296,8 @@ tick.
   player who placed them, so a claim keeps them out as it keeps the player out.
   - The **Block Shifter** breaks, places or swaps blocks. The first of a kind takes four
     times as long, after that it knows the kind and keeps it when it is taken down. An
-    enchanted book with Silk Touch or Fortune works in it for 1,024 blocks.
+    enchanted book with Silk Touch or Fortune works in it for 1,024 blocks, and a hopper,
+    a pipe or a pad can bring the next one.
   - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
     three in a row of water, or more than 10,000 sources of anything) and leaves it as it is,
     Drain takes the pool away and sets a block of yours in its place if you give it some.
@@ -345,15 +346,16 @@ tick.
   in a lump. Energy upgrades only, since a lossless transfer has no speed to buy,
   only throughput. A button flips it between filling crystals and emptying them,
   and partly-charged ones are welcome either way, which is how a mixed pile gets
-  normalised back into something that stacks.
-- **Tools and the Arc Suit** — **Built.** Three tools and a suit of armour with a slot for a Flux Crystal, which
+  normalized back into something that stacks.
+- **Tools and the Arc Suit** — **Built.** Three tools and a suit of armor with a slot for a Flux Crystal, which
   is their battery and their grade: swap in a better one and the same tool digs, shoots or protects better. The
   **Tuning Drill** digs one block, 3x3 or a whole vein and gets faster at what it digs; the **Arc Cutter** fells a
   whole tree and leaves a house beside it standing that keeps clear of its leaves; the **Arc Caster** throws an arc that jumps from
-  monster to monster; the **Arc Suit** takes a share of any damage and five modules (Sight, Breather, Flight, Servo, Damper), and each piece
-  is worn in one of three looks, picked in its window. There are nine modules for the tools (Booster, Magnet, Wide Field,
-  Induction, Seeder, Live Edge, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
-  crystal; Induction smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
+  monster to monster; the **Arc Suit** takes a share of any damage and thirteen modules (Night Vision, Water Breathing, Saturation and Purification in
+  the helmet, Flight, Absorption and Reach in the chestplate, Swiftness, Fins and Fire Resistance in the leggings, Feather Falling, Jump Boost
+  and Silencer in the boots), and each piece is worn in one of three looks, picked in its window. There are eight modules for the tools (Haste, Magnet,
+  Area, Smelting, Replanting, Focus, Stun, Uplink), and a tool has a slot for one more with each step of its
+  crystal; Smelting smelts what the drill brings up, not a tree, and an Uplink charges the tool in your hand out of
   your networks' Energy Injectors. Each module says what it fits, and with Shift held a tool shows what it takes. Nothing
   wears out.
 - **Flux Coupler** (portable charging) — **Built.** A carried item with a window of
@@ -374,14 +376,14 @@ fluids, energy and a redstone level — and, with Mekanism installed, its chemic
 
 A pad is a *face*, not a block: one pad block holds up to six of them, so a
 single block in the gap between two machines serves both. A network is sixteen
-colour-coded **channels**, XNet's way widened: each channel carries any set of
+color-coded **channels**, XNet's way widened: each channel carries any set of
 items, fluids, energy and redstone for everyone on the network, and each pad says
 per channel *and per kind* whether it sends, receives, or stays out. The pad's
 window is three levels: pick one of the sixteen channels, pick a kind on its
 tabs, and the open tab is that one link: a card each for In, Out and Push, with what
 really goes through it a tick in its head, or why nothing does. Nothing is set up for
-you: a pad does nothing until you press In or Out on a kind, and a
-green line on each tab says whether any pad of the network has that kind on for the channel. A pad can be set up completely before it is on any
+you: a pad does nothing until you press In or Out on a kind. A channel this pad does something on
+is filled with its color, and three marks under the channel and under each kind's tab say what: In, Out, Push. A pad can be set up completely before it is on any
 network. Per link,
 four quiet numbers: priority (steps both ways, goes negative), keep-N (In
 stops filling at its N, Out leaves its own N behind), amount (what one send
@@ -408,7 +410,7 @@ a name, `*_ingot` or `raw*|*ore`. Every entry can have its own Keep, Amount and
 slots of the block (`1-9, 12`), and ask for a mod, a name, an enchantment or a
 durability on top, so one pad can hold 64 coal and 16 redstone in the same machine.
 Allow entries are a whitelist once there are any,
-Block entries always win. Crouch and use a filter on a chest, a tank or a machine to
+Block entries always win. Sneak and use a filter on a chest, a tank or a machine to
 put every item, fluid and chemical in it on the list. Craft a set filter with a blank one to copy it, alone
 to clear it.
 
@@ -419,7 +421,7 @@ through against a number you set) and every receiving pad on the channel
 powers the block it is on, the way a lever would, at the highest level any
 sender read. A lever beside one pad reaches a lamp beside another the same
 tick; a button's pulse is not missed. The held tool also draws each network's
-reach as a globe round its centre, hidden by walls; crouch and use the tool to
+reach as a globe round its center, hidden by walls; sneak and use the tool to
 choose what it draws.
 
 **Mekanism's chemicals** are one more kind, there only while Mekanism is
@@ -432,7 +434,7 @@ a chemical in it.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
-the pad has Push on, filtered, prioritised and spread like a send, and whatever
+the pad has Push on, filtered, prioritized and spread like a send, and whatever
 nobody takes comes back in the same call. The pad holds nothing in between,
 and what is pushed costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.
@@ -459,7 +461,7 @@ and, with Applied Mekanistics, chemicals straight into the system behind it, by
 the system's own priorities, and Keep counts all the system holds. Out takes only
 what the Interface has in stock.
 
-A network has a name, a colour and a centre. Clicking an unlinked pad with the
+A network has a name, a color and a center. Clicking an unlinked pad with the
 Linking Tool offers the networks that exist, or a name box for a new one; the
 tool remembers the last network it put a pad on, lists it first, framed, and
 Enter puts the pad on it. A linked pad opens its own window, whose network line
@@ -481,11 +483,11 @@ network by its name or its owner's once there are more than eight. The owner can
 the network to an invited player, and a player taken off takes their pads with
 them. Operators own every network. Breaking is never refused: that is a claim
 mod's job. The picker paints the
-network any dye colour. Reach is measured from the centre
+network any dye color. Reach is measured from the center
 of all the network's pads, so a network grows from the middle out rather than
 from whichever pad happened to be placed first. Holding the tool draws every pad
-and injector in view through walls, in the network's colour, with its name, the
-network's centre and a line from the centre to each pad, and a pad's label under
+and injector in view through walls, in the network's color, with its name, the
+network's center and a line from the center to each pad, and a pad's label under
 the name. Clicking a pad or injector in the overview flashes the block red
 through walls for seven and a half seconds.
 
@@ -499,11 +501,11 @@ into such a pad becomes the label's. A tier upgrade put into one of them goes in
 inventory, and one taken out comes out of all of them and back to you; a pad there was none for keeps the tier
 it has and is counted the same way. Taking a label the network knows asks which way round: take its settings,
 or push this pad's onto it. The red cross beside a label in the list, clicked twice, deletes it: it comes off every pad,
-and they keep what they have. The **Config Card** copies a whole pad with a crouch
+and they keep what they have. The **Config Card** copies a whole pad while you sneak
 and, used on another, asks whether it means this pad or this pad and every
-touching pad on the same face, neighbour to neighbour and never diagonally; held
-in the off hand it sets up every pad placed with the other; used at nothing it
-forgets the machines it was used on, and used at nothing again it is blank. Settings copied off a network you may not use go on nowhere. Used on
+adjacent pad on the same face, neighbor to neighbor and never diagonally; held
+in the off hand it sets up every pad placed with the other; used in the air it
+forgets the machines it was used on, and used in the air again it is cleared. Settings copied off a network you may not use go on nowhere. Used on
 the first and the last of many machines, a card that holds a pad opens a window
 that puts that pad on every one of them, on the sides you light: whole pads with
 their filters and upgrades, paid out of your inventory and your ME or Refined
@@ -523,14 +525,14 @@ whose injectors are flat sends none of those, and still carries power.
 An injector's window has what comes in and goes out a tick and draws both over the
 last two minutes; point at its network to see what the pads cost it.
 
-Reach is the **network's**, measured from its centre (the middle of its pads)
+Reach is the **network's**, measured from its center (the middle of its pads)
 and fitted in its Energy Injector: 16 blocks bare, every **Link Range Upgrade**
 doubles it, and a full slot of 21 is the whole dimension. The **Unbound Link
 Card** is every dimension at any distance, and a network takes exactly one.
-Both go into the injector's window, or in when crouched and used on the injector;
+Both go into the injector's window, or in when used on the injector while sneaking;
 with several injectors on a network the best one counts. A tier upgrade in the
 pad's slot raises what one send carries and lowers how few ticks it waits
-between sends; it goes in by hand or crouched and used on the pad, and into every
+between sends; it goes in by hand or used on the pad while sneaking, and into every
 other pad with the same label.
 
 Three rules decide how it is built, and all three are about not costing
@@ -540,7 +542,7 @@ anything when nothing is happening:
   ticked; the network runs the passes, and a network with no sending pad
   never runs at all. A sender that moved nothing looks again forty ticks
   later, or as soon as an event wakes its network — placing, breaking,
-  configuring or powering a pad, or a neighbour changing — and holds up no
+  configuring or powering a pad, or a neighbor changing — and holds up no
   other sender while it waits.
 - **There is no interval, only the senders' clocks.** Every sending pad has an
   amount per send and a delay between sends; a pass runs the senders whose
@@ -590,10 +592,10 @@ to put it on a network (or, once it is on one, to open its window), hold it to
 see every network in view. It does nothing else — the wrench and pickup modes it
 once had were not worth the mode switch.
 Machine and pad config copy/paste lives on a separate cheap early-game **config
-card**: crouch to copy, use to paste, use at nothing to blank it (a card with machines marked forgets those first). The **Wrench**
-used on a machine turns it; used crouched it takes the machine down into your inventory with
+card**: sneak to copy, use to paste, use in the air to clear it (a card with machines marked forgets those first). The **Wrench**
+used on a machine turns it; used while sneaking it takes the machine down into your inventory with
 everything it held but the FE in its buffer, which is lost as under a pickaxe. A controller whose
-multiblock stands, is being built or is half taken down is not turned. Crouched and used on a
+multiblock stands, is being built or is half taken down is not turned. Used while sneaking on a
 hatch it flips the IN or OUT toggle. Any other mod's wrench does the same to ours, and ours turns
 another mod's machine or takes it down where that mod lets any wrench do it. The **Hammer** makes the first dusts by hand; the **Thermal Probe** reads a chunk's heat pocket and the ores a
 Drilling Rig would bring up there.
@@ -630,7 +632,7 @@ if a tier of machine costs under two and a half times the one below.
 ### Materials
 
 A lean, need-driven set, each added only once a recipe actually calls for it:
-lead, nickel, silver, wolframite (tungsten), bauxite (aluminium) and Rock Salt
+lead, nickel, silver, wolframite (tungsten), bauxite (aluminum) and Rock Salt
 are in the ground; steel, constantan and silicon come out of the furnaces,
 Polymer, Lithium Carbonate and Circuit Boards out of the plants, Scintillator
 Crystals out of the Growth Chamber and Darmstadtium out of the Particle Collider. All of it is

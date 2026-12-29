@@ -62,7 +62,7 @@ click picks it. An item in the slot offers its own mod.
 
 ## A name entry
 
-**Everything with a word in its name.** It looks in the name and in the id, and capitals make no difference:
+**Everything with this word in its name.** It looks in the name and in the id, and capitals make no difference:
 
 - `iron`: everything with iron in its name.
 - `*_ingot`: what ends in `_ingot`. A star stands for anything, and then the whole name has to fit.
@@ -83,11 +83,11 @@ alone has no Keep, no Amount and no slots.
   counts the whole block. So one pad can hold 64 coal, 16 redstone and one blaze rod in a machine, each
   with an entry of its own.
 - **Amount**: the most of it one send carries. For Out only, and never more than the pad's tier carries.
-- **Slots**: `1-9, 12`. The entry counts for these slots of the block only, whether the pad takes out of it or
+- **Slots**: `1-9, 12`. The entry applies only to these slots of the block, whether the pad takes out of it or
   puts in. The first slot is 1. A **Block** entry with slots keeps the thing out of those slots and lets it into the rest.
 - **Mod** and **Name**: a tag, a mod or a name can ask for these as well, and every condition has to hold: the
   tag `c:ingots` with the mod Mekanism is Mekanism's ingots alone.
-- **Enchanted**: any, only enchanted, or only not enchanted.
+- **Enchanted**: any, only enchanted, or only unenchanted.
 - **Durability**: from and to, in percent of what is left. A tool below 10 percent can go to a repair chest.
 
 When several entries fit one thing, the first one that has a Keep gives the Keep, the first one that has an
@@ -127,11 +127,11 @@ the pad. See [Redstone over the network](redstone.md).
 
 ## Listing what is in a chest
 
-Crouch and use a filter on a chest, a barrel, a tank or a machine: every item, fluid and chemical in
+Sneak and use a filter on a chest, a barrel, a tank or a machine: every item, fluid and chemical in
 it goes on the list as an entry, after what is there already. Anything already on the list goes on
 once, and the list stops at 270.
 
-Crouch and use it on a pad and the pad's filter goes on the end of it: the one on the channel and
+Sneak and use it on a pad and the pad's filter goes on the end of it: the one on the channel and
 tab the pad's window last showed, else its first. A blank filter becomes a copy; a set one keeps
 its list. Holding a stack of filters, one comes off it with the list and the rest stay as they were.
 

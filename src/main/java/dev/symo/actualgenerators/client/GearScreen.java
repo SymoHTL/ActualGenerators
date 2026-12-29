@@ -2,7 +2,6 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcSuitItem;
-import dev.symo.actualgenerators.item.gear.Gait;
 import dev.symo.actualgenerators.item.gear.Gear;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
@@ -33,15 +32,15 @@ import java.util.List;
 
 /** The window of a tool or a piece of the Arc Suit: everything in it stands where {@link GearMenu} says. */
 public class GearScreen extends WindowScreen<GearMenu> {
-    /** The Servo's slider whose knob is held, and the step it is held at; none and -1 while nobody holds one. */
-    private @Nullable Gait holds;
+    /** The slider whose knob is held, and the step it is held at; none and -1 while nobody holds one. */
+    private GearMenu.@Nullable Slider holds;
     private int held = -1;
     private final Glide charge = Glide.ofLevel();
 
     public GearScreen(GearMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = MachineLayout.WIDTH;
-        this.imageHeight = MachineLayout.HEIGHT;
+        this.imageHeight = menu.height();
     }
 
     @Override
@@ -81,7 +80,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
         if (hasPanel()) {
             Chrome.upgradePanel(graphics, leftPos, topPos, GearMenu.panel(), GearModules.TOOL_SLOTS);
         }
-        Chrome.glass(graphics, leftPos, topPos, MachineLayout.CONTENT, Accents.GEAR);
+        Chrome.glass(graphics, leftPos, topPos, MachineLayout.content(imageHeight), Accents.GEAR);
         Chrome.glass(graphics, leftPos, topPos, MachineLayout.playerGlass(imageHeight), WindowColours.EDGE);
         for (Slot slot : menu.slots) {
             if (slot.isActive()) {
@@ -112,12 +111,14 @@ public class GearScreen extends WindowScreen<GearMenu> {
                         GearMenu.icon(module), mouseX, mouseY);
             }
         }
-        if (GearMenu.hasServo(stack)) {
-            for (Gait gait : Gait.values()) {
-                Chrome.slider(graphics, leftPos, topPos, GearMenu.servoSlider(gait), servoStep(stack, gait) / (double) GearMenu.SERVO_STEPS,
-                        GearModules.isOn(stack, GearModule.SERVO) ? Accents.GEAR : WindowColours.OFF,
-                        holds == gait || holds == null && over(mouseX, mouseY, GearMenu.servoSlider(gait)));
+        for (GearMenu.Slider slider : GearMenu.Slider.values()) {
+            if (slider.isThere(stack)) {
+                Chrome.slider(graphics, leftPos, topPos, slider.box(), stepOf(stack, slider) / (double) slider.steps(),
+                        GearModules.isOn(stack, slider.module()) ? Accents.GEAR : WindowColours.OFF,
+                        holds == slider || holds == null && over(mouseX, mouseY, slider.box()));
             }
+        }
+        if (GearMenu.hasServo(stack)) {
             Chrome.iconButton(graphics, leftPos, topPos, GearMenu.stepButton(), GearModules.stepsUp(stack) ? WindowColours.ON : WindowColours.OFF,
                     GearMenu.stepIcon(), mouseX, mouseY);
             Chrome.iconButton(graphics, leftPos, topPos, GearMenu.viewButton(), GearModules.widensTheView(stack) ? WindowColours.ON : WindowColours.OFF,
@@ -205,9 +206,9 @@ public class GearScreen extends WindowScreen<GearMenu> {
                         "gui.actualgenerators.coupler.toggle");
             }
         }
-        Gait slider = sliderAt(stack, mouseX, mouseY);
+        GearMenu.Slider slider = sliderAt(stack, mouseX, mouseY);
         if (slider != null) {
-            return grey(GearMenu.servoTip(stack, slider));
+            return grey(slider.tip(stack));
         }
         if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.stepButton())) {
             return grey(GearMenu.stepTip(stack));
@@ -263,31 +264,31 @@ public class GearScreen extends WindowScreen<GearMenu> {
 
     // ---- what the mouse does
 
-    /** Where a knob stands: under the pointer that holds it, else where the leggings say. */
-    private int servoStep(ItemStack stack, Gait gait) {
-        return holds == gait ? held : ArcSuitItem.servoLevel(stack, gait) * GearMenu.SERVO_STEPS / 100;
+    /** Where a knob stands: under the pointer that holds it, else where the piece says. */
+    private int stepOf(ItemStack stack, GearMenu.Slider slider) {
+        return holds == slider ? held : slider.step(stack);
     }
 
-    private void setServo(Gait gait, int step) {
-        int to = Math.clamp(step, 0, GearMenu.SERVO_STEPS);
-        if (minecraft != null && to != servoStep(menu.gear(), gait)) {
-            Chrome.press(minecraft, menu.containerId, GearMenu.servoButton(gait, to));
+    private void set(GearMenu.Slider slider, int step) {
+        int to = Math.clamp(step, 0, slider.steps());
+        if (minecraft != null && to != stepOf(menu.gear(), slider)) {
+            Chrome.press(minecraft, menu.containerId, slider.button(to));
         }
     }
 
     /** The knob goes where the pointer is, and is held. */
-    private void hold(Gait gait, double mouseX) {
-        int step = MachineLayout.sliderStep(GearMenu.servoSlider(gait), mouseX - leftPos, GearMenu.SERVO_STEPS);
-        setServo(gait, step);
-        holds = gait;
+    private void hold(GearMenu.Slider slider, double mouseX) {
+        int step = MachineLayout.sliderStep(slider.box(), mouseX - leftPos, slider.steps());
+        set(slider, step);
+        holds = slider;
         held = step;
     }
 
-    /** The Servo's slider under the pointer, or null. */
-    private @Nullable Gait sliderAt(ItemStack stack, double mouseX, double mouseY) {
-        for (Gait gait : Gait.values()) {
-            if (GearMenu.hasServo(stack) && over(mouseX, mouseY, GearMenu.servoSlider(gait))) {
-                return gait;
+    /** The slider under the pointer, or null. */
+    private GearMenu.@Nullable Slider sliderAt(ItemStack stack, double mouseX, double mouseY) {
+        for (GearMenu.Slider slider : GearMenu.Slider.values()) {
+            if (slider.isThere(stack) && over(mouseX, mouseY, slider.box())) {
+                return slider;
             }
         }
         return null;
@@ -306,7 +307,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
                 Chrome.press(minecraft, menu.containerId, pressed);
                 return true;
             }
-            Gait slider = sliderAt(stack, mouseX, mouseY);
+            GearMenu.Slider slider = sliderAt(stack, mouseX, mouseY);
             if (slider != null) {
                 hold(slider, mouseX);
                 return true;
@@ -366,9 +367,9 @@ public class GearScreen extends WindowScreen<GearMenu> {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         ItemStack stack = menu.gear();
-        Gait slider = sliderAt(stack, mouseX, mouseY);
+        GearMenu.Slider slider = sliderAt(stack, mouseX, mouseY);
         if (scrollY != 0 && holds == null && slider != null) {
-            setServo(slider, servoStep(stack, slider) + (scrollY > 0 ? 1 : -1));
+            set(slider, stepOf(stack, slider) + (scrollY > 0 ? 1 : -1));
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);

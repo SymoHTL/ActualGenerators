@@ -42,7 +42,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
-import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.level.BlockDropsEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -236,16 +235,9 @@ public final class GearModuleTests {
             mob.setHealth(1);
             row.add(mob);
         }
-        ServerPlayer fighter = holding(helper, cutter(NICKEL, GearModule.LIVE_EDGE, GearModule.MAGNET));
-        stand(helper, fighter, new Vec3(6.5, 2, 10.5), new BlockPos(8, 2, 10));
-        // Until its arm is ready for a full blow.
-        for (int tick = 0; tick < 40; tick++) {
-            fighter.doTick();
-        }
-        long before = charge(fighter);
-        fighter.attack(row.getFirst());
-        helper.assertTrue(row.stream().noneMatch(Mob::isAlive), "the rig: a blow and its jumps kill three");
-        helper.assertValueEqual(before - charge(fighter), aBlock(NICKEL) + 2 * share(NICKEL, 200) + share(NICKEL, 50), "FE for a blow, two jumps and one pull");
+        ServerPlayer fighter = shoot(helper, caster(SILVER, GearModule.MAGNET), new Vec3(2.5, 2, 10.5), row.getFirst());
+        helper.assertTrue(row.stream().noneMatch(Mob::isAlive), "the rig: a shot and its jumps kill three");
+        helper.assertValueEqual(share(SILVER, 1_000_000) - charge(fighter), share(SILVER, 1_000) + share(SILVER, 50), "FE for a shot that killed three, and one pull");
         experience(helper).forEach(orb -> orb.discard());
         sweep(helper);
         helper.succeed();
@@ -546,46 +538,24 @@ public final class GearModuleTests {
         helper.succeed();
     }
 
-    /** A blow goes on to two more monsters at half of it, and to nobody else; one that a claim keeps costs nothing. */
+    /** Live Edge does not fit the Arc Cutter: one from before is given back, and a blow with that cutter hits one. */
     @GameTest(template = RING, timeoutTicks = 100)
-    public static void theLiveEdgeGoesOnToMonstersNearby(GameTestHelper helper) {
-        for (boolean claimed : new boolean[] {false, true}) {
-            List<Mob> row = new ArrayList<>();
-            for (int place = 0; place < 4; place++) {
-                row.add(target(helper, EntityType.ZOMBIE, new BlockPos(8 + 3 * place, 2, 10)));
-            }
-            Mob cow = target(helper, EntityType.COW, new BlockPos(9, 2, 12));
-            Consumer<AttackEntityEvent> claim = event -> {
-                if (claimed && event.getTarget() == row.get(1)) {
-                    event.setCanceled(true);
-                }
-            };
-            ServerPlayer player = holding(helper, cutter(NICKEL, GearModule.LIVE_EDGE));
-            stand(helper, player, new Vec3(6.5, 2, 10.5), new BlockPos(8, 2, 10));
-            // Until its arm is ready for a full blow.
-            for (int tick = 0; tick < 40; tick++) {
-                player.doTick();
-            }
-            long before = charge(player);
-            NeoForge.EVENT_BUS.addListener(AttackEntityEvent.class, claim);
-            try {
-                player.attack(row.getFirst());
-            } finally {
-                NeoForge.EVENT_BUS.unregister(claim);
-            }
-            double blow = lost(row.getFirst());
-            helper.assertTrue(blow > 5, "the rig: a full blow took " + blow);
-            List<Double> want = List.of(blow, claimed ? 0 : blow / 2, blow / 2, 0.0);
-            List<Double> got = row.stream().map(GearTests::lost).toList();
-            for (int place = 0; place < 4; place++) {
-                helper.assertTrue(Math.abs(got.get(place) - want.get(place)) < 0.02, "health a blow with a Live Edge took of four monsters in a row"
-                        + (claimed ? ", the second a claim's" : "") + ": " + got + " and not " + want);
-            }
-            helper.assertValueEqual(lost(cow), 0.0, "health of a cow beside them");
-            helper.assertValueEqual(before - charge(player), aBlock(NICKEL) + (claimed ? 1 : 2) * share(NICKEL, 200), "FE for the blow and its jumps");
-            row.forEach(Mob::discard);
-            cow.discard();
+    public static void aCutterWithALiveEdgeFromBeforeHitsOne(GameTestHelper helper) {
+        List<Mob> row = List.of(target(helper, EntityType.ZOMBIE, new BlockPos(8, 2, 10)), target(helper, EntityType.ZOMBIE, new BlockPos(11, 2, 10)));
+        ItemStack cutter = cutter(NICKEL);
+        GearPower.slots(cutter).setStackInSlot(1, module(GearModule.LIVE_EDGE));
+        ServerPlayer player = holding(helper, cutter);
+        stand(helper, player, new Vec3(6.5, 2, 10.5), new BlockPos(8, 2, 10));
+        // Until its arm is ready for a full blow.
+        for (int tick = 0; tick < 40; tick++) {
+            player.doTick();
         }
+        helper.assertValueEqual(player.getInventory().countItem(ModItems.gearModule(GearModule.LIVE_EDGE).get()), 1, "Live Edge Modules that came back");
+        long before = charge(player);
+        player.attack(row.getFirst());
+        helper.assertTrue(lost(row.getFirst()) > 5, "the rig: a full blow took " + lost(row.getFirst()));
+        helper.assertValueEqual(lost(row.getLast()), 0.0, "health of the monster beside the one that was hit");
+        helper.assertValueEqual(before - charge(player), aBlock(NICKEL), "FE for the blow");
         helper.succeed();
     }
 

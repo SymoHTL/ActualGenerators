@@ -18,7 +18,7 @@ machine actually counts, so a stack of sixty-four dropped in never has sixty doi
 
 The panel opens from the Upgrades tab at the top of the window's right edge; each row says how
 many are fitted, what they buy and what they cost. Drop an upgrade into its slot, shift-click it
-in the window (the panel may stay shut), or crouch and use it on the machine.
+in the window (the panel may stay shut), or sneak and use it on the machine.
 
 An upgrade or a tier says on itself what it fits; with Shift held it shows all of them.
 

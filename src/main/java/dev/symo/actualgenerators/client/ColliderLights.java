@@ -30,14 +30,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The light of every Particle Collider in sight that runs: two bunches that race round the tube, the magnets they pass, and what is seen of a
+ * The light of every Particle Collider in sight that runs: one light that races round the tube, the magnets it passes, and what is seen of a
  * collision, with the camera's shake. What it looks like is {@link RingLight}'s and {@link CollisionLight}'s, how it moves
  * {@link BeamShow}'s; this knows the rings and draws them, all in the one batch of {@link WorldLight}.
  *
  * <p>No block entity's own renderer, which would be gone with the controller behind one's back while half the ring is still in sight.
  *
- * <p>Cost: a map lookup a tick and a frame for each ring that runs, nothing while none does. A frame of a ring in sight writes 500 to
- * 1,400 quads, and up to 1,800 right after a collision ({@code knowledge/drawn-in-the-world.md}).
+ * <p>Cost: a map lookup a tick and a frame for each ring that runs, nothing while none does. A frame of a ring in sight writes 100 to
+ * 1,300 quads, and up to 1,600 right after a collision ({@code knowledge/drawn-in-the-world.md}).
  */
 @EventBusSubscriber(modid = ActualGenerators.MODID, value = Dist.CLIENT)
 public final class ColliderLights {

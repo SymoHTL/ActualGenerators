@@ -184,18 +184,6 @@ public final class GearStats {
         return ServerConfig.valueOr(ServerConfig.GEAR_WIDE_FIELD_COSTS, 50);
     }
 
-    public static int liveEdgeJumps() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_JUMPS, 2);
-    }
-
-    static int liveEdgeBlocks() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_BLOCKS, 4);
-    }
-
-    static float liveEdgeKeeps() {
-        return ServerConfig.valueOr(ServerConfig.GEAR_LIVE_EDGE_KEEPS, 500) / 1000.0F;
-    }
-
     static double focusDamage() {
         return ServerConfig.valueOr(ServerConfig.GEAR_FOCUS_DAMAGE, 2000) / 1000.0;
     }
@@ -254,5 +242,29 @@ public final class GearStats {
     /** Blocks on top of the player's own 0.6: at 0.5 a whole block is a step, and what lies on it. */
     static double servoStep() {
         return ServerConfig.valueOr(ServerConfig.GEAR_SERVO_STEP, 500) / 1000.0;
+    }
+
+    /** The most half hearts the Shield holds. */
+    public static int shieldPoints() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_SHIELD_POINTS, 8);
+    }
+
+    /** How long nothing may hurt its wearer before it builds up again. */
+    public static int shieldTicks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_SHIELD_TICKS, 100);
+    }
+
+    public static int longReachBlocks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_LONG_REACH_BLOCKS, 3);
+    }
+
+    /** How much faster one swims with Fins: 1 is twice as fast. */
+    static double finsSpeed() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_FINS_SPEED, 1000) / 1000.0;
+    }
+
+    /** The highest its slider goes, in blocks one can jump on to. */
+    public static int springBlocks() {
+        return ServerConfig.valueOr(ServerConfig.GEAR_SPRING_BLOCKS, 4);
     }
 }

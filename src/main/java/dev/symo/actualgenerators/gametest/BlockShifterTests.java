@@ -39,6 +39,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.ArrayList;
@@ -310,6 +311,49 @@ public final class BlockShifterTests {
                 .thenExecute(() -> helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.COBBLESTONE), 1,
                         "the cobblestone a stone gives without the book"))
                 .thenSucceed();
+    }
+
+    /**
+     * A hopper on it keeps it in books, so it runs on when one is used up. Only a book it breaks with goes in, one at a
+     * time, and none while it places, when the window does not show the slot. Mutations: {@code autoInputHandler} is the
+     * three slots alone, the feed does not ask for the mode.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aHopperKeepsItInBooks(GameTestHelper helper) {
+        BlockPos above = MACHINE.above();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    BlockShifterBlockEntity shifter = stand(helper, "place", 1, Blocks.STONE);
+                    IItemHandler top = shifter.itemsForSide(Direction.UP);
+                    helper.assertTrue(offered(top, book(helper, Enchantments.FORTUNE, 3)), "a book goes into a slot nobody sees while it places");
+                    set(shifter, "break", 1, Blocks.STONE);
+                    helper.assertTrue(offered(top, book(helper, Enchantments.MENDING, 1)), "a book it can not break with goes in");
+                    ItemStack worn = book(helper, Enchantments.SILK_TOUCH, 1);
+                    worn.set(ModDataComponents.BLOCKS_LEFT.get(), 1);
+                    helper.assertFalse(offered(top, worn), "a Silk Touch book does not go in from outside");
+                    helper.assertTrue(offered(top, book(helper, Enchantments.SILK_TOUCH, 1)), "a second book goes in beside the first");
+                    helper.setBlock(above, Blocks.HOPPER);
+                    EnergyBalanceTests.at(helper, above, net.minecraft.world.level.block.entity.HopperBlockEntity.class)
+                            .setItem(0, book(helper, Enchantments.SILK_TOUCH, 1));
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 1, "stone out of the first book");
+                    helper.setBlock(SPOT, Blocks.STONE);
+                })
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.STONE), 2, "stone out of the hopper's book too");
+                    helper.assertValueEqual(BlockShifterBlockEntity.blocksLeft(shifter(helper).bookHandler().getStackInSlot(0)), 1023,
+                            "the blocks the hopper's book is good for");
+                })
+                .thenSucceed();
+    }
+
+    /** Offers one item to a side; whether it was handed back. */
+    private static boolean offered(IItemHandler side, ItemStack stack) {
+        return !net.neoforged.neoforge.items.ItemHandlerHelper.insertItemStacked(side, stack.copy(), false).isEmpty();
     }
 
     /** A Fortune book gets more out of an ore: twenty-five coal ores give at least that many with it, and forty is far under their mean of 55. */
