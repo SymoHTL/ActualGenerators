@@ -117,6 +117,9 @@ public final class GeothermalTapTests {
         helper.assertTrue(reading.getString().contains("30.0M") && reading.getString().contains("40.0M")
                         && reading.getString().contains("75"),
                 "the probe says what is down there and how full it is, but said: " + reading.getString());
+        pockets.set(hot, 820_400L, 999_900L, now);
+        String small = ThermalProbeItem.reading(level, hot).getString();
+        helper.assertTrue(small.contains("820k") && small.contains("1,000k"), "a small pocket is told in thousands, but the probe said: " + small);
         helper.assertTrue(ThermalProbeItem.reading(level, barren).getString().contains("No heat pocket"),
                 "and that there is nothing under a barren chunk");
 

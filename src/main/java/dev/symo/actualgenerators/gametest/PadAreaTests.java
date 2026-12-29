@@ -790,6 +790,11 @@ public final class PadAreaTests {
         helper.startSequence()
                 .thenIdle(2)
                 .thenExecute(() -> {
+                    // The window shows how far it is: a side or a kind picked meanwhile would show the box anew instead.
+                    for (int button : new int[] {PadAreaMenu.BUTTON_SIDE_BASE, PadAreaMenu.BUTTON_KIND_BASE, PadAreaMenu.BUTTON_PLACE, PadAreaMenu.BUTTON_ALSO}) {
+                        helper.assertFalse(window(player).clickMenuButton(player, button) || !window(player).state().running(),
+                                "while the pads are being placed the window takes nothing but Stop, but it took button " + button);
+                    }
                     press(helper, player, PadAreaMenu.BUTTON_STOP);
                     placed[0] = ended(player).done();
                     helper.assertTrue(placed[0] > 0 && placed[0] < 120 && ended(player).end() == PadRun.End.STOPPED,

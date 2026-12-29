@@ -598,6 +598,9 @@ public final class StatisticsWindowTests {
                             "its fill is on the graph by itself");
                     helper.assertValueEqual(window.client().value(window.at(0)), counted == TransferKind.ITEM ? 7.0 : 0.0, "what it holds");
                     helper.assertValueEqual(window.client().kind(), counted, "in what");
+                    helper.assertTrue(StatisticsWindowText.tooltip(window.client(), window.at(0), 7).stream()
+                                    .anyMatch(line -> keysOf(line).stream().anyMatch(key -> key.startsWith("gui.actualgenerators.statistics.held."))),
+                            "a fill is told as an amount and not as a rate");
                 })
                 .thenSucceed();
     }
