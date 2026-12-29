@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.items.IItemHandler;
 
 import java.util.function.Predicate;
 
@@ -12,7 +11,7 @@ import java.util.function.Predicate;
  * <p>What is one kind in several forms (an ingot, its block and its nuggets) lies in ONE slot, in one of
  * them: whoever counts what is there, as an AE2 network does, would else count it three times.
  */
-public interface StoreItems extends IItemHandler {
+public interface StoreItems extends StoreDoor.Items {
     /** Puts as many of a stack in as go; how many that are. */
     int insert(ItemStack stack, int amount, boolean simulate);
 

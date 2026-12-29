@@ -7,6 +7,7 @@ import dev.symo.actualgenerators.machine.multiblock.StoreItems;
 import dev.symo.actualgenerators.stats.Book;
 import dev.symo.actualgenerators.stats.Ledger;
 import dev.symo.actualgenerators.stats.Subject;
+import it.unimi.dsi.fastutil.objects.Reference2LongOpenHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -15,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -316,6 +318,55 @@ public final class DepotStock implements StoreItems {
             count(Subject.ITEMS_IN, holding, holding.in, form, put);
         }
         return put;
+    }
+
+    @Override
+    public Object storeBehind() {
+        return this;
+    }
+
+    @Override
+    public @Nullable Trial<ItemStack> trial() {
+        return look() ? new Later() : null;
+    }
+
+    /** What {@link #insert} would answer after others had gone in, Crate for Crate as it fills them. */
+    private final class Later implements Trial<ItemStack> {
+        /** What goes into each Crate beside what is in it, in the smallest form. */
+        private final Reference2LongOpenHashMap<CrateBlockEntity> added = new Reference2LongOpenHashMap<>();
+        /** The empty Crates a kind would take. */
+        private final Map<ItemFamily, List<CrateBlockEntity>> begun = new HashMap<>();
+        private int used;
+
+        @Override
+        public int put(ItemStack stack, int amount) {
+            ItemFamily family = ItemFamily.of((ServerLevel) level.get(), stack);
+            long unit = family.unit(family.formOf(stack));
+            Holding holding = holdings.get(family);
+            List<CrateBlockEntity> taken = begun.computeIfAbsent(family, none -> new ArrayList<>());
+            int left = holding == null ? amount : into(holding.crates, family, unit, amount);
+            left = into(taken, family, unit, left);
+            while (left > 0 && used < empties.size() && empties.get(used).insert(stack, 1, true) > 0) {
+                CrateBlockEntity crate = empties.get(used++);
+                taken.add(crate);
+                left = into(List.of(crate), family, unit, left);
+            }
+            return amount - left;
+        }
+
+        /** Fills these one after the other; how many are left over. */
+        private int into(List<CrateBlockEntity> crates, ItemFamily family, long unit, int amount) {
+            long capacity = CrateBlockEntity.capacityFor(family, factor);
+            int left = amount;
+            for (int index = 0; index < crates.size() && left > 0; index++) {
+                CrateBlockEntity crate = crates.get(index);
+                long room = capacity - crate.count() - added.getLong(crate);
+                int put = (int) Math.clamp(room / unit, 0, left);
+                added.addTo(crate, put * unit);
+                left -= put;
+            }
+            return left;
+        }
     }
 
     /** Takes up to {@code amount} of one form of a kind out, from the last of its Crates first; how many that are. */

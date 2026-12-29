@@ -388,7 +388,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /** The same for fluids. */
-    public @Nullable IFluidHandler doorFluids() {
+    public @Nullable StoreDoor.Fluids doorFluids() {
         return null;
     }
 

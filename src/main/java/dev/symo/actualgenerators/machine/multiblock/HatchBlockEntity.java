@@ -940,11 +940,16 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
     }
 
     /** Holds nothing and moves nothing until a formed controller stands behind it. */
-    private final class EnergyProxy implements IEnergyStorage {
+    private final class EnergyProxy implements IEnergyStorage, StoreDoor {
         private final @Nullable Direction side;
 
         EnergyProxy(@Nullable Direction side) {
             this.side = side;
+        }
+
+        @Override
+        public @Nullable Object storeBehind() {
+            return controllerEnergy();
         }
 
         @Override

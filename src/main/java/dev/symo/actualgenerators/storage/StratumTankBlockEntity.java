@@ -187,7 +187,7 @@ public class StratumTankBlockEntity extends StoreBlockEntity {
     }
 
     @Override
-    public IFluidHandler doorFluids() {
+    public LayeredTank doorFluids() {
         return tank;
     }
 

@@ -340,9 +340,8 @@ public final class LinkTransfer {
         private final Map<Object, List<Stock>> byStore = new IdentityHashMap<>();
 
         Stock of(PadFace receiver, IItemHandler handler) {
-            ItemStack held = OneStore.heldBy(handler);
             List<Stock> here = byPlace.computeIfAbsent(OneStore.placeOf(receiver), none -> new ArrayList<>(2));
-            List<Stock> there = byStore.computeIfAbsent(held == null ? handler : held, none -> new ArrayList<>(2));
+            List<Stock> there = byStore.computeIfAbsent(OneStore.nameByContents(handler), none -> new ArrayList<>(2));
             Stock stock = sharedBy(here, handler);
             stock = stock == null ? sharedBy(there, handler) : stock;
             stock = stock == null ? Stock.of(handler) : stock;

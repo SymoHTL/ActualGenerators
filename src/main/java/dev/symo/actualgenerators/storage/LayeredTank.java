@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.storage;
 import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SavedCount;
+import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -27,7 +28,7 @@ import java.util.function.ObjIntConsumer;
  * <p>It counts in longs. What it says from outside is an int ({@link IntDoor}); whoever wants to know how
  * much there is asks {@link #layers}, {@link #amountOf} or {@link #stored}.
  */
-public final class LayeredTank implements IFluidHandler {
+public final class LayeredTank implements StoreDoor.Fluids {
     private static final String KEY_FLUID = "Fluid";
     private static final String KEY_AMOUNT = "Amount";
 
@@ -111,6 +112,35 @@ public final class LayeredTank implements IFluidHandler {
         }
         layers.add(at, layer);
         shown.add(at, layer.fluid().copy());
+    }
+
+    @Override
+    public Object storeBehind() {
+        return this;
+    }
+
+    @Override
+    public Trial<FluidStack> trial() {
+        return new Trial<>() {
+            private final List<FluidStack> begun = new ArrayList<>();
+            private long left = room();
+
+            @Override
+            public int put(FluidStack fluid, int amount) {
+                int put = (int) Math.min(amount, left);
+                if (put <= 0) {
+                    return 0;
+                }
+                if (find(fluid) < 0 && begun.stream().noneMatch(other -> FluidStack.isSameFluidSameComponents(other, fluid))) {
+                    if (layers.size() + begun.size() >= kinds.getAsInt()) {
+                        return 0;
+                    }
+                    begun.add(fluid);
+                }
+                left -= put;
+                return put;
+            }
+        };
     }
 
     @Override
