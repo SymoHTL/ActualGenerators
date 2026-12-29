@@ -1043,7 +1043,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Nochmal klicken: übergeben an %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Nur der neue Besitzer kann es zurückgeben");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Zu viele leere Netzwerke");
-        add("gui.actualgenerators.picker.answer.heir_full", "Hat zu viele Netzwerke");
+        add("gui.actualgenerators.picker.answer.heir_full", "Spieler hat keinen Platz");
         add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
         add("gui.actualgenerators.picker.members", "Eingeladen");
         add("gui.actualgenerators.picker.members.none", "Niemand eingeladen");
@@ -1094,7 +1094,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.redstone.with_signal", "Braucht Signal");
         add("gui.actualgenerators.redstone.without_signal", "Braucht kein Signal");
         add("gui.actualgenerators.side.back", "Hinten");
-        add("message.actualgenerators.network.heir_full", "Dieser Spieler hat zu viele leere Netzwerke oder Labels");
+        add("message.actualgenerators.network.heir_full", "Zu viele leere Netzwerke oder Labels: Der Spieler muss erst welche löschen");
         add("message.actualgenerators.network.injector_not_yours", "Umhängen kann ihn nur, wer ihn gesetzt hat oder in sein Netzwerk eingeladen ist");
         add("message.actualgenerators.network.too_many_empty", "Zu viele leere Netzwerke (%s). Lösche zuerst einige.");
         add("gui.actualgenerators.side.blocked", "In der Struktur");

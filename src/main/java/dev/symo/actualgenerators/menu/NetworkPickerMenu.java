@@ -579,9 +579,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
             if (current == null || !manager.isOwner(current, player)) {
                 return false;
             }
-            if (!manager.transfer(current, player, to)) {
+            if (!manager.canBeHanded(current, to)) {
                 WindowAnswer.tell(player, WindowAnswer.HEIR_FULL);
                 return true;
+            }
+            if (!manager.transfer(current, player, to)) {
+                return false;
             }
             resend(player, level);
             return true;

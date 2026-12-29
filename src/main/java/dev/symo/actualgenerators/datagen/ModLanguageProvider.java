@@ -862,7 +862,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.wrench.refused", "You may not change blocks here");
         add("message.actualgenerators.break.gone", "Something else took it first");
         add("message.actualgenerators.network.too_many_empty", "Too many empty networks (%s). Delete some first.");
-        add("message.actualgenerators.network.heir_full", "This player has too many empty networks or labels");
+        add("message.actualgenerators.network.heir_full", "Too many empty networks or labels: that player has to delete some first");
         add("message.actualgenerators.network.injector_not_yours", "Only whoever placed the injector or is invited to its network can move it");
         add("gui.actualgenerators.side.blocked", "Inside the structure");
         add("gui.actualgenerators.hatch.level", "Signal: %s");
@@ -1635,7 +1635,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Click again to hand it to %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Only the new owner can give it back");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Too many empty networks");
-        add("gui.actualgenerators.picker.answer.heir_full", "Has too many networks");
+        add("gui.actualgenerators.picker.answer.heir_full", "That player has no room");
         add("gui.actualgenerators.picker.answer.not_yours", "Not yours to move");
         add("jade.actualgenerators.link.pad", "%s pad: %s");
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");
