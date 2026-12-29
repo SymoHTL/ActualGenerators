@@ -194,6 +194,7 @@ public final class DamagedItemTests {
         filled.put(ModDataComponents.SERVO_SPRINT.get(), 30);
         filled.put(ModDataComponents.SPRING_HEIGHT.get(), 30);
         filled.put(ModDataComponents.SUIT_LOOK.get(), 1);
+        filled.put(ModDataComponents.FELLS_TREES.get(), false);
         filled.put(ModDataComponents.TUNING.get(), new Tuning(List.of(new Tuning.Kind(ResourceLocation.withDefaultNamespace("stone"), 40))));
         filled.put(ModDataComponents.PAD_AREA.get(), new PadArea(helper.getLevel().dimension(), helper.absolutePos(FLOOR),
                 Optional.of(helper.absolutePos(MACHINE))));
