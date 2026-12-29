@@ -79,7 +79,11 @@ public final class RandomPowerTests {
         int[] rested = {0};
         helper.startSequence().thenExecuteFor(ROUND * ROUNDS, () -> {
             int now = tick[0] % ROUND;
+            Reload.once(helper.getLevel(), tick[0], ROUND * ROUNDS);
             int round = tick[0]++ / ROUND;
+            if (now == PLAY / 2) {
+                Reload.recipes(helper.getLevel());
+            }
             for (Rig rig : rigs) {
                 if (now == 0) {
                     rig.begin(round);

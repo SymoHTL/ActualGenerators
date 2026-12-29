@@ -284,7 +284,8 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
      * never a part of, and worked for it from anywhere.
      */
     public @Nullable MultiblockControllerBlockEntity controller() {
-        MultiblockControllerBlockEntity controller = controllerPos == null || level == null ? null
+        // One that is gone leads nowhere: a pipe may hold on to its door while the store behind it stands on.
+        MultiblockControllerBlockEntity controller = controllerPos == null || level == null || isRemoved() ? null
                 : LiveChunks.entityAt(level, controllerPos, MultiblockControllerBlockEntity.class);
         return controller != null && controller.isFormed() && controller.structure() != null
                 && controller.structure().hatches().contains(worldPosition) ? controller : null;

@@ -1192,6 +1192,31 @@ public class StoreTests {
         helper.succeed();
     }
 
+    /** Every pack is read again, and nobody's recipes changed: a Crate and a Depot hold what they held, and go on taking and giving. */
+    @GameTest(template = "field", timeoutTicks = 200)
+    public static void aReloadLeavesACrateAndADepotAsTheyWere(GameTestHelper helper) {
+        BlockPos alone = new BlockPos(12, 2, 2);
+        CrateBlockEntity crate = StoreRigs.crate(helper, alone, new ItemStack(Items.GOLD_INGOT), 70);
+        StoreRigs.Store depot = StoreRigs.depot(helper, new BlockPos(2, 2, 2), 5);
+        StoreRigs.crate(helper, depot.inside(0, 0, 0), new ItemStack(Items.IRON_INGOT), 500);
+        StoreRigs.crate(helper, depot.inside(1, 0, 0), new ItemStack(Items.DIRT), 40);
+        depot.lay(HatchKind.ITEM);
+        helper.startSequence().thenExecuteAfter(40, () -> {
+            IItemHandler in = items(helper, depot.crown(), Direction.UP);
+            helper.assertValueEqual(depot.depot().stock().items(), 540L, "the rig: items in the Depot");
+            helper.assertValueEqual(crate.count(), 630L, "the rig: nuggets in the Crate");
+            for (int time = 1; time <= 3; time++) {
+                Reload.recipes(helper.getLevel());
+                helper.assertValueEqual(crate.family().forms().get(crate.family().main()).getItem(), Items.GOLD_INGOT, "what the Crate is counted in");
+                helper.assertValueEqual(crate.count(), 630L, "nuggets in the Crate after reload " + time);
+                helper.assertValueEqual(depot.depot().stock().items(), 540L, "items in the Depot after reload " + time);
+                helper.assertTrue(ItemHandlerHelper.insertItemStacked(in, new ItemStack(Items.IRON_INGOT, 64), false).isEmpty(), "64 ingots go in after it");
+                helper.assertValueEqual(depot.depot().stock().extract(depot.depot().stock().holding(ItemFamily.of(helper.getLevel(),
+                        new ItemStack(Items.IRON_INGOT))), 1, 64, false), 64, "and 64 come out");
+            }
+        }).thenSucceed();
+    }
+
     /** A Crate saved before it remembered what it was given has that written at the next save, and not only once it changes. */
     @GameTest(template = PLATFORM)
     public static void aCrateThatLearnsItsIngotIsSaved(GameTestHelper helper) {

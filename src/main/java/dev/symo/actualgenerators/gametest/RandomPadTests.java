@@ -126,7 +126,11 @@ public final class RandomPadTests {
         // A sequence and not onEachTick, which lays down one entry for every tick of the timeout and walks them all.
         helper.startSequence().thenExecuteFor(ROUND * ROUNDS, () -> {
             int now = tick[0] % ROUND;
+            Reload.once(helper.getLevel(), tick[0], ROUND * ROUNDS);
             int round = tick[0]++ / ROUND;
+            if (now == PLAY / 2) {
+                Reload.recipes(helper.getLevel());
+            }
             for (Rig rig : rigs) {
                 if (now == 0) {
                     rig.wrong = null;

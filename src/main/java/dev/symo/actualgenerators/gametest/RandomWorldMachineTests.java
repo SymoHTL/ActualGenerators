@@ -97,7 +97,11 @@ public final class RandomWorldMachineTests {
         int rounds = World.values().length * RandomClickTests.ROUNDS;
         helper.startSequence().thenExecuteFor(ROUND * rounds, () -> {
             int now = tick[0] % ROUND;
+            Reload.once(helper.getLevel(), tick[0], ROUND * rounds);
             int round = tick[0]++ / ROUND;
+            if (now == PLAY / 2) {
+                Reload.recipes(helper.getLevel());
+            }
             if (now == 0) {
                 rig[0] = new Rig(helper, World.values()[round % World.values().length], round);
             } else if (rig[0].wrong == null) {

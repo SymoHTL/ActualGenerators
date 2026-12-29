@@ -28,8 +28,6 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.ReloadableServerResources;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -43,7 +41,6 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 import org.slf4j.Logger;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -270,7 +267,7 @@ public final class OddRecipeTests {
                 return null;
             }
             when = "run";
-            swap(level.getServer(), with);
+            Reload.swap(level.getServer(), with);
             for (Bench bench : benches) {
                 when = "run in the " + bench.station().name();
                 started[0] += play(level, bench);
@@ -278,7 +275,7 @@ public final class OddRecipeTests {
         } catch (Throwable thrown) {
             return when + ": " + DamagedSaveTests.told(thrown);
         } finally {
-            swap(level.getServer(), real);
+            Reload.swap(level.getServer(), real);
         }
         return System.nanoTime() - began > SLOW_NANOS ? "it held the server up for more than a second, " + when : null;
     }
@@ -359,23 +356,5 @@ public final class OddRecipeTests {
         Field progress = type.getDeclaredField("progress");
         progress.setAccessible(true);
         return progress;
-    }
-
-    /** What {@code /reload} does with the recipes: another manager in the place of the one before. */
-    private static void swap(MinecraftServer server, RecipeManager recipes) {
-        try {
-            Method held = MinecraftServer.class.getMethod("getServerResources");
-            Object resources = held.invoke(server);
-            Method managers = resources.getClass().getDeclaredMethod("managers");
-            managers.setAccessible(true);
-            Field field = ReloadableServerResources.class.getDeclaredField("recipes");
-            field.setAccessible(true);
-            field.set(managers.invoke(resources), recipes);
-        } catch (ReflectiveOperationException changed) {
-            throw new GameTestAssertException("the rig: " + changed);
-        }
-        if (server.getRecipeManager() != recipes) {
-            throw new GameTestAssertException("the rig: the recipes were not exchanged");
-        }
     }
 }
