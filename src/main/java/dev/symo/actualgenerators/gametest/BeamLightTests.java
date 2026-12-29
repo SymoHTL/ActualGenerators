@@ -68,6 +68,27 @@ public final class BeamLightTests {
             }
             return sum.div(4);
         }
+
+        /** Whether a look may meet it: it passes its middle no farther off than its corners are. */
+        private boolean near(Vector3f eye, Vector3f look) {
+            float x = 0;
+            float y = 0;
+            float z = 0;
+            for (Vector3f corner : corners) {
+                x += corner.x / 4;
+                y += corner.y / 4;
+                z += corner.z / 4;
+            }
+            float wide = 0;
+            for (Vector3f corner : corners) {
+                wide = Math.max(wide, corner.distanceSquared(x, y, z));
+            }
+            x -= eye.x;
+            y -= eye.y;
+            z -= eye.z;
+            float passed = x * look.x + y * look.y + z * look.z;
+            return x * x + y * y + z * z - passed * passed <= wide + 1.0E-3F;
+        }
     }
 
     private record Face(BlockPos block, Direction side) {
@@ -307,6 +328,7 @@ public final class BeamLightTests {
     @GameTest(template = EMPTY)
     public static void oneLightRacesInTheTube(GameTestHelper helper) {
         int looked = 0;
+        int underTheBox = 0;
         for (Ride ride : Ride.all()) {
             for (int tick = 0; tick < ride.climb + ride.way; tick++) {
                 ride.step();
@@ -321,21 +343,28 @@ public final class BeamLightTests {
                 helper.assertTrue(tube == 1, tube + " lights are in the tube" + when);
                 helper.assertTrue(magnets == 1, magnets + " places of the ring have lit magnets" + when);
                 Quads quads = new Quads();
-                ride.ring.write(quads, new Vector3f(3, 9, -6), now, LIFT);
-                Set<Vector3f> heads = new HashSet<>();
+                Vector3f head = ride.ring.at(now.phase());
+                ride.ring.write(quads, new Vector3f(head).add(0.1F, 12, 0.1F), now, LIFT);
+                Map<Vector3f, Integer> middles = new HashMap<>();
                 for (Quad quad : quads.all) {
                     // Of a round light a quad has the middle and three places on its edge, and of nothing else.
                     Vector3f[] at = quad.corners();
                     float wide = at[0].distance(at[1]);
                     if (quad.alphas()[0] > 0 && quad.alphas()[1] + quad.alphas()[2] + quad.alphas()[3] == 0
                             && Math.abs(at[0].distance(at[2]) - wide) < 0.01F * wide && Math.abs(at[0].distance(at[3]) - wide) < 0.01F * wide) {
-                        heads.add(at[0]);
+                        middles.merge(at[0], 1, Integer::sum);
                     }
                 }
-                helper.assertTrue(heads.size() == 1, heads.size() + " round lights are seen" + when);
+                // A whole one is eight quads and more.
+                middles.values().removeIf(pieces -> pieces < 8);
+                int heads = middles.size();
+                // Its edge is up to 3.1 blocks from its middle, and the box as wide as three.
+                boolean under = head.distance(ride.ring.at(0)) < 1.5 * Math.sqrt(2) + 3.1;
+                underTheBox += under ? 1 : 0;
+                helper.assertTrue(heads == 1 || under && heads == 0, heads + " round lights are seen" + when);
             }
         }
-        helper.assertTrue(looked > 500, "looked at " + looked + " moments");
+        helper.assertTrue(looked > 500 && underTheBox < looked / 3, "looked at " + looked + " moments, and in " + underTheBox + " the light is under the box");
         helper.succeed();
     }
 
@@ -636,6 +665,7 @@ public final class BeamLightTests {
                 double darkest = 1;
                 double brightest = 0;
                 int looked = 0;
+                int hidden = 0;
                 double last = Double.NaN;
                 // Beside the joints and never right on one, where a look may meet both pieces or neither.
                 for (double place = 0.0317; place < ring.round(); place += step) {
@@ -648,12 +678,14 @@ public final class BeamLightTests {
                             largest = Math.abs(bright - last);
                             where = place;
                         }
+                    } else if (inTheBox(shape, first(shape, eye, new Vector3f(ring.at(place)).sub(eye).normalize(), eye.distance(ring.at(place))).block())) {
+                        hidden++;
                     }
                     last = bright;
                 }
                 String what = "from " + from + " the band of the ring " + shape.across() + " blocks across";
-                ActualGenerators.LOGGER.info("[light] {}: {} to {}, by {} at most in a tenth of a block, {} looks", what, darkest, brightest, largest, looked);
-                helper.assertTrue(looked > 5 / step, what + " is looked at in " + looked + " places only");
+                ActualGenerators.LOGGER.info("[light] {}: {} to {}, by {} at most in a tenth of a block, {} looks and {} at the detector's box", what, darkest, brightest, largest, looked, hidden);
+                helper.assertTrue(looked + hidden > 5 / step && looked > 2 / step, what + " is looked at in " + looked + " places only, and the detector's box hides " + hidden);
                 helper.assertTrue(largest < 0.05, what + " is brighter by " + largest + " from one place to the next, " + where + " blocks from the detector");
                 helper.assertTrue(darkest > 0.8 * brightest, what + " goes from " + darkest + " to " + brightest);
             });
@@ -663,7 +695,7 @@ public final class BeamLightTests {
 
     /**
      * How bright the line is at a place, seen from there: every light on the look to it that no block hides, laid over each other as they are drawn. No number where
-     * the look goes along the line more than across it, or where another part of the ring stands before it.
+     * the look goes along the line more than across it, or where the detector's box or another part of the ring stands before it.
      */
     private static double seen(PlantShape shape, RingLight ring, List<Quad> quads, Vector3f eye, double place) {
         Vector3f at = ring.at(place);
@@ -674,15 +706,9 @@ public final class BeamLightTests {
         if (new Vector3f(look).cross(along).length() < 0.6F) {
             return Double.NaN;
         }
-        float open = far;
-        for (float off = 0; off < far; off += 0.02F) {
-            BlockPos block = BlockPos.containing(new Vec3(new Vector3f(eye).fma(off, look)));
-            if (shape.partAt(block.getX(), block.getY(), block.getZ()) != null) {
-                open = off;
-                break;
-            }
-        }
-        if (far - open > 7) {
+        Met met = first(shape, eye, look, far);
+        float open = met.far();
+        if (inTheBox(shape, met.block()) || far - open > 7) {
             return Double.NaN;
         }
         double bright = 0;
@@ -719,6 +745,226 @@ public final class BeamLightTests {
         float w = 1 - u - v;
         return new double[]{far, w * quad.alphas()[half[0]] + u * quad.alphas()[half[1]] + v * quad.alphas()[half[2]],
                 w * quad.lumas()[half[0]] + u * quad.lumas()[half[1]] + v * quad.lumas()[half[2]]};
+    }
+
+    /**
+     */
+    @GameTest(template = EMPTY)
+    public static void theDetectorsBoxStandsBeforeTheLight(GameTestHelper helper) {
+        int behind = 0;
+        int beside = 0;
+        int overArches = 0;
+        int ontoTheBox = 0;
+        int whereItGoesIn = 0;
+        for (int stop = MIN_STOP; stop <= MAX_STOP; stop++) {
+            PlantShape shape = PlantShape.ring(stop);
+            RingLight ring = RingLight.of(stop);
+            for (BlockPos pos : BlockPos.betweenClosed(shape.across() / 2 - 1, 0, 0, shape.across() / 2 + 1, 2, 2)) {
+                helper.assertTrue(shape.partAt(pos.getX(), pos.getY(), pos.getZ()) != null, "the box is whole, and has nothing at " + pos);
+            }
+            for (Vector3f eye : eyes(shape)) {
+                String from = "seen from " + eye + " on the ring " + shape.across() + " blocks across, ";
+                List<Quad> band = inTheAir(helper, ring, eye, closed(ring));
+                for (double place = 0.0317; place < ring.round(); place += place < 8 || place > ring.round() - 8 ? 0.05 : 0.4) {
+                    Vector3f at = ring.at(place);
+                    float far = at.distance(eye);
+                    Vector3f look = new Vector3f(at).sub(eye).div(far);
+                    Met met = first(shape, eye, look, far);
+                    Boolean box = theBoxIsMet(shape, eye, at, far);
+                    if (box == null) {
+                        continue;
+                    }
+                    if (box) {
+                        behind++;
+                        float bright = strength(band, eye, look, Float.MAX_VALUE);
+                        helper.assertTrue(bright < NOTHING || lightBefore(ring, -1, eye, look, met.far()), from + "the band is drawn " + bright
+                                + " strong before the detector's box, and is behind it " + place + " blocks from its middle");
+                        continue;
+                    }
+                    Vector3f along = ring.at(place + 0.1).sub(ring.at(place - 0.1)).normalize();
+                    // Of a block that is far before its place, or right before the eye, the light does not get out.
+                    if (look.cross(along, new Vector3f()).length() < 0.6F || far - met.far() > 2.5F || met.far() < 0.45F * far) {
+                        continue;
+                    }
+                    beside++;
+                    boolean arch = met.block() != null && shape.partAt(met.block().getX(), met.block().getY(), met.block().getZ()) == Part.MAGNET;
+                    overArches += arch && at.distance(ring.at(0)) < 6 ? 1 : 0;
+                    float bright = strength(band, eye, look, met.far());
+                    helper.assertTrue(bright > 0.6F, from + "the band is " + bright + " strong " + place + " blocks from the middle of the detector" + (arch ? ", over an arch" : "")
+                            + ", and the box is not before it");
+                }
+                // Where the band goes into a side of the box its glow has gone out, and does not end in a line on it. The smallest ring bends before that already.
+                for (int side = -1; stop > MIN_STOP && side <= 1; side += 2) {
+                    Vector3f into = ring.at(0).add(side * 1.5F, 0, 0);
+                    Vector3f across = new Vector3f(eye).sub(into).cross(1, 0, 0).normalize();
+                    for (float off : new float[]{-1, -0.6F, 0.6F, 1}) {
+                        Vector3f spot = new Vector3f(into).fma(off, across);
+                        if (!Boolean.TRUE.equals(theBoxIsMet(shape, eye, spot, spot.distance(eye) + 1))) {
+                            continue;
+                        }
+                        Vector3f look = spot.add(side * 0.02F, 0, 0).sub(eye).normalize();
+                        if (first(shape, eye, look, 1000).block() != null && side * (eye.x - into.x) > 0.5F) {
+                            whereItGoesIn++;
+                            float bright = strength(band, eye, look, Float.MAX_VALUE);
+                            helper.assertTrue(bright < 0.08F, from + "the glow is still " + bright + " strong where the band goes into the box, " + off + " blocks from its middle");
+                        }
+                    }
+                }
+                // Every look onto the box, whatever is lit.
+                for (double phase : new double[]{-1, 0, 1.2, 2.3, 4, ring.round() - 1.9, ring.round() - 3.2, ring.round() / 2}) {
+                    List<Quad> light = phase < 0 ? band : inTheAir(helper, ring, eye, lit(ring, phase, BeamLight.fastest(ring.round()) / 2, phase > 3 ? 0 : -1, 0.1));
+                    for (Vector3f spot : onTheBox(shape, eye)) {
+                        float far = spot.distance(eye);
+                        if (!Boolean.TRUE.equals(theBoxIsMet(shape, eye, spot, far + 0.05F))) {
+                            continue;
+                        }
+                        ontoTheBox++;
+                        Vector3f look = new Vector3f(spot).sub(eye).div(far);
+                        float bright = strength(light, eye, look, Float.MAX_VALUE);
+                        helper.assertTrue(bright < NOTHING || lightBefore(ring, phase, eye, look, far), from + "the detector's box is lit " + bright + " strong at " + spot
+                                + (phase < 0 ? " by the band" : " by the light " + phase + " blocks from its middle") + ", and none of it is before the box there");
+                    }
+                }
+            }
+        }
+        ActualGenerators.LOGGER.info("[light] looks at the line behind the box {}, beside it {}, over an arch next to it {}, onto the box {}, where it goes in {}",
+                behind, beside, overArches, ontoTheBox, whereItGoesIn);
+        helper.assertTrue(behind > 1000 && beside > 1000 && overArches > 1000 && ontoTheBox > 1000 && whereItGoesIn >= 20, "the rig: " + behind + " looks behind the box, " + beside + " beside it, "
+                + overArches + " over an arch next to it, " + ontoTheBox + " onto it and " + whereItGoesIn + " where the band goes in");
+        helper.succeed();
+    }
+
+    /** Less than one step of a colour on the screen. */
+    private static final float NOTHING = 0.004F;
+
+    /** Every way round the ring and the box, from the ground, a hill and high up; right at the box, and from inside the ring. None in a block. */
+    private static List<Vector3f> eyes(PlantShape shape) {
+        float middle = shape.across() / 2F;
+        List<Vector3f> eyes = new ArrayList<>();
+        for (float high : new float[]{1.62F, 5, 14}) {
+            for (int turn = 0; turn < 360; turn += 24) {
+                float x = Mth.sin((turn + 5) * Mth.DEG_TO_RAD);
+                float z = Mth.cos((turn + 5) * Mth.DEG_TO_RAD);
+                eyes.add(new Vector3f(middle + 5 * x, high, 1.5F + 5 * z));
+                eyes.add(new Vector3f(middle + (middle + 7) * x, high, middle + (middle + 7) * z));
+            }
+        }
+        // As near as a player's eye comes to a wall, over the box and under its top, and where one face of it is seen from its edge.
+        for (Vector3f near : new Vector3f[]{new Vector3f(0, 1.62F, -0.3F), new Vector3f(1.2F, 2.7F, -0.3F), new Vector3f(-1.8F, 1.62F, -0.3F), new Vector3f(1.51F, 1.62F, -4),
+                new Vector3f(1.8F, 2.8F, 2.2F), new Vector3f(0.4F, 1.62F, 3.3F), new Vector3f(4, 1.62F, 8), new Vector3f(-2.3F, 2.2F, 5.5F), new Vector3f(2.6F, 4, -0.5F), new Vector3f(-2.6F, 4.5F, 3), new Vector3f(2.2F, 5, 1.6F), new Vector3f(-2.3F, 1.7F, -2.5F), new Vector3f(0.3F, 4.62F, 1.2F), new Vector3f(1.4F, 3.3F, 0.2F), new Vector3f(-3, 4.62F, 1.5F),
+                new Vector3f(0, 3.01F, -3)}) {
+            eyes.add(near.add(middle, 0, 0));
+        }
+        eyes.removeIf(eye -> shape.partAt(Mth.floor(eye.x), Mth.floor(eye.y), Mth.floor(eye.z)) != null);
+        return eyes;
+    }
+
+    /** What is drawn in the air before the blocks, and not on their faces. */
+    private static List<Quad> inTheAir(GameTestHelper helper, RingLight ring, Vector3f eye, Moment moment) {
+        Quads faces = new Quads();
+        ring.faces(faces, moment, LIFT);
+        Quads all = new Quads();
+        ring.write(all, eye, moment, LIFT);
+        helper.assertTrue(all.wrong.isEmpty() && all.corners.isEmpty(), "seen from " + eye + " at " + moment + ": " + all.wrong);
+        return all.all.subList(faces.all.size(), all.all.size());
+    }
+
+    /**
+     * Whether light may be seen on a look before it meets the box: a place of the line, or the head of the light at {@code phase} blocks, is as near as its glow
+     * is wide and is met sooner.
+     */
+    private static boolean lightBefore(RingLight ring, double phase, Vector3f eye, Vector3f look, float met) {
+        if (phase >= 0 && before(ring.at(phase), 3.1F, eye, look, met)) {
+            return true;
+        }
+        for (double place = 0; place < ring.round(); place += 0.2) {
+            if (before(ring.at(place), 1.65F, eye, look, met)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean before(Vector3f light, float wide, Vector3f eye, Vector3f look, float met) {
+        Vector3f there = light.sub(eye);
+        float far = there.lengthSquared();
+        float passed = there.dot(look);
+        // It lies in the plane through the place that looks to the eye, and that is met here, but for the bend between two cuts of it.
+        return passed > 0 && there.fma(-passed, look).length() < wide && far / passed < met + 0.15F;
+    }
+
+    /** How much of what is behind it a light covers on a look, up to so far from the eye. */
+    private static float strength(List<Quad> quads, Vector3f eye, Vector3f look, float until) {
+        float left = 1;
+        for (Quad quad : quads) {
+            if (!quad.near(eye, look)) {
+                continue;
+            }
+            for (int[] half : new int[][]{{0, 1, 2}, {2, 3, 0}}) {
+                double[] hit = hit(quad, half, eye, look);
+                if (hit != null && hit[0] < until) {
+                    left *= 1 - (float) hit[1];
+                    break;
+                }
+            }
+        }
+        return 1 - left;
+    }
+
+    /** The first block of a ring on a look and how far off it is met; none, and as far as was looked, where nothing stands before that. */
+    private record Met(BlockPos block, float far) {
+    }
+
+    private static Met first(PlantShape shape, Vector3f eye, Vector3f look, float far) {
+        float off = 0;
+        while (off < far) {
+            BlockPos block = BlockPos.containing(new Vec3(new Vector3f(eye).fma(off + 1.0E-4F, look)));
+            if (shape.partAt(block.getX(), block.getY(), block.getZ()) != null) {
+                return new Met(block, off);
+            }
+            float next = Float.MAX_VALUE;
+            for (int axis = 0; axis < 3; axis++) {
+                float way = look.get(axis);
+                int wall = block.get(Direction.Axis.VALUES[axis]) + (way > 0 ? 1 : 0);
+                next = way == 0 ? next : Math.min(next, (wall - eye.get(axis)) / way);
+            }
+            off = Math.max(next, off + 1.0E-4F);
+        }
+        return new Met(null, far);
+    }
+
+    /** Whether the box of the detector is the first thing on the look to a place; null where a look a hair beside it meets something else. */
+    private static Boolean theBoxIsMet(PlantShape shape, Vector3f eye, Vector3f at, float far) {
+        Vector3f side = new Vector3f(at).sub(eye).cross(0.31F, 0.95F, 0.07F).normalize(0.03F);
+        Vector3f up = new Vector3f(at).sub(eye).cross(side).normalize(0.03F);
+        Boolean all = null;
+        for (Vector3f off : new Vector3f[]{new Vector3f(), side, up, new Vector3f(side).negate(), new Vector3f(up).negate()}) {
+            BlockPos block = first(shape, eye, new Vector3f(at).add(off).sub(eye).normalize(), far).block();
+            boolean box = inTheBox(shape, block);
+            if (all != null && all != box) {
+                return null;
+            }
+            all = box;
+        }
+        return all;
+    }
+
+    private static boolean inTheBox(PlantShape shape, BlockPos block) {
+        return block != null && Math.abs(block.getX() - shape.across() / 2) <= 1 && block.getZ() <= 2;
+    }
+
+    /** Places on the faces of the box that look to the eye, up to a twentieth of a block from their edges. */
+    private static List<Vector3f> onTheBox(PlantShape shape, Vector3f eye) {
+        Vector3f min = new Vector3f(shape.across() / 2F - 1.5F, 0, 0);
+        List<Vector3f> spots = new ArrayList<>();
+        for (int axis = 0; axis < 3; axis++) {
+            float off = eye.get(axis) - min.get(axis);
+            for (int spot = 0; (off < 0 || off > 3) && spot < 81; spot++) {
+                spots.add(new Vector3f(min).add(new Vector3f().setComponent(axis, off < 0 ? 0 : 3).setComponent((axis + 1) % 3, 0.05F + 2.9F * (spot % 9) / 8)
+                        .setComponent((axis + 2) % 3, 0.05F + 2.9F * (spot / 9) / 8)));
+            }
+        }
+        return spots;
     }
 
     /** A ring at rest is dark; one whose beam falls is seen to slow down and goes out with it; one nothing is heard of goes out too. */
