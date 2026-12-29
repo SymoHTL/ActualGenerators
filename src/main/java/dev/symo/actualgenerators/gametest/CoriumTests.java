@@ -87,6 +87,16 @@ public final class CoriumTests {
                     helper.assertValueEqual((float) ServerConfig.CORIUM_DAMAGE.getDefault(), 10 * LAVAS_HIT,
                             "corium.damagePerHit as shipped, against ten times lava's hit");
                     helper.assertTrue(inCorium.isOnFire(), "the pig in Corium is not alight");
+                    // A server that sets the damage to 0 has a Corium that does nothing to anybody, and sets nobody alight.
+                    int shipped = ServerConfig.CORIUM_DAMAGE.get();
+                    ServerConfig.CORIUM_DAMAGE.set(0);
+                    try {
+                        inCorium.clearFire();
+                        helper.getBlockState(coriumPit).entityInside(helper.getLevel(), helper.absolutePos(coriumPit), inCorium);
+                        helper.assertTrue(!inCorium.isOnFire(), "with damagePerHit at 0 Corium still sets a pig alight");
+                    } finally {
+                        ServerConfig.CORIUM_DAMAGE.set(shipped);
+                    }
                 })
                 .thenExecuteFor(40, () -> seen.append(String.format(Locale.ROOT, " [y %+.2f, in %b, safe %d, fire %d, lost %.0f]",
                         inCorium.getY() - helper.absolutePos(coriumPit).getY(), inCorium.isInFluidType(ModFluids.CORIUM_TYPE.get()),

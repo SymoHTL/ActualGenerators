@@ -358,6 +358,11 @@ public final class GeothermalTapTests {
                     helper.assertTrue(menu.getCarried().is(ModItems.THERMAL_BRINE_BUCKET.get()),
                             "and the cursor holds a brine bucket, not " + menu.getCarried());
                     helper.assertValueEqual(outlet.tank().getFluidAmount(), had - 1_000, "a bucket's worth left the tank");
+                    // What the tank neither fills nor takes stays on the cursor as it was.
+                    menu.setCarried(new ItemStack(Items.LAVA_BUCKET));
+                    menu.clickMenuButton(player, MachineMenu.BUTTON_TANK);
+                    helper.assertTrue(menu.getCarried().is(Items.LAVA_BUCKET), "a lava bucket clicked on a tank of brine is left on the cursor as "
+                            + menu.getCarried());
                     // The mock player has no connection to hand the cursor back over, so empty it first.
                     menu.setCarried(ItemStack.EMPTY);
                     player.closeContainer();

@@ -2157,8 +2157,8 @@ public final class EnergyBalanceTests {
             case DRILLING -> tag.putInt("Depth", 1_000_000);
             case COLLIDING -> {
                 tag.putInt("Beam", 1_000_000);
-                // It coasts down until it is driven, and the structure is found a tick or two from now.
-                tag.putLong("DrivenAt", now + 100);
+                // It coasts down from now on until it is driven: called again where the work begins, a tick or two later.
+                tag.putLong("DrivenAt", now);
             }
             default -> {
                 return;

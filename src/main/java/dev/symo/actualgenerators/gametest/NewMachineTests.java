@@ -1199,6 +1199,7 @@ public final class NewMachineTests {
                     .thenExecuteAfter(2, () -> {
                         put(helper, hatches.itemIn(), item("lead_ingot"), lot);
                         put(helper, hatches.itemIn(), item("nickel_ingot"), lot);
+                        EnergyBalanceTests.underWay(helper, ring(helper, controller));
                         ring(helper, controller).energyStorage().setEnergy(ring(helper, controller).energyStorage().capacity());
                         ring(helper, controller).wake();
                     })

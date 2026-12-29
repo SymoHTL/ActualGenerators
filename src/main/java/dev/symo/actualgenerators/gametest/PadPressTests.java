@@ -31,12 +31,14 @@ import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
 import dev.symo.actualgenerators.menu.WhatFits;
 import dev.symo.actualgenerators.menu.WindowAnswer;
+import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
@@ -229,6 +231,29 @@ public final class PadPressTests {
         asks(wrong, "a Filter", held, 1 << 9, asking.stream().mapToInt(Integer::intValue).toArray());
 
         none(wrong);
+        helper.succeed();
+    }
+
+    /** The window of a linked injector is its network's: whoever may not use the network presses nothing in it, whatever their client sends. */
+    @GameTest(template = PLATFORM)
+    public static void aStrangerPressesNothingInAnInjectorsWindow(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "injects_owner");
+        ServerPlayer stranger = testPlayer(helper, "injects_stranger");
+        LinkNetworkManager manager = manager(helper);
+        helper.setBlock(LogicPadTests.INJECTOR, ModBlocks.ENERGY_INJECTOR.get());
+        EnergyInjectorBlockEntity injector = LogicPadTests.injector(helper);
+        manager.joinInjector(injector, manager.create("Mine alone", helper.getLevel().dimension(), owner));
+        helper.assertTrue(injector.isLinked() && injector.mayBeSetBy(owner) && !injector.mayBeSetBy(stranger), "the rig: the owner's injector");
+        CompoundTag before = injector.saveWithoutMetadata(helper.getLevel().registryAccess());
+        EnergyInjectorMenu window = new EnergyInjectorMenu(1, stranger.getInventory(), injector);
+        List<Integer> taken = new ArrayList<>();
+        for (int button = 0; button < 1 << 9; button++) {
+            if (window.clickMenuButton(stranger, button)) {
+                taken.add(button);
+            }
+        }
+        helper.assertTrue(taken.isEmpty(), "a stranger's presses on somebody else's injector are taken: " + taken);
+        helper.assertValueEqual(injector.saveWithoutMetadata(helper.getLevel().registryAccess()), before, "the injector after a stranger's presses");
         helper.succeed();
     }
 

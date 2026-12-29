@@ -148,7 +148,7 @@ public final class LogicPadTests {
     static final BlockPos NEAR_PAD = new BlockPos(2, 1, 2);
     private static final BlockPos FAR = new BlockPos(4, 1, 1);
     private static final BlockPos FAR_PAD = new BlockPos(4, 1, 2);
-    private static final BlockPos INJECTOR = new BlockPos(2, 2, 4);
+    static final BlockPos INJECTOR = new BlockPos(2, 2, 4);
 
     // The platform template's floor lands on helper-relative y=1, so a rig that is placed rather
     // than set has to stand a layer above the one the set-block tests write straight into.

@@ -394,12 +394,20 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         // A ring saved before 2026-12-28 knew no particle. A batch under way in it was on its way into the collision, and a
         // particle let in has what the magnets hold on the next tick they drive it.
         inserted = tag.contains(KEY_INSERTED) ? tag.getBoolean(KEY_INSERTED) : progress > 0;
+        drivenByNow();
     }
 
-    /** Nothing drove the beam later than now: the clock may have been set back since, or be another world's, and it would hold for nothing till then. */
     @Override
     public void onLoad() {
         super.onLoad();
+        drivenByNow();
+    }
+
+    /**
+     * Nothing drove the beam later than now: the clock may have been set back since, or be another world's, and it would hold
+     * for nothing till then. Asked where it comes into the world, and where data is read into one that stands there.
+     */
+    private void drivenByNow() {
         if (level != null) {
             drivenAt = Math.min(drivenAt, level.getGameTime());
         }

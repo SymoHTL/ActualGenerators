@@ -314,18 +314,6 @@ public class PadFace {
         return links[Math.floorMod(channel, CHANNELS)][kind.ordinal()];
     }
 
-    /** Whether this pad sends or receives anything on any channel at all. */
-    public boolean participatesAnywhere() {
-        for (PadChannel[] perKind : links) {
-            for (PadChannel link : perKind) {
-                if (link.participates()) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     public ItemStackHandler filterHandler() {
         return filters;
     }

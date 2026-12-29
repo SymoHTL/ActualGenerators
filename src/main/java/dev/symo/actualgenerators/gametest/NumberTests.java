@@ -131,6 +131,7 @@ public final class NumberTests {
         says(wrong, "1,234,567", "1.234.567", () -> Numbers.sent(1_234_567).getString());
         says(wrong, "34.2M", "34,2M", () -> Numbers.sent(34.2, 1).append("M").getString());
         says(wrong, "1,000.5", "1.000,5", () -> PadWindowText.rate(1_000.5));
+        says(wrong, "2.5M", "2,5M", () -> PadWindowText.rate(2_500_000));
         says(wrong, "<0.01", "<0,01", () -> PadWindowText.rate(0.001));
         says(wrong, "8.4M", "8,4M", () -> PadWindowText.compact(8_400_000));
         says(wrong, "1.25B", "1,25B", () -> PadWindowText.buckets(1_250));
