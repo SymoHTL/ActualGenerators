@@ -434,7 +434,7 @@ a chemical in it.
 
 A pad is also a door: whatever the block behind it pushes into it (an AE2
 pattern provider, a hopper, any mod's pipe) goes straight out on the channels
-the pad has Push on, filtered, prioritised and spread like a send, and whatever
+the pad has Push on, filtered, prioritized and spread like a send, and whatever
 nobody takes comes back in the same call. The pad holds nothing in between,
 and what is pushed costs no FE and ignores Amount and Delay: the pusher's limits
 are the limits.

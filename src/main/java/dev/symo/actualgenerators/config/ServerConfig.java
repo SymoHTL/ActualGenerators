@@ -442,7 +442,7 @@ public final class ServerConfig {
         BUILDER.comment("Per-machine balance.").push("corrosion_cell");
 
         BUILDER.comment(
-                "FE/t produced while oxidising, before speed and batch scaling.",
+                "FE/t produced while oxidizing, before speed and batch scaling.",
                 "A low trickle for a long time: the cell is a slow burner rather than a burst",
                 "generator, so the copper it converts is worth a batch and the rate never is.",
                 "Fully sped up and overclocked one still only makes about 33 x sqrt(9) = 99 FE/t,",
@@ -453,7 +453,7 @@ public final class ServerConfig {
                 "Ticks to advance one copper item by one oxidation stage, at base speed.",
                 "This is what decides the value of the copper rather than the rate: at the defaults",
                 "one stage is worth 33 x 1200 = 39,600 FE, and a block taken all the way from fresh",
-                "to oxidised is worth three stages, 118,800 FE. Running the cell hot cuts that yield",
+                "to oxidized is worth three stages, 118,800 FE. Running the cell hot cuts that yield",
                 "-- speed pays sublinearly for generators -- so patience is the efficient play.");
         CORROSION_CELL_TICKS_PER_STAGE = BUILDER.defineInRange("ticksPerStage", 1200, 1, 72000);
 

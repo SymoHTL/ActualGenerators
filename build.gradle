@@ -1481,7 +1481,7 @@ def checkProseUsesNoRetiredWord = tasks.register('checkProseUsesNoRetiredWord') 
         def retired = [
                 [~/(?i)(?<!\ba )\blots?\b(?! of\b)/, 'a machine works a batch, a pad sends an amount'],
                 [~/(?i)\bcrouch/, 'the game calls it Sneak'],
-                [~/(?i)\b(colour|centre|armour|grey|aluminium|neighbour|labelled|normalis|storey)/,
+                [~/(?i)\b(colour|centre|armour|grey|aluminium|neighbour|labelled|(normal|oxid|priorit)is|storey)/,
                         'the game writes American English: color, center, armor, gray, aluminum, neighbor'],
                 [~/(?i)\bat nothing\b/, 'a thing is used in the air'],
                 [~/\b(Sight|Breather|Servo|Damper|Booster|Wide Field|Induction|Seeder|Feeder|Purifier|Long Reach|Heat Guard|Soft Soles|(Shield|Spring) Module)\b/,

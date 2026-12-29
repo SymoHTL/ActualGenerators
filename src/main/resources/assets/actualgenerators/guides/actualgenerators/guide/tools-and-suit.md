@@ -46,7 +46,7 @@ better. Nothing here wears out.
 Pick a Flux Crystal up in your inventory and right-click the tool with it: it goes in, and the one
 that was in it comes back with the charge it has left. The window does the same. It opens with the
 key "Arc Suit and tool settings" (I, unless you change it in the controls) for the tool in your hand or the suit you
-wear, and when you sneak and use a tool on nothing.
+wear, and when you sneak and use a tool in the air.
 
 Everything costs a share of what the crystal holds when it is full: a block or a hit 0.01 %, a shot 0.1 %.
 So a full charge digs ten thousand blocks with every crystal, and a better one digs them faster and harder.
