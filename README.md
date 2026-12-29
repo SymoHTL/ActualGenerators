@@ -272,7 +272,7 @@ tick.
   whose size is the speed of its particle: 0.667, 0.875 or 0.933 of the speed of light. Lead and nickel make
   Darmstadtium, the metal of the ultimate tier; the larger rings double Echo
   Shards and Nether Stars. The beam climbs over a minute of full power and falls
-  five times as fast when the power dips. You see it: two lights race round the tube until they are
+  five times as fast when the power dips. You see it: a light races round the tube until it is
   one ring, and every collision sends out two rings of light, one level and one upright. Recipes of all three are datapack types
   (`actualgenerators:growing`, `drilling`, `colliding`).
 - **Resonance Crusher** (ore processing) — **Built.** Every material has a

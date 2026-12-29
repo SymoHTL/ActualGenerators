@@ -263,7 +263,7 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         while (in > 1 && speedIn(in - 1) == soon) {
             in--;
         }
-        shown = new BeamNews((float) now, (float) soon, in, atWork() && inserted, what);
+        shown = new BeamNews((float) now, (float) soon, in, atWork() && inserted, ticksLeft(), what);
         Vec3 middle = soundPlace().at();
         PacketDistributor.sendToPlayersNear(level, null, middle.x, middle.y, middle.z, SEEN_FROM + soundPlace().near(),
                 new BeamPayload(worldPosition, shown));
