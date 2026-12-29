@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.CarriedClock;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
@@ -63,12 +64,12 @@ final class Fins {
     /** Whether they took something away in the last second. */
     static boolean isBusy(ServerPlayer player) {
         Wearer wearer = Wearer.known(player);
-        return wearer != null && player.level().getGameTime() - wearer.finsAt < ArcSuit.PASS_TICKS;
+        return wearer != null && CarriedClock.now(player) - wearer.finsAt < ArcSuit.PASS_TICKS;
     }
 
     private static void did(Player player) {
         if (player instanceof ServerPlayer server) {
-            Wearer.of(server).finsAt = server.level().getGameTime();
+            Wearer.of(server).finsAt = CarriedClock.now(server);
         }
     }
 

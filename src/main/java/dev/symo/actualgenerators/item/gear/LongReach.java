@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.CarriedClock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -39,7 +40,7 @@ final class LongReach {
         if (wearer != null) {
             double own = player.blockInteractionRange() - more;
             wearer.far = more > 0 && new AABB(pos).distanceToSqr(player.getEyePosition()) > own * own ? pos.immutable() : null;
-            wearer.farAt = player.level().getGameTime();
+            wearer.farAt = CarriedClock.now(player);
         }
     }
 
@@ -64,9 +65,9 @@ final class LongReach {
     /** What is built stands in the block that was clicked, or against it. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     static void onPlace(BlockEvent.EntityPlaceEvent event) {
-        Wearer wearer = event.getEntity() instanceof ServerPlayer player ? Wearer.known(player) : null;
-        if (wearer != null && wearer.far != null && wearer.farAt == event.getEntity().level().getGameTime() && wearer.far.distManhattan(event.getPos()) <= 1) {
-            pay((ServerPlayer) event.getEntity(), wearer);
+        if (event.getEntity() instanceof ServerPlayer player && Wearer.known(player) instanceof Wearer wearer
+                && wearer.far != null && wearer.farAt == CarriedClock.now(player) && wearer.far.distManhattan(event.getPos()) <= 1) {
+            pay(player, wearer);
         }
     }
 

@@ -58,7 +58,7 @@ public final class PadRun {
         DONE,
         /** The next whole pad cannot be paid. */
         SHORT,
-        /** The player said so, or the card may not be used any more. */
+        /** The player said so or may not build any more, or the card may not be used any more. */
         STOPPED,
         /** The player went to another dimension, died or logged off. */
         LEFT
@@ -177,7 +177,8 @@ public final class PadRun {
             return;
         }
         LinkNetworkManager manager = manager();
-        if (!card.mayBeUsedBy(player, manager) || card.network().filter(id -> !manager.exists(id)).isPresent()) {
+        // Laid by nobody's hand, so nothing of the game holds it back from a player set to adventure mode or to watching.
+        if (!player.mayBuild() || !card.mayBeUsedBy(player, manager) || card.network().filter(id -> !manager.exists(id)).isPresent()) {
             end(End.STOPPED, ItemStack.EMPTY);
             return;
         }

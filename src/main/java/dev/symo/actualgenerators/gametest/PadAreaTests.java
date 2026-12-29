@@ -43,6 +43,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -811,6 +812,31 @@ public final class PadAreaTests {
                     helper.assertTrue(PadRun.of(player) == null, "it ends with the player");
                     helper.assertTrue(saidLast(player).contains(WINDOW + "ended.left"), "and says so: " + saidLast(player));
                 })
+                .thenSucceed();
+    }
+
+    /** The window may have been open when the player was set to a mode that lays no blocks: the run ends there. */
+    @GameTest(template = FIELD)
+    public static void aPlayerWhoMayNotBuildAnyMoreLaysNoPads(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        give(player, ModItems.LOGIC_PAD.get(), 5);
+        give(player, ModItems.FILTER.get(), 5);
+        overTheRow(helper, player);
+        press(helper, player, PadAreaMenu.BUTTON_PLACE);
+        player.setGameMode(GameType.ADVENTURE);
+        helper.startSequence()
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 0, "pads a player in adventure mode laid");
+                    helper.assertValueEqual(carried(player, ModItems.LOGIC_PAD.get()), 5, "pads the player still carries");
+                    helper.assertValueEqual(ended(player).end(), PadRun.End.STOPPED, "how the run ended");
+                    player.setGameMode(GameType.SURVIVAL);
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> helper.assertValueEqual(padsOf(helper).size(), 5, "pads laid once the player may build again"))
                 .thenSucceed();
     }
 

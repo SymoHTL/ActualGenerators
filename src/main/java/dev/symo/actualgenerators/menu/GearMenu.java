@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
+import dev.symo.actualgenerators.item.CarriedClock;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcCutterItem;
@@ -487,7 +488,7 @@ public class GearMenu extends HeldItemMenu {
 
     /** A pass of the tool's Uplink came to this. It stands for a second, as the reason a machine stands still for does. */
     public void uplinkDid(Uplink.State state) {
-        long now = playerInventory.player.level().getGameTime();
+        long now = CarriedClock.now(playerInventory.player);
         if (state.ordinal() != uplink.get() && now >= uplinkStands) {
             uplink.set(state.ordinal());
             uplinkStands = now + MachineBlockEntity.HALT_HOLD_TICKS;

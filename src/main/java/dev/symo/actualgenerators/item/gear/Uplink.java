@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.item.CarriedClock;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
@@ -45,7 +46,7 @@ public final class Uplink {
     /** Every tick of a tool in an inventory: a number looked at, and a pass when its turn has come and it is in a hand. */
     static void tick(ServerPlayer player, ItemStack tool) {
         // Told apart by the player, so that not everybody's falls on one tick.
-        if ((player.level().getGameTime() + player.getId()) % FluxCouplerItem.intervalTicks() != 0
+        if ((CarriedClock.now(player) + player.getId()) % FluxCouplerItem.intervalTicks() != 0
                 || player.getMainHandItem() != tool && player.getOffhandItem() != tool || player.isSpectator()) {
             return;
         }

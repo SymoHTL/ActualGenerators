@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.CarriedClock;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -40,7 +41,7 @@ final class Shield {
             // Just put on, or back in the world: what is more than anybody else has room for are ours from before.
             wearer.shield = Math.clamp(all - room, 0, points);
             wearer.aside = 0;
-            wearer.hurtAt = player.level().getGameTime();
+            wearer.hurtAt = CarriedClock.now(player);
         }
         // An apple whose time is over takes its room along, and what is left of its hearts goes too.
         float others = Math.clamp(all - wearer.shield, 0, room);
@@ -59,7 +60,7 @@ final class Shield {
         }
         Wearer wearer = Wearer.of(player);
         float more = Math.min(A_SECOND, GearStats.shieldPoints() - wearer.shield - wearer.aside);
-        if (more <= 0 || player.level().getGameTime() - wearer.hurtAt < GearStats.shieldTicks()) {
+        if (more <= 0 || CarriedClock.now(player) - wearer.hurtAt < GearStats.shieldTicks()) {
             return;
         }
         long fe = (long) Math.ceil(GearPower.cost(chest, GearCost.SHIELD) * (double) more);
@@ -77,10 +78,9 @@ final class Shield {
     /** Whatever hurts: the hit took its hearts first, and it waits again. */
     @SubscribeEvent
     static void onHurt(LivingDamageEvent.Post event) {
-        Wearer wearer = event.getEntity() instanceof ServerPlayer player ? Wearer.known(player) : null;
-        if (wearer != null) {
+        if (event.getEntity() instanceof ServerPlayer player && Wearer.known(player) instanceof Wearer wearer) {
             wearer.shield -= Math.min(wearer.shield, event.getReduction(DamageContainer.Reduction.ABSORPTION));
-            wearer.hurtAt = event.getEntity().level().getGameTime();
+            wearer.hurtAt = CarriedClock.now(player);
         }
     }
 

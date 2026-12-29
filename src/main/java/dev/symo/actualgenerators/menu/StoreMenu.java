@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.CarriedClock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity.Extent;
 import dev.symo.actualgenerators.storage.StoreBlockEntity;
 import java.util.ArrayList;
@@ -118,7 +119,7 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
         if (!(viewer instanceof ServerPlayer player) || !formed()) {
             return;
         }
-        long now = player.level().getGameTime();
+        long now = CarriedClock.now(player);
         int change = changes();
         if (!sent || change != sentChange && now - sentAt >= SEND_EVERY) {
             sent = true;

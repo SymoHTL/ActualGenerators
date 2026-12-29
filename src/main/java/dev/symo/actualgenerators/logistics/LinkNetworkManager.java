@@ -1899,7 +1899,8 @@ public class LinkNetworkManager extends SavedData {
             teamsMoved = false;
             manager.followTeams();
         }
-        if (!manager.networks.isEmpty()) {
+        // In a frozen world a pad stands still as a hopper does, also where a player's hand has woken it.
+        if (!manager.networks.isEmpty() && server.tickRateManager().runsNormally()) {
             manager.tick(server.overworld().getGameTime());
         }
     }
