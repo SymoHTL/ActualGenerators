@@ -201,7 +201,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.wrench.hint", "Turns a machine · Used crouched, takes it down; its stored FE is lost");
         add("item.actualgenerators.wrench.hint.hatch", "Used crouched on a hatch, switches its auto input or output");
         add("item.actualgenerators.thermal_probe.none", "No heat pocket under this chunk");
-        add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating with the box floor at y=%s or lower");
+        add("item.actualgenerators.thermal_probe.pocket", "Heat pocket %s / %s FE (%s%%) \u00b7 full rating from y=%s down");
         add("item.actualgenerators.linking_tool.hint.held", "Held, it shows every pad, its network, the centre and the reach \u00b7 Crouch and use: what it shows");
         add(ModItems.FILTER.get(), "Filter");
         add("item.actualgenerators.filter.blank", "Blank: anything passes");

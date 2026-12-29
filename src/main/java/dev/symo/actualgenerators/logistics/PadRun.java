@@ -215,7 +215,7 @@ public final class PadRun {
         supply.news().tell();
         // The window the run was started in counts it, and the line over the hotbar lies behind that window.
         if (!player.hasDisconnected() && !(player.containerMenu instanceof PadAreaMenu)) {
-            player.displayClientMessage(ConfigCardItem.told(tally), true);
+            ConfigCardItem.say(player, ConfigCardItem.told(tally));
         }
     }
 

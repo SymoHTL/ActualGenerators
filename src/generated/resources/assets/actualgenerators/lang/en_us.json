@@ -1492,7 +1492,7 @@
   "item.actualgenerators.thermal_probe.none": "No heat pocket under this chunk",
   "item.actualgenerators.thermal_probe.ore": "%s %s%%",
   "item.actualgenerators.thermal_probe.ores": "For a Drilling Rig here: %s",
-  "item.actualgenerators.thermal_probe.pocket": "Heat pocket %s / %s FE (%s%%) · full rating with the box floor at y=%s or lower",
+  "item.actualgenerators.thermal_probe.pocket": "Heat pocket %s / %s FE (%s%%) · full rating from y=%s down",
   "item.actualgenerators.thermal_sludge_bucket": "Thermal Sludge Bucket",
   "item.actualgenerators.tier_upgrade.hint": "Crouch and use on a machine or pad; a higher tier swaps the fitted one out",
   "item.actualgenerators.tier_upgrade.installed": "Now %s tier",

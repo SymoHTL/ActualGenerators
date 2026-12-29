@@ -19,7 +19,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -39,6 +39,7 @@ import net.neoforged.neoforge.common.CommonHooks;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -64,7 +65,9 @@ import java.util.Set;
 public class ConfigCardItem extends Item {
     /** How many pad blocks one paste may walk out to: a wall of pads, not a whole base. */
     private static final int FLOOD_LIMIT = 256;
-    private static final String SEPARATOR = " · ";
+    private static final Component SEPARATOR = Component.literal(" · ");
+    /** How many facts one line over the hotbar has room for on the narrowest screen. */
+    private static final int OVER_THE_HOTBAR = 2;
 
     public ConfigCardItem(Properties properties) {
         super(properties);
@@ -156,15 +159,24 @@ public class ConfigCardItem extends Item {
     }
 
     /** What the action bar says of a run over many machines when it is over. */
-    public static Component told(PadRun.Tally tally) {
-        MutableComponent message = Component.empty();
-        for (PadAreaWindowText.Fact fact : PadAreaWindowText.told(tally)) {
-            if (!message.getSiblings().isEmpty()) {
-                message.append(SEPARATOR);
-            }
-            message.append(fact.text());
+    public static List<Component> told(PadRun.Tally tally) {
+        return PadAreaWindowText.told(tally).stream().map(PadAreaWindowText.Fact::text).toList();
+    }
+
+    /** Says these over the hotbar, the first two where there are more: then the chat has them all, since it breaks a line. */
+    public static void say(ServerPlayer player, List<Component> facts) {
+        player.displayClientMessage(overTheHotbar(facts), true);
+        if (facts.size() > OVER_THE_HOTBAR) {
+            player.displayClientMessage(joined(facts), false);
         }
-        return message;
+    }
+
+    public static Component overTheHotbar(List<Component> facts) {
+        return joined(facts.subList(0, Math.min(facts.size(), OVER_THE_HOTBAR)));
+    }
+
+    private static Component joined(List<Component> facts) {
+        return ComponentUtils.formatList(facts, SEPARATOR, fact -> fact);
     }
 
     /** Crouch copies the pad; a plain use with a pad on the card asks the question, and the answer comes back as a payload. */
@@ -287,7 +299,7 @@ public class ConfigCardItem extends Item {
                 }
             }
         }
-        player.displayClientMessage(pasted(applied, foreign, refused), true);
+        say(player, pasted(applied, foreign, refused));
     }
 
     /**
@@ -320,26 +332,27 @@ public class ConfigCardItem extends Item {
         if (snapshot == null) {
             return;
         }
-        player.displayClientMessage(pasted(snapshot.applyTo(face, player, true), 0, 0), true);
+        say(player, pasted(snapshot.applyTo(face, player, true), 0, 0));
     }
 
-    private static MutableComponent pasted(PadSnapshot.Applied applied, int foreign, int refused) {
+    /** What a paste came to, the most telling first. */
+    public static List<Component> pasted(PadSnapshot.Applied applied, int foreign, int refused) {
         if (applied.locked()) {
-            return Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED);
+            return List.of(Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED));
         }
-        MutableComponent message = Component.translatable(Counted.key("item.actualgenerators.config_card.pad.pasted", applied.pads()),
-                Numbers.sent(applied.pads()));
+        List<Component> facts = new ArrayList<>();
+        facts.add(Component.translatable(Counted.key("item.actualgenerators.config_card.pad.pasted", applied.pads()), Numbers.sent(applied.pads())));
         if (applied.lacksAnything()) {
-            message.append(SEPARATOR).append(Component.translatable("item.actualgenerators.config_card.pad.missing",
+            facts.add(Component.translatable("item.actualgenerators.config_card.pad.missing",
                     Numbers.sent(Math.max(applied.missingFilters(), applied.missingUpgrades()))));
         }
         if (foreign > 0) {
-            message.append(SEPARATOR).append(Component.translatable(PadAreaWindowText.FOREIGN, Numbers.sent(foreign)));
+            facts.add(Component.translatable(PadAreaWindowText.FOREIGN, Numbers.sent(foreign)));
         }
         if (refused > 0) {
-            message.append(SEPARATOR).append(Component.translatable(PadAreaWindowText.REFUSED, Numbers.sent(refused)));
+            facts.add(Component.translatable(PadAreaWindowText.REFUSED, Numbers.sent(refused)));
         }
-        return message;
+        return facts;
     }
 
     @Override

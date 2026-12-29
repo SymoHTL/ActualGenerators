@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -120,15 +121,15 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     private record Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
                          List<BlockPos> inside, BlockPos min, BlockPos max, InventoryNews news, List<ItemEntity> onTheGround) {
         private Build(ServerPlayer player, @Nullable Structure old, List<BlockPos> down, List<BlockPos> left,
-                      List<BlockPos> inside, BlockPos min, BlockPos max) {
-            this(player, old, down, left, inside, min, max, new InventoryNews(player), new ArrayList<>());
+                      List<BlockPos> inside, BlockPos min, BlockPos max, List<ItemEntity> onTheGround) {
+            this(player, old, down, left, inside, min, max, new InventoryNews(player), onTheGround);
         }
 
         private boolean isDone() {
             return left.isEmpty() && inside.isEmpty();
         }
 
-        /** What this build itself threw down for want of room in the bag and still lies there, or null. */
+        /** What this build, or one before it, threw down for want of room in the bag and still lies there, or null. */
         private @Nullable ItemEntity lying(Predicate<ItemStack> which) {
             onTheGround.removeIf(item -> !item.isAlive());
             return onTheGround.stream().filter(item -> which.test(item.getItem())).findFirst().orElse(null);
@@ -190,6 +191,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      * biggest Tesla Array a walk is tens of thousands of positions (review, 2026-12-12).
      */
     public static final int WALKS_AT_ONCE = 8;
+    /** How far from the controller what a build threw down is looked for, in blocks: it lands a step away from it. */
+    private static final int LIES_WITHIN = 4;
     public static final int TICKS_PER_WALK = 5;
     @NotSaved("the press budget: a load starts it full")
     private int walksLeft = WALKS_AT_ONCE;
@@ -904,7 +907,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         Plan plan = rest != null ? rest.up() : plan(server, player, corners[0], corners[1], Set.of());
         List<BlockPos> down = rest != null ? rest.down() : new ArrayList<>();
         building = plan.wanted().isEmpty() && down.isEmpty() ? null
-                : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1]);
+                : new Build(player, rest == null ? null : rest.old(), down, plan.wanted(), plan.inside(), corners[0], corners[1], thrownDownFor(server, player));
         countAnew(plan);
         // A press always answers, or a player who pressed it is left guessing.
         if (building != null && !down.isEmpty()) {
@@ -1051,7 +1054,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
-        building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.up().inside(), plan.min(), plan.max());
+        building = new Build(player, plan.old(), plan.down(), plan.up().wanted(), plan.up().inside(), plan.min(), plan.max(), thrownDownFor(server, player));
         tellTheResize(player, plan.down(), plan.up());
         setChanged();
     }
@@ -1534,6 +1537,14 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return true;
     }
 
+    /**
+     * What this player threw down round the controller, by hand or because a build before had no room in the bag: one that
+     * goes on with a stopped one lays that too, after a restart as well. Looked for once a press.
+     */
+    private List<ItemEntity> thrownDownFor(ServerLevel level, ServerPlayer player) {
+        return new ArrayList<>(level.getEntitiesOfClass(ItemEntity.class, new AABB(worldPosition).inflate(LIES_WITHIN), item -> item.getOwner() == player));
+    }
+
     /** The first stack of {@link #interiorBlocks} the player carries, else one this build had no room in the bag for; or empty. */
     private ItemStack carriedPart(Build build) {
         Predicate<ItemStack> belongs = stack -> interiorBlocks().stream().anyMatch(part -> stack.is(part.asItem()));
@@ -1590,6 +1601,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
                 build.news().fell(back.getCount());
                 ItemEntity lies = new ItemEntity(level, worldPosition.getX() + 0.5, worldPosition.getY() + 1.25, worldPosition.getZ() + 0.5, back);
                 lies.setDefaultPickUpDelay();
+                lies.setThrower(player);
                 level.addFreshEntity(lies);
                 build.onTheGround().add(lies);
             }

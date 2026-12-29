@@ -1491,7 +1491,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.gear.module.twice", "Schon darin: %s");
         add("message.actualgenerators.gear.module.against", "Diese beiden gehen nicht zusammen: %1$s, %2$s");
         add("message.actualgenerators.gear.module.full", "%s: Alle Plätze für Module sind belegt");
-        add("message.actualgenerators.gear.module.next_slot", "%1$s: kein freier Platz. Der nächste öffnet sich mit: %2$s");
+        add("message.actualgenerators.gear.module.next_slot", "%1$s: kein Platz frei. Mehr Platz mit: %2$s");
         add("item.actualgenerators.gold_dust", "Goldstaub");
         add("item.actualgenerators.gold_tier_upgrade", "Goldstufen-Upgrade");
         add("item.actualgenerators.hammer", "Hammer");
@@ -1554,7 +1554,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.rig.now", "%s, kommt gerade hoch");
         add("gui.actualgenerators.rig.more", "Weitere Erze: %s");
         add("item.actualgenerators.thermal_probe.none", "Keine Hitzetasche unter diesem Chunk");
-        add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert mit dem Strukturboden auf y=%s oder tiefer");
+        add("item.actualgenerators.thermal_probe.pocket", "Hitzetasche %s / %s FE (%s%%) · voller Nennwert ab y=%s abwärts");
         add("item.actualgenerators.thermal_sludge_bucket", "Thermalschlamm-Eimer");
         add("item.actualgenerators.drilling_mud_bucket", "Bohrschlamm-Eimer");
         add("item.actualgenerators.liquid_experience_bucket", "Erfahrungs-Eimer");

@@ -32,7 +32,6 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
-import java.util.stream.LongStream;
 
 /**
  * Where a Flux Vault's charge goes when a part of it does: no more is ever in it than its crystals have
@@ -397,40 +396,45 @@ public final class VaultChargeTests {
         sequence.thenSucceed();
     }
 
-    /** A Resize of a vault, and how it is stopped on its way: not at all, for want of glass, or by a second press. */
-    private record Resize(int from, int to, String stop) {
+    /** A Resize of a vault, how it is stopped on its way (not at all, for want of glass, or by a second press), and whether the bag is full. */
+    private record Resize(int from, int to, String stop, boolean full) {
         private static final String FOR_GLASS = " that stopped for want of glass";
         private static final String BY_A_PRESS = " that a second press stopped";
-        private static final String FULL_BAG = " with no room in the bag";
+
+        private Resize(int from, int to, String stop) {
+            this(from, to, stop, false);
+        }
 
         @Override
         public String toString() {
-            return " in a Resize from " + from + " to " + to + stop;
+            return " in a Resize from " + from + " to " + to + stop + (full ? " with no room in the bag" : "");
         }
     }
 
     /**
      * A Resize of a full vault keeps every FE the crystals in the new size have room for: straight through, and
      * stopped half way and gone on with. From 7 to 5 the racks stand where the smaller one has no room, so they
-     * are in the bag meanwhile, or on the ground where the bag is full, and the build finds them there. Mutations: no
-     * {@code isBetweenSizes} in {@code onStructureValidated}, nothing {@code lying} for {@code carriedPart}.
+     * are in the bag meanwhile, or on the ground where the bag is full, and the build finds them there, the one of a
+     * later press too. Mutations: no {@code isBetweenSizes} in {@code onStructureValidated}, nothing {@code lying} for
+     * {@code carriedPart}, nothing {@code thrownDownFor} for a new {@code Build}.
      */
-    @GameTest(template = "field", timeoutTicks = 900)
+    @GameTest(template = "field", timeoutTicks = 1_100)
     public static void aResizeLosesNoChargeThatHasRoom(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
         BlockPos controller = new BlockPos(10, 1, 8);
         int racks = 18;
         var sequence = helper.startSequence();
         for (Resize resize : List.of(new Resize(5, 7, ""), new Resize(5, 7, Resize.FOR_GLASS), new Resize(5, 3, ""),
-                new Resize(7, 5, ""), new Resize(7, 5, Resize.BY_A_PRESS), new Resize(7, 5, Resize.FULL_BAG))) {
+                new Resize(7, 5, ""), new Resize(7, 5, Resize.BY_A_PRESS), new Resize(7, 5, "", true), new Resize(7, 5, Resize.BY_A_PRESS, true))) {
             StoreRigs.Store rig = StoreRigs.vault(helper, controller.west(resize.from() / 2), resize.from());
-            boolean full = resize.stop().equals(Resize.FULL_BAG);
-            boolean stops = !full && !resize.stop().isEmpty();
+            boolean full = resize.full();
+            boolean stops = !resize.stop().isEmpty();
             long[] held = new long[1];
             sequence.thenExecute(() -> {
                         for (BlockPos pos : BlockPos.betweenClosed(controller.offset(-4, 0, -1), controller.offset(4, 8, 8))) {
                             helper.setBlock(pos, Blocks.AIR);
                         }
+                        onTheGround(helper, controller).forEach(ItemEntity::discard);
                         player.getInventory().clearContent();
                         for (int spot = 0; spot < racks; spot++) {
                             StoreRigs.rack(helper, resize.from() == 7 ? rig.inside(spot % 5, 4, spot / 5) : rig.inside(spot % 3, spot / 9, spot / 3 % 3), LEAD);
@@ -460,14 +464,17 @@ public final class VaultChargeTests {
                         if (stops) {
                             FluxVaultBlockEntity vault = open(helper, rig);
                             helper.assertTrue(!vault.isBuilding(), "the rig: it stopped" + resize);
-                            helper.assertValueEqual(all(helper, rig, player), held[0], "FE in the controller, in the racks and in the bag" + resize);
-                            player.setGameMode(GameType.CREATIVE);
+                            long lies = onTheGround(helper, controller).stream().mapToLong(item -> chargeOf(item.getItem())).sum();
+                            helper.assertTrue(!full || lies > 0, "the rig: racks lie on the ground" + resize);
+                            helper.assertValueEqual(all(helper, rig, player) + lies, held[0], "FE in the controller, in the racks, in the bag and on the ground" + resize);
+                            player.setGameMode(full ? GameType.SURVIVAL : GameType.CREATIVE);
                             vault.startBuild(player);
                         }
                     })
                     .thenExecuteAfter(60, () -> {
-                        FluxVaultBlockEntity vault = rig.vault();
-                        helper.assertValueEqual(vault.structure().sizeX(), resize.to(), "the rig: how wide it stands" + resize);
+                        FluxVaultBlockEntity vault = EnergyBalanceTests.at(helper, rig.controllerPos(), FluxVaultBlockEntity.class);
+                        helper.assertTrue(vault.isFormed(), "the vault stands once the build is done" + resize);
+                        helper.assertValueEqual(vault.structure().sizeX(), resize.to(), "how wide it stands" + resize);
                         long room = FluxVaultBlockEntity.capacityOf(new int[]{(resize.to() == 3 ? 1 : racks) * CELLS, 0, 0, 0, 0});
                         helper.assertValueEqual(vault.energyStorage().capacity(), room, "FE it has room for" + resize);
                         helper.assertValueEqual(vault.energyStorage().stored(), Math.min(held[0], room), "FE in it" + resize);
@@ -750,8 +757,16 @@ public final class VaultChargeTests {
     private static long all(GameTestHelper helper, StoreRigs.Store rig, ServerPlayer player) {
         long inside = helper.getLevel().getBlockEntity(helper.absolutePos(rig.controllerPos())) instanceof FluxVaultBlockEntity vault
                 ? vault.energyStorage().stored() : 0;
-        LongStream bag = player.getInventory().items.stream().mapToLong(stack -> stack.getCount()
-                * (FluxCrystalItem.energyOf(stack) + chargesOn(stack).stream().mapToLong(Long::longValue).sum()));
-        return inside + inRacks(helper, rig) + bag.sum();
+        return inside + inRacks(helper, rig) + player.getInventory().items.stream().mapToLong(VaultChargeTests::chargeOf).sum();
+    }
+
+    /** The FE on a stack of crystals or of racks. */
+    private static long chargeOf(ItemStack stack) {
+        return stack.getCount() * (FluxCrystalItem.energyOf(stack) + chargesOn(stack).stream().mapToLong(Long::longValue).sum());
+    }
+
+    /** What lies round the controller of a rig in the field. */
+    private static List<ItemEntity> onTheGround(GameTestHelper helper, BlockPos controller) {
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, new AABB(helper.absolutePos(controller)).inflate(6));
     }
 }
