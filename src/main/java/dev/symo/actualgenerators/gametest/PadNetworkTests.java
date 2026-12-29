@@ -194,11 +194,13 @@ public final class PadNetworkTests {
     @GameTest(template = PLATFORM, batch = TEAMS)
     public static void whoMayUseANetworkGoesOnWithALeftClickAndBackWithARight(GameTestHelper helper) {
         LinkNetworkManager manager = manager(helper);
-        ServerPlayer owner = testPlayer(helper, "ag-owner");
-        UUID network = network(helper, owner);
         barrel(helper, SOURCE);
-        manager.join(face(helper, SOURCE_PAD), network, owner);
         for (boolean there : new boolean[]{true, false}) {
+            // Another player each time: one is answered eight presses a tick.
+            ServerPlayer owner = testPlayer(helper, "ag-owner-" + there);
+            UUID network = network(helper, owner);
+            manager.leave(face(helper, SOURCE_PAD));
+            manager.join(face(helper, SOURCE_PAD), network, owner);
             List<Sharing> all = there ? List.of(Sharing.PRIVATE, Sharing.TEAM, Sharing.PUBLIC) : List.of(Sharing.PRIVATE, Sharing.PUBLIC);
             with(there ? new StandInTeams() : null, () -> {
                 NetworkPickerMenu picker = open(helper, owner, SOURCE_PAD);

@@ -1635,7 +1635,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Click again to hand it to %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Only the new owner can give it back");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Too many empty networks");
-        add("gui.actualgenerators.picker.answer.heir_full", "Player has too many networks");
+        add("gui.actualgenerators.picker.answer.heir_full", "Has too many networks");
         add("gui.actualgenerators.picker.answer.not_yours", "Not yours to move");
         add("jade.actualgenerators.link.pad", "%s pad: %s");
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");

@@ -1043,7 +1043,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.armed", "Nochmal klicken: übergeben an %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Nur der neue Besitzer kann es zurückgeben");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Zu viele leere Netzwerke");
-        add("gui.actualgenerators.picker.answer.heir_full", "Spieler hat zu viele Netzwerke");
+        add("gui.actualgenerators.picker.answer.heir_full", "Hat zu viele Netzwerke");
         add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
         add("gui.actualgenerators.picker.members", "Eingeladen");
         add("gui.actualgenerators.picker.members.none", "Niemand eingeladen");

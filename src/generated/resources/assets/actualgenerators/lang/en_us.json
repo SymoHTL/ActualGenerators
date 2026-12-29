@@ -1114,7 +1114,7 @@
   "gui.actualgenerators.pad_area.to_place.one": "%s pad to place",
   "gui.actualgenerators.pad_area.unloaded": "%s blocks in unloaded chunks",
   "gui.actualgenerators.pad_area.unloaded.one": "%s block in an unloaded chunk",
-  "gui.actualgenerators.picker.answer.heir_full": "Player has too many networks",
+  "gui.actualgenerators.picker.answer.heir_full": "Has too many networks",
   "gui.actualgenerators.picker.answer.not_yours": "Not yours to move",
   "gui.actualgenerators.picker.answer.too_many_empty": "Too many empty networks",
   "gui.actualgenerators.picker.claim": "Claim",
