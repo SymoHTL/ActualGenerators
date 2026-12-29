@@ -57,7 +57,13 @@ jobs:
             echo "$deleted"
             exit 1
           fi
-          echo "frozen since $since: no line of the frozen lists deleted against $base"
+          rewritten=$(git diff --no-renames --name-status "$base" HEAD -- src/main/resources/data/actualgenerators/saves_of_before | grep -v '^A' || true)
+          if [ -n "$rewritten" ]; then
+            echo "What an older version saved is only ever added, and this changes or deletes it:"
+            echo "$rewritten"
+            exit 1
+          fi
+          echo "frozen since $since: no line of the frozen lists deleted against $base, no file of older saves touched"
 
       - name: GameTests
         run: ./gradlew runGameTestServer

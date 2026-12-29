@@ -1,6 +1,7 @@
 # Every id of Actual Generators a world keeps by name: one line a registered id
 # ("<registry> <id>"), one a value of a block state property ("state <block> <property>=<value>")
-# and one a config key with its type ("config <server|client> <path> <type>").
+# one a config key with its type ("config <server|client> <path> <type>") and one a value that is saved
+# by its number ("number <what> <number> <value>"): a new value goes behind the last.
 # Checked by gametest/FrozenIdTests on every gametest run; written by
 # ./gradlew runGameTestServer -Pwriteids (a run that writes fails, since it checked nothing).
 # From the day the pack world is made a line here is never deleted: the id stays registered.
@@ -721,6 +722,75 @@ neoforge:fluid_type actualgenerators:ethylene
 neoforge:fluid_type actualgenerators:liquid_experience
 neoforge:fluid_type actualgenerators:thermal_brine
 neoforge:fluid_type actualgenerators:thermal_sludge
+number drill_mode 0 SINGLE
+number drill_mode 1 FACE
+number drill_mode 2 VEIN
+number hatch_signal 0 CONTROL
+number hatch_signal 1 FORMED
+number hatch_signal 2 WORKING
+number hatch_signal 3 ENERGY
+number hatch_signal 4 ITEMS
+number hatch_signal 5 EFFICIENCY
+number modules/arc_boots 0 DAMPER
+number modules/arc_caster 0 BOOSTER
+number modules/arc_caster 1 MAGNET
+number modules/arc_caster 2 WIDE_FIELD
+number modules/arc_caster 3 FOCUS
+number modules/arc_caster 4 STUN
+number modules/arc_chestplate 0 FLIGHT
+number modules/arc_cutter 0 BOOSTER
+number modules/arc_cutter 1 MAGNET
+number modules/arc_cutter 2 INDUCTION
+number modules/arc_cutter 3 SEEDER
+number modules/arc_cutter 4 LIVE_EDGE
+number modules/arc_helmet 0 SIGHT
+number modules/arc_helmet 1 BREATHER
+number modules/arc_leggings 0 SERVO
+number modules/tuning_drill 0 BOOSTER
+number modules/tuning_drill 1 MAGNET
+number modules/tuning_drill 2 WIDE_FIELD
+number modules/tuning_drill 3 INDUCTION
+number pad_signal_source 0 SIGNAL
+number pad_signal_source 1 COMPARATOR
+number pad_signal_source 2 STOCK
+number pad_spread 0 NEAREST_FIRST
+number pad_spread 1 ROUND_ROBIN
+number pad_spread 2 RANDOM
+number pad_spread 3 EVEN_SPLIT
+number preview_size 0 WIDTH
+number preview_size 1 HEIGHT
+number preview_size 2 DEPTH
+number redstone_mode 0 ALWAYS
+number redstone_mode 1 WITH_SIGNAL
+number redstone_mode 2 WITHOUT_SIGNAL
+number side 0 FRONT
+number side 1 BACK
+number side 2 LEFT
+number side 3 RIGHT
+number side 4 TOP
+number side 5 BOTTOM
+number side_mode 0 DISABLED
+number side_mode 1 INPUT
+number side_mode 2 OUTPUT
+number side_mode 3 BOTH
+number suit_look 0 BULWARK
+number suit_look 1 VECTOR
+number suit_look 2 STORMCALLER
+number tier 0 NONE
+number tier 1 IRON
+number tier 2 GOLD
+number tier 3 DIAMOND
+number tier 4 NETHERITE
+number tier 5 ULTIMATE
+number transfer_kind 0 ITEM
+number transfer_kind 1 FLUID
+number transfer_kind 2 ENERGY
+number transfer_kind 3 REDSTONE
+number transfer_kind 4 CHEMICAL
+number upgrade_slot 0 ENERGY
+number upgrade_slot 1 SPEED
+number upgrade_slot 2 OVERCLOCK
+number upgrade_slot 3 STACK
 state actualgenerators:annihilation_furnace facing=east
 state actualgenerators:annihilation_furnace facing=north
 state actualgenerators:annihilation_furnace facing=south
