@@ -792,11 +792,17 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.link.value.off.out", "nichts");
         add("gui.actualgenerators.meal", "Je Mahl: %s FE");
         add("gui.actualgenerators.mode.both", "Ein- und Ausgang");
+        add("gui.actualgenerators.mode.both.tip", "Hier geht etwas hinein und heraus");
         add("gui.actualgenerators.mode.charging", "Lädt Kristalle -- Klick: entladen");
         add("gui.actualgenerators.mode.disabled", "Zu");
+        add("gui.actualgenerators.mode.disabled.tip", "Hier geht nichts durch");
         add("gui.actualgenerators.mode.discharging", "Entlädt Kristalle -- Klick: laden");
         add("gui.actualgenerators.mode.input", "Eingang");
+        add("gui.actualgenerators.mode.input.tip", "Hier geht nur etwas hinein");
+        add("gui.actualgenerators.mode.none", "Passiv");
+        add("gui.actualgenerators.mode.none.tip", "Dieser Block bewegt hier selbst nichts, andere dürfen");
         add("gui.actualgenerators.mode.output", "Ausgang");
+        add("gui.actualgenerators.mode.output.tip", "Hier kommt nur etwas heraus");
         // Die Speicher.
         add("block.actualgenerators.flux_glass", "Fluxglas");
         add("block.actualgenerators.flux_rack", "Fluxregal");

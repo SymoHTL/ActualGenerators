@@ -662,8 +662,8 @@ public class NetworkOverviewScreen extends SlotlessScreen<NetworkOverviewMenu> {
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        scrollBy(-(int) Math.signum(scrollY));
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        scrollBy(-(int) Math.signum(by));
         return true;
     }
 }

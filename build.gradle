@@ -842,14 +842,34 @@ def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
 }
 tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
 
+// A button that cycles goes one on with a left click and one back with a right. What the source
+// shows: an enum that says what comes next() says what came previous(); a method named cycle...
+// takes the direction; and a window (menu/) never steps one way in a statement without stepping the
+// other. The walk over every window is
+// MachineFrameworkTests.everyCyclingButtonGoesOnWithALeftClickAndBackWithARight. A screen turns no
+// button by itself: which ones there are is the menu's word (menu/Turns), WheelTests walks them, and
+// client/TurnedButtons hears the click and the mouse wheel for all windows. So a screen names no id
+// that goes back, and what a right click does besides turning stands in the table below.
 def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
     def sources = fileTree('src/main/java') { include '**/*.java'; exclude '**/gametest/**' }
     def root = projectDir.toPath()
+    // The lines of a screen that ask for the right button, and what it does there besides turning a button.
+    def rightClicks = [
+            'AreaMachineScreen.java'  : [1, 'a bigger step'],
+            'DepotScreen.java'        : [3, 'clears the search, puts in one, takes half a stack'],
+            'EnergyInjectorScreen.java': [1, 'leaves the box typed in'],
+            'FilterScreen.java'       : [2, 'one of what the mouse holds, and leaves the box typed in'],
+            'FluxVaultScreen.java'    : [2, 'puts in one, takes one out'],
+            'LogicPadScreen.java'     : [1, 'a bigger step, opens the Filter'],
+            'MultiblockPreviewRow.java': [1, 'a bigger step'],
+    ]
     inputs.files(sources)
     doLast {
         def offenders = []
         def enums = 0
         def steps = 0
+        def screens = 0
+        def rights = [:]
         sources.each { file ->
             def path = root.relativize(file.toPath()).toString().replace('\\', '/')
             def code = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
@@ -868,8 +888,20 @@ def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
             if (!path.contains('/client/')) {
                 def cycle = code =~ /\b(cycle\w*)\s*\(([^()]*)\)\s*\{/
                 while (cycle.find()) {
-                    if (!(cycle.group(2) =~ /\bboolean\s+back\b/).find()) {
+                    // Turn.cycle names the two buttons and takes the id of the one that goes back.
+                    if (!(cycle.group(2) =~ /\b(boolean|int)\s+back\b/).find()) {
                         offenders << "${path}: ${cycle.group(1)}(${cycle.group(2).trim()}) takes no 'boolean back'"
+                    }
+                }
+            }
+            if (path.contains('/client/')) {
+                screens++
+                code.readLines().each { line ->
+                    if (line =~ /\b(BUTTON|PRESS)_\w*_BACK\b/) {
+                        offenders << "${path}: turns a button back by itself, which is one of its menu's turns(): ${line.trim()}"
+                    }
+                    if (line =~ /\bbutton\s*[=!]=\s*1\b|MOUSE_BUTTON_RIGHT\b/) {
+                        rights[file.name] = (rights[file.name] ?: 0) + 1
                     }
                 }
             }
@@ -886,15 +918,23 @@ def checkCyclesGoBothWays = tasks.register('checkCyclesGoBothWays') {
                 }
             }
         }
-        if (enums < 4 || steps < 4) {
-            throw new GradleException("checkCyclesGoBothWays: found ${enums} enums with next() and ${steps} steps in menu/, "
-                    + "and the mod has more of both; nothing was checked")
+        (rights.keySet() + rightClicks.keySet()).sort().each { name ->
+            def found = rights[name] ?: 0
+            def known = rightClicks[name] ? rightClicks[name][0] : 0
+            if (found != known) {
+                offenders << "${name}: ${found} lines ask for a right click and ${known} are known: one that turns a button is one of its menu's turns(), and for any other the table in this check says what it does"
+            }
+        }
+        if (enums < 4 || steps < 4 || screens < 40) {
+            throw new GradleException("checkCyclesGoBothWays: found ${enums} enums with next(), ${steps} steps in menu/ and "
+                    + "${screens} files in client/, and the mod has more of each; nothing was checked")
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkCyclesGoBothWays: a button that cycles goes on with a left click and back "
                     + "with a right:\n  " + offenders.join('\n  '))
         }
-        logger.lifecycle("checkCyclesGoBothWays: ${enums} enums that cycle and ${steps} steps in the windows, all both ways")
+        logger.lifecycle("checkCyclesGoBothWays: ${enums} enums that cycle and ${steps} steps in the windows, all both ways, "
+                + "and no screen of ${screens} files turns a button by itself")
     }
 }
 tasks.named('check') { dependsOn checkCyclesGoBothWays }
@@ -1263,7 +1303,7 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
             if (file.name != 'HeldMouse.java' && text =~ /\bScrollTrack\b/) {
                 offenders << "${file.name}: a scrollbar of its own, not HeldMouse.scrollbar"
             }
-            if (text =~ /\bboolean\s+mouseScrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(/) && !(file.name in noList)) {
+            if (text =~ /\bboolean\s+scrolled\s*\(/ && !(text =~ /\bmouse\s*\.\s*scrollbar\s*\(/) && !(file.name in noList + bases)) {
                 offenders << "${file.name}: a list the wheel scrolls and no bar to pull"
             }
             // A number of the menu's comes once a tick, so a bar drawn from it alone moves in jerks.
@@ -1292,6 +1332,9 @@ def checkWindowsShareTheirParts = tasks.register('checkWindowsShareTheirParts') 
                 seen++
                 def parts = ['mouse.drag(', 'mouse.release(', 'if (HeldMouse.isNew(this, next)) {'] + (file.name == 'DialogScreen.java' ? [] : ['mouse.frame(', 'mouse.press('])
                 parts.findAll { !text.contains(it) }.each { offenders << "${file.name}: no ${it}), so a held mouse does nothing in these windows" }
+                // The wheel turns what a click turns; a dialog's keys take the click by themselves.
+                def turns = ['turned.scroll('] + (file.name == 'DialogScreen.java' ? [] : ['clickTurn(mouseX, mouseY, button)'])
+                turns.findAll { !text.contains(it) }.each { offenders << "${file.name}: no ${it}, so no button of these windows is turned" }
                 if (text =~ /\bgetMillis\s*\(|\bnanoTime\s*\(|\bpose\s*\(|\bpartialTick\s*[*\/+-]/) {
                     offenders << "${file.name}: moves a window by the time, and it is to stand at once"
                 }
@@ -1318,11 +1361,13 @@ def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
         exclude 'gametest/**'
     }
     def alone = ['WindowScreen.java', 'SlotlessScreen.java']
+    def small = 'DialogScreen.java'
     inputs.files(sources)
     doLast {
         def offenders = []
         def opened = 0
         def screens = 0
+        def slotless = 0
         sources.files.sort { it.name }.each { file ->
             def text = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
             def opens = (text =~ /\bopenMenu\s*\(/).size()
@@ -1336,6 +1381,12 @@ def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
                     offenders << "${file.name}: a window with slots that is no WindowScreen, so Escape shuts every window"
                 }
             }
+            if (text =~ /\bclass\s+\w+(<[^{]*?>)?\s+extends\s+Screen\b/) {
+                slotless++
+                if (!(file.name in alone) && file.name != small) {
+                    offenders << "${file.name}: a screen of its own, no WindowScreen, SlotlessScreen or DialogScreen, so neither Escape nor the mouse wheel does there what it does in every window"
+                }
+            }
             if (file.name != 'WindowScreen.java' && text =~ /\bhasClickedOutside\s*\(/) {
                 offenders << "${file.name}: says by itself what is beside the window: a tab or a panel is named in isOverOwn"
             }
@@ -1343,8 +1394,8 @@ def checkWindowsKeepTheWayBack = tasks.register('checkWindowsKeepTheWayBack') {
                 offenders << "${file.name}: sets a player's window by hand"
             }
         }
-        if (opened == 0 || screens == 0) {
-            throw new GradleException("checkWindowsKeepTheWayBack: ${opened} windows opened and ${screens} screens found; the check is not reading them")
+        if (opened == 0 || screens == 0 || slotless < 2) {
+            throw new GradleException("checkWindowsKeepTheWayBack: ${opened} windows opened, ${screens} screens with slots and ${slotless} without found; the check is not reading them")
         }
         if (!offenders.isEmpty()) {
             throw new GradleException("checkWindowsKeepTheWayBack: ${offenders.size()} wrong:\n  " + offenders.join('\n  '))

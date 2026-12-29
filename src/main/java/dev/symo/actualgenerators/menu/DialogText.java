@@ -51,14 +51,18 @@ public final class DialogText {
         }
     }
 
-    /** A key: its look, its words, and what the mouse is told on it when the words leave something out. */
-    public record Key(MachineLayout.Box box, WindowColours.Look look, List<Line> words, @Nullable Component hint) {
+    /**
+     * A key: its look, its words, and what the mouse is told on it when the words leave something out.
+     *
+     * @param lit whether a switch is on; null for a key that does something once
+     */
+    public record Key(MachineLayout.Box box, WindowColours.Look look, List<Line> words, @Nullable Component hint, @Nullable Boolean lit) {
         private static Key of(MachineLayout.Box box, int fill, Component word) {
-            return new Key(box, WindowColours.Look.plain(fill), List.of(PadWindowText.onButton(box, Tone.LIGHT, word)), null);
+            return new Key(box, WindowColours.Look.plain(fill), List.of(PadWindowText.onButton(box, Tone.LIGHT, word)), null, null);
         }
 
         private Key hinted(Component hint) {
-            return new Key(box, look, words, hint);
+            return new Key(box, look, words, hint, lit);
         }
     }
 
@@ -112,7 +116,7 @@ public final class DialogText {
                             Component.translatable("gui.actualgenerators.link.overlay." + name)),
                     PadWindowText.aligned(PadWindowText.part(box, "switch " + name + " state", box.width() - 32, y, 26, 8), Align.RIGHT, 0, Tone.LIGHT,
                             on.test(index) ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF)),
-                    Component.translatable("gui.actualgenerators.link.overlay." + name + ".hint")));
+                    Component.translatable("gui.actualgenerators.link.overlay." + name + ".hint"), on.test(index)));
         }
         return keys;
     }

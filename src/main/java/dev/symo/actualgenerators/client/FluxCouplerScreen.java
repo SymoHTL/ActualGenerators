@@ -160,18 +160,6 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
                                 Numbers.grouped(menu.ratePerTick()), "")
                         .withStyle(ChatFormatting.GREEN));
     }
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isOver(mouseX, mouseY, leftPos + TOGGLE_X, topPos + TOGGLE_Y, BUTTON_SIZE, BUTTON_SIZE)) {
-            if (minecraft != null && minecraft.gameMode != null) {
-                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, FluxCouplerMenu.BUTTON_TOGGLE_ACTIVE);
-                minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                        net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
-            }
-            return true;
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
 
     private static boolean isOver(double mouseX, double mouseY, int x, int y, int width, int height) {
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;

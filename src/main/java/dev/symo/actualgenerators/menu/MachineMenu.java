@@ -62,7 +62,7 @@ import java.util.List;
  * FE amounts, which are longs, reassembled with {@link #huge}. Anything that is really a fraction
  * is sent as permille rather than as two tick counts.
  */
-public abstract class MachineMenu<T extends MachineBlockEntity> extends AbstractContainerMenu {
+public abstract class MachineMenu<T extends MachineBlockEntity> extends AbstractContainerMenu implements Turns {
     // --- synced value indices, shared by every machine ---
     /** FE currently stored: a long, so four slots, least significant first. */
     public static final int DATA_ENERGY = 0;
@@ -936,6 +936,11 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return IoMode.byOrdinal(data.get(DATA_SIDES_START + kind.ordinal() * 6 + side.ordinal()));
     }
 
+    /** The mark on a side for what comes in through it, or with {@code out} for what goes out; null for a way it has not. */
+    public @Nullable Icons.Icon sideMark(TransferKind kind, RelativeSide side, boolean out) {
+        return showsAutoToggle(out) ? Icons.way(sideMode(kind, side), out) : null;
+    }
+
     /** Whether the machine moves this kind itself, as opposed to merely allowing it through a face. */
     public boolean autoEnabled(TransferKind kind, boolean push) {
         return (data.get(DATA_AUTO) & (1 << (kind.ordinal() * 2 + (push ? 1 : 0)))) != 0;
@@ -986,6 +991,40 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
         return (back ? BUTTON_SIDES_BACK_START : BUTTON_SIDES_START) + kind.ordinal() * 6 + side.ordinal();
     }
 
+    /** The redstone button and the mode button; what the side panel adds while it is up is {@link #sideTurns}. */
+    @Override
+    public List<Turn> turns() {
+        List<Turn> turns = new ArrayList<>();
+        if (hasRedstoneButton()) {
+            turns.add(Turn.cycle(redstoneButton(), BUTTON_CYCLE_REDSTONE, BUTTON_CYCLE_REDSTONE_BACK));
+        }
+        if (hasModeButton()) {
+            turns.add(Turn.cycle(modeButton(), modePress(false), modePress(true)));
+        }
+        return turns;
+    }
+
+    /** The side panel's, on the tab of a kind: the faces that can be set, and the two automatic switches. */
+    public List<Turn> sideTurns(TransferKind kind) {
+        List<Turn> turns = new ArrayList<>();
+        for (RelativeSide side : RelativeSide.all()) {
+            if (!sideBlocked(side)) {
+                turns.add(Turn.cycle(WindowText.face(sidePanel(), side), sideButton(kind, side, false), sideButton(kind, side, true)));
+            }
+        }
+        for (boolean push : new boolean[]{false, true}) {
+            if (showsAutoToggle(push)) {
+                turns.add(Turn.eitherWay(WindowText.auto(sidePanel(), push), autoButton(kind, push), autoEnabled(kind, push)));
+            }
+        }
+        return turns;
+    }
+
+    /** The id of one of the two automatic switches. */
+    public static int autoButton(TransferKind kind, boolean push) {
+        return BUTTON_AUTO_START + kind.ordinal() * 2 + (push ? 1 : 0);
+    }
+
     /** Whether an id is a face button pressed with the right mouse button. */
     protected static boolean sideBack(int id) {
         return id >= BUTTON_SIDES_BACK_START && id < BUTTON_AUTO_START;
@@ -998,7 +1037,7 @@ public abstract class MachineMenu<T extends MachineBlockEntity> extends Abstract
 
     /** What a face's button goes through, in order: every mode, on a machine. */
     public List<IoMode> sideChoices() {
-        return List.of(IoMode.values());
+        return IoMode.IN_ORDER;
     }
 
     @Override

@@ -103,7 +103,7 @@ public final class PadAreaTests {
     private static final String WINDOW = "gui.actualgenerators.pad_area.";
 
     /** Five barrels in a row, their pads to the north. */
-    private static final List<BlockPos> ROW = List.of(new BlockPos(3, 2, 7), new BlockPos(4, 2, 7), new BlockPos(5, 2, 7),
+    static final List<BlockPos> ROW = List.of(new BlockPos(3, 2, 7), new BlockPos(4, 2, 7), new BlockPos(5, 2, 7),
             new BlockPos(6, 2, 7), new BlockPos(7, 2, 7));
     private static final BlockPos FIRST = ROW.getFirst();
     private static final BlockPos LAST = ROW.getLast();

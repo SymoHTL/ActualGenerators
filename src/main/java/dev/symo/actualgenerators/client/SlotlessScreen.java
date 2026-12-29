@@ -5,6 +5,8 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.client.gui.components.EditBox;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.Turn;
+import dev.symo.actualgenerators.menu.Turns;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
@@ -18,7 +20,7 @@ import java.util.List;
  * A window with a menu behind it and no slots in it: where it stands, its tooltip over everything else, the menu closed
  * with it, and Escape as in a {@link WindowScreen}. What it shows is its menu's boxes, drawn in {@link #renderBackground}.
  */
-abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen implements MenuAccess<M> {
+abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen implements MenuAccess<M>, TurnedButtons.Window {
     protected final M menu;
     /** This window's scrollbars, and what a held mouse goes on with. */
     protected final HeldMouse mouse = new HeldMouse();
@@ -102,7 +104,7 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
             WayBack.press(menu);
             return true;
         }
-        return mouse.press(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button);
+        return mouse.press(mouseX, mouseY, button) || clickTurn(mouseX, mouseY, button) || super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
@@ -124,6 +126,44 @@ abstract class SlotlessScreen<M extends AbstractContainerMenu> extends Screen im
             return true;
         }
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    // ------------------------------------------------------------------ buttons that are turned
+
+    /** What a click and the mouse wheel turn. */
+    private final TurnedButtons turned = new TurnedButtons(this);
+
+    /** The buttons that are turned, as the window stands: the menu's. */
+    protected List<Turn> turns() {
+        return menu instanceof Turns own ? own.turns() : List.of();
+    }
+
+    @Override
+    public @Nullable Turn turnAt(double mouseX, double mouseY) {
+        return Turn.at(turns(), mouseX - left, mouseY - top);
+    }
+
+    @Override
+    public void pressTurn(int id) {
+        if (minecraft != null) {
+            Chrome.press(minecraft, menu.containerId, id);
+        }
+    }
+
+    /** A click on one of them. Every window's clicks end here; one that takes them all for a while asks this first. */
+    protected final boolean clickTurn(double mouseX, double mouseY, int button) {
+        return turned.click(mouseX, mouseY, button);
+    }
+
+    /** What the wheel does anywhere else: a list, a slider. */
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        return false;
+    }
+
+    @Override
+    public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        return turned.scroll(mouseX, mouseY, scrollY) || scrolled(mouseX, mouseY, scrollY)
+                || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     protected final boolean over(double mouseX, double mouseY, MachineLayout.Box box) {

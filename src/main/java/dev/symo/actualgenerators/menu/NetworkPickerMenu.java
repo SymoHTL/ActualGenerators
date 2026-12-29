@@ -59,7 +59,7 @@ import java.util.UUID;
  * it already; the screen frames that row and Enter picks it. Every pick and every new network is
  * remembered by the tool in hand.
  */
-public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPress.Asks, WindowAnswer.Holder {
+public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPress.Asks, Turns, WindowAnswer.Holder {
     /**
      * The ids each list's buttons have to themselves. The networks a player may use and the
      * players a network lets on grow with the world, so a list's rows start at a multiple of this
@@ -522,6 +522,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
     }
 
     // ------------------------------------------------------------------ choices
+
+    /** Who may use the network, for whoever owns it. */
+    @Override
+    public List<Turn> turns() {
+        return current() != null && owns() ? List.of(Turn.cycle(SHARED_BUTTON, BUTTON_SHARED, BUTTON_SHARED_BACK)) : List.of();
+    }
 
     @Override
     public boolean clickMenuButton(Player player, int pressed) {

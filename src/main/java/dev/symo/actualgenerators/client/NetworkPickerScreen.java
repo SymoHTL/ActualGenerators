@@ -596,10 +596,6 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 1 && menu.current() != null && menu.owns() && over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
-            press(NetworkPickerMenu.BUTTON_SHARED_BACK);
-            return true;
-        }
         if (renameField != null && !renameField.isMouseOver(mouseX, mouseY) && !clickedTheTick(mouseX, mouseY) && takeNewName()) {
             // A click anywhere else takes the new name. That is all it does: the list is on its way again, and a
             // press of a row of the old one would be turned down.
@@ -671,10 +667,6 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
                 return true;
             }
         }
-        if (over(mouseX, mouseY, NetworkPickerMenu.SHARED_BUTTON)) {
-            press(NetworkPickerMenu.BUTTON_SHARED);
-            return true;
-        }
         if (canInvite() && over(mouseX, mouseY, NetworkPickerMenu.INVITE_BUTTON)) {
             invite();
             return true;
@@ -694,8 +686,8 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     /** The wheel scrolls whichever list is under it: the invited over the network's own side, the networks elsewhere. */
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int step = (int) Math.signum(scrollY);
+    protected boolean scrolled(double mouseX, double mouseY, double by) {
+        int step = (int) Math.signum(by);
         stale = true;
         if (menu.current() != null && over(mouseX, mouseY, NetworkPickerMenu.CURRENT_GLASS)) {
             int most = Math.max(0, menu.members().size() - NetworkPickerMenu.memberRows(menu.owns()));
@@ -762,6 +754,14 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
     private void pressAsked(int button) {
         if (minecraft != null && !Chrome.onlyAsks(minecraft, asked, menu, button)) {
             press(button);
+        }
+    }
+
+    /** As a click does, it takes a new name first, and that is all it does then. */
+    @Override
+    public void pressTurn(int id) {
+        if (!takeNewName()) {
+            press(id);
         }
     }
 

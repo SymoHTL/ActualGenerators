@@ -72,10 +72,12 @@ guide is in English.
 - The **Wrench** turns a machine and, used while sneaking, takes it down into your inventory with everything
   it held but the FE in its buffer, which is lost as under a pickaxe; on a hatch it flips the IN or OUT toggle. It does the same to other mods' machines where
   a mod lets any wrench do that, and their wrenches do it to ours.
-- One chassis for every machine: input and output per side, redstone modes, the Config Card
+- One chassis for every machine: input and output per side (or None, which leaves the side to pipes
+  and other machines), redstone modes, the Config Card
   to copy and paste, four upgrades (energy, speed, overclock, stack) and five tiers. Upgrades
   and the tier go in a panel beside the window, behind a tab, each row saying what is fitted,
   what it buys and what it costs.
+- The mouse wheel turns every button that goes through its settings, in every window, and puts a switch on (up) or off (down).
 - Machines that make things draw on five energy tiers, 20 to 50,000 FE a tick an operation:
   the crusher, the Block Shifter, the Pump and the Harvester on the first, the Arc Pylon on the second,
   the Electric Blast Furnace and both plants on the third, the Growth

@@ -105,7 +105,7 @@ public final class ItemWindowTests {
     }
 
     /** An item with everything in it that a button of its window could be for. */
-    private static ItemStack readyFor(Item item) {
+    static ItemStack readyFor(Item item) {
         ItemStack stack = new ItemStack(item);
         if (item instanceof Gear gear) {
             if (gear.takesCrystal()) {

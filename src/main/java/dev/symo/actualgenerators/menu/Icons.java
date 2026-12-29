@@ -1,8 +1,10 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.generator.TeslaArrayBlockEntity.SeedMode;
+import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The pictures the windows' square buttons wear, as data a server can read: a button that is a
@@ -1138,6 +1140,28 @@ public final class Icons {
             "#####",
             ".###.",
             "..#..");
+
+    /** The two for a way that is open to others and none the machine goes itself. */
+    public static final Icon UP_OPEN = new Icon("an open arrowhead up",
+            "..#..",
+            ".#.#.",
+            "#...#");
+
+    public static final Icon DOWN_OPEN = new Icon("an open arrowhead down",
+            "#...#",
+            ".#.#.",
+            "..#..");
+
+    /**
+     * The mark on a side of a machine for one of its two ways, in or out: an arrowhead for a way the machine goes itself once it is
+     * told to, an open one for a way that is left to others, null for one that is shut.
+     */
+    public static @Nullable Icon way(IoMode mode, boolean out) {
+        if (out ? !mode.canOutput() : !mode.canInput()) {
+            return null;
+        }
+        return out ? mode.pushes() ? UP : UP_OPEN : mode.pulls() ? DOWN : DOWN_OPEN;
+    }
 
     public static final Icon BEFORE = new Icon("an arrowhead to the left",
             "..#",

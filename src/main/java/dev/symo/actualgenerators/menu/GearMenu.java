@@ -57,7 +57,7 @@ import java.util.Locale;
  * <p>Like the Flux Coupler it is the window of an item, so everything said there of the slots holds
  * here ({@link ItemContents}).
  */
-public class GearMenu extends HeldItemMenu {
+public class GearMenu extends HeldItemMenu implements Turns {
     /** The drill's three, one after the other, and from {@link #BUTTON_MODULE} the switches of the modules. */
     public static final int BUTTON_MODE = 0;
     public static final int BUTTON_MODULE = 10;
@@ -789,6 +789,30 @@ public class GearMenu extends HeldItemMenu {
     }
 
     // ---- what a click does
+
+    /** The suit's look, the switch of every module that is fitted, and the Servo's two. */
+    @Override
+    public List<Turn> turns() {
+        List<Turn> turns = new ArrayList<>();
+        ItemStack stack = gear();
+        if (!(stack.getItem() instanceof Gear gear)) {
+            return turns;
+        }
+        if (gear instanceof ArcSuitItem) {
+            turns.add(Turn.cycle(LOOK_BUTTON, BUTTON_LOOK, BUTTON_LOOK_BACK));
+        }
+        for (int place = 0; place < places(gear); place++) {
+            GearModule module = switchedAt(stack, place);
+            if (module != null) {
+                turns.add(Turn.toggle(moduleButton(gear, place), BUTTON_MODULE + place, GearModules.isSwitchedOn(stack, module)));
+            }
+        }
+        if (hasServo(stack)) {
+            turns.add(Turn.toggle(stepButton(), BUTTON_STEP, GearModules.stepsUp(stack)));
+            turns.add(Turn.toggle(viewButton(), BUTTON_VIEW, GearModules.widensTheView(stack)));
+        }
+        return turns;
+    }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
