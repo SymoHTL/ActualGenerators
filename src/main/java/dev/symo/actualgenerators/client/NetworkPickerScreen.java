@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
 import dev.symo.actualgenerators.menu.PickerWindowText;
 import dev.symo.actualgenerators.menu.SecondPress;
+import dev.symo.actualgenerators.menu.Turn;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.network.CreateNetworkPayload;
@@ -775,8 +776,15 @@ public class NetworkPickerScreen extends SlotlessScreen<NetworkPickerMenu> {
 
     /** Which click on the button beside the owner has asked, or {@link #NONE}. */
     private int armedSharing() {
-        return Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_SHARED) ? NetworkPickerMenu.BUTTON_SHARED
-                : Chrome.isArmed(asked, NetworkPickerMenu.BUTTON_SHARED_BACK) ? NetworkPickerMenu.BUTTON_SHARED_BACK : NONE;
+        for (Turn turn : menu.turns()) {
+            if (Chrome.isArmed(asked, turn.on())) {
+                return turn.on();
+            }
+            if (Chrome.isArmed(asked, turn.back())) {
+                return turn.back();
+            }
+        }
+        return NONE;
     }
 
     private void press(int button) {
