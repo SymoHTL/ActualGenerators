@@ -94,15 +94,13 @@ public class FluxCrystalItem extends Item implements StackedBar {
 
     /** FE in a stack's crystals, per crystal. Zero for anything that is not a crystal. */
     public static long energyOf(ItemStack stack) {
-        return stack.getItem() instanceof FluxCrystalItem crystal
-                ? Math.clamp(stack.getOrDefault(ModDataComponents.ENERGY.get(), 0L), 0, crystal.capacity())
-                : 0;
+        return stack.getItem() instanceof FluxCrystalItem ? ItemEnergyStorage.energyOf(stack) : 0;
     }
 
     /** The same stack at a different charge. Mutates in place — components are per-stack. */
     public static void setEnergy(ItemStack stack, long energy) {
         if (stack.getItem() instanceof FluxCrystalItem crystal) {
-            stack.set(ModDataComponents.ENERGY.get(), Math.clamp(energy, 0, crystal.capacity()));
+            ItemEnergyStorage.setEnergy(stack, energy, crystal.capacity());
         }
     }
 
@@ -121,7 +119,7 @@ public class FluxCrystalItem extends Item implements StackedBar {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return (int) Math.round(13.0 * energyOf(stack) / capacity());
+        return (int) Math.round(Math.min(13.0, 13.0 * energyOf(stack) / capacity()));
     }
 
     @Override

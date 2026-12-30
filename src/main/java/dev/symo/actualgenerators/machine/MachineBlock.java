@@ -195,6 +195,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
                                    boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighbourBlock, neighbourPos, movedByPiston);
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof MachineBlockEntity machine) {
+            machine.neighbourUpdated(neighbourPos);
             // Event driven rather than polled: redstone state is only read when something changes.
             machine.onNeighbourChanged(machine.readPower());
         }

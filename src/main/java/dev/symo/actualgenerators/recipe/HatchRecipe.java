@@ -33,7 +33,8 @@ public final class HatchRecipe {
     /** What the grid makes, carrying everything the hatch in it carried. */
     static ItemStack carried(CraftingInput input, ItemStack made) {
         for (ItemStack in : input.items()) {
-            if (in.getItem() instanceof HatchBlockItem) {
+            // Of two hatches at most one carries something (carriesOnce), and it need not be the first.
+            if (in.getItem() instanceof HatchBlockItem && !in.isComponentsPatchEmpty()) {
                 return in.transmuteCopy(made.getItem(), made.getCount());
             }
         }

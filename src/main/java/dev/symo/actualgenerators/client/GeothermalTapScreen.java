@@ -29,7 +29,7 @@ public class GeothermalTapScreen extends MultiblockScreen<GeothermalTapMenu> {
     protected List<Component> gaugeTooltip() {
         int pocket = menu.pocketPermille();
         return List.of(
-                (pocket > 0
+                (menu.hasPocket()
                         ? Component.translatable("gui.actualgenerators.pocket", Numbers.grouped((pocket + 5) / 10))
                         : Component.translatable("gui.actualgenerators.pocket.none")),
                 Component.translatable("gui.actualgenerators.pocket.hint").withStyle(ChatFormatting.GRAY));

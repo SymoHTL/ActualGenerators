@@ -391,7 +391,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         List<Vector3f> path = new ArrayList<>();
         path.add(one.at.toVector3f());
         float kept = ServerConfig.valueOr(ServerConfig.PYLON_KEPT_PER_JUMP, 800) / 1000.0F;
-        while (next != null && one.struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)) {
+        // Where a config lets nothing of it through a jump, it ends there: the next mob is not one that cannot be harmed.
+        while (next != null && one.damage > 0 && one.struck < ServerConfig.valueOr(ServerConfig.PYLON_MOBS_PER_ARC, 8)) {
             if (!hasWorkLeft(level)) {
                 return path;
             }

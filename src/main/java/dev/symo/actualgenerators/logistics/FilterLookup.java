@@ -117,7 +117,7 @@ public final class FilterLookup {
             return answer.plain;
         }
         ThingNames names = ThingNames.of(stack);
-        return rule(answer.byData, allowsSome(items), entry -> entry.matches(stack, names));
+        return rule(answer.byData, true, allowsSome(items), entry -> entry.matches(stack, names));
     }
 
     FilterRule of(FluidStack stack) {
@@ -133,7 +133,7 @@ public final class FilterLookup {
             return answer.plain;
         }
         ThingNames names = ThingNames.of(stack);
-        return rule(answer.byData, allowsSome(fluids), entry -> entry.matches(stack, names));
+        return rule(answer.byData, false, allowsSome(fluids), entry -> entry.matches(stack, names));
     }
 
     /** A chemical has no data: its id says it all. */
@@ -143,7 +143,7 @@ public final class FilterLookup {
         }
         return kept(chemicalAnswers, chemical, id -> {
             ThingNames names = ThingNames.of(id);
-            return rule(chemicals, allowsSome(chemicals), entry -> entry.matchesChemical(names));
+            return rule(chemicals, false, allowsSome(chemicals), entry -> entry.matchesChemical(names));
         });
     }
 
@@ -169,19 +169,22 @@ public final class FilterLookup {
                 byData |= entry.readsData(names);
             }
         }
-        FilterRule plain = rule(near, allowsSome(entries), matches);
+        FilterRule plain = rule(near, entries == items, allowsSome(entries), matches);
         return byData ? new Answer(plain, List.copyOf(near)) : Answer.always(plain);
     }
 
     /**
      * All entries that match, taken together. One that blocks stops it, or keeps it out of the slots it
      * names; of those that allow it the first with a Keep gives the Keep, the first with an Amount the
-     * Amount, and it may use the slots of any of them.
+     * Amount, and it may use the slots of any of them. A Block for some slots is one for all of them where nobody asks for a
+     * slot: at a pad's own door, and for a fluid or a chemical.
      *
+     * @param ofItems     whether it is an item that is asked about: nothing else lies in slots
      * @param someAllowed whether the list allows anything by name: then what no entry allows is stopped
      */
-    private FilterRule rule(List<FilterContents.Entry> entries, boolean someAllowed, Predicate<FilterContents.Entry> matches) {
+    private FilterRule rule(List<FilterContents.Entry> entries, boolean ofItems, boolean someAllowed, Predicate<FilterContents.Entry> matches) {
         boolean allowed = !someAllowed;
+        boolean bySlot = ofItems && action != PadAction.PUSH;
         int keep = 0;
         int amount = 0;
         SlotList only = null;
@@ -192,7 +195,7 @@ public final class FilterLookup {
             }
             FilterTerms terms = entry.terms();
             if (entry.blacklist()) {
-                if (terms.slots().isAll() || !entry.isAboutTheBlock()) {
+                if (!bySlot || terms.slots().isAll()) {
                     return FilterRule.STOP;
                 }
                 never = never == null ? terms.slots() : never.with(terms.slots());

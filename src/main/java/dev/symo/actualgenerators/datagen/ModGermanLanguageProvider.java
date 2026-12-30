@@ -190,7 +190,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.pump", "Pumpen: nur aus einem Becken, das nie leer wird");
         add("gui.actualgenerators.area.mode.drain", "Leeren: pumpt alles heraus");
         add("gui.actualgenerators.area.mode.hostile", "Nur feindliche Kreaturen");
-        add("gui.actualgenerators.area.mode.all", "Alle Kreaturen außer jungen, zahmen und benannten");
+        add("gui.actualgenerators.area.mode.all", "Alle Kreaturen außer zahmen, benannten und jungen Tieren");
         add("gui.actualgenerators.area.mode.everything", "Alles: auch zahme, benannte und junge Kreaturen und jeden Spieler");
         add("gui.actualgenerators.area.mode.players", "Nur Spieler, dich eingeschlossen");
         add("gui.actualgenerators.block_shifter.book", "Buch mit Behutsamkeit oder Glück: wirkt auf alles, was sie abbaut, und nutzt sich langsam ab. Mit einem Ultimativen Stufen-Upgrade nutzt es sich nie ab.");
@@ -968,7 +968,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s von %s FE");
         add("gui.actualgenerators.overview.injectors.none", "Ohne Injektor geht nur FE");
-        add("gui.actualgenerators.overview.injectors.none.list", "Kein Injektor: Pads senden nur Energie");
+        add("gui.actualgenerators.overview.injectors.none.list", "Kein Injektor: Pads senden nur FE und Redstone");
         add("gui.actualgenerators.overview.link.door", "Tür");
         add("gui.actualgenerators.overview.link.receives", "empfängt");
         add("gui.actualgenerators.overview.link.sends", "sendet");
@@ -1003,7 +1003,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.standing.none", "Keines steht still");
         add("gui.actualgenerators.statistics.standing.looking", "Wird geprüft...");
         add("gui.actualgenerators.statistics.why.no_power", "Kein Strom zum Senden");
-        add("gui.actualgenerators.statistics.why.no_power.tip", "Alles außer FE braucht zum Senden Strom aus Energieinjektoren, und die sind hier leer oder fehlen");
+        add("gui.actualgenerators.statistics.why.no_power.tip", "Alles außer FE und Redstone braucht zum Senden Strom aus Energieinjektoren, und die sind hier leer oder fehlen");
         add("gui.actualgenerators.statistics.why.no_receiver", "Kein Empfänger");
         add("gui.actualgenerators.statistics.why.no_receiver.tip", "Kein Pad in Reichweite empfängt auf seinem Kanal, oder nur Pads am selben Speicher");
         add("gui.actualgenerators.statistics.why.no_room", "Nicht angenommen");
@@ -1054,6 +1054,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.hint", "Zweimal klicken: Netzwerk übergeben · Du bleibst eingeladen");
         add("gui.actualgenerators.picker.member.transfer.armed", "Nochmal klicken: übergeben an %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Nur der neue Besitzer kann es zurückgeben");
+        add("gui.actualgenerators.picker.member.transfer.armed.team", "Nur sein Team und eingeladene Spieler behalten ihre Pads darin");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Zu viele leere Netzwerke");
         add("gui.actualgenerators.picker.answer.heir_full", "Spieler hat keinen Platz");
         add("gui.actualgenerators.picker.answer.not_yours", "Nicht dein Injektor");
@@ -1142,6 +1143,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.seed.mode.off", "von Hand");
         add("gui.actualgenerators.tesla.seed.mode.when_ready", "sobald es geht");
         add("gui.actualgenerators.tesla.seed.mode.with_signal", "bei Redstone-Signal");
+        add("gui.actualgenerators.tesla.seed.natural", "Es gewittert schon");
         add("gui.actualgenerators.tesla.seed.ready", "Gewitter auslösen");
         add("gui.actualgenerators.tesla.seed.small", "Braucht eine Anlage der Größe %s");
         add("gui.actualgenerators.tesla.seed.storm", "Gewitter über dem Feld, noch %s");
@@ -1258,6 +1260,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.pad_area.cost.stored", "%s bei dir, %s im Lagersystem");
         add("item.actualgenerators.config_card.pad.copied", "Pad-Setup kopiert");
         add("item.actualgenerators.config_card.pad.machine", "Karte enthält ein Maschinen-Setup, kein Pad-Setup");
+        add("item.actualgenerators.config_card.pad.more", "Höchstens %s: auch bei den übrigen Pads verwenden");
         add("item.actualgenerators.config_card.pad.missing", "%s ohne Filter oder Upgrade: keins im Inventar");
         add("item.actualgenerators.config_card.pad.pasted", "Auf %s Pads angewendet");
         add("item.actualgenerators.config_card.pad.pasted.one", "Auf %s Pad angewendet");
@@ -1732,7 +1735,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jei.actualgenerators.calculator.find", "Berechnen");
         add("gui.actualgenerators.progress.recipes", "Klick: Rezepte zeigen");
         add("gui.actualgenerators.working", "Läuft");
-        add("jei.actualgenerators.filter", "Zwei Listen: was durchgeht und was nie durchgeht. Durch Benutzen einrichten, dann in den Filter-Slot eines Pads legen. Mit einem leeren Filter craften, um ihn zu kopieren, allein, um ihn zu leeren.");
+        add("jei.actualgenerators.filter", "Eine Liste, jeder Eintrag auf Frei oder Stopp: was durchgeht und was nie durchgeht. Durch Benutzen einrichten, dann in den Filter-Slot eines Pads legen. Mit einem leeren Filter craften, um ihn zu kopieren, allein, um ihn zu leeren.");
         add("jei.actualgenerators.flux_crystal", "Eine Batterie als Item. Jede Maschine und jedes Ladegerät, das eine Batterie nimmt, nimmt auch diese; so lässt sich Energie craften, ins Regal legen oder als Item verschicken.");
         add("jei.actualgenerators.linking_tool", "An einem Logik-Pad oder Energieinjektor benutzen, um ihn in ein Netzwerk zu setzen: ein neues benennen oder eins aus der Liste wählen. In der Luft benutzt öffnet es die Statistik des zuletzt gewählten Netzwerks. In der Hand zeigt es jedes Pad in Sicht, sein Netzwerk und das Zentrum des Netzwerks.");
         add("jei.actualgenerators.reacting", "Reagieren");

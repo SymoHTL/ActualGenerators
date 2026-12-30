@@ -42,6 +42,16 @@ public class BlockSlot extends SlotItemHandler {
         super(handler, index, x, y);
     }
 
+    /**
+     * Nothing else goes into a slot with more than a stack in it: vanilla turns a drag over one slot into a click and swaps
+     * the two past {@link #clickedPastAStack}, and the pile on the cursor cannot be saved.
+     */
+    @Override
+    public boolean mayPlace(ItemStack stack) {
+        ItemStack held = getItem();
+        return (held.getCount() <= held.getMaxStackSize() || ItemStack.isSameItemSameComponents(held, stack)) && super.mayPlace(stack);
+    }
+
     /** Hands the stack, changed in place or not, back to the handler, so the block hears of it. */
     @Override
     public void setChanged() {

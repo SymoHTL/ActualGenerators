@@ -392,7 +392,11 @@ public final class LogicPadTests {
         pick(helper, player, "aa Not the tool's");
         helper.assertTrue(first.equals(player.getMainHandItem().get(ModDataComponents.LAST_NETWORK.get())),
                 "a pick is remembered too");
+        // Windows are answered so many a tick, so the hand goes on in the next one.
+        helper.startSequence().thenExecuteAfter(1, () -> offersNoneItMayNotPick(helper, player, made, theirs)).thenSucceed();
+    }
 
+    private static void offersNoneItMayNotPick(GameTestHelper helper, ServerPlayer player, UUID made, UUID theirs) {
         player.getMainHandItem().set(ModDataComponents.LAST_NETWORK.get(), made);
         rightClick(helper, player, SOURCE_PAD, false);
         padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_PICK);
@@ -406,7 +410,6 @@ public final class LogicPadTests {
         helper.assertTrue(picker(helper, player).remembered() == null
                         && picker(helper, player).choices().stream().noneMatch(choice -> choice.id().equals(theirs)),
                 "nor one the holder may not use, a tool handed over by its owner");
-        helper.succeed();
     }
 
     /**
@@ -3372,7 +3375,11 @@ public final class LogicPadTests {
         picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_PICK_BASE + pick));
         helper.assertValueEqual(face(helper, SOURCE_PAD).networkId(), made.get(63), "the pick on row 63 puts the pad on that network");
         helper.assertValueEqual(manager.colour(made.get(63)), colour, "and paints nothing");
+        // Windows are answered so many a tick, so the hand goes on in the next one.
+        helper.startSequence().thenExecuteAfter(1, () -> handsOverToTheFirstMember(helper, manager, player, made)).thenSucceed();
+    }
 
+    private static void handsOverToTheFirstMember(GameTestHelper helper, LinkNetworkManager manager, ServerPlayer player, List<UUID> made) {
         // Fifty members, the first a player who can take the network; the hand-over to the first.
         ServerPlayer heir = testPlayer(helper, "many_networks_heir");
         UUID network = made.get(63);
@@ -3382,7 +3389,7 @@ public final class LogicPadTests {
         }
         rightClick(helper, player, SOURCE_PAD, false);
         padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_PICK);
-        picker = picker(helper, player);
+        NetworkPickerMenu picker = picker(helper, player);
         helper.assertValueEqual(picker.members().size(), 50, "the picker lists the fifty");
         helper.assertValueEqual(picker.members().getFirst().id(), heir.getUUID(), "the heir first");
         helper.assertTrue(picker.clickMenuButton(player, picker.pressOf(NetworkPickerMenu.BUTTON_TRANSFER_BASE)), "the hand-over on member 0 is a button");
@@ -3397,7 +3404,6 @@ public final class LogicPadTests {
                 helper.assertTrue(manager.delete(id, player), "cleanup: " + manager.networkName(id) + " is forgotten");
             }
         }
-        helper.succeed();
     }
 
     /**

@@ -189,7 +189,9 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
 
         // Six siphons round one spawner each read the whole spawner and each held it shut, so a
         // spawner paid six times over. They share it: each takes its part of one spawner's worth.
-        int rate = rateFor(count, average) / siphonsOn(level, spawner.getBlockPos());
+        // A share is rounded down, or six of them would be more than the one; what is worth something pays at least 1.
+        int whole = rateFor(count, average);
+        int rate = whole <= 0 ? 0 : Math.max(1, whole / siphonsOn(level, spawner.getBlockPos()));
         if (rate != ratePerTick || count != spawnCount || average != averageDelay) {
             ratePerTick = rate;
             spawnCount = count;
@@ -197,7 +199,10 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
             setChanged();
         }
 
-        setSpawnerDelay(spawner, base, tag, suppressedDelay());
+        if (rate > 0) {
+            // One the config pays nothing for goes on spawning.
+            setSpawnerDelay(spawner, base, tag, suppressedDelay());
+        }
     }
 
     /**
@@ -216,14 +221,15 @@ public class SpawnerSiphonBlockEntity extends MachineBlockEntity implements Menu
 
     /**
      * Siphons working this spawner, this one included: the ones beside it whose last reading
-     * found it. One that has not read yet counts from its first reading on, an interval later.
+     * found it. One that has not read yet counts from its first reading on, an interval later, and one
+     * that redstone holds takes no share: its part went to nobody.
      */
     private int siphonsOn(BlockGetter level, BlockPos spawnerPos) {
         int found = 0;
         for (Direction side : Direction.values()) {
             BlockPos at = spawnerPos.relative(side);
             if (at.equals(worldPosition)
-                    || level.getBlockEntity(at) instanceof SpawnerSiphonBlockEntity other && other.spawnerSide != null
+                    || level.getBlockEntity(at) instanceof SpawnerSiphonBlockEntity other && other.spawnerSide != null && other.mayRun()
                     && at.relative(other.spawnerSide).equals(spawnerPos)) {
                 found++;
             }

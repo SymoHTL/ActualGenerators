@@ -1202,7 +1202,7 @@ def checkSaveKeysAreFrozen = tasks.register('checkSaveKeysAreFrozen') {
     inputs.files(list)
     doLast {
         def keyConstant = ~/static\s+final\s+String\s+(KEY_\w+)\s*=\s*"([^"]*)"/
-        def codecField = ~/(?:optionalFieldOf|fieldOf)\(\s*"([^"]+)"/
+        def codecField = ~/(?:lenientOptionalFieldOf|optionalFieldOf|fieldOf)\(\s*"([^"]+)"/
         def savedData = ~/static\s+final\s+String\s+NAME\s*=\s*ActualGenerators\.MODID\s*\+\s*"([^"]+)"/
         def stringConstant = ~/static\s+final\s+String\s+([A-Z][A-Z0-9_]*)\s*=/
         def tagCall = ~/\.(?:put|get)(?:Int|Long|String|Boolean|Byte|Short|Float|Double|IntArray|LongArray|ByteArray|List|Compound|UUID)\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*[,)]|\.put\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*,|\.contains\(\s*("[^"]*"|[A-Z][A-Z0-9_]*)\s*,/

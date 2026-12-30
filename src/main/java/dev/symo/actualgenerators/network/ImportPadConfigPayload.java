@@ -21,7 +21,7 @@ public record ImportPadConfigPayload(int containerId, String text) implements Cu
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ImportPadConfigPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, ImportPadConfigPayload::containerId,
-            ByteBufCodecs.stringUtf8(PadSnapshot.MAX_TEXT), ImportPadConfigPayload::text,
+            ByteBufCodecs.stringUtf8(PadSnapshot.LONGEST_TEXT), ImportPadConfigPayload::text,
             ImportPadConfigPayload::new);
 
     @Override

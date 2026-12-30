@@ -64,7 +64,7 @@ Nine, every one of them built:
 | Mid | Spawner Siphon | Clamps onto a spawner, holds its countdown out of reach and banks FE for every spawn it denies — 50,000 FE each, so a vanilla spawner is 400 FE/t. The rate is read off the spawner itself, so an Apothic-upgraded one pays more with no integration code involved: fully modified, 80,000 FE/t. Reversible: break the siphon and the spawner goes back to work. |
 | Mid | Enchantment Combustor | Burns the enchantments off gear and hands the gear back — a grindstone that pays the grid instead of the player. FE scales with the total levels on the item, so one kitted-out drop beats a pile of single-enchantment books. Enchanted books come back as plain ones. |
 | Late | Annihilation Furnace | Mass–energy conversion (E=mc²): feed it bulk junk blocks, get FE by mass. The endgame trash can. A multiblock: a tall hollow box of Extreme Temperature Casing, seven high at the least, with the controller in the front wall, and the box is the grade — every block inside is one more item per operation. It runs on heat: Corium on the floor is full heat, lava a poor second, nothing is nothing. Heat times load is its efficiency, and load is how the slots are managed — stuff them past the batch and every item pays less. A block's hardness is its mass, so a pack's blocks are worth what they are made of with no recipe written; only blocks burn, and shulker boxes are refused by tag. |
-| Endgame | Tesla Array | Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a roofed rod earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: feed it water through Fluid Input Hatches and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and can be seeded again twenty minutes after it ends. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
+| Endgame | Tesla Array | Tesla's Wardenclyffe, working: a hexagonal deck of Polymer Decking carrying one enormous coil — Tesla Coil wound round a copper core, ringed with Capacitance Cages that have to see the sky — with six smaller rods round it from the second size up. One slider sets the whole thing, 1 to 5. It drinks the ground-to-ionosphere charge gradient, so it earns day and night, wherever it stands — but a rod with a roof over its middle earns nothing. Rain pays double, a thunderstorm twenty times over, and the array can make its own: feed it water through Fluid Input Hatches and it seeds a storm over itself — the array and two chunks, never the world's weather — for twenty minutes, and can be seeded again twenty minutes after it ends. The size is the grade; there are no upgrades. The controller is where the End-tier bill lands: one nether star and one bottle of dragon's breath, once. |
 
 ### The machine framework
 
@@ -214,8 +214,8 @@ tick.
   live in fluid hatches, so that is where the bucket goes.
 - **Every hatch has a window.** An item hatch opens on its slots, an output hatch's take-only,
   a fluid hatch on its tank,
-  an energy hatch on the structure's buffer and what the hatch lends it; the controller's name
-  at the top opens the controller's window, and a hatch out of any structure says so. A
+  an energy hatch on the structure's buffer and what the hatch lends it; the tab beside it
+  opens the controller's window, and a hatch out of any structure says so. A
   redstone hatch opens its own, six modes: Control (a signal here
   is a signal at the controller), Formed, Working, Energy, Items and Efficiency, reported as
   nought to fifteen like a comparator. A hatch never powers its own box.
@@ -295,19 +295,20 @@ tick.
   world by an eye in the window. The tier sets the longest edge (5 blocks bare, 33 on
   ultimate), the upgrades the speed. They look through their box a slice a tick and then
   sleep until the game says that something in it changed, and they do everything as the
-  player who placed them, so a claim keeps them out as it keeps the player out.
+  player who placed them, so a claim keeps them out as it keeps the player out. A Pump that
+  draws from an endless pool leaves it as it is and asks nobody.
   - The **Block Shifter** breaks, places or swaps blocks. The first of a kind is as
     much work as four, after that it knows the kind and keeps it when it is taken down. An
     enchanted book with Silk Touch or Fortune works in it for 1,024 blocks, and a hopper,
     a pipe or a pad can bring the next one; with an Ultimate Tier Upgrade it lasts forever.
   - The **Pump** has two settings: Pump draws from a pool that never runs dry (a 2×2 or
-    three in a row of water, or more than 10,000 sources of anything) and leaves it as it is,
+    three in a row of water, or at least 10,000 sources of anything) and leaves it as it is,
     Drain takes the pool away and sets a block of yours in its place if you give it some.
   - The **Harvester** cuts what is ripe and sows it again in the same tick out of the harvest.
     A tree comes down whole and a sapling stands where its lowest log was.
   - The **Arc Pylon**, two blocks tall, throws arcs that jump from mob to mob. Drops go into
     its slots and the experience into its tank as Liquid Experience, which a click drinks.
-    Its button says whom it strikes: hostile mobs, all mobs but pets, young ones and those with
+    Its button says whom it strikes: hostile mobs, all mobs but pets, young animals and those with
     a name tag, everything that lives with every player among it, or players only.
 - **Surge Bank** (energy storage) — **Built.** A capacitor bank with monstrous
   I/O and a slight idle leak. Exists to catch lightning. It is a multiblock

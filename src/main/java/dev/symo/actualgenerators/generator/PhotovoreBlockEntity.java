@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
 import dev.symo.actualgenerators.machine.LeftAlone;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SavedCount;
@@ -202,11 +203,15 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         while (eaten < batch && !food.isEmpty()) {
             BlockPos target = food.remove(0);
             BlockState state = level.getBlockState(target);
-            if (!isFood(state) || !mayEat(level, target, state)) {
+            if (!isFood(state) || !LiveChunks.isThereAround(level, target) || !mayEat(level, target, state)) {
+                continue;
+            }
+            if (!level.destroyBlock(target, false)) {
+                // Something keeps it where it is: a light that still stands was not eaten, and would be paid for again and again.
+                refused.add(level.getGameTime(), target.asLong());
                 continue;
             }
             worth += worthOf(state);
-            level.destroyBlock(target, false);
             eaten++;
         }
 
@@ -310,9 +315,9 @@ public class PhotovoreBlockEntity extends MachineBlockEntity implements MenuProv
         food.addAll(found.subList(0, Math.min(found.size(), MAX_REMEMBERED)));
     }
 
-    /** A block is food if the pack says so and it is actually lit. */
+    /** A block is food if the pack says so, it is actually lit, and the config pays something for it: a light is not eaten for nothing. */
     public static boolean isFood(BlockState state) {
-        return state.is(ModTags.Blocks.PHOTOVORE_FOOD) && state.getLightEmission() > 0;
+        return state.is(ModTags.Blocks.PHOTOVORE_FOOD) && worthOf(state) > 0;
     }
 
     // ------------------------------------------------------------------ menu

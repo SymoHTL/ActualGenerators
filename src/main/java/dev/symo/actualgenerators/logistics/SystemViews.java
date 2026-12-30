@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.logistics;
 
+import com.google.common.math.LongMath;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -79,7 +80,7 @@ final class SystemViews {
         }
         long held = 0;
         for (ItemStack item : stock.named) {
-            held += system.held(item);
+            held = LongMath.saturatedAdd(held, system.held(item));
             if (held >= enough) {
                 break;
             }

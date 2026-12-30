@@ -154,7 +154,7 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
      */
     private boolean commitItem() {
         ItemStack input = inputs.getStackInSlot(0);
-        if (totalEnchantmentLevels(input) <= 0) {
+        if (totalEnchantmentLevels(input) <= 0 || energyPerEnchantmentLevel() <= 0) {
             progress = 0;
             return stop(input.isEmpty() ? Halt.NO_INPUT : Halt.NO_RECIPE);
         }

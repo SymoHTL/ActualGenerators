@@ -30,7 +30,8 @@ take energy upgrades only, the two structures none.
 
 <BlockImage id="actualgenerators:corrosion_cell" scale="4" />
 
-Eats copper and gives FE while the copper corrodes through its stages. A fuel-burning generator:
+Takes copper blocks, cut copper and whatever else weathers, and gives FE while they corrode through
+their stages; ingots and waxed copper are refused. A fuel-burning generator:
 speed upgrades make it burn faster, at a yield penalty per ingot.
 
 <RecipeFor id="actualgenerators:corrosion_cell" />
@@ -61,7 +62,7 @@ that: `photovore_food/rich` is the light you farm — glowstone, sea lanterns, s
 — and pays four times over, and `photovore_food/precious` is the light you hunt — the three
 froglights — and pays twelve. At the defaults a torch is 8,400 FE, a glowstone block 36,000 and a
 froglight 108,000. It takes every upgrade: speed and overclock shorten the meal and cost yield per
-block, stack upgrades eat the whole larder at once.
+block, stack upgrades eat several lights at once.
 
 <RecipeFor id="actualgenerators:photovore" />
 
@@ -69,8 +70,8 @@ block, stack upgrades eat the whole larder at once.
 
 <BlockImage id="actualgenerators:impact_dynamo" scale="4" />
 
-Paid by things landing on it: falling blocks, dropped anvils, anything with a fall distance. Each
-impact holds the ramp open for a window of ticks; keep them coming and it stays warm. Salvage from
+Paid by falling blocks landing on it: sand, gravel, anvils. A mob or a player who falls on it pays
+nothing. Each impact holds the ramp open for a window of ticks; keep them coming and it stays warm. Salvage from
 what shatters comes out of the side slots.
 
 <RecipeFor id="actualgenerators:impact_dynamo" />
@@ -183,8 +184,8 @@ Two things set the rating, and both are things you built or chose:
 
 - **Coil.** Every Tesla Coil block in a rod under an open sky is worth 1,000 FE/t.
   Only the winding is paid for, not the copper core, so a wider rod earns its circumference
-  rather than its area. Anything solid over a rod takes that whole rod out of the count, and the
-  window says how much coil is roofed.
+  rather than its area. Anything solid over the middle of a rod takes that whole rod out of the
+  count, and the window says how much coil is roofed.
 - **Weather.** Rain doubles the rating; a thunderstorm multiplies it by twenty. A storm is what
   the array is for, and it can make its own — see the seeding below. A natural storm over the
   whole world pays exactly the same.

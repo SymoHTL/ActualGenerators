@@ -281,11 +281,11 @@ public class PadChannel {
     }
 
     /**
-     * Every number back inside what any pad may be set to: what a link loaded off the clipboard needs. Never inside what THIS
+     * Every number back inside what any pad may be set to: a save and a clipboard say anything. Never inside what THIS
      * pad's tier allows, which {@link #workOut} sees to: its upgrade may be on the way with the same paste, or missing for
      * now, and a number cut to a smaller tier is lost for the pad and, over its label, for all that wear it.
      */
-    void sanitize() {
+    private void sanitize() {
         priority = Math.clamp(priority, MIN_PRIORITY, MAX_PRIORITY);
         keepIn = Math.clamp(keepIn, 0, MAX_KEEP);
         keepOut = Math.clamp(keepOut, 0, MAX_KEEP);
@@ -780,7 +780,7 @@ public class PadChannel {
         spread = tag.contains(KEY_SPREAD, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD)) : Distribution.NEAREST_FIRST;
         spreadPush = tag.contains(KEY_SPREAD_PUSH, Tag.TAG_BYTE) ? Distribution.byOrdinal(tag.getByte(KEY_SPREAD_PUSH)) : spread;
         source = SignalSource.byOrdinal(tag.getByte(KEY_SOURCE));
-        touched();
+        sanitize();
     }
 
     /** An action's mode out of an entry; one that says nothing has the mode a fresh pad starts with. */

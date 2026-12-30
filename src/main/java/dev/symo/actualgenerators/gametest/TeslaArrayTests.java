@@ -438,6 +438,14 @@ public final class TeslaArrayTests {
                     entity.energyStorage().generate(SEED_ENERGY);
 
                     helper.assertTrue(entity.canSeed(), "a cleared cell may seed again");
+                    // The game's two flags run on two clocks. Both on is a storm; thunder alone is a clear sky, which pays as one and may be seeded.
+                    level.setWeatherParameters(0, 6_000, true, true);
+                    helper.assertValueEqual(entity.weatherFactor(), STORM_FACTOR, "the world's own thunderstorm pays the storm rate");
+                    helper.assertTrue(entity.hasNaturalStorm() && !entity.canSeed(), "and under it there is nothing to seed");
+                    level.setWeatherParameters(6_000, 0, false, true);
+                    helper.assertValueEqual(entity.weatherFactor(), 1.0, "thunder without rain is a clear sky");
+                    helper.assertTrue(!entity.hasNaturalStorm() && entity.canSeed(), "and one that can be seeded");
+                    level.setWeatherParameters(6_000, 0, false, false);
                     // The exact price, read across the one call: a field this size earns half a
                     // million FE a tick, so anything measured across ticks is measuring that too.
                     long paying = entity.energyStorage().stored();

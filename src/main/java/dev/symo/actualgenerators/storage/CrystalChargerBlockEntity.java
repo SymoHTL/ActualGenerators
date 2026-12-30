@@ -160,8 +160,10 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
         // Whole FE for every crystal of the lot, so each one's charge is exactly started +- moved / count.
         step -= step % count;
         if (step <= 0) {
-            if (!discharging) {
-                // It takes whatever the buffer holds, an FE for each crystal, so that is its next step.
+            // It moves whatever there is, an FE for each crystal, so that is its next step.
+            if (discharging) {
+                energy.wakeOnceItHasRoom(count);
+            } else {
                 energy.wakeOnceItHolds(count);
             }
             return stop(discharging ? Halt.BUFFER_FULL : Halt.NO_POWER);
@@ -219,8 +221,8 @@ public class CrystalChargerBlockEntity extends InOutMachineBlockEntity implement
 
     /** Hands the finished crystals on: past the faces, then into the output slot. False while some have nowhere to go. */
     private boolean deliver() {
+        // Charged by the step that finished it, with what was paid: a crystal that holds more since a config change is not full.
         ItemStack finished = processing;
-        FluxCrystalItem.setEnergy(finished, discharging ? 0 : FluxCrystalItem.capacity(finished));
         processing = ItemStack.EMPTY;
         processing = outputs.insertItem(0, handOn(finished), false);
         if (!processing.isEmpty()) {

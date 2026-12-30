@@ -158,7 +158,7 @@ public final class HatchIntakeTests {
      * A Filter for iron dust and calcite blend in the hatch, and past it, first, raw bauxite and coal
      * dust, another recipe's whole charge: the dust and the blend still come in two to one and
      * steel is made. The hatch picked the aluminium, whose things its own Filter keeps out, and
-     * pulled nothing (the judge, 2026-12-23). Mutation: {@code kinds(store, stack -> true)}.
+     * pulled nothing (the judge, 2026-12-23). Mutation: {@code offers} without {@code lets}.
      */
     @GameTest(template = FIELD, timeoutTicks = 600)
     public static void aFilterInAnInputHatchLeavesTheOtherRecipesOut(GameTestHelper helper) {

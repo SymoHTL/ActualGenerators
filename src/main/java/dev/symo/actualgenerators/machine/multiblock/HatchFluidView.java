@@ -6,6 +6,7 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -119,6 +120,34 @@ public final class HatchFluidView implements IFluidHandler {
         return FluidStack.EMPTY;
     }
 
+    /** What {@link #fill} would leave over of these, one after the other, with nothing filled. */
+    public List<FluidStack> leftOver(List<FluidStack> stacks) {
+        // What each tank would have taken by then: a tank says what it takes of one fluid, not of two.
+        FluidStack[] taken = new FluidStack[getTanks()];
+        List<FluidStack> over = new ArrayList<>();
+        for (FluidStack stack : stacks) {
+            FluidStack left = stack.copy();
+            for (int index = 0; index < taken.length && !left.isEmpty(); index++) {
+                FluidTank tank = tank(index);
+                boolean fresh = taken[index] == null;
+                if (tank == null || !fresh && !FluidStack.isSameFluidSameComponents(taken[index], left)) {
+                    continue;
+                }
+                int before = fresh ? 0 : taken[index].getAmount();
+                int offer = (int) Math.min(Integer.MAX_VALUE, (long) before + left.getAmount());
+                int put = tank.fill(left.copyWithAmount(offer), FluidAction.SIMULATE) - before;
+                if (put > 0) {
+                    taken[index] = left.copyWithAmount(before + put);
+                    left.shrink(put);
+                }
+            }
+            if (!left.isEmpty()) {
+                over.add(left);
+            }
+        }
+        return over;
+    }
+
     /** Whether any hatch's Filter lets this fluid in. */
     public boolean lets(FluidStack sample) {
         for (HatchBlockEntity hatch : hatches) {
@@ -129,12 +158,12 @@ public final class HatchFluidView implements IFluidHandler {
         return false;
     }
 
-    /** Millibuckets of one fluid across every tank. */
+    /** Millibuckets of one plain fluid across every tank: with something on it, it is another one, and a drain passes over it too. */
     public int amountOf(Fluid fluid) {
         long total = 0;
         for (int index = 0; index < getTanks(); index++) {
             FluidStack held = getFluidInTank(index);
-            if (held.is(fluid)) {
+            if (held.is(fluid) && held.isComponentsPatchEmpty()) {
                 total += held.getAmount();
             }
         }

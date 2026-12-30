@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine;
 
+import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
@@ -1367,6 +1368,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
                 return !rest.isEmpty();
             });
         }
+        if (isRemoved() && !left[0].isEmpty()) {
+            LogUtils.getLogger().warn("{} of {} is gone: the block at {} was taken away while it handed it on",
+                    left[0].getAmount(), left[0].getHoverName().getString(), worldPosition);
+        }
         return left[0];
     }
 
@@ -1565,6 +1570,21 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         invalidateCapabilitiesOnSideChange();
     }
 
+    /**
+     * A block update beside the machine: what that neighbour offered is asked again. A block that hands out
+     * another store when its state changes and tells only by the update (Dank Storage's dock) kept the empty one
+     * here for good. Gate {@code ForeignInventoryTests.aNeighbourThatOffersAnotherStoreIsAskedAgainByEveryDoor}.
+     */
+    public void neighbourUpdated(BlockPos neighbour) {
+        for (Direction side : Direction.values()) {
+            if (worldPosition.relative(side).equals(neighbour)) {
+                energyNeighbours[side.ordinal()] = null;
+                itemNeighbours[side.ordinal()] = null;
+                fluidNeighbours[side.ordinal()] = null;
+            }
+        }
+    }
+
     /** Called by the block when a neighbour changes, so cached redstone state stays current. */
     public void onNeighbourChanged(boolean nowPowered) {
         if (nowPowered != powered) {
@@ -1686,12 +1706,11 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     }
 
     /**
-     * The fluid this machine holds that has nowhere to go when its block comes off, handed over
-     * ONCE: whatever asks for it owns it, and the machine forgets it. The block puts it on its
-     * own item ({@code MachineBlock.getDrops}); placing that item gives it back. A machine whose
-     * fluid all fits somewhere else (a plant's lot into its hatches) hands that over first.
-     * Called before {@link #onRemovedFromWorld} or after it, depending on how the block came
-     * off, so both orders must give it out once. None by default.
+     * The fluid this machine holds that has nowhere to go when its block comes off. The block puts
+     * it on its own item ({@code MachineBlock.getDrops}); placing that item gives it back. A
+     * question that changes nothing: the block may stay where it is. Asked before
+     * {@link #onRemovedFromWorld} or after it, depending on how the block came off, so what a
+     * plant's hatches will take then is not in the answer. None by default.
      */
     public List<FluidStack> fluidsLeavingWithTheBlock() {
         return List.of();

@@ -41,6 +41,8 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
     public static final int DATA_SEED_COOLDOWN_HI = MULTIBLOCK_DATA_SIZE + 7;
     /** Bit 0: everything a seeding needs is there. Bits 1 and up: the mode. */
     public static final int DATA_SEED_FLAGS = MULTIBLOCK_DATA_SIZE + 8;
+    /** In the flags behind "can seed" and the two bits of the mode. */
+    private static final int NATURAL_STORM = 8;
     /** Sky and weather together: what the gauge shows and a reporting hatch reports. */
     public static final int DATA_EFFICIENCY_PERMILLE = MULTIBLOCK_DATA_SIZE + 9;
     /** Ticks left on this field's own storm; zero when there is none. */
@@ -151,8 +153,13 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
         return (data.get(DATA_SEED_FLAGS) & 1) != 0;
     }
 
+    /** Whether the world's own weather storms over the field: then a seeding would buy nothing. */
+    public boolean hasNaturalStorm() {
+        return (data.get(DATA_SEED_FLAGS) & NATURAL_STORM) != 0;
+    }
+
     public SeedMode seedMode() {
-        int ordinal = data.get(DATA_SEED_FLAGS) >> 1;
+        int ordinal = data.get(DATA_SEED_FLAGS) >> 1 & 3;
         SeedMode[] modes = SeedMode.values();
         return modes[Math.clamp(ordinal, 0, modes.length - 1)];
     }
@@ -222,7 +229,7 @@ public class TeslaArrayMenu extends MultiblockControllerMenu<TeslaArrayBlockEnti
                 case DATA_WATER_HI -> high(machine.waterHeld());
                 case DATA_SEED_COOLDOWN_LO -> low((int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft()));
                 case DATA_SEED_COOLDOWN_HI -> high((int) Math.min(Integer.MAX_VALUE, machine.seedCooldownLeft()));
-                case DATA_SEED_FLAGS -> (machine.canSeed() ? 1 : 0) | (machine.seedMode().ordinal() << 1);
+                case DATA_SEED_FLAGS -> (machine.canSeed() ? 1 : 0) | (machine.seedMode().ordinal() << 1) | (machine.hasNaturalStorm() ? NATURAL_STORM : 0);
                 case DATA_EFFICIENCY_PERMILLE -> machine.efficiencyPermille();
                 case DATA_STORM_LEFT_LO -> low((int) Math.min(Integer.MAX_VALUE, machine.stormTicksLeft()));
                 case DATA_STORM_LEFT_HI -> high((int) Math.min(Integer.MAX_VALUE, machine.stormTicksLeft()));

@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.storage;
 
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -21,12 +22,26 @@ import java.util.Optional;
  * is worth in the smallest: a client has no table of {@link ItemFamily families} to ask.
  */
 public record CrateContents(ItemStack item, long count, ItemStack shown, long each) {
-    public static final Codec<CrateContents> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ItemStack.SINGLE_ITEM_CODEC.fieldOf("item").forGetter(CrateContents::item),
-            Codec.LONG.fieldOf("count").forGetter(CrateContents::count),
-            ItemStack.SINGLE_ITEM_CODEC.optionalFieldOf("shown").forGetter(CrateContents::shownApart),
-            Codec.LONG.fieldOf("each").forGetter(CrateContents::each)
-    ).apply(instance, CrateContents::read));
+    /** As it is written. The smallest form may be another mod's, and gone with it, while the ingots are still in the game. */
+    private record Written(Optional<ItemStack> item, long count, Optional<ItemStack> shown, long each) {
+        private static final Codec<Written> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                ItemStack.SINGLE_ITEM_CODEC.lenientOptionalFieldOf("item").forGetter(Written::item),
+                Codec.LONG.fieldOf("count").forGetter(Written::count),
+                ItemStack.SINGLE_ITEM_CODEC.optionalFieldOf("shown").forGetter(Written::shown),
+                Codec.LONG.fieldOf("each").forGetter(Written::each)
+        ).apply(instance, Written::new));
+
+        private DataResult<CrateContents> read() {
+            if (item.isPresent()) {
+                return DataResult.success(CrateContents.read(item.get(), count, shown, each));
+            }
+            return shown.map(main -> DataResult.success(new CrateContents(main, count / Math.max(1, each), main, 1)))
+                    .orElseGet(() -> DataResult.error(() -> "A Crate of an item that is no longer in the game"));
+        }
+    }
+
+    public static final Codec<CrateContents> CODEC = Written.CODEC.comapFlatMap(Written::read,
+            held -> new Written(Optional.of(held.item), held.count, held.shownApart(), held.each));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, CrateContents> STREAM_CODEC = StreamCodec.composite(
             ItemStack.STREAM_CODEC, CrateContents::item,

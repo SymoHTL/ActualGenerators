@@ -120,9 +120,12 @@ public class GrowthChamberBlockEntity extends ShapedPlantBlockEntity
         return shake(level.getGameTime(), ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_PERCENT, 10));
     }
 
-    /** Sets the growth back by so many per cent of the whole; false when it was shaken a moment ago or nothing was lost. */
+    /**
+     * Sets the growth back by so many per cent of the whole; false when it was shaken a moment ago or nothing was lost. What its
+     * redstone holds stands still both ways.
+     */
     public boolean shake(long now, int percent) {
-        if (now < quietUntil || !setBack(percent / 100.0)) {
+        if (!mayRun() || now < quietUntil || !setBack(percent / 100.0)) {
             return false;
         }
         quietUntil = now + ServerConfig.valueOr(ServerConfig.CHAMBER_SHAKE_INTERVAL, 100);

@@ -1,7 +1,9 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.ConfigCardItem;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +42,11 @@ public interface HatchWindow {
     static void openController(Player player, HatchBlockEntity hatch) {
         MultiblockControllerBlockEntity controller = hatch.controller();
         if (controller != null && player instanceof ServerPlayer server) {
+            // The box may stand across the border of a claim: the hatch is the player's to open, the controller perhaps not.
+            if (!ConfigCardItem.mayTouch(server, controller.getBlockPos(), Direction.UP)) {
+                WindowAnswer.tell(server, WindowAnswer.CLAIMED);
+                return;
+            }
             Windows.openFrom(server, Windows.of(hatch), Windows.of(controller));
         }
     }

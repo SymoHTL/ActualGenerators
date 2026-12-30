@@ -4,6 +4,7 @@ import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.CountedItems;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -99,7 +100,7 @@ public class CrateBlockEntity extends BlockEntity {
         long odd = count % unit;
         if (count >= unit) {
             if (odd > 0) {
-                Block.popResource(server, worldPosition, item.copyWithCount((int) odd));
+                MachineBlockEntity.spill(server, worldPosition, item.copyWithCount((int) odd));
             }
             count /= unit;
             item = main;
@@ -403,9 +404,15 @@ public class CrateBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         item = tag.contains(KEY_ITEM) ? OversizedStacks.read(tag.getCompound(KEY_ITEM), registries) : ItemStack.EMPTY;
-        count = item.isEmpty() ? 0 : Math.max(0, tag.getLong(KEY_COUNT));
+        count = Math.max(0, tag.getLong(KEY_COUNT));
         main = tag.contains(KEY_MAIN) ? OversizedStacks.read(tag.getCompound(KEY_MAIN), registries) : ItemStack.EMPTY;
         unit = Math.max(1, tag.getLong(KEY_UNIT));
+        if (item.isEmpty()) {
+            // The nugget it was counted in left with its mod, and the ingots that were put in are still there.
+            item = main;
+            count = main.isEmpty() ? 0 : count / unit;
+            unit = 1;
+        }
         family = null;
         // Data put into a Crate that stands: the Depot round it counted what was in it before.
         if (counted != null) {

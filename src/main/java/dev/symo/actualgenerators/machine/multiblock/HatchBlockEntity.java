@@ -265,6 +265,11 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
         invalidateCapabilities();
     }
 
+    /** Where the controller stands that it was last part of, whether or not that chunk is there; null for none. */
+    @Nullable BlockPos lastController() {
+        return controllerPos;
+    }
+
     boolean worksFor(BlockPos controller) {
         return controller.equals(controllerPos);
     }
@@ -777,6 +782,18 @@ public class HatchBlockEntity extends MachineBlockEntity implements MenuProvider
             }
         }
         return true;
+    }
+
+    @Override
+    public void neighbourUpdated(BlockPos neighbour) {
+        super.neighbourUpdated(neighbour);
+        for (Direction side : Direction.values()) {
+            if (worldPosition.relative(side).equals(neighbour)) {
+                itemsBeside[side.ordinal()] = null;
+                energyBeside[side.ordinal()] = null;
+                fluidsBeside[side.ordinal()] = null;
+            }
+        }
     }
 
     private <T> @Nullable T beside(BlockCapability<T, @Nullable Direction> capability,

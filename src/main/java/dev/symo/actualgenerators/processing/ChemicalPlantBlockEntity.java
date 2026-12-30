@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.BeamSpeed;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.Largest;
 import dev.symo.actualgenerators.machine.NotSaved;
+import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -25,13 +26,12 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Fluid;
-import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -138,9 +138,9 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
                 .filter(holder -> hasDoorsFor(holder.value())).toList();
     }
 
-    /** Whether every result of a recipe has a kind of hatch here to leave through. */
+    /** Whether every result of a recipe, and all its ingredients leave behind, has a kind of hatch here to leave through. */
     protected final boolean hasDoorsFor(ChemicalRecipe recipe) {
-        return (recipe.results().isEmpty() || acceptsHatch(HatchKind.ITEM, HatchDirection.OUTPUT))
+        return (Remainders.with(recipe.results(), recipe.ingredients()).isEmpty() || acceptsHatch(HatchKind.ITEM, HatchDirection.OUTPUT))
                 && (recipe.fluidResults().isEmpty() || acceptsHatch(HatchKind.FLUID, HatchDirection.OUTPUT));
     }
 
@@ -211,8 +211,8 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     /** Its item input hatches pull what its recipes take, in their ratio. */
     @Override
     protected HatchIntake buildIntake(ServerLevel level) {
-        return HatchIntake.recipes(HatchIntake.ingredientsOf(level, recipeKind().type(), this::hasDoorsFor,
-                ChemicalRecipe::ingredients));
+        return HatchIntake.recipes(HatchIntake.ingredientsOf(level, recipeKind().type(),
+                recipe -> hasDoorsFor(recipe) && reaches(recipe.beam()), ChemicalRecipe::ingredients));
     }
 
     /** Ticks a recipe's lot takes before upgrades, whatever its size. */
@@ -311,12 +311,13 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         Halt why = null;
         for (RecipeHolder<ChemicalRecipe> holder : matches) {
             ChemicalRecipe recipe = holder.value();
-            int batch = roomFor(recipe.results(),
+            List<ItemStack> leaving = Remainders.with(recipe.results(), recipe.ingredients());
+            int batch = roomFor(leaving,
                     Math.min(maxBatch(), input.coverage(recipe.ingredients(), recipe.fluidIngredients())));
             batch = Math.min(batch, fluidRoomFor(recipe.fluidResults(), batch));
             if (batch <= 0) {
                 if (why == null) {
-                    why = whyNoRoom(recipe.results(), recipe.fluidResults());
+                    why = whyNoRoom(leaving, recipe.fluidResults());
                 }
                 continue;
             }
@@ -403,25 +404,26 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     private static boolean fits(IFluidHandler tanks, List<FluidStack> perOperation, int times) {
         int count = tanks.getTanks();
-        Fluid[] fluid = new Fluid[count];
+        FluidStack[] fluid = new FluidStack[count];
         long[] room = new long[count];
         for (int tank = 0; tank < count; tank++) {
             FluidStack held = tanks.getFluidInTank(tank);
-            fluid[tank] = held.isEmpty() ? Fluids.EMPTY : held.getFluid();
-            room[tank] = tanks.getTankCapacity(tank) - (long) held.getAmount();
+            fluid[tank] = held;
+            // One that holds more than its size has no room, and does not eat that of the others.
+            room[tank] = Math.max(0, tanks.getTankCapacity(tank) - (long) held.getAmount());
         }
         for (FluidStack result : perOperation) {
             long left = (long) result.getAmount() * times;
             for (int tank = 0; tank < count && left > 0; tank++) {
-                if (fluid[tank] == result.getFluid() && tanks.isFluidValid(tank, result)) {
+                if (FluidStack.isSameFluidSameComponents(fluid[tank], result) && tanks.isFluidValid(tank, result)) {
                     long put = Math.min(left, room[tank]);
                     room[tank] -= put;
                     left -= put;
                 }
             }
             for (int tank = 0; tank < count && left > 0; tank++) {
-                if (fluid[tank] == Fluids.EMPTY && room[tank] > 0 && tanks.isFluidValid(tank, result)) {
-                    fluid[tank] = result.getFluid();
+                if (fluid[tank].isEmpty() && room[tank] > 0 && tanks.isFluidValid(tank, result)) {
+                    fluid[tank] = result;
                     long put = Math.min(left, room[tank]);
                     room[tank] -= put;
                     left -= put;
@@ -482,7 +484,8 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
 
     /**
      * The lot's fluids into the hatches, as far as they hold them; what does not fit stays in the
-     * lists for {@link #fluidsLeavingWithTheBlock} (the first version filled and forgot the rest).
+     * lists for {@link #fluidsLeavingWithTheBlock} (the first version filled and forgot the rest),
+     * which works the same thing out for a block that still stands.
      * A lot not yet done is called off: its charge goes back to the input hatches and the
      * products it was to make are struck, so a second call, after the hatches have been let go,
      * cannot find them and hand them out as if they had been made. Twice is the same as once.
@@ -498,10 +501,18 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         }
     }
 
-    /** Whether nothing the lot took is held any more: what is left of it is its products. */
     @Override
-    protected boolean workIsDone() {
-        return !items.holdsCharge() && chargeFluids.isEmpty();
+    protected boolean isForNothing() {
+        return items.owed().isEmpty() && pendingFluids.isEmpty() && (items.holdsCharge() || !chargeFluids.isEmpty());
+    }
+
+    @Override
+    protected void callOff(ServerLevel level, BlockPos pos) {
+        super.callOff(level, pos);
+        carried.addAll(chargeFluids);
+        chargeFluids.clear();
+        making = null;
+        makingFluid = false;
     }
 
     private static void fillAndKeepTheRest(HatchFluidView tanks, List<FluidStack> fluids) {
@@ -511,15 +522,23 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         fluids.removeIf(FluidStack::isEmpty);
     }
 
+    /**
+     * Worked out and nothing changed: what {@link #handBackFluids} would leave over while the block still
+     * stands, and what it did leave over once the block is gone. Many roll the drops of a block and leave
+     * it standing (a machine that asks whether they would fit, {@code /loot}): the lot was called off by the
+     * question, and the machine worked it to the end for nothing. Gate {@code
+     * ChemicalPlantTests.askingWhatAPlantDropsTakesNothingFromItsLot}.
+     */
     @Override
     public List<FluidStack> fluidsLeavingWithTheBlock() {
-        handBackFluids();
+        List<FluidStack> back = new ArrayList<>(carried);
         List<FluidStack> rest = new ArrayList<>();
-        carried.forEach(stack -> merge(rest, stack));
-        chargeFluids.forEach(stack -> merge(rest, stack));
-        pendingFluids.forEach(stack -> merge(rest, stack));
-        forgetFluidInHand();
-        setChanged();
+        if (workIsDone()) {
+            outputTanks().leftOver(pendingFluids).forEach(stack -> merge(rest, stack));
+        } else {
+            back.addAll(chargeFluids);
+        }
+        inputTanks().leftOver(back).forEach(stack -> merge(rest, stack));
         return rest;
     }
 

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Iterator;
 import java.util.HashMap;
 import org.jetbrains.annotations.Nullable;
+import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.client.renderer.RenderType;
@@ -201,7 +202,7 @@ public final class TeslaStormRenderer {
                 bolt(light, array, level, floor);
             }
             if (ClientConfig.get(ClientConfig.STORM_RAIN) && inside(array, cam) && cam.y < floor) {
-                rain(light, event.getCamera(), cam, time(event, level), floor);
+                rain(light, level, event.getCamera(), cam, time(event, level), floor);
             }
         }
     }
@@ -353,10 +354,13 @@ public final class TeslaStormRenderer {
             if (!ClientConfig.get(ClientConfig.STORM_RAIN) || !inside(array, cam)) {
                 continue;
             }
-            if (!level.isRaining() && level.getGameTime() % RAIN_SOUND_INTERVAL == 0) {
-                // Only when the world is not already raining: vanilla plays its own then.
-                level.playLocalSound(cam.x, cam.y, cam.z, SoundEvents.WEATHER_RAIN,
-                        SoundSource.WEATHER, 0.22F, 1.0F, false);
+            // Only when the world is not already raining: vanilla plays its own then. Under a roof it is heard on the roof, as the game's
+            // own rain is, and ten blocks under the ground not at all.
+            int roof = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(cam.x), Mth.floor(cam.z));
+            if (!level.isRaining() && level.getGameTime() % RAIN_SOUND_INTERVAL == 0 && roof <= cam.y + 10) {
+                boolean above = roof > cam.y + 1;
+                level.playLocalSound(cam.x, above ? roof : cam.y, cam.z, above ? SoundEvents.WEATHER_RAIN_ABOVE : SoundEvents.WEATHER_RAIN,
+                        SoundSource.WEATHER, above ? 0.1F : 0.22F, above ? 0.5F : 1.0F, false);
             }
             for (int i = 0; i < 4; i++) {
                 double x = cam.x + (hash((int) level.getGameTime() * 4 + i) * 2 - 1) * RAIN_RADIUS;
@@ -405,7 +409,7 @@ public final class TeslaStormRenderer {
     }
 
     /** Streaks round the camera, falling and reused, billboarded on the camera's own left vector. */
-    private static void rain(WorldLight light, Camera camera, Vec3 cam, float time, double floor) {
+    private static void rain(WorldLight light, ClientLevel level, Camera camera, Vec3 cam, float time, double floor) {
         light.from(cam.x, cam.y, cam.z);
         Vector3f left = camera.getLeftVector();
         float wide = 0.035F;
@@ -417,6 +421,10 @@ public final class TeslaStormRenderer {
             float z = (float) ((hash(k + 7919) * 2 - 1) * RAIN_RADIUS);
             float fall = (time * 1.9F + hash(k + 104_729) * RAIN_FALL) % RAIN_FALL;
             float y = (float) (ceiling - fall - cam.y);
+            // Rain falls on the first thing in its way: none of it is under a roof, in a cave or below the ground.
+            if (cam.y + y < level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(cam.x + x), Mth.floor(cam.z + z))) {
+                continue;
+            }
             float length = 0.5F + hash(k + 31) * 0.5F;
             float alpha = 0.30F + hash(k + 57) * 0.25F;
             light.corner(x - lx, y + length, z - lz, RAIN_R, RAIN_G, RAIN_B, alpha);

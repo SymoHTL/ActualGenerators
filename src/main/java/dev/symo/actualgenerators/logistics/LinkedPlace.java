@@ -3,10 +3,13 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import io.netty.buffer.ByteBuf;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -44,6 +47,13 @@ public record LinkedPlace(BlockPos pos, @Nullable Direction face) {
         return pad != null ? pad.networkId() : injector != null ? injector.networkId() : null;
     }
 
+    /** Whether its network lets the player use it; they are told where it does not. With nothing there it is nobody's. */
+    public boolean admits(ServerPlayer player) {
+        PadFace pad = pad(player.level());
+        EnergyInjectorBlockEntity injector = injector(player.level());
+        return pad != null ? LinkNetworkManager.admits(player, pad) : injector == null || LinkNetworkManager.admits(player, injector);
+    }
+
     /** Whether a window opened here stays open: the pad or the injector still stands, and the player by it. The server's to say. */
     public boolean isBy(Player player) {
         Level level = player.level();
@@ -68,7 +78,13 @@ public record LinkedPlace(BlockPos pos, @Nullable Direction face) {
         if (refuses(level, by)) {
             return;
         }
-        change(level, (manager, pad) -> manager.join(pad, network, by), (manager, injector) -> manager.joinInjector(injector, network, by));
+        change(level, (manager, pad) -> manager.join(pad, network, by), (manager, injector) -> {
+            manager.joinInjector(injector, network, by);
+            if (injector.fitting().unbound() && manager.hasOtherCard(injector.networkId(), injector.globalPos())) {
+                // It goes on: the card that does nothing now is the player's to take out.
+                by.displayClientMessage(Component.translatable("item.actualgenerators.unbound_link_card.taken").withStyle(ChatFormatting.RED), true);
+            }
+        });
     }
 
     /** Takes it off its network at a player's word, and lets that be heard. Nothing happens where it {@link #refuses} them. */

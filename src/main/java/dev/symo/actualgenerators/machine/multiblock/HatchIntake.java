@@ -32,11 +32,12 @@ import java.util.function.Predicate;
  * <p>Before, the pull took whatever the store listed first, so a hatch beside one chest of iron
  * dust and calcite blend filled every slot with dust and the lot never started.
  *
- * <p>Cost: a pass reads every slot of the store three times (which recipe, then what it holds of
- * it) and looks each item up in a table built once per item kind (every ingredient tested once
- * for it); the multiple is found by halving from the hatch's room down, each step laying the
- * recipe's item KINDS (one or two, not the store's slots) into a model of the hatch's slots:
- * about fifteen steps of a dozen slots for the largest hatch.
+ * <p>Cost: a pass reads every slot of the store once and looks each item up in a table built once
+ * per item kind (every ingredient tested once for it); the slots no recipe takes from are not
+ * looked at again. The multiple is found by halving from the hatch's room down, each step laying
+ * the recipe's item KINDS (one or two, not the store's slots) into a model of the hatch's slots:
+ * about fifteen steps of a dozen slots for the largest hatch. A recipe that cannot run once on
+ * what is there costs one comparison an ingredient, and one that does not fit one such search.
  */
 public final class HatchIntake {
     /** A controller that has not said what its hatches take: anything, as before. */
@@ -125,11 +126,22 @@ public final class HatchIntake {
         }
         boolean moved = false;
         int keep = 0;
-        int recipe = choose(hatch, store);
-        if (recipe >= 0) {
-            Pull pull = new Pull(recipe, hatch, store, floor);
-            moved = pull.run();
-            keep = pull.missing;
+        if (!recipes.isEmpty()) {
+            List<Offer> offers = offers(hatch, store);
+            boolean first = true;
+            for (int recipe : ranked(hatch, offers)) {
+                Pull pull = new Pull(recipe, hatch, store, offers, floor);
+                boolean settled = pull.run();
+                if (first || settled) {
+                    // The slots the fuel leaves alone are those of the recipe that is being gathered.
+                    keep = pull.missing;
+                    first = false;
+                }
+                if (settled) {
+                    moved = pull.moved;
+                    break;
+                }
+            }
         }
         if (looseSlots > 0) {
             moved |= pullLoose(hatch, store, keep, floor);
@@ -139,67 +151,88 @@ public final class HatchIntake {
 
     // ------------------------------------------------------------------ which recipe
 
+    /** A slot of the store that gives an ingredient of some recipe: which slot, what is in it, and its row of the table. */
+    private record Offer(int slot, ItemStack stack, int[] row) {
+    }
+
     /**
-     * The recipe whose ingredients the store offers the most kinds of; a tie goes to the one
-     * whose ingredients the hatch holds the most kinds of, then to the one with the fewest
-     * ingredients neither has, then to the first. -1 when the store offers no ingredient.
+     * What the store has for any recipe. What the hatch's Filter keeps out is not on offer: a recipe
+     * that needs it would win and bring nothing. Nor is what the store shows and does not give, a
+     * machine's own input slots seen through the face its products come out of.
      */
-    private int choose(IItemHandler hatch, IItemHandler store) {
-        int count = recipes.size();
-        if (count == 0) {
-            return -1;
+    private List<Offer> offers(IItemHandler hatch, IItemHandler store) {
+        List<Offer> offers = new ArrayList<>();
+        for (int slot = 0; slot < store.getSlots(); slot++) {
+            ItemStack stack = store.getStackInSlot(slot);
+            if (!stack.isEmpty() && isIngredient(stack) && lets(hatch, stack) && !store.extractItem(slot, 1, true).isEmpty()) {
+                offers.add(new Offer(slot, stack, row(stack)));
+            }
         }
-        // What the hatch's Filter keeps out is not on offer: a recipe that needs it would win and bring nothing.
-        boolean[][] offered = kinds(store, stack -> lets(hatch, stack));
-        boolean[][] held = kinds(hatch, stack -> true);
-        int best = -1;
-        int[] bestScore = null;
+        return offers;
+    }
+
+    /**
+     * The recipes the pull tries, one after the other until one is settled: first the one whose
+     * ingredients the store offers the most kinds of; a tie goes to the one whose ingredients the
+     * hatch holds the most kinds of, then to the one with the fewest ingredients neither has, then
+     * to the first. One that cannot run a single time on what is offered and held is passed over: a
+     * dust left over from another recipe won every pass and brought nothing, and the machine stood
+     * beside a full chest. Gate {@code HatchIntakeTests.aLeftoverTooSmallForItsRecipeStopsNoOther}.
+     */
+    private List<Integer> ranked(IItemHandler hatch, List<Offer> offers) {
+        int count = recipes.size();
+        long[][] offered = new long[count][];
+        long[][] held = new long[count][];
         for (int recipe = 0; recipe < count; recipe++) {
-            int offers = 0;
+            offered[recipe] = new long[recipes.get(recipe).size()];
+            held[recipe] = new long[offered[recipe].length];
+        }
+        for (Offer offer : offers) {
+            count(offered, offer.stack(), offer.row());
+        }
+        for (int slot = 0; slot < hatch.getSlots(); slot++) {
+            ItemStack stack = hatch.getStackInSlot(slot);
+            if (!stack.isEmpty()) {
+                count(held, stack, row(stack));
+            }
+        }
+        int[][] scores = new int[count][];
+        List<Integer> ranked = new ArrayList<>();
+        for (int recipe = 0; recipe < count; recipe++) {
+            int kinds = 0;
             int holds = 0;
             int missing = 0;
+            boolean once = true;
             for (int ingredient = 0; ingredient < offered[recipe].length; ingredient++) {
-                offers += offered[recipe][ingredient] ? 1 : 0;
-                holds += held[recipe][ingredient] ? 1 : 0;
-                missing += !offered[recipe][ingredient] && !held[recipe][ingredient] ? 1 : 0;
+                long there = offered[recipe][ingredient];
+                long here = held[recipe][ingredient];
+                kinds += there > 0 ? 1 : 0;
+                holds += here > 0 ? 1 : 0;
+                missing += there == 0 && here == 0 ? 1 : 0;
+                once &= there == 0 || there + here >= recipes.get(recipe).get(ingredient).count();
             }
-            if (offers == 0) {
-                continue;
-            }
-            int[] score = {offers, holds, -missing};
-            if (bestScore == null || Arrays.compare(score, bestScore) > 0) {
-                best = recipe;
-                bestScore = score;
+            if (kinds > 0 && once) {
+                scores[recipe] = new int[] {kinds, holds, -missing};
+                ranked.add(recipe);
             }
         }
-        return best;
+        ranked.sort((a, b) -> Arrays.compare(scores[b], scores[a]));
+        return ranked;
+    }
+
+    /** Adds a stack to the ingredient it is of every recipe. */
+    private void count(long[][] amounts, ItemStack stack, int[] row) {
+        for (int recipe = 0; recipe < amounts.length; recipe++) {
+            int ingredient = ingredientOf(recipe, stack, row);
+            if (ingredient >= 0) {
+                amounts[recipe][ingredient] += stack.getCount();
+            }
+        }
     }
 
     /** Whether the hatch takes an item at all: its Filter's word, the same for each of its slots. */
     private static boolean lets(IItemHandler hatch, ItemStack stack) {
         return hatch.getSlots() > 0 && hatch.isItemValid(0, stack);
-    }
-
-    /** Per recipe and ingredient: whether a slot of the handler holds some of it that {@code counts}. */
-    private boolean[][] kinds(IItemHandler handler, Predicate<ItemStack> counts) {
-        boolean[][] found = new boolean[recipes.size()][];
-        for (int recipe = 0; recipe < found.length; recipe++) {
-            found[recipe] = new boolean[recipes.get(recipe).size()];
-        }
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack stack = handler.getStackInSlot(slot);
-            if (stack.isEmpty() || !counts.test(stack)) {
-                continue;
-            }
-            int[] row = row(stack);
-            for (int recipe = 0; recipe < found.length; recipe++) {
-                int ingredient = ingredientOf(recipe, stack, row);
-                if (ingredient >= 0) {
-                    found[recipe][ingredient] = true;
-                }
-            }
-        }
-        return found;
     }
 
     // ------------------------------------------------------------------ the recipe's pull
@@ -215,9 +248,9 @@ public final class HatchIntake {
         final MachineItemHandler hatch;
         final IItemHandler store;
         final Consumer<ItemStack> floor;
-        final int recipe;
-        /** Per store slot: the ingredient it holds, or -1. */
-        final int[] slotIngredient;
+        final List<Offer> offers;
+        /** Per offer: the ingredient of this recipe it is, or -1. */
+        final int[] offerIngredient;
         /** Per ingredient: every kind of item the store holds of it, and how many over all its slots. */
         final List<List<ItemStack>> kinds;
         final List<List<long[]>> amounts;
@@ -228,9 +261,11 @@ public final class HatchIntake {
         final int keep;
         /** Of {@link #keep}: the slots kept for ingredients, which the fuel may not take either. */
         final int missing;
+        /** Whether anything went into the hatch. */
+        boolean moved;
 
-        Pull(int recipe, MachineItemHandler hatch, IItemHandler store, Consumer<ItemStack> floor) {
-            this.recipe = recipe;
+        Pull(int recipe, MachineItemHandler hatch, IItemHandler store, List<Offer> offers, Consumer<ItemStack> floor) {
+            this.offers = offers;
             this.ingredients = recipes.get(recipe);
             this.hatch = hatch;
             this.store = store;
@@ -238,17 +273,17 @@ public final class HatchIntake {
             int count = ingredients.size();
             offered = new long[count];
             held = new long[count];
-            slotIngredient = new int[store.getSlots()];
+            offerIngredient = new int[offers.size()];
             kinds = new ArrayList<>(count);
             amounts = new ArrayList<>(count);
             for (int ingredient = 0; ingredient < count; ingredient++) {
                 this.kinds.add(new ArrayList<>(1));
                 amounts.add(new ArrayList<>(1));
             }
-            for (int slot = 0; slot < slotIngredient.length; slot++) {
-                ItemStack stack = store.getStackInSlot(slot);
-                int ingredient = stack.isEmpty() || !lets(hatch, stack) ? -1 : ingredientOf(recipe, stack, row(stack));
-                slotIngredient[slot] = ingredient;
+            for (int offer = 0; offer < offerIngredient.length; offer++) {
+                ItemStack stack = offers.get(offer).stack();
+                int ingredient = ingredientOf(recipe, stack, offers.get(offer).row());
+                offerIngredient[offer] = ingredient;
                 if (ingredient >= 0) {
                     offered[ingredient] += stack.getCount();
                     tally(ingredient, stack);
@@ -301,6 +336,11 @@ public final class HatchIntake {
             amounts.get(ingredient).add(new long[] {stack.getCount()});
         }
 
+        /**
+         * Whether the pass is this recipe's: something moved, or the hatch already holds all it has
+         * room for of it, and then nothing else comes in beside it. False when not one of it fits
+         * into the hatch or the store kept what it had promised: the next recipe is asked.
+         */
         boolean run() {
             long most = Long.MAX_VALUE;
             long perRecipe = 0;
@@ -324,19 +364,20 @@ public final class HatchIntake {
                 return false;
             }
             int[] budget = {Math.max(0, empty - keep)};
-            boolean moved = false;
+            boolean wants = false;
             for (int ingredient = 0; ingredient < ingredients.size(); ingredient++) {
                 long want = wanted(ingredient, times);
-                for (int slot = 0; slot < slotIngredient.length && want > 0; slot++) {
-                    if (slotIngredient[slot] != ingredient) {
+                wants |= want > 0;
+                for (int offer = 0; offer < offerIngredient.length && want > 0; offer++) {
+                    if (offerIngredient[offer] != ingredient) {
                         continue;
                     }
-                    long took = move(hatch, store, slot, want, budget, floor);
+                    long took = move(hatch, store, offers.get(offer).slot(), want, budget, floor);
                     moved |= took > 0;
                     want -= took;
                 }
             }
-            return moved;
+            return moved || !wants;
         }
 
         private long count(int ingredient) {

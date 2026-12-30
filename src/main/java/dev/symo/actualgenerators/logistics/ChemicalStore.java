@@ -27,6 +27,11 @@ public interface ChemicalStore {
     /** Whether a tank takes some of it now, from outside. */
     boolean takes(int tank, ResourceLocation chemical);
 
+    /** Whether a tank takes so much of it now, all of it. */
+    default boolean takes(int tank, ResourceLocation chemical, long amount) {
+        return takes(tank, chemical);
+    }
+
     /** @return how much of it went in */
     long insert(ResourceLocation chemical, long amount, boolean simulate);
 

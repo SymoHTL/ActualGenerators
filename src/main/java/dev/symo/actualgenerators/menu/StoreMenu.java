@@ -29,6 +29,7 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     private boolean sent;
     private int sentChange;
     private long sentAt;
+    private boolean soon;
 
     protected StoreMenu(MenuType<?> type, int containerId, Inventory playerInventory, T machine, ContainerData data) {
         super(type, containerId, playerInventory, machine, data);
@@ -124,9 +125,9 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
     protected void send(ServerPlayer player) {
     }
 
-    /** The next tick sends the list, however short ago the last one went: a click shows what it did. */
+    /** The list goes with the next look, or with the next tick's where one went in this: a click shows what it did. */
     protected final void sendSoon() {
-        sentAt = Long.MIN_VALUE / 2;
+        soon = true;
     }
 
     @Override
@@ -137,8 +138,9 @@ public abstract class StoreMenu<T extends StoreBlockEntity> extends MultiblockCo
         }
         long now = CarriedClock.now(player);
         int change = changes();
-        if (!sent || change != sentChange && now - sentAt >= SEND_EVERY) {
+        if (!sent || change != sentChange && (soon ? now != sentAt : now - sentAt >= SEND_EVERY)) {
             sent = true;
+            soon = false;
             sentChange = change;
             sentAt = now;
             send(player);

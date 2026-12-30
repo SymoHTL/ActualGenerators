@@ -62,6 +62,11 @@ final class ItemLot {
         return !charge.isEmpty();
     }
 
+    /** It took something and will bring nothing: the mod its products came from is gone. */
+    boolean isForNothing() {
+        return pending.isEmpty() && !charge.isEmpty();
+    }
+
     /** What the lot owes the output hatches. */
     List<ItemStack> owed() {
         return pending;

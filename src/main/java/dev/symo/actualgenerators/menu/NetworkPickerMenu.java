@@ -361,7 +361,7 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
     /** Opens the picker for a pad or an injector. */
     public static void open(ServerPlayer player, ServerLevel level, LinkedPlace place) {
         // Every way in asks (the way back from the overview too): the block's network as it is now.
-        if (!LinkNetworkManager.admits(player, place.network(level))) {
+        if (!place.admits(player)) {
             return;
         }
         Snapshot snapshot = Snapshot.of(LinkNetworkManager.get(level.getServer()), player, level, place);
@@ -529,7 +529,12 @@ public class NetworkPickerMenu extends AbstractContainerMenu implements SecondPr
         int heir = row(button, BUTTON_TRANSFER_BASE, members().size());
         int member = heir >= 0 ? heir : row(button, BUTTON_MEMBER_BASE, members().size());
         String key = heir >= 0 ? "gui.actualgenerators.picker.member.transfer.armed" : "gui.actualgenerators.picker.member.remove.armed";
-        return List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint"));
+        List<Component> lines = new ArrayList<>(List.of(Component.translatable(key, member < 0 ? "" : members().get(member).name()), Component.translatable(key + ".hint")));
+        if (heir >= 0 && sharing() == Sharing.TEAM) {
+            // It is their team's from then on, and the old one's pads go.
+            lines.add(Component.translatable("gui.actualgenerators.picker.member.transfer.armed.team"));
+        }
+        return lines;
     }
 
     /** Who may use the network the block is on, as of the last snapshot; private for none. */

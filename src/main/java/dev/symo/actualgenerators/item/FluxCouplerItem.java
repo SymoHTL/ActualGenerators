@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.item.gear.GearModule;
 import dev.symo.actualgenerators.item.gear.GearModuleItem;
 import dev.symo.actualgenerators.item.gear.Uplink;
@@ -195,7 +196,7 @@ public class FluxCouplerItem extends Item {
         for (int slot = 0; slot < SLOT_COUNT; slot++) {
             ItemStack stack = slots.getStackInSlot(slot);
             if (stack.getItem() instanceof FluxCrystalItem) {
-                total += FluxCrystalItem.energyOf(stack) * stack.getCount();
+                total = LongMath.saturatedAdd(total, LongMath.saturatedMultiply(FluxCrystalItem.energyOf(stack), stack.getCount()));
             }
         }
         return total;

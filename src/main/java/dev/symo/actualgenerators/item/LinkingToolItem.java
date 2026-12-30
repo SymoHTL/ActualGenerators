@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlock;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.StatisticsMenu;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -74,7 +75,7 @@ public class LinkingToolItem extends Item {
             if (face == null) {
                 return InteractionResult.PASS;
             }
-            if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player) {
+            if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player && Costly.allows(player)) {
                 if (face.isLinked()) {
                     Windows.openAt(player, new LinkedPlace(pos, face.direction()));
                 } else {
@@ -84,7 +85,7 @@ public class LinkingToolItem extends Item {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (target instanceof EnergyInjectorBlockEntity injector) {
-            if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player) {
+            if (level instanceof ServerLevel serverLevel && context.getPlayer() instanceof ServerPlayer player && Costly.allows(player)) {
                 if (injector.isLinked()) {
                     Windows.openAt(player, new LinkedPlace(pos, null));
                 } else {
@@ -117,7 +118,7 @@ public class LinkingToolItem extends Item {
         if (network == null) {
             return super.use(level, player, hand);
         }
-        if (player instanceof ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer && Costly.allows(serverPlayer)) {
             StatisticsMenu.openNetwork(serverPlayer, network, null);
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);

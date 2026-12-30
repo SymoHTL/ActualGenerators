@@ -22,6 +22,7 @@ import dev.symo.actualgenerators.world.LaidByAMachine;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.MenuProvider;
@@ -29,6 +30,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemNameBlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -97,10 +99,12 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
      * ceiling. Blocks that cannot be broken have no mass to speak of and are refused, as is
      * anything the refusal tag names. So is a block with something of its own on it: a full Crate or somebody's chest
      * would go with all that is in it, and where another mod keeps that nobody else can tell. And so is a block in a bucket:
-     * the furnace has nowhere to put the bucket.
+     * the furnace has nowhere to put the bucket. Seeds, redstone, string and a carrot are items to a player, though the game
+     * lays a block for them ({@code ItemNameBlockItem}), and so is whatever can be eaten.
      */
     public static long energyFor(ItemStack stack) {
         if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem) || !stack.isComponentsPatchEmpty()
+                || blockItem instanceof ItemNameBlockItem || stack.has(DataComponents.FOOD)
                 || stack.hasCraftingRemainingItem() || !LaidByAMachine.leavesBehind(stack).isEmpty()) {
             return 0;
         }

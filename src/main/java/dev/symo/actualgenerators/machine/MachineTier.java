@@ -130,9 +130,10 @@ public enum MachineTier {
     }
 
     /**
-     * The most one send carries at a wait of {@code delay} ticks: the rate over that wait, so a
-     * pad at any wait from its shortest to the one it starts with moves {@link #linkRate} and no
-     * more. A longer wait carries what the starting wait does (waiting longer is the player's way
+     * The most one send carries at a wait of {@code delay} ticks: the rate over that wait in whole
+     * units, so a pad at any wait from its shortest to the one it starts with moves {@link #linkRate} and no
+     * more. A pad without an upgrade carries so little that the rest counts: at a wait of four ticks it sends one item of
+     * the 1.6. A longer wait carries what the starting wait does (waiting longer is the player's way
      * to move less). Never under one unit of the kind.
      */
     public long linkAmount(@Nullable TransferKind kind, int delay) {

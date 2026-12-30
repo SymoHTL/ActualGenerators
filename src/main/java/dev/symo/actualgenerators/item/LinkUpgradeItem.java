@@ -65,7 +65,7 @@ public class LinkUpgradeItem extends Item {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
-        if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, injector.networkId())) {
+        if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, injector)) {
             return InteractionResult.CONSUME;
         }
 

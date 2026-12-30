@@ -64,10 +64,8 @@ public record PadSnapshot(CompoundTag tag) {
     /** What it says when a pad's filters hold more than a Config Card or the clipboard can carry. */
     public static final String TOO_BIG_MESSAGE = "gui.actualgenerators.link.too_big";
 
-    /** The most bytes a clipboard text takes on its way to the server. */
-    public static final int MAX_TEXT = 1 << 20;
-    /** The longest text Export hands out and Import sends back: a character is four of those bytes at worst. */
-    public static final int LONGEST_TEXT = MAX_TEXT / 4;
+    /** The longest text Export hands out and Import sends back, and the longest either end reads. */
+    public static final int LONGEST_TEXT = 1 << 18;
 
     private static final String KEY_LABEL = "Label";
     private static final String KEY_NETWORK = "Network";
@@ -282,7 +280,7 @@ public record PadSnapshot(CompoundTag tag) {
 
     /** What the clipboard held, if it was one of these; nothing for anything else, quietly. */
     public static Optional<PadSnapshot> parse(@Nullable String text) {
-        if (text == null || text.isBlank() || text.length() > MAX_TEXT) {
+        if (text == null || text.isBlank() || text.length() > LONGEST_TEXT) {
             return Optional.empty();
         }
         try {
@@ -308,7 +306,9 @@ public record PadSnapshot(CompoundTag tag) {
         }
         RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
         ListTag filters = new ListTag();
-        for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
+        ListTag sent = tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND);
+        // No pad has more Filters, and reading one is the dear part of a text.
+        for (Tag entry : sent.subList(0, Math.min(sent.size(), PadFace.FILTER_SLOTS))) {
             CompoundTag filterTag = (CompoundTag) entry;
             FilterContents.CODEC.parse(ops, filterTag.get(KEY_FILTER)).resultOrPartial()
                     .map(contents -> contents.asSentByAClient(registries))
@@ -370,12 +370,17 @@ public record PadSnapshot(CompoundTag tag) {
      *                    source may use it
      */
     public Applied applyTo(PadFace face, @Nullable Player source, boolean withNetwork) {
-        return apply(face, source == null ? null : PadSupply.of(source), withNetwork, true, null);
+        return applyTo(face, source, withNetwork, null);
+    }
+
+    /** @param read this snapshot's {@link #parts}, where it goes onto many pads: reading them is the dear part; null to read them here */
+    public Applied applyTo(PadFace face, @Nullable Player source, boolean withNetwork, @Nullable Parts read) {
+        return apply(face, source == null ? null : PadSupply.of(source), withNetwork, true, read);
     }
 
     /** The same, paid from more than what the player carries: a run over many machines ({@link PadRun}). */
-    Applied applyTo(PadFace face, PadSupply supply, boolean withNetwork) {
-        return apply(face, supply, withNetwork, true, null);
+    Applied applyTo(PadFace face, PadSupply supply, boolean withNetwork, Parts read) {
+        return apply(face, supply, withNetwork, true, read);
     }
 
     /**
@@ -418,10 +423,7 @@ public record PadSnapshot(CompoundTag tag) {
             CompoundTag linkTag = (CompoundTag) entry;
             TransferKind kind = PadChannel.kindOf(linkTag);
             if (kind != null) {
-                PadChannel link = face.link(PadChannel.indexOf(linkTag), kind);
-                link.load(linkTag);
-                // Off the clipboard, every number is anyone's: clamped as the arrows would.
-                link.sanitize();
+                face.link(PadChannel.indexOf(linkTag), kind).load(linkTag);
             }
         }
         byte[] switches = ChannelSettings.switches(tag, KEY_KINDS);
@@ -476,7 +478,10 @@ public record PadSnapshot(CompoundTag tag) {
         return missing;
     }
 
-    /** Every upgrade slot ends up holding what the snapshot says, from and back to the player's inventory. */
+    /**
+     * Every upgrade slot ends up holding what the snapshot says, from and back to the player's inventory. One the player has
+     * nothing for keeps what is in it and is counted, as a pad does whose label asks for a tier nobody has.
+     */
     private static int applyUpgrades(PadFace face, @Nullable PadSupply supply, Map<Integer, ItemStack> wanted) {
         ItemStackHandler upgrades = face.upgradeHandler();
         int missing = 0;
@@ -492,24 +497,24 @@ public record PadSnapshot(CompoundTag tag) {
                 }
                 continue;
             }
-            if (!have.isEmpty() && !ItemStack.isSameItemSameComponents(have, want)) {
-                supply.giveBack(upgrades.extractItem(slot, have.getCount(), false));
-                have = ItemStack.EMPTY;
-            }
             if (want.isEmpty()) {
+                supply.giveBack(upgrades.extractItem(slot, have.getCount(), false));
                 continue;
             }
-            int need = want.getCount() - have.getCount();
+            boolean another = !have.isEmpty() && !ItemStack.isSameItemSameComponents(have, want);
+            int need = want.getCount() - (another ? 0 : have.getCount());
             if (need < 0) {
                 supply.giveBack(upgrades.extractItem(slot, -need, false));
                 continue;
             }
             ItemStack pulled = supply.take(want, need);
-            if (!pulled.isEmpty()) {
-                supply.giveBack(upgrades.insertItem(slot, pulled, false));
-            }
-            if (upgrades.getStackInSlot(slot).getCount() < want.getCount()) {
+            if (pulled.getCount() < need) {
                 missing++;
+            }
+            if (!pulled.isEmpty()) {
+                ItemStack old = another ? upgrades.extractItem(slot, have.getCount(), false) : ItemStack.EMPTY;
+                supply.giveBack(upgrades.insertItem(slot, pulled, false));
+                supply.giveBack(old);
             }
         }
         return missing;
@@ -518,7 +523,7 @@ public record PadSnapshot(CompoundTag tag) {
     // ------------------------------------------------------------------ what it takes
 
     /** The filters and upgrades these settings name, by slot. */
-    record Parts(Map<Integer, FilterContents> filters, Map<Integer, ItemStack> upgrades) {
+    public record Parts(Map<Integer, FilterContents> filters, Map<Integer, ItemStack> upgrades) {
         /** What one new pad set up like this takes: the pad, a blank Filter for each set one, the upgrades; one entry a thing. */
         List<ItemStack> ofANewPad() {
             List<ItemStack> takes = new ArrayList<>();
@@ -572,7 +577,7 @@ public record PadSnapshot(CompoundTag tag) {
         }
     }
 
-    Parts parts(HolderLookup.Provider registries) {
+    public Parts parts(HolderLookup.Provider registries) {
         Map<Integer, FilterContents> filters = new HashMap<>();
         for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
             CompoundTag filterTag = (CompoundTag) entry;

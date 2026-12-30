@@ -210,6 +210,7 @@ public class HatchBlock extends BaseEntityBlock {
         if (level.isClientSide || !(level.getBlockEntity(pos) instanceof HatchBlockEntity hatch)) {
             return;
         }
+        hatch.neighbourUpdated(neighbourPos);
         if (kind == HatchKind.REDSTONE) {
             if (hatch.mode() == HatchSignal.CONTROL) {
                 MultiblockControllerBlockEntity controller = hatch.controller();

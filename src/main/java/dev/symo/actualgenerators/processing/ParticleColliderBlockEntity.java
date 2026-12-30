@@ -329,6 +329,12 @@ public class ParticleColliderBlockEntity extends ShapedPlantBlockEntity {
         return beam <= topAt(stop());
     }
 
+    /** What its hatches pull is what this ring reaches: they filled up with a larger one's recipe, and the ring stood. */
+    @Override
+    protected int intakeKey() {
+        return topAt(stop());
+    }
+
     @Override
     public int[] rateFor(int beam) {
         return beam <= 0 ? super.rateFor(beam) : new int[]{topAt(stop()), beam};

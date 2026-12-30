@@ -29,6 +29,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.LiquidBlockContainer;
@@ -93,6 +94,9 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private long poolCorner;
     @NotSaved("counted again after a load")
     private @Nullable BlockPos endlessPool;
+    /** What the endless pool is of. A bucket of something else poured over its place is one bucket and no pool. */
+    @NotSaved("counted again after a load")
+    private @Nullable Fluid endlessFluid;
     /** When the endless pool is counted once more, beside the pumping: somebody may have taken most of it. */
     @NotSaved("counted again after a load")
     private long countAgainAt;
@@ -193,6 +197,9 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (tank.roomFor(bucketOf(state.getFluidState())) < FluidType.BUCKET_VOLUME) {
             sawAnotherFluid |= tank.room() >= FluidType.BUCKET_VOLUME;
             return null;
+        }
+        if (pos.equals(endlessPool) && !state.getFluidState().getType().isSame(endlessFluid)) {
+            endlessPool = null;
         }
         if (mode() == DRAIN || pos.equals(endlessPool) || comesBack(level, pos, state.getFluidState())) {
             return pos;
@@ -322,6 +329,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
         if (mode() == PUMP) {
             countAgain(level, pos);
             if (target(level, pos, state) == null) {
+                lookAgain();
                 return Outcome.GONE;
             }
             collect(bucket.copyWithAmount(FluidType.BUCKET_VOLUME * batch()));
@@ -348,7 +356,8 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
 
     /** The source gone from its block, the way a bucket or a sponge takes it out of that kind of block. */
     private boolean take(ServerLevel level, FakePlayer placer, BlockPos pos, BlockState state) {
-        if (!(state.getBlock() instanceof LiquidBlock)) {
+        // A bubble column is water that somebody's soul sand stirs: what it leaves tells no neighbour either.
+        if (!(state.getBlock() instanceof LiquidBlock || state.getBlock() instanceof BubbleColumnBlock)) {
             if (state.getBlock() instanceof BucketPickup holder) {
                 return !holder.pickupBlock(placer, level, pos, state).isEmpty();
             }
@@ -461,6 +470,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
             }
             if (++poolSize >= sourcesNeeded()) {
                 endlessPool = BlockPos.of(poolCorner);
+                endlessFluid = source.getType();
                 countAgainAt = level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
                 again(endlessPool);
                 forgetTheCount();

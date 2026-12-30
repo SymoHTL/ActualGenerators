@@ -49,7 +49,8 @@ A machine that finds nothing to do goes to sleep. It wakes when a block in its b
 plant in it grows, so a large box that is quiet costs the server next to nothing.
 
 Everything they do to the world they do as the player who placed them, so in a claim that keeps
-you out they stand still and say "Area is claimed". The **Config Card** carries the area, the
+you out they stand still and say "Area is claimed". Only a Pump on Pump asks nobody, since it leaves
+the pool as it is. The **Config Card** carries the area, the
 setting and the kinds of block a Block Shifter knows.
 
 A server can limit how many blocks they work in a tick, one machine and all together. What does not fit into one tick
@@ -95,7 +96,7 @@ otherwise. A bare one works 2 blocks a second for 20 FE/t.
 Two settings, for the two things a pool can be:
 
 - **Pump** draws from a pool that never runs dry and leaves it as it is. That is water in a 2×2 or
-  three in a row, where the game puts a source back whenever one is taken, or a pool of more than
+  three in a row, where the game puts a source back whenever one is taken, or a pool of at least
   10,000 sources of anything, like a lava sea of the Nether. Over any other pool it says "Pool would
   run dry" and does nothing.
 - **Drain** takes the pool away, from the top layer down. Put blocks into its slot and it sets one
@@ -146,7 +147,7 @@ arc jumps to the next one, 80 % as strong with every jump, for up to 8 mobs. Wal
 Its button says whom it strikes:
 
 - **Hostile mobs**, which is where it starts.
-- **All mobs**, but none that somebody owns, no young one and none with a name tag.
+- **All mobs**, but none that somebody owns, no young animal and none with a name tag.
 - **Everything**: pets, named and young mobs, and every player, you too.
 - **Players only**, you too.
 

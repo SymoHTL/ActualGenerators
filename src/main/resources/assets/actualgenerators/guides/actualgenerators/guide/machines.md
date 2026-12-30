@@ -63,8 +63,8 @@ brought forward whenever a slot can no longer cover one more batch.
 
 The redstone button, a small square that is gray, red or green by its mode, cycles through the
 redstone modes: Ignored, Needs a signal and Needs no signal.
-Left click next, right click previous. A machine that is not allowed to run keeps its
-buffer and does nothing.
+Left click next, right click previous. A machine that is not allowed to run makes
+nothing and uses nothing up; what its IN and OUT toggles move goes on.
 
 The mouse wheel turns every such button too, in every window of the mod: down is the left click, up the right one.
 Over a switch, up turns it on and down turns it off. Over a number with arrows, up is more and down is less, with Shift and Ctrl in bigger steps.

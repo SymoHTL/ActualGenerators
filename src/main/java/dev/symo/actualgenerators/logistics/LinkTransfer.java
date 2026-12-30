@@ -680,28 +680,15 @@ public final class LinkTransfer {
         int carried = 0;
         // Tank by tank: a plain drain offers whatever the block's first tank holds, and a pad
         // filtered to the lava in the second would wait on the water in the first for ever.
-        boolean shown = false;
-        int tanks = source.getTanks();
-        List<FluidStack> offered = tanks > 1 ? new ArrayList<>(2) : List.of();
-        for (int tank = 0; tank < tanks && budget > 0; tank++) {
-            FluidStack held = source.getFluidInTank(tank);
-            if (held.isEmpty()) {
-                continue;
-            }
-            shown = true;
-            if (wasOffered(offered, held)) {
-                continue;
-            }
-            if (tank + 1 < tanks) {
-                offered.add(held.copyWithAmount(1));
-            }
+        List<FluidStack> shown = fluidsIn(source);
+        for (int each = 0; each < shown.size() && budget > 0; each++) {
             int moved = sendFluid(sender, distribution, source,
-                    source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
+                    source.drain(shown.get(each).copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
                     receivers, channel, budget, ledger);
             budget -= moved;
             carried += moved;
         }
-        if (!shown) {
+        if (shown.isEmpty()) {
             // A block that shows no tank and gives when asked: an endless source, a wrapper.
             carried += sendFluid(sender, distribution, source,
                     source.drain(budget, IFluidHandler.FluidAction.SIMULATE),
@@ -711,12 +698,31 @@ public final class LinkTransfer {
     }
 
     /**
-     * Whether this send has offered the fluid already: a drain by stack reaches every tank of the block with it. Remembered and
-     * not read off the tanks before this one, which may have been emptied since: the entry's Amount went out twice.
+     * The different fluids in a block's tanks, each once: a drain by stack reaches every tank with it, and the entry's Amount
+     * went out twice. Read before anything is drained: a Stratum Tank drops the layer that ran out, those above it move down
+     * a number, and a walk that drains on its way passed over the next one.
      */
-    private static boolean wasOffered(List<FluidStack> offered, FluidStack held) {
-        for (FluidStack before : offered) {
-            if (FluidStack.isSameFluidSameComponents(before, held)) {
+    private static List<FluidStack> fluidsIn(IFluidHandler source) {
+        int tanks = source.getTanks();
+        List<FluidStack> fluids = List.of();
+        for (int tank = 0; tank < tanks; tank++) {
+            FluidStack held = source.getFluidInTank(tank);
+            if (held.isEmpty() || isAmong(fluids, held)) {
+                continue;
+            }
+            if (fluids.isEmpty()) {
+                fluids = List.of(held.copyWithAmount(1));
+            } else {
+                fluids = new ArrayList<>(fluids);
+                fluids.add(held.copyWithAmount(1));
+            }
+        }
+        return fluids;
+    }
+
+    private static boolean isAmong(List<FluidStack> fluids, FluidStack held) {
+        for (FluidStack fluid : fluids) {
+            if (FluidStack.isSameFluidSameComponents(fluid, held)) {
                 return true;
             }
         }
@@ -834,17 +840,16 @@ public final class LinkTransfer {
             return 0;
         }
         long carried = 0;
-        int tanks = source.tanks();
-        List<ResourceLocation> offered = tanks > 1 ? new ArrayList<>(2) : List.of();
-        for (int tank = 0; tank < tanks && budget > 0; tank++) {
+        // As for a fluid (fluidsIn): read before anything goes, each once.
+        List<ResourceLocation> shown = new ArrayList<>(1);
+        for (int tank = 0; tank < source.tanks(); tank++) {
             ResourceLocation chemical = source.chemicalIn(tank);
-            // As for a fluid (wasOffered): an extract by id has reached every tank with it.
-            if (chemical == null || offered.contains(chemical)) {
-                continue;
+            if (chemical != null && !shown.contains(chemical)) {
+                shown.add(chemical);
             }
-            if (tank + 1 < tanks) {
-                offered.add(chemical);
-            }
+        }
+        for (int each = 0; each < shown.size() && budget > 0; each++) {
+            ResourceLocation chemical = shown.get(each);
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
                     Math.max(calls, 1), ledger);
             budget -= moved;

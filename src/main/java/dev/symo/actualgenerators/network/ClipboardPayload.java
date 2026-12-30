@@ -19,7 +19,7 @@ public record ClipboardPayload(String text) implements CustomPacketPayload {
             ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "clipboard"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ClipboardPayload> STREAM_CODEC =
-            ByteBufCodecs.stringUtf8(PadSnapshot.MAX_TEXT).map(ClipboardPayload::new, ClipboardPayload::text)
+            ByteBufCodecs.stringUtf8(PadSnapshot.LONGEST_TEXT).map(ClipboardPayload::new, ClipboardPayload::text)
                     .cast();
 
     @Override

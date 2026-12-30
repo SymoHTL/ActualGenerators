@@ -27,18 +27,21 @@ public class ItemEnergyStorage implements IEnergyStorage {
         this.transferRate = Math.max(0, transferRate);
     }
 
-    /** FE on a stack, whatever energy item it is. */
-    public static long energyOf(ItemStack stack, long capacity) {
-        return Math.clamp(stack.getOrDefault(ModDataComponents.ENERGY.get(), 0L), 0, capacity);
+    /**
+     * FE on a stack, whatever energy item it is. It may be more than one of them holds: the config was lowered since, and what is
+     * on it is the player's to use up.
+     */
+    public static long energyOf(ItemStack stack) {
+        return Math.max(0, stack.getOrDefault(ModDataComponents.ENERGY.get(), 0L));
     }
 
-    /** Writes a charge onto a stack. Mutates in place — components are per-stack. */
+    /** Writes a charge onto a stack, never more than it may hold or has on it. Mutates in place — components are per-stack. */
     public static void setEnergy(ItemStack stack, long energy, long capacity) {
-        stack.set(ModDataComponents.ENERGY.get(), Math.clamp(energy, 0, capacity));
+        stack.set(ModDataComponents.ENERGY.get(), Math.clamp(energy, 0, Math.max(capacity, energyOf(stack))));
     }
 
     private long stored() {
-        return energyOf(stack, capacity);
+        return energyOf(stack);
     }
 
     @Override

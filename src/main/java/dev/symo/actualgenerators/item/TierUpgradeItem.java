@@ -108,7 +108,7 @@ public class TierUpgradeItem extends Item {
         }
         // A pad on a network is its players' alone, as its window is.
         ServerPlayer serverPlayer = player instanceof ServerPlayer server ? server : null;
-        if (target.pad() != null && (serverPlayer == null || !LinkNetworkManager.admits(serverPlayer, target.pad().networkId()))) {
+        if (target.pad() != null && (serverPlayer == null || !LinkNetworkManager.admits(serverPlayer, target.pad()))) {
             return InteractionResult.CONSUME;
         }
 

@@ -233,6 +233,10 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             BlockState lower = level.getBlockState(pos.below());
             return box().isInside(pos.below()) && lower.is(state.getBlock()) && mayBreak(lower) && mode() == BREAK ? pos.below() : null;
         }
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && mode() == SWAP) {
+            // The other half would go with it, and nobody asked for that one.
+            return null;
+        }
         if (state.getBlock() instanceof PistonHeadBlock && mode() != PLACE) {
             // Part of its piston, which falls on the floor when the head is taken off it.
             BlockPos piston = pos.relative(state.getValue(PistonHeadBlock.FACING).getOpposite());

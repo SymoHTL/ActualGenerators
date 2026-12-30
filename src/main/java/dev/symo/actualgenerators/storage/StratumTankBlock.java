@@ -7,6 +7,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,6 +29,12 @@ public class StratumTankBlock extends MultiblockControllerBlock implements Keeps
     @Override
     public DataComponentType<?> contents() {
         return ModDataComponents.FLUID_LAYERS.get();
+    }
+
+    /** One that came off before a tank had layers says it another way. */
+    @Override
+    public boolean isHolding(ItemStack stack) {
+        return !FluidLayer.onItem(stack).isEmpty();
     }
 
     @Override

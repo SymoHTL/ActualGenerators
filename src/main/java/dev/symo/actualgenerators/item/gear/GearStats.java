@@ -1,18 +1,24 @@
 package dev.symo.actualgenerators.item.gear;
 
+import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.level.block.Block;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** What a crystal makes of a tool, out of the server config. A grade is the crystal's place, the Lead one nought. */
 public final class GearStats {
     private static final String[] DIGS_AS = {"minecraft:iron", "minecraft:diamond", "minecraft:diamond", "minecraft:netherite", "minecraft:netherite"};
+    /** What {@code gear.digsAs} names and nobody knows: said once. */
+    private static final Set<String> UNKNOWN = ConcurrentHashMap.newKeySet();
     private static final double[] SPEED = {10, 18, 26, 36, 50};
     private static final double[] DRILL_HIT = {3, 4, 4, 5, 5};
     private static final double[] CUTTER_HIT = {8, 8, 8, 9, 9};
@@ -38,12 +44,13 @@ public final class GearStats {
 
     /** The blocks a tool of this grade digs without getting anything, as the game's own tool materials say it. */
     static TagKey<Block> tooHard(int grade) {
-        return TagKey.create(Registries.BLOCK, digsAs(grade).withPath(path -> "incorrect_for_" + path + "_tool"));
+        return TagKey.create(Registries.BLOCK, incorrectFor(digsAs(grade)));
     }
 
     /** The game's tool material this grade digs like. */
     static ResourceLocation digsAs(int grade) {
-        String like = DIGS_AS[Math.clamp(grade, 0, DIGS_AS.length - 1)];
+        String own = DIGS_AS[Math.clamp(grade, 0, DIGS_AS.length - 1)];
+        String like = own;
         try {
             List<? extends String> set = ServerConfig.GEAR_DIGS_AS.get();
             if (!set.isEmpty()) {
@@ -52,8 +59,23 @@ public final class GearStats {
         } catch (IllegalStateException notLoadedYet) {
             // The defaults stand until it is.
         }
-        ResourceLocation name = ResourceLocation.tryParse(like);
-        return name == null ? ResourceLocation.parse(DIGS_AS[0]) : name;
+        ResourceLocation name = like.equals(own) ? null : ResourceLocation.tryParse(like);
+        if (name != null && isKnown(TagKey.create(Registries.BLOCK, incorrectFor(name)))) {
+            return name;
+        }
+        // A material nobody knows has no block that is too hard for it: a tool like that dug everything.
+        if (!like.equals(own) && isKnown(BlockTags.INCORRECT_FOR_IRON_TOOL) && UNKNOWN.add(like)) {
+            ActualGenerators.LOGGER.warn("gear.digsAs names \"{}\", which is no tool material here: that grade digs like {}", like, own);
+        }
+        return ResourceLocation.parse(own);
+    }
+
+    private static ResourceLocation incorrectFor(ResourceLocation material) {
+        return material.withPath(path -> "incorrect_for_" + path + "_tool");
+    }
+
+    private static boolean isKnown(TagKey<Block> tag) {
+        return BuiltInRegistries.BLOCK.getTag(tag).isPresent();
     }
 
     static float digSpeed(int grade, Set<GearModule> on) {

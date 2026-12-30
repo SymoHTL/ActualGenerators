@@ -59,8 +59,8 @@ The **Config Card** copies a pad like it copies a machine: sneak and use it on t
 another pad and it asks: **This pad**, or **This pad and the whole wall of pads around it**. The
 second walks from pad block to pad block, neighbor to neighbor and never diagonally, and sets up
 every pad on the same side as the one you clicked, so a wall of chests with a pad on each is one
-click. A block with no pad on that side ends the walk there. Pads on networks that are not yours
-are skipped and counted. Filters and upgrades come out of your inventory, and an upgrade the
+click. A block with no pad on that side ends the walk there. One use reaches 256 pads and says so where
+the wall goes on. Pads on networks that are not yours are skipped and counted. Filters and upgrades come out of your inventory, and an upgrade the
 copied pad did not have comes back to you; the card puts the pads on the copied pad's network when
 you may use it.
 

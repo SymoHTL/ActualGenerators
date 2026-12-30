@@ -63,7 +63,12 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
     }
 
     public int pocketPermille() {
-        return data.get(DATA_POCKET_PERMILLE);
+        return Math.max(0, data.get(DATA_POCKET_PERMILLE));
+    }
+
+    /** Whether there is a pocket under it at all, a spent one included. */
+    public boolean hasPocket() {
+        return data.get(DATA_POCKET_PERMILLE) >= 0;
     }
 
     public int depthPermille() {
@@ -79,9 +84,7 @@ public class GeothermalTapMenu extends MultiblockControllerMenu<GeothermalTapBlo
         @Override
         protected int own(int index) {
             return switch (index) {
-                case DATA_POCKET_PERMILLE -> machine.pocketCapacity() <= 0
-                        ? 0
-                        : (int) (machine.pocketRemaining() * PERMILLE / machine.pocketCapacity());
+                case DATA_POCKET_PERMILLE -> machine.pocketPermille();
                 case DATA_DEPTH_PERMILLE -> permille(machine.depthFactor());
                 default -> 0;
             };

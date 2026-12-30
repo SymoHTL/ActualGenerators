@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.processing;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.Remainders;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.WorkSound;
 import dev.symo.actualgenerators.machine.multiblock.HatchDirection;
@@ -24,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -194,8 +196,12 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
                     if (x != min.getX() && x != max.getX() && z != min.getZ() && z != max.getZ()) {
                         continue;
                     }
-                    if (level.getBlockState(cursor.set(x, y, z)).getBlock() instanceof HeatingCoilBlock coil) {
+                    BlockState state = level.getBlockState(cursor.set(x, y, z));
+                    if (state.getBlock() instanceof HeatingCoilBlock coil) {
                         worst = Math.min(worst, coil.heat());
+                    } else if (state.is(ModTags.Blocks.HEATING_COILS)) {
+                        // One a pack put into the tag: as good as the first grade, or a furnace made of them stood and stayed cold.
+                        worst = Math.min(worst, ModBlocks.COPPER_HEATING_COIL.get().heat());
                     }
                 }
             }
@@ -268,11 +274,12 @@ public class ElectricBlastFurnaceBlockEntity extends LotMachineBlockEntity {
                 }
                 continue;
             }
-            int batch = roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
+            List<ItemStack> leaving = Remainders.with(recipe.results(), recipe.ingredients());
+            int batch = roomFor(leaving, Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 // A recipe it could run, had it room, says more than one it is too cold for.
                 if (why == null || why == Halt.TOO_COLD) {
-                    why = whyNoRoom(recipe.results(), List.of());
+                    why = whyNoRoom(leaving, List.of());
                 }
                 continue;
             }

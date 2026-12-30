@@ -113,7 +113,7 @@ public record PadSurvey(Result result, List<PadSites.Site> place, List<PadSites.
         for (int index = 0; index < place.size(); index++) {
             PadFace pad = index < fresh ? null : place.get(index).pad(level);
             // One of somebody else's network is passed over by the run, and takes nothing.
-            if (index < fresh || pad != null && (pad.networkId() == null || manager.canAccess(pad.networkId(), player))) {
+            if (index < fresh || pad != null && manager.lets(pad, player)) {
                 bill.add(pad);
             } else {
                 bill.addNothing();

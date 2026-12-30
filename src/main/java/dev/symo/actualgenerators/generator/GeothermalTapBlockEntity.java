@@ -362,14 +362,9 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         HeatPockets pockets = HeatPockets.get(level);
         List<ChunkPos> chunks = tappedChunks();
         long now = level.getGameTime();
-        long remaining = 0;
-        long capacity = 0;
-        for (ChunkPos chunk : chunks) {
-            remaining = LongMath.saturatedAdd(remaining, pockets.remaining(level, chunk, now));
-            capacity = LongMath.saturatedAdd(capacity, pockets.capacity(level, chunk));
-        }
-        pocketRemaining = remaining;
-        pocketCapacity = capacity;
+        readPockets(level, pockets, chunks);
+        long remaining = pocketRemaining;
+        long capacity = pocketCapacity;
         if (energy.isFull()) {
             return stop(whyFull());
         }
@@ -478,6 +473,28 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
             return 0.0;
         }
         return (reach - depth) / (double) (reach - full);
+    }
+
+    private void readPockets(ServerLevel level, HeatPockets pockets, List<ChunkPos> chunks) {
+        long remaining = 0;
+        long capacity = 0;
+        for (ChunkPos chunk : chunks) {
+            remaining = LongMath.saturatedAdd(remaining, pockets.remaining(level, chunk, level.getGameTime()));
+            capacity = LongMath.saturatedAdd(capacity, pockets.capacity(level, chunk));
+        }
+        pocketRemaining = remaining;
+        pocketCapacity = capacity;
+    }
+
+    /**
+     * How full its pockets are, in thousandths, or -1 where there is none under it. For whoever looks: a tap that redstone holds
+     * reads no pocket of its own accord, and after a load it said there was none.
+     */
+    public int pocketPermille() {
+        if (level instanceof ServerLevel server && isFormed() && !mayRun()) {
+            readPockets(server, HeatPockets.get(server), tappedChunks());
+        }
+        return pocketCapacity <= 0 ? -1 : (int) Math.round(1000.0 * pocketRemaining / pocketCapacity);
     }
 
     public long pocketRemaining() {

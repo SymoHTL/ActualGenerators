@@ -114,11 +114,15 @@ public class PadSupply {
     Paid paying(List<ItemStack> wanted) {
         Paid paid = new Paid(this);
         for (ItemStack each : wanted) {
-            ItemStack came = take(each, each.getCount());
-            int count = came.getCount();
-            if (count > 0) {
-                paid.things.add(came);
-            }
+            int count = 0;
+            ItemStack came;
+            do {
+                came = take(each, each.getCount() - count);
+                count += came.getCount();
+                if (!came.isEmpty()) {
+                    paid.things.add(came);
+                }
+            } while (!came.isEmpty() && count < each.getCount());
             if (count < each.getCount()) {
                 paid.lacked = each;
                 paid.giveBackTheRest();
@@ -133,7 +137,10 @@ public class PadSupply {
         return take(new ItemStack(ModItems.FILTER.get()), 1);
     }
 
-    /** Up to {@code count} of the sample as one stack, the player's own first; fewer when there are fewer, none from a player who is gone. */
+    /**
+     * Up to {@code count} of the sample as one stack, the player's own first; fewer when there are fewer or the next ones are
+     * named otherwise ({@link InventoryNews#take}), none from a player who is gone.
+     */
     ItemStack take(ItemStack sample, int count) {
         if (!isThere(player)) {
             return ItemStack.EMPTY;
@@ -143,7 +150,7 @@ public class PadSupply {
         }
         ItemStack taken = news.take(stack -> pays(stack, sample), count);
         count -= taken.getCount();
-        SystemStore store = count > 0 ? system.get() : null;
+        SystemStore store = count > 0 && (taken.isEmpty() || ItemStack.isSameItemSameComponents(taken, sample)) ? system.get() : null;
         if (store != null) {
             int more = (int) Math.min(count, store.extract(sample, count, false));
             if (more > 0) {

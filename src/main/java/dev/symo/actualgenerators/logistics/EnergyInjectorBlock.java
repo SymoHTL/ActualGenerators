@@ -48,7 +48,7 @@ public class EnergyInjectorBlock extends MachineBlock {
                                                BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer
                 && level.getBlockEntity(pos) instanceof EnergyInjectorBlockEntity injector
-                && !LinkNetworkManager.admits(serverPlayer, injector.networkId())) {
+                && !LinkNetworkManager.admits(serverPlayer, injector)) {
             return InteractionResult.CONSUME;
         }
         return super.useWithoutItem(state, level, pos, player, hit);

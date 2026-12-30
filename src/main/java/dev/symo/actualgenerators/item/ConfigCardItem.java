@@ -189,7 +189,7 @@ public class ConfigCardItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (copying) {
-            if (player instanceof ServerPlayer serverPlayer && !LinkNetworkManager.admits(serverPlayer, face.networkId())) {
+            if (player instanceof ServerPlayer serverPlayer && !LinkNetworkManager.admits(serverPlayer, face)) {
                 return InteractionResult.CONSUME;
             }
             PadSnapshot copy = PadSnapshot.of(face);
@@ -273,6 +273,7 @@ public class ConfigCardItem extends Item {
         seen.add(pos);
         queue.add(pos);
         int pads = 0;
+        PadSnapshot.Parts parts = snapshot.parts(level.registryAccess());
         while (!queue.isEmpty() && pads < FLOOD_LIMIT) {
             BlockPos at = queue.poll();
             PadFace pad = PadFace.at(level, at, face);
@@ -280,12 +281,12 @@ public class ConfigCardItem extends Item {
                 continue;
             }
             pads++;
-            if (pad.networkId() != null && !manager.canAccess(pad.networkId(), player)) {
+            if (!manager.lets(pad, player)) {
                 foreign++;
             } else if (!mayTouch(player, hand, at, face)) {
                 refused++;
             } else {
-                applied = applied.plus(snapshot.applyTo(pad, player, true));
+                applied = applied.plus(snapshot.applyTo(pad, player, true, parts));
                 if (applied.locked()) {
                     break;
                 }
@@ -300,7 +301,8 @@ public class ConfigCardItem extends Item {
                 }
             }
         }
-        say(player, pasted(applied, foreign, refused));
+        boolean more = flood && queue.stream().anyMatch(at -> PadFace.at(level, at, face) != null);
+        say(player, pasted(applied, foreign, refused, more));
     }
 
     /**
@@ -336,13 +338,24 @@ public class ConfigCardItem extends Item {
         say(player, pasted(snapshot.applyTo(face, player, true), 0, 0));
     }
 
-    /** What a paste came to, the most telling first. */
     public static List<Component> pasted(PadSnapshot.Applied applied, int foreign, int refused) {
+        return pasted(applied, foreign, refused, false);
+    }
+
+    /**
+     * What a paste came to, the most telling first.
+     *
+     * @param more whether the wall goes on behind the last pad one paste reaches
+     */
+    public static List<Component> pasted(PadSnapshot.Applied applied, int foreign, int refused, boolean more) {
         if (applied.locked()) {
             return List.of(Component.translatable(PadSnapshot.LOCKED_MESSAGE).withStyle(ChatFormatting.RED));
         }
         List<Component> facts = new ArrayList<>();
         facts.add(Component.translatable(Counted.key("item.actualgenerators.config_card.pad.pasted", applied.pads()), Numbers.sent(applied.pads())));
+        if (more) {
+            facts.add(Component.translatable("item.actualgenerators.config_card.pad.more", Numbers.sent(FLOOD_LIMIT)));
+        }
         if (applied.lacksAnything()) {
             facts.add(Component.translatable("item.actualgenerators.config_card.pad.missing",
                     Numbers.sent(Math.max(applied.missingFilters(), applied.missingUpgrades()))));

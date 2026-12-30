@@ -61,8 +61,17 @@ public final class InventoryNews {
 
     /** The tally of whatever this player presses in this tick, told at its end. */
     public static InventoryNews ofThePress(Player player) {
-        return player instanceof ServerPlayer
-                ? PRESSES.computeIfAbsent(player.getUUID(), id -> new InventoryNews(player)) : new InventoryNews(player);
+        if (!(player instanceof ServerPlayer)) {
+            return new InventoryNews(player);
+        }
+        // A block of another mod may play its owner under the owner's own id: what it does is not done with their pockets.
+        return PRESSES.compute(player.getUUID(), (id, news) -> {
+            if (news != null && news.player != player) {
+                news.tell();
+                news = null;
+            }
+            return news == null ? new InventoryNews(player) : news;
+        });
     }
 
     @SubscribeEvent
@@ -83,14 +92,16 @@ public final class InventoryNews {
      * Up to {@code most} of what fits, as one stack, out of what the player carries. Nothing else of ours takes anything
      * out of a player's inventory (gate {@code checkWhatIsTakenIsTold}).
      *
-     * @param which must take things alike and nothing else, since all of them come as one stack
+     * <p>One stack is one thing: of two Filters named on an anvil the first comes, and who needs both asks again. Both as
+     * one stack gave the second the name of the first.
+     *
      */
     public ItemStack take(Predicate<ItemStack> which, int most) {
         Inventory inventory = player.getInventory();
         ItemStack taken = ItemStack.EMPTY;
         for (int slot = 0; slot < inventory.getContainerSize() && most > 0; slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (stack.isEmpty() || !which.test(stack)) {
+            if (stack.isEmpty() || !which.test(stack) || !taken.isEmpty() && !ItemStack.isSameItemSameComponents(taken, stack)) {
                 continue;
             }
             ItemStack part = inventory.removeItem(slot, Math.min(most, stack.getCount()));

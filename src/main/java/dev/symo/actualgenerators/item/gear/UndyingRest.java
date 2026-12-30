@@ -38,6 +38,6 @@ public final class UndyingRest implements INBTSerializable<IntTag> {
 
     @Override
     public void deserializeNBT(HolderLookup.Provider provider, IntTag tag) {
-        until = CarriedClock.now(wearer) + tag.getAsInt();
+        until = CarriedClock.now(wearer) + Math.clamp(tag.getAsInt(), 0, GearStats.undyingRestTicks());
     }
 }

@@ -439,9 +439,17 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
                 level.getLevelData().isThundering(), level.getLevelData().isRaining());
     }
 
+    /**
+     * Whether a thunderstorm of the world's own is over the field. The game turns its two flags on and off each by its own clock:
+     * thunder without rain is a clear sky, and the game itself calls only the two together a storm.
+     */
+    public boolean hasNaturalStorm() {
+        return level != null && level.dimensionType().hasSkyLight() && level.getLevelData().isThundering() && level.getLevelData().isRaining();
+    }
+
     /** {@link #weatherFactor()} from what it reads, for the test that walks every dimension. */
     public static double weatherFactor(boolean ownStorm, boolean skyHasWeather, boolean thundering, boolean raining) {
-        if (ownStorm || skyHasWeather && thundering) {
+        if (ownStorm || skyHasWeather && thundering && raining) {
             return ServerConfig.valueOr(ServerConfig.TESLA_STORM_PERMILLE, 20_000) / 1000.0;
         }
         if (skyHasWeather && raining) {
@@ -582,7 +590,7 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         return level != null
                 && isFormed()
                 && size() >= seedSize()
-                && !(level.dimensionType().hasSkyLight() && level.getLevelData().isThundering())
+                && !hasNaturalStorm()
                 && !hasLocalStorm()
                 && seedCooldownLeft() <= 0
                 && waterHeld() >= seedWater()
@@ -700,11 +708,11 @@ public class TeslaArrayBlockEntity extends MultiblockControllerBlockEntity imple
         holdTimesToNow();
     }
 
-    /** No time it was saved with is farther away than its whole wait: the clock may have been set back since, or be another world's. */
+    /** No time it was saved with is farther away than its whole wait, on either side: the clock may have been set back since, or be another world's. */
     private void holdTimesToNow() {
         if (level != null) {
-            nextSeedAt = Math.min(nextSeedAt, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
-            stormUntil = Math.min(stormUntil, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000));
+            nextSeedAt = Math.clamp(nextSeedAt, 0, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_SEED_COOLDOWN, 48_000));
+            stormUntil = Math.clamp(stormUntil, 0, level.getGameTime() + ServerConfig.valueOr(ServerConfig.TESLA_STORM_TICKS, 24_000));
         }
     }
 

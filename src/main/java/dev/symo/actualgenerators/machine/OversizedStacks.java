@@ -58,7 +58,7 @@ public final class OversizedStacks {
         }
         ItemStack stack = ItemStack.parseOptional(registries, entry.getCompound(KEY_ITEM));
         if (!stack.isEmpty()) {
-            stack.setCount(Math.clamp(entry.getInt(KEY_COUNT), 1, MOST_STACKS * stack.getMaxStackSize()));
+            stack.setCount(Math.clamp(entry.getInt(KEY_COUNT), 1, (int) Math.min(Integer.MAX_VALUE, (long) MOST_STACKS * stack.getMaxStackSize())));
         }
         return stack;
     }

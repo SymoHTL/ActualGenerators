@@ -101,6 +101,9 @@ public class TeslaArrayScreen extends MultiblockScreen<TeslaArrayMenu> {
         if (menu.size() < menu.seedSize()) {
             return Component.translatable("gui.actualgenerators.tesla.seed.small", Numbers.grouped(menu.seedSize()));
         }
+        if (menu.hasNaturalStorm()) {
+            return Component.translatable("gui.actualgenerators.tesla.seed.natural");
+        }
         int cooldown = menu.seedCooldownLeft();
         if (cooldown > 0) {
             return Component.translatable("gui.actualgenerators.tesla.seed.cooldown", formatTicks(cooldown));

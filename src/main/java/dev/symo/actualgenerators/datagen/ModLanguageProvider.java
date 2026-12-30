@@ -627,7 +627,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.area.mode.pump", "Pump: only from a pool that never runs dry");
         add("gui.actualgenerators.area.mode.drain", "Drain: empties the pool");
         add("gui.actualgenerators.area.mode.hostile", "Hostile mobs only");
-        add("gui.actualgenerators.area.mode.all", "All mobs except young, tamed and named ones");
+        add("gui.actualgenerators.area.mode.all", "All mobs except tamed and named ones and young animals");
         add("gui.actualgenerators.area.mode.everything", "Everything: tamed, named and young mobs, all players too");
         add("gui.actualgenerators.area.mode.players", "Players only, you too");
         add("gui.actualgenerators.block_shifter.book", "Silk Touch or Fortune book: applies to what it breaks and slowly wears out. With an Ultimate Tier Upgrade it never does.");
@@ -918,6 +918,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.tesla.weather.hint", "Rain and thunder multiply the output");
         add("gui.actualgenerators.tesla.seed.storm", "Storm over the field, %s left");
         add("gui.actualgenerators.tesla.seed.ready", "Seed a storm");
+        add("gui.actualgenerators.tesla.seed.natural", "There is a thunderstorm already");
         add("gui.actualgenerators.tesla.seed.small", "Needs a size %s array");
         add("gui.actualgenerators.tesla.seed.cooldown", "Clouds spent, %s left");
         add("gui.actualgenerators.tesla.seed.water", "Water %s / %s mB");
@@ -1009,6 +1010,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.config_card.pad.copied", "Pad setup copied");
         add("item.actualgenerators.config_card.pad.pasted", "Applied to %s pads");
         add("item.actualgenerators.config_card.pad.pasted.one", "Applied to %s pad");
+        add("item.actualgenerators.config_card.pad.more", "%s at most: use it on the remaining pads too");
         add("item.actualgenerators.config_card.pad.missing", "%s got no filter or upgrade: none in your inventory");
         add("item.actualgenerators.config_card.pad.refused", "%s on others' networks");
         add("item.actualgenerators.config_card.pad.machine", "This card holds a machine setup, not a pad's");
@@ -1480,7 +1482,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.overview.link.receives", "receives");
         add("gui.actualgenerators.overview.link.door", "door");
         add("gui.actualgenerators.overview.injectors.none", "No injector: only FE moves");
-        add("gui.actualgenerators.overview.injectors.none.list", "No injector: pads can only send energy");
+        add("gui.actualgenerators.overview.injectors.none.list", "No injector: pads send only energy and redstone");
         add("gui.actualgenerators.overview.injector.energy", "%s / %s FE");
         add("gui.actualgenerators.overview.injector.tip", "%s of %s FE");
         add("gui.actualgenerators.overview.centre", "Center %s %s %s");
@@ -1556,7 +1558,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.statistics.standing.none", "None stands still");
         add("gui.actualgenerators.statistics.standing.looking", "Looking...");
         add("gui.actualgenerators.statistics.why.no_power", "No power to send");
-        add("gui.actualgenerators.statistics.why.no_power.tip", "Sending anything but FE takes power from an Energy Injector; this network's are empty or missing");
+        add("gui.actualgenerators.statistics.why.no_power.tip", "Sending anything but FE and redstone takes power from an Energy Injector; this network's are empty or missing");
         add("gui.actualgenerators.statistics.why.no_receiver", "No receiver");
         add("gui.actualgenerators.statistics.why.no_receiver.tip", "No pad within reach receives on its channel, or only pads on the same store");
         add("gui.actualgenerators.statistics.why.no_room", "Not accepted");
@@ -1667,6 +1669,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.member.transfer.hint", "Click twice: hand the network over \u00b7 You stay invited");
         add("gui.actualgenerators.picker.member.transfer.armed", "Click again to hand it to %s");
         add("gui.actualgenerators.picker.member.transfer.armed.hint", "Only the new owner can give it back");
+        add("gui.actualgenerators.picker.member.transfer.armed.team", "Only their team and invited players keep their pads on it");
         add("gui.actualgenerators.picker.answer.too_many_empty", "Too many empty networks");
         add("gui.actualgenerators.picker.answer.heir_full", "That player has no room");
         add("gui.actualgenerators.picker.answer.not_yours", "Not yours to move");
@@ -1721,7 +1724,7 @@ public class ModLanguageProvider extends LanguageProvider {
                         + "one from the list. Used in the air it opens the statistics of the network it last picked. Held, "
                         + "it shows every pad in view, its network, and the network's center.");
         add("jei.actualgenerators.filter",
-                "Two lists: what passes, and what never does. Set it up by using it, then drop it into a "
+                "One list, each entry on Allow or Block: what passes, and what never does. Set it up by using it, then drop it into a "
                         + "pad's filter slot. Craft it with a blank Filter to copy it, alone to clear it.");
     }
 }

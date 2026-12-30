@@ -1,10 +1,10 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
-import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.network.WindowLeadsBackPayload;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -73,6 +73,10 @@ public final class Windows {
     }
 
     private static boolean opened(ServerPlayer player, Consumer<ServerPlayer> opens, @Nullable Way back) {
+        // Many a window is a whole list made anew, and a press or the way back asks for one with a packet of a few bytes.
+        if (!Costly.allows(player)) {
+            return false;
+        }
         AbstractContainerMenu before = player.containerMenu;
         opens.accept(player);
         AbstractContainerMenu now = player.containerMenu;
@@ -99,7 +103,7 @@ public final class Windows {
     public static void openAt(ServerPlayer player, LinkedPlace place) {
         PadFace pad = place.pad(player.level());
         EnergyInjectorBlockEntity injector = place.injector(player.level());
-        if (pad == null && injector == null || !LinkNetworkManager.admits(player, place.network(player.level()))) {
+        if (pad == null && injector == null || !place.admits(player)) {
             return;
         }
         if (pad != null) {

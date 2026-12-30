@@ -537,7 +537,7 @@ public final class ServerConfig {
         BUILDER.push("impact_dynamo");
 
         BUILDER.comment(
-                "FE earned per block of the drop, for anything that falls onto the dynamo.",
+                "FE earned per block of the drop, for every falling block that lands on the dynamo.",
                 "At the defaults a sand block dropped down a full 64-block shaft is worth 2,560 FE,",
                 "and the sand itself lands in the dynamo's buffer rather than being destroyed.");
         IMPACT_DYNAMO_FE_PER_BLOCK_FALLEN = BUILDER.defineInRange("energyPerBlockFallen", 40, 0, 1_000_000);
@@ -593,8 +593,8 @@ public final class ServerConfig {
                 "FE earned per level of enchantment burned off an item.",
                 "At the defaults a Sharpness V book is worth 1,250,000 FE and the book comes back out",
                 "blank. Levels are summed across every enchantment on the item, so a fully kitted",
-                "tool pays far more than the sum of its parts suggests -- a maxed netherite pickaxe",
-                "is north of half a million.");
+                "tool pays for each of them -- a pickaxe with Efficiency V, Fortune III, Unbreaking III",
+                "and Mending is worth 3,000,000.");
         COMBUSTOR_FE_PER_ENCHANTMENT_LEVEL = BUILDER.defineInRange("energyPerEnchantmentLevel", 250_000, 0, 100_000_000);
 
         BUILDER.comment("Ticks to strip one item, at base speed.");
@@ -1704,7 +1704,8 @@ public final class ServerConfig {
         BUILDER.comment(
                 "FE an Energy Injector spends to move one item across a network.",
                 "Wireless logistics is not free: every pass is paid for out of the injectors linked",
-                "to that network, and a network with no injector on it moves nothing at all.",
+                "to that network, and one with no injector on it moves only FE, redstone and what a",
+                "block itself pushes into a pad.",
                 "At zero it costs nothing, though the injectors still have to hold some FE.");
         LINK_FE_PER_ITEM = BUILDER.defineInRange("energyPerItem", 10, 0, 1_000_000);
 

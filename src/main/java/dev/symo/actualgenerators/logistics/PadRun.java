@@ -281,7 +281,7 @@ public final class PadRun {
         }
         paid.take(new ItemStack(ModItems.LOGIC_PAD.get()), 1);
         pad.setPlacer(player.getUUID());
-        card.applyTo(pad, paid, true);
+        card.applyTo(pad, paid, true, parts);
         paid.giveBackTheRest();
         count(Went.DONE);
     }
@@ -301,7 +301,7 @@ public final class PadRun {
             count(Went.PASSED);
             return;
         }
-        if (pad.networkId() != null && !manager().canAccess(pad.networkId(), player)) {
+        if (!manager().lets(pad, player)) {
             count(Went.FOREIGN);
             return;
         }
@@ -320,7 +320,7 @@ public final class PadRun {
             end(End.SHORT, paid.lacked());
             return;
         }
-        card.applyTo(pad, paid, true);
+        card.applyTo(pad, paid, true, parts);
         paid.giveBackTheRest();
         count(Went.SET_UP);
     }

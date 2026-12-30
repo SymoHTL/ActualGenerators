@@ -199,7 +199,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         }
         if (state.getBlock() instanceof AttachedStemBlock) {
             BlockPos fruit = pos.relative(state.getValue(AttachedStemBlock.FACING));
-            return box().isInside(fruit) && LiveChunks.isThereAround(level, fruit) ? pos : null;
+            return box().isInside(fruit) && LiveChunks.isThereAround(level, fruit) && holdsItsFruit(level, pos, state, fruit) ? pos : null;
         }
         if (state.is(ModTags.Blocks.HARVESTED_AS_COLUMN)) {
             return secondOf(level, pos, state.getBlock());
@@ -208,6 +208,14 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
             return treeOf(level, pos, state);
         }
         return leftAlone.has(level.getGameTime(), pos.asLong()) ? null : pos;
+    }
+
+    /**
+     * Whether what lies at a bent stem's end is its fruit. The stem lets go with a block update: a chest set there by
+     * something that tells no neighbour was dug out as the melon.
+     */
+    private static boolean holdsItsFruit(ServerLevel level, BlockPos pos, BlockState stem, BlockPos fruit) {
+        return stem.updateShape(stem.getValue(AttachedStemBlock.FACING), level.getBlockState(fruit), level, pos, fruit).is(stem.getBlock());
     }
 
     /** The second block of the column this one is in, from the ground; null for a plant that has none yet. */
@@ -325,7 +333,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         }
         if (block instanceof AttachedStemBlock) {
             BlockPos fruit = pos.relative(state.getValue(AttachedStemBlock.FACING));
-            if (!LiveChunks.isThereAround(level, fruit)) {
+            if (!LiveChunks.isThereAround(level, fruit) || !holdsItsFruit(level, pos, state, fruit)) {
                 return Outcome.GONE;
             }
             return take(level, fruit, level.getBlockState(fruit), Blocks.AIR.defaultBlockState(), false);
@@ -341,7 +349,7 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         }
         BlockState young = block instanceof CropBlock crop
                 ? keepingTheRest(state, crop.getStateForAge(crop.getAge(state)), crop.getStateForAge(0))
-                : state.setValue(ageOf(state), 0);
+                : state.setValue(ageOf(state), ageOf(state).getPossibleValues().stream().min(Integer::compare).orElse(0));
         return take(level, pos, state, young, false);
     }
 
@@ -587,12 +595,20 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
      * the same, since the tree stood on one. It is the kind that was seen there, or the one the leaves
      * say; for a tree of which neither is known, any sapling the machine holds. What the tick itself gave
      * lies in no slot yet and is looked at first.
+     *
+     * <p>Where the two disagree the one that was seen comes out of a slot or not at all: a cherry looked at once and swapped
+     * for an oak gave a cherry for every oak.
      */
     private void replant(ServerLevel level, BlockPos foot) {
-        ResourceLocation kind = planted.getOrDefault(foot, sapling);
-        Block grows = kind == null ? null : BuiltInRegistries.BLOCK.getOptional(kind).orElse(null);
+        ResourceLocation seen = planted.get(foot);
+        Block grows = blockOf(seen == null ? sapling : seen);
         ItemStack fresh = freshSapling(grows);
         int slot = fresh.isEmpty() ? slotWithSapling(grows) : -1;
+        if (seen != null && sapling != null && !seen.equals(sapling) && fresh.isEmpty() && slot < 0) {
+            grows = blockOf(sapling);
+            fresh = freshSapling(grows);
+            slot = fresh.isEmpty() ? slotWithSapling(grows) : -1;
+        }
         if (grows == null && (slot >= 0 || !fresh.isEmpty())) {
             grows = ((BlockItem) (fresh.isEmpty() ? outputs.getStackInSlot(slot) : fresh).getItem()).getBlock();
         }
@@ -608,6 +624,10 @@ public class HarvesterBlockEntity extends SearchingMachineBlockEntity {
         } else if (slot >= 0) {
             outputs.extractItem(slot, 1, false);
         }
+    }
+
+    private static @Nullable Block blockOf(@Nullable ResourceLocation kind) {
+        return kind == null ? null : BuiltInRegistries.BLOCK.getOptional(kind).orElse(null);
     }
 
     /** Whether it is a sapling of this kind, or with no kind said any sapling at all. */

@@ -25,6 +25,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -33,6 +34,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -141,7 +145,7 @@ public class FilterItem extends Item {
             if (level.isClientSide) {
                 return InteractionResult.SUCCESS;
             }
-            if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, face.networkId())) {
+            if (!(player instanceof ServerPlayer serverPlayer) || !LinkNetworkManager.admits(serverPlayer, face)) {
                 return InteractionResult.CONSUME;
             }
             ItemStack onPad = filterOn(face);
@@ -163,6 +167,7 @@ public class FilterItem extends Item {
             if (level.isClientSide) {
                 return InteractionResult.SUCCESS;
             }
+            fillAsIfOpened(level, pos, player);
             List<ItemStack> inside = new ArrayList<>();
             for (int slot = 0; items != null && slot < items.getSlots(); slot++) {
                 ItemStack stack = items.getStackInSlot(slot);
@@ -217,6 +222,21 @@ public class FilterItem extends Item {
         }
         player.displayClientMessage(said, true);
         return InteractionResult.CONSUME;
+    }
+
+    /**
+     * A chest nobody has opened yet makes its loot at the first look, and for nobody where nobody is named: without the
+     * luck of the player who looks, and without the advancement. So it is opened by them, both halves of it.
+     */
+    private static void fillAsIfOpened(Level level, BlockPos pos, Player player) {
+        if (level.getBlockEntity(pos) instanceof RandomizableContainer chest) {
+            chest.unpackLootTable(player);
+        }
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+                && level.getBlockEntity(pos.relative(ChestBlock.getConnectedDirection(state))) instanceof RandomizableContainer half) {
+            half.unpackLootTable(player);
+        }
     }
 
     /**

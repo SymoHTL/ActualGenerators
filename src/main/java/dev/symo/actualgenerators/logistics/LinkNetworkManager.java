@@ -87,6 +87,8 @@ import java.util.function.Supplier;
 @EventBusSubscriber(modid = ActualGenerators.MODID)
 public class LinkNetworkManager extends SavedData {
     private static final String NAME = ActualGenerators.MODID + "_link_networks";
+    /** The game writes a chunk no more often than this either. */
+    private static final int WRITTEN_AT_MOST_EVERY = 200;
 
     private static final String KEY_NETWORKS = "Networks";
     private static final String KEY_ID = "Id";
@@ -134,6 +136,11 @@ public class LinkNetworkManager extends SavedData {
             new SavedData.Factory<>(LinkNetworkManager::new, LinkNetworkManager::load, null);
 
     private final Map<UUID, Network> networks = new HashMap<>();
+    /** Networks something stands on that this list does not know: told of once. */
+    private final Set<UUID> lost = new HashSet<>();
+    /** Whether a network was made since the list was last written, and when that was, in the server's ticks. */
+    private boolean hasNew;
+    private int writtenAt = -WRITTEN_AT_MOST_EVERY;
     /** How many times any network was woken; each waking takes the next number. Never saved. */
     private long wakings;
     /** Whether pads are coming and going in {@link #quietly}. Never saved, and never left on. */
@@ -476,7 +483,20 @@ public class LinkNetworkManager extends SavedData {
         }
         networks.put(id, network);
         setDirty();
+        hasNew = true;
         return id;
+    }
+
+    /**
+     * Writes the list down soon after a network was made, and does not wait for the autosave: a chunk is saved within seconds,
+     * and a server that was killed minutes later came back with sixty pads on a network nobody had heard of.
+     */
+    private void writeDownWhatIsNew(MinecraftServer server) {
+        if (hasNew && server.getTickCount() - writtenAt >= WRITTEN_AT_MOST_EVERY && !server.overworld().noSave) {
+            hasNew = false;
+            writtenAt = server.getTickCount();
+            server.overworld().getDataStorage().save();
+        }
     }
 
     /**
@@ -561,15 +581,16 @@ public class LinkNetworkManager extends SavedData {
 
     /** The networks a player may use, by name, for their picker, each saying whether it is theirs to run. */
     public List<Summary> summaries(Player viewer) {
-        List<Summary> found = list(viewer);
-        found.removeIf(summary -> !admits(networks.get(summary.id()), viewer));
-        return found;
+        return list(viewer);
     }
 
     private List<Summary> list(@Nullable Player viewer) {
         List<Summary> found = new ArrayList<>(networks.size());
         for (Map.Entry<UUID, Network> entry : networks.entrySet()) {
             Network network = entry.getValue();
+            if (viewer != null && !admits(network, viewer)) {
+                continue;
+            }
             found.add(new Summary(entry.getKey(), network.name, network.colour, network.pads.size(), network.injectors.size(),
                     new Access(network.ownerName, shown(network), viewer != null && owns(network, viewer))));
         }
@@ -798,6 +819,62 @@ public class LinkNetworkManager extends SavedData {
         return false;
     }
 
+    /** The same for a pad, and what a player does to one is asked here: see {@link #forgetTheLost(PadFace, Player)}. */
+    public static boolean admits(ServerPlayer player, PadFace face) {
+        get(player.serverLevel().getServer()).forgetTheLost(face, player);
+        return admits(player, face.networkId());
+    }
+
+    /** The same for an Energy Injector. */
+    public static boolean admits(ServerPlayer player, EnergyInjectorBlockEntity injector) {
+        get(player.serverLevel().getServer()).forgetTheLost(injector, player);
+        return admits(player, injector.networkId());
+    }
+
+    /** Whether the player may use this pad, without a word to them where they may not. */
+    public boolean lets(PadFace face, Player player) {
+        forgetTheLost(face, player);
+        return face.networkId() == null || canAccess(face.networkId(), player);
+    }
+
+    /**
+     * A pad on a network that is not in the list (the list was lost, or is older than the chunk) keeps its network, so that all
+     * is as it was once the right list is back. It does nothing meanwhile and nobody gets at it, but the player who placed
+     * it, their team and an operator: for them it is a pad on no network from the first click on. Gate {@code
+     * SavedNetworkTests.aPadWhoseNetworkIsNotInTheListWaitsForIt}.
+     */
+    private void forgetTheLost(PadFace face, Player player) {
+        if (isLost(face.networkId()) && isTheirs(face.placer(), player)) {
+            boolean switched = face.leaveSwitchesBehind(null);
+            face.setNetworkId(null);
+            if (switched) {
+                face.changed();
+            }
+        }
+    }
+
+    private void forgetTheLost(EnergyInjectorBlockEntity injector, Player player) {
+        if (isLost(injector.networkId()) && isTheirs(injector.placer(), player)) {
+            injector.setNetworkId(null);
+        }
+    }
+
+    private boolean isLost(@Nullable UUID id) {
+        return id != null && !networks.containsKey(id);
+    }
+
+    private static boolean isTheirs(@Nullable UUID placer, Player player) {
+        return placer == null || placer.equals(player.getUUID()) || player.hasPermissions(2) || Teams.together(placer, player.getUUID());
+    }
+
+    /** One line a network, and not one a pad. */
+    private void tellOfALost(UUID id, String name, GlobalPos at) {
+        if (lost.add(id)) {
+            ActualGenerators.LOGGER.warn("The network \"{}\" ({}) of what stands at {} is not in this world's list. It waits for it: if the list"
+                    + " (data/{}.dat) was lost, put it back from a backup.", name, id, at, NAME);
+        }
+    }
+
     /** Makes a network nobody owns the player's, and private to them: the way in for the old ones. */
     public boolean claim(@Nullable UUID id, Player player) {
         Network network = of(id);
@@ -806,6 +883,8 @@ public class LinkNetworkManager extends SavedData {
         }
         network.owner = player.getUUID();
         network.ownerName = player.getGameProfile().getName();
+        // An old one was open to all: whoever is no friend of its new owner goes, and may be asked in again.
+        network.sharing = Sharing.PRIVATE;
         evict(network);
         setDirty();
         return true;
@@ -842,7 +921,7 @@ public class LinkNetworkManager extends SavedData {
     /** The same for a network nobody owns once it is the player's ({@link #claim}). */
     public boolean claimTakesOff(@Nullable UUID id, Player player) {
         Network network = of(id);
-        return network != null && network.owner == null && takesOff(network, player.getUUID(), network.sharing);
+        return network != null && network.owner == null && takesOff(network, player.getUUID(), Sharing.PRIVATE);
     }
 
     /** What {@link #evict} would find. One in a chunk that is away says whose it is once it loads, so it counts as somebody else's. */
@@ -1220,16 +1299,15 @@ public class LinkNetworkManager extends SavedData {
             return;
         }
         Network network = networks.get(id);
-        // Before it leaves, too: a pad taken off its network takes its cards along.
-        boolean switched = face.leaveSwitchesBehind(network == null ? null : network::carried);
         if (network == null) {
-            face.setNetworkId(null);
-        }
-        if (switched) {
-            face.changed();
-        }
-        if (network == null) {
+            if (face.leaveSwitchesBehind(null)) {
+                face.changed();
+            }
+            tellOfALost(id, face.networkName(), face.ref().at());
             return;
+        }
+        if (face.leaveSwitchesBehind(network::carried)) {
+            face.changed();
         }
         // Placed by someone the network stopped admitting while this chunk was away: off it now.
         if (!admitsId(network, face.placer())) {
@@ -1287,7 +1365,7 @@ public class LinkNetworkManager extends SavedData {
         }
         Network network = networks.get(id);
         if (network == null) {
-            injector.setNetworkId(null);
+            tellOfALost(id, injector.networkName(), injector.globalPos());
             return;
         }
         if (!admitsId(network, injector.placer())) {
@@ -1966,6 +2044,7 @@ public class LinkNetworkManager extends SavedData {
             teamsMoved = false;
             manager.followTeams();
         }
+        manager.writeDownWhatIsNew(server);
         // In a frozen world a pad stands still as a hopper does, also where a player's hand has woken it.
         if (!manager.networks.isEmpty() && server.tickRateManager().runsNormally()) {
             manager.tick(server.overworld().getGameTime());

@@ -222,6 +222,9 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         if (!isFormed()) {
             return stop(Halt.NOT_FORMED);
         }
+        if (items.isForNothing()) {
+            items.takeLeavings(false, stack -> spill(level, pos, stack));
+        }
         if (items.owed().isEmpty() && !commit(level)) {
             return false;
         }
@@ -260,10 +263,11 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
                 }
                 continue;
             }
-            int batch = roomFor(recipe.results(), Math.min(maxBatch(), input.coverage(recipe)));
+            List<ItemStack> leaving = Remainders.with(recipe.results(), recipe.ingredients());
+            int batch = roomFor(leaving, Math.min(maxBatch(), input.coverage(recipe)));
             if (batch <= 0) {
                 if (why == null || why == Halt.TOO_COLD) {
-                    why = whyNoRoom(recipe.results(), List.of());
+                    why = whyNoRoom(leaving, List.of());
                 }
                 continue;
             }
@@ -275,7 +279,9 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
             // The fuel came out of the same hatches as the charge: a recipe that takes coal may
             // have lost part of its lot to the fire. The lot is what is left after the burn, and
             // the fire's ticks for the part that is not there go back into the pool.
-            int left = Math.min(batch, MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(recipe));
+            // And what a fuel leaves behind may lie where the products were to go.
+            int left = roomFor(leaving,
+                    Math.min(batch, MultiblockRecipeInput.of(charge, 0, charge.getSlots(), List.of()).coverage(recipe)));
             fuelPool = bank((long) fuelTicksPerItem() * (batch - left));
             batch = left;
             if (batch <= 0) {
@@ -348,7 +354,7 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
     @Override
     protected void takeContents(Consumer<ItemStack> to) {
         super.takeContents(to);
-        items.takeLeavings(!items.holdsCharge(), to);
+        items.takeLeavings(progress >= duration, to);
     }
 
     // ------------------------------------------------------------------ menu

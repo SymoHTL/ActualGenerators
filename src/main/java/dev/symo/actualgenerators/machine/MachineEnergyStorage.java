@@ -42,6 +42,9 @@ public class MachineEnergyStorage implements IEnergyStorage {
      */
     @NotSaved("the machine asks again on its first tick and sets it then")
     private long wakeAt;
+    /** The same for room: a machine that gives its FE in whole portions stands before a buffer with less than one free. */
+    @NotSaved("the machine asks again on its first tick and sets it then")
+    private long wakeAtRoom;
     @NotSaved("only ever compared with what it was a tick ago")
     private long passes;
     @NotSaved("worked out from the upgrades and the config by the load (applyUpgrades) before the charge is read")
@@ -130,7 +133,8 @@ public class MachineEnergyStorage implements IEnergyStorage {
         boolean wasFull = isFull();
         energy = to;
         onChanged.run();
-        if (wasFull && !isFull()) {
+        if (wasFull && !isFull() || wakeAtRoom > 0 && room() >= wakeAtRoom) {
+            wakeAtRoom = 0;
             onRoomMade.run();
         }
     }
@@ -155,6 +159,11 @@ public class MachineEnergyStorage implements IEnergyStorage {
      */
     public void wakeOnceItHolds(long amount) {
         wakeAt = Math.max(0, amount);
+    }
+
+    /** The same the other way: told once, the first time the buffer has at least this much room. */
+    public void wakeOnceItHasRoom(long amount) {
+        wakeAtRoom = Math.max(0, amount);
     }
 
     /**

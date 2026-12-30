@@ -1,6 +1,9 @@
 package dev.symo.actualgenerators.machine;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 
 /**
  * What an item leaves behind once a machine has used it up: the bucket of a bucketful, the bottle of a potion. A crafting grid
@@ -8,6 +11,26 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class Remainders {
     private Remainders() {
+    }
+
+    /**
+     * What one operation has to find room for: a recipe's results, and what its ingredients leave behind. Of an ingredient that
+     * several items fit, one that leaves something counts whichever of them is there.
+     */
+    public static List<ItemStack> with(List<ItemStack> results, List<SizedIngredient> ingredients) {
+        List<ItemStack> all = results;
+        for (SizedIngredient ingredient : ingredients) {
+            for (ItemStack item : ingredient.ingredient().getItems()) {
+                if (item.hasCraftingRemainingItem()) {
+                    if (all == results) {
+                        all = new ArrayList<>(results);
+                    }
+                    all.add(of(item.copyWithCount(ingredient.count())));
+                    break;
+                }
+            }
+        }
+        return all;
     }
 
     /** All that is left of this many of them; empty for nearly every item. */

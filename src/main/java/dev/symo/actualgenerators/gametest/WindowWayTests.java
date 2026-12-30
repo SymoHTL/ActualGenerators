@@ -140,7 +140,14 @@ public final class WindowWayTests {
         Row row = new Row(helper, player, LogicPadMenu.class).press(LogicPadMenu.BUTTON_STATISTICS, StatisticsMenu.class).back();
         withAFilter(helper, player);
         row.press(LogicPadMenu.BUTTON_FILTER, FilterMenu.class).back();
+        // Windows are answered so many a tick, so the hand goes on in the ones after.
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> toAFarPad(helper, player, row, network, afar))
+                .thenExecuteAfter(1, () -> outOfTheFarPad(helper, player, row))
+                .thenSucceed();
+    }
 
+    private static void toAFarPad(GameTestHelper helper, ServerPlayer player, Row row, UUID network, BlockPos afar) {
         row.press(LogicPadMenu.BUTTON_NETWORK_PICK, NetworkPickerMenu.class);
         NetworkPickerMenu picker = LogicPadTests.picker(helper, player);
         int at = picker.choices().stream().map(each -> each.id()).toList().indexOf(network);
@@ -150,6 +157,9 @@ public final class WindowWayTests {
         overview.clickMenuButton(player, NetworkOverviewMenu.BUTTON_CHANNEL_BASE + 4);
         PadOverviewTests.press(helper, player, overview, afar.south());
         row.opened(LogicPadMenu.class);
+    }
+
+    private static void outOfTheFarPad(GameTestHelper helper, ServerPlayer player, Row row) {
         withAFilter(helper, player);
         row.press(LogicPadMenu.BUTTON_FILTER, FilterMenu.class).back().press(LogicPadMenu.BUTTON_STATISTICS, StatisticsMenu.class).back();
         helper.assertTrue(player.containerMenu instanceof LogicPadMenu pad && pad.isFromAfar(), "the far pad's window is the far pad's again");
@@ -157,7 +167,6 @@ public final class WindowWayTests {
         helper.assertTrue(player.containerMenu instanceof NetworkOverviewMenu again && again.tab() == NetworkOverviewMenu.Tab.PADS && again.channel() == 3,
                 "the overview is on the tab and the channel it was left on");
         row.allTheWayBack();
-        helper.succeed();
     }
 
     @GameTest(template = FIELD)

@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.item.gear;
 import dev.symo.actualgenerators.ActualGenerators;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.GameEventTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -20,8 +21,9 @@ final class SoftSoles {
 
     @SubscribeEvent
     static void onVibration(VanillaGameEvent event) {
-        // Whoever sneaks is not heard anyway, so nothing is taken for it.
-        if (!(event.getCause() instanceof ServerPlayer player) || !isAStep(event.getVanillaEvent()) || player.isSteppingCarefully()
+        // Whoever sneaks is not heard anyway, so nothing is taken for it: but for a splash, which the game lets be heard.
+        if (!(event.getCause() instanceof ServerPlayer player) || !isAStep(event.getVanillaEvent())
+                || player.isSteppingCarefully() && event.getVanillaEvent().is(GameEventTags.IGNORE_VIBRATIONS_SNEAKING)
                 || !ArcSuit.works(player, GearModule.SOFT_SOLES)) {
             return;
         }

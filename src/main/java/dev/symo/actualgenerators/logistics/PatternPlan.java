@@ -21,11 +21,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiFunction;
-import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntBiFunction;
@@ -318,22 +318,22 @@ final class PatternPlan {
         int fits = store == null ? 0 : Math.min(asked, store.fill(fluid.copyWithAmount(asked), IFluidHandler.FluidAction.SIMULATE));
         if (fits >= least && store instanceof StoreDoor.Fluids door) {
             TankPlan here = tanksBehind(route.receiver, store);
-            int beside = here.parts.contains(part) ? 0 : here.room.put(door::trial, fluid, part, fits, least);
+            int beside = here.parts.containsKey(part) ? 0 : here.room.put(door::trial, fluid, part, fits, least);
             if (beside == 0) {
                 return null;
             }
-            here.parts.add(part);
+            here.parts.put(part, beside);
             return new Piece(route, beside, null, null, here);
         }
         return fits < least ? null : inATankOfItsOwn(tanksBehind(route.receiver, store), part, route, fits,
-                each -> tanksThatTake(route.receiver, store, parts.fluid(each)));
+                (each, all) -> tanksThatTake(route.receiver, store, parts.fluid(each), all));
     }
 
     private @Nullable Piece inATank(ResourceLocation chemical, int part, Route route, int asked, int least) {
         ChemicalStore store = route.receiver.targetChemicalsForAPattern();
         int fits = store == null ? 0 : (int) Math.min(asked, store.insert(chemical, asked, true));
         return fits < least ? null : inATankOfItsOwn(tanksBehind(route.receiver, store), part, route, fits,
-                each -> tanksThatTake(store, parts.chemical(each).chemical()));
+                (each, all) -> tanksThatTake(store, parts.chemical(each).chemical(), all));
     }
 
     /**
@@ -343,35 +343,77 @@ final class PatternPlan {
      * half back in the network. A block does not say which tank a fill would take, so the parts are
      * seated among those that take them.
      *
-     * @param tanksFor by part, the tanks that take it now
+     * <p>A tank with room for only some of a part is no seat for it: a block may spread one fluid over two tanks, and
+     * the first fluid's rest went into the tank the second was seated in. A part no tank has the room for keeps the
+     * others out of every tank it may run into.
+     *
+     * @param tanksFor by part and by how much of it, the tanks that take it now
      */
-    private @Nullable Piece inATankOfItsOwn(TankPlan here, int part, Route route, int amount, IntFunction<boolean[]> tanksFor) {
-        if (here.parts.contains(part)) {
+    private @Nullable Piece inATankOfItsOwn(TankPlan here, int part, Route route, int amount, TanksFor tanksFor) {
+        if (here.parts.containsKey(part)) {
             return null;
         }
-        here.parts.add(part);
-        if (here.parts.size() > 1 && !eachHasASeat(here.parts.stream().map(tanksFor::apply).toArray(boolean[][]::new), here.places)) {
-            here.parts.removeLast();
+        here.parts.put(part, amount);
+        if (here.parts.size() > 1 && !eachHasATank(here, tanksFor)) {
+            here.parts.remove(part);
             return null;
         }
         return new Piece(route, amount, null, null, here);
     }
 
-    /** The tanks that hold this fluid, and the empty ones that call it valid and that a pipe may fill. */
-    private static boolean[] tanksThatTake(PadFace receiver, IFluidHandler store, FluidStack fluid) {
+    private interface TanksFor {
+        boolean[] that(int part, int takeOfIt);
+    }
+
+    private static boolean eachHasATank(TankPlan here, TanksFor tanksFor) {
+        List<boolean[]> seated = new ArrayList<>();
+        boolean[] overrun = new boolean[here.places];
+        for (Map.Entry<Integer, Integer> part : here.parts.entrySet()) {
+            boolean[] whole = tanksFor.that(part.getKey(), part.getValue());
+            if (isAny(whole)) {
+                seated.add(whole);
+                continue;
+            }
+            boolean[] some = tanksFor.that(part.getKey(), 1);
+            for (int tank = 0; tank < some.length; tank++) {
+                if (some[tank] && overrun[tank]) {
+                    return false;
+                }
+                overrun[tank] |= some[tank];
+            }
+        }
+        for (boolean[] takes : seated) {
+            for (int tank = 0; tank < takes.length; tank++) {
+                takes[tank] &= !overrun[tank];
+            }
+        }
+        return eachHasASeat(seated.toArray(boolean[][]::new), here.places);
+    }
+
+    private static boolean isAny(boolean[] takes) {
+        for (boolean takesIt : takes) {
+            if (takesIt) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The tanks that hold this fluid, and the empty ones that call it valid and that a pipe may fill, with room for so much of it. */
+    private static boolean[] tanksThatTake(PadFace receiver, IFluidHandler store, FluidStack fluid, int amount) {
         boolean[] takes = new boolean[store.getTanks()];
         for (int tank = 0; tank < takes.length; tank++) {
             FluidStack held = store.getFluidInTank(tank);
             takes[tank] = (held.isEmpty() ? store.isFluidValid(tank, fluid) : FluidStack.isSameFluidSameComponents(held, fluid))
-                    && WholePush.fillsFromOutside(receiver, tank);
+                    && store.getTankCapacity(tank) - (long) held.getAmount() >= amount && WholePush.fillsFromOutside(receiver, tank);
         }
         return takes;
     }
 
-    private static boolean[] tanksThatTake(ChemicalStore store, ResourceLocation chemical) {
+    private static boolean[] tanksThatTake(ChemicalStore store, ResourceLocation chemical, int amount) {
         boolean[] takes = new boolean[store.tanks()];
         for (int tank = 0; tank < takes.length; tank++) {
-            takes[tank] = store.takes(tank, chemical);
+            takes[tank] = store.takes(tank, chemical, amount);
         }
         return takes;
     }
@@ -383,7 +425,7 @@ final class PatternPlan {
             if (piece.inSlots != null) {
                 piece.inSlots.take(piece.slots, part);
             } else {
-                piece.inTanks.parts.remove(Integer.valueOf(part));
+                piece.inTanks.parts.remove(part);
                 piece.inTanks.room.take(part);
             }
         }
@@ -694,10 +736,10 @@ final class PatternPlan {
         }
     }
 
-    /** What is planned into one store's tanks, by the number of the part. */
-    record TankPlan(BlockPos store, int places, List<Integer> parts, OneRoom<FluidStack> room) implements StorePlan {
+    /** What is planned into one store's tanks: how much of each part, by its number. */
+    record TankPlan(BlockPos store, int places, Map<Integer, Integer> parts, OneRoom<FluidStack> room) implements StorePlan {
         private TankPlan(BlockPos store, int places) {
-            this(store, places, new ArrayList<>(), new OneRoom<>());
+            this(store, places, new LinkedHashMap<>(), new OneRoom<>());
         }
     }
 

@@ -1110,7 +1110,8 @@ public class LogicPadMenu extends AbstractContainerMenu implements SecondPress.A
         if (face == null || !mayUse(face, viewer) || viewer instanceof ServerPlayer player && !Costly.allows(player)) {
             return;
         }
-        Optional<PadSnapshot> snapshot = PadSnapshot.parse(text).map(sent -> sent.asSentByAClient(viewer.registryAccess()));
+        // Asked before its Filters are read, and again of what that made of them.
+        Optional<PadSnapshot> snapshot = PadSnapshot.parse(text).map(sent -> sent.fitsOnACard() ? sent.asSentByAClient(viewer.registryAccess()) : sent);
         if (snapshot.isPresent() && !snapshot.get().fitsOnACard()) {
             WindowAnswer.tell(viewer, WindowAnswer.TOO_BIG);
             return;

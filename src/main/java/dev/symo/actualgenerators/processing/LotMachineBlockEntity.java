@@ -253,6 +253,10 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
         if (!isFormed()) {
             return stop(Halt.NOT_FORMED);
         }
+        if (lot > 0 && !workIsDone() && isForNothing()) {
+            callOff(level, pos);
+            endLot(level);
+        }
         if (lot == 0 && !commit(level)) {
             return false;
         }
@@ -273,17 +277,31 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
                 setChanged();
                 return stop(whyStillOwed());
             }
-            boolean larger = lot > maxBatch();
-            progress = 0;
-            lot = 0;
-            lotTicks = 0;
-            if (larger) {
-                applyUpgrades();
-            }
-            delivered(level);
+            endLot(level);
         }
         setChanged();
         return true;
+    }
+
+    private void endLot(ServerLevel level) {
+        boolean larger = lot > maxBatch();
+        progress = 0;
+        lot = 0;
+        lotTicks = 0;
+        if (larger) {
+            applyUpgrades();
+        }
+        delivered(level);
+    }
+
+    /** Whether the running lot will bring out nothing at all, its products having gone with the mod they came from. */
+    protected boolean isForNothing() {
+        return items.isForNothing();
+    }
+
+    /** What a lot took that will bring out nothing goes back to the player. */
+    protected void callOff(ServerLevel level, BlockPos pos) {
+        items.takeLeavings(false, stack -> spill(level, pos, stack));
     }
 
     /**
@@ -314,9 +332,12 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
         return whyNoRoom(items.owed(), List.of());
     }
 
-    /** Whether the lot in hand has become its products. */
-    protected boolean workIsDone() {
-        return !items.holdsCharge();
+    /**
+     * Whether the lot in hand has become its products: by its clock and not by its charge, which is empty too once the mod it came
+     * from is gone, and a lot a tick old was as good as finished.
+     */
+    protected final boolean workIsDone() {
+        return progress >= WHOLE_OPERATION;
     }
 
     /**

@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Counted;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -929,7 +930,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             tell(player, rebuildWanted() ? "message.actualgenerators.build.standing" : "message.actualgenerators.build.nothing");
             return;
         }
-        if (refusedOutsideTheWorld(server, player) || !mayWalk(server, Walk.BUILD, player)) {
+        if (refusedOutsideTheWorld(server, player) || refusedPastTheLoaded(server, player) || !mayWalk(server, Walk.BUILD, player)) {
             return;
         }
         BlockPos[] corners = previewBounds();
@@ -1007,6 +1008,20 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return true;
     }
 
+    /** Nothing is read or laid past the edge of what is loaded: each such chunk made the server load it on the spot. */
+    private static boolean isAllThere(ServerLevel server, BlockPos min, BlockPos max, @Nullable Structure old) {
+        return LiveChunks.isThereBetween(server, min, max) && (old == null || LiveChunks.isThereBetween(server, old.min(), old.max()));
+    }
+
+    private boolean refusedPastTheLoaded(ServerLevel server, ServerPlayer player) {
+        BlockPos[] corners = previewBounds();
+        if (isAllThere(server, corners[0], corners[1], oldBox())) {
+            return false;
+        }
+        tell(player, "message.actualgenerators.build.tooFar");
+        return true;
+    }
+
     /**
      * Everything a box from {@code min} to {@code max} still needs laid, lowest course last so
      * the list is worked from its end, and how many spots something foreign stands in: a block
@@ -1071,7 +1086,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             startBuild(player);
             return;
         }
-        if (refusedOutsideTheWorld(server, player) || !mayWalk(server, Walk.REBUILD, player)) {
+        if (refusedOutsideTheWorld(server, player) || refusedPastTheLoaded(server, player) || !mayWalk(server, Walk.REBUILD, player)) {
             return;
         }
         Rebuild plan = rebuildPlan(server, player);
@@ -1105,7 +1120,8 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
      */
     public void planRebuild(ServerPlayer player) {
         if (level instanceof ServerLevel server && mayWalk(server, Walk.PLAN, player)) {
-            remember(rebuildPlan(server, player));
+            BlockPos[] corners = previewBounds();
+            remember(isAllThere(server, corners[0], corners[1], oldBox()) ? rebuildPlan(server, player) : null);
             setChanged();
         }
     }
@@ -1524,6 +1540,10 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             setChanged();
             return;
         }
+        if (!isAllThere(level, build.min(), build.max(), build.old())) {
+            // Its player is near enough: the rest of it is on its way back.
+            return;
+        }
         int budget = ServerConfig.valueOr(ServerConfig.MULTIBLOCK_BUILD_PER_TICK, 16);
         // A rebuild's take-down first, the top course first, and nothing is laid until it is done.
         BlockState broken = null;
@@ -1825,7 +1845,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (level instanceof ServerLevel server) {
                 onStructureLeaving(server);
             }
-            detach(level, structure);
+            detach(level, structure, null);
             structure = null;
         }
     }
@@ -1876,7 +1896,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** A chunk came back: any controller whose box reaches into it may have missed a change there. */
     public static void chunkLoaded(ServerLevel level, ChunkPos chunk) {
-        lookAgain(level, controller -> controller.touches(chunk));
+        lookAgain(level, controller -> controller.touches(chunk) || controller.leftAHatchTo(chunk));
     }
 
     public static void levelUnloaded(LevelAccessor level) {
@@ -1941,7 +1961,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         if (structure != null) {
             onStructureLeaving(level);
-            detach(level, structure);
+            detach(level, structure, found);
             lastFloor = found == null && floorTakesFluid() ? structure : null;
         }
         structure = found;
@@ -2223,10 +2243,34 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
     }
 
-    /** Whether a hatch in a wall two boxes share works for the other one: it goes on doing so while that one stands. */
+    /**
+     * Whether a hatch in a wall two boxes share works for the other one: it goes on doing so while that one stands. While the
+     * chunk with the other controller is not there it does too: whichever box loaded first took it from the other.
+     */
     private boolean worksForAnother(HatchBlockEntity hatch) {
+        if (waitsForItsController(hatch)) {
+            return true;
+        }
         MultiblockControllerBlockEntity other = hatch.controller();
         return other != null && other != this && other.structure != null && other.structure.hatches().contains(hatch.getBlockPos());
+    }
+
+    private boolean waitsForItsController(HatchBlockEntity hatch) {
+        BlockPos at = hatch.lastController();
+        // Farther off than any box is long, it is a place out of a copied hatch, and nobody's.
+        return at != null && !at.equals(worldPosition) && level != null && !LiveChunks.isThere(level, at)
+                && at.distManhattan(hatch.getBlockPos()) <= 3 * LONGEST_SAVED;
+    }
+
+    /** Whether a hatch it had to leave to another box names a controller in this chunk. */
+    private boolean leftAHatchTo(ChunkPos chunk) {
+        for (HatchBlockEntity hatch : takenHatches) {
+            BlockPos at = hatch.lastController();
+            if (at != null && chunk.equals(new ChunkPos(at))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -2238,8 +2282,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return hatch != null && hatch.worksFor(worldPosition) ? hatch : null;
     }
 
-    private void detach(Level level, Structure old) {
+    /** @param next what stands now: a hatch that is in it too is not let go of, or a reporting one would flash its signal off and on */
+    private void detach(Level level, Structure old, @Nullable Structure next) {
         for (BlockPos pos : old.hatches()) {
+            if (next != null && next.hatches().contains(pos)) {
+                continue;
+            }
             HatchBlockEntity hatch = LiveChunks.entityAt(level, pos, HatchBlockEntity.class);
             if (hatch != null) {
                 hatch.detach(worldPosition);
@@ -2443,7 +2491,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         if (box != null) {
             for (BlockPos pos : box.hatches()) {
                 HatchBlockEntity hatch = ownHatch(level, pos);
-                energyLent += hatch == null ? 0 : hatch.energyBonus();
+                energyLent = LongMath.saturatedAdd(energyLent, hatch == null ? 0 : hatch.energyBonus());
             }
         }
         boolean changed = energyLent != hatchEnergyBonus;

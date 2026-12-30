@@ -6,6 +6,7 @@ import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
 import dev.symo.actualgenerators.logistics.LinkNetworkManager;
 import dev.symo.actualgenerators.logistics.LinkReach;
 import dev.symo.actualgenerators.logistics.LinkedPlace;
+import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModMenus;
@@ -20,8 +21,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -96,6 +99,24 @@ public class EnergyInjectorMenu extends MachineMenu<EnergyInjectorBlockEntity> i
                 RANGE_SLOT_X, LINK_SLOT_Y, new ItemStack(ModItems.LINK_RANGE_UPGRADE.get())));
         addSlot(new LinkUpgradeSlot(machine.linkUpgrades(), EnergyInjectorBlockEntity.SLOT_CARD,
                 CARD_SLOT_X, LINK_SLOT_Y, new ItemStack(ModItems.UNBOUND_LINK_CARD.get())));
+    }
+
+    /** What gives the network another reach goes to every pad on it. */
+    @Override
+    public void clicked(int slotId, int button, ClickType type, Player player) {
+        if (isAboutTheReach(slotId, type) && player instanceof ServerPlayer server && !Costly.allows(server)) {
+            return;
+        }
+        super.clicked(slotId, button, type, player);
+    }
+
+    private boolean isAboutTheReach(int slotId, ClickType type) {
+        if (slotId < 0 || slotId >= slots.size()) {
+            return false;
+        }
+        Slot slot = slots.get(slotId);
+        return slot instanceof LinkUpgradeSlot || type == ClickType.QUICK_MOVE
+                && (slot.getItem().is(ModItems.LINK_RANGE_UPGRADE.get()) || slot.getItem().is(ModItems.UNBOUND_LINK_CARD.get()));
     }
 
     @Override

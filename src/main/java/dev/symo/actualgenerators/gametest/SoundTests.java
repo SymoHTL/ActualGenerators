@@ -744,6 +744,14 @@ public final class SoundTests {
         LogicPadTests.pick(helper, player, name);
         ear.expect(injector, ModSounds.TOOL_LINK.getId(), "an injector on a network picked");
 
+        // Windows are answered so many a tick, so the hand goes on in the ones after.
+        helper.startSequence()
+                .thenExecuteAfter(1, () -> joinsAgainAndLetsGo(helper, player, ear, second, name))
+                .thenExecuteAfter(1, () -> letsGoInTheirOwnWindows(helper, player, ear, pad, injector))
+                .thenSucceed();
+    }
+
+    private static void joinsAgainAndLetsGo(GameTestHelper helper, ServerPlayer player, Ear ear, BlockPos second, String name) {
         LogicPadTests.rightClick(helper, player, second, false);
         LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_PICK);
         LogicPadTests.pick(helper, player, name);
@@ -753,7 +761,9 @@ public final class SoundTests {
         LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_PICK);
         LogicPadTests.picker(helper, player).clickMenuButton(player, NetworkPickerMenu.BUTTON_LEAVE);
         ear.expect(second, ModSounds.TOOL_UNLINK.getId(), "a pad let go in the picker");
+    }
 
+    private static void letsGoInTheirOwnWindows(GameTestHelper helper, ServerPlayer player, Ear ear, BlockPos pad, BlockPos injector) {
         LogicPadTests.rightClick(helper, player, pad, false);
         LogicPadTests.padWindow(helper, player).clickMenuButton(player, LogicPadMenu.BUTTON_NETWORK_LEAVE);
         ear.expect(pad, ModSounds.TOOL_UNLINK.getId(), "a pad let go in its own window");
@@ -769,7 +779,6 @@ public final class SoundTests {
         window.clickMenuButton(player, EnergyInjectorMenu.BUTTON_NETWORK_LEAVE);
         ear.expect(injector, ModSounds.TOOL_UNLINK.getId(), "an injector let go in its own window");
         ear.close();
-        helper.succeed();
     }
 
     // ------------------------------------------------------------------ which of them are played

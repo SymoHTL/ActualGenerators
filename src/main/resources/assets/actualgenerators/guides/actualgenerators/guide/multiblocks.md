@@ -365,7 +365,7 @@ round it on a hexagon, two thirds the height of the middle one.
 | 5 | 37 | 42 | 3,408 | 3,844 | 100 | 839 |
 
 The space between the rods has to be open: air, snow and grass are fine, anything solid is not,
-and a rod with anything over it stops counting altogether. The copper core takes copper at any
+and a rod with anything over its middle stops counting altogether. The copper core takes copper at any
 stage of its weathering, waxed or not, so an array left out in the rain never comes apart.
 Energy hatches take the FE out and a fluid hatch fills the water tank; item hatches have nothing
 to do here. See [Generators](generators.md) for what it makes, how height and weather pay, and

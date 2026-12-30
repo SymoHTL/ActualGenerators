@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
@@ -10,7 +11,6 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.extensions.IBlockExtension;
@@ -28,16 +28,21 @@ public interface KeepsContents extends IBlockExtension {
     /** What on its item says that it holds something. */
     DataComponentType<?> contents();
 
+    /** Whether one of its items holds something, one an older version made included. */
+    default boolean isHolding(ItemStack stack) {
+        return stack.has(contents());
+    }
+
     /** Whether an item is one of these blocks with something in it. */
     static boolean holds(ItemStack stack) {
         return stack.getItem() instanceof BlockItem item && item.getBlock() instanceof KeepsContents keeper
-                && stack.has(keeper.contents());
+                && keeper.isHolding(stack);
     }
 
-    /** For {@code playerWillDestroy}: in creative, and without a pickaxe, its loot table is not asked. */
+    /** For {@code playerWillDestroy}: in creative, and without a pickaxe, its loot table is not asked, nor is the rule that blocks drop nothing. */
     static void dropWhereNoLootIs(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && (player.isCreative() || !state.canHarvestBlock(level, pos, player))) {
-            inCreative(state, level.getBlockEntity(pos)).ifPresent(item -> Block.popResource(level, pos, item));
+            inCreative(state, level.getBlockEntity(pos)).ifPresent(item -> MachineBlockEntity.spill(level, pos, item));
         }
     }
 

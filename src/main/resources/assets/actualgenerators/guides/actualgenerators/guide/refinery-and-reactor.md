@@ -97,7 +97,7 @@ times as fast as in lava.
 
 When the hatches hold what two recipes take, the one that asks for more kinds of input runs:
 sugar and water make ethanol. Water alone becomes salt, so a Refinery that runs out of sugar
-starts turning its water into salt.
+starts turning its water into salt, and so does one whose ethanol has nowhere to go.
 
 <RecipeFor id="actualgenerators:polymer_decking" />
 

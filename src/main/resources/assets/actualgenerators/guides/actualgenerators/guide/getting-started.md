@@ -19,13 +19,13 @@ same casing is the wall of the bigger multiblocks.
 
 ## A first generator
 
-The **Corrosion Cell** is the early one. It eats copper and gives FE while the copper turns green;
+The **Corrosion Cell** is the early one. It takes copper blocks and gives FE while they turn green;
 it needs nothing but the copper. The salt it is built with comes from [Rock Salt](ores.md), which
 any pickaxe takes.
 
 <RecipeFor id="actualgenerators:corrosion_cell" />
 
-Place it, drop copper in, and it runs. Every machine opens a window on a plain right click; every
+Place it, drop blocks of copper in, and it runs. Every machine opens a window on a plain right click; every
 window has the same chrome, so once one is familiar they all are. See [the machine chassis](machines.md).
 
 ## Moving the energy
