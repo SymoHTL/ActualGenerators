@@ -98,6 +98,10 @@ public class ConfigCardItem extends Item {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        // To copy it too: what somebody set up on their network is not everybody's to read.
+        if (player != null && !machine.letsIn(player)) {
+            return InteractionResult.CONSUME;
+        }
 
         boolean copying = player != null && player.isSecondaryUseActive();
         if (copying) {
@@ -108,9 +112,6 @@ public class ConfigCardItem extends Item {
             MachineConfigSnapshot stored = stack.get(ModDataComponents.MACHINE_CONFIG.get());
             if (stored == null) {
                 feedback(player, "item.actualgenerators.config_card.empty");
-                return InteractionResult.CONSUME;
-            }
-            if (player != null && !machine.letsIn(player)) {
                 return InteractionResult.CONSUME;
             }
             stored.applyTo(machine);

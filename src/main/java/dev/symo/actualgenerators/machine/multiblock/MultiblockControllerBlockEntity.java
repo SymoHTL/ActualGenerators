@@ -42,6 +42,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -450,6 +451,11 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
 
     /** Whether the preview shows the floor wanting a fluid poured on it. */
     public boolean floorTakesFluid() {
+        return false;
+    }
+
+    /** Whether this is a bucket somebody poured on the floor for it: no wall of its own is laid over one. */
+    protected boolean isPoured(FluidState fluid) {
         return false;
     }
 
@@ -868,8 +874,9 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     @Override
     public void turned() {
         super.turned();
-        // Turned, so nothing is left of it ({@link #whyNoTurn}).
+        // Turned, so nothing is left of it ({@link #whyNoTurn}), and the next box stands somewhere else.
         halfDown = null;
+        lastFloor = null;
         requestRevalidation();
     }
 
@@ -1027,7 +1034,7 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
             if (!cleared && alreadyRight(min, max, pos, there)) {
                 continue;
             }
-            if (!cleared && (!there.canBeReplaced() || !server.mayInteract(player, pos)
+            if (!cleared && (!there.canBeReplaced() || isPoured(there.getFluidState()) || !server.mayInteract(player, pos)
                     || server.isOutsideBuildHeight(pos))) {
                 inTheWay++;
                 continue;
@@ -1182,20 +1189,31 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
     }
 
     /**
-     * The sources on the floor of the box that stands or stood last which a box from {@code min} to {@code max} would lay its
-     * casing over, or leave to run out beside it. Each is a bucket somebody poured: in the way, as a block of theirs would be.
+     * The sources on the floor of the box that stands or stood last which a box from {@code min} to {@code max} would leave to
+     * run out beside it. Each is a bucket somebody poured: in the way, as a block of theirs would be. What another box holds by now
+     * is that one's.
      */
     public List<BlockPos> pouredWhereNoFloorIs(Level level, BlockPos min, BlockPos max) {
         List<BlockPos> poured = new ArrayList<>();
         Structure last = structure != null ? structure : lastFloor != null ? lastFloor : halfDown;
         if (floorTakesFluid() && last != null) {
             for (BlockPos pos : last.floor()) {
-                if (level.getFluidState(pos).isSource() && (!within(min, max, 0, pos) || wantedAt(min, max, pos) != null)) {
+                if (!within(min, max, 0, pos) && isPoured(level.getFluidState(pos)) && !anotherHolds(level, pos)) {
                     poured.add(pos.immutable());
                 }
             }
         }
         return poured;
+    }
+
+    private boolean anotherHolds(Level level, BlockPos pos) {
+        for (MultiblockControllerBlockEntity controller : level instanceof ServerLevel server ? loadedControllers(server) : CLIENT) {
+            Structure box = controller.structure;
+            if (controller != this && controller.level == level && box != null && box.contains(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What stands, or what is left of the box a resize began taking down; null for neither. */
@@ -2407,9 +2425,12 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         return corners.length == 2 ? stillHere(new Structure(BlockPos.of(corners[0]), BlockPos.of(corners[1]), List.of(), List.of())) : null;
     }
 
-    /** A saved box this controller is in; null for one that it was carried away from with all it had. */
+    /** Twice what any config allows a box to be long: a longer one was never built, and to walk it would hold the world up. */
+    private static final int LONGEST_SAVED = 64;
+
+    /** A saved box this controller is in; null for one that it was carried away from with all it had, and for one no save of ours holds. */
     protected final @Nullable Structure stillHere(Structure saved) {
-        return saved.contains(worldPosition) ? saved : null;
+        return saved.contains(worldPosition) && Math.max(saved.sizeX(), Math.max(saved.sizeY(), saved.sizeZ())) <= LONGEST_SAVED ? saved : null;
     }
 
     /**

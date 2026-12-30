@@ -5,6 +5,8 @@ import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.EnchantmentCombustorMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -17,6 +19,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -107,6 +110,21 @@ public final class EnchantmentCombustorTests {
                             "stored enchantments count the same as applied ones");
                 })
                 .thenSucceed();
+    }
+
+    /** What an anvil or a Block Shifter left on an Enchanted Book is not on the plain one: it would stack with no other. */
+    @GameTest(template = PLATFORM)
+    public static void theBookThatComesBackStacksWithBooks(GameTestHelper helper) {
+        ItemStack book = book(helper, Enchantments.SHARPNESS, 2);
+        book.set(DataComponents.REPAIR_COST, 3);
+        book.set(ModDataComponents.BLOCKS_LEFT.get(), 12);
+        helper.assertTrue(ItemStack.matches(EnchantmentCombustorBlockEntity.stripped(book), new ItemStack(Items.BOOK)),
+                "the book that came back is no plain one: " + EnchantmentCombustorBlockEntity.stripped(book).getComponentsPatch());
+        book.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Read twice"))));
+        ItemStack told = new ItemStack(Items.BOOK);
+        told.set(DataComponents.LORE, book.get(DataComponents.LORE));
+        helper.assertTrue(ItemStack.matches(EnchantmentCombustorBlockEntity.stripped(book), told), "what is written under its name is gone");
+        helper.succeed();
     }
 
     @GameTest(template = PLATFORM)

@@ -43,6 +43,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -1512,6 +1513,100 @@ public final class AnnihilationFurnaceTests {
                 .thenWaitUntil(() -> helper.assertTrue(furnace(helper, controller).isFormed(), "the same box is not built up again over its own floor"))
                 .thenExecute(() -> helper.assertValueEqual(sources(helper), 9, "buckets of Corium on the floor of the box built up again"))
                 .thenSucceed();
+    }
+
+    /** Nor does a controller that was taken down and laid again, and knows of no box before it: a source where a wall goes is in the way of anyone's. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void aControllerLaidAnewLaysNothingOverALake(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 5);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 5, HEIGHT, 5, pos -> true);
+                    helper.setBlock(CORNER.offset(0, HEIGHT - 1, 4), Blocks.AIR);
+                    heatFloor(helper, 5, 5, ModBlocks.CORIUM.get());
+                    BlockState front = helper.getBlockState(controller);
+                    helper.setBlock(controller, Blocks.AIR);
+                    helper.setBlock(controller, front);
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(!machine.isFormed(), "the rig: a wall is open");
+                    machine.setPreviewSize(Extent.WIDTH, 3);
+                    machine.setPreviewSize(Extent.DEPTH, 3);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_BUILD);
+                })
+                .thenExecuteAfter(40, () -> {
+                    helper.assertValueEqual(sources(helper), 9, "buckets of Corium on the floor after a press at a controller laid anew");
+                    helper.assertTrue(!furnace(helper, controller).isBuilding(), "it waits for them to be taken");
+                })
+                .thenSucceed();
+    }
+
+    /** What lies on the floor of a box that fell apart is in the way beside a new one, but for water, another box's floor, and all of it once the controller is turned. */
+    @GameTest(template = ARENA, timeoutTicks = 300)
+    public static void onlyItsOwnLakeIsInTheWayBesideABox(GameTestHelper helper) {
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 5);
+        BlockPos other = CORNER.offset(2, 0, 2);
+        // A box in front of the controller, clear of the floor.
+        BlockPos min = helper.absolutePos(controller).offset(-1, 0, -2);
+        BlockPos max = min.offset(2, HEIGHT - 1, 2);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 5, HEIGHT, 5, pos -> true);
+                    heatFloor(helper, 5, 5, ModBlocks.CORIUM.get());
+                })
+                .thenExecuteAfter(5, () -> {
+                    helper.assertTrue(furnace(helper, controller).isFormed(), "the rig: the box of five stands");
+                    helper.setBlock(CORNER.offset(0, HEIGHT - 1, 4), Blocks.AIR);
+                })
+                .thenWaitUntil(() -> helper.assertTrue(!furnace(helper, controller).isFormed(), "the rig: it falls apart"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(furnace(helper, controller).pouredWhereNoFloorIs(helper.getLevel(), min, max).size(), 9, "sources of Corium in the way");
+                    heatFloor(helper, 5, 5, Blocks.WATER);
+                    helper.assertValueEqual(furnace(helper, controller).pouredWhereNoFloorIs(helper.getLevel(), min, max).size(), 0, "sources of water in the way");
+                    for (BlockPos pos : BlockPos.betweenClosed(CORNER, CORNER.offset(4, HEIGHT - 1, 4))) {
+                        if (!pos.equals(controller)) {
+                            helper.setBlock(pos, Blocks.AIR);
+                        }
+                    }
+                    MultiblockRigs.buildBox(helper, other, ModBlocks.ANNIHILATION_FURNACE.get(), 3, HEIGHT, 3, pos -> true);
+                    helper.setBlock(other.offset(1, 1, 1), ModBlocks.CORIUM.get());
+                })
+                .thenWaitUntil(() -> helper.assertTrue(furnace(helper, MultiblockRigs.controllerPos(other, 3)).isFormed(), "the rig: another box stands on the old floor"))
+                .thenExecute(() -> {
+                    helper.assertValueEqual(furnace(helper, controller).pouredWhereNoFloorIs(helper.getLevel(), min, max).size(), 0, "sources on another box's floor in the way");
+                    helper.setBlock(MultiblockRigs.controllerPos(other, 3), Blocks.AIR);
+                    heatFloor(helper, 5, 5, ModBlocks.CORIUM.get());
+                })
+                .thenExecuteAfter(2, () -> {
+                    helper.assertValueEqual(furnace(helper, controller).pouredWhereNoFloorIs(helper.getLevel(), min, max).size(), 9, "the rig: sources of Corium in the way again");
+                    furnace(helper, controller).turned();
+                    helper.assertValueEqual(furnace(helper, controller).pouredWhereNoFloorIs(helper.getLevel(), min, max).size(), 0, "sources in the way of a controller that was turned");
+                })
+                .thenSucceed();
+    }
+
+    /** A saved box no config allows is none: a floor from one edge of the world to the other would be walked at the next press. */
+    @GameTest(template = ARENA)
+    public static void aSavedBoxLargerThanAnyIsForgotten(GameTestHelper helper) {
+        helper.setBlock(CORNER, ModBlocks.ANNIHILATION_FURNACE.get());
+        AnnihilationFurnaceBlockEntity machine = furnace(helper, CORNER);
+        BlockPos at = helper.absolutePos(CORNER);
+        for (int reach : new int[]{7, 100}) {
+            CompoundTag saved = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
+            for (String box : new String[]{"LastFloor", "HalfDown"}) {
+                saved.putLongArray(box, new long[]{at.offset(-reach, 0, -reach).asLong(), at.offset(reach, 7, reach).asLong()});
+            }
+            machine.loadWithComponents(saved, helper.getLevel().registryAccess());
+            CompoundTag kept = machine.saveWithoutMetadata(helper.getLevel().registryAccess());
+            for (String box : new String[]{"LastFloor", "HalfDown"}) {
+                helper.assertValueEqual(kept.contains(box), reach == 7, box + " of " + (2 * reach + 1) + " blocks is kept");
+            }
+        }
+        helper.succeed();
     }
 
     /** The sources on the floor of a box of five. */

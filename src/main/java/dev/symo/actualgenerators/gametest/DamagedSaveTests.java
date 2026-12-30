@@ -246,6 +246,7 @@ public final class DamagedSaveTests {
             saved.putLong("Unit", 9);
         } else if (entity instanceof MultiblockControllerBlockEntity) {
             saved.putLongArray("HalfDown", places);
+            saved.putLongArray("LastFloor", places);
             if (entity instanceof FluxVaultBlockEntity) {
                 saved.putLongArray("Opened", new long[]{at.offset(-1, 0, -1).asLong(), at.offset(1, 2, 1).asLong()});
             }

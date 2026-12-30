@@ -18,6 +18,7 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModSounds;
 import dev.symo.actualgenerators.registry.ModTags;
+import dev.symo.actualgenerators.world.LaidByAMachine;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -95,10 +96,12 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
      * <p>Hardness times the configured FE per point, clamped between the configured floor and
      * ceiling. Blocks that cannot be broken have no mass to speak of and are refused, as is
      * anything the refusal tag names. So is a block with something of its own on it: a full Crate or somebody's chest
-     * would go with all that is in it, and where another mod keeps that nobody else can tell.
+     * would go with all that is in it, and where another mod keeps that nobody else can tell. And so is a block in a bucket:
+     * the furnace has nowhere to put the bucket.
      */
     public static long energyFor(ItemStack stack) {
-        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem) || !stack.isComponentsPatchEmpty()) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem) || !stack.isComponentsPatchEmpty()
+                || stack.hasCraftingRemainingItem() || !LaidByAMachine.leavesBehind(stack).isEmpty()) {
             return 0;
         }
         Block block = blockItem.getBlock();
@@ -144,6 +147,12 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
     @Override
     public boolean floorTakesFluid() {
         return true;
+    }
+
+    /** Not water, nor what has only spread there. */
+    @Override
+    protected boolean isPoured(FluidState fluid) {
+        return fluid.isSource() && heatOf(fluid) > 0;
     }
 
     @Override
