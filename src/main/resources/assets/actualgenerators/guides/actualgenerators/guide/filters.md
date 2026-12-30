@@ -144,5 +144,7 @@ fluid inside it, and on the chemicals tab as the chemical.
 
 Craft a set filter with a blank one to get two set ones. A set filter alone in the grid comes out
 blank, and so does one whose window's **Reset** tab (the arrow on the window's right edge) is
-clicked twice within three seconds: every entry comes off and the filter stays where it was. Blanks carry no data and stack. Filters saved by older versions of the mod, with a mode per
+clicked twice within three seconds: every entry comes off and the filter stays where it was. Blanks carry no data and stack. When a mod leaves the pack, an entry for one of its
+things stays, shown as a question mark with the thing's id: it lets nothing through, and works again once the mod is
+back. Filters saved by older versions of the mod, with a mode per
 direction or with mod, damaged and enchanted entries, load as they were.

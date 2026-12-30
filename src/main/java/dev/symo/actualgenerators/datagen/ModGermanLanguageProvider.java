@@ -1741,8 +1741,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
 
     private void part6() {
         add("jei.actualgenerators.refining", "Raffinieren");
-        add("message.actualgenerators.build.inTheWay", "%s Blöcke im Weg, rot markiert; erst abbauen");
-        add("message.actualgenerators.build.inTheWay.one", "%s Block im Weg, rot markiert; erst abbauen");
+        add("message.actualgenerators.build.inTheWay", "%s Blöcke im Weg, rot markiert; erst wegräumen");
+        add("message.actualgenerators.build.inTheWay.one", "%s Block im Weg, rot markiert; erst wegräumen");
         add("message.actualgenerators.build.missing", "Fehlt: %s");
         add("message.actualgenerators.build.nothing", "Nichts mehr zu bauen");
         add("message.actualgenerators.build.rebuild", "Umbau: %s ab, %s auf");

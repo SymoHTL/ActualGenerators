@@ -8,6 +8,7 @@ import dev.symo.actualgenerators.logistics.LogicPadBlockEntity;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.PadSnapshot;
+import dev.symo.actualgenerators.logistics.Sharing;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.menu.LogicPadMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
@@ -414,8 +415,9 @@ public final class PadPlacementTests {
     /**
      * A pad or an Energy Injector nobody placed (a gadget's place event fires before the block
      * exists, so nobody is told to it) is the first player's who puts it on a network; one
-     * somebody placed stays theirs. A network takes a pad off when its placer loses access, and a
-     * pad with no placer was never taken off.
+     * somebody placed stays theirs on a network that lets them in (for one that does not see
+     * {@code PadNetworkTests.whatAFriendSetUpStaysOnTheNetworkItWasLinkedTo}). A network takes a pad
+     * off when its placer loses access, and a pad with no placer was never taken off.
      */
     @GameTest(template = PLATFORM)
     public static void aPadNobodyPlacedIsTheFirstPlayersWhoLinksIt(GameTestHelper helper) {
@@ -438,6 +440,7 @@ public final class PadPlacementTests {
             wrong.add("a pad nobody placed, put on a network through the picker, has the placer " + face(helper, SOURCE_PAD).placer());
         }
 
+        helper.assertTrue(manager.share(firsts, first, Sharing.PUBLIC), "the rig: the first player's network lets the second in");
         helper.setBlock(NEAR.above(), Blocks.BARREL);
         placePad(helper, second, NEAR.above(), Direction.SOUTH);
         PadFace theirs = face(helper, NEAR_PAD.above());

@@ -1,5 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
+import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.menu.DialogText;
 import dev.symo.actualgenerators.menu.TextWidth;
 import dev.symo.actualgenerators.menu.Windows;
@@ -35,6 +37,7 @@ import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -48,6 +51,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -843,5 +847,37 @@ public final class PadPressTests {
     /** The key a line is asked for by, or its words where it is no line of a language file. */
     static String key(Component text) {
         return text.getContents() instanceof TranslatableContents said ? said.getKey() : text.getString();
+    }
+
+    /**
+     * Nor puts one anything into it with a crouch and an upgrade in hand: the item goes to the machine without a window,
+     * and a stranger's Energy Upgrades went into a private injector.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aStrangerFitsNothingIntoAnInjector(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "fits_owner");
+        ServerPlayer stranger = testPlayer(helper, "fits_stranger");
+        LinkNetworkManager manager = manager(helper);
+        helper.setBlock(LogicPadTests.INJECTOR, ModBlocks.ENERGY_INJECTOR.get());
+        EnergyInjectorBlockEntity injector = LogicPadTests.injector(helper);
+        manager.joinInjector(injector, manager.create("Mine alone", helper.getLevel().dimension(), owner));
+        List<String> wrong = new ArrayList<>();
+        int fitted = 0;
+        for (Item item : BuiltInRegistries.ITEM) {
+            if (!(item instanceof UpgradeItem || item instanceof TierUpgradeItem)) {
+                continue;
+            }
+            stranger.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+            rightClick(helper, stranger, LogicPadTests.INJECTOR, true);
+            if (stranger.getMainHandItem().isEmpty()) {
+                wrong.add(BuiltInRegistries.ITEM.getKey(item).getPath());
+            }
+            owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(item));
+            rightClick(helper, owner, LogicPadTests.INJECTOR, true);
+            fitted += owner.getMainHandItem().isEmpty() ? 1 : 0;
+        }
+        helper.assertTrue(wrong.isEmpty(), "a stranger fitted into somebody else's injector: " + wrong);
+        helper.assertTrue(fitted > 0, "the rig: its owner fits something into it");
+        helper.succeed();
     }
 }

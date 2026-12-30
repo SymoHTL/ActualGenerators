@@ -180,7 +180,7 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
         return ticks > 0 ? timeLeft(ticks) : null;
     }
 
-    protected final int ticksLeft() {
+    public final int ticksLeft() {
         return wide(DATA_TICKS_LEFT);
     }
 
@@ -508,15 +508,15 @@ public abstract class MultiblockControllerMenu<T extends MultiblockControllerBlo
 
         @Override
         protected final int extra(int index) {
-            int preview = previewData(machine, index);
-            return preview >= 0 ? preview : own(index);
+            // By its place and never by its sign: the low half of a long time is a negative number.
+            return index < MULTIBLOCK_DATA_SIZE ? previewData(machine, index) : own(index);
         }
 
         /** Values of this controller alone, at indices from {@code MULTIBLOCK_DATA_SIZE} up. */
         protected abstract int own(int index);
     }
 
-    /** What the window of every controller shows, or -1 when the index is none of it. */
+    /** What the window of every controller shows. */
     private static int previewData(MultiblockControllerBlockEntity machine, int index) {
         if (index == DATA_BUILD_LEFT) {
             return machine.buildLeft();

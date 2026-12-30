@@ -206,7 +206,7 @@ public final class FilterTermsLayout {
 
     /** What a number of the entry counts in: "4B" is typed for a fluid only. */
     private static @Nullable TransferKind unitOf(FilterContents.Entry entry) {
-        return entry.isFluid() ? TransferKind.FLUID : entry.isChemical() ? TransferKind.CHEMICAL
-                : entry.isItem() ? TransferKind.ITEM : null;
+        return !entry.hasPicture() ? null : entry.isAbout(TransferKind.FLUID) ? TransferKind.FLUID
+                : entry.isAbout(TransferKind.CHEMICAL) ? TransferKind.CHEMICAL : TransferKind.ITEM;
     }
 }

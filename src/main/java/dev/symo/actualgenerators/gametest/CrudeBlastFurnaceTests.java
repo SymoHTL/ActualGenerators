@@ -14,6 +14,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -27,6 +28,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -482,5 +484,29 @@ public final class CrudeBlastFurnaceTests {
             throw new GameTestAssertException("no item handler on the hatch at " + hatch);
         }
         return door;
+    }
+
+    /** The time left in a multiblock's window is the machine's own, also past the 32.767 ticks half of a number goes to. */
+    @GameTest(template = ARENA, timeoutTicks = 100)
+    public static void theTimeLeftOfALongLotIsTold(GameTestHelper helper) {
+        helper.startSequence()
+                .thenExecute(() -> build(helper, 4))
+                .thenExecuteAfter(5, () -> {
+                    CrudeBlastFurnaceBlockEntity furnace = furnace(helper);
+                    List<String> wrong = new ArrayList<>();
+                    for (int left : List.of(300, 32_767, 32_768, 40_000, 65_535, 65_536, 100_000, 24_000_000)) {
+                        CompoundTag saved = furnace.saveWithoutMetadata(helper.getLevel().registryAccess());
+                        saved.putInt("Duration", left);
+                        saved.putInt("Progress", 0);
+                        furnace.loadWithComponents(saved, helper.getLevel().registryAccess());
+                        helper.assertValueEqual(furnace.ticksLeft(), left, "the rig: the ticks left of the lot");
+                        String says = WindowSays.wrong(helper.getLevel(), furnace.getBlockPos());
+                        if (says != null) {
+                            wrong.add(says);
+                        }
+                    }
+                    helper.assertTrue(wrong.isEmpty(), "the furnace's window: " + wrong);
+                })
+                .thenSucceed();
     }
 }

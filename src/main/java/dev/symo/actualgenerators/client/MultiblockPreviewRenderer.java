@@ -617,6 +617,13 @@ public final class MultiblockPreviewRenderer {
             // The positions are the structure's, cached with it (the array's is eight thousand);
             // the verdict per block state is kept the same way as above.
             if (standing != null) {
+                // What a smaller box would leave to run out is in the way; what its walls would go over is red already.
+                for (BlockPos pos : controller.pouredWhereNoFloorIs(level, standing, min, max)) {
+                    if (!wrong.contains(pos)) {
+                        wrong.add(pos);
+                        marked = marked * 31 + pos.hashCode();
+                    }
+                }
                 List<BlockPos> own = shellOf(controller, standing).own;
                 if (ownSeen.length != own.size()) {
                     ownSeen = new BlockState[own.size()];

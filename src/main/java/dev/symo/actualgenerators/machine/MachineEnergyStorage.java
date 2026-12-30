@@ -163,11 +163,13 @@ public class MachineEnergyStorage implements IEnergyStorage {
      */
     @Override
     public int getEnergyStored() {
-        long held = Math.min(energy, capacity);
-        if (capacity <= Integer.MAX_VALUE) {
-            return (int) held;
-        }
-        return (int) (held * (double) Integer.MAX_VALUE / capacity);
+        return inAnInt(energy, capacity);
+    }
+
+    /** What a store holds as the capability tells it: as it is, or the same share of an int for one an int cannot hold. */
+    public static int inAnInt(long stored, long capacity) {
+        long held = Math.min(stored, capacity);
+        return (int) (capacity <= Integer.MAX_VALUE ? held : held * (double) Integer.MAX_VALUE / capacity);
     }
 
     /** Clamped for the capability. Use {@link #capacity()} for the real buffer size. */

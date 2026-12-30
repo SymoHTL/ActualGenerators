@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.EnergyMeter;
@@ -328,7 +329,7 @@ public class FluxVaultBlockEntity extends StoreBlockEntity {
         long charge = 0;
         for (BlockPos pos : itsRoom()) {
             FluxRackBlockEntity rack = rackAt(pos);
-            charge += rack == null ? 0 : rack.charge();
+            charge = LongMath.saturatedAdd(charge, rack == null ? 0 : rack.charge());
         }
         return charge;
     }

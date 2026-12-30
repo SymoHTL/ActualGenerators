@@ -392,8 +392,8 @@ public final class PadChemicalTests {
 
     /**
      * An entry of a chemical comes back from a save and over the wire as it was; read where no
-     * mod has the chemical it is kept and lets nothing through that is not it; and a client cannot
-     * write one this game does not have.
+     * mod has the chemical it is kept and lets nothing through that is not it; and it stays when a
+     * client sends the list back, as it does with every button of an entry: left out, it would open the Filter.
      */
     @GameTest(template = EMPTY)
     public static void aFiltersChemicalComesBackFromASaveAndOverTheWire(GameTestHelper helper) {
@@ -415,8 +415,8 @@ public final class PadChemicalTests {
         helper.assertTrue(!loaded.allowsChemical(GAS, PadAction.OUT), "sending, only the third entry's would");
         helper.assertTrue(loaded.allowsItem(new ItemStack(Items.DIRT), PadAction.IN), "a chemical's entry says nothing about an item");
         helper.assertTrue(Chemicals.name(gone).getString().contains("its_gas"), "a chemical nobody has is named by its id");
-        helper.assertTrue(FilterContents.Entry.ofChemical(gone).asSentByAClient(registries).isEmpty(), "and a client writes no such entry");
-        helper.assertTrue(!FilterContents.Entry.ofChemical(GAS).asSentByAClient(registries).isEmpty(), "though it does one this game has");
+        helper.assertTrue(FilterContents.Entry.ofChemical(gone).asSentByAClient(registries).equals(FilterContents.Entry.ofChemical(gone)), "and it stays in a list a client sends");
+        helper.assertTrue(FilterContents.Entry.ofChemical(GAS).asSentByAClient(registries).equals(FilterContents.Entry.ofChemical(GAS)), "as one this game has does");
         helper.succeed();
     }
 

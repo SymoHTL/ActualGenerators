@@ -87,10 +87,13 @@ public class PadSupply {
         return count;
     }
 
+    /** More than anybody has: a system without an end says {@link Long#MAX_VALUE}, and what the player carries is added to it. */
+    private static final long MOST_STORED = Long.MAX_VALUE >> 1;
+
     /** How many the system would give now: what lies in it and does not come out of it pays for nothing. */
     public long stored(ItemStack sample) {
         SystemStore store = system.get();
-        return store == null ? 0 : Math.max(0, store.extract(sample, Long.MAX_VALUE, true));
+        return store == null ? 0 : Math.clamp(store.extract(sample, Long.MAX_VALUE, true), 0, MOST_STORED);
     }
 
     public boolean has(ItemStack sample, int count) {

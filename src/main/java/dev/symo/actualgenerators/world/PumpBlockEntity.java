@@ -72,7 +72,7 @@ public class PumpBlockEntity extends SearchingMachineBlockEntity {
     private final MachineItemHandler fill = new MachineItemHandler(1, this::inputSlotLimit, this::contentsChanged) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.getItem() instanceof BlockItem item && isPlain(item.getBlock().defaultBlockState())
+            return LaidByAMachine.mayLay(stack) && stack.getItem() instanceof BlockItem item && isPlain(item.getBlock().defaultBlockState())
                     && fitsOneHole(item.getBlock().defaultBlockState());
         }
     };

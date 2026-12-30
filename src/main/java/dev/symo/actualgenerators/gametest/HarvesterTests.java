@@ -212,7 +212,7 @@ public final class HarvesterTests {
     public static void aFruitAtTheEdgeOfWhatIsLoadedStays(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         HeldChunks chunk = new HeldChunks(helper, -74_000, -71_100);
-        BlockPos machine = chunk.at(12, 100, 8);
+        BlockPos machine = chunk.at(13, 100, 8);
         int unheard = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
         chunk.hold(HeldChunks.ALONE);
         helper.startSequence()
@@ -229,11 +229,17 @@ public final class HarvesterTests {
                     if (!(level.getBlockEntity(machine) instanceof HarvesterBlockEntity harvester)) {
                         throw new GameTestAssertException("the rig: no harvester far away");
                     }
-                    harvester.setArea(new WorkArea(7, 1, 7, 0, 0, 0));
-                    for (int tick = 0; tick < 200; tick++) {
+                    harvester.setArea(new WorkArea(5, 1, 5, 0, 0, 0));
+                    helper.assertTrue(harvester.box().isInside(chunk.at(15, 100, 10)), "the rig: its area reaches the pumpkin at the edge");
+                })
+                // One tick of the world for each of its own: it rests by the world's clock, and nothing ticks it out there.
+                .thenExecuteFor(300, () -> {
+                    if (level.getBlockEntity(machine) instanceof HarvesterBlockEntity harvester) {
                         WorldMachineRigs.power(harvester);
                         harvester.serverTick(level, machine, harvester.getBlockState());
                     }
+                })
+                .thenExecute(() -> {
                     boolean loaded = chunk.isNextThere();
                     boolean inside = level.getBlockState(chunk.at(13, 100, 6)).isAir();
                     boolean atTheEdge = level.getBlockState(chunk.at(15, 100, 10)).is(Blocks.PUMPKIN);

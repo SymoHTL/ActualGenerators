@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.storage;
 
+import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.OversizedStacks;
@@ -133,7 +134,7 @@ public class FluxRackBlockEntity extends BlockEntity {
 
     /** FE on the four crystals. */
     long charge() {
-        return crystals.stream().mapToLong(FluxCrystalItem::energyOf).sum();
+        return crystals.stream().mapToLong(FluxCrystalItem::energyOf).reduce(0, LongMath::saturatedAdd);
     }
 
     /** Moves what the crystals hold into a vault's buffer, as far as it has room. */

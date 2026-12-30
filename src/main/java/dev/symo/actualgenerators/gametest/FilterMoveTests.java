@@ -428,4 +428,56 @@ public final class FilterMoveTests {
         }
         return counts;
     }
+
+    /**
+     * A block that shows one fluid in two tanks sends it once a send. The first of them, emptied on the way, no longer
+     * showed it, and the second sent the entry's Amount once more.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aFluidInTwoTanksIsSentOnceASend(GameTestHelper helper) {
+        behindAPad(helper, SOURCE, new Tanks(20_000, new FluidStack(Fluids.WATER, 50), new FluidStack(Fluids.WATER, 5_000)));
+        Tanks to = behindAPad(helper, NEAR, new Tanks(20_000, FluidStack.EMPTY));
+        List<Long> steps = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.FLUID);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.FLUID).setDelay(10);
+                    filter(helper, SOURCE_PAD, TransferKind.FLUID,
+                            Entry.ofFluid(new FluidStack(Fluids.WATER, 1)).withTerms(FilterTerms.NONE.withAmount(70)));
+                })
+                .thenExecuteFor(35, () -> step(steps, to.amountOf(Fluids.WATER)))
+                .thenExecute(() -> assertSteps(helper, steps, "water"))
+                .thenSucceed();
+    }
+
+    /** And a chemical. */
+    @GameTest(template = PLATFORM, timeoutTicks = 300)
+    public static void aChemicalInTwoTanksIsSentOnceASend(GameTestHelper helper) {
+        behindAPad(helper, SOURCE, new Flasks(2, 20_000).with(0, GAS, 50).with(1, GAS, 5_000));
+        Flasks to = behindAPad(helper, NEAR, new Flasks(1, 20_000));
+        List<Long> steps = new ArrayList<>();
+        helper.startSequence()
+                .thenExecute(() -> {
+                    topTier(helper, SOURCE_PAD);
+                    send(helper, TransferKind.CHEMICAL);
+                    face(helper, SOURCE_PAD).link(ITEMS, TransferKind.CHEMICAL).setDelay(10);
+                    filter(helper, SOURCE_PAD, TransferKind.CHEMICAL, Entry.ofChemical(GAS).withTerms(FilterTerms.NONE.withAmount(70)));
+                })
+                .thenExecuteFor(35, () -> step(steps, to.amountOf(GAS)))
+                .thenExecute(() -> assertSteps(helper, steps, "gas"))
+                .thenSucceed();
+    }
+
+    private static void step(List<Long> steps, long now) {
+        long before = steps.stream().mapToLong(Long::longValue).sum();
+        if (now != before) {
+            steps.add(now - before);
+        }
+    }
+
+    private static void assertSteps(GameTestHelper helper, List<Long> steps, String what) {
+        helper.assertTrue(steps.size() > 1, "the rig: more than one send of " + what + " arrived: " + steps);
+        helper.assertTrue(steps.stream().allMatch(step -> step <= 70), "an entry that sends 70 of a " + what + " shown in two tanks sent " + steps);
+    }
 }

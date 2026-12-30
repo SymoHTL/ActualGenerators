@@ -69,13 +69,14 @@ enum world.SearchingMachineBlockEntity$Outcome DONE, GONE, REFUSED, NO_ROOM, MOR
 record item.PadArea dimension: net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, first: net.minecraft.core.BlockPos, second: java.util.Optional<net.minecraft.core.BlockPos>
 record item.gear.Tuning kinds: java.util.List<item.gear.Tuning$Kind>
 record item.gear.Tuning$Kind block: net.minecraft.resources.ResourceLocation, cut: int
-record logistics.FilterContents$Entry item: net.minecraft.world.item.ItemStack, fluid: net.neoforged.neoforge.fluids.FluidStack, chemical: java.util.Optional<net.minecraft.resources.ResourceLocation>, kind: logistics.FilterContents$Kind, key: java.util.Optional<net.minecraft.resources.ResourceLocation>, matchComponents: boolean, receive: boolean, send: boolean, push: boolean, blacklist: boolean, terms: logistics.FilterTerms
+record logistics.FilterContents$Entry item: net.minecraft.world.item.ItemStack, fluid: net.neoforged.neoforge.fluids.FluidStack, chemical: java.util.Optional<net.minecraft.resources.ResourceLocation>, lost: java.util.Optional<logistics.LostPicture>, kind: logistics.FilterContents$Kind, key: java.util.Optional<net.minecraft.resources.ResourceLocation>, matchComponents: boolean, receive: boolean, send: boolean, push: boolean, blacklist: boolean, terms: logistics.FilterTerms
 record logistics.FilterTerms mod: java.lang.String, name: logistics.NamePattern, written: boolean, enchanted: logistics.FilterTerms$Enchanted, from: int, to: int, keep: int, amount: int, slots: logistics.SlotList
 record logistics.LinkNetworkManager$Access ownerName: java.lang.String, sharing: logistics.Sharing, mine: boolean
 record logistics.LinkNetworkManager$Member id: java.util.UUID, name: java.lang.String
 record logistics.LinkNetworkManager$Summary id: java.util.UUID, name: java.lang.String, colour: int, pads: int, injectors: int, access: logistics.LinkNetworkManager$Access
 record logistics.LinkReach upgrades: int, unbound: boolean
 record logistics.LinkedPlace pos: net.minecraft.core.BlockPos, face: net.minecraft.core.Direction
+record logistics.LostPicture fluid: boolean, saved: net.minecraft.nbt.CompoundTag
 record logistics.NetworkOverview id: java.util.UUID, name: java.lang.String, colour: int, access: logistics.LinkNetworkManager$Access, home: net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, center: net.minecraft.world.phys.Vec3, reach: logistics.LinkReach, pads: int, injectors: int, channels: java.util.List<logistics.NetworkOverview$Channel>
 record logistics.NetworkOverview$Channel channel: int, kinds: int, name: java.lang.String
 record logistics.NetworkOverview$Injector at: net.minecraft.core.GlobalPos, loaded: boolean, stored: long, capacity: long, paid: long

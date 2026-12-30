@@ -302,9 +302,9 @@ public class FilterMenu extends AbstractContainerMenu implements SecondPress.Ask
 
     // ------------------------------------------------------------------ which buttons are there
 
-    /** Whether an entry's data is a question: a single item's or fluid's, never a group's, a chemical's or nothing's. */
+    /** Whether an entry's data is a question: a single item's or fluid's, never a group's, a chemical's, nothing's or one's the game does not know. */
     public static boolean canMatch(FilterContents.Entry entry) {
-        return !entry.isEmpty() && !entry.isChemical() && !entry.isGroup();
+        return !entry.isEmpty() && !entry.isChemical() && !entry.isLost() && !entry.isGroup();
     }
 
     /** Whether it stands for a tag, a mod or a name, which can be picked anew. */

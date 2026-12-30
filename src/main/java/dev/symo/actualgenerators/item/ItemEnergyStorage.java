@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -68,7 +69,7 @@ public class ItemEnergyStorage implements IEnergyStorage {
 
     @Override
     public int getEnergyStored() {
-        return (int) Math.min(stored(), Integer.MAX_VALUE);
+        return MachineEnergyStorage.inAnInt(stored(), capacity);
     }
 
     @Override

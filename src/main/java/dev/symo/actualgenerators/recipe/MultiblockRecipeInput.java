@@ -39,24 +39,24 @@ public record MultiblockRecipeInput(List<ItemStack> items, List<FluidStack> flui
 
     /** Items across the lot that one ingredient would take. */
     public int count(SizedIngredient ingredient) {
-        int total = 0;
+        long total = 0;
         for (ItemStack stack : items) {
             if (!stack.isEmpty() && ingredient.ingredient().test(stack)) {
                 total += stack.getCount();
             }
         }
-        return total;
+        return (int) Math.min(total, Integer.MAX_VALUE);
     }
 
     /** Millibuckets across the tanks that one fluid ingredient would take. */
     public int amount(SizedFluidIngredient ingredient) {
-        int total = 0;
+        long total = 0;
         for (FluidStack stack : fluids) {
             if (!stack.isEmpty() && ingredient.ingredient().test(stack)) {
                 total += stack.getAmount();
             }
         }
-        return total;
+        return (int) Math.min(total, Integer.MAX_VALUE);
     }
 
     /**

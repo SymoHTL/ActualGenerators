@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.AsPlayer;
 import dev.symo.actualgenerators.machine.EnergyTier;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineItemHandler;
 import dev.symo.actualgenerators.machine.MachineTier;
 import dev.symo.actualgenerators.machine.Movers;
@@ -42,6 +43,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BubbleColumnBlock;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
@@ -205,7 +208,7 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
     }
 
     public static boolean mayPlace(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem item
+        return LaidByAMachine.mayLay(stack) && stack.getItem() instanceof BlockItem item
                 && !item.getBlock().defaultBlockState().is(ModTags.Blocks.BLOCK_SHIFTER_REFUSED);
     }
 
@@ -229,6 +232,12 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
             // would fall on the floor instead of into the slots.
             BlockState lower = level.getBlockState(pos.below());
             return box().isInside(pos.below()) && lower.is(state.getBlock()) && mayBreak(lower) && mode() == BREAK ? pos.below() : null;
+        }
+        if (state.getBlock() instanceof PistonHeadBlock && mode() != PLACE) {
+            // Part of its piston, which falls on the floor when the head is taken off it.
+            BlockPos piston = pos.relative(state.getValue(PistonHeadBlock.FACING).getOpposite());
+            return mode() == BREAK && box().isInside(piston) && LiveChunks.isThere(level, piston)
+                    && level.getBlockState(piston).getBlock() instanceof PistonBaseBlock && mayBreak(level.getBlockState(piston)) ? piston : null;
         }
         if (mode() == BREAK) {
             return pos;

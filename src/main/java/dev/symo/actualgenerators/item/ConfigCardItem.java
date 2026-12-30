@@ -110,8 +110,7 @@ public class ConfigCardItem extends Item {
                 feedback(player, "item.actualgenerators.config_card.empty");
                 return InteractionResult.CONSUME;
             }
-            if (player != null && !machine.mayBeSetBy(player)) {
-                player.displayClientMessage(Component.translatable("gui.actualgenerators.link.no_access"), true);
+            if (player != null && !machine.letsIn(player)) {
                 return InteractionResult.CONSUME;
             }
             stored.applyTo(machine);

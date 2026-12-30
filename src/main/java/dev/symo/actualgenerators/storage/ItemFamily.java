@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.function.BiPredicate;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.Map;
@@ -223,21 +224,27 @@ public final class ItemFamily {
         Map<Item, Item> larger = new HashMap<>();
         Map<Item, Item> smaller = new HashMap<>();
         Comparator<Item> byName = Comparator.comparing(BuiltInRegistries.ITEM::getKey);
-        for (Item small : up.keySet().stream().sorted(byName).toList()) {
-            String mod = BuiltInRegistries.ITEM.getKey(small).getNamespace();
-            up.get(small).stream()
-                    .filter(large -> large != small && !smaller.containsKey(large)
-                            && (goesBack(down, small, large) || sameByTags(small, large)))
-                    // One that goes both ways before one the tags alone speak for; its own mod's block before
-                    // the game's, and that before anybody else's.
-                    .min(Comparator.<Item>comparingInt(large -> goesBack(down, small, large) ? 0 : 1).thenComparingInt(large -> {
-                        ResourceLocation id = BuiltInRegistries.ITEM.getKey(large);
-                        return id.getNamespace().equals(mod) ? 0 : id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) ? 1 : 2;
-                    }).thenComparing(byName))
-                    .ifPresent(large -> {
-                        larger.put(small, large);
-                        smaller.put(large, small);
-                    });
+        List<Item> packed = up.keySet().stream().sorted(byName).toList();
+        // First every pair that goes both ways, then for what is left the ones the tags alone speak for: a block is
+        // the ingot's it comes apart into, whoever else's ingot of the same metal has a name that comes before.
+        for (BiPredicate<Item, Item> belong : List.<BiPredicate<Item, Item>>of((small, large) -> goesBack(down, small, large), ItemFamily::sameByTags)) {
+            for (Item small : packed) {
+                if (larger.containsKey(small)) {
+                    continue;
+                }
+                String mod = BuiltInRegistries.ITEM.getKey(small).getNamespace();
+                up.get(small).stream()
+                        .filter(large -> large != small && !smaller.containsKey(large) && belong.test(small, large))
+                        // Its own mod's block before the game's, and that before anybody else's.
+                        .min(Comparator.<Item>comparingInt(large -> {
+                            ResourceLocation id = BuiltInRegistries.ITEM.getKey(large);
+                            return id.getNamespace().equals(mod) ? 0 : id.getNamespace().equals(ResourceLocation.DEFAULT_NAMESPACE) ? 1 : 2;
+                        }).thenComparing(byName))
+                        .ifPresent(large -> {
+                            larger.put(small, large);
+                            smaller.put(large, small);
+                        });
+            }
         }
         Map<Item, ItemFamily> families = new IdentityHashMap<>();
         for (Item start : larger.keySet()) {

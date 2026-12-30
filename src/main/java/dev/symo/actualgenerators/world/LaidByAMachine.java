@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SolidBucketItem;
 import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.block.Block;
@@ -29,6 +30,11 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
         super(level, pos, facing, stack, Direction.UP);
         this.placer = placer;
         this.facing = facing;
+    }
+
+    /** Whether a machine lays this out of a slot: a bucket that lays a block comes back empty to a hand, and a machine has none. */
+    public static boolean mayLay(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem && !(stack.getItem() instanceof SolidBucketItem);
     }
 
     /** The block of this item as it would stand there; null where it may not. {@code intoAFreeSpot}: only where a hand could lay it. */

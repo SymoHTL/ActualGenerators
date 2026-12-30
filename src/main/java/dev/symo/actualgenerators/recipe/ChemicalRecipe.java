@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.recipe;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.symo.actualgenerators.registry.ModRecipes;
@@ -106,7 +107,7 @@ public record ChemicalRecipe(Kind kind,
         private final StreamCodec<RegistryFriendlyByteBuf, ChemicalRecipe> streamCodec;
 
         public Serializer(Kind kind) {
-            this.codec = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            this.codec = RecordCodecBuilder.<ChemicalRecipe>mapCodec(instance -> instance.group(
                     SizedIngredient.FLAT_CODEC.listOf().optionalFieldOf("ingredients", List.of())
                             .forGetter(ChemicalRecipe::ingredients),
                     SizedFluidIngredient.FLAT_CODEC.listOf().optionalFieldOf("fluid_ingredients", List.of())
@@ -118,7 +119,7 @@ public record ChemicalRecipe(Kind kind,
                     Codec.intRange(0, 1_000).optionalFieldOf("beam", 0).forGetter(ChemicalRecipe::beam),
                     Vein.CODEC.optionalFieldOf("vein").forGetter(recipe -> Optional.ofNullable(recipe.vein()))
             ).apply(instance, (ingredients, fluids, results, fluidResults, ticks, beam, vein) ->
-                    new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks, beam, vein.orElse(null))));
+                    new ChemicalRecipe(kind, ingredients, fluids, results, fluidResults, ticks, beam, vein.orElse(null)))).validate(Serializer::whole);
             StreamCodec<RegistryFriendlyByteBuf, List<SizedIngredient>> items =
                     SizedIngredient.STREAM_CODEC.apply(ByteBufCodecs.list());
             StreamCodec<RegistryFriendlyByteBuf, List<SizedFluidIngredient>> fluids =
@@ -137,6 +138,21 @@ public record ChemicalRecipe(Kind kind,
                 veins.encode(buffer, Optional.ofNullable(recipe.vein()));
             }, buffer -> new ChemicalRecipe(kind, items.decode(buffer), fluids.decode(buffer), stacks.decode(buffer),
                     fluidStacks.decode(buffer), buffer.readVarInt(), buffer.readVarInt(), veins.decode(buffer).orElse(null)));
+        }
+
+        /**
+         * One that takes nothing never ends, and one that gives nothing eats what lies in the hatches. A drilling takes nothing
+         * by its nature, and one that brings nothing up is in no chunk ({@code ChunkOres.canBringUp}).
+         */
+        private static DataResult<ChemicalRecipe> whole(ChemicalRecipe recipe) {
+            if (recipe.kind() == Kind.DRILLING) {
+                return DataResult.success(recipe);
+            }
+            if (recipe.ingredients().isEmpty() && recipe.fluidIngredients().isEmpty()) {
+                return DataResult.error(() -> "a " + recipe.kind().path() + " recipe with no ingredients");
+            }
+            return recipe.results().isEmpty() && recipe.fluidResults().isEmpty()
+                    ? DataResult.error(() -> "a " + recipe.kind().path() + " recipe with no results") : DataResult.success(recipe);
         }
 
         @Override

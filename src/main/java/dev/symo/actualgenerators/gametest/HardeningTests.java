@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
 import dev.symo.actualgenerators.generator.ImpactDynamoBlockEntity;
+import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.ThermalProbeItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
@@ -24,8 +25,12 @@ import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.processing.ChunkOres;
+import dev.symo.actualgenerators.processing.ResonanceCrusherBlockEntity;
+import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.recipe.HatchRecipe;
+import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModRecipes;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.HarvesterBlockEntity;
@@ -71,9 +76,13 @@ import net.minecraft.world.level.block.PitcherCropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.crafting.SizedIngredient;
 import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
+import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -344,6 +353,15 @@ public final class HardeningTests {
         reads(helper, wrong, ModRecipes.BLAST_SMELTING_SERIALIZER.get(), blast.formatted(iron, gravel), true);
         reads(helper, wrong, ModRecipes.BLAST_SMELTING_SERIALIZER.get(), blast.formatted("", gravel), false);
         reads(helper, wrong, ModRecipes.BLAST_SMELTING_SERIALIZER.get(), blast.formatted(iron, ""), false);
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            if (kind == ChemicalRecipe.Kind.DRILLING) {
+                // Takes nothing by its nature, and one that brings nothing up is kept out of the chunks (ChunkOres.canBringUp).
+                continue;
+            }
+            reads(helper, wrong, kind.serializer(), blast.formatted(iron, gravel), true);
+            reads(helper, wrong, kind.serializer(), blast.formatted("", gravel), false);
+            reads(helper, wrong, kind.serializer(), blast.formatted(iron, ""), false);
+        }
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " recipes read that should not be, or not read: " + wrong);
         helper.succeed();
     }
@@ -737,5 +755,75 @@ public final class HardeningTests {
                     helper.assertTrue(loading.isEmpty(), "looking for its box, this one loaded the chunk next to its own: " + loading);
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * An energy tier the config allows runs the machine, whatever its buffer holds: a step dearer than the whole buffer
+     * was never payable, and the machine stood with a full bar and "No power" for good. Every consumer with a price a tick
+     * pays in one place, so the one with the smallest buffer stands for them.
+     */
+    @GameTest(template = PLATFORM, timeoutTicks = 200, batch = "crusher_at_the_highest_tier")
+    public static void aStepDearerThanTheBufferIsPayable(GameTestHelper helper) {
+        BlockPos at = new BlockPos(2, 1, 2);
+        int before = ServerConfig.CRUSHER_ENERGY_TIER.get();
+        ServerConfig.CRUSHER_ENERGY_TIER.set(5);
+        ServerConfig.invalidate();
+        helper.setBlock(at, ModBlocks.RESONANCE_CRUSHER.get());
+        ResonanceCrusherBlockEntity crusher = helper.getBlockEntity(at);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    // Fast and nothing else: a Stack or a Tier Upgrade would bring a bigger buffer with it.
+                    ShowroomStations.upgrade(helper, at, UpgradeType.SPEED, crusher.maxUpgrades(UpgradeType.SPEED));
+                    crusher.inputHandler().insertItem(0, new ItemStack(Items.RAW_IRON, 16), false);
+                    helper.assertTrue(crusher.currentEnergyPerTick() > crusher.energyStorage().capacity(),
+                            "the rig: a tick costs " + crusher.currentEnergyPerTick() + " FE and the buffer holds " + crusher.energyStorage().capacity());
+                })
+                .thenExecuteFor(100, () -> crusher.energyStorage().setEnergy(crusher.energyStorage().capacity()))
+                .thenExecute(() -> {
+                    ServerConfig.CRUSHER_ENERGY_TIER.set(before);
+                    ServerConfig.invalidate();
+                    helper.assertTrue(crusher.progressFraction() > 0 || crusher.inputHandler().getStackInSlot(0).getCount() < 16,
+                            "a crusher at the fifth energy tier with Speed Upgrades, its buffer filled on every tick, did no work in 100: " + crusher.halt());
+                })
+                .thenSucceed();
+    }
+
+    /** What the hatches hold together is counted past what an int holds: two full tanks of a big hatch were less than nothing. */
+    @GameTest(template = PLATFORM)
+    public static void hatchesWithMoreThanAnIntHoldsAreNotEmpty(GameTestHelper helper) {
+        int much = 1_500_000_000;
+        MultiblockRecipeInput full = new MultiblockRecipeInput(List.of(new ItemStack(Items.IRON_INGOT, much), new ItemStack(Items.IRON_INGOT, much)),
+                List.of(new FluidStack(Fluids.WATER, much), new FluidStack(Fluids.WATER, much)));
+        List<Integer> counted = List.of(full.count(new SizedIngredient(Ingredient.of(Items.IRON_INGOT), 1)),
+                full.amount(SizedFluidIngredient.of(Fluids.WATER, 1)));
+        helper.assertValueEqual(counted, List.of(Integer.MAX_VALUE, Integer.MAX_VALUE), "ingots and water in two slots and two tanks of 1.500.000.000");
+        helper.succeed();
+    }
+
+    /** A battery bigger than an int tells other mods its share, as a buffer does: it told every charger that it was full from two billion on. */
+    @GameTest(template = PLATFORM, batch = "crystal_past_an_int")
+    public static void aBatteryBiggerThanAnIntIsNotFullBeforeItIs(GameTestHelper helper) {
+        long before = ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY.get();
+        long huge = 8_000_000_000L;
+        ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY.set(huge);
+        ServerConfig.invalidate();
+        List<String> wrong = new ArrayList<>();
+        try {
+            int top = ModItems.fluxCrystals().size() - 1;
+            ItemStack crystal = GearRigs.crystal(top, huge / 4 * 3);
+            helper.assertValueEqual(FluxCrystalItem.capacity(crystal), huge, "the rig: what the best crystal holds");
+            for (ItemStack stack : List.of(crystal, GearRigs.fitted(ModItems.ARC_CUTTER.toStack(), crystal.copy()))) {
+                IEnergyStorage battery = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+                double share = battery == null ? -1 : battery.getEnergyStored() / (double) battery.getMaxEnergyStored();
+                if (Math.abs(share - 0.75) > 0.001) {
+                    wrong.add(stack.getHoverName().getString() + " says it is " + share + " full");
+                }
+            }
+        } finally {
+            ServerConfig.DARMSTADTIUM_FLUX_CRYSTAL_CAPACITY.set(before);
+            ServerConfig.invalidate();
+        }
+        helper.assertTrue(wrong.isEmpty(), "batteries of eight billion with six in them: " + wrong);
+        helper.succeed();
     }
 }

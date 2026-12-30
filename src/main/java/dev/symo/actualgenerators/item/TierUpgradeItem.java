@@ -103,6 +103,9 @@ public class TierUpgradeItem extends Item {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        if (level.getBlockEntity(pos) instanceof MachineBlockEntity machine && !machine.letsIn(player)) {
+            return InteractionResult.CONSUME;
+        }
         // A pad on a network is its players' alone, as its window is.
         ServerPlayer serverPlayer = player instanceof ServerPlayer server ? server : null;
         if (target.pad() != null && (serverPlayer == null || !LinkNetworkManager.admits(serverPlayer, target.pad().networkId()))) {

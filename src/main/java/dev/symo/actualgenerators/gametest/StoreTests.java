@@ -1234,4 +1234,27 @@ public class StoreTests {
         helper.assertFalse(chunk.isUnsaved(), "a Crate that is only looked at is saved again");
         helper.succeed();
     }
+
+    /**
+     * A block and the ingot it comes apart into are one kind, whatever else the tags call the same material: a mod's
+     * block of steel became one kind with another mod's ingot, whose name comes first, and its own ingot stood alone.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aBlockBelongsToWhatItComesApartInto(GameTestHelper helper) {
+        Item first = ModItems.IRON_DUST.get();
+        List<RecipeHolder<?>> recipes = List.of(
+                new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "packs"), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(Items.IRON_BLOCK), NonNullList.withSize(ItemFamily.TO_ONE, Ingredient.of(first, Items.IRON_INGOT)))),
+                new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath(ActualGenerators.MODID, "unpacks"), new ShapelessRecipe("", CraftingBookCategory.MISC,
+                        new ItemStack(Items.IRON_INGOT, ItemFamily.TO_ONE), NonNullList.of(Ingredient.EMPTY, Ingredient.of(Items.IRON_BLOCK)))));
+        RecipeManager pack = new RecipeManager(helper.getLevel().registryAccess());
+        pack.replaceRecipes(recipes);
+        Map<Item, ItemFamily> families = ItemFamily.read(pack, helper.getLevel().registryAccess());
+        helper.assertTrue(BuiltInRegistries.ITEM.getKey(first).compareTo(BuiltInRegistries.ITEM.getKey(Items.IRON_INGOT)) < 0,
+                "the rig: the name of the other one comes first");
+        ItemFamily block = families.get(Items.IRON_BLOCK);
+        List<Item> forms = block == null ? List.of() : block.forms().stream().map(ItemStack::getItem).toList();
+        helper.assertValueEqual(forms, List.of(Items.IRON_INGOT, Items.IRON_BLOCK), "the forms of the block's kind");
+        helper.succeed();
+    }
 }

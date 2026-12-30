@@ -19,12 +19,16 @@ import dev.symo.actualgenerators.menu.MultiblockControllerMenu;
 import dev.symo.actualgenerators.menu.RedstoneHatchMenu;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.registry.ModBlocks;
+import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
+import dev.symo.actualgenerators.storage.KeepsContents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -32,6 +36,8 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -49,7 +55,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -1393,5 +1401,72 @@ public final class AnnihilationFurnaceTests {
             throw new GameTestAssertException("the controller opens no window");
         }
         return window;
+    }
+
+    /** What a smaller box would lay its casing over, or leave open outside, is in the way: a lake of Corium was gone with one press. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void theFloorsFluidIsInTheWayOfASmallerBox(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        BlockPos controller = MultiblockRigs.controllerPos(CORNER, 5);
+        BlockPos kept = controller.offset(0, 0, 1).atY(CORNER.getY() + 1);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    MultiblockRigs.buildBox(helper, CORNER, ModBlocks.ANNIHILATION_FURNACE.get(), 5, HEIGHT, 5, pos -> true);
+                    heatFloor(helper, 5, 5, ModBlocks.CORIUM.get());
+                    player.setPos(helper.absoluteVec(Vec3.atCenterOf(controller)));
+                    player.getInventory().add(new ItemStack(ModItems.EXTREME_TEMPERATURE_CASING.get(), 64));
+                })
+                .thenExecuteAfter(5, () -> {
+                    AnnihilationFurnaceBlockEntity machine = furnace(helper, controller);
+                    helper.assertTrue(machine.isFormed(), "the rig: the box of five stands");
+                    machine.setPreviewSize(Extent.WIDTH, 3);
+                    machine.setPreviewSize(Extent.DEPTH, 3);
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    helper.assertValueEqual(machine.planBlocked(), 8, "sources of Corium in the way of the box of three, of nine on the floor");
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD);
+                    helper.assertTrue(!machine.isBuilding() && machine.isFormed(), "the box of five stays while they are there");
+                    for (int x = 1; x < 4; x++) {
+                        for (int z = 1; z < 4; z++) {
+                            BlockPos pos = CORNER.offset(x, 1, z);
+                            if (!pos.equals(kept)) {
+                                helper.setBlock(pos, Blocks.AIR);
+                            }
+                        }
+                    }
+                    press(helper, player, controller, MultiblockControllerMenu.BUTTON_REBUILD_PLAN);
+                    helper.assertValueEqual(machine.planBlocked(), 0, "and with the lake taken out nothing is: what still runs is no source");
+                })
+                .thenSucceed();
+    }
+
+    /** A block that carries something is worth more than its hardness: it is not burned, whoever made it, and a plain one of the same is. */
+    @GameTest(template = ARENA)
+    public static void aBlockWithSomethingInItDoesNotBurn(GameTestHelper helper) {
+        BlockPos at = CORNER.above();
+        StoreRigs.crate(helper, at, new ItemStack(Items.DIAMOND), 640);
+        ItemStack crate = MultiblockControllerBlockEntity.asItem(helper.getBlockState(at), helper.getBlockEntity(at));
+        helper.assertTrue(KeepsContents.holds(crate), "the rig: the Crate's item holds the diamonds");
+        ItemStack barrel = new ItemStack(Items.BARREL);
+        barrel.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND))));
+        ItemStack copied = new ItemStack(Items.BARREL);
+        CompoundTag kept = new CompoundTag();
+        kept.putString("id", "minecraft:barrel");
+        kept.putString("Tank", "full");
+        copied.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(kept));
+        // Another mod keeps what its block holds in a part of its own, which nobody else can read.
+        ItemStack foreign = new ItemStack(Items.BARREL);
+        foreign.set(ModDataComponents.ENERGY.get(), 5_000_000L);
+        List<String> wrong = new ArrayList<>();
+        Map.of("a full Crate", crate, "a barrel with a diamond", barrel, "one with data of its block", copied, "one with a part of a mod's own", foreign)
+                .forEach((what, stack) -> {
+                    if (AnnihilationFurnaceBlockEntity.energyFor(stack) != 0) {
+                        wrong.add(what);
+                    }
+                    if (AnnihilationFurnaceBlockEntity.energyFor(new ItemStack(stack.getItem())) <= 0) {
+                        wrong.add("not a plain one of " + what);
+                    }
+                });
+        helper.assertTrue(wrong.isEmpty(), "burned with what is in them: " + wrong);
+        helper.succeed();
     }
 }

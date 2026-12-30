@@ -1219,4 +1219,32 @@ public final class PadAreaTests {
                 })
                 .thenSucceed();
     }
+
+    /** A system without an end answers with the largest number there is: what the player carries on top of it does not make that less than nothing. */
+    @GameTest(template = ARENA)
+    public static void aSystemWithoutAnEndPaysForEveryPad(GameTestHelper helper) {
+        row(helper);
+        ServerPlayer player = withACard(helper);
+        StandInSystem system = new StandInSystem(Long.MAX_VALUE).with(ModItems.LOGIC_PAD.toStack(), Long.MAX_VALUE)
+                .with(ModItems.FILTER.toStack(), Long.MAX_VALUE);
+        behindAPad(helper, NEAR, new WayIn(system));
+        UUID network = face(helper, SOURCE_PAD).networkId();
+        manager(helper).join(face(helper, NEAR_PAD), network);
+        manager(helper).claim(network, player);
+        give(player, ModItems.LOGIC_PAD.get(), 2);
+        give(player, ModItems.FILTER.get(), 1);
+        helper.startSequence()
+                .thenIdle(5)
+                .thenExecute(() -> {
+                    overTheRow(helper, player);
+                    helper.assertValueEqual(window(player).state().found().payable(), 5, "pads a system without an end pays for");
+                    press(helper, player, PadAreaMenu.BUTTON_PLACE);
+                })
+                .thenIdle(3)
+                .thenExecute(() -> {
+                    whenOver(helper, player);
+                    helper.assertValueEqual(padsOf(helper).size(), 5, "pads placed");
+                })
+                .thenSucceed();
+    }
 }

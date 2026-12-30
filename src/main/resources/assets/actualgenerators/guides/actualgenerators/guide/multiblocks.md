@@ -277,7 +277,8 @@ whatever their hardness says, with no recipe written anywhere.
 
 Only blocks burn. Ingots, tools and food do not, nor do blocks that cannot be broken, nor
 anything in the block tag `actualgenerators:annihilation_refused`, which holds the shulker boxes
-by default: a full one would take its contents with it. The hatch's own pull leaves those where
+by default, nor a block with anything written on it, such as a full Crate you picked up: it
+would take its contents with it. The hatch's own pull leaves those where
 they are, and one put into the hatch by hand or by a pipe stays there.
 
 ### Heat
@@ -292,7 +293,7 @@ Geothermal Fissure Tap brings up. You never have to open
 the box: a bucket of corium or lava used on the controller goes on to the floor, on a block
 that is empty or that the fluid has only spread to, and an empty bucket used on it takes one
 back; whole buckets only. Corium placed on the floor stays; it does
-not cool.
+not cool. Before you **Resize** to a smaller box, take back what stands where the new walls go.
 
 ### Efficiency
 

@@ -9,6 +9,7 @@ import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.world.BlockShifterBlockEntity;
 import dev.symo.actualgenerators.world.LaidByAMachine;
+import dev.symo.actualgenerators.world.PumpBlockEntity;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -909,6 +910,58 @@ public final class BlockShifterTests {
                     helper.assertTrue(EnergyBalanceTests.at(helper, elsewhere, BlockShifterBlockEntity.class).energyStorage().stored() > 0,
                             "the rig: it has power where it stands now");
                     helper.assertBlockPresent(Blocks.STONE, SPOT);
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * A bucket of powder snow lays a block as an item of one does, and gives the bucket back in a hand. A machine that
+     * lays blocks out of its slots has nowhere to put that bucket: it takes none.
+     */
+    @GameTest(template = ARENA)
+    public static void aBucketThatLaysABlockStaysOutOfTheSlots(GameTestHelper helper) {
+        ItemStack bucket = new ItemStack(Items.POWDER_SNOW_BUCKET);
+        BlockShifterBlockEntity shifter = stand(helper, "place", 1);
+        PumpBlockEntity pump = WorldMachineRigs.stand(helper, MACHINE.above(3), ModBlocks.PUMP.get(), PumpBlockEntity.class);
+        List<String> wrong = new ArrayList<>();
+        if (shifter.inputHandler().insertItem(0, bucket.copy(), true).isEmpty()) {
+            wrong.add("the Block Shifter's slot");
+        }
+        if (pump.fillHandler().insertItem(0, bucket.copy(), true).isEmpty()) {
+            wrong.add("the Pump's");
+        }
+        helper.assertTrue(shifter.inputHandler().insertItem(0, new ItemStack(Items.STONE), true).isEmpty()
+                && pump.fillHandler().insertItem(0, new ItemStack(Items.STONE), true).isEmpty(), "the rig: both take a block's item");
+        helper.assertTrue(wrong.isEmpty(), "a Powder Snow Bucket goes into " + String.join(" and ", wrong) + ", and the bucket is lost");
+        helper.succeed();
+    }
+
+    /** The head of a piston that is out is no block of its own: it goes with its piston, into the slots, or stays with one outside the area. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aPistonThatIsOutIsTakenWholeOrLeft(GameTestHelper helper) {
+        BlockPos inside = MACHINE.offset(2, 0, 0);
+        BlockPos below = MACHINE.offset(2, -1, 1);
+        BlockState base = Blocks.PISTON.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP)
+                .setValue(BlockStateProperties.EXTENDED, true);
+        BlockState head = Blocks.PISTON_HEAD.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP);
+        helper.startSequence()
+                .thenExecute(() -> {
+                    for (BlockPos pos : List.of(inside, below)) {
+                        helper.setBlock(pos.east(), Blocks.REDSTONE_BLOCK);
+                        helper.setBlock(pos, base);
+                        helper.setBlock(pos.above(), head);
+                    }
+                    helper.assertBlockPresent(Blocks.PISTON_HEAD, below.above());
+                    stand(helper, "break", 1, Blocks.PISTON, Blocks.PISTON_HEAD).setArea(new WorkArea(1, 2, 2, 2, 0, 0));
+                })
+                .thenIdle(ONCE * 2)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertNothingLies(helper, MACHINE, 6, "one piston in the area and one with its head in it");
+                    helper.assertBlockPresent(Blocks.AIR, inside);
+                    helper.assertBlockPresent(Blocks.AIR, inside.above());
+                    helper.assertValueEqual(WorldMachineRigs.count(shifter(helper).outputHandler(), Items.PISTON), 1, "the pistons in the slots");
+                    helper.assertBlockPresent(Blocks.PISTON, below);
+                    helper.assertBlockPresent(Blocks.PISTON_HEAD, below.above());
                 })
                 .thenSucceed();
     }

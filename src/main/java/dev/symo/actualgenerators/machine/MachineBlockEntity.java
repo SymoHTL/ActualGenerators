@@ -572,6 +572,15 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         return true;
     }
 
+    /** The same for something used on it without its window: whoever may not is told so. */
+    public final boolean letsIn(Player player) {
+        if (!mayBeSetBy(player)) {
+            player.displayClientMessage(Component.translatable("gui.actualgenerators.link.no_access"), true);
+            return false;
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------------ settings turned by hand
 
     /** A window's word: a player has just turned a setting that says what the machine does to the world. */
@@ -809,6 +818,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
      * Crystal Charger) asks for the wake at its first FE itself.
      */
     protected final boolean pay(long cost) {
+        if (cost > energy.capacity()) {
+            // A step the config makes dearer than the whole buffer: it could never be paid, and the bar was full.
+            energy.setLimits(cost, energy.getMaxReceive(), energy.getMaxExtract());
+        }
         if (!energy.hasEnergy(cost)) {
             energy.wakeOnceItHolds(cost);
             return stop(Halt.NO_POWER);

@@ -1160,7 +1160,25 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         }
         // Worked from its end too: the top course comes down first.
         down.sort(java.util.Comparator.comparingInt(BlockPos::getY));
-        return new Rebuild(old, down, plan(server, player, min, max, new HashSet<>(down)), min, max);
+        Plan up = plan(server, player, min, max, new HashSet<>(down));
+        int poured = pouredWhereNoFloorIs(server, old, min, max).size();
+        return new Rebuild(old, down, new Plan(up.wanted(), up.inTheWay() + poured, up.inside()), min, max);
+    }
+
+    /**
+     * The sources on the old box's floor a box from {@code min} to {@code max} would lay its casing over, or leave to run
+     * out beside it. Each is a bucket somebody poured: in the way, as a block of theirs would be.
+     */
+    public List<BlockPos> pouredWhereNoFloorIs(Level level, Structure old, BlockPos min, BlockPos max) {
+        List<BlockPos> poured = new ArrayList<>();
+        if (floorTakesFluid()) {
+            for (BlockPos pos : old.floor()) {
+                if (level.getFluidState(pos).isSource() && (!within(min, max, 0, pos) || wantedAt(min, max, pos) != null)) {
+                    poured.add(pos.immutable());
+                }
+            }
+        }
+        return poured;
     }
 
     /** What stands, or what is left of the box a resize began taking down; null for neither. */

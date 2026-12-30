@@ -138,7 +138,7 @@ public record PadSnapshot(CompoundTag tag) {
                 kept.add(filterTag.copy());
             } else if (!FilterItem.isConfigured(have)) {
                 FilterContents.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), filterTag.get(KEY_FILTER))
-                        .result()
+                        .resultOrPartial()
                         .ifPresent(contents -> FilterItem.setContents(have, contents));
             }
         }
@@ -310,7 +310,7 @@ public record PadSnapshot(CompoundTag tag) {
         ListTag filters = new ListTag();
         for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
             CompoundTag filterTag = (CompoundTag) entry;
-            FilterContents.CODEC.parse(ops, filterTag.get(KEY_FILTER)).result()
+            FilterContents.CODEC.parse(ops, filterTag.get(KEY_FILTER)).resultOrPartial()
                     .map(contents -> contents.asSentByAClient(registries))
                     .flatMap(contents -> FilterContents.CODEC.encodeStart(ops, contents).result())
                     .ifPresent(contents -> {
@@ -577,7 +577,7 @@ public record PadSnapshot(CompoundTag tag) {
         for (Tag entry : tag.getList(KEY_FILTERS, Tag.TAG_COMPOUND)) {
             CompoundTag filterTag = (CompoundTag) entry;
             FilterContents.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), filterTag.get(KEY_FILTER))
-                    .result()
+                    .resultOrPartial()
                     .filter(contents -> !contents.isBlank())
                     .ifPresent(contents -> filters.put(filterTag.getInt(KEY_SLOT), contents));
         }

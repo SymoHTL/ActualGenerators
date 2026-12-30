@@ -63,6 +63,9 @@ public class UpgradeItem extends Item {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
         }
+        if (!machine.letsIn(player)) {
+            return InteractionResult.CONSUME;
+        }
 
         ItemStack held = context.getItemInHand();
         int installed = machine.upgradeInventory().count(type);

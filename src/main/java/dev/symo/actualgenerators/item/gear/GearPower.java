@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.item.gear;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
+import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.registry.ModDataComponents;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.network.chat.Component;
@@ -196,7 +197,7 @@ public final class GearPower {
 
         @Override
         public int getEnergyStored() {
-            return (int) Math.min(energy(gear), Integer.MAX_VALUE);
+            return MachineEnergyStorage.inAnInt(energy(gear), capacity(gear));
         }
 
         @Override

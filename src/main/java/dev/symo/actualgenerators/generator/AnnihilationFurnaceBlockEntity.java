@@ -94,10 +94,11 @@ public class AnnihilationFurnaceBlockEntity extends MultiblockControllerBlockEnt
      *
      * <p>Hardness times the configured FE per point, clamped between the configured floor and
      * ceiling. Blocks that cannot be broken have no mass to speak of and are refused, as is
-     * anything the refusal tag names.
+     * anything the refusal tag names. So is a block with something of its own on it: a full Crate or somebody's chest
+     * would go with all that is in it, and where another mod keeps that nobody else can tell.
      */
     public static long energyFor(ItemStack stack) {
-        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) {
+        if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem) || !stack.isComponentsPatchEmpty()) {
             return 0;
         }
         Block block = blockItem.getBlock();

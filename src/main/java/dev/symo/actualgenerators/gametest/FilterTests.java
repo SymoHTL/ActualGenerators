@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.FilterTerms;
+import dev.symo.actualgenerators.logistics.LostPicture;
 import dev.symo.actualgenerators.logistics.NamePattern;
 import dev.symo.actualgenerators.logistics.PadAction;
 import dev.symo.actualgenerators.logistics.PadFace;
@@ -116,6 +117,7 @@ public final class FilterTests {
                 Map.entry("item", new ItemStack(Items.DIRT)),
                 Map.entry("fluid", new FluidStack(Fluids.WATER, 1)),
                 Map.entry("chemical", Optional.of(ResourceLocation.withDefaultNamespace("some_gas"))),
+                Map.entry("lost", Optional.of(new LostPicture(false, new CompoundTag()))),
                 Map.entry("kind", FilterContents.Kind.MOD),
                 Map.entry("key", Optional.of(ResourceLocation.withDefaultNamespace("some_key"))),
                 Map.entry("matchComponents", !entry.matchComponents()),

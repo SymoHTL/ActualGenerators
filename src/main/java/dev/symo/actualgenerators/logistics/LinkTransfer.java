@@ -681,14 +681,19 @@ public final class LinkTransfer {
         // Tank by tank: a plain drain offers whatever the block's first tank holds, and a pad
         // filtered to the lava in the second would wait on the water in the first for ever.
         boolean shown = false;
-        for (int tank = 0; tank < source.getTanks() && budget > 0; tank++) {
+        int tanks = source.getTanks();
+        List<FluidStack> offered = tanks > 1 ? new ArrayList<>(2) : List.of();
+        for (int tank = 0; tank < tanks && budget > 0; tank++) {
             FluidStack held = source.getFluidInTank(tank);
             if (held.isEmpty()) {
                 continue;
             }
             shown = true;
-            if (heldEarlier(source, tank, held)) {
+            if (wasOffered(offered, held)) {
                 continue;
+            }
+            if (tank + 1 < tanks) {
+                offered.add(held.copyWithAmount(1));
             }
             int moved = sendFluid(sender, distribution, source,
                     source.drain(held.copyWithAmount(budget), IFluidHandler.FluidAction.SIMULATE),
@@ -705,10 +710,13 @@ public final class LinkTransfer {
         return carried;
     }
 
-    /** Whether an earlier tank of the block holds this same fluid, which a drain by stack has reached already. */
-    private static boolean heldEarlier(IFluidHandler source, int tank, FluidStack held) {
-        for (int earlier = 0; earlier < tank; earlier++) {
-            if (FluidStack.isSameFluidSameComponents(source.getFluidInTank(earlier), held)) {
+    /**
+     * Whether this send has offered the fluid already: a drain by stack reaches every tank of the block with it. Remembered and
+     * not read off the tanks before this one, which may have been emptied since: the entry's Amount went out twice.
+     */
+    private static boolean wasOffered(List<FluidStack> offered, FluidStack held) {
+        for (FluidStack before : offered) {
+            if (FluidStack.isSameFluidSameComponents(before, held)) {
                 return true;
             }
         }
@@ -826,10 +834,16 @@ public final class LinkTransfer {
             return 0;
         }
         long carried = 0;
-        for (int tank = 0; tank < source.tanks() && budget > 0; tank++) {
+        int tanks = source.tanks();
+        List<ResourceLocation> offered = tanks > 1 ? new ArrayList<>(2) : List.of();
+        for (int tank = 0; tank < tanks && budget > 0; tank++) {
             ResourceLocation chemical = source.chemicalIn(tank);
-            if (chemical == null || heldEarlier(source, tank, chemical)) {
+            // As for a fluid (wasOffered): an extract by id has reached every tank with it.
+            if (chemical == null || offered.contains(chemical)) {
                 continue;
+            }
+            if (tank + 1 < tanks) {
+                offered.add(chemical);
             }
             long moved = sendChemical(sender, distribution, source, chemical, receivers, channel, budget,
                     Math.max(calls, 1), ledger);
@@ -840,16 +854,6 @@ public final class LinkTransfer {
             carried += moved;
         }
         return carried;
-    }
-
-    /** Whether an earlier tank of the block holds this same chemical, which an extract by id has reached already. */
-    private static boolean heldEarlier(ChemicalStore source, int tank, ResourceLocation chemical) {
-        for (int earlier = 0; earlier < tank; earlier++) {
-            if (chemical.equals(source.chemicalIn(earlier))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** One chemical of a send, to the receivers in order. */
