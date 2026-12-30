@@ -269,6 +269,10 @@ def checkOtherModsAreAskedLast = tasks.register('checkOtherModsAreAskedLast') {
                 || !(code.substring(asked) =~ door).find()) {
             throw new GradleException('checkOtherModsAreAskedLast: ActualGenerators no longer asks the other mods in askOtherMods() at its common setup; nothing was checked')
         }
+        def unguarded = code.readLines().findAll { it =~ door && !it.contains('Doors.ask("') }.collect { it.trim() }
+        if (!unguarded.isEmpty()) {
+            throw new GradleException("checkOtherModsAreAskedLast: not through Doors.ask, so a version of that mod that lacks something stops the game: ${unguarded.join(', ')}")
+        }
         def early = (code.substring(made, setUp) =~ door).findAll { it[1] != 'modEventBus' }.collect { it[0] }
         if (!early.isEmpty()) {
             throw new GradleException("checkOtherModsAreAskedLast: called in the mod's constructor, where another mod may not stand yet: ${early.join(', ')}")

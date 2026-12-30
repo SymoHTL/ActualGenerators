@@ -517,7 +517,8 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
     /** What a mob throws off by itself as it is struck, and is among no drops: many a mob of another mod does. */
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onThrownOff(EntityJoinLevelEvent event) {
-        if (striking != null && struck != null && event.getEntity() instanceof ItemEntity item && event.getLevel() == striking.level
+        // The client of a game of one's own joins its items on a thread of its own.
+        if (!event.getLevel().isClientSide() && striking != null && struck != null && event.getEntity() instanceof ItemEntity item && event.getLevel() == striking.level
                 && struck.getBoundingBox().inflate(THROWN_OFF).contains(item.position())
                 && !item.getPersistentData().contains(KEY_FELL_FOR) && !item.getPersistentData().getBoolean(NOT_TO_BE_TAKEN)
                 && striking.take(item)) {

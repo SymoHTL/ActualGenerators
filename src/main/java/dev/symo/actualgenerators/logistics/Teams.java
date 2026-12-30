@@ -1,8 +1,11 @@
 package dev.symo.actualgenerators.logistics;
 
+import com.mojang.logging.LogUtils;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Who plays together, asked of whatever mod knows (compat/ftbteams): the one door, so nothing out
@@ -18,6 +21,7 @@ public final class Teams {
         boolean together(UUID one, UUID other);
     }
 
+    private static final Logger LOGGER = LogUtils.getLogger();
     private static volatile @Nullable Book book;
 
     private Teams() {
@@ -41,12 +45,24 @@ public final class Teams {
      */
     public static boolean unknown() {
         Book teams = book;
-        return teams == null || !teams.canTell();
+        return teams == null || !says(teams, Book::canTell);
     }
 
     /** Whether two players are in one team; not when nobody can say. */
     public static boolean together(@Nullable UUID one, @Nullable UUID other) {
         Book teams = book;
-        return one != null && other != null && teams != null && teams.canTell() && teams.together(one, other);
+        return one != null && other != null && teams != null && says(teams, Book::canTell) && says(teams, its -> its.together(one, other));
+    }
+
+    /** A version of that mod that lacks what is asked for here is a game without teams from then on. */
+    private static boolean says(Book teams, Predicate<Book> question) {
+        try {
+            return question.test(teams);
+        } catch (LinkageError moved) {
+            book = null;
+            LOGGER.warn("The teams of a mod in this game can not be asked for ({}): a network set to its owner's team lets only those in whom it names",
+                    teams.getClass().getName(), moved);
+            return false;
+        }
     }
 }

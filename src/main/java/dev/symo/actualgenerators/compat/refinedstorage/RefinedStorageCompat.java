@@ -43,9 +43,10 @@ public final class RefinedStorageCompat implements SystemStores.Source {
     }
 
     public static void init() {
-        SystemStores.ask(new RefinedStorageCompat());
-        WholePush.handsOverWhole(PatternProviderExternalPatternSink.class::isInstance);
+        // Theirs first: a version without it is left out whole, and not after half of ours has been told.
         RefinedStorageApi.INSTANCE.addPatternProviderExternalPatternSinkFactory(PadPatternSink::new);
+        WholePush.handsOverWhole(PatternProviderExternalPatternSink.class::isInstance);
+        SystemStores.ask(new RefinedStorageCompat());
     }
 
     @Override

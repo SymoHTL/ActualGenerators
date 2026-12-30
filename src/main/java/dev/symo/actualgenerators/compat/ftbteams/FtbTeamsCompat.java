@@ -16,11 +16,11 @@ public final class FtbTeamsCompat implements Teams.Book {
     }
 
     public static void init() {
-        Teams.open(new FtbTeamsCompat());
         // Somebody joined, left or was put out of a team, or the team is gone: their pads are looked
         // at again. The networks do it on their next tick, when that mod is done with its own.
         TeamEvent.PLAYER_CHANGED.register(event -> LinkNetworkManager.teamsChanged());
         TeamEvent.DELETED.register(event -> LinkNetworkManager.teamsChanged());
+        Teams.open(new FtbTeamsCompat());
     }
 
     @Override

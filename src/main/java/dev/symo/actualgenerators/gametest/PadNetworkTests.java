@@ -70,6 +70,42 @@ public final class PadNetworkTests {
         }
     }
 
+    /** A version of the team mod that lacks what is asked of it is a game without teams. Mutation: {@code Teams.says} without its catch. */
+    @GameTest(template = PLATFORM, batch = TEAMS)
+    public static void aTeamModThatMovedIsNoTeams(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        for (boolean canTell : new boolean[]{true, false}) {
+            with(new Teams.Book() {
+                @Override
+                public boolean canTell() {
+                    if (!canTell) {
+                        throw new NoSuchMethodError("the stand-in for a team mod that is too old");
+                    }
+                    return true;
+                }
+
+                @Override
+                public boolean together(UUID one, UUID other) {
+                    throw new NoClassDefFoundError("the stand-in for a team mod that is too old");
+                }
+            }, () -> {
+                String what = canTell ? "one that lacks the question itself" : "one that lacks its manager";
+                try {
+                    if (Teams.together(UUID.randomUUID(), UUID.randomUUID())) {
+                        wrong.add(what + " puts two strangers in one team");
+                    }
+                    if (!Teams.unknown() || Teams.exist()) {
+                        wrong.add(what + " is still asked");
+                    }
+                } catch (LinkageError through) {
+                    wrong.add(what + " throws into the network's tick");
+                }
+            });
+        }
+        helper.assertTrue(wrong.isEmpty(), String.join("; ", wrong));
+        helper.succeed();
+    }
+
     /** Runs with another book in the door and puts the old one back, whatever happens. */
     private static void with(@Nullable Teams.Book book, Runnable check) {
         Teams.Book before = Teams.open(book);

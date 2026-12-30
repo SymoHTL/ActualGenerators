@@ -6,12 +6,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.fluids.FluidStack;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,6 +34,9 @@ public final class SystemStores {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** The ways in that broke. */
     private static final Set<Object> MOVED = Collections.newSetFromMap(new WeakHashMap<>());
+    /** The kinds of system that were asked everything once, and the ways in whose mod was too old, by class. */
+    private static final Set<Class<?>> PROVED = new HashSet<>();
+    private static final Set<Class<?>> TOLD = new HashSet<>();
     /** The last list of every system, for all the pads on it. The server's thread alone. */
     private static final Map<Object, Listing> LISTINGS = new WeakHashMap<>();
 
@@ -98,14 +104,32 @@ public final class SystemStores {
             SystemStore system = way.get();
             if (system != null) {
                 system.identity();
+                if (!PROVED.contains(system.getClass()) && system.on()) {
+                    everything(system);
+                    PROVED.add(system.getClass());
+                }
             }
             return system;
         } catch (LinkageError moved) {
             MOVED.add(way);
-            LOGGER.warn("A storage system could not be asked for its storage ({}): its Interfaces are plain blocks to the pads",
-                    way.getClass().getName(), moved);
+            if (TOLD.add(way.getClass())) {
+                LOGGER.warn("A storage system could not be asked for its storage ({}): its Interfaces are plain blocks to the pads",
+                        way.getClass().getName(), moved);
+            }
             return null;
         }
+    }
+
+    /** Every call into that mod a send ends up at, once a kind of system and changing nothing: better here than half way through a send. */
+    private static void everything(SystemStore system) {
+        ItemStack item = new ItemStack(Items.COBBLESTONE);
+        FluidStack fluid = new FluidStack(Fluids.WATER, 1);
+        system.insert(item, 1, true);
+        system.extract(item, 1, true);
+        system.held(item);
+        system.insert(fluid, 1, true);
+        system.held(fluid);
+        system.listed();
     }
 
     /** The list of a system, made anew when it is older than {@link #LISTED_FOR}: one for all the pads that ask. */

@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.compat.ae2;
 
 import appeng.api.AECapabilities;
+import dev.symo.actualgenerators.compat.Doors;
 import dev.symo.actualgenerators.logistics.PadFace;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -22,9 +23,9 @@ public final class Ae2Compat {
     }
 
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
-        event.registerBlockEntity(AECapabilities.CRAFTING_MACHINE, ModBlockEntities.LOGIC_PAD.get(), (padBlock, side) -> {
+        Doors.ask("ae2", () -> event.registerBlockEntity(AECapabilities.CRAFTING_MACHINE, ModBlockEntities.LOGIC_PAD.get(), (padBlock, side) -> {
             PadFace pad = side == null ? null : padBlock.face(side);
             return pad == null ? null : new PadCraftingMachine(pad);
-        });
+        }));
     }
 }

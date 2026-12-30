@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators;
 
+import dev.symo.actualgenerators.compat.Doors;
 import dev.symo.actualgenerators.compat.advancedrocketry.AdvancedRocketryCompat;
 import dev.symo.actualgenerators.compat.ae2.Ae2Compat;
 import dev.symo.actualgenerators.compat.ftbteams.FtbTeamsCompat;
@@ -28,7 +29,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
@@ -65,13 +65,9 @@ public class ActualGenerators {
         modEventBus.addListener(ModBlockEntities::registerCapabilities);
         modEventBus.addListener(ModItems::registerCapabilities);
         // A pattern provider pushes a pattern whole into a pad (compat/ae2); AE2 is never needed.
-        if (ModList.get().isLoaded("ae2")) {
-            Ae2Compat.init(modEventBus);
-        }
+        Doors.ask("ae2", () -> Ae2Compat.init(modEventBus));
         // Its chemicals are a kind the pads carry (compat/mekanism).
-        if (ModList.get().isLoaded("mekanism")) {
-            MekanismCompat.init(modEventBus);
-        }
+        Doors.ask("mekanism", () -> MekanismCompat.init(modEventBus));
         modEventBus.addListener(ActualGenerators::onConfigLoad);
         modEventBus.addListener(ActualGenerators::onConfigReload);
     }
@@ -89,29 +85,15 @@ public class ActualGenerators {
      */
     private static void askOtherMods() {
         // A pad on an Interface of theirs works on their whole storage (compat/refinedstorage).
-        if (ModList.get().isLoaded("refinedstorage")) {
-            RefinedStorageCompat.init();
-        }
+        Doors.ask("refinedstorage", () -> RefinedStorageCompat.init());
         // Who is in whose team, for a network set to its owner's (compat/ftbteams).
-        if (ModList.get().isLoaded("ftbteams")) {
-            FtbTeamsCompat.init();
-        }
+        Doors.ask("ftbteams", () -> FtbTeamsCompat.init());
         // The ports of one multiblock of theirs are one machine to such a pattern (compat/StructurePorts).
-        if (ModList.get().isLoaded("modern_industrialization")) {
-            MiCompat.init();
-        }
-        if (ModList.get().isLoaded("immersiveengineering")) {
-            IeCompat.init();
-        }
-        if (ModList.get().isLoaded("oritech")) {
-            OritechCompat.init();
-        }
-        if (ModList.get().isLoaded("nuclearcraft")) {
-            NuclearCraftCompat.init();
-        }
-        if (ModList.get().isLoaded("adv_rocketry")) {
-            AdvancedRocketryCompat.init();
-        }
+        Doors.ask("modern_industrialization", () -> MiCompat.init());
+        Doors.ask("immersiveengineering", () -> IeCompat.init());
+        Doors.ask("oritech", () -> OritechCompat.init());
+        Doors.ask("nuclearcraft", () -> NuclearCraftCompat.init());
+        Doors.ask("adv_rocketry", () -> AdvancedRocketryCompat.init());
     }
 
     private static void onConfigLoad(final ModConfigEvent.Loading event) {

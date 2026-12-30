@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.compat.Doors;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.generator.EnchantmentCombustorBlockEntity;
 import dev.symo.actualgenerators.generator.HeatPockets;
@@ -11,6 +12,8 @@ import dev.symo.actualgenerators.item.UpgradeItem;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.FilterContents;
 import dev.symo.actualgenerators.logistics.NamePattern;
+import dev.symo.actualgenerators.logistics.PadFace;
+import dev.symo.actualgenerators.logistics.SystemStore;
 import dev.symo.actualgenerators.logistics.SystemStores;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.LiveChunks;
@@ -624,6 +627,92 @@ public final class HardeningTests {
         }
         helper.assertValueEqual(tried[0], 1, "how often it was asked");
         helper.succeed();
+    }
+
+    /**
+     * The same at the start of the game, where an error stops all of it: a mod of a version that lacks something is left out,
+     * and the ones after it are asked. Mutation: {@code Doors.ask} without its catch.
+     */
+    @GameTest(template = PLATFORM)
+    public static void aModThatMovedDoesNotStopTheGame(GameTestHelper helper) {
+        List<String> asked = new ArrayList<>();
+        try {
+            helper.assertTrue(!Doors.ask("minecraft", () -> {
+                asked.add("the one that is too old");
+                throw new NoSuchMethodError("the stand-in for a mod that is too old");
+            }), "one that lacks something says so");
+        } catch (NoSuchMethodError through) {
+            throw new GameTestAssertException("a mod that is too old stops the game at its start");
+        }
+        helper.assertTrue(Doors.ask("minecraft", () -> asked.add("the next")), "one with everything in its place is asked");
+        helper.assertTrue(!Doors.ask("no_such_mod_at_all", () -> asked.add("one that is not there")), "one that is not there says so");
+        helper.assertValueEqual(asked, List.of("the one that is too old", "the next"), "which were asked");
+        helper.succeed();
+    }
+
+    /** A storage system that has its list and lacks a call only a send makes is found out before the send. Mutation: no {@code everything}. */
+    @GameTest(template = PLATFORM)
+    public static void aSystemThatLacksACallIsFoundOutBeforeTheSend(GameTestHelper helper) {
+        BlockPos chest = new BlockPos(2, 2, 2);
+        BlockPos theirs = helper.absolutePos(chest);
+        SystemStore half = new HalfASystem();
+        SystemStores.ask((level, pos, side) -> () -> pos.equals(theirs) ? half : null);
+        LogicPadTests.barrel(helper, chest);
+        LogicPadTests.pad(helper, chest.south(), Direction.NORTH);
+        PadFace pad = LogicPadTests.face(helper, chest.south());
+        try {
+            helper.assertTrue(pad.targetSystem() == null, "a system that lacks a call is no system, and its block is a plain one");
+        } catch (NoSuchMethodError through) {
+            throw new GameTestAssertException("a system that lacks a call throws out of the look for it");
+        }
+        helper.succeed();
+    }
+
+    /** Knows itself and that it is on; everything a send asks of it is gone. */
+    private static final class HalfASystem implements SystemStore {
+        private static <T> T gone() {
+            throw new NoSuchMethodError("the stand-in for a storage system that is too old");
+        }
+
+        @Override
+        public Object identity() {
+            return this;
+        }
+
+        @Override
+        public boolean on() {
+            return true;
+        }
+
+        @Override
+        public long insert(ItemStack item, long count, boolean simulate) {
+            return HalfASystem.<Long>gone();
+        }
+
+        @Override
+        public long extract(ItemStack item, long count, boolean simulate) {
+            return HalfASystem.<Long>gone();
+        }
+
+        @Override
+        public long held(ItemStack item) {
+            return HalfASystem.<Long>gone();
+        }
+
+        @Override
+        public long insert(FluidStack fluid, long amount, boolean simulate) {
+            return HalfASystem.<Long>gone();
+        }
+
+        @Override
+        public long held(FluidStack fluid) {
+            return HalfASystem.<Long>gone();
+        }
+
+        @Override
+        public SystemStores.Listing listed() {
+            return gone();
+        }
     }
 
     /** What a rig holds is there when it goes on: one that waited for the chunk beside its own ran out of ticks on CI. */
