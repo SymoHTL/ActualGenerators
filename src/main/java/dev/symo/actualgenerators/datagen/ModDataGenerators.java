@@ -48,6 +48,7 @@ public final class ModDataGenerators {
         generator.addProvider(event.includeServer(), new ModFluidTagsProvider(output, registries, existingFileHelper));
         generator.addProvider(event.includeServer(), new ModEffectTagsProvider(output, registries, existingFileHelper));
         generator.addProvider(event.includeServer(), new ModRecipeProvider(output, registries));
+        generator.addProvider(event.includeServer(), new CuriosSlotProvider(output));
         generator.addProvider(event.includeServer(), new ModGameTestStructureProvider(output));
         // The ores' veins and the biome modifier each is added by: worldgen is data.
         generator.addProvider(event.includeServer(), new DatapackBuiltinEntriesProvider(

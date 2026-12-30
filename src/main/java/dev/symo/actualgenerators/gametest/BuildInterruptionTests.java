@@ -573,6 +573,28 @@ public final class BuildInterruptionTests {
                 .thenSucceed();
     }
 
+    /** A bucket emptied where a running Build has a wall to lay is a block in the way as any other: the source was laid over and gone. */
+    @GameTest(template = ARENA, timeoutTicks = 200)
+    public static void aSourcePouredUnderABuildIsNotLaidOver(GameTestHelper helper) {
+        ServerPlayer player = builder(helper);
+        BlockPos poured = CORNER.above(AnnihilationFurnaceTests.HEIGHT - 1).east();
+        helper.startSequence()
+                .thenExecute(() -> layOut(helper, Job.BUILD, player))
+                .thenExecuteAfter(5, () -> begin(helper, Job.BUILD, player))
+                .thenExecuteAfter(Job.BUILD.ticksIn, () -> {
+                    helper.assertTrue(helper.getBlockState(poured).isAir(), "the rig: the build is not up there yet");
+                    helper.setBlock(poured, ModBlocks.CORIUM.get());
+                })
+                .thenIdle(20)
+                .thenExecute(() -> {
+                    AnnihilationFurnaceBlockEntity machine = AnnihilationFurnaceTests.furnace(helper, CONTROLLER);
+                    helper.assertTrue(helper.getLevel().getFluidState(helper.absolutePos(poured)).isSource(), "a source of Corium poured under a build is laid over");
+                    helper.assertTrue(!machine.isBuilding() && !machine.isFormed(), "the rig: the build has ended with a hole in it");
+                    helper.assertValueEqual(machine.buildBlocked(), 1, "spots the window says something is in the way of");
+                })
+                .thenSucceed();
+    }
+
     /** While a Resize takes the old walls down one of their blocks is swapped by hand: what stands there now is not the box's, and stays. */
     @GameTest(template = ARENA, timeoutTicks = 200)
     public static void aBlockSwappedUnderAResizeIsNotTakenDownWithTheWalls(GameTestHelper helper) {

@@ -241,6 +241,24 @@ public final class InventoryNewsTests {
         face(helper, pad).upgradeHandler().setStackInSlot(PadFace.SLOT_TIER, PadLabelTierTests.stack(tier, 1));
     }
 
+    /** What has no room in a bag is still in the stack, in creative too, where the game empties a stack it has no room for. */
+    @GameTest(template = "empty")
+    public static void whatHasNoRoomIsStillInTheStack(GameTestHelper helper) {
+        for (GameType mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+            for (int room : new int[] {0, 10}) {
+                ServerPlayer player = testPlayer(helper);
+                player.setGameMode(mode);
+                for (int slot = 0; slot < player.getInventory().items.size(); slot++) {
+                    player.getInventory().setItem(slot, new ItemStack(Items.DIRT, slot == 0 ? 64 - room : 64));
+                }
+                ItemStack dirt = new ItemStack(Items.DIRT, 40);
+                new InventoryNews(player).put(dirt);
+                helper.assertValueEqual(dirt.getCount(), 40 - room, "of 40 dirt put into a bag with room for " + room + " in " + mode.getName() + ", what is left over");
+            }
+        }
+        helper.succeed();
+    }
+
     /** What has no room is not said to be back in the inventory, and one an anvil named is told by that name. */
     @GameTest(template = PLATFORM)
     public static void whatFindsNoRoomIsToldToLieOnTheGround(GameTestHelper helper) {

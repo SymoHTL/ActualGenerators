@@ -1,0 +1,9 @@
+{
+  "icon": "actualgenerators:slot/empty_flux_coupler_slot",
+  "order": 190,
+  "render_toggle": false,
+  "size": 1,
+  "validators": [
+    "curios:tag"
+  ]
+}

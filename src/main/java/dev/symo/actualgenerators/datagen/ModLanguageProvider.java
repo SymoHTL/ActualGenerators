@@ -424,6 +424,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.focus.short", "Damage x%s");
         add("gui.actualgenerators.gear.module.stun.short", "Stun: %s s");
         add("gui.actualgenerators.gear.module.uplink", "Wirelessly charges the tool in your hand from your networks' Energy Injectors, while you are in range of their pads");
+        add("gui.actualgenerators.gear.module.uplink.coupler", "Wirelessly charges the crystal in it from your networks' Energy Injectors, while you are in range of their pads");
         add("gui.actualgenerators.gear.module.uplink.name", "Uplink");
         add("gui.actualgenerators.gear.module.uplink.short", "Wireless");
         add("gui.actualgenerators.gear.uplink.charging", "Charging");
@@ -434,6 +435,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.uplink.out_of_range.help", "Move closer to the pads of a network you own or are a member of. The network needs an Energy Injector.");
         add("gui.actualgenerators.gear.uplink.low", "Injector low on FE");
         add("gui.actualgenerators.gear.uplink.low.help", "Supply your network's Energy Injector with more power. It keeps %s%% for its pads.");
+        add("gui.actualgenerators.gear.uplink.no_crystal", "No crystal");
+        add("gui.actualgenerators.gear.uplink.no_crystal.help", "Put a Flux Crystal into the left slot. The Uplink charges it, even an empty one.");
         add("gui.actualgenerators.gear.module.more", "+%s%% FE");
         add("gui.actualgenerators.gear.module.each", "%s%% each");
         add("gui.actualgenerators.gear.module.free", "Free");
@@ -459,6 +462,8 @@ public class ModLanguageProvider extends LanguageProvider {
         add("message.actualgenerators.gear.module.next_slot", "%1$s: no free slot. The next one requires a %2$s");
         add("item.actualgenerators.flux_coupler.off", "Coupler off");
         add("item.actualgenerators.flux_coupler.hint", "Charges everything else you carry from the crystals in it. Use to open");
+        add("item.actualgenerators.flux_coupler.worn", "Also works in its Curios slot. Right-click it there to open");
+        add("curios.identifier.flux_coupler", "Flux Coupler");
         add("gui.actualgenerators.coupler.toggle", "Click: toggle");
         add("gui.actualgenerators.coupler.crystals", "Charge left in the crystals it is holding");
 
@@ -1669,6 +1674,7 @@ public class ModLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.picker.answer.players_full", "Too many players");
         add("jade.actualgenerators.link.pad", "%s pad: %s");
         add("jade.actualgenerators.link.pad.unlinked", "%s pad: no network");
+        add("jade.actualgenerators.link.pad.foreign", "%s pad: not your network");
         add("jade.actualgenerators.link.channel", "  %s: %s %s");
         add("jade.actualgenerators.link.signal", "  Redstone out: %s");
         add("jade.actualgenerators.link.paused", "  Paused: moves nothing");

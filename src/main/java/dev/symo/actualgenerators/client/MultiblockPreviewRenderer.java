@@ -477,6 +477,10 @@ public final class MultiblockPreviewRenderer {
         private BlockState[] ownSeen = new BlockState[0];
         private boolean[] ownDown = new boolean[0];
         private @Nullable Object standingKey;
+        /** The boxes that share a wall with the standing one, as of the last look. */
+        private List<MultiblockControllerBlockEntity> beside = List.of();
+        /** The controllers of the boxes that stand where the picture is. */
+        private List<MultiblockControllerBlockEntity> around = List.of();
         private Near nearShell = new Near(List.of());
         private boolean started;
         private @Nullable MultiblockControllerBlockEntity.Structure startedWith;
@@ -508,10 +512,10 @@ public final class MultiblockPreviewRenderer {
             return startedWith == null || seenUnformed || !box.spansTheSameAs(startedWith);
         }
 
-        /** Whether a block is the standing structure's own: shown amber as coming down, never red as in the way. */
-        private static boolean standingOwn(MultiblockControllerBlockEntity controller, BlockPos pos, BlockState there) {
+        /** Whether a block is the standing structure's own and no other box's: shown amber as coming down, never red as in the way. */
+        private boolean standingOwn(MultiblockControllerBlockEntity controller, BlockPos pos, BlockState there) {
             MultiblockControllerBlockEntity.Structure standing = controller.structure();
-            return standing != null && standing.contains(pos) && controller.partOf(standing, pos, there);
+            return standing != null && standing.contains(pos) && controller.aloneIn(standing, beside, pos, there);
         }
 
         private void refresh(Level level, MultiblockControllerBlockEntity controller,
@@ -571,7 +575,7 @@ public final class MultiblockPreviewRenderer {
         /**
          * What the world has at those positions now, and a bake if what is missing or marked has
          * changed. A verdict holds while the block at a spot is the same state and is thrown away
-         * when the box under the picture forms or comes apart, since what is "its own" changes
+         * when the box under the picture or one beside it forms or comes apart, since what is "its own" changes
          * with that.
          */
         private void read(Level level, MultiblockControllerBlockEntity controller) {
@@ -579,7 +583,12 @@ public final class MultiblockPreviewRenderer {
             floor.clear();
             down.clear();
             MultiblockControllerBlockEntity.Structure standing = controller.structure();
-            Object key = standing == null ? null : standing.min().asLong() * 31 + standing.max().asLong();
+            beside = standing == null ? List.of() : controller.standingIn(level, standing);
+            around = controller.standingIn(level, new MultiblockControllerBlockEntity.Structure(min, max, List.of(), List.of()));
+            List<MultiblockControllerBlockEntity.Structure> key = new ArrayList<>();
+            key.add(standing);
+            beside.forEach(other -> key.add(other.structure()));
+            around.forEach(other -> key.add(other.structure()));
             if (!java.util.Objects.equals(key, standingKey)) {
                 standingKey = key;
                 java.util.Arrays.fill(seen, null);
@@ -632,7 +641,7 @@ public final class MultiblockPreviewRenderer {
                     BlockState there = level.getBlockState(pos);
                     if (there != ownSeen[i]) {
                         ownSeen[i] = there;
-                        ownDown[i] = controller.partOf(standing, pos, there)
+                        ownDown[i] = controller.aloneIn(standing, beside, pos, there)
                                 && !controller.keepsInRebuild(min, max, pos, there);
                     }
                     if (ownDown[i]) {
@@ -661,10 +670,7 @@ public final class MultiblockPreviewRenderer {
                 }
                 return isFloor && there.isAir() && controller.floorTakesFluid() ? FLOOR : RIGHT;
             }
-            boolean right = spot.need() == Requirement.SHELL
-                    ? controller.isShell(there)
-                    : controller.specialAccepts(min, max, pos, there);
-            if (right) {
+            if (controller.isRight(min, max, pos, there, around)) {
                 return RIGHT;
             }
             if (there.isAir()) {

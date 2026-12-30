@@ -369,8 +369,9 @@ tick.
   time, and each spent one lands in its output slot as an empty. The pace is the
   crystal's own transfer rate rather than a number the coupler owns, so a better
   crystal is a faster one wherever you use it. Takes energy upgrades, which are the
-  only thing there is to buy in a machine that transfers rather than converts. Switched on and off in the same window, so your crystals don't bleed
-  into a jetpack you're not wearing.
+  only thing there is to buy in a machine that transfers rather than converts, and an Uplink Module, which charges the crystal in hand out of
+  your networks' Energy Injectors while you are near their pads. Switched on and off in the same window, so your crystals don't bleed
+  into a jetpack you're not wearing. With Curios installed it has a slot of its own there.
 
 ### Logistics
 

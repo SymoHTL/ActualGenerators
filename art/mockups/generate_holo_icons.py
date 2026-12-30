@@ -349,6 +349,25 @@ COUPLER = """
 .31cccccccccc11.
 ..111111111111..
 ................"""
+# The same, for its slot in Curios while that is empty: that mod's empty slots are one grey outline each.
+EMPTY_SLOT = """
+................
+..00........00..
+.0..0......0..0.
+.0..0..00..0..0.
+.0..0.0..0.0..0.
+.0..0......0..0.
+.0..0......0..0.
+.0..0......0..0.
+.0...000000...0.
+.0............0.
+.0..00000000..0.
+.0..0......0..0.
+.0..00000000..0.
+.0............0.
+..000000000000..
+................"""
+EMPTY_GREY = (85, 85, 85, 255)
 HELD = """
 ..dc..
 .cdeb.
@@ -712,6 +731,15 @@ def coupler(crystal=None):
     return image
 
 
+def empty_slot():
+    image = Image.new("RGBA", (holo.SIZE, holo.SIZE), holo.CLEAR)
+    for y, row in enumerate(rows(EMPTY_SLOT)):
+        for x, letter in enumerate(row):
+            if letter == "0":
+                image.putpixel((x, y), EMPTY_GREY)
+    return image
+
+
 def drawn():
     """Every texture by its path under textures/."""
     out = {}
@@ -725,6 +753,7 @@ def drawn():
         for crystal in CRYSTALS:
             out[f"item/{name}/{crystal}_flux_crystal"] = tool(name, crystal)
     out["item/flux_coupler"] = coupler()
+    out["slot/empty_flux_coupler_slot"] = empty_slot()
     for crystal in CRYSTALS:
         out[f"item/flux_coupler/holding_{crystal}_flux_crystal"] = coupler(crystal)
         out[f"item/{crystal}_flux_crystal"] = holo.painted(rows(CRYSTAL), holo.table("ceramic", crystal))

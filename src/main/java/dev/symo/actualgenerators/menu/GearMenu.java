@@ -1,7 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
 import dev.symo.actualgenerators.Numbers;
-import dev.symo.actualgenerators.item.CarriedClock;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.gear.ArcCutterItem;
@@ -22,7 +21,6 @@ import dev.symo.actualgenerators.item.gear.Tuning;
 import dev.symo.actualgenerators.item.gear.TuningDrillItem;
 import dev.symo.actualgenerators.item.gear.Undying;
 import dev.symo.actualgenerators.item.gear.Uplink;
-import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.Costly;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -110,9 +108,7 @@ public class GearMenu extends HeldItemMenu implements Turns {
 
     /** Which one the window was opened on, whatever lies in its slot by now. */
     private final Item tool;
-    /** What the tool's Uplink did last, an {@link Uplink.State} by its place, and until when that stands. */
-    private final DataSlot uplink = addDataSlot(DataSlot.standalone());
-    private long uplinkStands;
+    private final UplinkStatus uplink = new UplinkStatus(this::addDataSlot, playerInventory.player);
     /** For how many more seconds the Undying Module rests for the player whose window this is. */
     private final DataSlot undyingRests = addDataSlot(DataSlot.standalone());
 
@@ -195,7 +191,7 @@ public class GearMenu extends HeldItemMenu implements Turns {
         int further = height(tool) - MachineLayout.HEIGHT;
         addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y + further, HOTBAR_Y + further);
         if (playerInventory.player instanceof ServerPlayer player) {
-            uplink.set(Uplink.look(player, gear()).ordinal());
+            uplink.looks(gear());
             undyingRests.set(Undying.restSeconds(player));
         }
     }
@@ -203,6 +199,7 @@ public class GearMenu extends HeldItemMenu implements Turns {
     @Override
     public void broadcastChanges() {
         undyingRests.set(Undying.restSeconds(playerInventory.player));
+        uplink.looks(gear());
         super.broadcastChanges();
     }
 
@@ -517,44 +514,18 @@ public class GearMenu extends HeldItemMenu implements Turns {
 
     // ---- the Uplink, where a machine's window says how the machine is
 
-    /** A pass of the tool's Uplink came to this. It stands for a second, as the reason a machine stands still for does. */
+    /** A pass of the tool's Uplink came to this. */
     public void uplinkDid(Uplink.State state) {
-        long now = CarriedClock.now(playerInventory.player);
-        if (state.ordinal() != uplink.get() && now >= uplinkStands) {
-            uplink.set(state.ordinal());
-            uplinkStands = now + MachineBlockEntity.HALT_HOLD_TICKS;
-        }
+        uplink.did(state);
     }
 
     public Uplink.State uplink() {
-        return GearModules.isOn(gear(), GearModule.UPLINK) ? Uplink.State.byOrdinal(uplink.get()) : Uplink.State.NOTHING;
+        return GearModules.isOn(gear(), GearModule.UPLINK) ? uplink.last() : Uplink.State.NOTHING;
     }
 
     /** Whether the tool charges, or why it does not; null without an Uplink at work in it. */
     public @Nullable MachineMenu.TextLine statusLine() {
-        return statusLine(uplink());
-    }
-
-    public static @Nullable MachineMenu.TextLine statusLine(Uplink.State state) {
-        if (state == Uplink.State.NOTHING) {
-            return null;
-        }
-        int colour = switch (state) {
-            case LOW -> MachineMenu.HALT_COLOUR;
-            case OUT_OF_RANGE -> MachineMenu.WAITS_COLOUR;
-            default -> MachineMenu.WORKS_COLOUR;
-        };
-        return new MachineMenu.TextLine(MachineLayout.STATUS, uplinkSays(state, "").copy().withStyle(style -> style.withColor(colour)), true);
-    }
-
-    /** The same under the pointer, and what to do about it. */
-    public static List<Component> statusTip(Uplink.State state) {
-        return state == Uplink.State.NOTHING ? List.of() : List.of(uplinkSays(state, ""), uplinkSays(state, ".help"));
-    }
-
-    private static Component uplinkSays(Uplink.State state, String more) {
-        String key = "uplink." + state.name().toLowerCase(Locale.ROOT) + more;
-        return state == Uplink.State.LOW && !more.isEmpty() ? tr(key, Numbers.sent(GearStats.uplinkLeaves())) : tr(key);
+        return UplinkStatus.line(uplink());
     }
 
     // ---- what it says

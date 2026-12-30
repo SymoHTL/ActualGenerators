@@ -5,6 +5,8 @@ import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.FluxCrystalItem;
 import dev.symo.actualgenerators.item.UpgradeItem;
+import dev.symo.actualgenerators.item.gear.GearModuleItem;
+import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.registry.ModMenus;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -19,8 +21,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The flux coupler's window: crystals in, the one being drawn from, empties out, and the energy
- * upgrade that decides how fast it hands charge over.
+ * The flux coupler's window: crystals in, the one being drawn from, empties out, the energy
+ * upgrade that decides how fast it hands charge over, and the Uplink Module that charges the crystal
+ * in hand, which says how it is where a tool's does.
  *
  * <p>The coupler is an item rather than a block, so there is no block entity to hold any of this.
  * The slots live in a component on the stack itself and the menu addresses that stack by its
@@ -48,6 +51,11 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
     public static final int UPGRADE_SLOT_X = MachineMenu.UPGRADE_SLOT_X;
     public static final int UPGRADE_SLOT_Y = MachineMenu.UPGRADE_SLOT_Y;
 
+    public static final int UPLINK_SLOT_X = UPGRADE_SLOT_X + 18;
+    public static final int UPLINK_SLOT_Y = UPGRADE_SLOT_Y;
+
+    private final UplinkStatus uplink = new UplinkStatus(this::addDataSlot, playerInventory.player);
+
     /** Crystals move left to right, so an arrow sits in each gap. */
     public static final MachineLayout.Box DRAIN_ARROW =
             new MachineLayout.Box("drain arrow", INPUT_SLOT_X + 20, INPUT_SLOT_Y + 1, 30, 14);
@@ -72,7 +80,7 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
      */
     public static List<MachineLayout.Box> chrome() {
         return List.of(WindowText.TITLE, WindowText.INVENTORY, MachineLayout.ENERGY_FILL.grow(1), TOGGLE_BUTTON, DRAIN_ARROW,
-                RETIRE_ARROW, RATE_READOUT);
+                RETIRE_ARROW, RATE_READOUT, MachineLayout.STATUS);
     }
 
     private static final int PLAYER_INVENTORY_X = 8;
@@ -91,8 +99,30 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
         addSlot(new WorkingSlot(contents, FluxCouplerItem.SLOT_WORKING, WORKING_SLOT_X, WORKING_SLOT_Y));
         addSlot(new ResultSlot(contents, FluxCouplerItem.SLOT_OUTPUT, OUTPUT_SLOT_X, OUTPUT_SLOT_Y));
         addSlot(new UpgradeSlot(contents, FluxCouplerItem.SLOT_UPGRADE, UPGRADE_SLOT_X, UPGRADE_SLOT_Y));
+        addSlot(new UplinkSlot(contents, FluxCouplerItem.SLOT_UPLINK, UPLINK_SLOT_X, UPLINK_SLOT_Y));
 
         addPlayerSlots(PLAYER_INVENTORY_X, PLAYER_INVENTORY_Y, HOTBAR_Y);
+        uplink.looks(coupler());
+    }
+
+    @Override
+    public void broadcastChanges() {
+        uplink.looks(coupler());
+        super.broadcastChanges();
+    }
+
+    /** A pass of the coupler's Uplink came to this. */
+    public void uplinkDid(Uplink.State state) {
+        uplink.did(state);
+    }
+
+    public Uplink.State uplink() {
+        return isActive() && FluxCouplerItem.hasUplink(coupler()) ? uplink.last() : Uplink.State.NOTHING;
+    }
+
+    /** Whether its Uplink charges, or why it does not; null without one at work. */
+    public @Nullable MachineMenu.TextLine statusLine() {
+        return UplinkStatus.line(uplink());
     }
 
     /** The coupler this menu is editing, read back from the inventory each time it is needed. */
@@ -122,7 +152,7 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
 
     /** Everything the window writes, for the test that measures it. */
     public static List<MachineLayout.Box> textBoxes() {
-        return List.of(WindowText.TITLE, WindowText.INVENTORY, RATE_READOUT);
+        return List.of(WindowText.TITLE, WindowText.INVENTORY, RATE_READOUT, MachineLayout.STATUS);
     }
 
     public long chargeHeld() {
@@ -189,7 +219,8 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
     /**
      * The crystal the coupler currently has in hand. It is a readout, not a slot to trade through:
      * taking a part-drained crystal out mid-pass, or dropping a fresh one in, is the coupler's job
-     * to arrange, and it does it from the input slot.
+     * to arrange, and it does it from the input slot. One with an Uplink keeps its crystal for good,
+     * so there it can be taken, and so can one with nothing in it.
      */
     private static class WorkingSlot extends Slot {
         WorkingSlot(SimpleContainer container, int index, int x, int y) {
@@ -203,7 +234,24 @@ public class FluxCouplerMenu extends HeldItemMenu implements Turns {
 
         @Override
         public boolean mayPickup(Player player) {
-            return false;
+            return FluxCrystalItem.energyOf(getItem()) <= 0 || !container.getItem(FluxCouplerItem.SLOT_UPLINK).isEmpty();
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+    }
+
+    /** One Uplink Module. */
+    private static class UplinkSlot extends Slot {
+        UplinkSlot(SimpleContainer container, int index, int x, int y) {
+            super(container, index, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return stack.getItem() instanceof GearModuleItem item && FluxCouplerItem.takes(item.module());
         }
 
         @Override

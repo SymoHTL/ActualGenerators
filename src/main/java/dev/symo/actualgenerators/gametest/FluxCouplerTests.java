@@ -235,9 +235,9 @@ public final class FluxCouplerTests {
         inventory.setItem(1, FluxCrystalItem.withEnergy(ModItems.LEAD_FLUX_CRYSTAL.toStack(), count, ModItems.LEAD_FLUX_CRYSTAL.get().capacity()));
 
         FluxCouplerMenu menu = new FluxCouplerMenu(1, inventory, 0);
-        // Menu slots: four for the coupler, 27 for the inventory, then the hotbar -- so the second
+        // Menu slots: the coupler's own, 27 for the inventory, then the hotbar -- so the second
         // hotbar slot, which is where the crystals are, is the one after the first.
-        menu.quickMoveStack(player, 4 + 27 + 1);
+        menu.quickMoveStack(player, FluxCouplerItem.SLOT_COUNT + 27 + 1);
 
         helper.assertValueEqual(crystalsIn(inventory, menu), count, "no crystal may go missing in transit");
         helper.assertValueEqual(
@@ -258,7 +258,7 @@ public final class FluxCouplerTests {
         inventory.setItem(1, ModItems.LEAD_FLUX_CRYSTAL.toStack(5));
 
         FluxCouplerMenu menu = new FluxCouplerMenu(1, inventory, 0);
-        menu.quickMoveStack(player, 4 + 27 + 1);
+        menu.quickMoveStack(player, FluxCouplerItem.SLOT_COUNT + 27 + 1);
 
         helper.assertValueEqual(crystalsIn(inventory, menu), 7, "no crystal may go missing in transit");
         helper.assertValueEqual(FluxCouplerItem.slots(inventory.getItem(0)).getStackInSlot(FluxCouplerItem.SLOT_OUTPUT).getCount(), 2,

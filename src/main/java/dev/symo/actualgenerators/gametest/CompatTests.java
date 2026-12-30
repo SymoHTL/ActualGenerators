@@ -173,6 +173,7 @@ public final class CompatTests {
     public static void register(RegisterGameTestsEvent event) {
         if (Boolean.getBoolean(SWITCH)) {
             event.register(CompatTests.class);
+            event.register(CuriosSlotTests.class);
             event.register(FtbChunksClaimTests.class);
             event.register(BuildersToolTests.class);
             event.register(ModernIndustrializationTests.class);

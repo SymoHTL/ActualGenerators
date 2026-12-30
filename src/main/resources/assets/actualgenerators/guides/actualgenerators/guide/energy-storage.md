@@ -91,6 +91,14 @@ Crystal charges your gear 256 times as fast as a Lead one. Empties of two kinds 
 output slot: take the old empties out before you load another kind, or the coupler stops with the
 spent crystal still in its working slot.
 
+An [Uplink Module](tools-and-suit.md) in the slot beside the energy upgrades charges the crystal in the working slot out of
+your networks' [Energy Injectors](injector-and-tool.md) while you are in range of their pads, just as it charges a tool, but from anywhere in your
+inventory. An empty crystal is enough then: put one into the input slot, and it stays in the working slot instead of being handed out.
+You can take it out there, too.
+
+With Curios installed the coupler has a slot of its own there and works in it. Right-click it in that slot to open its window. It also
+charges what you wear in the other Curios slots.
+
 A Flux Crystal is also what runs the mod's own [tools and the Arc Suit](tools-and-suit.md), and the coupler
 charges the one inside them.
 

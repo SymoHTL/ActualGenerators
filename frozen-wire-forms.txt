@@ -13,7 +13,7 @@ enum item.gear.GearModule$Host HELMET, CHESTPLATE, LEGGINGS, BOOTS, DRILL, CUTTE
 enum item.gear.Replanting$Tree FALLING, FELLED, STOPPED
 enum item.gear.SuitLook BULWARK, VECTOR, STORMCALLER
 enum item.gear.TuningDrillItem$Mode SINGLE, FACE, VEIN
-enum item.gear.Uplink$State NOTHING, CHARGING, FULL, OUT_OF_RANGE, LOW
+enum item.gear.Uplink$State NOTHING, CHARGING, FULL, OUT_OF_RANGE, LOW, NO_CRYSTAL
 enum logistics.Distribution NEAREST_FIRST, ROUND_ROBIN, RANDOM, EVEN_SPLIT
 enum logistics.FilterContents$Kind EXACT, TAG, MOD, DAMAGED, ENCHANTED, NAME
 enum logistics.FilterTerms$Enchanted ANY, YES, NO

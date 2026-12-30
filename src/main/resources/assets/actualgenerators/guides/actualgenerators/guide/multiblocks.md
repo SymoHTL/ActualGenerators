@@ -331,7 +331,8 @@ the FE bar on an energy hatch.
 A plate, not a box: a square of **Geothermal Casing** on the ground, five to fifteen on a side
 and always odd, with a 3×3 cap of Machine Casing centered on top of it and the tap in the middle
 of one of the cap's sides, facing out. Hatches go in the cap. The rating grows with the square
-of the plate and the plate is what has to lie deep, so dig to bedrock and lay it there. See
+of the plate and the plate is what has to lie deep, so dig to bedrock and lay it there. A plate
+works for one tap; two taps can lie edge to edge. See
 [Generators](generators.md) for what it makes and the heat it draws on.
 
 <RecipeFor id="actualgenerators:geothermal_casing" />

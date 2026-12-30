@@ -1,5 +1,6 @@
 package dev.symo.actualgenerators.menu;
 
+import dev.symo.actualgenerators.item.WornCurios;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -17,8 +18,11 @@ import java.util.function.Predicate;
  * window: every way in reads them from the item first ({@link ItemContents#refreshFromItem}).
  */
 public abstract class HeldItemMenu extends AbstractContainerMenu {
+    /** From here down a place in the slots of Curios ({@link WornCurios}), where the numbers of the inventory's slots end. */
+    private static final int WORN = PlayerSlots.NONE_LOCKED - 1;
+
     protected final Inventory playerInventory;
-    /** Where the item sits in the player's inventory; the stack itself is fetched on demand. */
+    /** Where the item sits in the player's inventory, or {@link #worn}; the stack itself is fetched on demand. */
     protected final int hostSlot;
     protected final ItemContents contents;
     /** What the window was opened on; anything else in that slot closes it. */
@@ -33,6 +37,11 @@ public abstract class HeldItemMenu extends AbstractContainerMenu {
         this.contents = new ItemContents(this::host, slots);
     }
 
+    /** The host slot of what is worn in this place of {@link WornCurios}. */
+    public static int worn(int place) {
+        return WORN - place;
+    }
+
     /** After the item's own slots: whatever is there by now is the item's. */
     protected final void addPlayerSlots(int x, int y, int hotbarY) {
         ownSlots = slots.size();
@@ -41,7 +50,7 @@ public abstract class HeldItemMenu extends AbstractContainerMenu {
 
     /** The item this window is open on, read back from the inventory each time it is needed; empty once it is gone. */
     protected final ItemStack host() {
-        ItemStack stack = playerInventory.getItem(hostSlot);
+        ItemStack stack = hostSlot <= WORN ? WornCurios.at(playerInventory.player, WORN - hostSlot) : playerInventory.getItem(hostSlot);
         return isHost.test(stack) ? stack : ItemStack.EMPTY;
     }
 

@@ -14,6 +14,7 @@ import dev.symo.actualgenerators.registry.ModBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -273,7 +274,42 @@ public class EnchantmentCombustorBlockEntity extends InOutMachineBlockEntity imp
     @Override
     protected void takeContents(Consumer<ItemStack> to) {
         super.takeContents(to);
-        take(processing, to);
+        take(unburnt(processing, progress), to);
+        processing = ItemStack.EMPTY;
+    }
+
+    /**
+     * What a break gives back of the item in work: with the levels nothing was paid for yet and without the others, so that no
+     * enchantment pays twice. It came back whole once, and one book ran a base for a player who kept breaking the machine.
+     */
+    private static ItemStack unburnt(ItemStack stack, int progress) {
+        int levels = totalEnchantmentLevels(stack);
+        int burnt = levels - (int) ((long) levels * Math.max(0, WHOLE_OPERATION - progress) / WHOLE_OPERATION);
+        if (burnt <= 0) {
+            return stack;
+        }
+        if (burnt >= levels) {
+            return stripped(stack);
+        }
+        ItemStack back = stack.copy();
+        burnOff(back, DataComponents.STORED_ENCHANTMENTS, burnOff(back, DataComponents.ENCHANTMENTS, burnt));
+        return back;
+    }
+
+    /** Takes so many levels off one of the two lists, and says how many there are still to take. */
+    private static int burnOff(ItemStack stack, DataComponentType<ItemEnchantments> list, int levels) {
+        ItemEnchantments on = stack.getOrDefault(list, ItemEnchantments.EMPTY);
+        if (on.isEmpty() || levels <= 0) {
+            return levels;
+        }
+        ItemEnchantments.Mutable left = new ItemEnchantments.Mutable(on);
+        for (Holder<Enchantment> enchantment : on.keySet()) {
+            int off = Math.min(levels, on.getLevel(enchantment));
+            left.set(enchantment, on.getLevel(enchantment) - off);
+            levels -= off;
+        }
+        stack.set(list, left.toImmutable());
+        return levels;
     }
 
     // ------------------------------------------------------------------ menu

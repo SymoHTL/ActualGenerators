@@ -1,5 +1,6 @@
-// 1.21.1	2026-12-30T17:40:18.7935386	Tags for minecraft:item mod id actualgenerators
+// 1.21.1	2026-12-30T18:31:31.664771	Tags for minecraft:item mod id actualgenerators
 0db42dad97fb93c4b7cb2aec7a24b15e385f5ac1 data/actualgenerators/tags/item/blast_fuel.json
+1a2b6133bd06e5f8ce85291eae0e942c96db4871 data/curios/tags/item/flux_coupler.json
 06d7b566752609e868b3bd8b97d05a2c357aeea0 data/c/tags/item/dusts.json
 f3f28c6a58f1d7ad2f3c8a647f95a113ebdd48cb data/c/tags/item/dusts/aluminum.json
 f8f899dc70b574029b7616196f4d7bbd312d44b1 data/c/tags/item/dusts/calcite.json

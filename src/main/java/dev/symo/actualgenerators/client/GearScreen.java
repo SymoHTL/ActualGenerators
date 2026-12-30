@@ -17,6 +17,7 @@ import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.PadWindowText;
+import dev.symo.actualgenerators.menu.UplinkStatus;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -235,7 +236,7 @@ public class GearScreen extends WindowScreen<GearMenu> {
             return Chrome.cycleTooltip(GearMenu.look(stack), List.of(SuitLook.values()), SuitLook.of(stack), SuitLook::label);
         }
         if (hasPanel() && over(mouseX, mouseY, MachineLayout.STATUS)) {
-            return grey(GearMenu.statusTip(menu.uplink()));
+            return grey(UplinkStatus.tip(menu.uplink()));
         }
         for (PadWindowText.Line line : menu.lines()) {
             if (over(mouseX, mouseY, line.box())) {

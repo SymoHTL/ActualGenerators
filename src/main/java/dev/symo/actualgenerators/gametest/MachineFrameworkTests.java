@@ -813,6 +813,7 @@ public final class MachineFrameworkTests {
             Map.entry("block.actualgenerators.logic_pad.face", "a face's name"),
             Map.entry("gui.actualgenerators.picker.title.pad", "a face's name"),
             Map.entry("jade.actualgenerators.link.pad", "a face's name"),
+            Map.entry("jade.actualgenerators.link.pad.foreign", "a face's name"),
             Map.entry("jade.actualgenerators.link.more", "how many more lines"),
             Map.entry("jade.actualgenerators.link.pad.unlinked", "a face's name"),
             Map.entry("gui.actualgenerators.ebf.preview.label", "a stop and two sizes"),

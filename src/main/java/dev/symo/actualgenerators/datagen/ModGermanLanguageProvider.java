@@ -1289,6 +1289,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("item.actualgenerators.filter.took_nothing", "Nichts zum Hinzufügen");
         add("item.actualgenerators.flux_coupler", "Fluxkoppler");
         add("item.actualgenerators.flux_coupler.hint", "Lädt alles andere im Inventar aus den Kristallen darin. Benutzen zum Öffnen");
+        add("item.actualgenerators.flux_coupler.worn", "Funktioniert auch in seinem Curios-Slot. Dort öffnet ihn ein Rechtsklick");
+        add("curios.identifier.flux_coupler", "Fluxkoppler");
         add("item.actualgenerators.flux_coupler.off", "Koppler aus");
         add("item.actualgenerators.flux_coupler.on", "Koppler an");
         add("item.actualgenerators.tuning_drill", "Stimmbohrer");
@@ -1493,6 +1495,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.module.focus.short", "Schaden x%s");
         add("gui.actualgenerators.gear.module.stun.short", "Betäubt %s s");
         add("gui.actualgenerators.gear.module.uplink", "Lädt das Werkzeug in deiner Hand kabellos aus den Energieinjektoren deiner Netzwerke, solange du in Reichweite ihrer Pads bist");
+        add("gui.actualgenerators.gear.module.uplink.coupler", "Lädt den Kristall darin kabellos aus den Energieinjektoren deiner Netzwerke, solange du in Reichweite ihrer Pads bist");
         add("gui.actualgenerators.gear.module.uplink.name", "Uplink");
         add("gui.actualgenerators.gear.module.uplink.short", "Kabellos");
         add("gui.actualgenerators.gear.uplink.charging", "Lädt");
@@ -1503,6 +1506,8 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.uplink.out_of_range.help", "Geh näher an die Pads eines Netzwerks, in dem du Mitglied bist. Es braucht einen Energieinjektor.");
         add("gui.actualgenerators.gear.uplink.low", "Injektor fast leer");
         add("gui.actualgenerators.gear.uplink.low.help", "Versorge den Energieinjektor deines Netzwerks mit mehr Strom. Er behält %s%% für seine Pads.");
+        add("gui.actualgenerators.gear.uplink.no_crystal", "Kein Kristall");
+        add("gui.actualgenerators.gear.uplink.no_crystal.help", "Leg einen Fluxkristall in den linken Slot. Der Uplink lädt ihn, auch einen leeren.");
         add("gui.actualgenerators.gear.module.more", "+%s%% FE");
         add("gui.actualgenerators.gear.module.each", "je %s%%");
         add("gui.actualgenerators.gear.module.free", "Frei");
@@ -1521,7 +1526,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("gui.actualgenerators.gear.crystal.silver", "Silber");
         add("gui.actualgenerators.gear.crystal.lithium", "Lithium");
         add("gui.actualgenerators.gear.crystal.darmstadtium", "Darmstadtium");
-        add("message.actualgenerators.gear.module.other", "Dieses Modul passt nur in: %s");
+        add("message.actualgenerators.gear.module.other", "Passt nur in: %s");
         add("message.actualgenerators.gear.module.twice", "Bereits eingebaut: %s");
         add("message.actualgenerators.gear.module.against", "Nicht miteinander kompatibel: %1$s, %2$s");
         add("message.actualgenerators.gear.module.full", "%s: alle Modulslots sind belegt");
@@ -1651,6 +1656,7 @@ public class ModGermanLanguageProvider extends LanguageProvider {
         add("jade.actualgenerators.link.channel", "  %s: %s %s");
         add("jade.actualgenerators.link.pad", "Pad %s: %s");
         add("jade.actualgenerators.link.pad.unlinked", "Pad %s: kein Netzwerk");
+        add("jade.actualgenerators.link.pad.foreign", "Pad %s: nicht dein Netzwerk");
         add("jade.actualgenerators.link.paused", "  Pausiert: bewegt nichts");
         add("jade.actualgenerators.link.more", "  und noch %s");
         add("jade.actualgenerators.link.signal", "  Redstone-Ausgang: %s");

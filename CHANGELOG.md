@@ -34,7 +34,8 @@ guide is in English.
   Echo Shard or Nether Star), **Resonance Crusher** (ores to dust; each recipe rings at its own frequency and the first run
   calibrates), **Surge Bank**, **Crystal Charger** (fitted, ten Lead Flux Crystals a tick),
   five **Flux Crystals** (Lead, Nickel, Silver, Lithium and Darmstadtium, each made out of two of
-  the one before and four times its size and rate) and the **Flux Coupler**.
+  the one before and four times its size and rate) and the **Flux Coupler**, which charges what you carry and wear from the
+  crystals in it, or with an Uplink Module from your networks' Energy Injectors; with Curios it has its own slot there.
 - Four machines that work in a box of the world, its size and offset set for each axis and drawn
   in the world: the **Block Shifter** (breaks, places or swaps blocks, learns each kind once, takes a
   Silk Touch or Fortune book, which an Ultimate Tier Upgrade never uses up), the **Pump** (draws from a pool that never runs dry and leaves it, or

@@ -23,6 +23,7 @@ import dev.symo.actualgenerators.menu.MachineLayout;
 import dev.symo.actualgenerators.menu.MachineMenu;
 import dev.symo.actualgenerators.menu.NetworkPickerMenu;
 import dev.symo.actualgenerators.menu.TextWidth;
+import dev.symo.actualgenerators.menu.UplinkStatus;
 import dev.symo.actualgenerators.menu.WindowAnswer;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.stats.Subject;
@@ -436,19 +437,24 @@ public final class UplinkTests {
             injector.energyStorage().setEnergy(floor(injector) + 1);
             network(helper, place % 8 == 0 ? player : stranger, injector);
         }
-        ItemStack tool = player.getMainHandItem();
+        ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
+        FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_WORKING, crystal(DARMSTADTIUM, 0));
+        FluxCouplerItem.slots(coupler).setStackInSlot(FluxCouplerItem.SLOT_UPLINK, module(GearModule.UPLINK));
         helper.assertValueEqual(manager(helper).injectorsFor(player).size(), 8, "injectors the player charges from");
-        double best = Double.MAX_VALUE;
-        for (int round = 0; round < 200; round++) {
-            long start = System.nanoTime();
-            for (int look = 0; look < 50; look++) {
-                Uplink.look(player, tool);
+        for (ItemStack item : List.of(player.getMainHandItem(), coupler)) {
+            helper.assertValueEqual(Uplink.look(player, item), Uplink.State.CHARGING, "what a pass of " + item + " comes to");
+            double best = Double.MAX_VALUE;
+            for (int round = 0; round < 200; round++) {
+                long start = System.nanoTime();
+                for (int look = 0; look < 50; look++) {
+                    Uplink.look(player, item);
+                }
+                best = Math.min(best, (System.nanoTime() - start) / 1e3);
             }
-            best = Math.min(best, (System.nanoTime() - start) / 1e3);
+            LOGGER.info("[perf] an Uplink's pass in {} takes {} us among 64 networks, 8 of them the player's; fifty players' come once in {} ticks",
+                    item, String.format(Locale.ROOT, "%.2f", best / 50), FluxCouplerItem.intervalTicks());
+            helper.assertTrue(best < 5_000, "fifty passes of " + item + " take " + best + " us");
         }
-        LOGGER.info("[perf] an Uplink's pass takes {} us among 64 networks, 8 of them the player's; fifty players' come once in {} ticks",
-                String.format(Locale.ROOT, "%.2f", best / 50), FluxCouplerItem.intervalTicks());
-        helper.assertTrue(best < 5_000, "fifty passes take " + best + " us");
         helper.succeed();
     }
 
@@ -491,8 +497,8 @@ public final class UplinkTests {
         List<String> wrong = new ArrayList<>();
         MachineWindowText.languages().forEach((language, lang) -> {
             for (Uplink.State state : Uplink.State.values()) {
-                MachineMenu.TextLine line = GearMenu.statusLine(state);
-                List<Component> tip = GearMenu.statusTip(state);
+                MachineMenu.TextLine line = UplinkStatus.line(state);
+                List<Component> tip = UplinkStatus.tip(state);
                 if (line == null || tip.isEmpty()) {
                     if (state != Uplink.State.NOTHING || line != null || !tip.isEmpty()) {
                         wrong.add(state + " says " + line + " and " + tip);
