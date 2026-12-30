@@ -150,8 +150,8 @@ public final class ArcSuit {
 
     /** Once a second: what works is paid for, and what ran out of charge stops. */
     public static void pass(ServerPlayer player, ItemStack chest) {
-        if (player.isSpectator()) {
-            // The game goes on ticking what a spectator wears.
+        if (player.isSpectator() || !player.isAlive()) {
+            // The game goes on ticking what a spectator wears, and what the dead do until they are gone.
             return;
         }
         long due = 0;

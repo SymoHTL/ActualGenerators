@@ -52,6 +52,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -65,6 +66,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
@@ -785,12 +787,13 @@ public class StoreTests {
     /**
      * A creative player who breaks a full Crate, rack or tank gets it with what is in it, as with the
      * game's shulker boxes; an empty one leaves nothing. A vault's charge is not on its item
-     * ({@link VaultChargeTests}). Mutation: no {@code dropInCreative} in one of the three blocks.
+     * ({@link VaultChargeTests}). The same for somebody who digs it with a bare hand: the game asks no loot table then, and 65,536
+     * items went with a Crate. And the Ender Dragon goes round a full one. Mutation: no {@code dropWhereNoLootIs} in one of the three blocks.
      */
     @GameTest(template = PLATFORM)
-    public static void aFullStoreBrokenInCreativeIsNotLost(GameTestHelper helper) {
+    public static void aFullStoreIsNotLostWhereNobodyGetsTheBlock(GameTestHelper helper) {
         ServerPlayer player = LogicPadTests.testPlayer(helper);
-        player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+        EnderDragon dragon = new EnderDragon(EntityType.ENDER_DRAGON, helper.getLevel());
         List<String> wrong = new ArrayList<>();
         int kinds = 0;
         int wrenched = 0;
@@ -799,10 +802,12 @@ public class StoreTests {
                 continue;
             }
             kinds++;
-            // Two ways to take one down: by breaking it, and with the wrench, which picks up machines.
-            for (int way = 0; way < (keeper instanceof MachineBlock ? 4 : 2); way++) {
+            // Three ways to take one down: a bare hand, in creative, and there with the wrench, which picks up machines.
+            for (int way = 0; way < (keeper instanceof MachineBlock ? 6 : 4); way++) {
                 boolean full = way % 2 == 1;
-                boolean wrench = way >= 2;
+                boolean byHand = way < 2;
+                boolean wrench = way >= 4;
+                player.setGameMode(byHand ? GameType.SURVIVAL : GameType.CREATIVE);
                 wrenched += wrench && full ? 1 : 0;
                 helper.setBlock(SPOT, entry.get());
                 if (full) {
@@ -824,6 +829,9 @@ public class StoreTests {
                     }
                 }
                 player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                if (helper.getBlockState(SPOT).canEntityDestroy(helper.getLevel(), helper.absolutePos(SPOT), dragon) == full) {
+                    wrong.add(entry.getId().getPath() + (full ? " with something in it goes" : " with nothing in it stays") + " where the Ender Dragon flies");
+                }
                 if (wrench) {
                     player.setItemInHand(InteractionHand.MAIN_HAND, ModItems.WRENCH.toStack());
                     LogicPadTests.rightClick(helper, player, SPOT, true);
@@ -838,7 +846,7 @@ public class StoreTests {
                 boolean kept = got.size() == 1 && KeepsContents.holds(got.getFirst());
                 if (full ? !kept : !got.isEmpty()) {
                     wrong.add(entry.getId().getPath() + (full ? " with something in it" : " with nothing in it")
-                            + (wrench ? " under the wrench" : "") + " left " + got);
+                            + (wrench ? " under the wrench" : byHand ? " dug by hand" : " in creative") + " left " + got);
                 }
                 dropped.forEach(ItemEntity::discard);
                 player.getInventory().clearContent();
