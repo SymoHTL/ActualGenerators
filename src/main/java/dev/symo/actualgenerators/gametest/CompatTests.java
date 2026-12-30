@@ -3281,8 +3281,11 @@ public final class CompatTests {
             Services bare = (Services) field.get(server);
             GameProfileRepository nobody = (names, callback) -> {
             };
-            field.set(server, new Services(bare.sessionService(), bare.servicesKeySet(), nobody,
-                    new GameProfileCache(nobody, new File("usercache.json"))));
+            GameProfileCache cache = new GameProfileCache(nobody, new File("usercache.json"));
+            // As the server's own start does it: without these a name looked up is an exception, or anybody's.
+            cache.setExecutor(server);
+            GameProfileCache.setUsesAuthentication(true);
+            field.set(server, new Services(bare.sessionService(), bare.servicesKeySet(), nobody, cache));
         } catch (ReflectiveOperationException | RuntimeException thrown) {
             throw new GameTestAssertException("the gametest server could not be given a profile cache: " + thrown);
         }

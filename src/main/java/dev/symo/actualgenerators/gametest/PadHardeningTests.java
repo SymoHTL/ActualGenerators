@@ -580,7 +580,7 @@ public final class PadHardeningTests {
     }
 
     /** An invited name that is nobody's is answered, and the window had said nothing. The test server looks no name up. */
-    @GameTest(template = PLATFORM)
+    @GameTest(template = PLATFORM, timeoutTicks = 400)
     public static void whoInvitesANameThatIsNobodysIsToldSo(GameTestHelper helper) {
         ServerPlayer owner = testPlayer(helper, "ag-invites");
         owner.setPos(net.minecraft.world.phys.Vec3.atCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
@@ -596,12 +596,17 @@ public final class PadHardeningTests {
         picker.invite(owner, " ");
         WindowAnswer toNothing = picker.answer();
         picker.invite(owner, "nobody_at_all");
-        WindowAnswer toNobody = picker.answer();
-        manager.leave(pad);
-        manager.delete(mine, owner);
-        helper.assertValueEqual(toNothing, WindowAnswer.NONE, "what the window says to an empty name");
-        helper.assertValueEqual(toNobody, WindowAnswer.NO_SUCH_PLAYER, "what the window says to a name that is nobody's");
-        helper.succeed();
+        WindowAnswer[] toNobody = {picker.answer()};
+        // Among the pack's mods the server has a list of names, and asks it on another thread.
+        helper.startSequence()
+                .thenExecuteFor(100, () -> toNobody[0] = toNobody[0] == WindowAnswer.NONE ? picker.answer() : toNobody[0])
+                .thenExecute(() -> {
+                    manager.leave(pad);
+                    manager.delete(mine, owner);
+                    helper.assertValueEqual(toNothing, WindowAnswer.NONE, "what the window says to an empty name");
+                    helper.assertValueEqual(toNobody[0], WindowAnswer.NO_SUCH_PLAYER, "what the window says to a name that is nobody's");
+                })
+                .thenSucceed();
     }
 
     /** A player makes networks until there are too many with nothing on them, and is told so; one deleted, and it goes on. */

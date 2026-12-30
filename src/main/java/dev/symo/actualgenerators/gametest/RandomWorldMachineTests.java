@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -303,7 +304,9 @@ public final class RandomWorldMachineTests {
             }
             if (now == PLAY + REST) {
                 // One a claim refused is left alone for longer than this waits.
-                lookedAnew = refusing == 0 && now - since > 620;
+                // On a config at its edge one block may take a machine longer than this waits: that one is at work.
+                lookedAnew = refusing == 0 && now - since > 620
+                        && (!ConfigAtItsEdge.inUse() || machines().stream().noneMatch(machine -> machine.halt() == Halt.NONE));
                 if (lookedAnew) {
                     machines().forEach(machine -> reload(machine.getBlockPos()));
                 }

@@ -10,7 +10,9 @@ import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SideConfig;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
@@ -72,8 +74,17 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         MORE
     }
 
+    /** More than this stood in and the next pass finds the rest: these are asked every time an idle machine looks up. */
+    private static final int MOST_STOOD_IN = 64;
+
     @NotSaved("found again by the first pass after a load")
     private final LongLinkedOpenHashSet found = new LongLinkedOpenHashSet();
+    /** Of use but for what is around them: a torch over no floor. A change next to one makes it worth another look. */
+    @NotSaved("found again by the first pass after a load")
+    private final LongOpenHashSet leaning = new LongOpenHashSet();
+    /** Of use but for who stands there, and nothing tells when they leave. */
+    @NotSaved("found again by the first pass after a load")
+    private final LongLinkedOpenHashSet stoodIn = new LongLinkedOpenHashSet();
     /** The positions of the operation under way, the ones not worked yet. */
     private final LongArrayList job = new LongArrayList();
     /** How many the operation started with: its size, and what a tick of it costs. */
@@ -139,6 +150,11 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     /** Whether a position joins an operation that already has some; the first is always taken. */
     protected boolean joins(ServerLevel level, BlockPos pos, BlockState state, boolean first) {
         return true;
+    }
+
+    /** How far around its area a changed block matters to it. */
+    protected int hearsAround() {
+        return 0;
     }
 
     /** From the top layer down, or from the bottom one up. */
@@ -312,6 +328,20 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         found.addAndMoveToFirst(pos.asLong());
     }
 
+    /** Said by {@link #target}: a place that would be one if a block beside it were another. */
+    protected final void cannotStandYet(BlockPos pos) {
+        if (leaning.size() < MOST_NOTED) {
+            leaning.add(pos.asLong());
+        }
+    }
+
+    /** Said by {@link #target}: a place that is one as soon as whoever stands there has left. */
+    protected final void isStoodIn(BlockPos pos) {
+        if (stoodIn.size() < MOST_STOOD_IN) {
+            stoodIn.add(pos.asLong());
+        }
+    }
+
     // ------------------------------------------------------------------ looking
 
     private void look(ServerLevel level) {
@@ -320,6 +350,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
         }
         if (!passing) {
             if (!passAgain && level.getGameTime() < nextLook) {
+                found.addAll(stoodIn);
+                stoodIn.clear();
                 return;
             }
             passing = true;
@@ -327,6 +359,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
             tile = 0;
             nextLook = level.getGameTime() + ServerConfig.valueOr(ServerConfig.AREA_LOOK_AGAIN_TICKS, 600);
             refused.forgetOld(level.getGameTime());
+            leaning.clear();
+            stoodIn.clear();
             passBegins(level);
         }
         BoundingBox box = box();
@@ -391,13 +425,25 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     /** Whether there is work at the place is asked on the machine's own tick. */
     @Override
     public final void noticed(BlockPos pos, @Nullable BlockState state) {
-        if (!watch.covers(pos) || pos.equals(worldPosition) || state != null && !wanted(state)) {
-            return;
+        if (!leaning.isEmpty()) {
+            for (Direction side : Direction.values()) {
+                long beside = BlockPos.offset(pos.asLong(), side);
+                // With so many of them some were not written down.
+                if (leaning.size() >= MOST_NOTED ? watch.covers(pos.relative(side)) : leaning.remove(beside)) {
+                    note(beside);
+                }
+            }
         }
+        if (watch.covers(pos) && !pos.equals(worldPosition) && (state == null || wanted(state))) {
+            note(pos.asLong());
+        }
+    }
+
+    private void note(long pos) {
         if (found.size() >= MOST_NOTED) {
             passAgain = true;
         } else {
-            found.add(pos.asLong());
+            found.add(pos);
         }
         if (job.isEmpty()) {
             wake();
@@ -406,7 +452,7 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
 
     private void watch(ServerLevel level) {
         boolean first = !watch.isOn();
-        if (watch.over(level, box()) && !first) {
+        if (watch.over(level, box(), hearsAround()) && !first) {
             startOver();
         }
     }
@@ -421,6 +467,8 @@ public abstract class SearchingMachineBlockEntity extends AreaMachineBlockEntity
     @Override
     protected void startOver() {
         found.clear();
+        leaning.clear();
+        stoodIn.clear();
         job.clear();
         batch = 0;
         progress = 0;

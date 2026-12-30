@@ -182,6 +182,12 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         return "[Block Shifter]";
     }
 
+    /** What it lays may hang on a wall or stand on a floor that is outside its area. */
+    @Override
+    protected int hearsAround() {
+        return mode() == BREAK ? 0 : 1;
+    }
+
     /** Set from the ground up and taken down from the top, so nothing it is about to take falls on it. */
     @Override
     protected boolean topDown() {
@@ -231,7 +237,17 @@ public class BlockShifterBlockEntity extends SearchingMachineBlockEntity {
         if (slot < 0 || mode() == SWAP && state.is(blockIn(slot))) {
             return null;
         }
-        return toPlace(level, standIn(level), pos, inputs.getStackInSlot(slot)) == null ? null : pos;
+        BlockState laid = LaidByAMachine.stateWhoeverIsThere(level, standIn(level), pos, facing(getBlockState()),
+                inputs.getStackInSlot(slot), mode() == PLACE);
+        if (laid == null) {
+            cannotStandYet(pos);
+            return null;
+        }
+        if (!LaidByAMachine.isFree(level, pos, laid)) {
+            isStoodIn(pos);
+            return null;
+        }
+        return pos;
     }
 
     /** The slot the next block to place comes out of, or -1. */

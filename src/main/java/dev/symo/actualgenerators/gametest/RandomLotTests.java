@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
@@ -272,7 +273,8 @@ public final class RandomLotTests {
                 still = looks.equals(looked) ? still + 1 : 0;
                 looked = looks;
                 if (now == PLAY + REST - 1) {
-                    atRest = still >= STILL;
+                    // One that sleeps for as long as its config lets it has not come to rest yet.
+                    atRest = still >= Math.max(STILL, 2 * ServerConfig.idleRecheckTicks());
                     if (atRest) {
                         reload(controller);
                     }

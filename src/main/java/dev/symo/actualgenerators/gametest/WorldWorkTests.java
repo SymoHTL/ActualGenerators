@@ -210,6 +210,8 @@ public final class WorldWorkTests {
                 sequence.thenExecute(() -> {
                     clear(helper);
                     crowded[0] = among;
+                    // A share goes by who asked in the tick before, and a machine works from its first tick on.
+                }).thenIdle(2).thenExecute(() -> {
                     way.build().run();
                     EnergyBalanceTests.fit(way.machine().get(), true);
                     way.upkeep().run();

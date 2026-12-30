@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.machine.Halt;
+import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.AreaMachineMenu;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
@@ -21,6 +22,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.EnchantedBookItem;
 import net.minecraft.world.item.Item;
@@ -261,6 +263,106 @@ public final class BlockShifterTests {
                 .thenIdle(20)
                 .thenExecute(() -> helper.assertBlockPresent(Blocks.AIR, row(5).getLast()))
                 .thenSucceed();
+    }
+
+    /**
+     * A spot its block cannot stand in yet is taken as soon as it can: a floor laid under it, a wall set beside it, the block below
+     * it that the machine set itself, and whoever stood in the way gone. Until 2026-12-30 it waited for its next look, half a minute.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void aSpotThatBecomesOneIsTakenAtOnce(GameTestHelper helper) {
+        ArmorStand[] inTheWay = new ArmorStand[1];
+        helper.startSequence()
+                .thenExecute(() -> stand(helper, "place", 3, Blocks.TORCH).inputHandler().insertItem(0, new ItemStack(Items.TORCH, 3), false))
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NO_FREE_SPOT, "with torches and no floor");
+                    row(3).forEach(pos -> helper.setBlock(pos.below(), Blocks.STONE));
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> row(3).forEach(pos -> helper.assertBlockPresent(Blocks.TORCH, pos)))
+                .thenExecute(() -> {
+                    clear(helper);
+                    helper.setBlock(SPOT, Blocks.STONE);
+                    stand(helper, "swap", 1, Blocks.LADDER, Blocks.STONE).inputHandler().insertItem(0, new ItemStack(Items.LADDER, 1), false);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NOTHING_TO_BREAK, "with a ladder and no wall for it");
+                    helper.setBlock(SPOT.north(), Blocks.BRICKS);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> helper.assertBlockPresent(Blocks.LADDER, SPOT))
+                .thenExecute(() -> {
+                    clear(helper);
+                    helper.setBlock(SPOT.below(), Blocks.STONE);
+                    BlockShifterBlockEntity shifter = stand(helper, "place", 1, Blocks.SCAFFOLDING);
+                    ShowroomStations.upgrade(helper, MACHINE, UpgradeType.STACK, 4);
+                    shifter.setArea(new WorkArea(1, 3, 1, 0, 3, 0));
+                    shifter.inputHandler().insertItem(0, new ItemStack(Items.SCAFFOLDING, 3), false);
+                })
+                .thenIdle(2 * ONCE)
+                .thenExecute(() -> {
+                    for (int up = 0; up < 3; up++) {
+                        helper.assertBlockPresent(Blocks.SCAFFOLDING, SPOT.above(up));
+                    }
+                })
+                .thenExecute(() -> {
+                    clear(helper);
+                    inTheWay[0] = helper.spawn(EntityType.ARMOR_STAND, SPOT);
+                    inTheWay[0].setNoGravity(true);
+                    stand(helper, "place", 1, Blocks.STONE).inputHandler().insertItem(0, new ItemStack(Items.STONE, 1), false);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, shifter(helper), Halt.NO_FREE_SPOT, "with somebody in its only spot");
+                    inTheWay[0].discard();
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> helper.assertBlockPresent(Blocks.STONE, SPOT))
+                .thenSucceed();
+    }
+
+    /** The wall a ladder waits for may be set in the chunk beside its area's: the machine is told of that one too. */
+    @GameTest(template = "empty", timeoutTicks = 1_200)
+    public static void aWallInTheNextChunkIsHeardOf(GameTestHelper helper) {
+        HeldChunks chunk = new HeldChunks(helper, -73_500, -71_100);
+        BlockPos machine = chunk.of(13, 100, 8);
+        BlockPos spot = chunk.of(15, 100, 8);
+        chunk.hold(HeldChunks.TICKED);
+        helper.startSequence()
+                .thenWaitUntil(() -> helper.assertTrue(chunk.isThere() && chunk.isNextThere(), "both chunks are there"))
+                .thenExecute(() -> {
+                    BlockShifterBlockEntity shifter =
+                            WorldMachineRigs.stand(helper, machine, ModBlocks.BLOCK_SHIFTER.get(), BlockShifterBlockEntity.class);
+                    set(shifter, "place", 1, Blocks.LADDER);
+                    shifter.setArea(new WorkArea(1, 1, 1, 2, 0, 0));
+                    shifter.inputHandler().insertItem(0, new ItemStack(Items.LADDER, 1), false);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    WorldMachineRigs.assertHalt(helper, EnergyBalanceTests.at(helper, machine, BlockShifterBlockEntity.class),
+                            Halt.NO_FREE_SPOT, "with a ladder and no wall for it");
+                    helper.setBlock(spot.east(), Blocks.BRICKS);
+                })
+                .thenIdle(ONCE)
+                .thenExecute(() -> {
+                    boolean set = helper.getBlockState(spot).is(Blocks.LADDER);
+                    for (BlockPos pos : List.of(spot, machine, spot.east())) {
+                        helper.setBlock(pos, Blocks.AIR);
+                    }
+                    chunk.letGo();
+                    helper.assertTrue(set, "a wall in the chunk beside its area's was not heard of");
+                })
+                .thenSucceed();
+    }
+
+    /** Everything over the machine's own layer is air again, and the machine another one. */
+    private static void clear(GameTestHelper helper) {
+        helper.setBlock(MACHINE, Blocks.AIR);
+        for (BlockPos pos : BlockPos.betweenClosed(MACHINE.offset(-2, 1, -2), MACHINE.offset(2, 5, 2))) {
+            helper.setBlock(pos.immutable(), Blocks.AIR);
+        }
     }
 
     /** Another block in its slots is another look at once: what was no spot for the last one may be one for this. */
