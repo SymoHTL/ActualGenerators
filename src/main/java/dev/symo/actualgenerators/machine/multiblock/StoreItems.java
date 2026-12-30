@@ -15,13 +15,7 @@ public interface StoreItems extends StoreDoor.Items {
     /** Puts as many of a stack in as go; how many that are. */
     int insert(ItemStack stack, int amount, boolean simulate);
 
-    /**
-     * What a slot shows at a door that lets only some things out: the form people work with where that
-     * may pass, or else the first other form that may. Empty where none of them does.
-     */
-    ItemStack getStackInSlot(int slot, Predicate<ItemStack> lets);
-
-    /** Takes that form out. */
+    /** Takes out the form that {@link #getStackInSlot(int, Predicate)} shows. */
     ItemStack extractItem(int slot, int amount, boolean simulate, Predicate<ItemStack> lets);
 
     /** How many of that form the slot holds at the most. */

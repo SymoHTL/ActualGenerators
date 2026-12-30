@@ -3,10 +3,12 @@ package dev.symo.actualgenerators.storage;
 import com.google.common.math.LongMath;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
@@ -258,11 +260,26 @@ public class CrateBlockEntity extends BlockEntity {
         return getBlockState().getValue(CrateBlock.FORMED) ? null : drawer;
     }
 
+    /** Whoever asked for its door while it stood alone, or while a Depot stood round it, asks again. */
+    @Override
+    public void setBlockState(BlockState state) {
+        boolean stoodAlone = !getBlockState().getValue(CrateBlock.FORMED);
+        super.setBlockState(state);
+        if (stoodAlone == state.getValue(CrateBlock.FORMED)) {
+            invalidateCapabilities();
+        }
+    }
+
     /**
      * One slot for what is in it, in the form people work with, and an empty one for its other forms: a slot
      * for each would have whoever counts them count one iron three times. An empty Crate has one that takes anything.
+     * Who held on to it from before a Depot was built round the Crate gets nothing through it: the Depot keeps count.
      */
-    private final class Drawer implements IItemHandler {
+    private final class Drawer implements CountedItems.InForms {
+        private boolean isShut() {
+            return isRemoved() || getBlockState().getValue(CrateBlock.FORMED);
+        }
+
         @Override
         public int getSlots() {
             ItemFamily kind = family();
@@ -271,17 +288,30 @@ public class CrateBlockEntity extends BlockEntity {
 
         @Override
         public ItemStack getStackInSlot(int slot) {
+            return getStackInSlot(slot, any -> true);
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot, Predicate<ItemStack> lets) {
             ItemFamily kind = family();
-            if (kind == null || slot != 0) {
+            int form = kind == null || slot != 0 ? -1 : kind.firstForm(lets);
+            if (form < 0) {
                 return ItemStack.EMPTY;
             }
-            long unit = kind.unit(kind.main());
-            return kind.forms().get(kind.main()).copyWithCount(IntDoor.held(count / unit, Math.max(0, capacityFor(kind, factor) - count) / unit));
+            long unit = kind.unit(form);
+            return kind.forms().get(form).copyWithCount(IntDoor.held(count / unit, Math.max(0, capacityFor(kind, factor) - count) / unit));
+        }
+
+        @Override
+        public long held(ItemStack what) {
+            ItemFamily kind = family();
+            int form = kind == null ? -1 : kind.formOf(what);
+            return form < 0 ? 0 : count / kind.unit(form);
         }
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (isRemoved() || !isItemValid(slot, stack)) {
+            if (isShut() || !isItemValid(slot, stack)) {
                 return stack;
             }
             int taken = insert(stack, stack.getCount(), simulate);
@@ -291,7 +321,7 @@ public class CrateBlockEntity extends BlockEntity {
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             ItemFamily kind = family();
-            if (kind == null || slot != 0 || isRemoved()) {
+            if (kind == null || slot != 0 || isShut()) {
                 return ItemStack.EMPTY;
             }
             ItemStack one = kind.forms().get(kind.main());

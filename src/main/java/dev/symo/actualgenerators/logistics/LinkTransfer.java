@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.Movers;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.machine.multiblock.StoreDoor;
@@ -369,13 +370,13 @@ public final class LinkTransfer {
     private static final class Stock {
         private final Object2LongOpenCustomHashMap<ItemStack> held =
                 new Object2LongOpenCustomHashMap<>(ItemStackLinkedSet.TYPE_AND_TAG);
-        /** A system knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
-        private final @Nullable SystemStore system;
+        /** One that knows at any time what it holds, whoever put it in, so nothing of it is remembered. */
+        private final @Nullable CountedItems counted;
         /** The slots it was counted from. */
         private final @Nullable IItemHandler shown;
 
-        private Stock(@Nullable SystemStore system, @Nullable IItemHandler shown) {
-            this.system = system;
+        private Stock(@Nullable CountedItems counted, @Nullable IItemHandler shown) {
+            this.counted = counted;
             this.shown = shown;
         }
 
@@ -384,8 +385,8 @@ public final class LinkTransfer {
         }
 
         static Stock of(IItemHandler handler) {
-            if (handler instanceof SystemItems whole) {
-                return new Stock(whole.system(), handler);
+            if (handler instanceof CountedItems counted) {
+                return new Stock(counted, handler);
             }
             Stock stock = new Stock(null, handler);
             for (int slot = 0; slot < handler.getSlots(); slot++) {
@@ -398,11 +399,11 @@ public final class LinkTransfer {
         }
 
         long of(ItemStack item) {
-            return system != null ? system.held(item) : held.getLong(item);
+            return counted != null ? counted.held(item) : held.getLong(item);
         }
 
         void add(ItemStack item, long count) {
-            if (system != null) {
+            if (counted != null) {
                 return;
             }
             if (held.containsKey(item)) {

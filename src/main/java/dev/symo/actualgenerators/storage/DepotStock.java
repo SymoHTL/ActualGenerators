@@ -470,18 +470,6 @@ public final class DepotStock implements StoreItems {
         return look() && slot >= 0 && slot < slots.size() ? slots.get(slot) : null;
     }
 
-    /** The one form of a kind that shows at a door: see {@link StoreItems#getStackInSlot(int, Predicate)}. */
-    private static int formAt(Holding holding, Predicate<ItemStack> lets) {
-        List<ItemStack> forms = holding.family.forms();
-        for (int place = 0; place < forms.size(); place++) {
-            int form = holding.family.formAt(place);
-            if (lets.test(forms.get(form))) {
-                return form;
-            }
-        }
-        return -1;
-    }
-
     /** The most empty slots there are: as many as the largest pattern of an autocrafting mod has things. */
     private static final int MOST_EMPTY_SLOTS = 81;
 
@@ -506,7 +494,7 @@ public final class DepotStock implements StoreItems {
     @Override
     public ItemStack getStackInSlot(int slot, Predicate<ItemStack> lets) {
         Holding at = slot(slot);
-        int form = at == null ? -1 : formAt(at, lets);
+        int form = at == null ? -1 : at.family.firstForm(lets);
         if (form < 0) {
             return ItemStack.EMPTY;
         }
@@ -557,6 +545,16 @@ public final class DepotStock implements StoreItems {
     }
 
     @Override
+    public long held(ItemStack what) {
+        if (what.isEmpty() || !look()) {
+            return 0;
+        }
+        ItemFamily family = ItemFamily.of((ServerLevel) level.get(), what);
+        Holding holding = holdings.get(family);
+        return holding == null ? 0 : holding.count / family.unit(family.formOf(what));
+    }
+
+    @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate) {
         return extractItem(slot, amount, simulate, ANY);
     }
@@ -564,7 +562,7 @@ public final class DepotStock implements StoreItems {
     @Override
     public ItemStack extractItem(int slot, int amount, boolean simulate, Predicate<ItemStack> lets) {
         Holding at = slot(slot);
-        int form = at == null ? -1 : formAt(at, lets);
+        int form = at == null ? -1 : at.family.firstForm(lets);
         if (form < 0) {
             return ItemStack.EMPTY;
         }
@@ -582,7 +580,7 @@ public final class DepotStock implements StoreItems {
     @Override
     public int getSlotLimit(int slot, Predicate<ItemStack> lets) {
         Holding at = slot(slot);
-        int form = at == null ? -1 : formAt(at, lets);
+        int form = at == null ? -1 : at.family.firstForm(lets);
         return form < 0 ? (int) CrateBlockEntity.itemsFor(factor, Integer.MAX_VALUE)
                 : (int) Math.min(Integer.MAX_VALUE, mostOf(at) / at.family.unit(form));
     }

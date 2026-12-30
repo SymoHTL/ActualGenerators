@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.logistics;
 
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
+import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.RedstoneMode;
 import dev.symo.actualgenerators.machine.TransferKind;
 import dev.symo.actualgenerators.stats.Book;
@@ -575,13 +576,13 @@ public class PadChannel {
     /** How many more of this item a receiving pad may put into its block. */
     public int acceptableCount(ItemStack stack, IItemHandler target) {
         int keep = keepUnder(itemRule(stack, PadAction.IN), PadAction.IN);
-        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, countOf(stack, target));
+        return keep <= 0 ? Integer.MAX_VALUE : roomUnder(keep, CountedItems.in(target, stack));
     }
 
     /** How many of this item a sending pad may still take out of its block. */
     public int surplusCount(ItemStack stack, IItemHandler source) {
         int keep = keepUnder(itemRule(stack, PadAction.OUT), PadAction.OUT);
-        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, countOf(stack, source));
+        return keep <= 0 ? Integer.MAX_VALUE : surplusOver(keep, CountedItems.in(source, stack));
     }
 
     /** How many more may go into a block that is to hold {@code keep} and holds {@code held}. */
@@ -638,21 +639,6 @@ public class PadChannel {
     /** The last resort of a send neither end will hold; see {@link PadFace#spill}. */
     void spill(ItemStack stack) {
         pad.spill(stack);
-    }
-
-    /** In a long: a drawer's slot holds more than a stack and two of them more than an int. */
-    private static long countOf(ItemStack stack, IItemHandler handler) {
-        if (handler instanceof SystemItems whole) {
-            return whole.system().held(stack);
-        }
-        long held = 0;
-        for (int slot = 0; slot < handler.getSlots(); slot++) {
-            ItemStack inSlot = handler.getStackInSlot(slot);
-            if (ItemStack.isSameItemSameComponents(inSlot, stack)) {
-                held += inSlot.getCount();
-            }
-        }
-        return held;
     }
 
     static long amountOf(FluidStack fluid, IFluidHandler handler) {

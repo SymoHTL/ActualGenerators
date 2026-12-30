@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.logistics;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.FilterItem;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
+import dev.symo.actualgenerators.machine.CountedItems;
 import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineTier;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntUnaryOperator;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -885,9 +887,12 @@ public class PadFace {
                 return 0;
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {
-                ItemStack stack = handler.getStackInSlot(slot);
-                if (!stack.isEmpty() && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.IN)), slot)
-                        && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.OUT)), slot)) {
+                int at = slot;
+                Predicate<ItemStack> read = stack -> isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.IN)), at)
+                        && isRead(LinkTransfer.at(handler, FilterItem.itemRule(filter, stack, PadAction.OUT)), at);
+                // An entry for blocks of iron counts the blocks a Depot would give, though it shows ingots.
+                ItemStack stack = handler instanceof CountedItems.InForms forms ? forms.getStackInSlot(slot, read) : handler.getStackInSlot(slot);
+                if (!stack.isEmpty() && read.test(stack)) {
                     count += stack.getCount();
                 }
             }

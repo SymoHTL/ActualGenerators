@@ -1,10 +1,10 @@
 package dev.symo.actualgenerators.machine.multiblock;
 
+import dev.symo.actualgenerators.machine.CountedItems;
 import java.util.List;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -17,7 +17,7 @@ public interface StoreDoor {
     @Nullable Object storeBehind();
 
     /** A door for items. */
-    interface Items extends IItemHandler, StoreDoor, Room<ItemStack> {
+    interface Items extends CountedItems.InForms, StoreDoor, Room<ItemStack> {
     }
 
     /** A door for fluids. */

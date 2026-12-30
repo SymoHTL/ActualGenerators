@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.machine.multiblock;
 import dev.symo.actualgenerators.machine.Movers;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -75,6 +76,18 @@ final class HatchDoors {
         public ItemStack getStackInSlot(int slot) {
             StoreItems store = store();
             return store == null ? ItemStack.EMPTY : takesIn() ? store.getStackInSlot(slot) : store.getStackInSlot(slot, hatch::lets);
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot, Predicate<ItemStack> lets) {
+            StoreItems store = store();
+            return store == null ? ItemStack.EMPTY : store.getStackInSlot(slot, stack -> (takesIn() || hatch.lets(stack)) && lets.test(stack));
+        }
+
+        @Override
+        public long held(ItemStack what) {
+            StoreItems store = store();
+            return store == null || !takesIn() && !hatch.lets(what) ? 0 : store.held(what);
         }
 
         @Override

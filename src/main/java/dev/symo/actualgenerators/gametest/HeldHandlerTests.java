@@ -5,6 +5,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.MachineEnergyStorage;
 import dev.symo.actualgenerators.machine.multiblock.HatchKind;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
+import dev.symo.actualgenerators.storage.CrateBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -18,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -86,6 +88,38 @@ public final class HeldHandlerTests {
                 doors.forEach((name, held) -> held.stillDoes().forEach(what -> alive.add(name + " " + what)));
             }
             helper.assertTrue(alive.isEmpty(), alive.size() + " doors of a store go on without its controller: " + alive.stream().limit(12).toList());
+        }).thenSucceed();
+    }
+
+    /**
+     * A Crate is a drawer of its own until a Depot stands round it. What it handed out before moves nothing behind the Depot's back:
+     * the Depot counts what goes through itself, and with iron gone from a Crate it took nuggets out for an ingot it could not make.
+     */
+    @GameTest(template = "field", timeoutTicks = 400)
+    public static void whatACrateGaveOutIsShutInsideADepot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        StoreRigs.Store rig = StoreRigs.depot(helper, new BlockPos(8, 2, 8), 3);
+        BlockPos at = rig.inside(0, 0, 0);
+        CrateBlockEntity crate = StoreRigs.crate(helper, at, new ItemStack(Items.IRON_INGOT), 40);
+        IItemHandler before = level.getCapability(Capabilities.ItemHandler.BLOCK, helper.absolutePos(at), Direction.UP);
+        helper.assertTrue(before != null && before.extractItem(0, 1, true).getCount() == 1, "the rig: a Crate that stands alone gives an ingot");
+        int[] told = new int[1];
+        var pipe = BlockCapabilityCache.create(Capabilities.ItemHandler.BLOCK, level, helper.absolutePos(at), Direction.UP, () -> true, () -> told[0]++);
+        pipe.getCapability();
+        rig.lay();
+        helper.startSequence().thenExecuteAfter(40, () -> {
+            helper.assertValueEqual(rig.depot().stock().items(), 40L, "ingots the Depot counts");
+            helper.assertTrue(before.extractItem(0, 5, false).isEmpty(), "an ingot came out of a Crate inside a Depot, past the Depot");
+            helper.assertValueEqual(before.insertItem(0, new ItemStack(Items.IRON_INGOT, 5), false).getCount(), 5, "ingots a Crate inside a Depot hands back");
+            helper.assertValueEqual(crate.count(), 40L * 9, "nuggets' worth of iron in the Crate");
+            helper.assertTrue(told[0] > 0, "a pipe was not told that the Crate's door is shut");
+            helper.assertTrue(pipe.getCapability() == null, "a pipe still has a door to a Crate inside a Depot");
+            told[0] = 0;
+            level.destroyBlock(helper.absolutePos(rig.controllerPos()), true);
+        }).thenExecuteAfter(40, () -> {
+            helper.assertTrue(told[0] > 0, "a pipe was not told that the Crate stands alone again");
+            IItemHandler again = pipe.getCapability();
+            helper.assertTrue(again != null && again.extractItem(0, 5, false).getCount() == 5, "a Crate that stands alone again gives five ingots");
         }).thenSucceed();
     }
 

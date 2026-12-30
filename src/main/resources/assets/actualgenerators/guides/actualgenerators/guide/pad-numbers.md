@@ -50,6 +50,9 @@ own:
 Zero is no limit for In and nothing left behind for Out. With both on, Out's Keep above In's moves nothing out of
 what In brought. A Keep can be as high as 2,000,000,000 items or 2,000,000 buckets. Energy has no count and so no keep.
 
+In a Crate or a Depot the nuggets, ingots and blocks of a metal are one amount, and a Keep counts it in what the pad brings: Keep 64 stops
+blocks of iron at 64 blocks, whether they lie there as blocks or came in as 576 ingots.
+
 ## Amount
 
 The most this pad sends in **one send**. Left alone it follows the pad's
