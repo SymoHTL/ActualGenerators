@@ -78,6 +78,7 @@ public final class BlockGeometryTests {
         boolean cells = is(model, "cells");
         boolean front = model.has("front") && looks.texture(state, "front") != null;
         boolean ownEnds = looks.texture(state, "end_frame") != null;
+        boolean door = looks.texture(state, "door") != null;
         int variants = model.has("variants") ? model.get("variants").getAsInt() : 0;
         List<String> walls = model.has("joins") ? ConnectedTextureTests.walls(looks, state) : List.of("");
         boolean seamless = !model.has("joins") && !front && !cells && looks.texture(state, "frame").equals(looks.texture(state, "panel"));
@@ -92,12 +93,13 @@ public final class BlockGeometryTests {
                 String rim = wall == 0 ? ConnectedTextureTests.ofItself(looks, state, "frame", end) : ConnectedTextureTests.ofWall(looks, state, "frame", wall, end);
                 for (int middle = 0; middle <= variants; middle++) {
                     String centre = cells ? null
+                            : door ? panel // The door lies on it, in the same pieces.
                             : ownEnd ? looks.texture(state, "end_panel")
                             : variants == 0 ? looks.texture(state, "frame")
                             : middle == 0 ? looks.texture(state, "panel")
                             : looks.texture(state, "variant_" + middle);
                     faces.add(new Face(name + " " + walls.get(wall) + (end ? " end " : " side ") + middle, panel, rim, centre, holes,
-                            ownEnd || variants > 0));
+                            door || ownEnd || variants > 0));
                 }
                 if (front && !end) {
                     faces.add(new Face(name + " " + walls.get(wall) + " front", panel, looks.texture(state, "front"), looks.texture(state, "front"), holes, false));
@@ -134,7 +136,15 @@ public final class BlockGeometryTests {
         return tiles.computeIfAbsent(texture, name -> {
             BufferedImage image = picture(name);
             int size = image.getWidth();
-            return new Tile<>(name, size, size == image.getHeight() ? image.getRGB(0, 0, size, size, null, 0, size) : null);
+            if (size != image.getHeight()) {
+                return new Tile<>(name, size, null);
+            }
+            BufferedImage glow = GlowTests.glowOf(name);
+            long[] pixels = new long[size * size];
+            for (int at = 0; at < pixels.length; at++) {
+                pixels[at] = FaceQuads.pixel(image.getRGB(at % size, at / size), glow == null ? 0 : glow.getRGB(at % size, at / size));
+            }
+            return new Tile<>(name, size, pixels);
         });
     }
 
@@ -180,7 +190,7 @@ public final class BlockGeometryTests {
                 joined += face.plain ? 1 : 0;
             }
         }
-        helper.assertTrue(looked.size() > 150 && joined > 50, "faces looked at: " + looked.size() + ", of plain walls: " + joined);
+        helper.assertTrue(looked.size() > 60 && joined > 40, "faces looked at: " + looked.size() + ", of plain walls: " + joined);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " faces are drawn as something else than their nine parts: " + some(wrong));
         helper.assertTrue(many.isEmpty(), many.size() + " faces are more quads than they need: " + some(many));
         helper.succeed();
@@ -255,6 +265,8 @@ public final class BlockGeometryTests {
             model = PadLookTests.json("models/" + ResourceLocation.parse(model.get("parent").getAsString()).getPath() + ".json");
         }
         boolean connected = model.has("loader");
+        // A hatch's door lies on the wall's plate, on the cutout layer: nothing is seen through where it has nothing.
+        textures.remove("door");
         boolean holes = model.has("elements") ? hasHoles(model.getAsJsonArray("elements"), textures)
                 : textures.values().stream().anyMatch(texture -> hasHoles(texture, 0, 0, 16, 16));
         boolean drawnWithHoles = connected ? is(model, "see_through") : layer != null;

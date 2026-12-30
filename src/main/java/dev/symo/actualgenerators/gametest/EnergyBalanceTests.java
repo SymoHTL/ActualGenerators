@@ -1113,6 +1113,7 @@ public final class EnergyBalanceTests {
                 .thenExecute(() -> {
                     meter.bare = meter.perTick();
                     row(name, "bare", meter.bare, machine.get(), meter.dutyPercent(), note.apply(meter.bare));
+                    helper.assertTrue(machine.get().isLit(), name + " works and its lights are off");
                     if (pull) {
                         tier(name, meter, machine.get());
                     }
@@ -1126,6 +1127,7 @@ public final class EnergyBalanceTests {
                 .thenExecute(() -> {
                     meter.fitted = meter.perTick();
                     row(name, "max", meter.fitted, machine.get(), meter.dutyPercent(), note.apply(meter.fitted));
+                    helper.assertTrue(machine.get().isLit(), name + " fitted works and its lights are off");
                     plan(helper, name, machine.get(), true, meter.fitted);
                     unclipped(helper, name, "max", meter);
                     // The figure its window shows, against what the buffer saw on this tick.

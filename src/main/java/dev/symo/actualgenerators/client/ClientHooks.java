@@ -1,11 +1,15 @@
 package dev.symo.actualgenerators.client;
 
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.network.ArcPayload;
 import dev.symo.actualgenerators.network.BeamPayload;
 import dev.symo.actualgenerators.network.InventoryNewsPayload;
+import dev.symo.actualgenerators.network.WorkLightPayload;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.Level;
 
 
 /**
@@ -44,5 +48,18 @@ public final class ClientHooks {
     /** What a Particle Collider in sight does just now. */
     public static void showBeam(BeamPayload beam) {
         ColliderLights.hear(beam);
+    }
+
+    /** Whether that is the world on the screen: a mod that shows a building in one of its own puts our blocks there too. */
+    public static boolean isWhereThePlayerIs(Level level) {
+        return level == Minecraft.getInstance().level;
+    }
+
+    /** A machine has begun to work, or has stopped. */
+    public static void showWorkLight(WorkLightPayload light) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level != null && level.isLoaded(light.machine()) && level.getBlockEntity(light.machine()) instanceof MachineBlockEntity machine) {
+            machine.lightsTold(light.on());
+        }
     }
 }

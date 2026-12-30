@@ -75,11 +75,7 @@ def rods(formed):
 
 
 def helix(formed, metal=COPPER):
-    """Two pale ceramic formers a block, each wound with dark copper wire. The wire is
-    a stroke two pixels wide that moves a pixel sideways a row; the former is lit along its top.
-    The wire is the ramp's dark half: in the light half, wire, former and the bricks beside them
-    were one peach band. `metal` is the wire's ramp: generate_ebf_textures.py winds this look in
-    copper and constantan."""
+    """Working note."""
     former = [4, 4, 3, 3, 2, 2]
     wire = [(2, 1), (2, 1), (1, 0), (1, 0), (1, 0), (0, 0)]
     c = Canvas()

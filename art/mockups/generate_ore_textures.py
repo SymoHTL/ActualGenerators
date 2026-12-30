@@ -69,7 +69,7 @@ SALT = [(150, 112, 108), (192, 152, 146), (222, 190, 184), (240, 220, 214), (252
 # The Electric Blast Furnace's metals. Tungsten is a blue
 # steel, apart from lead's violet and steel's grey; aluminium a pale silver gone towards cyan,
 # so its dust is not iron dust's twin (iron wears Silver); constantan, copper and nickel, a
-# pale salmon between the two. generate_ebf_textures.py winds its second coil in CONSTANTAN.
+# pale salmon between the two.
 TUNGSTEN = [(22, 27, 34), (40, 50, 62), (66, 80, 96), (102, 120, 138), (156, 176, 194)]
 ALUMINUM = [(102, 114, 122), (144, 158, 166), (182, 196, 202), (210, 222, 226), (236, 244, 246)]
 CONSTANTAN = [(92, 54, 46), (138, 86, 72), (182, 124, 104), (216, 164, 142), (240, 204, 186)]

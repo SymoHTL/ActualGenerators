@@ -207,7 +207,6 @@ guide is in English.
 
 ### Known issues
 
-- The textures are placeholders until they are redrawn by hand.
 - No EMI support yet.
 - With Ender IO 8.2.14-beta, a capacitor bank on a chunk border can take a server down when its
   chunks unload (Ender IO issue 1512, not this mod's).

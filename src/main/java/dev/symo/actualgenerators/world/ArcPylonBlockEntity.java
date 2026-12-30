@@ -627,6 +627,12 @@ public class ArcPylonBlockEntity extends AreaMachineBlockEntity {
         return shareDone(progress);
     }
 
+    /** Both its blocks. */
+    @Override
+    public long[] shines() {
+        return new long[]{worldPosition.asLong(), worldPosition.above().asLong()};
+    }
+
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
         return new ArcPylonMenu(containerId, playerInventory, this);

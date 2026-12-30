@@ -1,0 +1,375 @@
+"""The hatches of every multiblock, the signs on their faces, the Crate and the Flux Rack, in white
+ceramic (ceramic.py). Run from the repository root:
+
+    python art/mockups/generate_ceramic_hatches.py                 the textures, after check()
+    python art/mockups/generate_ceramic_hatches.py --selftest      check() seen failing on broken textures
+    python art/mockups/generate_ceramic_hatches.py --sheet <file>  all of them in one picture, and no texture
+
+A hatch says what it is by three signs, and each of them works without its color:
+- its kind by the shape of its door: a diamond with a bolt for energy, a bay with a shutter and a parcel
+  for items, a round porthole with a level for fluids;
+- its way by an arrow behind the glass, down is in and up is out, on glass tinted in the side panel's own
+  blue or orange;
+- its grade by the door's collar in the grade's metal, and by the sill under it with one post for iron up
+  to five for ultimate.
+The Redstone Hatch has neither way nor grade; what it wears is a heap of redstone dust.
+
+In a standing wall a hatch is only the door, with holes round it: the picture `_formed` lies on the
+plate of whichever wall it is let into, so that one door fits every casing.
+
+check() is run before anything is written:
+- what ceramic.py asks of every picture, so the light of a formed door is on the door;
+- a formed door leaves the wall's edge free, where the signs go as well, and has no hole in itself;
+- a loose hatch has the edge every loose hatch has, every hatch shows that it works, and never on its edge;
+- the signs of the ways lie on the outermost two pixels;
+- a fuller Crate shows more, its edge does not change with it, and joined Crates run on into each other;
+- a Flux Rack's four cells are alike and run on into the next rack, its bars are the same whatever is in
+  them, a crystal at rest is darker than one that works, and the edge of a rack cuts no cell;
+- no two pictures are the same.
+"""
+
+from ceramic import (AROUND, CLEAR, DOTS, HATCH, NOTHING, SIZE, add, check_colors, check_pictures, check_runs_on, columns, dot, lay, light, paint,
+                     pixel_map, run, shining, swap, twice)
+
+# ---------------------------------------------------------------- the hatches
+
+# A kind's light.
+KINDS = {"energy": "cyan", "item": "amber", "fluid": "teal"}
+# A grade's metal, lit, body and shade. The place in the list is how many posts are in its sill.
+GRADES = {
+    "": ((108, 121, 144), (43, 50, 64), (25, 30, 40)),
+    "iron_": ((222, 229, 238), (150, 161, 179), (88, 99, 118)),
+    "gold_": ((255, 226, 118), (236, 172, 38), (150, 90, 14)),
+    "diamond_": ((186, 255, 246), (64, 212, 206), (12, 112, 124)),
+    "netherite_": ((214, 134, 88), (86, 72, 82), (42, 34, 42)),
+    "ultimate_": ((255, 212, 112), (164, 102, 240), (84, 38, 156)),
+}
+# A way's arrow, lit, body and shade, at rest and at work, and the glass behind it. The body at rest is
+# the color the side panel has for it.
+IN, OUT = (62, 155, 216), (216, 129, 62)
+ARROWS = {
+    "": ({}, {}),
+    "input_": ({"P": (136, 206, 246), "Q": IN, "R": (30, 98, 156)}, {"P": (164, 220, 255), "Q": (84, 178, 252), "R": (40, 124, 214)}),
+    "output_": ({"P": (248, 182, 122), "Q": OUT, "R": (150, 78, 28)}, {"P": (255, 214, 164), "Q": (255, 160, 78), "R": (222, 112, 36)}),
+}
+TINTS = {
+    "": {},
+    "input_": {"k": (9, 23, 44), "j": (18, 46, 82)},
+    "output_": {"k": (42, 19, 8), "j": (74, 38, 18)},
+}
+# The door, from the third row of the block down: without a way, in, out. M N O are the collar, P Q R the
+# arrow, m the sill.
+DOORS = {
+    "energy": """
+        .......MM....... .......MM....... .......MM.......
+        ......MkkN...... ......MkyN...... ......MkkN......
+        .....MkkyxN..... .....MkyykN..... .....MkPQkN.....
+        ....MkkyxkkN.... ....MkyyyykN.... ....MkPQQRkN....
+        ...MkkyyxkkkN... ...MkkkyxkkkN... ...MkPQkkQRkN...
+        ..MkkyyyyyxkkN.. ..MkkkyxkkkkkN.. ..MkkkkkkkkkkN..
+        ..NkkkkyyxxkkO.. ..NkkkkkkkkkkO.. ..NkkkkkyykkkO..
+        ...NkkkyxxkkO... ...NkPQkkQRkO... ...NkkyyyykkO...
+        ....NkkyxkkO.... ....NkPQQRkO.... ....NkkyxkkO....
+        .....NkxkkO..... .....NkQRkO..... .....NyxkkO.....
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        """,
+    "item": """
+        ..MMMMMMMMMMMN.. ..MMMMMMMMMMMN.. ..MMMMMMMMMMMN..
+        ..MuuuuuuuuuuO.. ..MusPQkkQRsuO.. ..MuskkPQkksuO..
+        ..MttttttttttO.. ..MtskPQQRkstO.. ..MtskPQQRkstO..
+        ..MssssssssssO.. ..MsskkQRkkssO.. ..MssPQkkQRssO..
+        ..NkkkkkkkkkkO.. ..NkkkkkkkkkkO.. ..NkkkkkkkkkkO..
+        ..NkkkyyyxkkkO.. ..NkkkyyyxkkkO.. ..NkkkyyyxkkkO..
+        ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
+        ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
+        ..NkkkwwwwkkkO.. ..NkkkwwwwkkkO.. ..NkkkwwwwkkkO..
+        ..NOOOOOOOOOOO.. ..NOOOOOOOOOOO.. ..NOOOOOOOOOOO..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        """,
+    "fluid": """
+        ......MMMM...... ......MMMM...... ......MMMM......
+        ....MMkkkkNN.... ....MMkkkkNN.... ....MMkkkkNN....
+        ...MjjkkkkkkN... ...MjPQkkQRkN... ...MjjkPQkkkN...
+        ...MjkkkkkkkN... ...MjkPQQRkkN... ...MjkPQQRkkN...
+        ..MjkkkkkkkkkN.. ..MjkkkQRkkkkN.. ..MjkPQkkQRkkN..
+        ..MkkkkkkkkkkO.. ..MkkkkkkkkkkO.. ..MkkkkkkkkkkO..
+        ..NyyyyyyyyyyO.. ..NyyyyyyyyyyO.. ..NyyyyyyyyyyO..
+        ..NxxzxxxxxxxO.. ..NxxzxxxxxxxO.. ..NxxzxxxxxxxO..
+        ...NxxxxxxwwO... ...NxxxxxxwwO... ...NxxxxxxwwO...
+        ...NNxxwwwwOO... ...NNxxwwwwOO... ...NNxxwwwwOO...
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        """,
+}
+SILL_AT = 12
+
+# A heap of redstone dust behind glass.
+DUST = pixel_map([
+    "................",
+    "................",
+    "...abbbbbbbba...",
+    "...bkkkkkkkkb...",
+    "...bkkkkkkkkb...",
+    "...bkkkwwkkkb...",
+    "...bkkwzywkkb...",
+    "...bkwyxzywkb...",
+    "...bwyxywxxwb...",
+    "...bwxyzxywvb...",
+    "...bvwxxwxvvb...",
+    "...bkvvwvvvkb...",
+    "...bcddddddcb...",
+    "...abbbbbbbba...",
+    "................",
+    "................",
+])
+# In a wall its frame is open for one pixel on either side: there the wall's own plate shows.
+DUST_DOOR = [row.replace("bwxyzxywvb", ".wxyzxywv.") for row in DUST]
+
+
+def hatch(kind, way, grade, shell):
+    """At rest and at work, on a shell or, for a wall, on nothing."""
+    rows = lay(shell, columns(DOORS[kind])[list(ARROWS).index(way)], 0, 2)
+    posts = list(GRADES).index(grade)
+    for post in range(posts):
+        rows = lay(rows, ["M", "N"], SIZE // 2 - posts + 2 * post, SILL_AT)
+    metal = dict(zip("MNO", GRADES[grade]))
+    return [paint(rows, {**metal, "m": metal["O"], **light(KINDS[kind], work), **ARROWS[way][work], **TINTS[way]}) for work in (False, True)]
+
+
+def hatches(textures):
+    for suffix, shell, dust in (("", HATCH, DUST), ("_formed", NOTHING, DUST_DOOR)):
+        for kind in KINDS:
+            for way in ARROWS:
+                for grade in GRADES:
+                    add(textures, f"{grade}{kind}_{way}hatch{suffix}", *hatch(kind, way, grade, shell))
+        add(textures, f"redstone_hatch{suffix}", *(paint(lay(shell, dust), light("redstone", work)) for work in (False, True)))
+
+
+# What a hatch's open face wears on its edge: corners alone where the hatch leaves the face to others,
+# wedges between them where it works through it by itself. The wedges point into it or out of it.
+SIGNS = columns("""
+    ......PPPP...... .......QQ....... ......PPPP...... ................ ................
+    .PPP...PP...PPP. .QQQ..QQQQ..QQQ. .PPP...PP...PPP. .PPP........PPP. .QQQ........QQQ.
+    .P............P. .Q............Q. .P............P. .P............P. .Q............Q.
+    .P............P. .Q............Q. .P............P. .P............P. .Q............Q.
+    ................ ................ ................ ................ ................
+    ................ ................ ................ ................ ................
+    P..............P .Q............Q. .Q.............P ................ ................
+    PP............PP QQ............QQ QQ............PP ................ ................
+    PP............PP QQ............QQ QQ............PP ................ ................
+    P..............P .Q............Q. .Q.............P ................ ................
+    ................ ................ ................ ................ ................
+    ................ ................ ................ ................ ................
+    .P............P. .Q............Q. .Q............Q. .P............P. .Q............Q.
+    .P............P. .Q............Q. .Q............Q. .P............P. .Q............Q.
+    .PPP...PP...PPP. .QQQ..QQQQ..QQQ. .QQQ..QQQQ..QQQ. .PPP........PPP. .QQQ........QQQ.
+    ......PPPP...... .......QQ....... .......QQ....... ................ ................
+""")
+SIGN_NAMES = ("input", "output", "both", "input_open", "output_open")
+
+# ---------------------------------------------------------------- the Crate and the Flux Rack
+
+# A Crate alone, and its plate where Crates join: the white runs on, with a bolt where four of them meet.
+# The node at its corner is no wider than the edge, for an edge that runs on is read two pixels further
+# along (ShellFace) and would show a wider one twice.
+CRATE, CRATE_PANEL = columns("""
+    cc555555555555cc d44444444444444d
+    ce444444444444ec 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    5444444444444443 4444444444444444
+    ce333333333333ec 4444444444444444
+    cc222222222222cc d44444444444444d
+""")
+# The window, empty and with one, two and three courses of goods in it.
+GOODS = {"A": (255, 226, 150), "B": (238, 176, 66), "F": (170, 104, 26), "G": (104, 58, 14)}
+CONTENTS = columns("""
+    ................ ................ ................ ................
+    ................ ................ ................ ................
+    ...bbbbbbbbbb... ...bbbbbbbbbb... ...bbbbbbbbbb... ...bbbbbbbbbb...
+    ..bkkkkkkkkkkb.. ..bkkkkkkkkkkb.. ..bkkkkkkkkkkb.. ..bkkkkkkkkkkb..
+    ..bkkkkkkjjkkb.. ..bkkkkkkjjkkb.. ..bkkkkkkjjkkb.. ..bAAAAFAAAAFb..
+    ..bkkkkkjjkkkb.. ..bkkkkkjjkkkb.. ..bkkkkkjjkkkb.. ..bBBBBGBBBBGb..
+    ..bkkkkjjkkjkb.. ..bkkkkjjkkjkb.. ..bkkkkjjkkjkb.. ..bFFFGkFFFGkb..
+    ..bkkkjjkkjkkb.. ..bkkkjjkkjkkb.. ..bAAAAFAAAAFb.. ..bAAAAFAAAAFb..
+    ..bkkjjkkjkkkb.. ..bkkjjkkjkkkb.. ..bBBBBGBBBBGb.. ..bBBBBGBBBBGb..
+    ..bkkjkkjkkkkb.. ..bkkjkkjkkkkb.. ..bFFFGkFFFGkb.. ..bFFFGkFFFGkb..
+    ..bkkkkjkkkkkb.. ..bAAAAFAAAAFb.. ..bAAAAFAAAAFb.. ..bAAAAFAAAAFb..
+    ..bkkkkkkkkkkb.. ..bBBBBGBBBBGb.. ..bBBBBGBBBBGb.. ..bBBBBGBBBBGb..
+    ..bkkkkkkkkkkb.. ..bFFFGkFFFGkb.. ..bFFFGkFFFGkb.. ..bFFFGkFFFGkb..
+    ...bbbbbbbbbb... ...bbbbbbbbbb... ...bbbbbbbbbb... ...bbbbbbbbbb...
+    ................ ................ ................ ................
+    ................ ................ ................ ................
+""")
+
+# A quarter of a Flux Rack: half a white bar all round, the black seat, and the crystal in it, which is
+# bigger from lead to darmstadtium.
+CELLS = dict(zip(("empty", "lead", "nickel", "silver", "lithium", "darmstadtium"), columns("""
+    d333333d d333333d d333333d d333333d d333333d d333333d
+    3aaaaaa5 3aaaaaa5 3aaaaaa5 3aaaaaa5 3aaaaaa5 3aaaaaa5
+    3akkkka5 3akkkka5 3akykka5 3akyxka5 3akyxka5 3ayzxxa5
+    3akccka5 3akyxka5 3azyxka5 3azyxwa5 3azyxwa5 3ayzxwa5
+    3akbbka5 3ayyxwa5 3ayyxwa5 3ayyxwa5 3azyxwa5 3ayzxwa5
+    3akkkka5 3axxwwa5 3axxwwa5 3akxwka5 3ayxwwa5 3axywwa5
+    3accccc5 3accccc5 3accccc5 3accccc5 3accccc5 3accccc5
+    d555555d d555555d d555555d d555555d d555555d d555555d
+"""), strict=True))
+CRYSTALS = list(CELLS)[1:]
+# Where racks end: loose, and in a standing vault.
+RACK, RACK_FORMED = columns("""
+    bc555555555555cb b55555555555555b
+    ceddddddddddddec 5dddddddddddddd3
+    5dkkkka53akkkkd3 5dkkkka53akkkkd3
+    5dkccka53akcckd3 5dkccka53akcckd3
+    5dkbbka53akbbkd3 5dkbbka53akbbkd3
+    5dkkkka53akkkkd3 5dkkkka53akkkkd3
+    5dccccc53accccd3 5dccccc53accccd3
+    5d55555dd55555d3 5d55555dd55555d3
+    5d33333dd33333d3 5d33333dd33333d3
+    5daaaaa53aaaaad3 5daaaaa53aaaaad3
+    5dkkkka53akkkkd3 5dkkkka53akkkkd3
+    5dkccka53akcckd3 5dkccka53akcckd3
+    5dkbbka53akbbkd3 5dkbbka53akbbkd3
+    5dkkkka53akkkkd3 5dkkkka53akkkkd3
+    ceddddddddddddec 5dddddddddddddd3
+    bc333333333333cb b33333333333333b
+""")
+
+
+def rack(crystal):
+    """Four cells of one crystal."""
+    return [row * 2 for row in CELLS[crystal]] * 2
+
+
+def everything():
+    """name -> image, all of them."""
+    textures = {}
+    hatches(textures)
+    for name, rows in zip(SIGN_NAMES, SIGNS, strict=True):
+        textures[f"hatch_marker_{name}"] = paint(rows, {"P": IN, "Q": OUT})
+    for fill, rows in enumerate(CONTENTS):
+        textures[f"crate_{fill}"] = paint(lay(CRATE, rows), GOODS)
+        textures[f"crate_{fill}_panel"] = paint(lay(CRATE_PANEL, rows), GOODS)
+    textures["flux_rack"] = paint(RACK)
+    textures["flux_rack_formed"] = paint(RACK_FORMED)
+    textures["flux_rack_empty"] = paint(rack("empty"))
+    for crystal in CRYSTALS:
+        # Here the picture without a suffix is the one at work, and `_dark` the one at rest.
+        rest, work = twice(rack(crystal), (crystal,))
+        textures |= {f"flux_rack_{crystal}": work, f"flux_rack_{crystal}_dark": rest, f"flux_rack_{crystal}_glow": shining(rest, work)}
+    return textures
+
+
+# ---------------------------------------------------------------- the checks
+
+STUFFS = {**{f"the grade {grade or 'none'}": dict(zip("MNO", metal)) for grade, metal in GRADES.items()},
+          **{f"the arrow {way}{'at work' if work else 'at rest'}": arrow for way, arrows in ARROWS.items() for work, arrow in enumerate(arrows)},
+          **{f"the glass of {way}": tint for way, tint in TINTS.items()}, "the goods": GOODS}
+
+
+def holes_in(image):
+    """The clear pixels that no way of clear pixels joins with the picture's edge."""
+    clear = {spot for spot in DOTS if not image.getpixel(spot)[3]}
+    reached = [spot for spot in clear if min(spot) == 0 or max(spot) == SIZE - 1]
+    clear -= set(reached)
+    while reached:
+        x, y = reached.pop()
+        beside = clear & {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)}
+        clear -= beside
+        reached += beside
+    return clear
+
+
+def check(textures, stuffs=STUFFS):
+    check_colors(stuffs)
+    check_pictures(textures, lambda name: name.endswith("hatch_formed") or name.startswith("hatch_marker"))
+    blocks = {name: image for name, image in textures.items() if not name.endswith("_glow")}
+    seen = {}
+    for name, image in blocks.items():
+        twin = seen.setdefault(image.tobytes(), name)
+        assert twin == name, f"{name} is the same picture as {twin}"
+
+    shell = paint(HATCH)
+    for name, image in blocks.items():
+        if name.endswith(("hatch", "hatch_formed")):
+            formed = name.endswith("_formed")
+            assert f"{name}_glow" in textures, f"nothing on {name} shows that it works"
+            for spot in AROUND:
+                assert not textures[f"{name}_glow"].getpixel(spot)[3], f"{name} shines on its edge, at {spot}"
+                assert image.getpixel(spot) == (CLEAR if formed else shell.getpixel(spot)), \
+                    f"{name} {'covers the edge of the wall' if formed else 'has an edge of its own'} at {spot}"
+            assert not formed or not holes_in(image), f"{name}: a hole in the door at {min(holes_in(image))}"
+        if name.startswith("hatch_marker"):
+            inside = [spot for spot in DOTS if spot not in AROUND and image.getpixel(spot)[3]]
+            assert not inside, f"{name} lies on the door at {inside[0]}"
+
+    for suffix in ("", "_panel"):
+        before = -1
+        for fill in range(len(CONTENTS)):
+            image, empty = textures[f"crate_{fill}{suffix}"], textures[f"crate_0{suffix}"]
+            assert all(image.getpixel(spot) == empty.getpixel(spot) for spot in AROUND), f"crate_{fill}{suffix} has an edge of its own"
+            shown = sum(image.getpixel(spot) != empty.getpixel(spot) for spot in DOTS)
+            assert shown > before, f"crate_{fill}{suffix} shows no more than the one before"
+            before = shown
+            if suffix:
+                check_runs_on(f"crate_{fill}{suffix}", image, textures[f"crate_{fill}"])
+
+    empty = textures["flux_rack_empty"]
+    seats = {(x + 8 * right, y + 8 * down) for x in range(2, 6) for y in range(2, 6) for right in (0, 1) for down in (0, 1)}
+    for name in ["flux_rack_empty", *(f"flux_rack_{crystal}{suffix}" for crystal in CRYSTALS for suffix in ("", "_dark"))]:
+        image = textures[name]
+        for x, y in DOTS:
+            here = image.getpixel((x, y))
+            assert here == image.getpixel(((x + 8) % SIZE, y)) == image.getpixel((x, (y + 8) % SIZE)), f"{name}: its four cells are not alike at {x},{y}"
+            assert (x, y) in seats or here == empty.getpixel((x, y)), f"{name}: bars of its own at {x},{y}"
+        check_runs_on(name, image, textures["flux_rack_formed"])
+    for crystal in CRYSTALS:
+        lit, dark = (sum(map(sum, (textures[f"flux_rack_{crystal}{suffix}"].getpixel(spot)[:3] for spot in seats))) for suffix in ("", "_dark"))
+        assert dark < lit, f"flux_rack_{crystal} is no brighter at work than at rest"
+    for name in ("flux_rack", "flux_rack_formed"):
+        cut = [spot for spot in DOTS if spot not in AROUND and textures[name].getpixel(spot) != empty.getpixel(spot)]
+        assert not cut, f"{name}: its edge cuts a cell at {cut[0]}"
+
+
+# Changes for `selftest`.
+
+def lit_seam(textures):
+    """A white line along the top of every Crate's plate."""
+    for fill in range(len(CONTENTS)):
+        for x in range(SIZE):
+            dot(f"crate_{fill}_panel", x, 0, "5")(textures)
+
+
+def one_box(textures):
+    """A Crate two thirds full with one pixel in it."""
+    textures["crate_2"] = textures["crate_0"].copy()
+    dot("crate_2", 8, 8, "5")(textures)
+
+
+def bolts(textures):
+    """The same new bolt in all four cells of one rack."""
+    for x in (0, 8):
+        for y in (0, 8):
+            dot("flux_rack_lead_dark", x, y, "5")(textures)
+
+
+def exchanged(textures):
+    """A crystal that is dark at work and lit at rest."""
+    textures["flux_rack_nickel"], textures["flux_rack_nickel_dark"] = textures["flux_rack_nickel_dark"], textures["flux_rack_nickel"]
+
+
+
+
+if __name__ == "__main__":
+    run(everything, check, CASES)

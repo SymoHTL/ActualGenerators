@@ -16,24 +16,17 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Which tile a formed shell block wears in the middle of its faces, and whether a heating coil
- * glows: both a hash of the block's position, so a wall is never a grid of one motif and nothing
+ * Which tile a formed shell block wears in the middle of its faces: a hash of the block's
+ * position, so a wall is never a grid of one motif and nothing
  * is saved, synced or ticked for it. And which wall a hatch is rimmed as, from the blocks round it. The client's {@code ConnectedCasingModel} asks this class
  * when a chunk is built; it lives outside the client so the gametests can pin it.
  *
- * <p>The candidate sheet's script ({@code art/mockups/generate_shell_variants.py}, {@code pick()}
- * and {@code hot()}) is a copy of these lines, and both are pinned to the same table of
+ * <p>The candidate sheet's script ({@code art/mockups/generate_shell_variants.py}, {@code pick()})
+ * is a copy of these lines, and both are pinned to the same table of
  * positions, the script by its {@code check()} and this class by {@code ShellPatternTests}, so
  * what the sheet shows is what the game draws.
  */
 public final class ShellPattern {
-    /** Of a hundred cells of a coil course, how many glow. */
-    public static final int GLOW_SHARE = 30;
-    /** How many blocks of a course a cell is, picked per course, so the runs are of two to four. */
-    private static final int[] CELL_LENGTHS = {2, 3, 4};
-    /** Salts a course's hash, so its cell length is not the roll of a block of it. */
-    private static final int COURSE_SALT = 0x6A09E667;
-
     /** A formed block that is none of the walls asked for; what {@code List.indexOf} says of it. */
     private static final int NO_WALL = -1;
     /** Nothing formed. */
@@ -80,19 +73,6 @@ public final class ShellPattern {
             return 0;
         }
         return middleFor(pos, shares);
-    }
-
-    /**
-     * Whether a heating coil at {@code pos} glows. A course (its y) is cut into cells of two,
-     * three or four blocks along x and z, the length and where the cuts fall set by the
-     * course; a cell glows on its roll, so glowing coils come in runs along a wall, never one
-     * by one in the middle of it.
-     */
-    public static boolean glows(BlockPos pos) {
-        int course = Mth.murmurHash3Mixer(pos.getY() ^ COURSE_SALT);
-        int length = CELL_LENGTHS[Math.floorMod(course, CELL_LENGTHS.length)];
-        int offset = (course >>> 8) % length;
-        return roll(Math.floorDiv(pos.getX() + offset, length), pos.getY(), Math.floorDiv(pos.getZ() + offset, length)) < GLOW_SHARE;
     }
 
     /**

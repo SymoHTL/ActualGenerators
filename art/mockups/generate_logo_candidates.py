@@ -3,8 +3,9 @@ Nothing is built from them.
 
 Every candidate is made of textures the mod ships or shipped when the logo was made, pixel for pixel: a block
 the way the game draws it in a slot (top at full light, the left face at 0.8, the right at 0.6) or one face
-flat. Nothing is drawn here and nothing is smoothed, so a candidate is a picture of the mod and
-reads the same at 16 pixels as at 288.
+flat. Nothing is smoothed, so a candidate is a picture of the mod and reads the same at 16 pixels
+as at 288. The array's three faces are drawn here as they were when the logo was made: the
+blocks went white on 2026-12-30 (generate_ceramic_walls.py), the logo did not.
 
 A slot shows a block from thirty degrees above: its top is half as deep as it is wide and its
 sides are 1.22 times as tall as the top is deep. Here a side is 1.25 times (ten pixels a texel
@@ -22,8 +23,7 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-import generate_item_mockups
-import generate_tesla_textures
+from generate_item_mockups import CASING, COPPER, FLUX, HEAT, machine_casing
 
 TEXTURES = Path("src/main/resources/assets/actualgenerators/textures/block")
 OUT = Path("art/mockups/candidates/logo.png")
@@ -37,12 +37,60 @@ DARK = (27, 27, 31, 255)
 WHITE = (255, 255, 255, 255)
 SIZES = (96, 64, 32, 16)
 BIG = 288
+# The Tesla coil's wire, darkest last, its charge and its core.
+WIRE_LIGHT, WIRE, WIRE_DARK = (200, 118, 60), (167, 92, 46), (110, 58, 30)
+SPARK, SPARK_DARK = (87, 199, 224), (40, 120, 150)
+INK = (24, 26, 30)
 # A side's height over the top's depth: the game's slot is cos 30 / (sqrt 2 * sin 30) = 1.2247.
 SIDE = (5, 4)
 
 
 def texture(name):
     return Image.open(TEXTURES / (name + ".png")).convert("RGBA").crop((0, 0, B, B))
+
+
+def coil():
+    """The standing coil's side: two thick strands wound on a dark core, a charge running them."""
+    picture = Image.new("RGBA", (B, B), INK)
+    draw = ImageDraw.Draw(picture)
+    for strand in range(2):
+        for y in range(B):
+            x = strand * 8 + y // 2
+            for step, colour in enumerate((WIRE_LIGHT, WIRE_LIGHT, WIRE, WIRE, WIRE_DARK)):
+                draw.point(((x + step) % B, y), fill=colour)
+            if y % 4 == 0:
+                draw.point(((x + 5) % B, y), fill=SPARK_DARK)
+                draw.point(((x + 5) % B, y + 1), fill=SPARK)
+    return picture
+
+
+def coil_end():
+    """Its end: the strands cut through, wound round the core."""
+    picture = Image.new("RGBA", (B, B), INK)
+    draw = ImageDraw.Draw(picture)
+    for ring, colour in ((1, WIRE_DARK), (2, WIRE), (3, WIRE_LIGHT), (4, WIRE)):
+        draw.rectangle([ring, ring, B - 1 - ring, B - 1 - ring], outline=colour)
+    draw.rectangle([6, 6, 9, 9], fill=SPARK_DARK)
+    draw.point([(7, 7), (8, 8)], fill=SPARK)
+    return picture
+
+
+def array_front():
+    """The controller's face: the field gauge over a spark gap, let into the casing."""
+    c = machine_casing()
+    c.rect(3, 3, 12, 9, CASING[0])
+    c.rect(4, 4, 11, 8, FLUX[0])
+    # The gradient the array reads, drawn as a line climbing to the right.
+    for x in range(4, 12):
+        c.dot(x, 8 - (x - 4) // 2, FLUX[4])
+    c.dot(11, 4, FLUX[4])
+    c.rect(4, 11, 11, 12, CASING[1])
+    for x in (5, 7, 9):
+        c.dot(x, 11, COPPER[3])
+        c.dot(x, 12, COPPER[1])
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        c.dot(x, y, HEAT[3])
+    return c.img
 
 
 def lit(colour, light):
@@ -88,12 +136,8 @@ def flat(face, s=BIG // B):
 def candidates():
     """The name on the sheet, the picture at 288, the textures it may take colours from, and
     whether it is a block."""
-    # The logo shows the block as it was when the logo was made: a standing coil's ends join since 2026-12-23, and
-    # the controller's front has the rim of its deck since 2026-12-28.
-    front = generate_item_mockups.machine_casing()
-    generate_item_mockups.tesla_array_gauge(front, True)
-    face = front.img.convert("RGBA")
-    tesla = [generate_tesla_textures.cable_top(True), face, texture("tesla_coil_formed")]
+    face = array_front()
+    tesla = [coil_end(), face, coil()]
     bank = [texture("surge_bank_top"), texture("surge_bank_front"), texture("logic_pad")]
     return [
         ("A  Tesla Array, as a block", block(*tesla), tesla, True),

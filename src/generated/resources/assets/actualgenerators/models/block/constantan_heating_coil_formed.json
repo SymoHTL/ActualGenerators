@@ -1,5 +1,5 @@
 {
-  "glows": true,
+  "hot": true,
   "loader": "actualgenerators:connected_casing",
   "shares": [
     70,
@@ -9,10 +9,10 @@
   ],
   "textures": {
     "frame": "actualgenerators:block/constantan_heating_coil_formed",
-    "glow": "actualgenerators:block/constantan_heating_coil_glow",
-    "glow_alone": "actualgenerators:block/constantan_heating_coil_glow_alone",
-    "glow_left_end": "actualgenerators:block/constantan_heating_coil_glow_left_end",
-    "glow_right_end": "actualgenerators:block/constantan_heating_coil_glow_right_end",
+    "hot": "actualgenerators:block/constantan_heating_coil_hot",
+    "hot_alone": "actualgenerators:block/constantan_heating_coil_hot_alone",
+    "hot_left_end": "actualgenerators:block/constantan_heating_coil_hot_left_end",
+    "hot_right_end": "actualgenerators:block/constantan_heating_coil_hot_right_end",
     "panel": "actualgenerators:block/constantan_heating_coil_formed",
     "particle": "actualgenerators:block/constantan_heating_coil_formed",
     "top": "actualgenerators:block/constantan_heating_coil_top_formed",

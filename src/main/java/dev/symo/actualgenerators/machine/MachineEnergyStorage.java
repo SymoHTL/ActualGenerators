@@ -42,6 +42,8 @@ public class MachineEnergyStorage implements IEnergyStorage {
      */
     @NotSaved("the machine asks again on its first tick and sets it then")
     private long wakeAt;
+    @NotSaved("only ever compared with what it was a tick ago")
+    private long passes;
     @NotSaved("worked out from the upgrades and the config by the load (applyUpgrades) before the charge is read")
     private long capacity;
     // Rates stay int: a per-tick figure past two billion FE is not a balance anyone will tune.
@@ -124,6 +126,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
      * which move the edge without a change of the level.
      */
     private void lower(long to) {
+        passes++;
         boolean wasFull = isFull();
         energy = to;
         onChanged.run();
@@ -134,6 +137,7 @@ public class MachineEnergyStorage implements IEnergyStorage {
 
     /** Every way the buffer goes up ends here; a machine waiting for this much is told once. */
     private void raise(long to) {
+        passes++;
         energy = to;
         onChanged.run();
         if (wakeAt > 0 && energy >= wakeAt) {
@@ -179,6 +183,11 @@ public class MachineEnergyStorage implements IEnergyStorage {
     @Override
     public int getMaxEnergyStored() {
         return (int) Math.min(capacity, Integer.MAX_VALUE);
+    }
+
+    /** Another number after every change of what is in it: whether something went in or out since is one compare. */
+    public long passes() {
+        return passes;
     }
 
     /** FE actually in the buffer, unclamped. */

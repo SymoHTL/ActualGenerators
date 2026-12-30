@@ -412,6 +412,29 @@ public final class ConnectedTextureTests {
         ModBlocks.allHatches().forEach(hatch -> hatches.add(hatch.get()));
         helper.assertTrue(walls.size() >= 5 && hatches.size() >= 30, "walls and hatches looked at: " + walls.size() + " and " + hatches.size());
         Set<String> wrong = new TreeSet<>();
+        for (Block hatch : hatches) {
+            String door = looks.texture(hatch.defaultBlockState().setValue(MultiblockCasingBlock.FORMED, true), "door");
+            if (door == null) {
+                wrong.add(id(hatch) + " has no door to lay on a wall's plate");
+                continue;
+            }
+            // What lies on the wall's plate leaves the plate's edge alone, or the wall has a line where the hatch stands.
+            BufferedImage image = PadLookTests.image("textures/" + ResourceLocation.parse(door).getPath() + ".png");
+            int drawn = 0;
+            for (int at = 0; at < image.getWidth() * image.getHeight(); at++) {
+                int x = at % image.getWidth();
+                int y = at / image.getWidth();
+                int alpha = image.getRGB(x, y) >>> 24;
+                drawn += alpha == 255 ? 1 : 0;
+                int edge = Math.min(Math.min(x, y), Math.min(image.getWidth() - 1 - x, image.getHeight() - 1 - y));
+                if (alpha != 0 && (alpha != 255 || edge < image.getWidth() / 8)) {
+                    wrong.add(id(hatch) + "'s door reaches the edge of its block at " + x + ", " + y + " or is half there");
+                }
+            }
+            if (drawn == 0) {
+                wrong.add(id(hatch) + "'s door is empty");
+            }
+        }
         for (Block wall : walls) {
             BlockState standing = wall.defaultBlockState().setValue(MultiblockCasingBlock.FORMED, true);
             String surface = ((MultiblockCasingBlock) wall).surface();
@@ -434,7 +457,7 @@ public final class ConnectedTextureTests {
                 }
             }
         }
-        helper.assertTrue(wrong.isEmpty(), wrong.size() + " rims are not their wall's: "
+        helper.assertTrue(wrong.isEmpty(), wrong.size() + " rims are not their wall's or doors not on it: "
                 + String.join("; ", new ArrayList<>(wrong).subList(0, Math.min(wrong.size(), 6))));
         helper.succeed();
     }

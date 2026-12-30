@@ -18,7 +18,7 @@ was redesigned from scratch.
 > Drilling Rig brings ore up from under the bedrock and the Particle Collider makes
 > the metal of the top tier. The Block Shifter, the Pump, the Harvester and the
 > Arc Pylon work in the world around them. Everything has a recipe and is covered
-> by gametests. The textures are placeholders until they are redrawn by hand.
+> by gametests.
 
 ## Design pillars
 
@@ -737,7 +737,7 @@ src/main/java/dev/symo/actualgenerators/
   datagen/                  data providers; run with ./gradlew runData (not in the jar)
   gametest/                 gametests; run with ./gradlew runGameTestServer (not in the jar)
   bench/                    the bench world and the showroom (dev only, not in the jar)
-src/main/resources/assets/actualgenerators/     textures (scripted placeholders until redrawn), sounds (scripted), the guide's pages
+src/main/resources/assets/actualgenerators/     textures and sounds (both scripted), the guide's pages
 src/generated/resources/                        everything datagen owns -- never hand-edit
 src/main/templates/META-INF/neoforge.mods.toml  mod metadata template
 tools/sparkreport.py                            reads and diffs the dev client's spark profiles

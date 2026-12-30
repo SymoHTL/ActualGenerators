@@ -1,9 +1,11 @@
 package dev.symo.actualgenerators.machine;
 
+import dev.symo.actualgenerators.client.ClientHooks;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.menu.WindowBlock;
 import dev.symo.actualgenerators.network.ClientTag;
+import dev.symo.actualgenerators.network.WorkLightPayload;
 import dev.symo.actualgenerators.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -24,6 +26,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -37,6 +40,7 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -69,6 +73,8 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private static final String KEY_REDSTONE = "RedstoneMode";
     private static final String KEY_OVERCLOCK = "Overclock";
     private static final String KEY_WORKING = "Working";
+    /** In what a client is sent and never in a save. */
+    private static final String KEY_LIT = "Lit";
 
     protected final MachineEnergyStorage energy;
     protected final UpgradeInventory upgrades;
@@ -171,6 +177,14 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
     private long tickedAt = -1;
     @NotSaved("the game time of the next beat of the work sound: a machine at work says so again at once after a load")
     private long nextBeat;
+    @NotSaved("told a client with the block; a machine that works says so on its first tick")
+    private boolean lit;
+    @NotSaved("the game time its lights go out at, unless it works again before")
+    private long litUntil;
+    @NotSaved("what traffic() said a tick ago")
+    private long trafficSeen;
+    @NotSaved("false until the first tick has read it: what a save brings is no traffic")
+    private boolean trafficKnown;
     @NotSaved("the game time each strike of this machine was heard at last: a second later it is heard again")
     private @Nullable Map<SoundEvent, Long> struckAt;
 
@@ -661,6 +675,7 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             hurryTransferIfBufferIsTight(workedEnergy);
         }
         beat(level, didWork);
+        light(level, didWork);
 
         ticksSinceAutoIo++;
         if (--autoIoCooldown <= 0) {
@@ -676,10 +691,10 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         }
 
         if (didWork != working) {
-            // Saved, and a comparator on a controller reads it. No client is told: nothing a client
-            // draws follows from it, and a machine short of power or on a full buffer starts and
-            // stops every other tick. Until 2026-12-17 each of those sent the block and its whole
-            // save to every client near it (EnergyBalanceTests, the fifth reading of every row).
+            // Saved, and a comparator on a controller reads it. No client is told: a machine short of
+            // power or on a full buffer starts and stops every other tick, and its lights are told
+            // on their own, with a wait before they go out (light). Until 2026-12-17 each of those sent
+            // the block and its whole save to every client near it (EnergyBalanceTests, the fifth reading of every row).
             if (!didWork && halt != Halt.NONE) {
                 // The stop that cut work short, and only that one: a machine that stands still is
                 // not written down again at every look for work, so what a player puts right after
@@ -747,6 +762,77 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
             sound(level, sound.sound(), sound.volume(), sound.pitch());
         }
         heard(level);
+    }
+
+    // ------------------------------------------------------------------ its lights
+
+    /**
+     * Its lights go on with the first tick of work and out once it has done none for as long as its sound is heard after it: two
+     * seconds, which is longer than a machine that waits for power or room sleeps between two looks, so none of them blinks.
+     * Whoever has the chunk is told of each, once. A compare a tick and nothing else.
+     */
+    private void light(ServerLevel level, boolean didWork) {
+        long now = level.getGameTime();
+        if (isAtWork(didWork)) {
+            litUntil = now + WorkSound.BEAT_TICKS;
+        }
+        boolean on = now < litUntil;
+        if (on != lit) {
+            lit = on;
+            PacketDistributor.sendToPlayersTrackingChunk(level, new ChunkPos(worldPosition), new WorkLightPayload(worldPosition, on));
+        }
+    }
+
+    /** Whether this tick is one its lights are on for: it works, or for one that only holds and hands on, something went in or out. */
+    private boolean isAtWork(boolean didWork) {
+        if (hasWork()) {
+            return didWork || runsOn();
+        }
+        long before = trafficSeen;
+        trafficSeen = traffic();
+        boolean first = !trafficKnown;
+        trafficKnown = true;
+        return !first && trafficSeen != before;
+    }
+
+    /** For a machine without work of its own: another number whenever something went in or out of it. */
+    protected long traffic() {
+        return energy.passes();
+    }
+
+    /** Whether its lights are on, as the server says it. */
+    public final boolean isLit() {
+        return lit;
+    }
+
+    /** Where it shines while its lights are on: its own block, or every block of a box that stands. */
+    public long[] shines() {
+        return new long[]{worldPosition.asLong()};
+    }
+
+    /** On the client: the server's word on its lights. */
+    public final void lightsTold(boolean on) {
+        lit = on;
+        showLights();
+    }
+
+    /** On the client: it has come, it has gone, its lights or its box are other ones. */
+    protected final void showLights() {
+        if (level != null && level.isClientSide && ClientHooks.isWhereThePlayerIs(level)) {
+            WorkLights.show(level, worldPosition, lit && !isRemoved() ? shines() : WorkLights.NONE);
+        }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        showLights();
+    }
+
+    @Override
+    public void setRemoved() {
+        super.setRemoved();
+        showLights();
     }
 
     /** The work sound has just been said, which is when a machine whose work is seen from far off says what is seen: once a beat. */
@@ -1538,6 +1624,17 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         tag.putByte(KEY_REDSTONE, (byte) redstoneMode.ordinal());
         tag.putInt(KEY_OVERCLOCK, overclock.workedTicks());
         tag.putBoolean(KEY_WORKING, working);
+        if (lit && !(level instanceof ServerLevel)) {
+            // The player's game copies a block before it breaks it ahead of the server, and lays the copy again when the server says no.
+            tag.putBoolean(KEY_LIT, true);
+        }
+    }
+
+    /** A picked block is no block at work. */
+    @Override
+    public void removeComponentsFromTag(CompoundTag tag) {
+        super.removeComponentsFromTag(tag);
+        tag.remove(KEY_LIT);
     }
 
     @Override
@@ -1557,13 +1654,20 @@ public abstract class MachineBlockEntity extends BlockEntity implements Clearabl
         if (tag.contains(KEY_ENERGY)) {
             energy.load(tag.getCompound(KEY_ENERGY));
         }
+        if (level != null && level.isClientSide) {
+            lightsTold(tag.getBoolean(KEY_LIT));
+        }
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         saveAdditional(tag, registries);
-        return ClientTag.fitted(tag);
+        CompoundTag fitted = ClientTag.fitted(tag);
+        if (lit) {
+            fitted.putBoolean(KEY_LIT, true);
+        }
+        return fitted;
     }
 
     @Override

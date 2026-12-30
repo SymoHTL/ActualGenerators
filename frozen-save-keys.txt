@@ -191,6 +191,7 @@ key LinkNetworkManager Z
 key LogicPadBlockEntity Faces
 key LostPicture id
 key MachineBlockEntity Energy
+key MachineBlockEntity Lit
 key MachineBlockEntity Overclock
 key MachineBlockEntity RedstoneMode
 key MachineBlockEntity Sides

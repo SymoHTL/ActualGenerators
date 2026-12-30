@@ -57,7 +57,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
     private static final String[] HATCH_JOINS = {"polymer_decking", "refractory_bricks", "extreme_temperature_casing", "pressure_casing"};
     /** Cracked brick, scorched brick, band tensioner (the sight hole was sent back). */
     private static final int[] BRICK_SHARES = {60, 15, 15, 10};
-    /** Clamp, lead, thermocouple; the glow comes in runs on top of them (ShellPattern.glows). */
+    /** Clamp, lead, thermocouple; while the furnace works all of them glow, and these are not seen. */
     private static final int[] HEATING_COIL_SHARES = {70, 12, 10, 8};
     private static final int[] TESLA_COIL_SHARES = {90, 3, 3, 1, 3};
     private static final int[] PLATE_SHARES = {70, 10, 8, 7, 5};
@@ -273,7 +273,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
         wallController(ModBlocks.DEPOT.get(), "polymer_decking", "polymer_decking");
 
         // A coil course is read along the wall, like the array's coil up its tower: a side and an end.
-        // Formed, its sides wear detail tiles and glow in runs along the course.
+        // Formed, its sides wear detail tiles, and glow while the furnace works.
         column(ModBlocks.COPPER_HEATING_COIL.get(), "copper_heating_coil", HEATING_COIL_SHARES, true, false);
         column(ModBlocks.CONSTANTAN_HEATING_COIL.get(), "constantan_heating_coil", HEATING_COIL_SHARES, true, false);
 
@@ -506,17 +506,17 @@ public class ModBlockStateProvider extends BlockStateProvider {
     /**
      * A shell block that is a column rather than part of a surface: the array's towers are read
      * up and down, not across, so they wear a side and an end rather than a connected plate.
-     * Formed with detail tiles or a glow, it is a connected model whose frame is its panel: the
-     * side drawn whole as one quad, one of its {@code shares}' tiles, and for a heating coil one
-     * of its four glowing tiles where {@code glows}. Its end {@code joins} the ends beside it (the
+     * Formed with detail tiles, it is a connected model whose frame is its panel: the
+     * side drawn whole as one quad, one of its {@code shares}' tiles, and for a coil that turns {@code hot}
+     * one of its four glowing tiles while the machine works. Its end {@code joins} the ends beside it (the
      * towers are as many blocks thick as the array is large), or is one picture a block where no
      * two of them are ever seen side by side: a heating coil's course has casing above and below
      * it.
      */
-    private void column(Block block, String name, int[] shares, boolean glows, boolean endJoins) {
+    private void column(Block block, String name, int[] shares, boolean hot, boolean endJoins) {
         ModelFile loose = models().cubeColumn(name, modLoc("block/" + name), modLoc("block/" + name + "_top"));
         BlockModelBuilder formed = connected(name + "_formed", name + "_formed", name + "_formed",
-                endJoins ? null : name + "_top_formed", endJoins ? null : "nw", null, null, shares, glows ? name : null);
+                endJoins ? null : name + "_top_formed", endJoins ? null : "nw", null, null, shares, hot ? name : null);
         if (endJoins) {
             withEnds(formed, name);
         }
@@ -558,8 +558,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
     /**
      * A shell block: loose, the plain block; formed, the connected model that shows its own rim
      * only where the structure ends and {@code panel}'s plate where it goes on
-     * ({@code actualgenerators:connected_casing}). A hatch joins with the machine casing's plate
-     * and keeps its door in the middle; a casing's middle is one of its tiles ({@code <panel>_panel_1}
+     * ({@code actualgenerators:connected_casing}). A hatch is a plain block of the wall it stands in
+     * with its door on it ({@code <hatch>_formed}, nothing round the door); a casing's middle is one of its tiles ({@code <panel>_panel_1}
      * and up), picked by position as often as {@code shares} says, so a wall is not a grid of one
      * motif. {@code joins} names the other surfaces the block may stand in and be rimmed with,
      * their plate where the wall goes on and their edge where the structure ends.
@@ -571,8 +571,11 @@ public class ModBlockStateProvider extends BlockStateProvider {
     /** The same with switches: a block whose detail tiles go on the lowest of its courses only ({@code ShellPattern.middleFor}). */
     private void casing(Block block, String name, String panel, int[] shares, List<String> flags, String... joins) {
         ModelFile loose = models().cubeAll(name, modLoc("block/" + name));
-        ModelFile formed = connected(name + "_formed", name + "_formed", panel + "_panel", null, null, null, null, shares, null,
-                flags, joins);
+        BlockModelBuilder formed = connected(name + "_formed", (joins.length > 0 ? HATCH_WALL : name) + "_formed", panel + "_panel",
+                null, null, null, null, shares, null, flags, joins);
+        if (joins.length > 0) {
+            formed.texture("door", modLoc("block/" + name + "_formed")).texture("particle", modLoc("block/" + name));
+        }
         getVariantBuilder(block).forAllStates(state -> ConfiguredModel.builder()
                 .modelFile(state.getValue(MultiblockCasingBlock.FORMED) ? formed : loose)
                 .build());
@@ -608,21 +611,21 @@ public class ModBlockStateProvider extends BlockStateProvider {
      * One connected-casing model: the block's own texture, the plate it joins with, and for a
      * piece of the plate its top and how it is laid, for a controller its front and where it faces;
      * the middle tiles' {@code shares} (none, or the plain tile's and one a detail tile), and for a
-     * heating coil the name its four glowing tiles go by ({@code <glow>_glow} and the rest).
+     * heating coil the name its four glowing tiles go by ({@code <hot>_hot} and the rest).
      * {@code flags} are the model's switches ({@code ConnectedCasingModel}): {@code see_through},
      * {@code lowest_course_only}, {@code own_surface}.
      */
     private BlockModelBuilder connected(String model, String frame, String panel,
                                         @Nullable String top, @Nullable String topMap,
                                         @Nullable Direction front, @Nullable String frontTexture,
-                                        int[] shares, @Nullable String glow, String... joins) {
-        return connected(model, frame, panel, top, topMap, front, frontTexture, shares, glow, List.of(), joins);
+                                        int[] shares, @Nullable String hot, String... joins) {
+        return connected(model, frame, panel, top, topMap, front, frontTexture, shares, hot, List.of(), joins);
     }
 
     private BlockModelBuilder connected(String model, String frame, String panel,
                                         @Nullable String top, @Nullable String topMap,
                                         @Nullable Direction front, @Nullable String frontTexture,
-                                        int[] shares, @Nullable String glow, List<String> flags, String... joins) {
+                                        int[] shares, @Nullable String hot, List<String> flags, String... joins) {
         int variants = Math.max(0, shares.length - 1);
         String wrong = shares.length == 0 ? null : ShellPattern.wrongShares(shares, variants);
         if (wrong != null) {
@@ -647,8 +650,8 @@ public class ModBlockStateProvider extends BlockStateProvider {
                             }
                             json.add("shares", list);
                         }
-                        if (glow != null) {
-                            json.addProperty("glows", true);
+                        if (hot != null) {
+                            json.addProperty("hot", true);
                         }
                         for (String flag : flags) {
                             json.addProperty(flag, true);
@@ -677,9 +680,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
         for (int tile = 1; tile <= variants; tile++) {
             builder.texture("variant_" + tile, modLoc("block/" + panel + "_" + tile));
         }
-        if (glow != null) {
-            for (String tile : new String[]{"glow", "glow_right_end", "glow_left_end", "glow_alone"}) {
-                builder.texture(tile, modLoc("block/" + glow + "_" + tile));
+        if (hot != null) {
+            for (String tile : new String[]{"hot", "hot_right_end", "hot_left_end", "hot_alone"}) {
+                builder.texture(tile, modLoc("block/" + hot + "_" + tile));
             }
         }
         for (String join : joins) {

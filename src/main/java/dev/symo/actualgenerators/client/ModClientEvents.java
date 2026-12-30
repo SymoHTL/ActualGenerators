@@ -255,10 +255,11 @@ public final class ModClientEvents {
         event.register(ConnectedCasingModel.ID, ConnectedCasingModel.LOADER);
     }
 
-    /** The Arc Caster's model says where its barrel is, for the arc that leaves it. */
+    /** The Arc Caster's model says where its barrel is, for the arc that leaves it; a machine's shines while it works. */
     @SubscribeEvent
     public static void onModelsMade(ModelEvent.ModifyBakingResult event) {
         CasterMuzzles.wrap(event);
+        LitModel.wrap(event);
     }
 
     /**

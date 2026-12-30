@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.generator.PhotovoreBlockEntity;
 import dev.symo.actualgenerators.logistics.EnergyInjectorBlockEntity;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
 import dev.symo.actualgenerators.registry.ModBlockEntities;
@@ -228,6 +229,9 @@ public final class DamagedSaveTests {
     private static void addWhatNoStationHas(ServerLevel level, BlockPos at, CompoundTag saved) {
         BlockEntity entity = level.getBlockEntity(at);
         long[] places = {at.above().asLong(), at.above(2).asLong()};
+        if (entity instanceof MachineBlockEntity) {
+            saved.putBoolean("Lit", true); // Told to a client and never saved; a save that says it changes nothing.
+        }
         if (entity instanceof AreaMachineBlockEntity || entity instanceof EnergyInjectorBlockEntity || entity instanceof PhotovoreBlockEntity) {
             saved.putUUID("Placer", new UUID(1, 2));
         }

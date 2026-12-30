@@ -7,7 +7,8 @@
   ],
   "loader": "actualgenerators:connected_casing",
   "textures": {
-    "frame": "actualgenerators:block/netherite_fluid_input_hatch_formed",
+    "door": "actualgenerators:block/netherite_fluid_input_hatch_formed",
+    "frame": "actualgenerators:block/machine_casing_formed",
     "frame_extreme_temperature_casing": "actualgenerators:block/extreme_temperature_casing_formed",
     "frame_polymer_decking": "actualgenerators:block/polymer_decking_formed",
     "frame_pressure_casing": "actualgenerators:block/pressure_casing_formed",
@@ -19,7 +20,7 @@
     "panel_pressure_casing": "actualgenerators:block/pressure_casing_panel",
     "panel_pressure_casing_end": "actualgenerators:block/pressure_casing_top_panel",
     "panel_refractory_bricks": "actualgenerators:block/refractory_bricks_panel",
-    "particle": "actualgenerators:block/netherite_fluid_input_hatch_formed"
+    "particle": "actualgenerators:block/netherite_fluid_input_hatch"
   },
   "wall": "machine_casing"
 }

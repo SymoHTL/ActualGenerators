@@ -12,6 +12,7 @@ import dev.symo.actualgenerators.machine.MachineBlockEntity;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SideConfig;
 import dev.symo.actualgenerators.machine.SoundPlace;
+import dev.symo.actualgenerators.machine.WorkLights;
 import dev.symo.actualgenerators.menu.InventoryNews;
 import dev.symo.actualgenerators.recipe.MultiblockRecipeInput;
 import dev.symo.actualgenerators.registry.ModBlocks;
@@ -68,6 +69,8 @@ import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
 /**
@@ -1717,6 +1720,19 @@ public abstract class MultiblockControllerBlockEntity extends MachineBlockEntity
         } else if (level != null) {
             CLIENT.add(this);
         }
+    }
+
+    /** Every block the box is built of, and what stands inside it is not; nothing for a controller without a box. */
+    @Override
+    public final long[] shines() {
+        Structure box = structure;
+        if (box == null) {
+            return WorkLights.NONE;
+        }
+        Shape shape = shapeOf(box.min(), box.max());
+        return LongStream.concat(LongStream.of(worldPosition.asLong()), IntStream.range(0, shape.size())
+                .filter(at -> shape.needs()[at] != Requirement.INTERIOR.ordinal() && shape.needs()[at] != Requirement.FREE.ordinal())
+                .mapToLong(at -> shape.positions()[at])).toArray();
     }
 
     /** Every controller loaded in a level, for a machine that has to know its own kind near it (rigs over one chunk). */

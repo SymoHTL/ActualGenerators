@@ -165,7 +165,7 @@ public final class BoxPicture {
     }
 
     /** The plan's blocks as a level a model can read its neighbours off: full light, no biome, nothing else. */
-    private record OnPaper(Map<BlockPos, BlockState> states) implements BlockAndTintGetter {
+    record OnPaper(Map<BlockPos, BlockState> states) implements BlockAndTintGetter {
         @Override
         public BlockState getBlockState(BlockPos pos) {
             return states.getOrDefault(pos, Blocks.AIR.defaultBlockState());

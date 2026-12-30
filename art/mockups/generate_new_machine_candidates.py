@@ -31,7 +31,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from generate_blast_furnace_textures import STEEL
 from generate_ebf_candidates import INK, MUTED, PANEL, texture
-from generate_item_mockups import CASING, COPPER, Canvas, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID
+from generate_item_mockups import CASING, COPPER, Canvas, FLUX, GOLD, HEAT, SCORCH, SILVER, VOID, machine_casing
 from generate_ore_textures import palette
 from generate_refinery_reactor_candidates import GLASS, pixels
 
@@ -301,11 +301,10 @@ def detector():
 
 # ---------------------------------------------------------------- the controllers' fronts
 
-def front(picture, bar="FFFF", over="machine_casing_formed"):
-    """The mod's own front: the formed casing, a dark window, the machine's picture in it and
-    the blue bar under it."""
-    c = Canvas()
-    c.img.paste(texture(over), (0, 0))
+def front(picture):
+    """The mod's own front as it was when these were drawn: the dark casing, a dark window, the
+    machine's picture in it and the blue bar under it."""
+    c = machine_casing()
     c.rect(4, 3, 11, 10, CASING[0])
     for y, row in enumerate(picture):
         assert len(row) == 8, f"a front's row {y} is not eight wide"

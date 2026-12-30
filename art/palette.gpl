@@ -192,7 +192,7 @@ Columns: 5
  46  33  24	Thermal Sludge 3
  64  48  35	Thermal Sludge 4
  88  68  50	Thermal Sludge 5
-# --- Tesla: the Tesla coil's winding as generate_tesla_textures.py draws it, ink to the lit turn ---
+# --- Tesla: the Tesla coil's winding as the logo shows it (generate_logo_candidates.py), ink to the lit turn ---
  24  26  30	Tesla 1
 110  58  30	Tesla 2
 167  92  46	Tesla 3
@@ -453,3 +453,288 @@ Columns: 5
 109 119 132	Stormcaller 5
 173 183 194	Stormcaller 6
 244 247 250	Stormcaller 7
+# --- White ceramic: the shell of every block since 2026-12-30 (art/mockups/ceramic.py) ---
+112 124 150	Ceramic 1
+157 169 192	Ceramic 2
+195 206 224	Ceramic 3
+228 235 246	Ceramic 4
+250 253 255	Ceramic 5
+# --- Graphite: its seams, its foot and round every opening ---
+ 12  15  22	Graphite 1
+ 25  30  40	Graphite 2
+ 43  50  64	Graphite 3
+ 69  79  98	Graphite 4
+108 121 144	Graphite 5
+# --- Black glass ---
+  8  11  19	Black Glass 1
+ 17  24  38	Black Glass 2
+ 38  52  76	Black Glass 3
+# --- Tool steel: rods, blades, frames behind glass ---
+ 62  72  88	Tool Steel 1
+116 129 149	Tool Steel 2
+174 187 204	Tool Steel 3
+236 242 248	Tool Steel 4
+# --- Wound copper: the Corrosion Cell's plates, the Arc Pylon's winding ---
+150  76  42	Wound Copper 1
+208 122  68	Wound Copper 2
+240 176 120	Wound Copper 3
+# --- Its verdigris ---
+ 40 104  86	Wound Verdigris 1
+ 78 164 132	Wound Verdigris 2
+140 214 184	Wound Verdigris 3
+# --- Indigo light ---
+ 30  24  96	Indigo Light 1
+ 66  58 196	Indigo Light 2
+104 104 250	Indigo Light 3
+176 182 255	Indigo Light 4
+246 246 255	Indigo Light 5
+# --- Ion light ---
+ 26  28 104	Ion Light 1
+ 64  82 222	Ion Light 2
+118 142 255	Ion Light 3
+190 208 255	Ion Light 4
+249 251 255	Ion Light 5
+# --- Arc light ---
+ 16  30  96	Arc Light 1
+ 36  80 190	Arc Light 2
+ 92 172 255	Arc Light 3
+188 228 255	Arc Light 4
+250 253 255	Arc Light 5
+# --- Storm light ---
+ 14  40 112	Storm Light 1
+ 36  98 226	Storm Light 2
+ 96 170 255	Storm Light 3
+188 224 255	Storm Light 4
+250 253 255	Storm Light 5
+# --- Water light ---
+  8  28  84	Water Light 1
+ 18  66 164	Water Light 2
+ 52 132 250	Water Light 3
+138 192 255	Water Light 4
+238 247 255	Water Light 5
+# --- Still Water light ---
+ 12  40  96	Still Water Light 1
+ 28  92 190	Still Water Light 2
+ 74 150 238	Still Water Light 3
+164 208 255	Still Water Light 4
+242 250 255	Still Water Light 5
+# --- Sea light ---
+  6  56  82	Sea Light 1
+ 12 122 164	Sea Light 2
+ 34 192 236	Sea Light 3
+146 234 255	Sea Light 4
+240 253 255	Sea Light 5
+# --- Soul light ---
+  8  54  62	Soul Light 1
+ 22 124 130	Soul Light 2
+ 84 220 208	Soul Light 3
+184 255 240	Soul Light 4
+244 255 252	Soul Light 5
+# --- Green light ---
+ 10  58  30	Green Light 1
+ 30 130  64	Green Light 2
+ 84 212 112	Green Light 3
+178 248 178	Green Light 4
+246 255 240	Green Light 5
+# --- Leaf light ---
+ 10  56  24	Leaf Light 1
+ 28 128  50	Leaf Light 2
+ 74 206  84	Leaf Light 3
+176 248 160	Leaf Light 4
+246 255 236	Leaf Light 5
+# --- Lime light ---
+ 44  63   6	Lime Light 1
+106 148  20	Lime Light 2
+174 221  58	Lime Light 3
+226 250 150	Lime Light 4
+251 255 232	Lime Light 5
+# --- Yellow light ---
+ 78  64   6	Yellow Light 1
+182 148  10	Yellow Light 2
+252 218  36	Yellow Light 3
+255 242 138	Yellow Light 4
+255 254 230	Yellow Light 5
+# --- Gold light ---
+ 86  54   8	Gold Light 1
+170 112  24	Gold Light 2
+236 178  60	Gold Light 3
+255 222 130	Gold Light 4
+255 250 226	Gold Light 5
+# --- Amber light ---
+ 84  48  10	Amber Light 1
+178 110  24	Amber Light 2
+246 184  70	Amber Light 3
+255 226 150	Amber Light 4
+255 250 236	Amber Light 5
+# --- Ochre light ---
+ 78  48  14	Ochre Light 1
+166 108  34	Ochre Light 2
+230 168  72	Ochre Light 3
+252 216 142	Ochre Light 4
+255 248 228	Ochre Light 5
+# --- Orange light ---
+ 86  36   4	Orange Light 1
+188  82  12	Orange Light 2
+255 140  28	Orange Light 3
+255 200 108	Orange Light 4
+255 246 220	Orange Light 5
+# --- White Heat light ---
+120  52  14	White Heat Light 1
+232 122  38	White Heat Light 2
+255 190  88	White Heat Light 3
+255 236 178	White Heat Light 4
+255 253 240	White Heat Light 5
+# --- Magma light ---
+ 86  18  10	Magma Light 1
+188  48  20	Magma Light 2
+246 104  40	Magma Light 3
+255 184  88	Magma Light 4
+255 244 210	Magma Light 5
+# --- Redstone light ---
+ 70   8  10	Redstone Light 1
+150  18  20	Redstone Light 2
+228  44  34	Redstone Light 3
+255 128 104	Redstone Light 4
+255 232 222	Redstone Light 5
+# --- Coral light ---
+ 78  16  20	Coral Light 1
+172  40  44	Coral Light 2
+246  92  82	Coral Light 3
+255 160 144	Coral Light 4
+255 236 228	Coral Light 5
+# --- Rose light ---
+ 84  12  44	Rose Light 1
+184  34  92	Rose Light 2
+244  84 146	Rose Light 3
+255 172 206	Rose Light 4
+255 244 249	Rose Light 5
+# --- Iron hatch: the collar of its door ---
+ 88  99 118	Iron Hatch 1
+150 161 179	Iron Hatch 2
+222 229 238	Iron Hatch 3
+# --- Gold hatch: the collar of its door ---
+150  90  14	Gold Hatch 1
+236 172  38	Gold Hatch 2
+255 226 118	Gold Hatch 3
+# --- Diamond hatch: the collar of its door ---
+ 12 112 124	Diamond Hatch 1
+ 64 212 206	Diamond Hatch 2
+186 255 246	Diamond Hatch 3
+# --- Netherite hatch: the collar of its door ---
+ 42  34  42	Netherite Hatch 1
+ 86  72  82	Netherite Hatch 2
+214 134  88	Netherite Hatch 3
+# --- Ultimate hatch: the collar of its door ---
+ 84  38 156	Ultimate Hatch 1
+164 102 240	Ultimate Hatch 2
+255 212 112	Ultimate Hatch 3
+# --- The arrow in on a hatch, at rest and at work, and the glass behind it ---
+  9  23  44	Arrow In 1
+ 18  46  82	Arrow In 2
+ 30  98 156	Arrow In 3
+ 40 124 214	Arrow In 4
+ 62 155 216	Arrow In 5
+ 84 178 252	Arrow In 6
+136 206 246	Arrow In 7
+164 220 255	Arrow In 8
+# --- The arrow out on a hatch, at rest and at work, and the glass behind it ---
+ 42  19   8	Arrow Out 1
+ 74  38  18	Arrow Out 2
+150  78  28	Arrow Out 3
+222 112  36	Arrow Out 4
+216 129  62	Arrow Out 5
+255 160  78	Arrow Out 6
+248 182 122	Arrow Out 7
+255 214 164	Arrow Out 8
+# --- The book in the Enchantment Combustor ---
+ 38  34  92	Combustor Book 1
+ 62  54 138	Combustor Book 2
+150 102  38	Combustor Book 3
+160 134  98	Combustor Book 4
+222 172  74	Combustor Book 5
+226 206 168	Combustor Book 6
+252 240 212	Combustor Book 7
+# --- The rock in the Resonance Crusher ---
+ 74  66  68	Crushed Rock 1
+112 102 100	Crushed Rock 2
+150 140 134	Crushed Rock 3
+# --- What is in a Crate ---
+104  58  14	Crate Goods 1
+170 104  26	Crate Goods 2
+238 176  66	Crate Goods 3
+# --- Heat shield: the Extreme Temperature Casing's tiles ---
+ 27  24  30	Heat Shield 1
+ 50  45  53	Heat Shield 2
+ 66  60  68	Heat Shield 3
+ 98  90  98	Heat Shield 4
+# --- Steel sheet: the Pressure Casing, a red wheel on it ---
+ 64  73  90	Steel Sheet 1
+176  78  22	Steel Sheet 2
+103 114 134	Steel Sheet 3
+134 146 166	Steel Sheet 4
+240 132  40	Steel Sheet 5
+178 189 205	Steel Sheet 6
+# --- Fire brick: the Refractory Bricks ---
+ 62  52  50	Fire Brick 1
+120  86  60	Fire Brick 2
+194 162 122	Fire Brick 3
+226 202 166	Fire Brick 4
+246 232 206	Fire Brick 5
+# --- The Polymer Decking ---
+ 92 117 121	Polymer Deck 1
+146 173 174	Polymer Deck 2
+176 200 199	Polymer Deck 3
+214 232 230	Polymer Deck 4
+# --- The Geothermal Casing: graphite, and copper wound on it ---
+ 30  35  47	Chimney 1
+ 52  60  76	Chimney 2
+ 92 104 126	Chimney 3
+196 108  58	Chimney 4
+236 150  92	Chimney 5
+# --- The salt that grows on it ---
+158 132 128	Salt Crust 1
+206 190 184	Salt Crust 2
+244 238 232	Salt Crust 3
+# --- The Detector's crystal cells ---
+ 18  56  82	Detector Cell 1
+ 28  88 120	Detector Cell 2
+ 52 138 172	Detector Cell 3
+118 206 226	Detector Cell 4
+# --- The Beam Magnet's cryostat, its frost and its copper ---
+ 18  36  96	Cryostat 1
+ 36  70 160	Cryostat 2
+138  71  41	Cryostat 3
+ 50  94 200	Cryostat 4
+108 154 240	Cryostat 5
+216 143  92	Cryostat 6
+164 200 250	Cryostat 7
+# --- The Beam Tube's glass where it turns away ---
+ 72  94 130	Tube Glass 1
+# --- The Derrick Frame's girder ---
+ 74  28  14	Girder 1
+160  66  16	Girder 2
+232 116  28	Girder 3
+255 164  62	Girder 4
+# --- The Drill Pipe: steel, paint and mud ---
+ 40  47  62	Drill Steel 1
+ 92  62  44	Drill Steel 2
+ 80  91 112	Drill Steel 3
+134  96  66	Drill Steel 4
+100 113 136	Drill Steel 5
+160 173 194	Drill Steel 6
+# --- The Tesla Coil's strands ---
+ 92  46  30	Tesla Strand 1
+150  78  42	Tesla Strand 2
+206 118  62	Tesla Strand 3
+240 160  96	Tesla Strand 4
+# --- The glint on Reactor Glass ---
+190 232 226	Reactor Glint 1
+# --- The Copper Heating Coil's wire at rest ---
+ 72  36  26	Copper Wire 1
+122  62  36	Copper Wire 2
+186 104  60	Copper Wire 3
+232 156 104	Copper Wire 4
+# --- The Constantan Heating Coil's wire at rest ---
+138 104  98	Constantan Wire 1
+192 152 142	Constantan Wire 2
+234 206 194	Constantan Wire 3

@@ -33,10 +33,12 @@ public final class FaceQuads {
     /**
      * A tile a face is drawn with.
      *
-     * @param pixels its pixels, {@code size} in a row from the top left; null for one whose pixels are
-     *               not to be compared, an animated one, which is then only ever equal to itself
+     * @param pixels its pixels, {@code size} in a row from the top left, each with what shines there while the
+     *               machine works in its upper half ({@link #pixel}): two parts are one picture only where both are;
+     *               null for one whose pixels are not to be compared, an animated one, which is then only
+     *               ever equal to itself
      */
-    public record Tile<T>(T sprite, int size, int @Nullable [] pixels) {
+    public record Tile<T>(T sprite, int size, long @Nullable [] pixels) {
         private boolean comparable(Tile<T> other) {
             return pixels != null && other.pixels != null && size == other.size && size % SIZE == 0;
         }
@@ -67,7 +69,7 @@ public final class FaceQuads {
         }
 
         /** A pixel of it, counted from its own top left. */
-        private int pixel(int u, int v) {
+        private long pixel(int u, int v) {
             int scale = tile().size / SIZE;
             for (Piece<T> piece : pieces) {
                 int x = u - (piece.u0 - u0) * scale;
@@ -81,6 +83,31 @@ public final class FaceQuads {
     }
 
     private FaceQuads() {
+    }
+
+    /** A pixel as it is drawn and what shines over it, 0 for nothing. */
+    public static long pixel(int drawn, int shining) {
+        return drawn & 0xFFFFFFFFL | (long) shining << Integer.SIZE;
+    }
+
+    /** Whether a tile has nothing in it, nor anything that shines, on this part of a face. */
+    public static boolean isEmpty(Tile<?> tile, int u0, int v0, int u1, int v1) {
+        if (tile.pixels == null || tile.size % SIZE != 0) {
+            return false;
+        }
+        int scale = tile.size / SIZE;
+        for (int y = v0 * scale; y < v1 * scale; y++) {
+            for (int x = u0 * scale; x < u1 * scale; x++) {
+                if (isSeen(at(tile, x, y))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isSeen(long pixel) {
+        return (int) pixel >>> 24 != 0 || pixel >>> 56 != 0;
     }
 
     /**
@@ -263,7 +290,7 @@ public final class FaceQuads {
                 int scale = cell.tile().size / SIZE;
                 for (int y = 0; y < (cell.v1 - cell.v0) * scale; y++) {
                     for (int x = 0; x < (cell.u1 - cell.u0) * scale; x++) {
-                        if (cell.pixel(x, y) >>> 24 != 0) {
+                        if (isSeen(cell.pixel(x, y))) {
                             return false;
                         }
                     }
@@ -273,13 +300,13 @@ public final class FaceQuads {
         return true;
     }
 
-    private static int at(Tile<?> tile, int x, int y) {
+    private static long at(Tile<?> tile, int x, int y) {
         return tile.pixels[y * tile.size + x];
     }
 
     /** What pieces look like, {@code size} pixels in a row: what the gametests compare. A pixel nothing is drawn on is 0. */
-    public static int[] picture(List<? extends Piece<?>> pieces, int size) {
-        int[] picture = new int[size * size];
+    public static long[] picture(List<? extends Piece<?>> pieces, int size) {
+        long[] picture = new long[size * size];
         Arrays.fill(picture, 0);
         for (Piece<?> piece : pieces) {
             int scale = size / SIZE;

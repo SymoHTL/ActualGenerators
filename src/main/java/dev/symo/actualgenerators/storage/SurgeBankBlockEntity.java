@@ -140,6 +140,12 @@ public class SurgeBankBlockEntity extends MachineBlockEntity implements MenuProv
         }
     }
 
+    /** Its last use: the leak is none, and what one bank of a pool is used for lights them all. */
+    @Override
+    protected long traffic() {
+        return usedAt;
+    }
+
     /** Nothing of its own to do: it holds, shares and leaks, and no signal stops that. Gate: {@code SurgeBankTests.aBankHeldByRedstoneLeaksLikeAnyOther}. */
     @Override
     public boolean hasWork() {
