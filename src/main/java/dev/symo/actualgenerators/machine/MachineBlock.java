@@ -205,7 +205,7 @@ public abstract class MachineBlock extends BaseEntityBlock {
      * The block's own item carries the fluid the machine could not hand to anything else
      * ({@link MachineBlockEntity#fluidsLeavingWithTheBlock}). A drop roll that leaves the block
      * itself out (an explosion) loses that fluid with the block. Gate
-     * {@code ChemicalPlantTests.aLotsFluidsWithNowhereToGoLeaveOnTheController}.
+     * {@code ChemicalPlantTests.aLotsFluidWithNowhereToGoLeavesOnTheControllerBrokenByHand}.
      */
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {

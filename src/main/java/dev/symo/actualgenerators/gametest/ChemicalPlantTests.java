@@ -2,6 +2,8 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.config.ServerConfig;
+import dev.symo.actualgenerators.machine.MachineBlockEntity;
+import dev.symo.actualgenerators.machine.OversizedStacks;
 import dev.symo.actualgenerators.machine.multiblock.HatchBlockEntity;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlock;
 import dev.symo.actualgenerators.machine.multiblock.MultiblockControllerBlockEntity;
@@ -12,6 +14,7 @@ import dev.symo.actualgenerators.processing.ChemicalPlantBlockEntity;
 import dev.symo.actualgenerators.recipe.ChemicalRecipe;
 import dev.symo.actualgenerators.registry.ModBlocks;
 import dev.symo.actualgenerators.registry.ModDataComponents;
+import dev.symo.actualgenerators.registry.ModFluids;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.fluids.SimpleFluidContent;
@@ -22,6 +25,9 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.EntityType;
@@ -45,6 +51,7 @@ import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.neoforged.neoforge.items.IItemHandler;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -614,6 +621,170 @@ public final class ChemicalPlantTests {
                     + BuiltInRegistries.FLUID.getKey(fluid));
         }
         return lot;
+    }
+
+    // ------------------------------------------------------------------ asked what it drops
+
+    /**
+     * Many roll what a block drops and leave it standing: a machine that asks whether that would fit, {@code /loot ... mine}. Asked
+     * twice in the middle of a lot, every plant goes on and brings out all its lot makes, and its input hatches hold what they
+     * held. Until 2026-12-30 the question called the lot off: the charge went, the FE was spent and nothing came.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 1500)
+    public static void askingWhatAPlantDropsTakesNothingFromItsLot(GameTestHelper helper) {
+        GameTestSequence sequence = helper.startSequence();
+        for (ChemicalRecipe.Kind kind : ChemicalRecipe.Kind.values()) {
+            EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, MIN_STOP);
+            BlockPos controller = MultiblockRigs.plantController(CORNER, kind, MIN_STOP);
+            MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, MIN_STOP);
+            Map<String, Integer> owed = new HashMap<>();
+            sequence.thenExecuteAfter(1, () -> rig.place().run())
+                    .thenWaitUntil(() -> {
+                        ChemicalPlantBlockEntity plant = at(helper, controller);
+                        plant.energyStorage().setEnergy(plant.energyStorage().capacity());
+                        if (plant.isFormed() && plant.lot() == 0) {
+                            rig.upkeep().run();
+                        }
+                        helper.assertTrue(plant.lot() > 0, kind + ": it starts a lot");
+                    })
+                    .thenExecuteAfter(2, () -> {
+                        ChemicalPlantBlockEntity plant = at(helper, controller);
+                        helper.assertTrue(plant.lot() > 0 && plant.progressFraction() < 1, "the rig: " + kind + " is in the middle of a lot");
+                        owed.putAll(owed(helper, plant));
+                        helper.assertTrue(!owed.isEmpty(), "the rig: the lot of " + kind + " makes something");
+                        Map<String, Integer> held = held(helper, hatches.itemIn(), hatches.fluidIn());
+                        for (int time = 0; time < 2; time++) {
+                            List<ItemStack> drops = Block.getDrops(plant.getBlockState(), helper.getLevel(), helper.absolutePos(controller), plant);
+                            helper.assertTrue(drops.stream().anyMatch(drop -> drop.is(plant.getBlockState().getBlock().asItem())),
+                                    "the rig: " + kind + " would drop itself, not " + drops);
+                        }
+                        helper.assertValueEqual(held(helper, hatches.itemIn(), hatches.fluidIn()), held,
+                                kind + ", asked twice what it would drop: what its input hatches hold");
+                        // The rest of the lot in one step: the wait for it is no part of this.
+                        CompoundTag saved = plant.saveWithoutMetadata(helper.getLevel().registryAccess());
+                        helper.assertTrue(saved.contains("Progress"), "the rig: the work is saved under another name");
+                        saved.putInt("Progress", MachineBlockEntity.WHOLE_OPERATION - 1);
+                        plant.loadWithComponents(saved, helper.getLevel().registryAccess());
+                        plant.energyStorage().setEnergy(plant.energyStorage().capacity());
+                        EnergyBalanceTests.underWay(helper, plant);
+                    })
+                    .thenExecuteAfter(5, () -> {
+                        helper.assertValueEqual(held(helper, hatches.itemOut(), hatches.fluidOut()), owed,
+                                kind + ", asked twice in the middle of its lot what it would drop: what the lot brought out");
+                        BlockPos.betweenClosed(CORNER, CORNER.offset(MultiblockRigs.plantSide(kind, MIN_STOP) - 1,
+                                MultiblockRigs.plantTall(kind, MIN_STOP) - 1, MultiblockRigs.plantDeep(kind, MIN_STOP) - 1))
+                                .forEach(pos -> helper.setBlock(pos, Blocks.AIR));
+                    });
+        }
+        sequence.thenSucceed();
+    }
+
+    /** What a plant's running lot will bring out, out of its own save: counts and millibuckets by id. */
+    private static Map<String, Integer> owed(GameTestHelper helper, ChemicalPlantBlockEntity plant) {
+        var registries = helper.getLevel().registryAccess();
+        CompoundTag saved = plant.saveWithoutMetadata(registries);
+        helper.assertTrue(saved.contains("Pending") && saved.contains("PendingFluids"), "the rig: a lot is saved under other names");
+        Map<String, Integer> owed = new HashMap<>();
+        OversizedStacks.readAll(saved.getList("Pending", Tag.TAG_COMPOUND), registries, stack ->
+                owed.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount(), Integer::sum));
+        for (Tag fluid : saved.getList("PendingFluids", Tag.TAG_COMPOUND)) {
+            FluidStack.parse(registries, fluid).ifPresent(stack ->
+                    owed.merge(BuiltInRegistries.FLUID.getKey(stack.getFluid()).toString(), stack.getAmount(), Integer::sum));
+        }
+        return owed;
+    }
+
+    /** What an item hatch and a fluid hatch hold between them, the same way; a plant has no hatch where the place is null. */
+    private static Map<String, Integer> held(GameTestHelper helper, @Nullable BlockPos items, @Nullable BlockPos fluid) {
+        Map<String, Integer> held = new HashMap<>();
+        ServerLevel level = helper.getLevel();
+        if (items != null && level.getBlockEntity(helper.absolutePos(items)) instanceof HatchBlockEntity hatch) {
+            for (int slot = 0; slot < hatch.items().getSlots(); slot++) {
+                ItemStack stack = hatch.items().getStackInSlot(slot);
+                if (!stack.isEmpty()) {
+                    held.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount(), Integer::sum);
+                }
+            }
+        }
+        if (fluid != null && level.getBlockEntity(helper.absolutePos(fluid)) instanceof HatchBlockEntity hatch && !hatch.tank().isEmpty()) {
+            held.merge(BuiltInRegistries.FLUID.getKey(hatch.tank().getFluid().getFluid()).toString(), hatch.tank().getFluidAmount(), Integer::sum);
+        }
+        return held;
+    }
+
+    /**
+     * A Refinery taken down by hand and by the world, in the middle of its lot and with the lot done and waiting, its hatch with
+     * room for some of what is in hand and not for all of it: hatch and controller hold the whole between them, once.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 300)
+    public static void whatALotHoldsIsThereOnceHoweverItsPlantComesDown(GameTestHelper helper) {
+        ServerPlayer player = LogicPadTests.testPlayer(helper);
+        Fluid ethanol = ModFluids.ETHANOL.source().get();
+        GameTestSequence sequence = helper.startSequence()
+                .thenExecute(() -> {
+                    clear(helper);
+                    for (int index = 0; index < 4; index++) {
+                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(slot(index), REFINING, MIN_STOP);
+                        MultiblockRigs.buildRefinery(helper, slot(index), MIN_STOP, pos -> true);
+                        helper.setBlock(hatches.itemIn(), ModBlocks.ITEM_INPUT_HATCH.get());
+                        helper.setBlock(hatches.fluidIn(), ModBlocks.FLUID_INPUT_HATCH.get());
+                        helper.setBlock(hatches.fluidOut(), ModBlocks.FLUID_OUTPUT_HATCH.get());
+                    }
+                })
+                .thenExecuteAfter(2, () -> {
+                    for (int index = 0; index < 4; index++) {
+                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(slot(index), REFINING, MIN_STOP);
+                        at(helper, MultiblockRigs.plantController(slot(index), REFINING, MIN_STOP)).energyStorage().setEnergy(0);
+                        put(helper, hatches.itemIn(), Items.SUGAR, 4);
+                        tank(helper, hatches.fluidIn()).fill(new FluidStack(Fluids.WATER, 1_000), IFluidHandler.FluidAction.EXECUTE);
+                    }
+                })
+                .thenExecuteAfter(25, () -> {
+                    for (int index = 0; index < 4; index++) {
+                        boolean byHand = index % 2 == 0;
+                        boolean done = index >= 2;
+                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(slot(index), REFINING, MIN_STOP);
+                        BlockPos controller = MultiblockRigs.plantController(slot(index), REFINING, MIN_STOP);
+                        ChemicalPlantBlockEntity plant = at(helper, controller);
+                        helper.assertValueEqual(plant.lot(), 4, "the rig: the lot of four is taken");
+                        BlockPos into = done ? hatches.fluidOut() : hatches.fluidIn();
+                        if (done) {
+                            // Done and never delivered: what a full hatch makes of it.
+                            CompoundTag saved = plant.saveWithoutMetadata(helper.getLevel().registryAccess());
+                            saved.putInt("Progress", MachineBlockEntity.WHOLE_OPERATION);
+                            plant.loadWithComponents(saved, helper.getLevel().registryAccess());
+                        }
+                        tank(helper, into).setFluid(new FluidStack(done ? ethanol : Fluids.WATER, HATCH_TANK - 200));
+                        if (byHand) {
+                            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_PICKAXE));
+                            player.gameMode.destroyBlock(helper.absolutePos(controller));
+                        } else {
+                            helper.getLevel().destroyBlock(helper.absolutePos(controller), true);
+                        }
+                    }
+                });
+        sequence.thenExecuteAfter(1, () -> {
+                    for (int index = 0; index < 4; index++) {
+                        boolean done = index >= 2;
+                        String how = (done ? "a finished lot" : "a lot half done") + (index % 2 == 0 ? ", broken by hand" : ", broken by the world");
+                        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(slot(index), REFINING, MIN_STOP);
+                        BlockPos controller = MultiblockRigs.plantController(slot(index), REFINING, MIN_STOP);
+                        int inTheItem = 0;
+                        for (ItemEntity entity : helper.getEntities(EntityType.ITEM, controller, 2)) {
+                            for (SimpleFluidContent fluid : entity.getItem().getOrDefault(ModDataComponents.FLUIDS.get(), List.<SimpleFluidContent>of())) {
+                                helper.assertTrue(fluid.is(done ? ethanol : Fluids.WATER), how + ": the controller carries " + fluid.getFluid());
+                                inTheItem += fluid.getAmount();
+                            }
+                        }
+                        int inTheHatch = tank(helper, done ? hatches.fluidOut() : hatches.fluidIn()).getFluidAmount();
+                        // Four operations: 250 mB of water in, 125 mB of ethanol out.
+                        int whole = done ? 500 : 1_000;
+                        helper.assertValueEqual(inTheHatch + inTheItem, HATCH_TANK - 200 + whole, how
+                                + ": millibuckets in its hatch (" + inTheHatch + ") and on the controller (" + inTheItem + ")");
+                        helper.assertValueEqual(dropped(helper, controller, Items.SUGAR), done ? 0 : 4, how + ": the sugar on the floor");
+                    }
+                })
+                .thenSucceed();
     }
 
     /** The room every test here builds in, as large as the largest Refinery. */

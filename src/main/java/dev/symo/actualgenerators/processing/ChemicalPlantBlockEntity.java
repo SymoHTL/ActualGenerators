@@ -445,10 +445,9 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
     /** Both halves are asked every time: a tank with room takes its share while a slot has none. */
     @Override
     protected boolean deliver() {
-        List<FluidStack> made = List.copyOf(pendingFluids);
-        pendingFluids.clear();
-        for (FluidStack stack : made) {
-            FluidStack left = bringOut(stack);
+        // One at a time: what a neighbour does while it is offered the first may break the controller, and the others go back into the hatches then.
+        for (int stacks = pendingFluids.size(); stacks > 0 && !isRemoved(); stacks--) {
+            FluidStack left = bringOut(pendingFluids.removeFirst());
             if (!left.isEmpty()) {
                 pendingFluids.add(left);
             }
@@ -513,6 +512,8 @@ public abstract class ChemicalPlantBlockEntity extends LotMachineBlockEntity {
         chargeFluids.clear();
         making = null;
         makingFluid = false;
+        rateUp = 1;
+        rateDown = 1;
     }
 
     private static void fillAndKeepTheRest(HatchFluidView tanks, List<FluidStack> fluids) {

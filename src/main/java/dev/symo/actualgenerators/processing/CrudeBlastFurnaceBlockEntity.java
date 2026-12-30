@@ -224,6 +224,10 @@ public class CrudeBlastFurnaceBlockEntity extends MultiblockControllerBlockEntit
         }
         if (items.isForNothing()) {
             items.takeLeavings(false, stack -> spill(level, pos, stack));
+            progress = 0;
+            duration = 0;
+            // It may not have worked before either: unsaved, the next start of the world would hand it all back again.
+            setChanged();
         }
         if (items.owed().isEmpty() && !commit(level)) {
             return false;

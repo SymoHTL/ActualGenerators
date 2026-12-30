@@ -860,6 +860,20 @@ public final class ForeignInventoryTests {
                 .thenSucceed();
     }
 
+    /**
+     * The same at every machine that goes out itself and at every kind of hatch: a Dank Storage dock beside a crusher that had
+     * looked at it while it was empty got nothing, and one whose dank was taken out went on being filled (2026-12-30).
+     */
+    @GameTest(template = "field", timeoutTicks = 300)
+    public static void aNeighbourThatOffersAnotherStoreIsAskedAgainByEveryDoor(GameTestHelper helper) {
+        Runnable[] hatches = new Runnable[1];
+        helper.startSequence()
+                .thenExecute(() -> SideSettingTests.everyMachineAsksItsNeighbourAgain(helper))
+                .thenExecuteAfter(1, () -> hatches[0] = SideSettingTests.everyHatchAsksItsNeighbourAgain(helper))
+                .thenExecuteAfter(5, () -> hatches[0].run())
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private static int slotsHolding(Container container, Item item) {

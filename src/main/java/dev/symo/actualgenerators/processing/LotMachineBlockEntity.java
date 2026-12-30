@@ -256,6 +256,8 @@ public abstract class LotMachineBlockEntity extends MultiblockControllerBlockEnt
         if (lot > 0 && !workIsDone() && isForNothing()) {
             callOff(level, pos);
             endLot(level);
+            // It may not have worked before either: unsaved, the next start of the world would hand it all back again.
+            setChanged();
         }
         if (lot == 0 && !commit(level)) {
             return false;

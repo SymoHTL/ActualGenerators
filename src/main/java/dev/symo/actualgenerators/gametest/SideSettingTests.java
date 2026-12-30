@@ -661,6 +661,126 @@ public final class SideSettingTests {
         }
     }
 
+    // ------------------------------------------------------------------ another store behind the same block
+
+    /**
+     * What {@link ForeignInventoryTests#aNeighbourThatOffersAnotherStoreIsAskedAgainByEveryDoor} walks: every machine with sides of
+     * its own and every kind it moves, beside a block that offered nothing and then a store, and one that offered a store and then
+     * nothing, each told by a block update alone.
+     */
+    static void everyMachineAsksItsNeighbourAgain(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos next = MACHINE.relative(SIDE);
+        List<String> wrong = new ArrayList<>();
+        Set<String> machines = new HashSet<>();
+        for (var entry : ModBlocks.BLOCKS.getEntries()) {
+            Block block = entry.get();
+            if (!(fresh(helper, block) instanceof MachineBlockEntity first) || first instanceof HatchBlockEntity
+                    || first instanceof MultiblockControllerBlockEntity) {
+                continue;
+            }
+            IItemHandler inputs = (IItemHandler) call(first, "autoInputHandler", new Class<?>[0]);
+            IItemHandler outputs = (IItemHandler) call(first, "autoOutputHandler", new Class<?>[0]);
+            IFluidHandler tank = first.fluidsForSide(null);
+            ItemStack item = inputs == null || inputs.getSlots() == 0 ? ItemStack.EMPTY : somethingFor(helper, inputs);
+            FluidStack fluid = tank == null ? FluidStack.EMPTY : somethingFor(tank);
+            for (TransferKind kind : TransferKind.material()) {
+                boolean in = kind == TransferKind.ENERGY || (kind == TransferKind.ITEM ? !item.isEmpty() : tank != null);
+                boolean out = kind == TransferKind.ENERGY || (kind == TransferKind.ITEM ? outputs != null && outputs.getSlots() > 0 : tank != null);
+                if (!in && !out) {
+                    continue;
+                }
+                String what = entry.getId().getPath() + ", " + kind;
+                machines.add(what);
+                Beside store = new Beside(item, fluid);
+                MachineBlockEntity machine = set(helper, block, kind, IoMode.BOTH);
+                ForeignInventories.install(helper, next, NOTHING);
+                fill(machine, kind, fluid);
+                pass(level, machine);
+                ForeignInventories.swapQuietly(helper, next, store);
+                fill(machine, kind, fluid);
+                pass(level, machine);
+                if (in && store.gave == 0 || out && store.took == 0) {
+                    wrong.add(what + ": the block beside it offers a store now, and it " + (in && store.gave == 0 ? "pulls nothing out of it" : "pushes nothing into it"));
+                }
+                Beside gone = new Beside(item, fluid);
+                machine = set(helper, block, kind, IoMode.BOTH);
+                ForeignInventories.install(helper, next, gone);
+                fill(machine, kind, fluid);
+                pass(level, machine);
+                ForeignInventories.swapQuietly(helper, next, NOTHING);
+                long moved = gone.gave + gone.took;
+                fill(machine, kind, fluid);
+                pass(level, machine);
+                if (moved == 0 || gone.gave + gone.took != moved) {
+                    wrong.add(what + ": the block beside it offers nothing any more, and it " + (moved == 0 ? "never found what it offered before"
+                            : "still works the store it offered before"));
+                }
+            }
+        }
+        verdict(helper, wrong, machines.size() * 2, "changes beside a machine");
+        helper.assertTrue(machines.size() > 20, "the walk found the machines and what they move: " + machines);
+        fresh(helper, Blocks.AIR);
+    }
+
+    /** What a block that offers no store has behind it. */
+    private static final Object NOTHING = new Object();
+    private static final BlockPos FURNACE = new BlockPos(12, 1, 12);
+
+    /** Every kind of hatch with a door of its own, both ways, in a Refinery and an Annihilation Furnace: laid here, walked once they stand. */
+    static Runnable everyHatchAsksItsNeighbourAgain(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.REFINING;
+        // No recipe there asks for the neighbour's cobblestone; the furnace burns it.
+        List<Door> refinery = MultiblockRigs.PlantHatches.of(CORNER, kind, 1).doors().stream()
+                .filter(door -> door.kind() != HatchKind.ITEM || door.direction() == HatchDirection.OUTPUT)
+                .map(door -> new Door(door.at(), door.away(), door.kind(), door.direction())).toList();
+        List<Door> furnace = List.of(new Door(FURNACE.offset(0, 3, 1), Direction.WEST, HatchKind.ITEM, HatchDirection.INPUT),
+                new Door(FURNACE.offset(2, 3, 1), Direction.EAST, HatchKind.ENERGY, HatchDirection.OUTPUT));
+        MultiblockRigs.buildPlant(helper, CORNER, kind, 1, pos -> true);
+        MultiblockRigs.buildBox(helper, FURNACE, ModBlocks.ANNIHILATION_FURNACE.get(), 3, 7, 3, pos -> true);
+        List<Door> all = new ArrayList<>(refinery);
+        all.addAll(furnace);
+        for (Door door : all) {
+            helper.setBlock(door.at(), ModBlocks.hatch(door.kind(), door.direction(), MachineTier.NONE).get());
+        }
+        return () -> {
+            List<String> wrong = new ArrayList<>();
+            for (Door door : all) {
+                MultiblockControllerBlockEntity controller = EnergyBalanceTests.at(helper, refinery.contains(door)
+                        ? MultiblockRigs.plantController(CORNER, kind, 1) : MultiblockRigs.controllerPos(FURNACE, 3), MultiblockControllerBlockEntity.class);
+                helper.assertTrue(controller.isFormed(), "the rig: the structure stands");
+                HatchBlockEntity hatch = EnergyBalanceTests.at(helper, door.at(), HatchBlockEntity.class);
+                card(IoMode.BOTH).applyTo(hatch);
+                boolean in = door.direction() == HatchDirection.INPUT;
+                BlockPos next = door.at().relative(door.away());
+                String what = hatch.getBlockState().getBlock().getName().getString();
+                Beside store = new Beside(new ItemStack(Items.COBBLESTONE), new FluidStack(Fluids.WATER, 1000));
+                ForeignInventories.install(helper, next, NOTHING);
+                hold(controller, hatch, !in);
+                pass(helper.getLevel(), controller);
+                ForeignInventories.swapQuietly(helper, next, store);
+                hold(controller, hatch, !in);
+                pass(helper.getLevel(), controller);
+                long moved = store.gave + store.took;
+                if (moved == 0) {
+                    wrong.add(what + ": the block beside it offers a store now, and it " + (in ? "pulls nothing out of it" : "pushes nothing into it"));
+                }
+                ForeignInventories.install(helper, next, store);
+                hold(controller, hatch, !in);
+                pass(helper.getLevel(), controller);
+                moved = store.gave + store.took;
+                ForeignInventories.swapQuietly(helper, next, NOTHING);
+                hold(controller, hatch, !in);
+                pass(helper.getLevel(), controller);
+                if (moved == 0 || store.gave + store.took != moved) {
+                    wrong.add(what + ": the block beside it offers nothing any more, and it " + (moved == 0 ? "never found what it offered before"
+                            : "still works the store it offered before"));
+                }
+            }
+            verdict(helper, wrong, all.size() * 2, "changes beside a hatch");
+        };
+    }
+
     /**
      * The marker a hatch wears on a face tells its settings apart in the world, on every face for itself: a face that is left to
      * others shows the way of the hatch as well, which its block's texture is one with.

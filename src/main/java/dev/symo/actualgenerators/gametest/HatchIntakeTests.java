@@ -460,6 +460,94 @@ public final class HatchIntakeTests {
                 .thenSucceed();
     }
 
+    // ------------------------------------------------------------------ a recipe that cannot run stops no other
+
+    /**
+     * One iron dust left over from the steel, the blend beside it, and a deep store of what tungsten is made of. The steel has as
+     * many of its kinds in the chest and comes first by its name, and one dust is not enough for it: it won every pass, brought
+     * nothing, and the furnace stood beside a full chest (2026-12-30).
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void aLeftoverTooSmallForItsRecipeStopsNoOther(GameTestHelper helper) {
+        ForeignInventories.DeepSlots chest = drawer(new ItemStack(ModItems.IRON_DUST.get()), new ItemStack(ModItems.CALCITE_BLEND.get()),
+                new ItemStack(item("tungsten_dust")), new ItemStack(item("coal_dust")));
+        chest.with(0, new ItemStack(ModItems.IRON_DUST.get()), 1).with(1, new ItemStack(ModItems.CALCITE_BLEND.get()), 32);
+        tungstenComes(helper, "beside one iron dust too few for steel, electric_blast_furnace", chest, () -> {
+        });
+    }
+
+    /**
+     * The same furnace beside a machine that shows the steel's two in slots nobody can take from, as a face does that a machine's
+     * products come out of: what it does give is taken.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void whatAStoreShowsAndDoesNotGiveStopsNoRecipe(GameTestHelper helper) {
+        ForeignInventories.DeepSlots machine = drawer(new ItemStack(ModItems.IRON_DUST.get()), new ItemStack(ModItems.CALCITE_BLEND.get()),
+                new ItemStack(item("tungsten_dust")), new ItemStack(item("coal_dust")));
+        machine.onlyShown = java.util.Set.of(0, 1);
+        tungstenComes(helper, "beside a store that shows the steel's dusts and keeps them, electric_blast_furnace", machine, () -> {
+        });
+    }
+
+    /**
+     * A plain hatch of four slots, three of them full of tungsten dust, beside iron dust, calcite blend and coal dust. The steel has
+     * more of its kinds in the chest and needs two slots, and there is one: the coal dust the tungsten waits for has to come.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600)
+    public static void aRecipeTheHatchHasNoRoomForStopsNotTheOneItWaitsFor(GameTestHelper helper) {
+        ForeignInventories.DeepSlots chest = drawer(new ItemStack(ModItems.IRON_DUST.get()), new ItemStack(ModItems.CALCITE_BLEND.get()),
+                new ItemStack(item("coal_dust")));
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, ElectricBlastFurnaceBlockEntity.MIN_STOP);
+        tungstenComes(helper, "with one slot free and tungsten dust in the others, electric_blast_furnace", chest, () -> {
+            helper.setBlock(inlet, Blocks.AIR);
+            helper.setBlock(inlet, ModBlocks.ITEM_INPUT_HATCH.get());
+            IItemHandler held = EnergyBalanceTests.at(helper, inlet, HatchBlockEntity.class).items();
+            helper.assertValueEqual(held.getSlots(), 4, "the rig: slots of the plain hatch");
+            for (int slot = 0; slot < 3; slot++) {
+                held.insertItem(slot, new ItemStack(item("tungsten_dust"), 64), false);
+            }
+        });
+    }
+
+    /** The smallest furnace that makes tungsten: its hatch takes the two dusts of it and, until it has both, nothing else; and it works. */
+    private static void tungstenComes(GameTestHelper helper, String name, ForeignInventories.DeepSlots store, Runnable more) {
+        int stop = ElectricBlastFurnaceBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.electricBlastFurnace(helper, CORNER, stop, ModBlocks.CONSTANTAN_HEATING_COIL.get());
+        BlockPos inlet = MultiblockRigs.furnaceInlet(CORNER, stop);
+        BlockPos outlet = MultiblockRigs.furnaceOutlet(CORNER, stop);
+        boolean[] gathered = {false};
+        pulls(helper, name, rig.machine(), () -> {
+                    rig.place().run();
+                    more.run();
+                },
+                inlet, inlet.west(), store, List.of(new Door(outlet, outlet.east(), sink())),
+                held -> {
+                    // What it takes next is another pick, and the lot it has now is what this one is about.
+                    gathered[0] |= rig.machine().get().isWorking();
+                    return gathered[0] ? null : only(held, name, item("tungsten_dust"), item("coal_dust"));
+                },
+                100);
+    }
+
+    /**
+     * The smallest ring reaches the beam lead asks for, and not the one echo shards are made at: beside shards, amethyst and lead its
+     * hatch takes the lead, the one thing it can work on now. It filled with the other two, which nobody but a player got out again.
+     */
+    @GameTest(template = FIELD, timeoutTicks = 600)
+    public static void aSmallRingPullsNothingForALargerOne(GameTestHelper helper) {
+        ChemicalRecipe.Kind kind = ChemicalRecipe.Kind.COLLIDING;
+        int stop = ChemicalPlantBlockEntity.MIN_STOP;
+        EnergyBalanceTests.Rig rig = EnergyBalanceTests.chemicalPlant(helper, CORNER, kind, stop);
+        MultiblockRigs.PlantHatches hatches = MultiblockRigs.PlantHatches.of(CORNER, kind, stop);
+        ForeignInventories.DeepSlots drawer = drawer(new ItemStack(Items.ECHO_SHARD), new ItemStack(Items.AMETHYST_SHARD),
+                new ItemStack(item("lead_ingot")));
+        pulls(helper, "the smallest particle_collider", rig.machine(), rig.place(),
+                hatches.itemIn(), hatches.itemIn().north(), drawer,
+                List.of(new Door(hatches.itemOut(), hatches.itemOut().north(), sink())),
+                held -> only(held, "the smallest particle_collider", item("lead_ingot")),
+                300);
+    }
+
     // ------------------------------------------------------------------ the rig
 
     /**

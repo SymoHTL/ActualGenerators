@@ -293,6 +293,8 @@ public final class ForeignInventories {
         private final boolean stackAtATime;
         /** A machine's output face: it gives, and takes nothing back. */
         boolean givesOnly;
+        /** Slots that show what is in them and give none of it: a machine's own input behind its output face. */
+        java.util.Set<Integer> onlyShown = java.util.Set.of();
         /** Says yes to a simulated insert and no to the real one. */
         boolean breaksItsPromise;
         /** Takes nothing of an offer of fewer or of more than these. */
@@ -370,7 +372,7 @@ public final class ForeignInventories {
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (amount <= 0 || counts[slot] <= 0) {
+            if (amount <= 0 || counts[slot] <= 0 || onlyShown.contains(slot)) {
                 return ItemStack.EMPTY;
             }
             long given = Math.min(amount, counts[slot]);
