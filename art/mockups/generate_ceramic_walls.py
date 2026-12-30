@@ -345,7 +345,7 @@ def cage(textures):
     add(textures, "capacitance_cage", *both(nodes(side), first="cyan"))
     add(textures, "capacitance_cage_formed", *both(side, first="cyan"))
     add(textures, "capacitance_cage_top", *both(lay(nodes(top), window, 6, 6), first="cyan"))
-    wall(textures, "capacitance_cage_top", top, lay(rim(top), window, 6, 6), first="cyan")
+    wall(textures, "capacitance_cage_top", top, rim(top))
 
 
 # An orange girder with white nodes: one cross a block, and between its bars you look through.
@@ -844,7 +844,7 @@ WHOLE = ("geothermal_casing_plate", "tesla_coil_formed", *(f"{metal}_heating_coi
 # What is one block high, or has its own top and foot: it runs on sideways alone.
 BANDS = ("distillation_tray_panel", "geothermal_casing_ring", "beam_tube_formed", "capacitance_cage_formed")
 # A wall whose lamp is on the picture with the edge and not on the plate.
-LAMP_AT_THE_END = ("machine_casing", "extreme_temperature_casing", "capacitance_cage_top")
+LAMP_AT_THE_END = ("machine_casing", "extreme_temperature_casing")
 
 
 def plates(textures):

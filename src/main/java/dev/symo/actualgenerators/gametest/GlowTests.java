@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
@@ -92,6 +93,34 @@ public final class GlowTests {
         }
     }
 
+    /** What the client draws by its own code, so that no model names it: the signs on a hatch's faces and flowing Corium. */
+    private static final Set<String> DRAWN_BY_CODE = Set.of("block/hatch_marker_both", "block/hatch_marker_input", "block/hatch_marker_input_open",
+            "block/hatch_marker_output", "block/hatch_marker_output_open", "block/corium_flow");
+
+    /** A block texture no model names lies in the jar and in the atlas of every client, and nobody sees it. */
+    @GameTest(template = PLATFORM)
+    public static void everyTextureIsDrawnBySomething(GameTestHelper helper) {
+        Path models = ModList.get().getModFileById(ActualGenerators.MODID).getFile().findResource("assets/" + ActualGenerators.MODID + "/models");
+        Pattern texture = Pattern.compile('"' + ActualGenerators.MODID + ":(block/[a-z0-9_/]+)\"");
+        Set<String> named = new HashSet<>(DRAWN_BY_CODE);
+        int read = 0;
+        try (Stream<Path> files = Files.walk(models)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".json")).toList()) {
+                read++;
+                texture.matcher(Files.readString(file)).results().forEach(found -> named.add(found.group(1)));
+            }
+        } catch (IOException failed) {
+            throw new GameTestAssertException("cannot read the models: " + failed);
+        }
+        helper.assertTrue(read > 300, "models read: " + read);
+        List<String> names = textures();
+        List<String> unseen = names.stream().filter(name -> !name.endsWith(GLOW) && !named.contains(name)).toList();
+        helper.assertTrue(unseen.isEmpty(), unseen.size() + " textures nothing draws: " + unseen.stream().limit(6).toList());
+        List<String> gone = DRAWN_BY_CODE.stream().filter(name -> !names.contains(name)).sorted().toList();
+        helper.assertTrue(gone.isEmpty(), "drawn by code, but there is no such texture: " + gone);
+        helper.succeed();
+    }
+
     /** Every glow has the texture it is laid over, of the same size, shines on pixels that texture draws and nowhere else, and shines somewhere. */
     @GameTest(template = PLATFORM)
     public static void everyGlowLiesOnWhatItsTextureDraws(GameTestHelper helper) {
@@ -130,7 +159,7 @@ public final class GlowTests {
                 wrong.add(name + " has nothing in it");
             }
         }
-        helper.assertTrue(glows > 200, "glows looked at: " + glows);
+        helper.assertTrue(glows > 150, "glows looked at: " + glows);
         helper.assertTrue(wrong.isEmpty(), wrong.size() + " wrong: " + wrong.stream().limit(6).toList());
         helper.succeed();
     }

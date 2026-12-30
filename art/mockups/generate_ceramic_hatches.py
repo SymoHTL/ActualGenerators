@@ -48,59 +48,57 @@ GRADES = {
 # the color the side panel has for it.
 IN, OUT = (62, 155, 216), (216, 129, 62)
 ARROWS = {
-    "": ({}, {}),
     "input_": ({"P": (136, 206, 246), "Q": IN, "R": (30, 98, 156)}, {"P": (164, 220, 255), "Q": (84, 178, 252), "R": (40, 124, 214)}),
     "output_": ({"P": (248, 182, 122), "Q": OUT, "R": (150, 78, 28)}, {"P": (255, 214, 164), "Q": (255, 160, 78), "R": (222, 112, 36)}),
 }
 TINTS = {
-    "": {},
     "input_": {"k": (9, 23, 44), "j": (18, 46, 82)},
     "output_": {"k": (42, 19, 8), "j": (74, 38, 18)},
 }
-# The door, from the third row of the block down: without a way, in, out. M N O are the collar, P Q R the
+# The door, from the third row of the block down: in, out. M N O are the collar, P Q R the
 # arrow, m the sill.
 DOORS = {
     "energy": """
-        .......MM....... .......MM....... .......MM.......
-        ......MkkN...... ......MkyN...... ......MkkN......
-        .....MkkyxN..... .....MkyykN..... .....MkPQkN.....
-        ....MkkyxkkN.... ....MkyyyykN.... ....MkPQQRkN....
-        ...MkkyyxkkkN... ...MkkkyxkkkN... ...MkPQkkQRkN...
-        ..MkkyyyyyxkkN.. ..MkkkyxkkkkkN.. ..MkkkkkkkkkkN..
-        ..NkkkkyyxxkkO.. ..NkkkkkkkkkkO.. ..NkkkkkyykkkO..
-        ...NkkkyxxkkO... ...NkPQkkQRkO... ...NkkyyyykkO...
-        ....NkkyxkkO.... ....NkPQQRkO.... ....NkkyxkkO....
-        .....NkxkkO..... .....NkQRkO..... .....NyxkkO.....
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        .......MM....... .......MM.......
+        ......MkyN...... ......MkkN......
+        .....MkyykN..... .....MkPQkN.....
+        ....MkyyyykN.... ....MkPQQRkN....
+        ...MkkkyxkkkN... ...MkPQkkQRkN...
+        ..MkkkyxkkkkkN.. ..MkkkkkkkkkkN..
+        ..NkkkkkkkkkkO.. ..NkkkkkyykkkO..
+        ...NkPQkkQRkO... ...NkkyyyykkO...
+        ....NkPQQRkO.... ....NkkyxkkO....
+        .....NkQRkO..... .....NyxkkO.....
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
         """,
     "item": """
-        ..MMMMMMMMMMMN.. ..MMMMMMMMMMMN.. ..MMMMMMMMMMMN..
-        ..MuuuuuuuuuuO.. ..MusPQkkQRsuO.. ..MuskkPQkksuO..
-        ..MttttttttttO.. ..MtskPQQRkstO.. ..MtskPQQRkstO..
-        ..MssssssssssO.. ..MsskkQRkkssO.. ..MssPQkkQRssO..
-        ..NkkkkkkkkkkO.. ..NkkkkkkkkkkO.. ..NkkkkkkkkkkO..
-        ..NkkkyyyxkkkO.. ..NkkkyyyxkkkO.. ..NkkkyyyxkkkO..
-        ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
-        ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
-        ..NkkkwwwwkkkO.. ..NkkkwwwwkkkO.. ..NkkkwwwwkkkO..
-        ..NOOOOOOOOOOO.. ..NOOOOOOOOOOO.. ..NOOOOOOOOOOO..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..MMMMMMMMMMMN.. ..MMMMMMMMMMMN..
+        ..MusPQkkQRsuO.. ..MuskkPQkksuO..
+        ..MtskPQQRkstO.. ..MtskPQQRkstO..
+        ..MsskkQRkkssO.. ..MssPQkkQRssO..
+        ..NkkkkkkkkkkO.. ..NkkkkkkkkkkO..
+        ..NkkkyyyxkkkO.. ..NkkkyyyxkkkO..
+        ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
+        ..NkkkxxxwkkkO.. ..NkkkxxxwkkkO..
+        ..NkkkwwwwkkkO.. ..NkkkwwwwkkkO..
+        ..NOOOOOOOOOOO.. ..NOOOOOOOOOOO..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
         """,
     "fluid": """
-        ......MMMM...... ......MMMM...... ......MMMM......
-        ....MMkkkkNN.... ....MMkkkkNN.... ....MMkkkkNN....
-        ...MjjkkkkkkN... ...MjPQkkQRkN... ...MjjkPQkkkN...
-        ...MjkkkkkkkN... ...MjkPQQRkkN... ...MjkPQQRkkN...
-        ..MjkkkkkkkkkN.. ..MjkkkQRkkkkN.. ..MjkPQkkQRkkN..
-        ..MkkkkkkkkkkO.. ..MkkkkkkkkkkO.. ..MkkkkkkkkkkO..
-        ..NyyyyyyyyyyO.. ..NyyyyyyyyyyO.. ..NyyyyyyyyyyO..
-        ..NxxzxxxxxxxO.. ..NxxzxxxxxxxO.. ..NxxzxxxxxxxO..
-        ...NxxxxxxwwO... ...NxxxxxxwwO... ...NxxxxxxwwO...
-        ...NNxxwwwwOO... ...NNxxwwwwOO... ...NNxxwwwwOO...
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
-        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ......MMMM...... ......MMMM......
+        ....MMkkkkNN.... ....MMkkkkNN....
+        ...MjPQkkQRkN... ...MjjkPQkkkN...
+        ...MjkPQQRkkN... ...MjkPQQRkkN...
+        ..MjkkkQRkkkkN.. ..MjkPQkkQRkkN..
+        ..MkkkkkkkkkkO.. ..MkkkkkkkkkkO..
+        ..NyyyyyyyyyyO.. ..NyyyyyyyyyyO..
+        ..NxxzxxxxxxxO.. ..NxxzxxxxxxxO..
+        ...NxxxxxxwwO... ...NxxxxxxwwO...
+        ...NNxxwwwwOO... ...NNxxwwwwOO...
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
+        ..mmmmmmmmmmmm.. ..mmmmmmmmmmmm..
         """,
 }
 SILL_AT = 12
@@ -369,6 +367,25 @@ def exchanged(textures):
     textures["flux_rack_nickel"], textures["flux_rack_nickel_dark"] = textures["flux_rack_nickel_dark"], textures["flux_rack_nickel"]
 
 
+CASES = [
+    ("a color the palette does not hold", "the goods: (1, 2, 3) is not", lambda textures: {"stuffs": {"the goods": {"A": (1, 2, 3)}}}),
+    ("a light beside a door", "shines where its block has no pixel", dot("fluid_input_hatch_formed_glow", 2, 2, "5")),
+    ("a hole in a loose hatch", "a hole in a block", dot("item_input_hatch", 8, 8, CLEAR)),
+    ("two grades that look alike", "is the same picture as", swap("gold_item_input_hatch", lambda textures: textures["iron_item_input_hatch"])),
+    ("a hatch that does not show it works", "shows that it works", lambda textures: textures.pop("energy_input_hatch_formed_glow") and None),
+    ("a light on a hatch's edge", "shines on its edge", dot("redstone_hatch_glow", 0, 8, "5")),
+    ("a door over the wall's edge", "covers the edge of the wall", dot("iron_fluid_output_hatch_formed", 8, 1, "b")),
+    ("a loose hatch with an edge of its own", "has an edge of its own at", dot("iron_fluid_output_hatch", 8, 0, "b")),
+    ("a hole in a door", "a hole in the door", dot("energy_input_hatch_formed", 8, 9, CLEAR)),
+    ("a sign on the door", "lies on the door", dot("hatch_marker_both", 2, 2, "5")),
+    ("a full Crate's own edge", "crate_3 has an edge of its own", dot("crate_3", 0, 5, "b")),
+    ("a Crate that shows no more", "shows no more than the one before", one_box),
+    ("a line between joined Crates", "a line across every course", lit_seam),
+    ("a cell unlike the others", "its four cells are not alike", dot("flux_rack_lead", 3, 3, "5")),
+    ("bars of its own", "bars of its own", bolts),
+    ("a crystal that is no brighter at work", "no brighter at work", exchanged),
+    ("a rack whose edge cuts a cell", "its edge cuts a cell", dot("flux_rack_formed", 2, 2, "5")),
+]
 
 
 if __name__ == "__main__":
