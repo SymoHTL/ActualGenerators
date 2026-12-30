@@ -13,7 +13,6 @@ import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.world.WorkArea;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -203,7 +202,7 @@ public class AreaMachineScreen<M extends AreaMachineMenu<?>> extends MachineScre
         }
         if (isOverArea(mouseX, mouseY)) {
             if (!clickTurn(mouseX, mouseY, button)) {
-                areaClicked(mouseX, mouseY, button == 1 || Screen.hasShiftDown());
+                areaClicked(mouseX, mouseY, TurnedButtons.isBigStep(button == 1));
             }
             return true;
         }

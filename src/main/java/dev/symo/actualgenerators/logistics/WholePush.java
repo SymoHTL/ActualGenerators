@@ -382,10 +382,23 @@ public final class WholePush {
         return new Reached(new ArrayList<>(found.values()), spread);
     }
 
-    /** Whether one of the machines the doors push to is not busy, or there is no machine at all. */
-    static boolean oneIsNot(LinkNetworkManager manager, List<PadFace> doors, Busy busy) {
-        List<Machine> machines = reached(manager, doors, kind -> true).machines;
-        return machines.isEmpty() || machines.stream().anyMatch(machine -> !machine.busy(busy));
+    /** The machines behind the doors of a pusher as they were when it was asked, for one that wants to know every tick whether one is free. */
+    public static final class Machines {
+        static final Machines NONE = new Machines(List.of());
+        private final List<Machine> behind;
+
+        private Machines(List<Machine> behind) {
+            this.behind = behind;
+        }
+
+        /** Whether one of them is not busy now, or there is none at all. */
+        public boolean oneIsNot(Busy busy) {
+            return behind.isEmpty() || behind.stream().anyMatch(machine -> !machine.busy(busy));
+        }
+    }
+
+    static Machines machines(LinkNetworkManager manager, List<PadFace> doors) {
+        return new Machines(reached(manager, doors, kind -> true).machines);
     }
 
     /**

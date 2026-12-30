@@ -729,7 +729,7 @@ public final class ForeignInventories {
      * outside, as Modern Industrialization's are. The structure is what only that mod knows; the
      * pads hear it through the {@link ForeignMachines} this class answers with.
      */
-    static final class Vat implements IItemHandler, IFluidHandler {
+    static class Vat implements IItemHandler, IFluidHandler {
         final ItemStackHandler slots;
         final Tanks inputs;
         private final int outputs;

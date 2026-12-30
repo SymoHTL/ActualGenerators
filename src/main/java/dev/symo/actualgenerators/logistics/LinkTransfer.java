@@ -1002,9 +1002,7 @@ public final class LinkTransfer {
                     break;
                 }
                 int accepted = Movers.give(handler, drawn);
-                if (accepted < drawn) {
-                    source.receiveEnergy(drawn - accepted, false);
-                }
+                Movers.handBack(source, drawn - accepted, handler);
                 if (accepted <= 0) {
                     break;
                 }

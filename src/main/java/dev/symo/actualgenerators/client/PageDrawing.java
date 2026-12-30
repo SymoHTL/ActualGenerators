@@ -183,6 +183,16 @@ public final class PageDrawing {
         return true;
     }
 
+    /** Whether a click on a page's number is the bigger step, as in a window of ours. */
+    public static boolean isBigStep(boolean right) {
+        return TurnedButtons.isBigStep(right);
+    }
+
+    /** How far the wheel was turned over a page, as in a window of ours. */
+    public static double notches(double sideways, double by) {
+        return TurnedButtons.notches(sideways, by);
+    }
+
     /** A click on a recipe page's strip, for the controller the page is reckoned with. */
     public static boolean click(RecipePage page, Calculator calculator, double mouseX, double mouseY, boolean big, boolean asking) {
         int step = stripStep(page, mouseX, mouseY);

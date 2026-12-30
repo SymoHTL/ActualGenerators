@@ -36,6 +36,16 @@ final class TurnedButtons {
         return right || Screen.hasShiftDown() ? 1 : 0;
     }
 
+    /** The same where a number has two steps only. */
+    static boolean isBigStep(boolean right) {
+        return stepSize(right) > 0;
+    }
+
+    /** How far the wheel was turned. A Mac turns it sideways while Shift is held; the game's own hotbar reads that the same way. */
+    static double notches(double sideways, double by) {
+        return by == 0 ? -sideways : by;
+    }
+
     /** @return whether the click was one of theirs */
     boolean click(double mouseX, double mouseY, int button) {
         Turn turn = window.turnAt(mouseX, mouseY);

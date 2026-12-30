@@ -736,10 +736,10 @@ public class PadFace {
         }
     }
 
-    /** Whether one of the machines a pattern pushed in here could go to is not busy, or there is none that could be. */
-    public boolean reachesOneThatIsNot(WholePush.Busy busy, Set<Direction> pusherSides) {
+    /** The machines a pattern pushed in here could go to, as the network is now. */
+    public WholePush.Machines pushesTo(Set<Direction> pusherSides) {
         LinkNetworkManager manager = manager();
-        return manager == null || WholePush.oneIsNot(manager, doors(pusherSides), busy);
+        return manager == null ? WholePush.Machines.NONE : WholePush.machines(manager, doors(pusherSides));
     }
 
     /** Every linked pad in reach on a face of the pusher that pushes: this one first, where it is one. */

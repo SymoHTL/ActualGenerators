@@ -89,7 +89,7 @@ AE2's blocking mode on, a machine that still holds ingredients of a pattern gets
 twenty patterns go to twenty idle machines.
 
 A Refined Storage Autocrafter pushes out of the side it faces, so the pad with Push goes there. Its setting that locks it
-until the connected machine is empty works like AE2's blocking mode: a machine that still holds something is passed over.
+until the connected machine is empty works like AE2's blocking mode: a machine that still holds an item or a fluid is passed over.
 
 Items and fluids go together in one pattern: switch both kinds on in the channel, **Push** at the
 provider's pad and **In** at the machine's, each on both kinds. A machine of one block needs one

@@ -178,6 +178,20 @@ public final class MoverTests {
         helper.succeed();
     }
 
+    /** FE that finds no room goes back where it came from, and what that takes not is counted: the log says it once for each kind of store. */
+    @GameTest(template = "empty")
+    public static void feThatNobodyTakesBackIsCounted(GameTestHelper helper) {
+        for (int room : new int[]{0, 30, 100, 500}) {
+            EnergyStorage from = new EnergyStorage(room);
+            helper.assertValueEqual(Movers.handBack(from, 100, from), Math.max(0, 100 - room), "FE gone of 100 with room for " + room);
+            helper.assertValueEqual(from.getEnergyStored(), Math.min(100, room), "FE back in a store with room for " + room);
+        }
+        EnergyStorage giver = new EnergyStorage(1_000, 0, 1_000, 1_000);
+        helper.assertValueEqual(Movers.handBack(giver, 100, giver), 100, "FE gone beside a store that only gives");
+        helper.assertValueEqual(Movers.handBack(giver, 0, giver), 0, "FE gone where all found room");
+        helper.succeed();
+    }
+
     private enum Push {
         ITEMS, FLUID, FE, PATTERN
     }

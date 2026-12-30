@@ -13,7 +13,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
@@ -373,7 +372,7 @@ final class MultiblockPreviewRow {
                 if (!menu.canStep(extent, up)) {
                     return true;
                 }
-                int step = (button == 1 || Screen.hasShiftDown() ? MultiblockControllerMenu.BIG_STEP : 1) * menu.sizeStep(extent);
+                int step = (TurnedButtons.isBigStep(button == 1) ? MultiblockControllerMenu.BIG_STEP : 1) * menu.sizeStep(extent);
                 screen.pressButton(MultiblockControllerMenu.previewButton(extent, up ? step : -step));
                 stepped();
                 return true;

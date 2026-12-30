@@ -162,7 +162,7 @@ abstract class DialogScreen extends Screen implements TurnedButtons.Window {
 
     @Override
     public final boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        return turned.scroll(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        return turned.scroll(mouseX, mouseY, TurnedButtons.notches(scrollX, scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override

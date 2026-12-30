@@ -49,11 +49,6 @@ public final class LaidByAMachine extends DirectionalPlaceContext {
         return wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, intoAFreeSpot);
     }
 
-    /** The same for a hole a machine makes and fills in one go, whoever swims there: the hole would stay open for good. */
-    public static @Nullable BlockState stateInAHole(ServerLevel level, FakePlayer placer, BlockPos pos, Direction facing, ItemStack stack) {
-        return wanted(new LaidByAMachine(level, placer, pos, facing, stack), stack, true);
-    }
-
     private static @Nullable BlockState wanted(LaidByAMachine context, ItemStack stack, boolean intoAFreeSpot) {
         if (intoAFreeSpot && !context.canPlace()) {
             return null;

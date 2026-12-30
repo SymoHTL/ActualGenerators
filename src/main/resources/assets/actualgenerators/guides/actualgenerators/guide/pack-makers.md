@@ -167,8 +167,9 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
   capabilities for energy, items and fluids, asked for by face; a
   [Flux Crystal](energy-storage.md) of any kind has the item energy capability.
 - A [Logic Pad](logic-pads.md) works on any block that offers one of those capabilities on the
-  face the pad is on. It trusts a simulated insert for the one slot it asked, so a block that
-  takes less than it said loses nothing: what neither end holds is dropped at the sending pad.
+  face the pad is on. It trusts a simulated insert for the one slot it asked. When a block then takes
+  less than it said, the rest goes back to the source. Items the source has no room for are dropped at
+  the sending pad; fluid and FE are gone, and the log says so once for each kind of block.
 - With Mekanism, a pad also reads and fills any block that offers that mod's chemical capability on
   the face, and offers it itself for what pushes.
 - A block that starts to offer another store should invalidate its capabilities. A pad also asks
@@ -176,7 +177,8 @@ takes an ore out with a file at `data/actualgenerators/neoforge/biome_modifier/l
 - A cable or pipe that takes a tick's worth a tick is served every tick, by a machine's face, a
   hatch and a pad alike.
 - With AE2, the pads on a pattern provider's faces take a whole pattern, items and fluids, for
-  one machine or refuse it; one with a chemical in it is refused. The hatches or ports of a standing
+  one machine or refuse it, and with Applied Mekanistics a pattern's chemicals as well. A pad that
+  Refined Storage's Autocrafter faces does the same with items and fluids. The hatches or ports of a standing
   multiblock of Modern Industrialization, Immersive Engineering, Oritech, NuclearCraft or Advanced
   Rocketry are one machine. Over single blocks of any mod, none of which could hold every ingredient,
   the pattern is spread, an altar with its pedestals for one ([Logic Pads](logic-pads.md)).

@@ -22,7 +22,6 @@ import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
@@ -144,7 +143,7 @@ abstract class PageCategory<T> implements IRecipeCategory<T> {
         boolean at(Wheel wheel, double x, double y, double by);
     }
 
-    /** The two mouse buttons and the wheel over a whole page: right, or shift, is the bigger step. */
+    /** The two mouse buttons and the wheel over a whole page: right, or shift, or ctrl, is the bigger step. */
     record Clicks(int width, int height, Press press, Scroll scroll, Wheel wheel) implements IJeiInputHandler {
         @Override
         public ScreenRectangle getArea() {
@@ -158,14 +157,15 @@ abstract class PageCategory<T> implements IRecipeCategory<T> {
                     || key.getValue() != InputConstants.MOUSE_BUTTON_LEFT && key.getValue() != InputConstants.MOUSE_BUTTON_RIGHT) {
                 return false;
             }
-            boolean big = key.getValue() == InputConstants.MOUSE_BUTTON_RIGHT || Screen.hasShiftDown();
+            boolean big = PageDrawing.isBigStep(key.getValue() == InputConstants.MOUSE_BUTTON_RIGHT);
             return press.at(x, y, big, input.isSimulate());
         }
 
         /** Over a number the wheel is that number's; anywhere else JEI turns to the next recipes with it. */
         @Override
         public boolean handleMouseScrolled(double x, double y, double sideways, double by) {
-            return by != 0 && scroll.at(wheel, x, y, by);
+            double notches = PageDrawing.notches(sideways, by);
+            return notches != 0 && scroll.at(wheel, x, y, notches);
         }
     }
 

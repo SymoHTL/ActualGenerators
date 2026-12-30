@@ -101,10 +101,25 @@ public final class Movers {
     /** Up to so much FE out of another storage, in one call; what it gives beyond that goes back into it. */
     public static int draw(IEnergyStorage from, int want) {
         int drawn = from.extractEnergy(want, false);
-        if (drawn > want) {
-            from.receiveEnergy(drawn - want, false);
-        }
+        handBack(from, drawn - want, from);
         return Math.clamp(drawn, 0, want);
+    }
+
+    /**
+     * FE that found no room goes back into the storage it came out of, in one call. What that takes not either is gone, as a fluid is.
+     *
+     * @param store the one that did not do what it had said
+     * @return how much is gone
+     */
+    public static int handBack(IEnergyStorage from, int over, Object store) {
+        if (over <= 0) {
+            return 0;
+        }
+        int gone = over - give(from, over);
+        if (gone > 0) {
+            lost(gone, "FE", store);
+        }
+        return gone;
     }
 
     /**
@@ -268,8 +283,14 @@ public final class Movers {
      * that gave more than the amount requested, or refused what it had promised to take.
      */
     public static void lost(long amount, ResourceLocation what, Object store) {
-        if (amount > 0 && BROKE_ITS_WORD.add(store.getClass())) {
-            LOGGER.warn("{} mB of {} are gone: a store did not do what it had said ({}), and the store they came out of took them not back. "
+        if (amount > 0) {
+            lost(amount, "mB of " + what, store);
+        }
+    }
+
+    private static void lost(long amount, String what, Object store) {
+        if (BROKE_ITS_WORD.add(store.getClass())) {
+            LOGGER.warn("{} {} are gone: a store did not do what it had said ({}), and the store they came out of took them not back. "
                     + "Said once for that kind of store", amount, what, store.getClass().getName());
         }
     }

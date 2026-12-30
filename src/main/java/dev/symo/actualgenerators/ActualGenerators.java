@@ -68,6 +68,26 @@ public class ActualGenerators {
         if (ModList.get().isLoaded("ae2")) {
             Ae2Compat.init(modEventBus);
         }
+        // Its chemicals are a kind the pads carry (compat/mekanism).
+        if (ModList.get().isLoaded("mekanism")) {
+            MekanismCompat.init(modEventBus);
+        }
+        modEventBus.addListener(ActualGenerators::onConfigLoad);
+        modEventBus.addListener(ActualGenerators::onConfigReload);
+    }
+
+    private void commonSetup(final FMLCommonSetupEvent event) {
+        LOGGER.info("{} common setup", MODID);
+        event.enqueueWork(ModItems::pourFromDispensers);
+        event.enqueueWork(ActualGenerators::askOtherMods);
+    }
+
+    /**
+     * Whatever calls into another mod waits until every mod has been made. The loader makes them all at the same time, and Refined
+     * Storage stops the game when it is asked for something before its own turn. In the constructor above stands only what listens
+     * to our own bus.
+     */
+    private static void askOtherMods() {
         // A pad on an Interface of theirs works on their whole storage (compat/refinedstorage).
         if (ModList.get().isLoaded("refinedstorage")) {
             RefinedStorageCompat.init();
@@ -92,17 +112,6 @@ public class ActualGenerators {
         if (ModList.get().isLoaded("adv_rocketry")) {
             AdvancedRocketryCompat.init();
         }
-        // Its chemicals are a kind the pads carry (compat/mekanism).
-        if (ModList.get().isLoaded("mekanism")) {
-            MekanismCompat.init(modEventBus);
-        }
-        modEventBus.addListener(ActualGenerators::onConfigLoad);
-        modEventBus.addListener(ActualGenerators::onConfigReload);
-    }
-
-    private void commonSetup(final FMLCommonSetupEvent event) {
-        LOGGER.info("{} common setup", MODID);
-        event.enqueueWork(ModItems::pourFromDispensers);
     }
 
     private static void onConfigLoad(final ModConfigEvent.Loading event) {
