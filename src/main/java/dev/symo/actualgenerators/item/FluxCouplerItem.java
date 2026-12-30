@@ -1,10 +1,18 @@
 package dev.symo.actualgenerators.item;
 
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.GearModuleItem;
+import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.machine.Movers;
+import dev.symo.actualgenerators.menu.HeldItemMenu;
 import dev.symo.actualgenerators.menu.Windows;
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.TickTask;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.component.ItemContainerContents;
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
@@ -47,6 +55,11 @@ import java.util.List;
  * Energy upgrades raise the rate it hands out, which is the only thing there is to buy: nothing is
  * converted here, so there is no speed and no efficiency, only throughput.
  *
+ * <p>With an Uplink Module in it the crystal it draws on is charged out of the Energy Injectors of its player's networks while
+ * they are in range, before each pass ({@link Uplink#charge}): it then stays where it is instead of being handed out empty.
+ *
+ * <p>With Curios there it has a slot of its own to be worn in ({@link WornCurios}), and charges what is worn in the others as well.
+ *
  * <p>It runs on an interval rather than every tick. A full inventory scan sixty times a second,
  * per coupler, per player, is not something a server should be asked to do for a convenience item.
  */
@@ -59,7 +72,9 @@ public class FluxCouplerItem extends Item {
     public static final int SLOT_OUTPUT = 2;
     /** One energy upgrade, the only kind that means anything here. */
     public static final int SLOT_UPGRADE = 3;
-    public static final int SLOT_COUNT = 4;
+    /** An Uplink Module, the only kind of module that goes in. */
+    public static final int SLOT_UPLINK = 4;
+    public static final int SLOT_COUNT = 5;
 
     /** The same flux colour the crystals use, so the two read as one system. */
     private static final int BAR_COLOUR = 0x4FD8E8;
@@ -85,7 +100,7 @@ public class FluxCouplerItem extends Item {
     }
 
     /** The crystal setting the pace: the one in hand, or the next one up if it is between crystals. */
-    private static ItemStack crystalInHand(ItemStack coupler) {
+    public static ItemStack crystalInHand(ItemStack coupler) {
         IItemHandlerModifiable slots = slots(coupler);
         ItemStack working = slots.getStackInSlot(SLOT_WORKING);
         return working.isEmpty() ? slots.getStackInSlot(SLOT_INPUT) : working;
@@ -134,6 +149,19 @@ public class FluxCouplerItem extends Item {
     /** The one machine upgrade that has anything to do in it. */
     public static boolean takes(UpgradeType upgrade) {
         return upgrade == UpgradeType.ENERGY;
+    }
+
+    /** The one module that has anything to do in it. */
+    public static boolean takes(GearModule module) {
+        return module == GearModule.UPLINK;
+    }
+
+    public static boolean hasUplink(ItemStack coupler) {
+        return isUplink(slots(coupler).getStackInSlot(SLOT_UPLINK));
+    }
+
+    private static boolean isUplink(ItemStack stack) {
+        return stack.getItem() instanceof GearModuleItem item && takes(item.module());
     }
 
     /** How often it looks at the inventory at all. */
@@ -192,13 +220,36 @@ public class FluxCouplerItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            int slot = inventorySlot(player, hand);
-            Windows.open(serverPlayer,
-                    new SimpleMenuProvider((id, inventory, viewer) -> new FluxCouplerMenu(id, inventory, slot),
-                            stack.getHoverName()),
-                    buffer -> buffer.writeVarInt(slot));
+            open(serverPlayer, stack, inventorySlot(player, hand));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    /** @param slot of the inventory, or {@link HeldItemMenu#worn} */
+    private static void open(ServerPlayer player, ItemStack stack, int slot) {
+        Windows.open(player, new SimpleMenuProvider((id, inventory, viewer) -> new FluxCouplerMenu(id, inventory, slot), stack.getHoverName()),
+                buffer -> buffer.writeVarInt(slot));
+    }
+
+    /**
+     * Worn in a slot of Curios it is in no hand to be used from, so a right click on it there opens it. In the
+     * inventory that click picks it up, as it does every item.
+     */
+    @Override
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack carried, Slot slot, ClickAction action, Player player, SlotAccess access) {
+        int place = action == ClickAction.SECONDARY && carried.isEmpty() ? WornCurios.placeOf(player, stack) : -1;
+        if (place < 0) {
+            return false;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            // Not before the click is through: the game writes down what it changed in the window it was made in, whichever is open then.
+            serverPlayer.server.tell(new TickTask(serverPlayer.server.getTickCount(), () -> {
+                if (!serverPlayer.hasDisconnected() && WornCurios.at(serverPlayer, place) == stack) {
+                    open(serverPlayer, stack, HeldItemMenu.worn(place));
+                }
+            }));
+        }
+        return true;
     }
 
     /** Where the held coupler sits in the player's inventory, which is how the menu finds it again. */
@@ -214,11 +265,32 @@ public class FluxCouplerItem extends Item {
             return;
         }
         // Staggered by slot so two couplers in one inventory do not both fire on the same tick,
-        // and so two players carrying one do not line up either.
+        // and so two players carrying one do not line up either. One in a slot of Curios comes with -1.
         if ((CarriedClock.now(player) + slot) % intervalTicks() != 0) {
             return;
         }
+        if (player instanceof ServerPlayer serverPlayer) {
+            Uplink.charge(serverPlayer, stack);
+        }
         run(stack, chargeableGear(player, stack));
+    }
+
+    /** With no crystal in hand the next one is: with an Uplink an empty one too, which has nowhere else to be charged. */
+    public static void takesUpACrystal(ItemStack coupler) {
+        IItemHandlerModifiable slots = slots(coupler);
+        if (slots.getStackInSlot(SLOT_WORKING).isEmpty() && slots.getStackInSlot(SLOT_INPUT).getItem() instanceof FluxCrystalItem) {
+            bringThrough(slots);
+        }
+    }
+
+    /** What an Uplink got for the crystal in hand. */
+    public static void charge(ItemStack coupler, long energy) {
+        IItemHandlerModifiable slots = slots(coupler);
+        ItemStack working = slots.getStackInSlot(SLOT_WORKING);
+        if (energy > 0 && working.getItem() instanceof FluxCrystalItem) {
+            FluxCrystalItem.setEnergy(working, FluxCrystalItem.energyOf(working) + energy);
+            slots.setStackInSlot(SLOT_WORKING, working);
+        }
     }
 
     /**
@@ -227,6 +299,8 @@ public class FluxCouplerItem extends Item {
      *
      * <p>Nothing is taken from a crystal unless something is actually asking for it, so a coupler
      * carried through a day of doing nothing spends nothing.
+     *
+     * <p>With an Uplink the last crystal stays when it is spent, to be charged again.
      */
     public static void run(ItemStack coupler, List<ItemStack> gear) {
         if (gear.isEmpty()) {
@@ -234,10 +308,11 @@ public class FluxCouplerItem extends Item {
         }
 
         IItemHandlerModifiable slots = slots(coupler);
+        boolean keepsTheLast = hasUplink(coupler);
         long budget = (long) ratePerTick(coupler) * intervalTicks();
 
         while (budget > 0) {
-            if (FluxCrystalItem.energyOf(slots.getStackInSlot(SLOT_WORKING)) <= 0 && !nextCrystal(slots)) {
+            if (FluxCrystalItem.energyOf(slots.getStackInSlot(SLOT_WORKING)) <= 0 && !nextCrystal(slots, keepsTheLast)) {
                 break;
             }
 
@@ -254,35 +329,40 @@ public class FluxCouplerItem extends Item {
 
         // A crystal that finished on the last FE of the pass should not sit in the machine until
         // the next one comes round: retire it now, so what a player sees is an empty in the output.
-        retireIfSpent(slots);
+        retireIfSpent(slots, keepsTheLast);
     }
 
-    /** Everything in the inventory that takes FE — minus the crystals, and minus the couplers. */
+    /** Everything carried and worn that takes FE — minus the crystals, and minus the couplers. */
     public static List<ItemStack> chargeableGear(Player player, ItemStack coupler) {
         Inventory inventory = player.getInventory();
         List<ItemStack> gear = new ArrayList<>();
         // getContainerSize covers the main inventory, the armour slots and the offhand.
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             ItemStack stack = inventory.getItem(slot);
-            // Crystals are the fuel, not the customer, and a coupler must not charge itself.
-            if (stack.isEmpty() || stack == coupler || stack.getItem() instanceof FluxCrystalItem) {
-                continue;
-            }
-            // A stack of batteries tells what one of them takes, and charges every one for that.
-            if (stack.getCount() != 1) {
-                continue;
-            }
-            // Nor another working coupler: two of them would spend the rest of the game handing
-            // the same charge back and forth. A switched-off one is just a battery, so it counts.
-            if (stack.getItem() instanceof FluxCouplerItem && isActive(stack)) {
-                continue;
-            }
-            IEnergyStorage battery = stack.getCapability(Capabilities.EnergyStorage.ITEM);
-            if (battery != null && battery.canReceive() && battery.getEnergyStored() < battery.getMaxEnergyStored()) {
+            if (wantsCharge(stack, coupler)) {
                 gear.add(stack);
             }
         }
+        WornCurios.all(player).stream().filter(stack -> wantsCharge(stack, coupler)).forEach(gear::add);
         return gear;
+    }
+
+    private static boolean wantsCharge(ItemStack stack, ItemStack coupler) {
+        // Crystals are the fuel, not the customer, and a coupler must not charge itself.
+        if (stack.isEmpty() || stack == coupler || stack.getItem() instanceof FluxCrystalItem) {
+            return false;
+        }
+        // A stack of batteries tells what one of them takes, and charges every one for that.
+        if (stack.getCount() != 1) {
+            return false;
+        }
+        // Nor another working coupler: two of them would spend the rest of the game handing
+        // the same charge back and forth. A switched-off one is just a battery, so it counts.
+        if (stack.getItem() instanceof FluxCouplerItem && isActive(stack)) {
+            return false;
+        }
+        IEnergyStorage battery = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        return battery != null && battery.canReceive() && battery.getEnergyStored() < battery.getMaxEnergyStored();
     }
 
     /** Hands out up to {@code available} FE across the gear. Returns what was actually taken. */
@@ -303,32 +383,38 @@ public class FluxCouplerItem extends Item {
     }
 
     /** Retires a spent crystal and brings the next one through. */
-    private static boolean nextCrystal(IItemHandlerModifiable slots) {
-        if (!retireIfSpent(slots)) {
+    private static boolean nextCrystal(IItemHandlerModifiable slots, boolean keepsTheLast) {
+        if (!retireIfSpent(slots, keepsTheLast)) {
             return false;
         }
         ItemStack input = slots.getStackInSlot(SLOT_INPUT);
         if (!(input.getItem() instanceof FluxCrystalItem) || FluxCrystalItem.energyOf(input) <= 0) {
             return false;
         }
+        bringThrough(slots);
+        return true;
+    }
+
+    private static void bringThrough(IItemHandlerModifiable slots) {
+        ItemStack input = slots.getStackInSlot(SLOT_INPUT);
         ItemStack taken = input.split(1);
         slots.setStackInSlot(SLOT_INPUT, input);
         slots.setStackInSlot(SLOT_WORKING, taken);
-        return true;
     }
 
     /**
      * Puts the working crystal in the output slot once it has nothing left to give.
      *
+     * @param keepsTheLast unless no charged one waits behind it
      * @return false when it is still in the way — an empty with nowhere to go blocks the coupler
      *         rather than being deleted
      */
-    private static boolean retireIfSpent(IItemHandlerModifiable slots) {
+    private static boolean retireIfSpent(IItemHandlerModifiable slots, boolean keepsTheLast) {
         ItemStack working = slots.getStackInSlot(SLOT_WORKING);
         if (working.isEmpty()) {
             return true;
         }
-        if (FluxCrystalItem.energyOf(working) > 0) {
+        if (FluxCrystalItem.energyOf(working) > 0 || keepsTheLast && FluxCrystalItem.energyOf(slots.getStackInSlot(SLOT_INPUT)) <= 0) {
             return false;
         }
 
@@ -373,5 +459,8 @@ public class FluxCouplerItem extends Item {
                 .withStyle(active ? ChatFormatting.GREEN : ChatFormatting.RED));
         tooltip.add(Component.translatable("item.actualgenerators.flux_coupler.hint")
                 .withStyle(ChatFormatting.GRAY));
+        if (WornCurios.isThere()) {
+            tooltip.add(Component.translatable("item.actualgenerators.flux_coupler.worn").withStyle(ChatFormatting.GRAY));
+        }
     }
 }

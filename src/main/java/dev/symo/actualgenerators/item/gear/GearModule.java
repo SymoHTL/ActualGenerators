@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.item.gear;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.Fits;
+import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.registry.ModItems;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ArmorItem;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * What goes into a piece of the Arc Suit or into a tool.
@@ -55,7 +57,7 @@ public enum GearModule {
     FOCUS(Host.CASTER),
     /** What is hit stands still. */
     STUN(Host.CASTER),
-    /** Charges the tool in a hand out of its player's Energy Injectors. */
+    /** Charges the tool in a hand out of its player's Energy Injectors, and the crystal in a Flux Coupler, which is no {@link Gear} ({@link FluxCouplerItem#takes(GearModule)}). */
     UPLINK(Host.DRILL, Host.CUTTER, Host.CASTER),
 
     /** Eats out of the inventory ({@link Feeder}). */
@@ -151,15 +153,21 @@ public enum GearModule {
 
     /** The items it goes into. */
     public List<Item> into() {
-        return ModItems.gear().stream().<Item>map(DeferredItem::get).filter(item -> ((Gear) item).modules().contains(this)).toList();
+        Stream<Item> gear = ModItems.gear().stream().<Item>map(DeferredItem::get).filter(item -> ((Gear) item).modules().contains(this));
+        return (FluxCouplerItem.takes(this) ? Stream.concat(gear, Stream.of(ModItems.FLUX_COUPLER.get())) : gear).toList();
     }
 
     /** What it does: one line where that is the same in all it goes into, else a line for each with its name before it. */
     public List<Component> says() {
         Map<Component, List<Item>> does = new LinkedHashMap<>();
-        into().forEach(item -> does.computeIfAbsent(tells(((Gear) item).host()), of -> new ArrayList<>()).add(item));
+        into().forEach(item -> does.computeIfAbsent(item instanceof Gear gear ? tells(gear.host()) : tellsOfTheCoupler(), of -> new ArrayList<>()).add(item));
         return does.size() == 1 ? List.copyOf(does.keySet()) : does.entrySet().stream()
                 .<Component>map(line -> Component.translatable("gui.actualgenerators.gear.module.in", Fits.names(line.getValue()), line.getKey())).toList();
+    }
+
+    /** What it does in a Flux Coupler. */
+    public Component tellsOfTheCoupler() {
+        return Component.translatable("gui.actualgenerators.gear.module." + id() + ".coupler");
     }
 
     /** What it does in this one, in one line; a tool's with its numbers out of the config. */

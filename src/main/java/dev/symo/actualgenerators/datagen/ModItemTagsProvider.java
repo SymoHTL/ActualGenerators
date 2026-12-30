@@ -3,6 +3,7 @@ package dev.symo.actualgenerators.datagen;
 import net.minecraft.world.item.Items;
 import net.minecraft.tags.ItemTags;
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.WornCurios;
 import dev.symo.actualgenerators.registry.ModItems;
 import dev.symo.actualgenerators.registry.ModOres;
 import dev.symo.actualgenerators.registry.ModTags;
@@ -50,6 +51,7 @@ public class ModItemTagsProvider extends ItemTagsProvider {
         tag(Tags.Items.INGOTS).addTag(ModTags.Items.INGOTS_DARMSTADTIUM);
         tag(ModTags.Items.BLAST_FUEL).addTag(ItemTags.COALS).add(Items.COAL_BLOCK);
         tag(Tags.Items.TOOLS_WRENCH).add(ModItems.WRENCH.get());
+        tag(WornCurios.FITS_COUPLER_SLOT).add(ModItems.FLUX_COUPLER.get());
         gear();
         ores();
     }

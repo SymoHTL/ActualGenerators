@@ -116,9 +116,13 @@ public final class InventoryNews {
             return;
         }
         ItemStack kind = stack.copyWithCount(1);
+        int all = stack.getCount();
         long before = carried(kind);
         player.getInventory().add(stack);
-        count(kind, (int) (carried(kind) - before));
+        int landed = (int) (carried(kind) - before);
+        // Counted here: in creative the game empties the stack, and what had no room is gone.
+        stack.setCount(all - landed);
+        count(kind, landed);
     }
 
     /** Into the inventory, what has no room at the player's feet. */

@@ -2,11 +2,15 @@ package dev.symo.actualgenerators.client;
 
 import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.item.FluxCouplerItem;
+import dev.symo.actualgenerators.item.gear.GearModule;
+import dev.symo.actualgenerators.item.gear.Uplink;
 import dev.symo.actualgenerators.machine.UpgradeType;
 import dev.symo.actualgenerators.menu.Accents;
 import dev.symo.actualgenerators.menu.FluxCouplerMenu;
 import dev.symo.actualgenerators.menu.Glide;
 import dev.symo.actualgenerators.menu.MachineLayout;
+import dev.symo.actualgenerators.menu.MachineMenu;
+import dev.symo.actualgenerators.menu.UplinkStatus;
 import dev.symo.actualgenerators.menu.WindowColours;
 import dev.symo.actualgenerators.menu.WindowText;
 import dev.symo.actualgenerators.registry.ModItems;
@@ -18,6 +22,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -78,11 +83,19 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
             Chrome.iconButton(graphics, leftPos, topPos, FluxCouplerMenu.TOGGLE_BUTTON, menu.isActive() ? WindowColours.ON : WindowColours.OFF,
                     FluxCouplerMenu.icon(FluxCouplerMenu.TOGGLE_BUTTON), mouseX, mouseY);
             Chrome.drawReadout(graphics, font, leftPos, topPos, FluxCouplerMenu.RATE_READOUT, FluxCouplerMenu.rate(menu.ratePerTick()), Chrome.TEXT);
+            MachineMenu.TextLine status = menu.statusLine();
+            if (status != null) {
+                Chrome.pill(graphics, font, leftPos, topPos, status, menu.uplink() == Uplink.State.CHARGING);
+            }
         });
         renderFirstPlace(graphics, picture, mouseX, mouseY);
         Slot upgrade = menu.slots.get(FluxCouplerItem.SLOT_UPGRADE);
         if (!upgrade.hasItem()) {
             Chrome.slotHint(graphics, leftPos + upgrade.x, topPos + upgrade.y, ModItems.upgradeItem(UpgradeType.ENERGY).toStack());
+        }
+        Slot uplink = menu.slots.get(FluxCouplerItem.SLOT_UPLINK);
+        if (!uplink.hasItem()) {
+            Chrome.slotHint(graphics, leftPos + uplink.x, topPos + uplink.y, ModItems.gearModule(GearModule.UPLINK).toStack());
         }
     }
 
@@ -90,7 +103,7 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         Chrome.drawTitle(graphics, font, 0, 0, WindowText.title(title));
-        Chrome.drawLine(graphics, font, 0, 0, WindowText.inventory(playerInventoryTitle));
+        Chrome.inventoryLabel(graphics, font, playerInventoryTitle, imageHeight, menu.statusLine());
     }
 
     /**
@@ -126,7 +139,24 @@ public class FluxCouplerScreen extends WindowScreen<FluxCouplerMenu> {
             Chrome.tooltip(graphics, font, upgradeTooltip(), mouseX, mouseY);
             return true;
         }
+        Slot uplink = menu.slots.get(FluxCouplerItem.SLOT_UPLINK);
+        if (!uplink.hasItem() && menu.getCarried().isEmpty() && isOver(mouseX, mouseY, leftPos + uplink.x, topPos + uplink.y, GHOST_SIZE, GHOST_SIZE)) {
+            Chrome.tooltip(graphics, font, grey(List.of(ModItems.gearModule(GearModule.UPLINK).toStack().getHoverName(), GearModule.UPLINK.tellsOfTheCoupler())),
+                    mouseX, mouseY);
+            return true;
+        }
+        if (menu.statusLine() != null && Chrome.isOver(mouseX, mouseY, leftPos, topPos, MachineLayout.STATUS)) {
+            Chrome.tooltip(graphics, font, grey(UplinkStatus.tip(menu.uplink())), mouseX, mouseY);
+            return true;
+        }
         return false;
+    }
+
+    /** All but the first line in grey. */
+    private static List<Component> grey(List<Component> lines) {
+        List<Component> grey = new ArrayList<>(lines);
+        grey.replaceAll(line -> line == lines.getFirst() ? line : line.copy().withStyle(ChatFormatting.GRAY));
+        return grey;
     }
 
     private List<Component> drainTooltip() {

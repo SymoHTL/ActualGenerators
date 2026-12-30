@@ -256,10 +256,18 @@ public class CorrosionCellBlockEntity extends InOutMachineBlockEntity implements
         return processing.isEmpty() ? 0 : shareDone(progress);
     }
 
+    /** As much of the batch as was paid for comes back a stage on, the rest as it went in: no copper pays for one stage twice. */
     @Override
     protected void takeContents(Consumer<ItemStack> to) {
         super.takeContents(to);
+        int paid = (int) Math.ceilDiv((long) processing.getCount() * Math.min(progress, WHOLE_OPERATION), (long) WHOLE_OPERATION);
+        ItemStack onward = corroded(processing, paid);
+        if (!onward.isEmpty()) {
+            processing.shrink(paid);
+            take(onward, to);
+        }
         take(processing, to);
+        processing = ItemStack.EMPTY;
     }
 
     // ------------------------------------------------------------------ menu

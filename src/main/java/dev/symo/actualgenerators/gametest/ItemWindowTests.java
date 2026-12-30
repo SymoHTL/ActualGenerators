@@ -29,6 +29,7 @@ import net.neoforged.neoforge.network.connection.ConnectionType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static dev.symo.actualgenerators.gametest.GearRigs.fitted;
 import static dev.symo.actualgenerators.gametest.GearRigs.full;
@@ -145,6 +146,12 @@ public final class ItemWindowTests {
         return false;
     }
 
+    /** The places of the player's inventory the open window has no slot for: what changes there is not seen before it closes. */
+    static List<Integer> untold(ServerPlayer player) {
+        return IntStream.range(0, player.getInventory().getContainerSize()).filter(place -> player.containerMenu.slots.stream()
+                .noneMatch(slot -> slot.container == player.getInventory() && slot.getContainerSlot() == place)).boxed().toList();
+    }
+
     /**
      * Every button of the window of every item of ours, with the item in the main hand, in the off hand and, for a piece of
      * armour, worn: after the press and one pass of the window the player's own game has the item the server has.
@@ -167,6 +174,9 @@ public final class ItemWindowTests {
                     continue;
                 }
                 String name = entry.getId().getPath() + " in slot " + place;
+                if (!untold(player).isEmpty()) {
+                    unseen.add("whatever changes in the places " + untold(player) + " while the window of " + name + " is open");
+                }
                 Client client = new Client(helper, player, viewer);
                 helper.assertValueEqual(client.wrong(player), List.of(), "the rig: what the client does not know when the window of " + name + " opens");
                 int pressed = 0;

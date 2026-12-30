@@ -2,6 +2,7 @@ package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
 import dev.symo.actualgenerators.item.Fits;
+import dev.symo.actualgenerators.item.FluxCouplerItem;
 import dev.symo.actualgenerators.item.PictureRows;
 import dev.symo.actualgenerators.item.TierUpgradeItem;
 import dev.symo.actualgenerators.item.gear.Gear;
@@ -134,6 +135,16 @@ public final class GearFitsTests {
                 }
                 if (goesIn && !module.says().toString().contains(module.tells(((Gear) tool.getItem()).host()).toString())) {
                     wrong.add(module + " does not say what it does in " + gear.getId().getPath());
+                }
+            }
+            // The Flux Coupler has a slot for one too, and is no tool.
+            ItemStack coupler = ModItems.FLUX_COUPLER.toStack();
+            ServerPlayer carries = holding(helper, coupler);
+            FluxCouplerMenu window = new FluxCouplerMenu(1, carries.getInventory(), carries.getInventory().selected);
+            if (window.slots.subList(0, FluxCouplerItem.SLOT_COUNT).stream().anyMatch(slot -> slot.mayPlace(held))) {
+                take.add(coupler.getItem());
+                if (!module.says().toString().contains(module.tellsOfTheCoupler().toString())) {
+                    wrong.add(module + " does not say what it does in the Flux Coupler");
                 }
             }
             if (take.isEmpty()) {

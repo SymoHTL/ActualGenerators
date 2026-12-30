@@ -144,7 +144,7 @@ back.
 | Live Edge | caster | Three more targets and 25 % more damage | Shots cost 50 % more |
 | Focus | caster | The arc hits only one target, for twice the damage | Shots cost 50 % more |
 | Stun | caster | Stuns targets for 2 s; players and bosses get Slowness at most | 0.02 % per target |
-| Uplink | all three | Wirelessly charges the tool in your hand from your networks' Energy Injectors | Nothing |
+| Uplink | all three, and the [Flux Coupler](energy-storage.md) | Wirelessly charges the tool in your hand, or the crystal in the coupler, from your networks' Energy Injectors | Nothing |
 
 Focus is incompatible with Area and with Live Edge, and no module goes in twice. What Area and Live Edge give adds up, and so does
 what they cost.

@@ -12,6 +12,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.DyeColor;
 import snownee.jade.api.BlockAccessor;
 import snownee.jade.api.IBlockComponentProvider;
@@ -31,6 +32,7 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
     private static final String KEY_PADS = "Pads";
     private static final String KEY_FACE = "Face";
     private static final String KEY_NETWORK = "Network";
+    private static final String KEY_FOREIGN = "Foreign";
     private static final String KEY_CHANNELS = "Channels";
     private static final String KEY_CHANNEL = "Channel";
     private static final String KEY_KIND = "Kind";
@@ -47,14 +49,17 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
 
     @Override
     public void appendServerData(CompoundTag data, BlockAccessor accessor) {
-        if (!(accessor.getBlockEntity() instanceof LogicPadBlockEntity padBlock)) {
+        if (!(accessor.getBlockEntity() instanceof LogicPadBlockEntity padBlock) || !(accessor.getPlayer() instanceof ServerPlayer player)) {
             return;
         }
-        PadSummary summary = PadSummary.of(padBlock);
+        PadSummary summary = PadSummary.of(padBlock, player);
         ListTag pads = new ListTag();
         for (PadSummary.Pad face : summary.pads()) {
             CompoundTag pad = new CompoundTag();
             pad.putByte(KEY_FACE, (byte) face.face().get3DDataValue());
+            if (face.foreign()) {
+                pad.putBoolean(KEY_FOREIGN, true);
+            }
             if (face.network() != null) {
                 pad.putString(KEY_NETWORK, face.network());
             }
@@ -88,7 +93,9 @@ public class LogicPadStatusProvider implements IBlockComponentProvider, IServerD
             CompoundTag pad = (CompoundTag) entry;
             Component facing = Component.translatable("gui.actualgenerators.facing."
                     + Direction.from3DDataValue(pad.getByte(KEY_FACE)).getName());
-            tooltip.add(pad.contains(KEY_NETWORK)
+            tooltip.add(pad.getBoolean(KEY_FOREIGN)
+                    ? Component.translatable("jade.actualgenerators.link.pad.foreign", facing).withStyle(ChatFormatting.GRAY)
+                    : pad.contains(KEY_NETWORK)
                     ? Component.translatable("jade.actualgenerators.link.pad", facing, pad.getString(KEY_NETWORK))
                     : Component.translatable("jade.actualgenerators.link.pad.unlinked", facing).withStyle(ChatFormatting.GRAY));
             if (pad.getBoolean(KEY_PAUSED)) {

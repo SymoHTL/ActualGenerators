@@ -897,6 +897,46 @@ def checkRigsFailTheirOwnTest = tasks.register('checkRigsFailTheirOwnTest') {
 }
 tasks.named('check') { dependsOn checkRigsFailTheirOwnTest }
 
+// The server plays only the tests of our own namespace and passes over every other one without a word. A test's namespace
+// comes from its class's @GameTestHolder; in a class registered by hand (CompatTests.register) the test names it itself.
+// CuriosSlotTests did neither, and a run among the pack's mods was green without its two tests (2026-12-30). The two
+// benchmarks register themselves, in a namespace of their own.
+def checkEveryTestIsPlayed = tasks.register('checkEveryTestIsPlayed') {
+    def sources = fileTree('src/main/java') { include '**/gametest/*.java' }
+    inputs.files(sources)
+    doLast {
+        def code = [:]
+        sources.each { file ->
+            code[file.name.replace('.java', '')] = file.getText('UTF-8').replaceAll(~/(?s)\/\*.*?\*\//, '').replaceAll(~/\/\/[^\n]*/, '')
+        }
+        def byHand = code.values().collectMany { text -> (text =~ /event\.register\((\w+)\.class\)/).collect { it[1] } } as Set
+        def offenders = []
+        def tests = 0
+        code.each { name, text ->
+            def ours = (text =~ /@GameTest\b(?:\(((?:[^()"]|"[^"]*")*)\))?/).collect { it[1] ?: '' }
+            tests += ours.size()
+            if (ours.isEmpty() || text.contains('@GameTestHolder(ActualGenerators.MODID)')) {
+                return
+            }
+            if (!byHand.contains(name) && !text.contains('(RegisterGameTestsEvent ')) {
+                offenders << "${name}: has no @GameTestHolder(ActualGenerators.MODID) and nobody registers it"
+            }
+            def silent = ours.count { !it.contains('templateNamespace = ') }
+            if (silent > 0) {
+                offenders << "${name}: ${silent} of its ${ours.size()} tests do not say templateNamespace = ActualGenerators.MODID, which its class does not say either"
+            }
+        }
+        if (tests == 0 || byHand.isEmpty()) {
+            throw new GradleException("checkEveryTestIsPlayed: found ${tests} tests and ${byHand.size()} classes registered by hand; nothing was checked")
+        }
+        if (!offenders.isEmpty()) {
+            throw new GradleException("checkEveryTestIsPlayed: the server plays none of these and does not say so:\n  " + offenders.join('\n  '))
+        }
+        logger.lifecycle("checkEveryTestIsPlayed: ${tests} tests, ${byHand.size()} classes registered by hand, every one with its namespace")
+    }
+}
+tasks.named('check') { dependsOn checkEveryTestIsPlayed }
+
 // A button that cycles goes one on with a left click and one back with a right. What the source
 // shows: an enum that says what comes next() says what came previous(); a method named cycle...
 // takes the direction; and a window (menu/) never steps one way in a statement without stepping the

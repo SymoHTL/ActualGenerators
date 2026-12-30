@@ -4,6 +4,7 @@ import dev.symo.actualgenerators.Numbers;
 import dev.symo.actualgenerators.config.ServerConfig;
 import dev.symo.actualgenerators.machine.Halt;
 import dev.symo.actualgenerators.machine.IoMode;
+import dev.symo.actualgenerators.machine.LiveChunks;
 import dev.symo.actualgenerators.machine.NotSaved;
 import dev.symo.actualgenerators.machine.SavedCount;
 import dev.symo.actualgenerators.machine.SidedEnergyWrapper;
@@ -39,6 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -162,7 +164,10 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
     /**
      * Walks the plate from the block under the cap's centre out to its edges. The cap has to be
      * centred on it, so the runs both ways have to match; an oversized plate is a plate with a
-     * ring nobody counts.
+     * ring nobody counts. The plate of another tap that stands is where this one's ends: a plate
+     * is the bore of one tap, and two taps can lie edge to edge. Where neither stands yet, each
+     * leaves the other the smallest plate round its cap; and if none can stand that way, the
+     * first to be looked at has the plate.
      */
     @Override
     protected Stream<BlockPos[]> locate(ServerLevel level) {
@@ -175,17 +180,88 @@ public class GeothermalTapBlockEntity extends MultiblockControllerBlockEntity im
         }
         int halfWidth = maxSize(Extent.WIDTH) / 2;
         int halfDepth = maxSize(Extent.DEPTH) / 2;
-        int rightward = run(level, plateCentre, right, plate, halfWidth);
-        int leftward = run(level, plateCentre, right.getOpposite(), plate, halfWidth);
-        int forward = run(level, plateCentre, facing, plate, halfDepth);
-        int backward = run(level, plateCentre, facing.getOpposite(), plate, halfDepth);
-        if (rightward != leftward || forward != backward
-                || 2 * rightward + 1 < minSize(Extent.WIDTH) || 2 * forward + 1 < minSize(Extent.DEPTH)) {
-            return Stream.empty();
+        Structure widest = between(bounds(2 * halfWidth + 1, HEIGHT, 2 * halfDepth + 1));
+        List<Structure> standing = new ArrayList<>();
+        List<Structure> all = new ArrayList<>();
+        for (MultiblockControllerBlockEntity beside : loadedControllers(level)) {
+            if (beside != this && beside instanceof GeothermalTapBlockEntity tap) {
+                Structure theirs = tap.structure() != null ? tap.structure() : tap.waitsFor(level);
+                if (theirs != null && theirs.touches(widest)) {
+                    all.add(theirs);
+                    if (tap.structure() != null) {
+                        standing.add(theirs);
+                    }
+                }
+            }
         }
-        BlockPos near = plateCentre.relative(right.getOpposite(), leftward).relative(facing, forward);
-        BlockPos far = plateCentre.relative(right, rightward).relative(facing.getOpposite(), backward).above();
-        return Stream.<BlockPos[]>of(corners(near, far));
+        int[] across = {run(level, plateCentre, right, plate, halfWidth), run(level, plateCentre, right.getOpposite(), plate, halfWidth)};
+        int[] along = {run(level, plateCentre, facing, plate, halfDepth), run(level, plateCentre, facing.getOpposite(), plate, halfDepth)};
+        return (all.size() == standing.size() ? Stream.of(standing) : Stream.of(all, standing))
+                .map(others -> largest(half(plateCentre, right, across, others), half(plateCentre, facing, along, others), others))
+                .filter(Objects::nonNull);
+    }
+
+    /** The smallest plate, round a cap that is there: what a tap that does not stand is left by one beside it. Null without a whole cap. */
+    private @Nullable Structure waitsFor(ServerLevel level) {
+        Structure least = between(bounds(MIN_PLATE, HEIGHT, MIN_PLATE));
+        if (!LiveChunks.isThereBetween(level, least.min(), least.max())) {
+            return null;
+        }
+        BlockPos middle = worldPosition.relative(facing(getBlockState()).getOpposite());
+        for (BlockPos pos : BlockPos.betweenClosed(middle.offset(-1, 0, -1), middle.offset(1, 0, 1))) {
+            if (!pos.equals(worldPosition) && !isWall(level.getBlockState(pos))) {
+                return null;
+            }
+        }
+        return least;
+    }
+
+    private static Structure between(BlockPos[] corners) {
+        return new Structure(corners[0], corners[1], List.of(), List.of());
+    }
+
+    /**
+     * How far the plate goes on both ways from under the cap. Nought where it goes further one way than the other, but for a plate
+     * with another tap's beside it: what is over is that one's.
+     */
+    private static int half(BlockPos centre, Direction way, int[] runs, List<Structure> others) {
+        int there = free(centre, way, runs[0], others);
+        int back = free(centre, way.getOpposite(), runs[1], others);
+        return there == back || !others.isEmpty() ? Math.min(there, back) : 0;
+    }
+
+    /** The largest plate no wider and no deeper than this that no other tap's reaches into, or null where the smallest is too large. */
+    private BlockPos @Nullable [] largest(int halfWidth, int halfDepth, List<Structure> others) {
+        BlockPos[] largest = null;
+        int most = 0;
+        for (int width = minSize(Extent.WIDTH); width <= 2 * halfWidth + 1; width += 2) {
+            for (int depth = minSize(Extent.DEPTH); depth <= 2 * halfDepth + 1; depth += 2) {
+                BlockPos[] box = bounds(width, HEIGHT, depth);
+                if (width * depth > most && others.stream().noneMatch(between(box)::touches)) {
+                    largest = box;
+                    most = width * depth;
+                }
+            }
+        }
+        return largest;
+    }
+
+    /** A plate is the bore of one tap: what lies in that of another that stands is not laid, not counted and not taken. */
+    @Override
+    protected boolean isAnothers(BlockPos pos, List<MultiblockControllerBlockEntity> around) {
+        return around.stream().anyMatch(other -> other instanceof GeothermalTapBlockEntity && other.structure() != null
+                && other.structure().contains(pos) && pos.getY() == other.structure().min().getY());
+    }
+
+    /** How many of the {@code run} blocks from {@code from} on lie in no plate of another tap. */
+    private static int free(BlockPos from, Direction direction, int run, List<Structure> others) {
+        for (int step = 1; step <= run; step++) {
+            BlockPos pos = from.relative(direction, step);
+            if (others.stream().anyMatch(other -> other.contains(pos))) {
+                return step - 1;
+            }
+        }
+        return run;
     }
 
     @Override

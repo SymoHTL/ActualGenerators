@@ -825,19 +825,46 @@ public final class PadPressTests {
     /** What is said of a pad one looks at stays short however much it is set to do, and counts what it leaves out. */
     @GameTest(template = PLATFORM)
     public static void aPadOneLooksAtIsToldInSixLinesAndHowManyMore(GameTestHelper helper) {
+        ServerPlayer player = testPlayer(helper);
         barrel(helper, SOURCE);
         LogicPadTests.pad(helper, SOURCE_PAD, Direction.SOUTH);
         if (!(helper.getBlockEntity(SOURCE_PAD) instanceof LogicPadBlockEntity block)) {
             throw new GameTestAssertException("the rig: no pad block");
         }
         for (int each = 0; each <= 9; each++) {
-            PadSummary summary = PadSummary.of(block);
+            PadSummary summary = PadSummary.of(block, player);
             int said = summary.pads().stream().mapToInt(pad -> pad.lines().size()).sum();
             helper.assertValueEqual(summary.pads().size(), 2, "pads named, with " + each + " links set");
             helper.assertValueEqual(said, Math.min(each, 6), "lines of links with " + each + " set");
             helper.assertValueEqual(summary.more(), Math.max(0, each - 6), "links left out with " + each + " set");
             // On the two pads in turn, so that the limit is the block's and not each pad's.
             face(helper, SOURCE_PAD, each % 2 == 0 ? Direction.NORTH : Direction.SOUTH).link(each, TransferKind.ITEM).setRole(true, false);
+        }
+        helper.succeed();
+    }
+
+    /** Nobody but who a network lets in is told its name, or what a pad on it does. */
+    @GameTest(template = PLATFORM)
+    public static void aStrangerWhoLooksAtAPadIsToldOnlyThatItIsNotTheirs(GameTestHelper helper) {
+        ServerPlayer owner = testPlayer(helper, "looks_owner");
+        ServerPlayer stranger = testPlayer(helper, "looks_stranger");
+        barrel(helper, SOURCE);
+        LogicPadTests.pad(helper, SOURCE_PAD, Direction.SOUTH);
+        if (!(helper.getBlockEntity(SOURCE_PAD) instanceof LogicPadBlockEntity block)) {
+            throw new GameTestAssertException("the rig: no pad block");
+        }
+        PadFace mine = face(helper, SOURCE_PAD, Direction.SOUTH);
+        mine.link(3, TransferKind.ITEM).setRole(true, false);
+        manager(helper).join(mine, manager(helper).create("Mine alone", helper.getLevel().dimension(), owner));
+        for (ServerPlayer player : List.of(owner, stranger)) {
+            boolean let = player == owner;
+            for (PadSummary.Pad pad : PadSummary.of(block, player).pads()) {
+                boolean foreign = pad.face() == Direction.SOUTH && !let;
+                String who = (let ? "the owner" : "a stranger") + " looking at the pad that faces " + pad.face();
+                helper.assertValueEqual(pad.foreign(), foreign, who + ": told that it is not their network");
+                helper.assertValueEqual(String.valueOf(pad.network()), pad.face() == Direction.SOUTH && let ? "Mine alone" : "null", who + ": the network's name");
+                helper.assertValueEqual(pad.lines().size(), pad.face() == Direction.SOUTH && let ? 1 : 0, who + ": lines of what it does");
+            }
         }
         helper.succeed();
     }

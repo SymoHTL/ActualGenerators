@@ -1,6 +1,7 @@
 package dev.symo.actualgenerators.gametest;
 
 import dev.symo.actualgenerators.ActualGenerators;
+import dev.symo.actualgenerators.item.WornCurios;
 import dev.symo.actualgenerators.logistics.ChemicalStore;
 import dev.symo.actualgenerators.logistics.Chemicals;
 import dev.symo.actualgenerators.logistics.ForeignMachines;
@@ -15,6 +16,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -27,6 +30,7 @@ import net.minecraft.world.level.material.Fluids;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.EntityCapability;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -37,8 +41,10 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -57,6 +63,8 @@ import java.util.function.Supplier;
 public final class ForeignInventories {
     static final Block STAND_IN = Blocks.LODESTONE;
     private static final Map<GlobalPos, Object> INSTALLED = new ConcurrentHashMap<>();
+    /** What a test player wears where Curios is not there. */
+    private static final Map<Player, IItemHandler> WORN = Collections.synchronizedMap(new WeakHashMap<>());
 
     private ForeignInventories() {
     }
@@ -75,6 +83,7 @@ public final class ForeignInventories {
         event.registerItem(Capabilities.FluidHandler.ITEM,
                 (stack, context) -> Flask.isOne(stack) ? new Flask(stack) : null, STAND_IN);
         event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> Cell.isOne(stack) ? new Cell(stack) : null, STAND_IN);
+        event.registerEntity(WornCurios.WORN, EntityType.PLAYER, (player, context) -> WORN.get(player));
         Chemicals.ask(new StandInChemicals());
         SystemStores.ask((level, pos, side) -> () -> installed(level, pos, StandInSystem.WayIn.class));
         WholePush.ask(new ForeignMachines() {
@@ -96,6 +105,24 @@ public final class ForeignInventories {
                 return vat == null || tank < vat.inputs.getTanks();
             }
         });
+    }
+
+    /**
+     * The slots of Curios on this test player: that mod's own where it is there, else three that take anything. That mod fills a
+     * player's slots when the player joins the world, by asking for the player's inventory of curios, and a test player never joins.
+     */
+    static IItemHandler wears(Player player) {
+        if (!WornCurios.isThere()) {
+            WORN.computeIfAbsent(player, one -> new ItemStackHandler(3));
+        } else {
+            EntityCapability.getAll().stream().filter(one -> one.name().equals(ResourceLocation.fromNamespaceAndPath(WornCurios.MOD, "inventory")))
+                    .forEach(one -> player.getCapability(one, null));
+        }
+        IItemHandler worn = player.getCapability(WornCurios.WORN);
+        if (worn == null) {
+            throw new GameTestAssertException("the rig: Curios gives this player no slots");
+        }
+        return worn;
     }
 
     private static @Nullable Vat vatAt(Level level, BlockPos pos) {
